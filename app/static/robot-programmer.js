@@ -808,6 +808,7 @@
           if (functionSelect.value) functionNode.dataset.functionId = functionSelect.value;
           else delete functionNode.dataset.functionId;
           save();
+          functionSelect.blur();
         });
         functionNode.style.left = "0px";
         functionNode.style.top = "0px";
@@ -1464,6 +1465,7 @@
         if (select.value) node.dataset.functionId = select.value;
         else delete node.dataset.functionId;
         save();
+        select.blur();
       });
     }
     node.style.left = Math.max(0, Math.min(workspace.offsetWidth - 210, point.x - 105)) + "px";

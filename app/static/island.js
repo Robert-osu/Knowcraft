@@ -1014,31 +1014,6 @@
       root.name = "StreetLamp";
       root.attach(lampModel);
 
-      // Keep the lamp's authored texture evenly lit from every direction.
-      // The nearby point light still illuminates the island, but does not
-      // create a bright/dark split across the lamp's own surface.
-      lampModel.traverse((node) => {
-        if (!node.isMesh || !node.material) return;
-        const makeUnlit = (material) => {
-          const unlit = new THREE.MeshBasicMaterial({
-            map: material.map || null,
-            color: material.color ? material.color.clone() : 0xffffff,
-            transparent: material.transparent,
-            opacity: material.opacity,
-            alphaMap: material.alphaMap || null,
-            alphaTest: material.alphaTest,
-            side: material.side,
-            vertexColors: material.vertexColors,
-            depthWrite: material.depthWrite
-          });
-          unlit.name = material.name;
-          return unlit;
-        };
-        node.material = Array.isArray(node.material)
-          ? node.material.map(makeUnlit)
-          : makeUnlit(node.material);
-      });
-
       // Normalize the selected model to a consistent scene height and place
       // its base on the island without changing the source GLB.
       root.updateMatrixWorld(true);

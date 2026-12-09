@@ -218,7 +218,12 @@
     if (!(active instanceof HTMLElement) ||
         !active.matches("input, textarea, select")) return;
     if (event.target === active || active.contains(event.target)) return;
-    active.blur();
+
+    // Отложенный blur выполняется после стандартной обработки pointerdown.
+    // Это важно для нативного select: браузер иначе может сохранить ему фокус.
+    requestAnimationFrame(() => {
+      if (document.activeElement === active) active.blur();
+    });
   }, true);
 
   // Снимаем фокус со всех выпадающих списков нод после выбора значения.

@@ -184,6 +184,17 @@
     save();
   }
 
+  // Явно снимаем фокус с поля ввода при клике по другой части редактора.
+  // Некоторые обработчики перетаскивания вызывают preventDefault() на pointerdown,
+  // из-за чего браузер не выполняет обычный переход фокуса.
+  document.addEventListener("pointerdown", event => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) ||
+        !active.matches("input, textarea, select")) return;
+    if (event.target === active || active.contains(event.target)) return;
+    active.blur();
+  }, true);
+
   document.addEventListener("pointermove", event => {
     lastWorkspacePointer = { x: event.clientX, y: event.clientY };
     updateQuickNodeMenuSelection(event.clientX, event.clientY);

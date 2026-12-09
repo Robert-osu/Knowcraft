@@ -1569,7 +1569,7 @@
     });
   }
 
-  document.getElementById("programmer-create-function")?.addEventListener("click", createFunctionFromSelection);
+  document.getElementById("programmer-create-function")?.addEventListener("click", openFunctionNameDialog);
 
   const playButton = document.getElementById("programmer-play");
   let programLoopRunning = false;

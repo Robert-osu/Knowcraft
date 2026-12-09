@@ -1463,6 +1463,29 @@
     return null;
   }
 
+  function refreshFunctionNodeSelects() {
+    workspace.querySelectorAll('.program-node-function [data-role="function-select"]').forEach(select => {
+      const previousId = select.value || select.closest(".program-node-function")?.dataset.functionId || "";
+      const options = customFunctions.map(item => {
+        const option = document.createElement("option");
+        option.value = item.id;
+        option.textContent = item.name;
+        return option;
+      });
+      select.replaceChildren(...options);
+      const hasPrevious = customFunctions.some(item => item.id === previousId);
+      const selectedId = hasPrevious ? previousId : (customFunctions[0]?.id || "");
+      select.value = selectedId;
+      select.disabled = customFunctions.length === 0;
+      const node = select.closest(".program-node-function");
+      if (node) {
+        if (selectedId) node.dataset.functionId = selectedId;
+        else delete node.dataset.functionId;
+      }
+    });
+    save();
+  }
+
   function createFunctionNode(point, savedFunctionId = "") {
     const node = document.createElement("article");
     node.className = "program-node program-node-function";
@@ -1572,7 +1595,8 @@
       if (status) status.textContent = "Не удалось сохранить библиотеку пользовательских нод";
       return;
     }
-    if (status) status.textContent = "Нода «" + cleanName + "» добавлена в меню нод. Исходные ноды не изменены.";
+    refreshFunctionNodeSelects();
+    if (status) status.textContent = "Нода «" + cleanName + "» добавлена в меню нод. Списки вызова обновлены.";
   }
 
   let functionNameDialog = null;

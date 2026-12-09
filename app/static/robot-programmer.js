@@ -1198,7 +1198,7 @@
   function buildCommands() {
     function parseNodeValue(value) {
       const trimmed = String(value).trim();
-      if (/^-?(?:\\d+\\.?\\d*|\\.\\d+)$/.test(trimmed)) return Number(trimmed);
+      if (/^-?(?:\d+\.?\d*|\.\d+)$/.test(trimmed)) return Number(trimmed);
       return trimmed;
     }
     function compilePath(firstId, visited) {

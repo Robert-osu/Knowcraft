@@ -11,7 +11,9 @@
   const emptyNode = document.getElementById("program-node-empty");
   const animationNode = document.getElementById("program-node-animation");
   const messageNode = document.getElementById("program-node-message");
-  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode) return;
+  const variableNode = document.getElementById("program-node-variable");
+  const branchNode = document.getElementById("program-node-branch");
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode) return;
 
   function cloneNode(source, suffix, left) {
     const clone = source.cloneNode(true);
@@ -103,6 +105,8 @@
       { kind: "turn", icon: "↻", label: "Поворот", className: "is-turn" },
       { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" },
       { kind: "message", icon: "💬", label: "Сообщение", className: "is-message" },
+      { kind: "variable", icon: "x=", label: "Переменная", className: "is-variable" },
+      { kind: "branch", icon: "⑂", label: "Условие", className: "is-branch" },
       { kind: "empty", icon: "◇", label: "Пустая", className: "is-empty" },
       ...Array.from({ length: 5 }, (_, index) => ({
         kind: "test-" + (index + 1),
@@ -113,8 +117,8 @@
     ];
     quickMenuOptions = options;
 
-    const diameter = 360;
-    const radius = options.length === 1 ? 0 : 150;
+    const diameter = 420;
+    const radius = options.length === 1 ? 0 : 175;
     const sectorAngle = (Math.PI * 2) / options.length;
     options.forEach((option, index) => {
       const button = document.createElement("button");
@@ -159,7 +163,8 @@
     const isTest = kind.startsWith("test-");
     const source = kind === "move" || isTest ? moveNode :
       kind === "turn" ? turnNode : kind === "animation" ? animationNode :
-      kind === "message" ? messageNode : emptyNode;
+      kind === "message" ? messageNode : kind === "variable" ? variableNode :
+      kind === "branch" ? branchNode : emptyNode;
     const sequence = ++quickNodeSequence;
     const node = cloneNode(source, "quick-" + sequence, 0);
     if (isTest) {
@@ -305,13 +310,15 @@
         type: node.classList.contains("program-node-turn") ? "turn" :
           node.classList.contains("program-node-animation") ? "animation" :
           node.classList.contains("program-node-message") ? "message" :
+          node.classList.contains("program-node-variable") ? "variable" :
+          node.classList.contains("program-node-branch") ? "branch" :
           node.classList.contains("program-node-empty") ? "empty" : "move",
         x: node.offsetLeft - left,
         y: node.offsetTop - top,
         values: Array.from(node.querySelectorAll("input, select, textarea")).map(field => field.value)
       })),
       connections: edges.filter(edge => copiedIds.has(edge.from) && copiedIds.has(edge.to))
-        .map(edge => ({ from: copied.findIndex(node => node.id === edge.from), to: copied.findIndex(node => node.id === edge.to) }))
+        .map(edge => ({ from: copied.findIndex(node => node.id === edge.from), to: copied.findIndex(node => node.id === edge.to), fromPort: edge.fromPort || "output" }))
     };
 
     const serialized = JSON.stringify(payload);
@@ -355,6 +362,7 @@
       const template = saved.type === "turn" ? turnNode :
         saved.type === "animation" ? animationNode :
         saved.type === "message" ? messageNode :
+        saved.type === "variable" ? variableNode : saved.type === "branch" ? branchNode :
         saved.type === "move" ? moveNode : saved.type === "empty" ? emptyNode : null;
       if (!template) return;
       const node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
@@ -404,7 +412,7 @@
     (payload.connections || []).forEach(edge => {
       const from = created[edge.from];
       const to = created[edge.to];
-      if (from && to && from !== to) edges.push({ from: from.id, to: to.id });
+      if (from && to && from !== to) edges.push({ from: from.id, to: to.id, fromPort: edge.fromPort || "output" });
     });
 
     if (!created.some(Boolean)) return false;
@@ -515,7 +523,7 @@
   let minimapSvg = null;
 
   function port(node, type) {
-    return node.querySelector(".program-node-port-" + type);
+    return node.querySelector(`.program-node-port[data-port="${type}"]`) || node.querySelector(".program-node-port-" + type);
   }
 
   let workspaceZoom = 1;
@@ -664,7 +672,8 @@
       }
       const from = nodes.find(node => node.id === edge.from);
       const to = nodes.find(node => node.id === edge.to);
-      path.setAttribute("d", from && to ? curve(pointFor(port(from, "output")), pointFor(port(to, "input")), from, to, port(from, "output"), port(to, "input")) : "");
+      const sourcePort = edge.fromPort || "output";
+      path.setAttribute("d", from && to ? curve(pointFor(port(from, sourcePort)), pointFor(port(to, "input")), from, to, port(from, sourcePort), port(to, "input")) : "");
     });
     if (hitPath) hitPath.setAttribute("d", edges[0] ? edgePaths[0].getAttribute("d") : "");
 
@@ -673,7 +682,8 @@
       const from = nodes.find(node => node.id === wireState.from);
       if (!from) return;
       const cursor = pointer || wireState.pointer;
-      previewPath.setAttribute("d", curve(pointFor(port(from, "output")), cursor, from, null, port(from, "output"), null));
+      const sourcePort = wireState.fromPort || "output";
+      previewPath.setAttribute("d", curve(pointFor(port(from, sourcePort)), cursor, from, null, port(from, sourcePort), null));
     } else {
       previewPath.setAttribute("d", "");
     }
@@ -682,7 +692,7 @@
   function snapshot() {
     const area = workspace.getBoundingClientRect();
     return {
-      version: 4,
+      version: 5,
       nodes: nodes.map(node => {
         const rect = node.getBoundingClientRect();
         return {
@@ -694,7 +704,7 @@
             .map(field => [field.id, field.value]))
         };
       }),
-      connections: edges.map(edge => ({ from: edge.from, to: edge.to }))
+      connections: edges.map(edge => ({ from: edge.from, to: edge.to, fromPort: edge.fromPort || "output" }))
     };
   }
 
@@ -707,7 +717,7 @@
   }
 
   function applyProgram(data) {
-    if (!data || ![1, 2, 3, 4].includes(data.version) || !Array.isArray(data.nodes)) {
+    if (!data || ![1, 2, 3, 4, 5].includes(data.version) || !Array.isArray(data.nodes)) {
       throw new Error("Некорректный формат программы");
     }
 
@@ -719,6 +729,8 @@
         saved.id.startsWith(turnNode.id + "-quick-") ? turnNode :
         saved.id.startsWith(animationNode.id + "-quick-") ? animationNode :
         saved.id.startsWith(messageNode.id + "-quick-") ? messageNode :
+        saved.id.startsWith(variableNode.id + "-quick-") ? variableNode :
+        saved.id.startsWith(branchNode.id + "-quick-") ? branchNode :
         saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
       if (!template) return;
       const suffix = testMatch ? "quick-" + testMatch[2] : saved.id.slice(template.id.length + 1);
@@ -764,22 +776,18 @@
 
     if (data.version === 2 && Array.isArray(data.connections)) {
       edges = data.connections.filter(edge => edge && edge.from === startNode.id && edge.to === moveNode.id).slice(0, 1);
-    } else if ([3, 4].includes(data.version) && Array.isArray(data.connections)) {
+    } else if ([3, 4, 5].includes(data.version) && Array.isArray(data.connections)) {
       const idMap = {
         "program-node-move": moveNode.id,
         "program-node-turn": turnNode.id
       };
       const valid = data.connections.map(edge => edge && ({
         from: idMap[edge.from] || edge.from,
-        to: idMap[edge.to] || edge.to
-      })).filter(edge =>
-        edge && nodeById.has(edge.from) && nodeById.has(edge.to) && edge.from !== edge.to
-      );
-      // У каждой ноды может быть только один следующий шаг,
-      // но к одной ноде могут вести несколько входящих соединений.
-      edges = valid.filter((edge, index) =>
-        valid.findIndex(item => item.from === edge.from) === index
-      );
+        to: idMap[edge.to] || edge.to,
+        fromPort: edge.fromPort === "true" || edge.fromPort === "false" ? edge.fromPort : "output"
+      })).filter(edge => edge && nodeById.has(edge.from) && nodeById.has(edge.to) && edge.from !== edge.to &&
+        (edge.fromPort === "output" || nodeById.get(edge.from).classList.contains("program-node-branch")));
+      edges = valid.filter((edge, index) => valid.findIndex(item => item.from === edge.from && item.fromPort === edge.fromPort) === index);
     }
   }
 
@@ -1188,42 +1196,67 @@
   }
 
   function buildCommands() {
-    const commands = [];
-    const visited = new Set([startNode.id]);
-    let current = startNode.id;
-    while (true) {
-      const edge = edges.find(item => item.from === current);
-      if (!edge) break;
-      if (visited.has(edge.to)) throw new Error("В программе обнаружен цикл");
-      visited.add(edge.to);
-      current = edge.to;
-      const node = nodeById.get(current);
-      if (!node) break;
-      if (node.classList.contains("program-node-turn")) {
-        const direction = node.querySelector("select")?.value === "left" ? "left" : "right";
-        commands.push({ type: "turn", direction });
-      } else if (node.classList.contains("program-node-animation")) {
-        const name = node.querySelector("select")?.value || "";
-        if (!name) throw new Error("Выбери анимацию персонажа");
-        commands.push({ type: "animation", name });
-      } else if (node.classList.contains("program-node-message")) {
-        const message = (node.querySelector("textarea")?.value || "").trim();
-        if (!message) throw new Error("Напиши сообщение для персонажа");
-        commands.push({ type: "say", text: message.slice(0, 120) });
-      } else if (node.classList.contains("program-node-action")) {
-        const field = node.querySelector('input[type="number"]');
-        const parsed = Number.parseInt(field?.value || "1", 10);
-        const count = Number.isFinite(parsed) ? Math.max(1, Math.min(99, parsed)) : 1;
-        if (field) field.value = String(count);
-        const previous = commands[commands.length - 1];
-        if (previous?.type === "move") {
-          previous.count += count;
-        } else {
-          commands.push({ type: "move", count });
-        }
-      }
+    function parseNodeValue(value) {
+      const trimmed = String(value).trim();
+      if (/^-?(?:\\d+\\.?\\d*|\\.\\d+)$/.test(trimmed)) return Number(trimmed);
+      return trimmed;
     }
-    return commands;
+    function compilePath(firstId, visited) {
+      const commands = [];
+      let current = firstId;
+      const pathVisited = new Set(visited);
+      while (current) {
+        if (pathVisited.has(current)) throw new Error("В программе обнаружен цикл");
+        pathVisited.add(current);
+        const node = nodeById.get(current);
+        if (!node) break;
+        if (node.classList.contains("program-node-branch")) {
+          const variable = (node.querySelector('[data-role="variable-name"]')?.value || "").trim();
+          const operator = node.querySelector('[data-role="condition-operator"]')?.value || "==";
+          const rawValue = (node.querySelector('[data-role="condition-value"]')?.value || "").trim();
+          if (!variable) throw new Error("Укажи имя переменной в ноде условия");
+          if (!rawValue) throw new Error("Укажи значение для сравнения");
+          const yes = edges.find(edge => edge.from === current && edge.fromPort === "true");
+          const no = edges.find(edge => edge.from === current && edge.fromPort === "false");
+          if (!yes || !no) throw new Error("Подключи обе ветки ноды условия: «Да» и «Нет»");
+          commands.push({ type: "branch", variable, operator, value: parseNodeValue(rawValue),
+            trueCommands: compilePath(yes.to, pathVisited), falseCommands: compilePath(no.to, pathVisited) });
+          return commands;
+        }
+        if (node.classList.contains("program-node-variable")) {
+          const name = (node.querySelector('[data-role="variable-name"]')?.value || "").trim();
+          const rawValue = (node.querySelector('[data-role="variable-value"]')?.value || "").trim();
+          if (!name) throw new Error("Укажи имя переменной");
+          if (!/^[a-zA-Zа-яА-ЯёЁ_][a-zA-Zа-яА-ЯёЁ0-9_]*$/.test(name)) throw new Error("Имя переменной: буквы, цифры и подчёркивание");
+          if (!rawValue) throw new Error("Укажи значение переменной");
+          commands.push({ type: "set", name, value: parseNodeValue(rawValue) });
+        } else if (node.classList.contains("program-node-turn")) {
+          commands.push({ type: "turn", direction: node.querySelector("select")?.value === "left" ? "left" : "right" });
+        } else if (node.classList.contains("program-node-animation")) {
+          const name = node.querySelector("select")?.value || "";
+          if (!name) throw new Error("Выбери анимацию персонажа");
+          commands.push({ type: "animation", name });
+        } else if (node.classList.contains("program-node-message")) {
+          const message = (node.querySelector("textarea")?.value || "").trim();
+          if (!message) throw new Error("Напиши сообщение для персонажа");
+          commands.push({ type: "say", text: message.slice(0, 120) });
+        } else if (node.classList.contains("program-node-action")) {
+          const field = node.querySelector('input[type="number"]');
+          const parsed = Number.parseInt(field?.value || "1", 10);
+          const count = Number.isFinite(parsed) ? Math.max(1, Math.min(99, parsed)) : 1;
+          if (field) field.value = String(count);
+          const previous = commands[commands.length - 1];
+          if (previous?.type === "move") previous.count += count;
+          else commands.push({ type: "move", count });
+        }
+        const edge = edges.find(item => item.from === current && (item.fromPort || "output") === "output");
+        if (!edge) break;
+        current = edge.to;
+      }
+      return commands;
+    }
+    const first = edges.find(item => item.from === startNode.id && (item.fromPort || "output") === "output");
+    return first ? compilePath(first.to, new Set([startNode.id])) : [];
   }
 
   const playButton = document.getElementById("programmer-play");
@@ -1299,14 +1332,13 @@
   document.getElementById("programmer-run-once")?.addEventListener("click", runSinglePass);
   document.getElementById("programmer-run-step")?.addEventListener("click", runSinglePass);
 
-  function startWire(event, sourceNode, reconnect, previousTo) {
+  function startWire(event, sourceNode, sourcePort = "output") {
     if (event.button !== 0) return;
     const area = workspace.getBoundingClientRect();
-    // Как только начинаем тянуть усик из ноды, сразу убираем её прежний выход.
-    // Поэтому у источника никогда не отображается два исходящих соединения.
-    edges = edges.filter(item => item.from !== sourceNode.id);
+    edges = edges.filter(item => item.from !== sourceNode.id || (item.fromPort || "output") !== sourcePort);
     wireState = {
       from: sourceNode.id,
+      fromPort: sourcePort,
       pointerId: event.pointerId,
       pointer: { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom }
     };
@@ -1322,12 +1354,14 @@
   function registerDynamicNode(node) {
     if (registeredNodes.has(node)) return;
     registeredNodes.add(node);
-    port(node, "output")?.addEventListener("pointerdown", event => startWire(event, node, false, null));
+    node.querySelectorAll(".program-node-port-output").forEach(output => {
+      output.addEventListener("pointerdown", event => startWire(event, node, output.dataset.port || "output"));
+    });
     port(node, "input")?.addEventListener("pointerdown", event => {
       const edge = edges.find(item => item.to === node.id);
       if (!edge) return;
       const source = nodes.find(item => item.id === edge.from);
-      if (source) startWire(event, source, true, node.id);
+      if (source) startWire(event, source, edge.fromPort || "output");
     });
 
     const header = node.querySelector(".program-node-header");
@@ -1410,8 +1444,8 @@
     if (targetNode && targetNode.id !== wireState.from) {
       // Заменяем только исходящее соединение текущей ноды.
       // Существующие входящие соединения целевой ноды сохраняем.
-      edges = edges.filter(item => item.from !== wireState.from);
-      edges.push({ from: wireState.from, to: targetNode.id });
+      edges = edges.filter(item => item.from !== wireState.from || (item.fromPort || "output") !== (wireState.fromPort || "output"));
+      edges.push({ from: wireState.from, to: targetNode.id, fromPort: wireState.fromPort || "output" });
     }
     wireState = null;
     save();

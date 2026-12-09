@@ -1339,12 +1339,30 @@
     }
     const commands = getProgramCommands();
     if (!commands) return;
+    const started = robot.runProgramStep(commands);
+    if (status) status.textContent = started ? "Выполняется одна нода…" : "Нет следующей ноды или робот занят";
+    save();
+  };
+  document.getElementById("programmer-run-once")?.addEventListener("click", () => {
+    const robot = window.DevRoadmapRobot;
+    const commands = getProgramCommands();
+    if (!robot || !commands) return;
     const started = robot.runProgram(commands);
     if (status) status.textContent = started ? "Программа выполняется…" : "Робот сейчас занят";
     save();
-  };
-  document.getElementById("programmer-run-once")?.addEventListener("click", runSinglePass);
+  });
   document.getElementById("programmer-run-step")?.addEventListener("click", runSinglePass);
+
+  window.addEventListener("devroadmap:program-step-state", event => {
+    if (!status) return;
+    if (event.detail?.completed) {
+      status.textContent = "Программа завершена";
+    } else if (event.detail?.paused) {
+      status.textContent = "Пауза — готов к следующей ноде";
+    } else {
+      status.textContent = "Выполняется одна нода…";
+    }
+  });
 
   function startWire(event, sourceNode, sourcePort = "output") {
     if (event.button !== 0) return;

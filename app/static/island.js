@@ -443,10 +443,12 @@
         zoomStepButton.textContent = robot.falling ? "Робот падает…" : robot.walking ? "Шаг выполняется…" : "Сделать шаг";
       }
       if (robot.mixer && !reducedMotion.matches) robot.mixer.update(dt);
-      if (robot.programLoop && !robot.walking && !robot.falling && !robot.turning && !robot.commandQueue.length) {
+      if (robot.programLoop && !robot.walking && !robot.falling && !robot.turning &&
+          !robot.animationPlaying && !robot.commandQueue.length) {
         robot.commandQueue = robot.programLoopCommands.map(command => ({ ...command }));
       }
-      if (!robot.walking && !robot.falling && !robot.turning && robot.commandQueue.length) {
+      if (!robot.walking && !robot.falling && !robot.turning &&
+          !robot.animationPlaying && robot.commandQueue.length) {
         const command = robot.commandQueue.shift();
         if (command.type === "move") {
           robot.stepsRemaining = Math.max(1, Math.min(9999, Math.floor(Number(command.count) || 1)));
@@ -456,6 +458,8 @@
           robot.turnDelta = command.direction === "left" ? Math.PI / 2 : -Math.PI / 2;
           robot.turnElapsed = 0;
           robot.turning = true;
+        } else if (command.type === "animation") {
+          robot.playAnimation(command.name);
         }
       }
       if (robot.turning) {
@@ -1081,10 +1085,13 @@
       const idle = gltf.animations.find((clip) => /idle/i.test(clip.name));
       const walk = gltf.animations.find((clip) => /walk|walking|run|move/i.test(clip.name));
       const fall = gltf.animations.find((clip) => /fall|falling|death|drop/i.test(clip.name));
+      const animationActions = Object.fromEntries(
+        gltf.animations.map((clip) => [clip.name, mixer.clipAction(clip)])
+      );
       const actions = {
-        idle: idle ? mixer.clipAction(idle) : null,
-        walk: walk ? mixer.clipAction(walk) : null,
-        fall: fall ? mixer.clipAction(fall) : null
+        idle: idle ? animationActions[idle.name] : null,
+        walk: walk ? animationActions[walk.name] : null,
+        fall: fall ? animationActions[fall.name] : null
       };
       const makeRandom = (seed) => {
         let value = seed >>> 0;
@@ -1095,7 +1102,9 @@
       };
 
       robot = {
-        root, lean, mixer, actions, activeAction: null,
+        root, lean, mixer, actions, animationActions,
+        animationNames: gltf.animations.map((clip) => clip.name),
+        activeAction: null, animationPlaying: false, animationAction: null,
         walking: false, moveSpeed: 0, speed: 1.44, stateTime: 1.8,
         random: makeRandom(9041),
         gridX: 0, gridZ: 0, path: [], falling: false, fallVelocity: 0,
@@ -1104,7 +1113,7 @@
         turning: false, turnElapsed: 0, turnStartRotation: 0, turnDelta: 0,
         target: { x: 0, z: 0 },
         switchAnimation(name) {
-          const next = this.actions[name] || this.actions.idle;
+          const next = this.animationActions[name] || this.actions[name] || this.actions.idle;
           if (!next) return;
           // A movement clip must keep looping across cell boundaries.
           if (name === "walk") {
@@ -1116,17 +1125,38 @@
           next.reset().fadeIn(.3).play();
           if (this.activeAction && this.activeAction !== next) this.activeAction.fadeOut(.3);
           this.activeAction = next;
+        },
+        playAnimation(name) {
+          const action = this.animationActions[name];
+          if (!action) return false;
+          if (reducedMotion.matches) return true;
+          action.setLoop(THREE.LoopOnce, 1);
+          action.clampWhenFinished = true;
+          action.reset().fadeIn(.2).play();
+          if (this.activeAction && this.activeAction !== action) this.activeAction.fadeOut(.2);
+          this.activeAction = action;
+          this.animationAction = action;
+          this.animationPlaying = true;
+          return true;
         }
       };
+      mixer.addEventListener("finished", (event) => {
+        if (event.action !== robot.animationAction) return;
+        robot.animationPlaying = false;
+        robot.animationAction = null;
+        robot.switchAnimation("idle");
+      });
       restoreRobotPosition();
       robot.switchAnimation("idle");
       window.DevRoadmapRobot = {
+        animationNames: robot.animationNames,
         runProgram(commands = []) {
           if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
           if (!Array.isArray(commands) || !commands.length) return false;
           robot.commandQueue = commands.filter(command =>
             command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
-            (command.type === "turn" && (command.direction === "left" || command.direction === "right")))
+            (command.type === "turn" && (command.direction === "left" || command.direction === "right")) ||
+            (command.type === "animation" && robot.animationActions[command.name]))
           ).map(command => ({ ...command }));
           return robot.commandQueue.length > 0;
         },
@@ -1136,7 +1166,8 @@
           if (!Array.isArray(commands) || !commands.length) return false;
           const validCommands = commands.filter(command =>
             command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
-            (command.type === "turn" && (command.direction === "left" || command.direction === "right")))
+            (command.type === "turn" && (command.direction === "left" || command.direction === "right")) ||
+            (command.type === "animation" && robot.animationActions[command.name]))
           ).map(command => ({ ...command }));
           if (!validCommands.length) return false;
           robot.programLoopCommands = validCommands;
@@ -1160,6 +1191,9 @@
         }
       };
 
+      window.dispatchEvent(new CustomEvent("devroadmap:robot-animations-ready", {
+        detail: { names: robot.animationNames }
+      }));
       console.info("Island robot loaded:", {
         name: "Mech_00",
         animations: gltf.animations.map((clip) => clip.name),

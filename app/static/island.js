@@ -470,6 +470,14 @@
           robot.playAnimation(command.name);
         } else if (command.type === "say") {
           robot.say(command.text);
+        } else if (command.type === "set") {
+          robot.programVariables[command.name] = command.value;
+        } else if (command.type === "branch") {
+          const actual = Object.prototype.hasOwnProperty.call(robot.programVariables, command.variable)
+            ? robot.programVariables[command.variable] : undefined;
+          const passed = compareRobotVariable(actual, command.value, command.operator);
+          const selected = passed ? command.trueCommands : command.falseCommands;
+          robot.commandQueue.unshift(...selected.map(item => ({ ...item })));
         }
       }
       if (robot.turning) {
@@ -1146,6 +1154,39 @@
   }
 
 
+  function validRobotProgramCommand(command) {
+    if (!command || typeof command !== "object") return false;
+    if (command.type === "move") return Number.isFinite(Number(command.count));
+    if (command.type === "turn") return command.direction === "left" || command.direction === "right";
+    if (command.type === "animation") return typeof command.name === "string";
+    if (command.type === "say") return typeof command.text === "string" && command.text.trim().length > 0;
+    if (command.type === "set") return typeof command.name === "string" && command.name.length > 0 &&
+      (typeof command.value === "string" || Number.isFinite(command.value));
+    if (command.type === "branch") return typeof command.variable === "string" && command.variable.length > 0 &&
+      ["==", "!=", ">", "<", ">=", "<="].includes(command.operator) &&
+      (typeof command.value === "string" || Number.isFinite(command.value)) &&
+      Array.isArray(command.trueCommands) && command.trueCommands.every(validRobotProgramCommand) &&
+      Array.isArray(command.falseCommands) && command.falseCommands.every(validRobotProgramCommand);
+    return false;
+  }
+
+  function compareRobotVariable(left, right, operator) {
+    const numeric = value => typeof value === "number" ||
+      (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)));
+    const bothNumeric = left !== undefined && numeric(left) && numeric(right);
+    const a = bothNumeric ? Number(left) : String(left ?? "");
+    const b = bothNumeric ? Number(right) : String(right ?? "");
+    switch (operator) {
+      case "==": return a === b;
+      case "!=": return a !== b;
+      case ">": return a > b;
+      case "<": return a < b;
+      case ">=": return a >= b;
+      case "<=": return a <= b;
+      default: return false;
+    }
+  }
+
   async function loadRobot(THREE, GLTFLoader) {
     try {
       const loader = new GLTFLoader();
@@ -1207,6 +1248,7 @@
         gridX: 0, gridZ: 0, path: [], falling: false, fallVelocity: 0,
         fallTime: 0, fallDirection: { x: 0, z: 0 }, stepsRemaining: 0,
         commandQueue: [], programLoop: false, programLoopCommands: [],
+        programVariables: Object.create(null),
         turning: false, turnElapsed: 0, turnStartRotation: 0, turnDelta: 0,
         target: { x: 0, z: 0 },
         switchAnimation(name) {
@@ -1287,11 +1329,10 @@
         runProgram(commands = []) {
           if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
           if (!Array.isArray(commands) || !commands.length) return false;
+          robot.programVariables = Object.create(null);
           robot.commandQueue = commands.filter(command =>
-            command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
-            (command.type === "turn" && (command.direction === "left" || command.direction === "right")) ||
-            (command.type === "animation" && robot.animationActions[command.name]) ||
-            (command.type === "say" && typeof command.text === "string" && command.text.trim().length > 0))
+            validRobotProgramCommand(command) &&
+            (command.type !== "animation" || robot.animationActions[command.name])
           ).map(command => ({ ...command }));
           return robot.commandQueue.length > 0;
         },
@@ -1300,12 +1341,11 @@
           if (!robot || robot.programLoop || robot.walking || robot.falling || robot.turning) return false;
           if (!Array.isArray(commands) || !commands.length) return false;
           const validCommands = commands.filter(command =>
-            command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
-            (command.type === "turn" && (command.direction === "left" || command.direction === "right")) ||
-            (command.type === "animation" && robot.animationActions[command.name]) ||
-            (command.type === "say" && typeof command.text === "string" && command.text.trim().length > 0))
+            validRobotProgramCommand(command) &&
+            (command.type !== "animation" || robot.animationActions[command.name])
           ).map(command => ({ ...command }));
           if (!validCommands.length) return false;
+          robot.programVariables = Object.create(null);
           robot.programLoopCommands = validCommands;
           robot.programLoop = true;
           robot.commandQueue = validCommands.map(command => ({ ...command }));

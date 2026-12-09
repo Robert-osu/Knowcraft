@@ -87,6 +87,10 @@
     const wasRunning = robot.programLoop;
     robot.programLoop = false;
     robot.programLoopCommands = [];
+    robot.programStepMode = false;
+    robot.programStepPending = false;
+    robot.programStepNotified = false;
+    robot.programSessionActive = false;
     robot.commandQueue.length = 0;
     // Доводим текущий шаг/поворот до безопасного завершения, но не начинаем следующий.
     if (robot.walking) robot.stepsRemaining = 1;
@@ -451,15 +455,27 @@
         robot.speechRemaining = Math.max(0, robot.speechRemaining - dt);
         robot.speechBubble.sprite.visible = robot.speechRemaining > 0;
       }
-      if (robot.programLoop && !robot.walking && !robot.falling && !robot.turning &&
-          !robot.animationPlaying && !robot.commandQueue.length) {
+      const robotReadyForCommand = !robot.walking && !robot.falling && !robot.turning &&
+        !robot.animationPlaying && robot.speechRemaining <= 0;
+      if (robot.programLoop && robotReadyForCommand && !robot.commandQueue.length) {
         // Локальные переменные живут только в пределах одного прохода цикла.
         robot.programLocalVariables = Object.create(null);
         robot.commandQueue = robot.programLoopCommands.map(command => ({ ...command }));
       }
-      if (!robot.walking && !robot.falling && !robot.turning &&
-          !robot.animationPlaying && robot.commandQueue.length) {
+      if (robot.programStepMode && !robot.programStepPending && !robot.programStepNotified &&
+          robotReadyForCommand && robot.commandQueue.length) {
+        robot.programStepNotified = true;
+        window.dispatchEvent(new CustomEvent("devroadmap:program-step-state", {
+          detail: { paused: true, remaining: robot.commandQueue.length }
+        }));
+      }
+      if (robotReadyForCommand && robot.commandQueue.length &&
+          (!robot.programStepMode || robot.programStepPending)) {
         const command = robot.commandQueue.shift();
+        if (robot.programStepMode) {
+          robot.programStepPending = false;
+          robot.programStepNotified = false;
+        }
         if (command.type === "move") {
           robot.stepsRemaining = Math.max(1, Math.min(9999, Math.floor(Number(command.count) || 1)));
           startRobotStep();
@@ -484,6 +500,22 @@
           const passed = compareRobotVariable(actual, command.value, command.operator);
           const selected = passed ? command.trueCommands : command.falseCommands;
           robot.commandQueue.unshift(...selected.map(item => ({ ...item })));
+        }
+      }
+      if (!robot.walking && !robot.falling && !robot.turning && !robot.animationPlaying &&
+          robot.speechRemaining <= 0 && !robot.programLoop && robot.programSessionActive &&
+          !robot.commandQueue.length) {
+        robot.programSessionActive = false;
+        if (robot.programStepMode) {
+          robot.programStepMode = false;
+          robot.programStepPending = false;
+          window.dispatchEvent(new CustomEvent("devroadmap:program-step-state", {
+            detail: { paused: true, remaining: 0, completed: true }
+          }));
+        } else {
+          window.dispatchEvent(new CustomEvent("devroadmap:program-step-state", {
+            detail: { completed: true, remaining: 0 }
+          }));
         }
       }
       if (robot.turning) {
@@ -1255,6 +1287,8 @@
         gridX: 0, gridZ: 0, path: [], falling: false, fallVelocity: 0,
         fallTime: 0, fallDirection: { x: 0, z: 0 }, stepsRemaining: 0,
         commandQueue: [], programLoop: false, programLoopCommands: [],
+        programStepMode: false, programStepPending: false, programStepNotified: false,
+        programSessionActive: false,
         programVariables: Object.create(null),
         programLocalVariables: Object.create(null),
         turning: false, turnElapsed: 0, turnStartRotation: 0, turnDelta: 0,
@@ -1335,19 +1369,7 @@
       window.DevRoadmapRobot = {
         animationNames: robot.animationNames,
         runProgram(commands = []) {
-          if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
-          if (!Array.isArray(commands) || !commands.length) return false;
-          robot.programVariables = Object.create(null);
-          robot.programLocalVariables = Object.create(null);
-          robot.commandQueue = commands.filter(command =>
-            validRobotProgramCommand(command) &&
-            (command.type !== "animation" || robot.animationActions[command.name])
-          ).map(command => ({ ...command }));
-          return robot.commandQueue.length > 0;
-        },
-        startProgramLoop(commands = []) {
-          // A leftover queued command must not prevent a fresh Play press once the robot is idle.
-          if (!robot || robot.programLoop || robot.walking || robot.falling || robot.turning) return false;
+          if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length || robot.programLoop) return false;
           if (!Array.isArray(commands) || !commands.length) return false;
           const validCommands = commands.filter(command =>
             validRobotProgramCommand(command) &&
@@ -1356,9 +1378,58 @@
           if (!validCommands.length) return false;
           robot.programVariables = Object.create(null);
           robot.programLocalVariables = Object.create(null);
+          robot.programStepMode = false;
+          robot.programSessionActive = true;
+          robot.commandQueue = validCommands;
+          return true;
+        },
+        runProgramStep(commands = []) {
+          if (!robot || robot.programLoop || robot.walking || robot.falling || robot.turning || robot.animationPlaying) return false;
+          if (!robot.programSessionActive) {
+            if (!Array.isArray(commands) || !commands.length) return false;
+            const validCommands = commands.filter(command =>
+              validRobotProgramCommand(command) &&
+              (command.type !== "animation" || robot.animationActions[command.name])
+            ).map(command => ({ ...command }));
+            if (!validCommands.length) return false;
+            robot.programVariables = Object.create(null);
+            robot.programLocalVariables = Object.create(null);
+            robot.commandQueue = validCommands;
+            robot.programSessionActive = true;
+          }
+          if (!robot.commandQueue.length) {
+            robot.programSessionActive = false;
+            robot.programStepMode = false;
+            return false;
+          }
+          robot.programStepMode = true;
+          robot.programStepPending = true;
+          robot.programStepNotified = false;
+          window.dispatchEvent(new CustomEvent("devroadmap:program-step-state", {
+            detail: { paused: false, remaining: robot.commandQueue.length }
+          }));
+          return true;
+        },
+        startProgramLoop(commands = []) {
+          if (!robot || robot.programLoop || robot.walking || robot.falling || robot.turning) return false;
+          if (!Array.isArray(commands) || !commands.length) return false;
+          const validCommands = commands.filter(command =>
+            validRobotProgramCommand(command) &&
+            (command.type !== "animation" || robot.animationActions[command.name])
+          ).map(command => ({ ...command }));
+          if (!validCommands.length) return false;
+          // Продолжаем очередь и значения переменных после ручного пошагового режима.
+          if (!robot.programSessionActive) {
+            robot.programVariables = Object.create(null);
+            robot.programLocalVariables = Object.create(null);
+            robot.commandQueue = validCommands.map(command => ({ ...command }));
+          }
+          robot.programSessionActive = true;
+          robot.programStepMode = false;
+          robot.programStepPending = false;
+          robot.programStepNotified = false;
           robot.programLoopCommands = validCommands;
           robot.programLoop = true;
-          robot.commandQueue = validCommands.map(command => ({ ...command }));
           notifyProgramLoopState(true);
           return true;
         },

@@ -42,7 +42,9 @@
     scanInterval: 1800,
     maxTextNodes: 1200,
     maxWords: 450,
-    webOvershootDistance: 150
+    webOvershootDistance: 150,
+    wanderPauseMin: 60000,
+    wanderPauseMax: 90000
   };
 
   let width = 0;
@@ -190,7 +192,8 @@
     } else {
       body.goal = { x: random(60, Math.max(61, width - 60)), y: random(90, Math.max(91, height - 90)) };
     }
-    body.nextGoalAt = now + random(900, 1900);
+    // -1 means the spider is moving toward its next autonomous goal.
+    body.nextGoalAt = -1;
   }
 
   // Six legs: front, middle and rear on each side.
@@ -320,7 +323,8 @@
       body.vy = savedBody.vy * scaleY;
       body.angle = savedBody.angle;
       body.goal = scalePoint(savedBody.goal);
-      body.nextGoalAt = performance.now() + clamp(Number(savedBody.goalRemaining) || 0, 0, 5000);
+      const savedGoalRemaining = clamp(Number(savedBody.goalRemaining) || 0, 0, config.wanderPauseMax);
+      body.nextGoalAt = savedGoalRemaining > 0 ? performance.now() + savedGoalRemaining : -1;
 
       for (let i = 0; i < legs.length; i++) {
         const source = saved.legs[i];
@@ -358,7 +362,9 @@
           vy: body.vy,
           angle: body.angle,
           goal: body.goal,
-          goalRemaining: clamp(body.nextGoalAt - performance.now(), 0, 5000)
+          goalRemaining: body.nextGoalAt > 0
+            ? clamp(body.nextGoalAt - performance.now(), 0, config.wanderPauseMax)
+            : 0
         },
         legs: legs.map(leg => ({
           foot: leg.foot,
@@ -753,20 +759,37 @@
       body.x += body.vx * dt;
       body.y += body.vy * dt;
     } else {
-      if (cursorMode === "wander" && (now > body.nextGoalAt || distance(body, body.goal) < 20)) {
-        chooseGoal(now);
+      const atWanderGoal = cursorMode === "wander" && distance(body, body.goal) < 20;
+      if (atWanderGoal) {
+        // Start a long rest only after the spider reaches its destination.
+        if (body.nextGoalAt < 0) {
+          body.nextGoalAt = now + random(config.wanderPauseMin, config.wanderPauseMax);
+        } else if (now >= body.nextGoalAt) {
+          chooseGoal(now);
+        }
+      } else if (cursorMode === "wander") {
+        body.nextGoalAt = -1;
       }
-      const target = cursorMode === "flee" && fleeGoal ? fleeGoal : body.goal;
-      const dx = target.x - body.x;
-      const dy = target.y - body.y;
-      const d = Math.hypot(dx, dy) || 1;
-      const fleeBoost = cursorMode === "flee" ? 1.65 : 1;
-      const speed = config.bodySpeed * fleeBoost * clamp(d / 90, 0.35, 1);
-      const blend = 1 - Math.exp(-dt * (cursorMode === "flee" ? 4.8 : 2.8));
-      body.vx = mix(body.vx, dx / d * speed, blend);
-      body.vy = mix(body.vy, dy / d * speed, blend);
-      body.x += body.vx * dt;
-      body.y += body.vy * dt;
+
+      if (cursorMode === "wander" && atWanderGoal && body.nextGoalAt > 0) {
+        const damping = 1 - Math.exp(-dt * 8);
+        body.vx = mix(body.vx, 0, damping);
+        body.vy = mix(body.vy, 0, damping);
+        body.x += body.vx * dt;
+        body.y += body.vy * dt;
+      } else {
+        const target = cursorMode === "flee" && fleeGoal ? fleeGoal : body.goal;
+        const dx = target.x - body.x;
+        const dy = target.y - body.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const fleeBoost = cursorMode === "flee" ? 1.65 : 1;
+        const speed = config.bodySpeed * fleeBoost * clamp(d / 90, 0.35, 1);
+        const blend = 1 - Math.exp(-dt * (cursorMode === "flee" ? 4.8 : 2.8));
+        body.vx = mix(body.vx, dx / d * speed, blend);
+        body.vy = mix(body.vy, dy / d * speed, blend);
+        body.x += body.vx * dt;
+        body.y += body.vy * dt;
+      }
     }
 
     const margin = 36;

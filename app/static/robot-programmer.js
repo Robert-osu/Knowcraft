@@ -2,7 +2,6 @@
   "use strict";
 
   const workspace = document.getElementById("programmer-workspace");
-  const workspaceShell = workspace?.closest(".programmer-workspace-shell");
   const visiblePath = document.getElementById("programmer-main-connection");
   const previewPath = document.getElementById("programmer-preview-connection");
   const hitPath = document.getElementById("programmer-connection-hit");
@@ -1512,7 +1511,7 @@
       functionNameDialog = document.createElement("div");
       functionNameDialog.className = "programmer-function-dialog";
       functionNameDialog.hidden = true;
-      functionNameDialog.innerHTML = '<form class="programmer-function-dialog-card" role="dialog" aria-modal="true" aria-labelledby="programmer-function-dialog-title"><h3 id="programmer-function-dialog-title">Новая пользовательская нода</h3><label for="programmer-function-name">Название</label><input id="programmer-function-name" name="functionName" type="text" maxlength="40" autocomplete="off" placeholder="Например, Обойти препятствие" required><p class="programmer-function-dialog-error" aria-live="polite"></p><div class="programmer-function-dialog-actions"><button class="secondary-button" type="button" data-function-dialog-cancel>Отмена</button><button class="primary-button" type="submit">Создать ноду</button></div></form>';
+      functionNameDialog.innerHTML = '<form class="programmer-function-dialog-card" role="dialog" aria-modal="true" aria-labelledby="programmer-function-dialog-title"><h3 id="programmer-function-dialog-title">Новая пользовательская нода</h3><label for="programmer-function-name">Название</label><input id="programmer-function-name" name="functionName" type="text" maxlength="40" autocomplete="off" placeholder="Например, Обойти препятствие"><p class="programmer-function-dialog-error" aria-live="polite"></p><div class="programmer-function-dialog-actions"><button class="secondary-button" type="button" data-function-dialog-cancel>Отмена</button><button class="primary-button" type="submit">Создать ноду</button></div></form>';
       workspaceShell.appendChild(functionNameDialog);
       const form = functionNameDialog.querySelector("form");
       const input = functionNameDialog.querySelector("input");

@@ -122,13 +122,7 @@
       { kind: "message", icon: "💬", label: "Сообщение", className: "is-message" },
       { kind: "variable", icon: "x=", label: "Переменная", className: "is-variable" },
       { kind: "branch", icon: "⑂", label: "Условие", className: "is-branch" },
-      { kind: "empty", icon: "◇", label: "Пустая", className: "is-empty" },
-      ...Array.from({ length: 5 }, (_, index) => ({
-        kind: "test-" + (index + 1),
-        icon: String(index + 1),
-        label: "Тест " + (index + 1),
-        className: "is-test"
-      }))
+      { kind: "empty", icon: "◇", label: "Пустая", className: "is-empty" }
     ];
     customFunctions.forEach(definition => options.push({
       kind: "function:" + definition.id,

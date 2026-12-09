@@ -1216,6 +1216,7 @@
       ["==", "!=", ">", "<", ">=", "<="].includes(command.operator) &&
       (typeof command.value === "string" || Number.isFinite(command.value)) &&
       validNext(command.trueIndex) && validNext(command.falseIndex);
+    if (command.type === "jump") return validNext(command.nextIndex);
     return false;
   }
 

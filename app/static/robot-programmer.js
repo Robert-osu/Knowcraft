@@ -1209,70 +1209,98 @@
   function buildCommands() {
     function parseNodeValue(value) {
       const trimmed = String(value).trim();
-      if (/^-?(?:\d+\.?\d*|\.\d+)$/.test(trimmed)) return Number(trimmed);
+      if (/^-?(?:\\d+\\.?\\d*|\\.\\d+)$/.test(trimmed)) return Number(trimmed);
       return trimmed;
     }
-    function compilePath(firstId, visited) {
-      const commands = [];
-      let current = firstId;
-      const pathVisited = new Set(visited);
-      while (current) {
-        // Повторная нода завершает текущую ветку обхода: цикл не выполняем бесконечно.
-        if (pathVisited.has(current)) break;
-        pathVisited.add(current);
-        const node = nodeById.get(current);
-        if (!node) break;
-        if (node.classList.contains("program-node-branch")) {
-          const variable = (node.querySelector('[data-role="variable-name"]')?.value || "").trim();
-          const operator = node.querySelector('[data-role="condition-operator"]')?.value || "==";
-          const rawValue = (node.querySelector('[data-role="condition-value"]')?.value || "").trim();
-          if (!variable) throw new Error("Укажи имя переменной в ноде условия");
-          if (!/^[a-zA-Zа-яА-ЯёЁ_][a-zA-Zа-яА-ЯёЁ0-9_]*$/.test(variable)) throw new Error("Некорректное имя переменной в условии");
-          if (!rawValue) throw new Error("Укажи значение для сравнения");
-          const yes = edges.find(edge => edge.from === current && edge.fromPort === "true");
-          const no = edges.find(edge => edge.from === current && edge.fromPort === "false");
-          if (!yes || !no) throw new Error("Подключи обе ветки ноды условия: «Да» и «Нет»");
-          commands.push({ type: "branch", variable, operator, value: parseNodeValue(rawValue),
-            trueCommands: compilePath(yes.to, pathVisited), falseCommands: compilePath(no.to, pathVisited) });
-          return commands;
-        }
-        if (node.classList.contains("program-node-variable")) {
-          const name = (node.querySelector('[data-role="variable-name"]')?.value || "").trim();
-          const rawValue = (node.querySelector('[data-role="variable-value"]')?.value || "").trim();
-          if (!name) throw new Error("Укажи имя переменной");
-          if (!/^[a-zA-Zа-яА-ЯёЁ_][a-zA-Zа-яА-ЯёЁ0-9_]*$/.test(name)) throw new Error("Имя переменной: буквы, цифры и подчёркивание");
-          if (!rawValue) throw new Error("Укажи значение переменной");
-          const scope = node.querySelector('[data-role="variable-scope"]')?.value === "local" ? "local" : "global";
-          commands.push({ type: "set", name, scope, value: parseNodeValue(rawValue) });
-        } else if (node.classList.contains("program-node-turn")) {
-          commands.push({ type: "turn", direction: node.querySelector("select")?.value === "left" ? "left" : "right" });
-        } else if (node.classList.contains("program-node-animation")) {
-          const name = node.querySelector("select")?.value || "";
-          if (!name) throw new Error("Выбери анимацию персонажа");
-          commands.push({ type: "animation", name });
-        } else if (node.classList.contains("program-node-message")) {
-          const message = (node.querySelector("textarea")?.value || "").trim();
-          if (!message) throw new Error("Напиши сообщение для персонажа");
-          commands.push({ type: "say", text: message.slice(0, 120) });
-        } else if (node.classList.contains("program-node-action")) {
-          const field = node.querySelector('input[type="number"]');
-          const parsed = Number.parseInt(field?.value || "1", 10);
-          const count = Number.isFinite(parsed) ? Math.max(1, Math.min(99, parsed)) : 1;
-          if (field) field.value = String(count);
-          const previous = commands[commands.length - 1];
-          if (previous?.type === "move") previous.count += count;
-          else commands.push({ type: "move", count });
-        }
-        const edge = edges.find(item => item.from === current && (item.fromPort || "output") === "output");
-        if (!edge) break;
-        current = edge.to;
-      }
-      return commands;
+    function outgoing(nodeId, portName = "output") {
+      return edges.find(edge => edge.from === nodeId && (edge.fromPort || "output") === portName)?.to || null;
     }
-    const first = edges.find(item => item.from === startNode.id && (item.fromPort || "output") === "output");
-    return first ? compilePath(first.to, new Set([startNode.id])) : [];
-  }
+    function resolveExecutable(nodeId, portName = "output") {
+      let current = outgoing(nodeId, portName);
+      const seen = new Set();
+      while (current) {
+        if (seen.has(current)) return null;
+        seen.add(current);
+        const node = nodeById.get(current);
+        if (!node) return null;
+        if (!node.classList.contains("program-node-empty")) return current;
+        current = outgoing(current, "output");
+      }
+      return null;
+    }
 
+    const entryId = resolveExecutable(startNode.id);
+    if (!entryId) return { commands: [], entryIndex: -1 };
+    const reachable = new Set();
+    const pending = [entryId];
+    while (pending.length) {
+      const id = pending.pop();
+      if (!id || reachable.has(id)) continue;
+      const node = nodeById.get(id);
+      if (!node || node.classList.contains("program-node-empty")) continue;
+      reachable.add(id);
+      if (node.classList.contains("program-node-branch")) {
+        const yes = resolveExecutable(id, "true");
+        const no = resolveExecutable(id, "false");
+        if (!yes || !no) throw new Error("Подключи обе ветки ноды условия: «Да» и «Нет»");
+        pending.push(yes, no);
+      } else {
+        const next = resolveExecutable(id);
+        if (next) pending.push(next);
+      }
+    }
+
+    const ids = [...reachable];
+    const indexById = new Map(ids.map((id, index) => [id, index]));
+    const commands = ids.map(id => {
+      const node = nodeById.get(id);
+      if (node.classList.contains("program-node-branch")) {
+        const variable = (node.querySelector('[data-role="variable-name"]')?.value || "").trim();
+        const operator = node.querySelector('[data-role="condition-operator"]')?.value || "==";
+        const rawValue = (node.querySelector('[data-role="condition-value"]')?.value || "").trim();
+        if (!variable) throw new Error("Укажи имя переменной в ноде условия");
+        if (!/^[a-zA-Zа-яА-ЯёЁ_][a-zA-Zа-яА-ЯёЁ0-9_]*$/.test(variable)) throw new Error("Некорректное имя переменной в условии");
+        if (!rawValue) throw new Error("Укажи значение для сравнения");
+        return { type: "branch", nodeId: id, variable, operator, value: parseNodeValue(rawValue),
+          trueIndex: indexById.get(resolveExecutable(id, "true")) ?? -1,
+          falseIndex: indexById.get(resolveExecutable(id, "false")) ?? -1 };
+      }
+      if (node.classList.contains("program-node-variable")) {
+        const name = (node.querySelector('[data-role="variable-name"]')?.value || "").trim();
+        const rawValue = (node.querySelector('[data-role="variable-value"]')?.value || "").trim();
+        if (!name) throw new Error("Укажи имя переменной");
+        if (!/^[a-zA-Zа-яА-ЯёЁ_][a-zA-Zа-яА-ЯёЁ0-9_]*$/.test(name)) throw new Error("Имя переменной: буквы, цифры и подчёркивание");
+        if (!rawValue) throw new Error("Укажи значение переменной");
+        const scope = node.querySelector('[data-role="variable-scope"]')?.value === "local" ? "local" : "global";
+        return { type: "set", nodeId: id, scope, name, value: parseNodeValue(rawValue),
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-turn")) {
+        return { type: "turn", nodeId: id, direction: node.querySelector("select")?.value === "left" ? "left" : "right",
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-animation")) {
+        const name = node.querySelector("select")?.value || "";
+        if (!name) throw new Error("Выбери анимацию персонажа");
+        return { type: "animation", nodeId: id, name, nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-message")) {
+        const message = (node.querySelector("textarea")?.value || "").trim();
+        if (!message) throw new Error("Напиши сообщение для персонажа");
+        return { type: "say", nodeId: id, text: message.slice(0, 120),
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-action")) {
+        const field = node.querySelector('input[type="number"]');
+        const parsed = Number.parseInt(field?.value || "1", 10);
+        const count = Number.isFinite(parsed) ? Math.max(1, Math.min(99, parsed)) : 1;
+        if (field) field.value = String(count);
+        return { type: "move", nodeId: id, count, nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      return null;
+    }).filter(Boolean);
+    return { commands, entryIndex: indexById.get(entryId) ?? -1 };
+  }
   const playButton = document.getElementById("programmer-play");
   let programLoopRunning = false;
 
@@ -1282,12 +1310,12 @@
       return null;
     }
     try {
-      const commands = buildCommands();
-      if (!commands.length) {
+      const plan = buildCommands();
+      if (!plan.commands.length || plan.entryIndex < 0) {
         if (status) status.textContent = "В программе пока нет действий";
         return null;
       }
-      return commands;
+      return plan;
     } catch (error) {
       if (status) status.textContent = error.message;
       return null;
@@ -1304,9 +1332,9 @@
       robot.stopProgramLoop();
       return;
     }
-    const commands = getProgramCommands();
-    if (!commands) return;
-    const started = robot.startProgramLoop(commands);
+    const plan = getProgramCommands();
+    if (!plan) return;
+    const started = robot.startProgramLoop(plan);
     if (!started && status) status.textContent = "Робот сейчас занят";
     save();
   });
@@ -1337,9 +1365,9 @@
       if (status) status.textContent = "Робот ещё загружается";
       return;
     }
-    const commands = getProgramCommands();
-    if (!commands) return;
-    const started = robot.runProgramStep(commands);
+    const plan = getProgramCommands();
+    if (!plan) return;
+    const started = robot.runProgramStep(plan);
     if (status) status.textContent = started ? "Выполняется одна нода…" : "Нет следующей ноды или робот занят";
     save();
   };

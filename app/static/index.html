@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/static/styles.css?v=header-hitarea-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
   <link rel="stylesheet" href="/static/island.css?v=island-zoom-2">
-  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-animation-node-1">
+  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-logic-branch-1">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
   </script>
@@ -157,7 +157,7 @@
           <article class="program-node program-node-branch" id="program-node-branch" hidden aria-label="Шаблон ноды условия">
             <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">⑂</span><span>Условие</span><span class="program-node-menu">•••</span></header>
-            <div class="program-node-body"><strong>Проверить переменную</strong><label class="program-node-setting" for="program-node-branch-name">Переменная</label><input class="program-node-number" id="program-node-branch-name" data-role="variable-name" type="text" maxlength="32" placeholder="score"><label class="program-node-setting" for="program-node-branch-operator">Условие</label><select class="program-node-number" id="program-node-branch-operator" data-role="condition-operator"><option value="==">равно</option><option value="!=">не равно</option><option value=">">больше</option><option value="<">меньше</option><option value=">=">не меньше</option><option value="<=">не больше</option></select><label class="program-node-setting" for="program-node-branch-value">Сравнить со значением</label><input class="program-node-number" id="program-node-branch-value" data-role="condition-value" type="text" maxlength="64" placeholder="10"><small>Подключи оба выхода: Да и Нет</small></div>
+            <div class="program-node-body"><strong>Проверить переменную</strong><label class="program-node-setting" for="program-node-branch-name">Переменная</label><input class="program-node-number" id="program-node-branch-name" data-role="variable-name" type="text" maxlength="32" placeholder="score"><label class="program-node-setting" for="program-node-branch-operator">Условие</label><select class="program-node-number" id="program-node-branch-operator" data-role="condition-operator"><option value="==">равно</option><option value="!=">не равно</option><option value="&gt;">больше</option><option value="&lt;">меньше</option><option value="&gt;=">не меньше</option><option value="&lt;=">не больше</option></select><label class="program-node-setting" for="program-node-branch-value">Сравнить со значением</label><input class="program-node-number" id="program-node-branch-value" data-role="condition-value" type="text" maxlength="64" placeholder="10"><small>Подключи оба выхода: Да и Нет</small></div>
             <span class="program-node-port program-node-port-output program-node-port-output-true" data-port="true" aria-label="Да"></span>
             <span class="program-node-port program-node-port-output program-node-port-output-false" data-port="false" aria-label="Нет"></span>
           </article>

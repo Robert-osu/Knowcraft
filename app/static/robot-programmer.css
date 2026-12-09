@@ -408,3 +408,11 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-animation .program-node-body select{max-width:100%;min-width:0}
 .programmer-pie-option.is-animation{background:#eef1ff;color:#596bd0;border-color:#d9dfff}
 .programmer-pie-option.is-animation:hover,.programmer-pie-option.is-animation.is-active{background:#dfe5ff}
+
+
+/* Нода реплики персонажа */
+.program-node-message .program-node-header{background:#fff3e8}
+.program-node-message .program-node-icon{background:#ffe3c7;color:#a85b22}
+.program-node-message textarea{width:100%;min-height:68px;resize:vertical;box-sizing:border-box;white-space:pre-wrap}
+.programmer-pie-option.is-message{background:#fff3e8;color:#a85b22;border-color:#f3d8bf}
+.programmer-pie-option.is-message .programmer-pie-icon{background:#ffe3c7;color:#a85b22}

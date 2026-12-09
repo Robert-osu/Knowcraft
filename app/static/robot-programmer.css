@@ -448,3 +448,46 @@ body:has(#programmer-view:not(.hidden)){
   font-weight: 800;
 }
 
+
+
+/* Диалог создания функции находится внутри полноэкранного редактора. */
+.programmer-function-dialog{
+  position:absolute;
+  inset:0;
+  z-index:50;
+  display:grid;
+  place-items:center;
+  padding:20px;
+  box-sizing:border-box;
+  background:rgba(18,26,47,.38);
+  backdrop-filter:blur(3px);
+}
+.programmer-function-dialog[hidden]{display:none}
+.programmer-function-dialog-card{
+  display:grid;
+  gap:12px;
+  width:min(420px,100%);
+  padding:22px;
+  box-sizing:border-box;
+  border:1px solid #e0e5f0;
+  border-radius:16px;
+  background:#fff;
+  box-shadow:0 20px 60px rgba(15,25,48,.25);
+  color:#293449;
+}
+.programmer-function-dialog-card h3{margin:0;font-size:18px}
+.programmer-function-dialog-card label{font-size:13px;font-weight:700;color:#68758a}
+.programmer-function-dialog-card input{
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  padding:11px 12px;
+  border:1px solid #dce3ed;
+  border-radius:9px;
+  color:#293449;
+  font:inherit;
+}
+.programmer-function-dialog-card input:focus{outline:2px solid #9aa9ef;outline-offset:1px}
+.programmer-function-dialog-error{min-height:16px;margin:0;color:#b84435;font-size:12px}
+.programmer-function-dialog-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+@media(max-width:480px){.programmer-function-dialog-card{padding:18px}.programmer-function-dialog-actions button{flex:1}}

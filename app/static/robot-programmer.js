@@ -1343,14 +1343,7 @@
     if (status) status.textContent = started ? "Выполняется одна нода…" : "Нет следующей ноды или робот занят";
     save();
   };
-  document.getElementById("programmer-run-once")?.addEventListener("click", () => {
-    const robot = window.DevRoadmapRobot;
-    const commands = getProgramCommands();
-    if (!robot || !commands) return;
-    const started = robot.runProgram(commands);
-    if (status) status.textContent = started ? "Программа выполняется…" : "Робот сейчас занят";
-    save();
-  });
+  document.getElementById("programmer-run-once")?.addEventListener("click", runSinglePass);
   document.getElementById("programmer-run-step")?.addEventListener("click", runSinglePass);
 
   window.addEventListener("devroadmap:program-step-state", event => {

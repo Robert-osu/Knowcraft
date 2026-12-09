@@ -124,12 +124,12 @@
       { kind: "branch", icon: "⑂", label: "Условие", className: "is-branch" },
       { kind: "empty", icon: "◇", label: "Пустая", className: "is-empty" }
     ];
-    customFunctions.forEach(definition => options.push({
-      kind: "function:" + definition.id,
+    options.push({
+      kind: "function-call",
       icon: "ƒ",
-      label: definition.name,
+      label: "Вызов пользовательской ноды",
       className: "is-function"
-    }));
+    });
     quickMenuOptions = options;
 
     const diameter = 420;
@@ -175,12 +175,10 @@
     if (!quickMenu || !quickMenuPosition) return;
     const point = { ...quickMenuPosition };
     closeQuickNodeMenu();
-    const isFunction = kind.startsWith("function:");
+    const isFunctionCall = kind === "function-call";
     const isTest = kind.startsWith("test-");
-    if (isFunction) {
-      const definition = customFunctions.find(item => item.id === kind.slice("function:".length));
-      if (!definition) return;
-      const node = createFunctionNode(definition, point);
+    if (isFunctionCall) {
+      const node = createFunctionNode(point);
       if (!node) return;
       selectedNodes.clear();
       selectedNodes.add(node);
@@ -797,8 +795,20 @@
         const functionSequence = Number.parseInt(saved.id.split("-").pop(), 10);
         if (Number.isFinite(functionSequence)) quickNodeSequence = Math.max(quickNodeSequence, functionSequence);
         functionNode.dataset.functionId = definition.id;
-        functionNode.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span></span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская функция</strong><small>Выполнить сохранённую последовательность</small></div>';
-        functionNode.querySelector(".program-node-header span:nth-child(2)").textContent = definition.name;
+        functionNode.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span>Вызов ноды</span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская нода</strong><select data-role="function-select" aria-label="Выбрать пользовательскую ноду"></select><small>Выполнить выбранную последовательность</small></div>';
+        const functionSelect = functionNode.querySelector('[data-role="function-select"]');
+        customFunctions.forEach(item => {
+          const option = document.createElement("option");
+          option.value = item.id;
+          option.textContent = item.name;
+          functionSelect.appendChild(option);
+        });
+        functionSelect.value = definition.id;
+        functionSelect.addEventListener("change", () => {
+          if (functionSelect.value) functionNode.dataset.functionId = functionSelect.value;
+          else delete functionNode.dataset.functionId;
+          save();
+        });
         functionNode.style.left = "0px";
         functionNode.style.top = "0px";
         workspace.appendChild(functionNode);
@@ -1327,9 +1337,10 @@
     const commands = ids.map(id => {
       const node = nodeById.get(id);
       if (node.classList.contains("program-node-function")) {
-        const functionId = node.dataset.functionId;
+        const functionId = node.querySelector('[data-role="function-select"]')?.value || node.dataset.functionId;
         const definition = customFunctions.find(item => item.id === functionId);
-        if (!definition) throw new Error("Пользовательская нода не найдена в библиотеке");
+        if (!definition) throw new Error("Выбери пользовательскую ноду из списка");
+        node.dataset.functionId = definition.id;
         return { type: "jump", nodeId: id, nextIndex: -1, functionDefinition: definition };
       }
       if (node.classList.contains("program-node-branch")) {
@@ -1432,15 +1443,31 @@
     return null;
   }
 
-  function createFunctionNode(definition, point) {
+  function createFunctionNode(point, savedFunctionId = "") {
     const node = document.createElement("article");
     node.className = "program-node program-node-function";
     node.id = "program-node-function-quick-" + (++quickNodeSequence);
-    node.dataset.functionId = definition.id;
-    node.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span></span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская функция</strong><small>Выполнить сохранённую последовательность</small></div>';
-    node.querySelector(".program-node-header span:nth-child(2)").textContent = definition.name;
-    node.style.left = Math.max(0, Math.min(workspace.offsetWidth - 190, point.x - 95)) + "px";
-    node.style.top = Math.max(0, Math.min(workspace.offsetHeight - 120, point.y - 60)) + "px";
+    const selectedId = customFunctions.some(item => item.id === savedFunctionId)
+      ? savedFunctionId : (customFunctions[0]?.id || "");
+    if (selectedId) node.dataset.functionId = selectedId;
+    const options = customFunctions.map(item =>
+      '<option value="' + item.id.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;") + '">' +
+      item.name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + '</option>'
+    ).join("");
+    node.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span>Вызов ноды</span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская нода</strong><select data-role="function-select" aria-label="Выбрать пользовательскую ноду">' +
+      (options || '<option value="">Нет сохранённых нод</option>') + '</select><small>Выполнить выбранную последовательность</small></div>';
+    const select = node.querySelector('[data-role="function-select"]');
+    if (select) {
+      select.value = selectedId;
+      select.disabled = customFunctions.length === 0;
+      select.addEventListener("change", () => {
+        if (select.value) node.dataset.functionId = select.value;
+        else delete node.dataset.functionId;
+        save();
+      });
+    }
+    node.style.left = Math.max(0, Math.min(workspace.offsetWidth - 210, point.x - 105)) + "px";
+    node.style.top = Math.max(0, Math.min(workspace.offsetHeight - 140, point.y - 70)) + "px";
     workspace.appendChild(node);
     nodes.push(node);
     nodeById.set(node.id, node);

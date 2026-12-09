@@ -245,9 +245,14 @@
     if (event.code !== "Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
     const focusedFullscreenButton = target instanceof HTMLElement && target.id === "programmer-fullscreen";
+    const focusedSelect = target instanceof HTMLSelectElement && workspace.contains(target);
     const editable = target instanceof HTMLElement &&
       (target.isContentEditable || target.matches("input, textarea, select"));
-    if (editable) return;
+    if (editable && !focusedSelect) return;
+
+    // Если нативный select удержал фокус после клика снаружи,
+    // пробел должен открыть меню редактора, а не повторно раскрыть список.
+    if (focusedSelect) target.blur();
 
     const pointerInsideViewport = workspaceViewport && lastWorkspacePointer && (() => {
       const rect = workspaceViewport.getBoundingClientRect();

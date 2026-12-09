@@ -9,7 +9,8 @@
   const moveNode = document.getElementById("program-node-move");
   const turnNode = document.getElementById("program-node-turn");
   const emptyNode = document.getElementById("program-node-empty");
-  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode) return;
+  const animationNode = document.getElementById("program-node-animation");
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode) return;
 
   function cloneNode(source, suffix, left) {
     const clone = source.cloneNode(true);
@@ -99,6 +100,7 @@
     const options = [
       { kind: "move", icon: "↗", label: "Движение", className: "is-move" },
       { kind: "turn", icon: "↻", label: "Поворот", className: "is-turn" },
+      { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" },
       { kind: "empty", icon: "◇", label: "Пустая", className: "is-empty" },
       ...Array.from({ length: 5 }, (_, index) => ({
         kind: "test-" + (index + 1),
@@ -153,7 +155,8 @@
     const point = { ...quickMenuPosition };
     closeQuickNodeMenu();
     const isTest = kind.startsWith("test-");
-    const source = kind === "move" || isTest ? moveNode : kind === "turn" ? turnNode : emptyNode;
+    const source = kind === "move" || isTest ? moveNode :
+      kind === "turn" ? turnNode : kind === "animation" ? animationNode : emptyNode;
     const sequence = ++quickNodeSequence;
     const node = cloneNode(source, "quick-" + sequence, 0);
     if (isTest) {
@@ -296,7 +299,9 @@
     const payload = {
       version: 1,
       nodes: copied.map(node => ({
-        type: node.classList.contains("program-node-turn") ? "turn" : node.classList.contains("program-node-empty") ? "empty" : "move",
+        type: node.classList.contains("program-node-turn") ? "turn" :
+          node.classList.contains("program-node-animation") ? "animation" :
+          node.classList.contains("program-node-empty") ? "empty" : "move",
         x: node.offsetLeft - left,
         y: node.offsetTop - top,
         values: Array.from(node.querySelectorAll("input, select, textarea")).map(field => field.value)
@@ -343,7 +348,9 @@
     const created = [];
 
     payload.nodes.forEach((saved, index) => {
-      const template = saved.type === "turn" ? turnNode : saved.type === "move" ? moveNode : saved.type === "empty" ? emptyNode : null;
+      const template = saved.type === "turn" ? turnNode :
+        saved.type === "animation" ? animationNode :
+        saved.type === "move" ? moveNode : saved.type === "empty" ? emptyNode : null;
       if (!template) return;
       const node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
       Array.from(node.querySelectorAll("input, select, textarea")).forEach((field, fieldIndex) => {
@@ -705,6 +712,7 @@
       const template = testMatch ? moveNode :
         saved.id.startsWith(moveNode.id + "-quick-") ? moveNode :
         saved.id.startsWith(turnNode.id + "-quick-") ? turnNode :
+        saved.id.startsWith(animationNode.id + "-quick-") ? animationNode :
         saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
       if (!template) return;
       const suffix = testMatch ? "quick-" + testMatch[2] : saved.id.slice(template.id.length + 1);
@@ -737,7 +745,12 @@
         Object.entries(saved.parameters).forEach(([id, value]) => {
           const field = node.querySelector("#" + CSS.escape(id));
           if (field && (typeof value === "string" || typeof value === "number")) {
-            field.value = String(value);
+            if (field.tagName === "SELECT" && node.classList.contains("program-node-animation") &&
+                !Array.from(field.options).some(option => option.value === String(value))) {
+              field.dataset.savedValue = String(value);
+            } else {
+              field.value = String(value);
+            }
           }
         });
       }
@@ -1140,6 +1153,34 @@
     importInput.value = "";
   });
 
+  function syncRobotAnimationOptions(names) {
+    if (!Array.isArray(names) || !names.length) return;
+    const selects = [animationNode.querySelector("select"),
+      ...nodes.filter(node => node.classList.contains("program-node-animation"))
+        .map(node => node.querySelector("select"))].filter(Boolean);
+    selects.forEach(select => {
+      const selected = select.value || select.dataset.savedValue || "";
+      select.replaceChildren();
+      names.forEach(name => {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        select.appendChild(option);
+      });
+      select.value = names.includes(selected) ? selected : names[0];
+      delete select.dataset.savedValue;
+    });
+    animationNode.querySelector(".program-node-body small").textContent =
+      names.length + " анимаций доступно";
+  }
+
+  window.addEventListener("devroadmap:robot-animations-ready", event => {
+    syncRobotAnimationOptions(event.detail?.names);
+  });
+  if (Array.isArray(window.DevRoadmapRobot?.animationNames)) {
+    syncRobotAnimationOptions(window.DevRoadmapRobot.animationNames);
+  }
+
   function buildCommands() {
     const commands = [];
     const visited = new Set([startNode.id]);
@@ -1155,6 +1196,10 @@
       if (node.classList.contains("program-node-turn")) {
         const direction = node.querySelector("select")?.value === "left" ? "left" : "right";
         commands.push({ type: "turn", direction });
+      } else if (node.classList.contains("program-node-animation")) {
+        const name = node.querySelector("select")?.value || "";
+        if (!name) throw new Error("Выбери анимацию персонажа");
+        commands.push({ type: "animation", name });
       } else if (node.classList.contains("program-node-action")) {
         const field = node.querySelector('input[type="number"]');
         const parsed = Number.parseInt(field?.value || "1", 10);

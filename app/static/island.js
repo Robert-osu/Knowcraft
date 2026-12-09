@@ -380,6 +380,10 @@
       dayNight.moon.material.opacity = clamp((night - .25) * 1.5, 0, .82);
       dayNight.moon.position.set(8.0 - Math.sin(phase * Math.PI * 2) * 2, 2.5 + night * 4.0, -20);
       dayNight.cloudLight.copy(dayNight.colors.cloudDay).lerp(dayNight.colors.cloudNight, night * .72);
+      // The street lamp fades in with the night instead of adding light during daytime.
+      if (dayNight.lampLight) {
+        dayNight.lampLight.intensity = Math.pow(night, 1.6) * 3.2;
+      }
     }
 
     if (updateDecorations) {
@@ -605,6 +609,7 @@
       dayNight = {
         hemi,
         sunLight: sun,
+        lampLight: null,
         cloudLight,
         skyScratch: new THREE.Color(),
         horizonScratch: new THREE.Color(),
@@ -1027,6 +1032,13 @@
 
       root.position.set(0, .02, 2);
       root.rotation.y = Math.PI;
+
+      // Warm pool of light beneath the lamp; intensity follows the day/night cycle.
+      const lampLight = new THREE.PointLight(0xffd49a, 0, 5.5, 2);
+      lampLight.position.set(0, 2.12, 0);
+      root.add(lampLight);
+      if (dayNight) dayNight.lampLight = lampLight;
+
       island.add(root);
       console.info('Island street lamp loaded:', "big_fonar");
     } catch (error) {

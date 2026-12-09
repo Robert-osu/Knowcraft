@@ -447,6 +447,10 @@
         zoomStepButton.textContent = robot.falling ? "Робот падает…" : robot.walking ? "Шаг выполняется…" : "Сделать шаг";
       }
       if (robot.mixer && !reducedMotion.matches) robot.mixer.update(dt);
+      if (robot.speechRemaining > 0) {
+        robot.speechRemaining = Math.max(0, robot.speechRemaining - dt);
+        robot.speechBubble.sprite.visible = robot.speechRemaining > 0;
+      }
       if (robot.programLoop && !robot.walking && !robot.falling && !robot.turning &&
           !robot.animationPlaying && !robot.commandQueue.length) {
         robot.commandQueue = robot.programLoopCommands.map(command => ({ ...command }));
@@ -464,6 +468,8 @@
           robot.turning = true;
         } else if (command.type === "animation") {
           robot.playAnimation(command.name);
+        } else if (command.type === "say") {
+          robot.say(command.text);
         }
       }
       if (robot.turning) {
@@ -1154,6 +1160,21 @@
       lean.name = "RobotLeanPivot";
       root.add(lean);
       lean.add(gltf.scene);
+
+      const speechCanvas = document.createElement("canvas");
+      speechCanvas.width = 512;
+      speechCanvas.height = 160;
+      const speechContext = speechCanvas.getContext("2d");
+      const speechTexture = new THREE.CanvasTexture(speechCanvas);
+      speechTexture.minFilter = THREE.LinearFilter;
+      const speechSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: speechTexture, transparent: true, depthTest: false, depthWrite: false
+      }));
+      speechSprite.position.set(0, 3.15, 0);
+      speechSprite.scale.set(4.3, 1.35, 1);
+      speechSprite.visible = false;
+      root.add(speechSprite);
+      const speechBubble = { canvas: speechCanvas, context: speechContext, texture: speechTexture, sprite: speechSprite };
       island.add(root);
 
       const mixer = new THREE.AnimationMixer(gltf.scene);
@@ -1180,7 +1201,8 @@
         root, lean, mixer, actions, animationActions,
         animationNames: gltf.animations.map((clip) => clip.name),
         activeAction: null, animationPlaying: false, animationAction: null,
-        walking: false, moveSpeed: 0, speed: 1.44, stateTime: 1.8,
+        speechBubble, speechRemaining: 0,
+        walking: false, moveSpeed: 0, speed: 1.44,
         random: makeRandom(9041),
         gridX: 0, gridZ: 0, path: [], falling: false, fallVelocity: 0,
         fallTime: 0, fallDirection: { x: 0, z: 0 }, stepsRemaining: 0,
@@ -1200,6 +1222,43 @@
           next.reset().fadeIn(.3).play();
           if (this.activeAction && this.activeAction !== next) this.activeAction.fadeOut(.3);
           this.activeAction = next;
+        },
+        say(message) {
+          const text = String(message || "").trim().slice(0, 120);
+          if (!text || !speechBubble.context) return false;
+          const ctx = speechBubble.context;
+          const canvas = speechBubble.canvas;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "rgba(255,255,255,0.97)";
+          ctx.strokeStyle = "#667be0";
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.roundRect(10, 10, 492, 140, 28);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#26334d";
+          ctx.font = "bold 34px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          const words = text.split(/\s+/);
+          const lines = [];
+          let line = "";
+          words.forEach(word => {
+            const candidate = line ? line + " " + word : word;
+            if (ctx.measureText(candidate).width > 440 && line) {
+              lines.push(line);
+              line = word;
+            } else line = candidate;
+          });
+          if (line) lines.push(line);
+          const visibleLines = lines.slice(0, 3);
+          const lineHeight = 39;
+          const startY = 80 - (visibleLines.length - 1) * lineHeight / 2;
+          visibleLines.forEach((item, index) => ctx.fillText(item, 256, startY + index * lineHeight, 440));
+          speechBubble.texture.needsUpdate = true;
+          this.speechRemaining = 4.2;
+          speechBubble.sprite.visible = true;
+          return true;
         },
         playAnimation(name) {
           const action = this.animationActions[name];
@@ -1231,7 +1290,8 @@
           robot.commandQueue = commands.filter(command =>
             command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
             (command.type === "turn" && (command.direction === "left" || command.direction === "right")) ||
-            (command.type === "animation" && robot.animationActions[command.name]))
+            (command.type === "animation" && robot.animationActions[command.name]) ||
+            (command.type === "say" && typeof command.text === "string" && command.text.trim().length > 0))
           ).map(command => ({ ...command }));
           return robot.commandQueue.length > 0;
         },
@@ -1242,7 +1302,8 @@
           const validCommands = commands.filter(command =>
             command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
             (command.type === "turn" && (command.direction === "left" || command.direction === "right")) ||
-            (command.type === "animation" && robot.animationActions[command.name]))
+            (command.type === "animation" && robot.animationActions[command.name]) ||
+            (command.type === "say" && typeof command.text === "string" && command.text.trim().length > 0))
           ).map(command => ({ ...command }));
           if (!validCommands.length) return false;
           robot.programLoopCommands = validCommands;

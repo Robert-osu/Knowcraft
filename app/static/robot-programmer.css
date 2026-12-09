@@ -109,11 +109,13 @@
 
 
 /* Фиксированный контрол масштаба в левом верхнем углу редактора */
-.programmer-zoom-control{position:absolute;top:14px;left:14px;z-index:11;display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid #dfe5f1;border-radius:11px;background:rgba(255,255,255,.96);box-shadow:0 3px 12px rgba(28,36,48,.12);color:#536078;font-size:12px;font-weight:700}
+.programmer-editor-toolbar{position:absolute;top:14px;left:14px;z-index:11;display:flex;align-items:center;gap:8px}
+.programmer-zoom-control{position:static;display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid #dfe5f1;border-radius:11px;background:rgba(255,255,255,.96);box-shadow:0 3px 12px rgba(28,36,48,.12);color:#536078;font-size:12px;font-weight:700}
+.programmer-editor-toolbar #programmer-create-function{min-height:40px;padding:0 12px;border-radius:11px;white-space:nowrap;box-shadow:0 3px 12px rgba(28,36,48,.12)}
 .programmer-zoom-control input{width:112px;margin:0;accent-color:#5369dc;cursor:pointer}
 .programmer-zoom-control output{min-width:38px;text-align:right;color:#5369dc;font-variant-numeric:tabular-nums}
-.programmer-workspace-shell:fullscreen .programmer-zoom-control{top:16px;left:16px}
-@media(max-width:700px){.programmer-zoom-control{top:10px;left:10px;gap:6px;padding:7px 9px}.programmer-zoom-control input{width:76px}}
+.programmer-workspace-shell:fullscreen .programmer-editor-toolbar{top:16px;left:16px}
+@media(max-width:700px){.programmer-editor-toolbar{top:10px;left:10px;gap:6px}.programmer-zoom-control{gap:6px;padding:7px 9px}.programmer-zoom-control input{width:76px}.programmer-editor-toolbar #programmer-create-function{min-height:36px;padding:0 8px;font-size:10px}}
 
 /* Быстрое меню добавления нод вокруг курсора */
 .programmer-pie-menu{position:absolute;z-index:30;width:420px;height:420px;cursor:pointer;box-sizing:border-box;border:0;border-radius:50%;background:transparent;box-shadow:none;pointer-events:none}
@@ -446,6 +448,3 @@ body:has(#programmer-view:not(.hidden)){
   font-weight: 800;
 }
 
-
-.programmer-zoom-control #programmer-create-function{min-height:30px;padding:0 10px;border-radius:8px;font-size:11px;white-space:nowrap}
-@media(max-width:700px){.programmer-zoom-control #programmer-create-function{font-size:10px;padding:0 7px}}

@@ -1000,13 +1000,13 @@
       const gltf = await loader.loadAsync("/static/assets/pets/fonar.glb");
       if (disposed || !island) return;
 
-      // The GLB contains several objects; use only the node named big_fonar.
+      // The GLB contains several objects; use only the node named very_small_fonar.
       let lampModel = null;
       gltf.scene.traverse((node) => {
-        if (!lampModel && node.name === "big_fonar") lampModel = node;
+        if (!lampModel && node.name === "very_small_fonar") lampModel = node;
       });
       if (!lampModel) {
-        console.warn('Street lamp GLB does not contain a node named "big_fonar".');
+        console.warn('Street lamp GLB does not contain a node named "very_small_fonar".');
         return;
       }
 
@@ -1037,10 +1037,10 @@
       const size = bounds.getSize(new THREE.Vector3());
       const center = bounds.getCenter(new THREE.Vector3());
       if (!Number.isFinite(size.y) || size.y <= 0) {
-        console.warn('Street lamp node "big_fonar" has invalid bounds.');
+        console.warn('Street lamp node "very_small_fonar" has invalid bounds.');
         return;
       }
-      const scale = 2.35 / size.y;
+      const scale = 1.35 / size.y;
       lampModel.scale.multiplyScalar(scale);
       lampModel.position.x -= center.x * scale;
       lampModel.position.y -= bounds.min.y * scale;
@@ -1051,12 +1051,12 @@
 
       // Warm pool of light beneath the lamp; intensity follows the day/night cycle.
       const lampLight = new THREE.PointLight(0xffd49a, 0, 5.5, 2);
-      lampLight.position.set(0, 2.12, 0);
+      lampLight.position.set(0, 1.22, 0);
       root.add(lampLight);
       if (dayNight) dayNight.lampLight = lampLight;
 
       island.add(root);
-      console.info('Island street lamp loaded:', "big_fonar");
+      console.info('Island street lamp loaded:', "very_small_fonar");
     } catch (error) {
       console.warn("Could not load island street lamp:", error);
     }

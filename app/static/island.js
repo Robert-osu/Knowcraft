@@ -382,7 +382,7 @@
       dayNight.cloudLight.copy(dayNight.colors.cloudDay).lerp(dayNight.colors.cloudNight, night * .72);
       // The street lamp fades in with the night instead of adding light during daytime.
       if (dayNight.lampLight) {
-        dayNight.lampLight.intensity = Math.pow(night, 1.6) * 6.4;
+        dayNight.lampLight.intensity = Math.pow(night, 1.6) * 3.2;
       }
     }
 
@@ -1056,7 +1056,7 @@
       root.rotation.y = Math.PI;
 
       // Warm pool of light beneath the lamp; intensity follows the day/night cycle.
-      const lampLight = new THREE.PointLight(0xffd49a, 0, 5.5, 2);
+      const lampLight = new THREE.PointLight(0xffd49a, 0, 7.8, 2);
       lampLight.position.set(0, 0.61, 0);
       root.add(lampLight);
       if (dayNight) dayNight.lampLight = lampLight;

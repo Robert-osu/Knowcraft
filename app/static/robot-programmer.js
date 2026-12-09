@@ -1400,7 +1400,26 @@
       command.nextIndex = offset + definition.entryIndex;
       commands.push(...nested);
     }
-    return { commands, entryIndex: indexById.get(entryId) ?? -1 };
+    const entryIndex = indexById.get(entryId) ?? -1;
+    const visitState = new Uint8Array(commands.length);
+    let hasCycle = false;
+    function visit(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= commands.length || hasCycle) return;
+      if (visitState[index] === 1) {
+        hasCycle = true;
+        return;
+      }
+      if (visitState[index] === 2) return;
+      visitState[index] = 1;
+      const command = commands[index];
+      const next = command.type === "branch"
+        ? [command.trueIndex, command.falseIndex]
+        : [command.nextIndex];
+      next.forEach(visit);
+      visitState[index] = 2;
+    }
+    visit(entryIndex);
+    return { commands, entryIndex, hasCycle };
   }
   function nodeTypeForFunction(node) {
     if (node.classList.contains("program-node-branch")) return "branch";
@@ -1616,6 +1635,8 @@
       status.textContent = "Робот падает — цикл остановлен";
     } else if (status && running) {
       status.textContent = "Программа выполняется по кругу…";
+    } else if (status && event.detail?.reason === "completed") {
+      status.textContent = "Программа завершена";
     } else if (status && event.detail?.reason === "stopped") {
       status.textContent = "Программа остановлена";
     }

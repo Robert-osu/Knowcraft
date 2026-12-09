@@ -11,14 +11,14 @@
   <link rel="stylesheet" href="/static/styles.css?v=header-hitarea-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
   <link rel="stylesheet" href="/static/island.css?v=island-zoom-2">
-  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-island-preview-2">
+  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-animation-node-1">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
   </script>
   <script src="/static/app.js?v=header-hitarea-1" defer></script>
   <script src="/static/spider.js?v=pause-expanded-programmer-1" defer></script>
-  <script src="/static/island.js?v=play-retry-stale-queue-1" defer></script>
-  <script src="/static/robot-programmer.js?v=preserve-primary-svg-wire-1" defer></script>
+  <script src="/static/island.js?v=robot-animation-node-1" defer></script>
+  <script src="/static/robot-programmer.js?v=robot-animation-node-1" defer></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -135,6 +135,12 @@
             <header class="program-node-header"><span class="program-node-icon">↻</span><span>Поворот</span><span class="program-node-menu">•••</span></header>
             <div class="program-node-body"><strong>Повернуть</strong><label class="program-node-setting" for="program-node-turn-direction">Направление</label><select class="program-node-number" id="program-node-turn-direction" aria-label="Направление поворота"><option value="right">Направо</option><option value="left">Налево</option></select></div>
           <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-animation" id="program-node-animation" hidden aria-label="Шаблон ноды анимации">
+            <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">▶</span><span>Анимация</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Проиграть анимацию</strong><label class="program-node-setting" for="program-node-animation-clip">Клип персонажа</label><select class="program-node-number" id="program-node-animation-clip" aria-label="Выбрать анимацию персонажа"><option value="" disabled selected>Загрузка списка…</option></select><small>Список клипов модели</small></div>
+            <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
           </article>
           <article class="program-node program-node-empty" id="program-node-empty" hidden aria-label="Шаблон пустой ноды" title="Пустая нода — переходник соединений">
             <span class="program-node-port program-node-port-input" aria-label="Вход"></span>

@@ -1506,17 +1506,7 @@
       if (status) status.textContent = "Не удалось сохранить библиотеку пользовательских нод";
       return;
     }
-    const right = Math.max(...selected.map(node => node.offsetLeft + node.offsetWidth));
-    const top = Math.min(...selected.map(node => node.offsetTop));
-    const instance = createFunctionNode(definition, { x: right + 130, y: top + 60 });
-    if (instance) {
-      selectedNodes.clear();
-      selectedNodes.add(instance);
-      renderNodeSelection();
-      draw();
-      save();
-    }
-    if (status) status.textContent = "Создана нода «" + cleanName + "». Исходные ноды не изменены.";
+    if (status) status.textContent = "Нода «" + cleanName + "» добавлена в меню нод. Исходные ноды не изменены.";
   }
 
   let functionNameDialog = null;

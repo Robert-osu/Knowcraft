@@ -453,6 +453,8 @@
       }
       if (robot.programLoop && !robot.walking && !robot.falling && !robot.turning &&
           !robot.animationPlaying && !robot.commandQueue.length) {
+        // Локальные переменные живут только в пределах одного прохода цикла.
+        robot.programLocalVariables = Object.create(null);
         robot.commandQueue = robot.programLoopCommands.map(command => ({ ...command }));
       }
       if (!robot.walking && !robot.falling && !robot.turning &&
@@ -471,10 +473,14 @@
         } else if (command.type === "say") {
           robot.say(command.text);
         } else if (command.type === "set") {
-          robot.programVariables[command.name] = command.value;
+          const store = command.scope === "local" ? robot.programLocalVariables : robot.programVariables;
+          store[command.name] = command.value;
         } else if (command.type === "branch") {
-          const actual = Object.prototype.hasOwnProperty.call(robot.programVariables, command.variable)
-            ? robot.programVariables[command.variable] : undefined;
+          // Локальная переменная имеет приоритет над глобальной с тем же именем.
+          const actual = Object.prototype.hasOwnProperty.call(robot.programLocalVariables, command.variable)
+            ? robot.programLocalVariables[command.variable]
+            : Object.prototype.hasOwnProperty.call(robot.programVariables, command.variable)
+              ? robot.programVariables[command.variable] : undefined;
           const passed = compareRobotVariable(actual, command.value, command.operator);
           const selected = passed ? command.trueCommands : command.falseCommands;
           robot.commandQueue.unshift(...selected.map(item => ({ ...item })));
@@ -1161,6 +1167,7 @@
     if (command.type === "animation") return typeof command.name === "string";
     if (command.type === "say") return typeof command.text === "string" && command.text.trim().length > 0;
     if (command.type === "set") return typeof command.name === "string" && command.name.length > 0 &&
+      (command.scope === undefined || command.scope === "global" || command.scope === "local") &&
       (typeof command.value === "string" || Number.isFinite(command.value));
     if (command.type === "branch") return typeof command.variable === "string" && command.variable.length > 0 &&
       ["==", "!=", ">", "<", ">=", "<="].includes(command.operator) &&
@@ -1249,6 +1256,7 @@
         fallTime: 0, fallDirection: { x: 0, z: 0 }, stepsRemaining: 0,
         commandQueue: [], programLoop: false, programLoopCommands: [],
         programVariables: Object.create(null),
+        programLocalVariables: Object.create(null),
         turning: false, turnElapsed: 0, turnStartRotation: 0, turnDelta: 0,
         target: { x: 0, z: 0 },
         switchAnimation(name) {
@@ -1330,6 +1338,7 @@
           if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
           if (!Array.isArray(commands) || !commands.length) return false;
           robot.programVariables = Object.create(null);
+          robot.programLocalVariables = Object.create(null);
           robot.commandQueue = commands.filter(command =>
             validRobotProgramCommand(command) &&
             (command.type !== "animation" || robot.animationActions[command.name])
@@ -1346,6 +1355,7 @@
           ).map(command => ({ ...command }));
           if (!validCommands.length) return false;
           robot.programVariables = Object.create(null);
+          robot.programLocalVariables = Object.create(null);
           robot.programLoopCommands = validCommands;
           robot.programLoop = true;
           robot.commandQueue = validCommands.map(command => ({ ...command }));

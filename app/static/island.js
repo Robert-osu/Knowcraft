@@ -1014,6 +1014,22 @@
       root.name = "StreetLamp";
       root.attach(lampModel);
 
+      // The GLB uses its texture as an emissive map and has a black base
+      // color factor. Reuse that texture as the surface color as well, while
+      // retaining the original PBR material and its emissive contribution.
+      lampModel.traverse((node) => {
+        if (!node.isMesh || !node.material) return;
+        const materials = Array.isArray(node.material) ? node.material : [node.material];
+        materials.forEach((material) => {
+          if (material.emissiveMap && material.color) {
+            material.map = material.emissiveMap;
+            material.color.set(0xffffff);
+            material.emissiveIntensity = Math.max(material.emissiveIntensity || 0, 0.7);
+            material.needsUpdate = true;
+          }
+        });
+      });
+
       // Normalize the selected model to a consistent scene height and place
       // its base on the island without changing the source GLB.
       root.updateMatrixWorld(true);

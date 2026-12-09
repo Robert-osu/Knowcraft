@@ -771,6 +771,8 @@
         const functionNode = document.createElement("article");
         functionNode.className = "program-node program-node-function";
         functionNode.id = saved.id;
+        const functionSequence = Number.parseInt(saved.id.split("-").pop(), 10);
+        if (Number.isFinite(functionSequence)) quickNodeSequence = Math.max(quickNodeSequence, functionSequence);
         functionNode.dataset.functionId = definition.id;
         functionNode.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span></span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская функция</strong><small>Выполнить сохранённую последовательность</small></div>';
         functionNode.querySelector(".program-node-header span:nth-child(2)").textContent = definition.name;

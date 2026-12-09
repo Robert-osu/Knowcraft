@@ -142,6 +142,7 @@
       button.dataset.nodeKind = option.kind;
       button.innerHTML = '<span class="programmer-pie-icon">' + option.icon + '</span><span>' + option.label + '</span>';
       button.setAttribute("aria-label", "Добавить ноду " + option.label.toLowerCase());
+      button.addEventListener("click", () => addQuickNode(option.kind));
       const angle = -Math.PI / 2 + (index + 0.5) * sectorAngle;
       button.style.left = (50 + Math.cos(angle) * radius / diameter * 100) + "%";
       button.style.top = (50 + Math.sin(angle) * radius / diameter * 100) + "%";

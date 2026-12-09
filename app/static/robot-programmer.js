@@ -1217,7 +1217,8 @@
       let current = firstId;
       const pathVisited = new Set(visited);
       while (current) {
-        if (pathVisited.has(current)) throw new Error("В программе обнаружен цикл");
+        // Повторная нода завершает текущую ветку обхода: цикл не выполняем бесконечно.
+        if (pathVisited.has(current)) break;
         pathVisited.add(current);
         const node = nodeById.get(current);
         if (!node) break;

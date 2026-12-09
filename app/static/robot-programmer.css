@@ -116,7 +116,7 @@
 @media(max-width:700px){.programmer-zoom-control{top:10px;left:10px;gap:6px;padding:7px 9px}.programmer-zoom-control input{width:76px}}
 
 /* Быстрое меню добавления нод вокруг курсора */
-.programmer-pie-menu{position:absolute;z-index:30;width:360px;height:360px;cursor:pointer;box-sizing:border-box;border:0;border-radius:50%;background:transparent;box-shadow:none;pointer-events:none}
+.programmer-pie-menu{position:absolute;z-index:30;width:420px;height:420px;cursor:pointer;box-sizing:border-box;border:0;border-radius:50%;background:transparent;box-shadow:none;pointer-events:none}
 
 .programmer-pie-option{position:absolute;display:flex;align-items:center;justify-content:center;gap:5px;width:90px;min-height:42px;padding:6px 7px;box-sizing:border-box;border:1px solid #dce3f1;border-radius:11px;background:rgba(255,255,255,.97);box-shadow:0 5px 14px rgba(38,51,82,.12);color:#34415b;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;transform:translate(-50%,-50%);transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}
 .programmer-pie-option:hover,.programmer-pie-option:focus-visible{outline:none}
@@ -416,3 +416,23 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-message textarea{width:100%;min-height:68px;resize:vertical;box-sizing:border-box;white-space:pre-wrap}
 .programmer-pie-option.is-message{background:#fff3e8;color:#a85b22;border-color:#f3d8bf}
 .programmer-pie-option.is-message .programmer-pie-icon{background:#ffe3c7;color:#a85b22}
+
+/* Нода задания переменной */
+.program-node-variable .program-node-header{background:#eaf7f4}
+.program-node-variable .program-node-icon{background:#d6f0e9;color:#247d68}
+.program-node-variable .program-node-body input{max-width:100%;min-width:0;box-sizing:border-box}
+.programmer-pie-option.is-variable{background:#eaf7f4;color:#247d68;border-color:#cde9e1}
+.programmer-pie-option.is-variable .programmer-pie-icon{background:#d6f0e9;color:#247d68}
+
+/* Условная развилка с двумя независимыми выходами */
+.program-node-branch .program-node-header{background:#f1edff}
+.program-node-branch .program-node-icon{background:#e4dcff;color:#6c50b5}
+.program-node-branch .program-node-body input,.program-node-branch .program-node-body select{max-width:100%;min-width:0;box-sizing:border-box}
+.program-node-branch .program-node-port-output-true{top:36%;background:#35a879}
+.program-node-branch .program-node-port-output-false{top:72%;background:#d28a3c}
+.program-node-branch .program-node-port-output-true::after,
+.program-node-branch .program-node-port-output-false::after{position:absolute;right:17px;top:-5px;padding:2px 5px;border-radius:5px;background:#fff;font-size:10px;font-weight:700;white-space:nowrap;pointer-events:none}
+.program-node-branch .program-node-port-output-true::after{content:"Да";color:#23845e}
+.program-node-branch .program-node-port-output-false::after{content:"Нет";color:#a96825}
+.programmer-pie-option.is-branch{background:#f1edff;color:#6c50b5;border-color:#ded5ff}
+.programmer-pie-option.is-branch .programmer-pie-icon{background:#e4dcff;color:#6c50b5}

@@ -87,6 +87,7 @@
     const wasRunning = robot.programLoop;
     robot.programLoop = false;
     robot.programLoopCommands = [];
+    robot.programLoopRepeats = false;
     robot.programStepMode = false;
     robot.programStepPending = false;
     robot.programStepNotified = false;
@@ -460,9 +461,13 @@
       const robotReadyForCommand = !robot.walking && !robot.falling && !robot.turning &&
         !robot.animationPlaying && robot.speechRemaining <= 0;
       if (robot.programLoop && robotReadyForCommand && robot.programCounter < 0) {
-        // Новый проход начинается только после достижения конца графа.
-        robot.programLocalVariables = Object.create(null);
-        robot.programCounter = robot.programEntryIndex;
+        if (robot.programLoopRepeats) {
+          // Новый проход начинается только если в схеме действительно есть цикл.
+          robot.programLocalVariables = Object.create(null);
+          robot.programCounter = robot.programEntryIndex;
+        } else {
+          haltProgramLoop("completed");
+        }
       }
       if (robot.programStepMode && !robot.programStepPending && !robot.programStepNotified &&
           robotReadyForCommand && robot.programCounter >= 0) {
@@ -1444,6 +1449,7 @@
           robot.programStepPending = false;
           robot.programStepNotified = false;
           robot.programLoopCommands = commands;
+          robot.programLoopRepeats = Boolean(plan.hasCycle);
           robot.programLoop = true;
           notifyProgramLoopState(true);
           return true;

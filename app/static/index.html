@@ -17,8 +17,8 @@
   </script>
   <script src="/static/app.js?v=header-hitarea-1" defer></script>
   <script src="/static/spider.js?v=pause-expanded-programmer-1" defer></script>
-  <script src="/static/island.js?v=robot-logic-branch-2" defer></script>
-  <script src="/static/robot-programmer.js?v=robot-logic-branch-3" defer></script>
+  <script src="/static/island.js?v=robot-variable-scopes-1" defer></script>
+  <script src="/static/robot-programmer.js?v=robot-variable-scopes-1" defer></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -151,7 +151,7 @@
           <article class="program-node program-node-variable" id="program-node-variable" hidden aria-label="Шаблон ноды переменной">
             <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">x=</span><span>Переменная</span><span class="program-node-menu">•••</span></header>
-            <div class="program-node-body"><strong>Задать значение</strong><label class="program-node-setting" for="program-node-variable-name">Имя переменной</label><input class="program-node-number" id="program-node-variable-name" data-role="variable-name" type="text" maxlength="32" placeholder="score"><label class="program-node-setting" for="program-node-variable-value">Новое значение</label><input class="program-node-number" id="program-node-variable-value" data-role="variable-value" type="text" maxlength="64" placeholder="10"><small>Создаст переменную, если её ещё нет</small></div>
+            <div class="program-node-body"><strong>Задать значение</strong><label class="program-node-setting" for="program-node-variable-name">Имя переменной</label><input class="program-node-number" id="program-node-variable-name" data-role="variable-name" type="text" maxlength="32" placeholder="score"><label class="program-node-setting" for="program-node-variable-scope">Область видимости</label><select class="program-node-number" id="program-node-variable-scope" data-role="variable-scope"><option value="global">Глобальная</option><option value="local">Локальная</option></select><label class="program-node-setting" for="program-node-variable-value">Новое значение</label><input class="program-node-number" id="program-node-variable-value" data-role="variable-value" type="text" maxlength="64" placeholder="10"><small>Локальная переменная сбрасывается в начале каждого цикла</small></div>
             <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
           </article>
           <article class="program-node program-node-branch" id="program-node-branch" hidden aria-label="Шаблон ноды условия">

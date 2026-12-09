@@ -44,6 +44,17 @@
   const nodes = [startNode, moveNode, turnNode, moveNode2, turnNode2, moveNode3, turnNode3];
   const actionNodes = nodes.filter(node => node !== startNode);
   let quickNodeSequence = 0;
+  const customFunctionsStorageKey = "devroadmap.robot-programmer.v1.functions";
+  let customFunctions = [];
+  try {
+    const savedFunctions = JSON.parse(localStorage.getItem(customFunctionsStorageKey) || "[]");
+    if (Array.isArray(savedFunctions)) customFunctions = savedFunctions.filter(item =>
+      item && typeof item.id === "string" && typeof item.name === "string" &&
+      Array.isArray(item.commands) && Number.isInteger(item.entryIndex) &&
+      item.entryIndex >= 0 && item.entryIndex < item.commands.length);
+  } catch (error) {
+    console.warn("Не удалось восстановить библиотеку пользовательских нод:", error);
+  }
   let quickMenu = null;
   let quickMenuPosition = null;
   let quickMenuOptions = [];
@@ -115,6 +126,12 @@
         className: "is-test"
       }))
     ];
+    customFunctions.forEach(definition => options.push({
+      kind: "function:" + definition.id,
+      icon: "ƒ",
+      label: definition.name,
+      className: "is-function"
+    }));
     quickMenuOptions = options;
 
     const diameter = 420;
@@ -160,7 +177,20 @@
     if (!quickMenu || !quickMenuPosition) return;
     const point = { ...quickMenuPosition };
     closeQuickNodeMenu();
+    const isFunction = kind.startsWith("function:");
     const isTest = kind.startsWith("test-");
+    if (isFunction) {
+      const definition = customFunctions.find(item => item.id === kind.slice("function:".length));
+      if (!definition) return;
+      const node = createFunctionNode(definition, point);
+      if (!node) return;
+      selectedNodes.clear();
+      selectedNodes.add(node);
+      renderNodeSelection();
+      draw();
+      save();
+      return;
+    }
     const source = kind === "move" || isTest ? moveNode :
       kind === "turn" ? turnNode : kind === "animation" ? animationNode :
       kind === "message" ? messageNode : kind === "variable" ? variableNode :
@@ -708,6 +738,7 @@
         const rect = node.getBoundingClientRect();
         return {
           id: node.id,
+          functionId: node.classList.contains("program-node-function") ? node.dataset.functionId : undefined,
           x: area.width ? (rect.left - area.left) / area.width : 0,
           y: area.height ? (rect.top - area.top) / area.height : 0,
           parameters: Object.fromEntries(Array.from(node.querySelectorAll("input, select, textarea"))
@@ -735,6 +766,22 @@
     data.nodes.forEach(saved => {
       if (!saved || typeof saved.id !== "string" || nodeById.has(saved.id)) return;
       const testMatch = saved.id.match(/^program-node-test-([1-5])-quick-(\d+)$/);
+      if (saved.functionId && customFunctions.some(item => item.id === saved.functionId)) {
+        const definition = customFunctions.find(item => item.id === saved.functionId);
+        const functionNode = document.createElement("article");
+        functionNode.className = "program-node program-node-function";
+        functionNode.id = saved.id;
+        functionNode.dataset.functionId = definition.id;
+        functionNode.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span></span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская функция</strong><small>Выполнить сохранённую последовательность</small></div>';
+        functionNode.querySelector(".program-node-header span:nth-child(2)").textContent = definition.name;
+        functionNode.style.left = "0px";
+        functionNode.style.top = "0px";
+        workspace.appendChild(functionNode);
+        nodes.push(functionNode);
+        nodeById.set(functionNode.id, functionNode);
+        registerDynamicNode(functionNode);
+        return;
+      }
       const template = testMatch ? moveNode :
         saved.id.startsWith(moveNode.id + "-quick-") ? moveNode :
         saved.id.startsWith(turnNode.id + "-quick-") ? turnNode :
@@ -1254,6 +1301,12 @@
     const indexById = new Map(ids.map((id, index) => [id, index]));
     const commands = ids.map(id => {
       const node = nodeById.get(id);
+      if (node.classList.contains("program-node-function")) {
+        const functionId = node.dataset.functionId;
+        const definition = customFunctions.find(item => item.id === functionId);
+        if (!definition) throw new Error("Пользовательская нода не найдена в библиотеке");
+        return { type: "jump", nodeId: id, nextIndex: -1, functionDefinition: definition };
+      }
       if (node.classList.contains("program-node-branch")) {
         const variable = (node.querySelector('[data-role="variable-name"]')?.value || "").trim();
         const operator = node.querySelector('[data-role="condition-operator"]')?.value || "==";
@@ -1299,8 +1352,147 @@
       }
       return null;
     }).filter(Boolean);
+    for (let index = 0; index < commands.length; index++) {
+      const command = commands[index];
+      if (command.type !== "jump" || !command.functionDefinition) continue;
+      const definition = command.functionDefinition;
+      if (!Array.isArray(definition.commands) || !Number.isInteger(definition.entryIndex) ||
+          definition.entryIndex < 0 || definition.entryIndex >= definition.commands.length) {
+        throw new Error("У пользовательской ноды повреждена внутренняя программа");
+      }
+      const offset = commands.length;
+      const nested = definition.commands.map((item, nestedIndex) => {
+        const copy = { ...item, nodeId: command.nodeId + "::" + nestedIndex };
+        if (copy.type === "branch") {
+          copy.trueIndex = Number.isInteger(copy.trueIndex) && copy.trueIndex >= 0 ? copy.trueIndex + offset : -1;
+          copy.falseIndex = Number.isInteger(copy.falseIndex) && copy.falseIndex >= 0 ? copy.falseIndex + offset : -1;
+        } else if (Number.isInteger(copy.nextIndex)) {
+          copy.nextIndex = copy.nextIndex >= 0 ? copy.nextIndex + offset : -1;
+        }
+        return copy;
+      });
+      delete command.functionDefinition;
+      command.nextIndex = offset + definition.entryIndex;
+      commands.push(...nested);
+    }
     return { commands, entryIndex: indexById.get(entryId) ?? -1 };
   }
+  function nodeTypeForFunction(node) {
+    if (node.classList.contains("program-node-branch")) return "branch";
+    if (node.classList.contains("program-node-variable")) return "variable";
+    if (node.classList.contains("program-node-turn")) return "turn";
+    if (node.classList.contains("program-node-animation")) return "animation";
+    if (node.classList.contains("program-node-message")) return "message";
+    if (node.classList.contains("program-node-empty")) return "empty";
+    if (node.classList.contains("program-node-action")) return "move";
+    return null;
+  }
+
+  function createFunctionNode(definition, point) {
+    const node = document.createElement("article");
+    node.className = "program-node program-node-function";
+    node.id = "program-node-function-quick-" + (++quickNodeSequence);
+    node.dataset.functionId = definition.id;
+    node.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span></span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская функция</strong><small>Выполнить сохранённую последовательность</small></div>';
+    node.querySelector(".program-node-header span:nth-child(2)").textContent = definition.name;
+    node.style.left = Math.max(0, Math.min(workspace.offsetWidth - 190, point.x - 95)) + "px";
+    node.style.top = Math.max(0, Math.min(workspace.offsetHeight - 120, point.y - 60)) + "px";
+    workspace.appendChild(node);
+    nodes.push(node);
+    nodeById.set(node.id, node);
+    registerDynamicNode(node);
+    return node;
+  }
+
+  function createFunctionFromSelection() {
+    const selected = Array.from(selectedNodes).filter(node => node !== startNode);
+    if (!selected.length) {
+      if (status) status.textContent = "Выдели ноды, из которых нужно создать функцию";
+      return;
+    }
+    if (selected.some(node => node.classList.contains("program-node-function"))) {
+      if (status) status.textContent = "Пока нельзя включать пользовательские функции в другие функции";
+      return;
+    }
+    const selectedIds = new Set(selected.map(node => node.id));
+    const entries = edges.filter(edge => selectedIds.has(edge.to) && !selectedIds.has(edge.from));
+    if (entries.length !== 1) {
+      if (status) status.textContent = "Для функции нужна одна входная нода — выдели одну связанную последовательность";
+      return;
+    }
+    const name = window.prompt("Название новой ноды:", "Функция " + (customFunctions.length + 1));
+    if (name === null) return;
+    const cleanName = name.trim().slice(0, 40);
+    if (!cleanName) {
+      if (status) status.textContent = "Укажи название функции";
+      return;
+    }
+
+    const savedMap = new Map(nodeById);
+    const savedEdges = edges;
+    const tempNodes = selected.map((original, index) => {
+      const clone = original.cloneNode(true);
+      clone.id = "custom-function-node-" + index;
+      clone.dataset.functionSource = nodeTypeForFunction(original) || "";
+      return clone;
+    });
+    const tempIdByOriginal = new Map(selected.map((original, index) => [original.id, tempNodes[index].id]));
+    const tempEntryId = tempIdByOriginal.get(entries[0].to);
+    const tempEdges = [{ from: startNode.id, to: tempEntryId }];
+    edges.forEach(edge => {
+      if (selectedIds.has(edge.from) && selectedIds.has(edge.to)) {
+        tempEdges.push({ from: tempIdByOriginal.get(edge.from), to: tempIdByOriginal.get(edge.to), fromPort: edge.fromPort || "output" });
+      }
+    });
+    let plan;
+    try {
+      nodeById.clear();
+      nodeById.set(startNode.id, startNode);
+      tempNodes.forEach(node => nodeById.set(node.id, node));
+      edges = tempEdges;
+      plan = buildCommands();
+      const executableCount = selected.filter(node => !node.classList.contains("program-node-empty")).length;
+      if (!plan.commands.length || plan.commands.length !== executableCount) {
+        throw new Error("Выделенные ноды должны образовывать одну связанную программу без отдельных фрагментов");
+      }
+    } catch (error) {
+      if (status) status.textContent = error.message || "Не удалось создать функцию";
+      return;
+    } finally {
+      nodeById.clear();
+      savedMap.forEach((node, id) => nodeById.set(id, node));
+      edges = savedEdges;
+    }
+
+    const definition = {
+      id: "function-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7),
+      name: cleanName,
+      commands: plan.commands,
+      entryIndex: plan.entryIndex
+    };
+    customFunctions.push(definition);
+    try {
+      localStorage.setItem(customFunctionsStorageKey, JSON.stringify(customFunctions));
+    } catch (error) {
+      customFunctions.pop();
+      if (status) status.textContent = "Не удалось сохранить библиотеку пользовательских нод";
+      return;
+    }
+    const right = Math.max(...selected.map(node => node.offsetLeft + node.offsetWidth));
+    const top = Math.min(...selected.map(node => node.offsetTop));
+    const instance = createFunctionNode(definition, { x: right + 130, y: top + 60 });
+    if (instance) {
+      selectedNodes.clear();
+      selectedNodes.add(instance);
+      renderNodeSelection();
+      draw();
+      save();
+    }
+    if (status) status.textContent = "Создана нода «" + cleanName + "». Исходные ноды не изменены.";
+  }
+
+  document.getElementById("programmer-create-function")?.addEventListener("click", createFunctionFromSelection);
+
   const playButton = document.getElementById("programmer-play");
   let programLoopRunning = false;
 

@@ -734,6 +734,7 @@
     const area = workspace.getBoundingClientRect();
     return {
       version: 5,
+      functions: customFunctions,
       nodes: nodes.map(node => {
         const rect = node.getBoundingClientRect();
         return {
@@ -761,6 +762,25 @@
   function applyProgram(data) {
     if (!data || ![1, 2, 3, 4, 5].includes(data.version) || !Array.isArray(data.nodes)) {
       throw new Error("Некорректный формат программы");
+    }
+
+    // Пользовательские ноды входят в файл программы вместе с экземплярами,
+    // поэтому их можно восстановить и добавить из обычного меню нод.
+    if (Array.isArray(data.functions)) {
+      const definitions = new Map(customFunctions.map(item => [item.id, item]));
+      data.functions.forEach(item => {
+        if (item && typeof item.id === "string" && typeof item.name === "string" &&
+            Array.isArray(item.commands) && Number.isInteger(item.entryIndex) &&
+            item.entryIndex >= 0 && item.entryIndex < item.commands.length) {
+          definitions.set(item.id, item);
+        }
+      });
+      customFunctions = Array.from(definitions.values());
+      try {
+        localStorage.setItem(customFunctionsStorageKey, JSON.stringify(customFunctions));
+      } catch (error) {
+        console.warn("Не удалось сохранить библиотеку пользовательских нод:", error);
+      }
     }
 
     data.nodes.forEach(saved => {

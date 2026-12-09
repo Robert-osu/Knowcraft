@@ -445,3 +445,7 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-function .program-node-icon {
   font-weight: 800;
 }
+
+
+.programmer-zoom-control #programmer-create-function{min-height:30px;padding:0 10px;border-radius:8px;font-size:11px;white-space:nowrap}
+@media(max-width:700px){.programmer-zoom-control #programmer-create-function{font-size:10px;padding:0 7px}}

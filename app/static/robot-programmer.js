@@ -1215,6 +1215,7 @@
           const operator = node.querySelector('[data-role="condition-operator"]')?.value || "==";
           const rawValue = (node.querySelector('[data-role="condition-value"]')?.value || "").trim();
           if (!variable) throw new Error("Укажи имя переменной в ноде условия");
+          if (!/^[a-zA-Zа-яА-ЯёЁ_][a-zA-Zа-яА-ЯёЁ0-9_]*$/.test(variable)) throw new Error("Некорректное имя переменной в условии");
           if (!rawValue) throw new Error("Укажи значение для сравнения");
           const yes = edges.find(edge => edge.from === current && edge.fromPort === "true");
           const no = edges.find(edge => edge.from === current && edge.fromPort === "false");

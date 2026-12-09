@@ -382,7 +382,7 @@
       dayNight.cloudLight.copy(dayNight.colors.cloudDay).lerp(dayNight.colors.cloudNight, night * .72);
       // The street lamp fades in with the night instead of adding light during daytime.
       if (dayNight.lampLight) {
-        dayNight.lampLight.intensity = Math.pow(night, 1.6) * 3.2;
+        dayNight.lampLight.intensity = Math.pow(night, 1.6) * 6.4;
       }
     }
 

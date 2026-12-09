@@ -10,7 +10,8 @@
   const turnNode = document.getElementById("program-node-turn");
   const emptyNode = document.getElementById("program-node-empty");
   const animationNode = document.getElementById("program-node-animation");
-  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode) return;
+  const messageNode = document.getElementById("program-node-message");
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode) return;
 
   function cloneNode(source, suffix, left) {
     const clone = source.cloneNode(true);
@@ -101,6 +102,7 @@
       { kind: "move", icon: "↗", label: "Движение", className: "is-move" },
       { kind: "turn", icon: "↻", label: "Поворот", className: "is-turn" },
       { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" },
+      { kind: "message", icon: "💬", label: "Сообщение", className: "is-message" },
       { kind: "empty", icon: "◇", label: "Пустая", className: "is-empty" },
       ...Array.from({ length: 5 }, (_, index) => ({
         kind: "test-" + (index + 1),
@@ -156,7 +158,8 @@
     closeQuickNodeMenu();
     const isTest = kind.startsWith("test-");
     const source = kind === "move" || isTest ? moveNode :
-      kind === "turn" ? turnNode : kind === "animation" ? animationNode : emptyNode;
+      kind === "turn" ? turnNode : kind === "animation" ? animationNode :
+      kind === "message" ? messageNode : emptyNode;
     const sequence = ++quickNodeSequence;
     const node = cloneNode(source, "quick-" + sequence, 0);
     if (isTest) {
@@ -301,6 +304,7 @@
       nodes: copied.map(node => ({
         type: node.classList.contains("program-node-turn") ? "turn" :
           node.classList.contains("program-node-animation") ? "animation" :
+          node.classList.contains("program-node-message") ? "message" :
           node.classList.contains("program-node-empty") ? "empty" : "move",
         x: node.offsetLeft - left,
         y: node.offsetTop - top,
@@ -350,6 +354,7 @@
     payload.nodes.forEach((saved, index) => {
       const template = saved.type === "turn" ? turnNode :
         saved.type === "animation" ? animationNode :
+        saved.type === "message" ? messageNode :
         saved.type === "move" ? moveNode : saved.type === "empty" ? emptyNode : null;
       if (!template) return;
       const node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
@@ -713,6 +718,7 @@
         saved.id.startsWith(moveNode.id + "-quick-") ? moveNode :
         saved.id.startsWith(turnNode.id + "-quick-") ? turnNode :
         saved.id.startsWith(animationNode.id + "-quick-") ? animationNode :
+        saved.id.startsWith(messageNode.id + "-quick-") ? messageNode :
         saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
       if (!template) return;
       const suffix = testMatch ? "quick-" + testMatch[2] : saved.id.slice(template.id.length + 1);
@@ -1200,6 +1206,10 @@
         const name = node.querySelector("select")?.value || "";
         if (!name) throw new Error("Выбери анимацию персонажа");
         commands.push({ type: "animation", name });
+      } else if (node.classList.contains("program-node-message")) {
+        const message = (node.querySelector("textarea")?.value || "").trim();
+        if (!message) throw new Error("Напиши сообщение для персонажа");
+        commands.push({ type: "say", text: message.slice(0, 120) });
       } else if (node.classList.contains("program-node-action")) {
         const field = node.querySelector('input[type="number"]');
         const parsed = Number.parseInt(field?.value || "1", 10);

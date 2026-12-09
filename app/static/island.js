@@ -1026,6 +1026,7 @@
       lampModel.position.z -= center.z * scale;
 
       root.position.set(0, .02, 2);
+      root.rotation.y = Math.PI;
       island.add(root);
       console.info('Island street lamp loaded:', "big_fonar");
     } catch (error) {

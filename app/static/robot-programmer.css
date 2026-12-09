@@ -402,3 +402,9 @@ body:has(#programmer-view:not(.hidden)){
   width: 100% !important;
   height: 100% !important;
 }
+
+.program-node-animation .program-node-header{background:#eef1ff}
+.program-node-animation .program-node-icon{background:#e3e8ff;color:#596bd0}
+.program-node-animation .program-node-body select{max-width:100%;min-width:0}
+.programmer-pie-option.is-animation{background:#eef1ff;color:#596bd0;border-color:#d9dfff}
+.programmer-pie-option.is-animation:hover,.programmer-pie-option.is-animation.is-active{background:#dfe5ff}

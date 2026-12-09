@@ -436,3 +436,12 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-branch .program-node-port-output-false::after{content:"Нет";color:#a96825}
 .programmer-pie-option.is-branch{background:#f1edff;color:#6c50b5;border-color:#ded5ff}
 .programmer-pie-option.is-branch .programmer-pie-icon{background:#e4dcff;color:#6c50b5}
+
+
+/* Reusable user-defined robot functions */
+.program-node-function .program-node-header {
+  background: linear-gradient(135deg, #7356b8, #4d3b8d);
+}
+.program-node-function .program-node-icon {
+  font-weight: 800;
+}

@@ -221,6 +221,16 @@
     active.blur();
   }, true);
 
+  // Снимаем фокус со всех выпадающих списков нод после выбора значения.
+  // Делегированный обработчик покрывает как новые, так и старые ноды.
+  document.addEventListener("change", event => {
+    const select = event.target;
+    if (!(select instanceof HTMLSelectElement) || !workspace.contains(select)) return;
+    requestAnimationFrame(() => {
+      if (document.activeElement === select) select.blur();
+    });
+  }, true);
+
   document.addEventListener("pointermove", event => {
     lastWorkspacePointer = { x: event.clientX, y: event.clientY };
     updateQuickNodeMenuSelection(event.clientX, event.clientY);
@@ -808,9 +818,6 @@
           if (functionSelect.value) functionNode.dataset.functionId = functionSelect.value;
           else delete functionNode.dataset.functionId;
           save();
-          requestAnimationFrame(() => {
-            if (document.activeElement === functionSelect) functionSelect.blur();
-          });
         });
         functionNode.style.left = "0px";
         functionNode.style.top = "0px";
@@ -1467,9 +1474,6 @@
         if (select.value) node.dataset.functionId = select.value;
         else delete node.dataset.functionId;
         save();
-        requestAnimationFrame(() => {
-          if (document.activeElement === select) select.blur();
-        });
       });
     }
     node.style.left = Math.max(0, Math.min(workspace.offsetWidth - 210, point.x - 105)) + "px";

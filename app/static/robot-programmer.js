@@ -1241,7 +1241,8 @@
           if (!name) throw new Error("Укажи имя переменной");
           if (!/^[a-zA-Zа-яА-ЯёЁ_][a-zA-Zа-яА-ЯёЁ0-9_]*$/.test(name)) throw new Error("Имя переменной: буквы, цифры и подчёркивание");
           if (!rawValue) throw new Error("Укажи значение переменной");
-          commands.push({ type: "set", name, value: parseNodeValue(rawValue) });
+          const scope = node.querySelector('[data-role="variable-scope"]')?.value === "local" ? "local" : "global";
+          commands.push({ type: "set", name, scope, value: parseNodeValue(rawValue) });
         } else if (node.classList.contains("program-node-turn")) {
           commands.push({ type: "turn", direction: node.querySelector("select")?.value === "left" ? "left" : "right" });
         } else if (node.classList.contains("program-node-animation")) {

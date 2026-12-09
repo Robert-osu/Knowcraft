@@ -1040,18 +1040,18 @@
         console.warn('Street lamp node "very_small_fonar" has invalid bounds.');
         return;
       }
-      const scale = 1.35 / size.y;
+      const scale = 0.675 / size.y;
       lampModel.scale.multiplyScalar(scale);
       lampModel.position.x -= center.x * scale;
       lampModel.position.y -= bounds.min.y * scale;
       lampModel.position.z -= center.z * scale;
 
-      root.position.set(0, .02, 2);
+      root.position.set(-2.8, .02, 1.2);
       root.rotation.y = Math.PI;
 
       // Warm pool of light beneath the lamp; intensity follows the day/night cycle.
       const lampLight = new THREE.PointLight(0xffd49a, 0, 5.5, 2);
-      lampLight.position.set(0, 1.22, 0);
+      lampLight.position.set(0, 0.61, 0);
       root.add(lampLight);
       if (dayNight) dayNight.lampLight = lampLight;
 

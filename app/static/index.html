@@ -122,10 +122,10 @@
           <article class="program-node program-node-start" id="program-node-start" style="left:16%;top:39%">
             <header class="program-node-header"><span class="program-node-icon">▶</span><span>Событие</span><span class="program-node-menu">•••</span></header>
             <div class="program-node-body"><strong>Начало программы</strong><small>Запускает последовательность</small></div>
-            <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
           </article>
           <article class="program-node program-node-action" id="program-node-move" style="left:37%;top:39%">
-            <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">↗</span><span>Движение</span><span class="program-node-menu">•••</span></header>
             <div class="program-node-body"><strong>Идти вперёд</strong><label class="program-node-setting" for="program-node-move-count">Количество шагов</label><input class="program-node-number" id="program-node-move-count" type="number" min="1" max="99" step="1" value="1" inputmode="numeric" aria-label="Количество шагов вперёд"></div>
             <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
@@ -147,6 +147,19 @@
             <header class="program-node-header"><span class="program-node-icon">💬</span><span>Сообщение</span><span class="program-node-menu">•••</span></header>
             <div class="program-node-body"><strong>Сказать от имени персонажа</strong><label class="program-node-setting" for="program-node-message-text">Текст сообщения</label><textarea class="program-node-number" id="program-node-message-text" rows="3" maxlength="120" placeholder="Привет!"></textarea><small>До 120 символов</small></div>
             <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-variable" id="program-node-variable" hidden aria-label="Шаблон ноды переменной">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">x=</span><span>Переменная</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Задать значение</strong><label class="program-node-setting" for="program-node-variable-name">Имя переменной</label><input class="program-node-number" id="program-node-variable-name" data-role="variable-name" type="text" maxlength="32" placeholder="score"><label class="program-node-setting" for="program-node-variable-value">Новое значение</label><input class="program-node-number" id="program-node-variable-value" data-role="variable-value" type="text" maxlength="64" placeholder="10"><small>Создаст переменную, если её ещё нет</small></div>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-branch" id="program-node-branch" hidden aria-label="Шаблон ноды условия">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">⑂</span><span>Условие</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Проверить переменную</strong><label class="program-node-setting" for="program-node-branch-name">Переменная</label><input class="program-node-number" id="program-node-branch-name" data-role="variable-name" type="text" maxlength="32" placeholder="score"><label class="program-node-setting" for="program-node-branch-operator">Условие</label><select class="program-node-number" id="program-node-branch-operator" data-role="condition-operator"><option value="==">равно</option><option value="!=">не равно</option><option value=">">больше</option><option value="<">меньше</option><option value=">=">не меньше</option><option value="<=">не больше</option></select><label class="program-node-setting" for="program-node-branch-value">Сравнить со значением</label><input class="program-node-number" id="program-node-branch-value" data-role="condition-value" type="text" maxlength="64" placeholder="10"><small>Подключи оба выхода: Да и Нет</small></div>
+            <span class="program-node-port program-node-port-output program-node-port-output-true" data-port="true" aria-label="Да"></span>
+            <span class="program-node-port program-node-port-output program-node-port-output-false" data-port="false" aria-label="Нет"></span>
           </article>
           <article class="program-node program-node-empty" id="program-node-empty" hidden aria-label="Шаблон пустой ноды" title="Пустая нода — переходник соединений">
             <span class="program-node-port program-node-port-input" aria-label="Вход"></span>

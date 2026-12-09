@@ -976,6 +976,7 @@
           if (disposed || !island) return;
           loadPets(THREE, GLTFLoader);
           loadRobot(THREE, GLTFLoader);
+          loadStreetLamp(THREE, GLTFLoader);
         })
         .catch((error) => {
           console.warn("Island GLB models could not be initialized:", error);
@@ -984,6 +985,51 @@
       console.warn("Sidebar island could not be initialized:", error);
       holder.classList.add("is-fallback");
       canvas.hidden = true;
+    }
+  }
+
+
+  async function loadStreetLamp(THREE, GLTFLoader) {
+    try {
+      const loader = new GLTFLoader();
+      const gltf = await loader.loadAsync("/static/assets/pets/fonar.glb");
+      if (disposed || !island) return;
+
+      // The GLB contains several objects; use only the node named big_fonar.
+      let lampModel = null;
+      gltf.scene.traverse((node) => {
+        if (!lampModel && node.name === "big_fonar") lampModel = node;
+      });
+      if (!lampModel) {
+        console.warn('Street lamp GLB does not contain a node named "big_fonar".');
+        return;
+      }
+
+      const root = new THREE.Group();
+      root.name = "StreetLamp";
+      root.attach(lampModel);
+
+      // Normalize the selected model to a consistent scene height and place
+      // its base on the island without changing the source GLB.
+      root.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(lampModel);
+      const size = bounds.getSize(new THREE.Vector3());
+      const center = bounds.getCenter(new THREE.Vector3());
+      if (!Number.isFinite(size.y) || size.y <= 0) {
+        console.warn('Street lamp node "big_fonar" has invalid bounds.');
+        return;
+      }
+      const scale = 2.35 / size.y;
+      lampModel.scale.multiplyScalar(scale);
+      lampModel.position.x -= center.x * scale;
+      lampModel.position.y -= bounds.min.y * scale;
+      lampModel.position.z -= center.z * scale;
+
+      root.position.set(3.75, .02, 2.05);
+      island.add(root);
+      console.info('Island street lamp loaded:', "big_fonar");
+    } catch (error) {
+      console.warn("Could not load island street lamp:", error);
     }
   }
 

@@ -45,13 +45,17 @@
   const actionNodes = nodes.filter(node => node !== startNode);
   let quickNodeSequence = 0;
   const customFunctionsStorageKey = "devroadmap.robot-programmer.v1.functions";
+  const isNumberedTestFunction = item =>
+    /^(?:тест|test)\\s*[-_]?\\s*\\d+$/i.test(item?.name?.trim() || "");
   let customFunctions = [];
   try {
     const savedFunctions = JSON.parse(localStorage.getItem(customFunctionsStorageKey) || "[]");
     if (Array.isArray(savedFunctions)) customFunctions = savedFunctions.filter(item =>
       item && typeof item.id === "string" && typeof item.name === "string" &&
+      !isNumberedTestFunction(item) &&
       Array.isArray(item.commands) && Number.isInteger(item.entryIndex) &&
       item.entryIndex >= 0 && item.entryIndex < item.commands.length);
+    localStorage.setItem(customFunctionsStorageKey, JSON.stringify(customFunctions));
   } catch (error) {
     console.warn("Не удалось восстановить библиотеку пользовательских нод:", error);
   }
@@ -770,6 +774,7 @@
       const definitions = new Map(customFunctions.map(item => [item.id, item]));
       data.functions.forEach(item => {
         if (item && typeof item.id === "string" && typeof item.name === "string" &&
+            !isNumberedTestFunction(item) &&
             Array.isArray(item.commands) && Number.isInteger(item.entryIndex) &&
             item.entryIndex >= 0 && item.entryIndex < item.commands.length) {
           definitions.set(item.id, item);

@@ -1170,7 +1170,7 @@
       const speechSprite = new THREE.Sprite(new THREE.SpriteMaterial({
         map: speechTexture, transparent: true, depthTest: false, depthWrite: false
       }));
-      speechSprite.position.set(0, 3.15, 0);
+      speechSprite.position.set(0, 3.8, 0);
       speechSprite.scale.set(4.3, 1.35, 1);
       speechSprite.visible = false;
       root.add(speechSprite);

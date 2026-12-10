@@ -2055,6 +2055,9 @@
     if (event.detail?.view === "programmer") centerViewportAfterLayout();
   });
   
-  refreshWorldPreview?.();
+  // Runtime загружается как ES-модуль и может завершить загрузку позже редактора.
+  // Повторно строим предпросмотр, когда Three.js-сцена действительно готова.
+  window.addEventListener("world-runtime-ready", () => refreshWorldPreview?.());
+  if (window.worldRuntime) refreshWorldPreview?.();
   centerViewportAfterLayout();
 })();

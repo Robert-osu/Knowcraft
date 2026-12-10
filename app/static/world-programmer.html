@@ -19,23 +19,26 @@
     <div class="world-editor-actions"><span>Независимый редактор сценариев</span></div>
   </header>
   <main class="world-editor-main"><section class="content-section world-programmer-content" id="programmer-view">
-      <div class="section-heading programmer-heading">
-        <div><div class="eyebrow">WORLD PROGRAMMING</div><h2>Программатор мира</h2><p class="muted">Собирай сценарии из нод. Соединяй выходные и входные порты, создавай ветвления и собственные блоки.</p></div>
-        <div class="programmer-controls"><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Редактор готов</span><button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button><button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button><input id="programmer-import-file" type="file" accept="application/json,.json" hidden></div>
-      </div>
       <div class="programmer-workspace-shell">
         <div class="world-editor-split-layout" id="world-editor-split-layout">
           <section class="world-editor-graph-pane" aria-label="Редактор сценария">
         <div class="programmer-editor-toolbar">
-          <div class="programmer-zoom-control" id="programmer-zoom-control">
-            <label for="programmer-zoom">Масштаб</label>
-            <input id="programmer-zoom" type="range" min="40" max="150" step="5" value="100" aria-label="Масштаб рабочей области">
-            <output id="programmer-zoom-value" for="programmer-zoom">100%</output>
+          <div class="world-editor-toolbar-left">
+            <div class="programmer-zoom-control" id="programmer-zoom-control">
+              <label for="programmer-zoom">Масштаб</label>
+              <input id="programmer-zoom" type="range" min="40" max="150" step="5" value="100" aria-label="Масштаб рабочей области">
+              <output id="programmer-zoom-value" for="programmer-zoom">100%</output>
+            </div>
+            <button class="secondary-button" id="programmer-create-function" type="button">＋ Создать ноду из выделенных</button>
           </div>
-          <button class="secondary-button" id="programmer-create-function" type="button">＋ Создать ноду из выделенных</button>
+          <div class="programmer-controls world-editor-toolbar-right">
+            <span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Редактор готов</span>
+            <button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button>
+            <button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button>
+            <input id="programmer-import-file" type="file" accept="application/json,.json" hidden>
+            <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
+          </div>
         </div>
-        
-        <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
         <div class="programmer-viewport" id="programmer-viewport">
         <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство сценария мира">
           <svg class="programmer-connections" id="programmer-connections" aria-hidden="true"><path id="programmer-main-connection" d="" /><path id="programmer-preview-connection" d="" /><path id="programmer-connection-hit" d="" /></svg>

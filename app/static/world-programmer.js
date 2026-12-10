@@ -945,6 +945,50 @@
   const fullscreenButton = document.getElementById("programmer-fullscreen");
   const workspaceShell = workspace.closest(".programmer-workspace-shell");
   workspaceViewport = document.getElementById("programmer-viewport");
+  const splitLayout = document.getElementById("world-editor-split-layout");
+  const splitHandle = document.getElementById("world-editor-hsplit");
+  const splitStorageKey = storageKey + ".split";
+  let splitDrag = null;
+  try {
+    const storedRatio = Number(localStorage.getItem(splitStorageKey));
+    if (Number.isFinite(storedRatio) && storedRatio >= 0.3 && storedRatio <= 0.75) {
+      workspaceShell.style.setProperty("--world-editor-left", (storedRatio * 100) + "%");
+    }
+  } catch (_) {}
+
+  function setEditorSplit(clientX) {
+    if (!splitLayout || !workspaceShell) return;
+    const rect = splitLayout.getBoundingClientRect();
+    const ratio = Math.max(0.3, Math.min(0.75, (clientX - rect.left) / rect.width));
+    workspaceShell.style.setProperty("--world-editor-left", (ratio * 100) + "%");
+    requestAnimationFrame(() => { draw(); renderMinimap(); });
+    try { localStorage.setItem(splitStorageKey, String(ratio)); } catch (_) {}
+  }
+  splitHandle?.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    splitDrag = { pointerId: event.pointerId };
+    splitHandle.setPointerCapture(event.pointerId);
+    document.body.classList.add("world-editor-resizing");
+    event.preventDefault();
+  });
+  splitHandle?.addEventListener("pointermove", event => {
+    if (splitDrag && splitDrag.pointerId === event.pointerId) setEditorSplit(event.clientX);
+  });
+  function finishSplitDrag(event) {
+    if (!splitDrag || splitDrag.pointerId !== event.pointerId) return;
+    splitDrag = null;
+    document.body.classList.remove("world-editor-resizing");
+    centerViewportAfterLayout();
+  }
+  splitHandle?.addEventListener("pointerup", finishSplitDrag);
+  splitHandle?.addEventListener("pointercancel", finishSplitDrag);
+  splitHandle?.addEventListener("keydown", event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const rect = splitLayout.getBoundingClientRect();
+    const currentRatio = parseFloat(getComputedStyle(workspaceShell).getPropertyValue("--world-editor-left")) / 100 || 0.56;
+    setEditorSplit(rect.left + rect.width * currentRatio + (event.key === "ArrowLeft" ? -30 : 30));
+  });
   minimap = document.getElementById("programmer-minimap");
   minimapSvg = document.getElementById("programmer-minimap-svg");
   // Сохраняем положение камеры в координатах холста, а не в пикселях окна:

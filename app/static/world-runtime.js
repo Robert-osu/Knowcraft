@@ -334,6 +334,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
           }
         }
       }
+      cluster.userData.blockKind = kind;
       scene.add(cluster);
       // Геометрия исходного кубика используется клонами, поэтому не освобождаем её.
       render();
@@ -409,12 +410,15 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         transparent: kind === "small-water", opacity: kind === "small-water" ? 0.48 : 1,
         depthWrite: kind !== "small-water"
       });
+      if (kind === "small-water") material.userData.atmosphereWater = true;
       const cube = new THREE.Mesh(geometry, material);
       cube.castShadow = true; cube.receiveShadow = true;
       group.add(cube);
       const edgeMaterial = new THREE.LineBasicMaterial({
         color: palette.edge, transparent: true, opacity: kind === "small-water" ? 0.12 : 0.18
       });
+      if (kind === "small-water") edgeMaterial.userData.atmosphereWater = true;
+      group.userData.blockKind = kind;
       group.add(new THREE.LineSegments(
         new THREE.EdgesGeometry(geometry, 28), edgeMaterial
       ));
@@ -432,6 +436,13 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       if (skyColor !== undefined) {
         currentAtmosphereColor = new THREE.Color(skyColor).getStyle();
         scene.background = new THREE.Color(skyColor);
+        // Обновляем уже созданные водные блоки, не пересоздавая их и не ломая кеш нод.
+        scene.traverse(object => {
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.filter(material => material?.userData?.atmosphereWater).forEach(material => {
+            material.color.set(currentAtmosphereColor);
+          });
+        });
       }
       scene.fog = fogEnabled
         ? new THREE.Fog(fogColor || skyColor || 0x9bbbd4, Math.max(0, Number(fogNear) || 0),

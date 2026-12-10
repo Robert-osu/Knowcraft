@@ -1875,11 +1875,11 @@
     // Каждый пересчёт начинается с исходной атмосферы, чтобы удаление связи
     // или ноды также убирало её прежнее влияние на мир.
     runtime.setAtmosphere({
-      skyColor: atmospherePresets.clear.sky,
+      skyColor: "#000000",
       fogEnabled: false,
-      ambientIntensity: atmospherePresets.clear.ambient,
+      ambientIntensity: 0,
       sunColor: atmospherePresets.clear.sunColor,
-      sunIntensity: atmospherePresets.clear.sun
+      sunIntensity: 0
     });
     try {
       const plan = buildCommands();
@@ -1889,11 +1889,11 @@
     } catch (error) {
       // Незавершённая программа не должна частично менять мир.
       runtime.setAtmosphere({
-        skyColor: atmospherePresets.clear.sky,
+        skyColor: "#000000",
         fogEnabled: false,
-        ambientIntensity: atmospherePresets.clear.ambient,
+        ambientIntensity: 0,
         sunColor: atmospherePresets.clear.sunColor,
-        sunIntensity: atmospherePresets.clear.sun
+        sunIntensity: 0
       });
       if (status) status.textContent = error.message || "Не удалось обновить предпросмотр";
     }

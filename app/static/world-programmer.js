@@ -27,6 +27,14 @@
   const terrainBuildNode = document.getElementById("program-node-terrain-build");
   if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode || !blockNode || !clusterNode || !islandNode || !terrainChunkNode || !terrainHeightNode || !terrainNoiseNode || !terrainSlopeNode || !terrainMaterialNode || !terrainWaterNode || !terrainSizeNode || !terrainBuildNode) return;
 
+  // Единый каталог шаблонов: используется созданием, копированием и восстановлением нод.
+  const nodeTemplates = [
+    moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode,
+    branchNode, atmosphereNode, blockNode, clusterNode, islandNode,
+    terrainChunkNode, terrainHeightNode, terrainNoiseNode, terrainSlopeNode,
+    terrainMaterialNode, terrainWaterNode, terrainSizeNode, terrainBuildNode
+  ];
+
   function copyFormState(source, target) {
     const sourceFields = source.querySelectorAll("input, select, textarea");
     const targetFields = target.querySelectorAll("input, select, textarea");
@@ -72,7 +80,7 @@
     startNode.style.top = Math.max(0, (workspace.offsetHeight - startNode.offsetHeight) / 2) + "px";
   }
   centerStartNode();
-  [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode, atmosphereNode, blockNode, clusterNode, islandNode, terrainChunkNode, terrainHeightNode, terrainNoiseNode, terrainSlopeNode, terrainMaterialNode, terrainSizeNode, terrainBuildNode].forEach(node => {
+  nodeTemplates.forEach(node => {
     node.hidden = true;
   });
   const nodes = [startNode];
@@ -493,12 +501,8 @@
   }
 
   function getClipboardTemplate(node) {
-    return [
-      moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode,
-      branchNode, atmosphereNode, blockNode, clusterNode, islandNode,
-      terrainChunkNode, terrainHeightNode, terrainNoiseNode, terrainSlopeNode,
-      terrainMaterialNode, terrainSizeNode, terrainBuildNode
-    ].find(template => node.id === template.id || node.id.startsWith(template.id + "-quick-")) || null;
+    return nodeTemplates.find(template =>
+      node.id === template.id || node.id.startsWith(template.id + "-quick-")) || null;
   }
 
   function copySelectedNodes() {
@@ -567,12 +571,7 @@
     }
     if (![1, 2].includes(payload?.version) || !Array.isArray(payload.nodes) || !payload.nodes.length) return false;
 
-    const templates = [
-      moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode,
-      branchNode, atmosphereNode, blockNode, clusterNode, islandNode,
-      terrainChunkNode, terrainHeightNode, terrainNoiseNode, terrainSlopeNode,
-      terrainMaterialNode, terrainSizeNode, terrainBuildNode
-    ];
+    const templates = nodeTemplates;
     const created = [];
 
     payload.nodes.forEach((saved, index) => {
@@ -1025,24 +1024,7 @@
         return;
       }
       const template = testMatch ? moveNode :
-        saved.id.startsWith(moveNode.id + "-quick-") ? moveNode :
-        saved.id.startsWith(turnNode.id + "-quick-") ? turnNode :
-        saved.id.startsWith(animationNode.id + "-quick-") ? animationNode :
-        saved.id.startsWith(messageNode.id + "-quick-") ? messageNode :
-        saved.id.startsWith(variableNode.id + "-quick-") ? variableNode :
-        saved.id.startsWith(branchNode.id + "-quick-") ? branchNode :
-        saved.id.startsWith(atmosphereNode.id + "-quick-") ? atmosphereNode :
-        saved.id.startsWith(blockNode.id + "-quick-") ? blockNode :
-        saved.id.startsWith(clusterNode.id + "-quick-") ? clusterNode :
-        saved.id.startsWith(islandNode.id + "-quick-") ? islandNode :
-        saved.id.startsWith(terrainChunkNode.id + "-quick-") ? terrainChunkNode :
-        saved.id.startsWith(terrainHeightNode.id + "-quick-") ? terrainHeightNode :
-        saved.id.startsWith(terrainNoiseNode.id + "-quick-") ? terrainNoiseNode :
-        saved.id.startsWith(terrainSlopeNode.id + "-quick-") ? terrainSlopeNode :
-        saved.id.startsWith(terrainMaterialNode.id + "-quick-") ? terrainMaterialNode :
-        saved.id.startsWith(terrainSizeNode.id + "-quick-") ? terrainSizeNode :
-        saved.id.startsWith(terrainBuildNode.id + "-quick-") ? terrainBuildNode :
-        saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
+        nodeTemplates.find(item => saved.id.startsWith(item.id + "-quick-")) || null;
       if (!template) return;
       const suffix = testMatch ? "quick-" + testMatch[2] : saved.id.slice(template.id.length + 1);
       const dynamicNode = cloneNode(template, suffix, 0);

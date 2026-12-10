@@ -288,11 +288,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         }
       }
       scene.add(cluster);
-      source.traverse(child => {
-        child.geometry?.dispose?.();
-        const materials = Array.isArray(child.material) ? child.material : [child.material];
-        materials.filter(Boolean).forEach(material => material.dispose?.());
-      });
+      // Геометрия исходного кубика используется клонами, поэтому не освобождаем её.
       render();
       return cluster;
     },

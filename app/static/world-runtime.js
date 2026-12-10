@@ -13,17 +13,17 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   let isDisposed = false;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9bbbd4);
+  scene.background = new THREE.Color(0x000000);
   scene.fog = null;
 
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 300);
   camera.position.set(10, 9, 12);
   camera.lookAt(0, 0, 0);
 
-  const hemisphereLight = new THREE.HemisphereLight(0xdceeff, 0x526047, 1.7);
+  const hemisphereLight = new THREE.HemisphereLight(0xdceeff, 0x526047, 0);
   scene.add(hemisphereLight);
 
-  const sunlight = new THREE.DirectionalLight(0xffe6bd, 2.1);
+  const sunlight = new THREE.DirectionalLight(0xffe6bd, 0);
   sunlight.position.set(-8, 14, 7);
   scene.add(sunlight);
 

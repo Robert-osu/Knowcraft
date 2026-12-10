@@ -1083,11 +1083,12 @@
         }
       }
       const initialProgram = scenePrograms[activeEventId];
+      const hasOnlyStart = initialProgram && Array.isArray(initialProgram.nodes) && initialProgram.nodes.length <= 1;
       const legacyIslandOnly = activeEventId === "initialize" && initialProgram &&
         Array.isArray(initialProgram.nodes) &&
         initialProgram.nodes.some(item => item?.id?.startsWith("program-node-island-quick-")) &&
         initialProgram.nodes.every(item => item?.id === startNode.id || item?.id?.startsWith("program-node-island-quick-"));
-      if (initialProgram && !legacyIslandOnly) applyProgram(initialProgram);
+      if (initialProgram && !legacyIslandOnly && !(activeEventId === "initialize" && hasOnlyStart)) applyProgram(initialProgram);
       else if (activeEventId === "initialize") seedInitialTerrainGraph();
       save();
     } catch (error) {

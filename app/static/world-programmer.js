@@ -300,6 +300,18 @@
     { id: "destroy", label: "Завершение" }
   ];
   let activeEventId = "initialize";
+  const startNodeDescriptions = {
+    initialize: "Подготовить мир перед его запуском",
+    start: "Выполнить один раз при запуске мира",
+    update: "Выполнять каждый кадр, пока мир активен",
+    "fixed-update": "Выполнять с фиксированным интервалом времени",
+    pause: "Выполнить при переходе мира на паузу",
+    destroy: "Выполнить перед завершением мира и очистить ресурсы"
+  };
+  function updateStartNodeDescription() {
+    const description = startNode.querySelector(".program-node-body small");
+    if (description) description.textContent = startNodeDescriptions[activeEventId] || "";
+  }
   const activeEventStorageKey = storageKey + ".active-event";
   try {
     const savedEventId = localStorage.getItem(activeEventStorageKey);
@@ -307,6 +319,7 @@
       activeEventId = savedEventId;
     }
   } catch (_) {}
+  updateStartNodeDescription();
   let scenePrograms = {};
   let dragState = null;
   let wireState = null;
@@ -963,6 +976,7 @@
     if (!worldEvents.some(event => event.id === nextEventId) || nextEventId === activeEventId) return;
     save();
     activeEventId = nextEventId;
+    updateStartNodeDescription();
     try { localStorage.setItem(activeEventStorageKey, activeEventId); } catch (_) {}
     clearActiveGraph();
     const savedProgram = scenePrograms[activeEventId];

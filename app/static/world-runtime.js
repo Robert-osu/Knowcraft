@@ -280,7 +280,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
               if (!child.isMesh || !child.material) return;
               child.material = child.material.clone();
               if (child.material.color) {
-                child.material.color.multiplyScalar(0.965 + ((x * 7 + y * 5 + z * 3) % 7) * 0.012);
+                child.material.color.multiplyScalar(0.92 + ((x * 7 + y * 5 + z * 3) % 7) * 0.025);
               }
             });
             cluster.add(piece);
@@ -297,24 +297,24 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         const group = new THREE.Group();
         group.name = "small-sandstone-cube";
         const shape = new THREE.Shape();
-        const h = 0.15, r = 0.003;
+        const h = 0.15, r = 0.006;
         shape.moveTo(-h+r,-h); shape.lineTo(h-r,-h); shape.quadraticCurveTo(h,-h,h,-h+r);
         shape.lineTo(h,h-r); shape.quadraticCurveTo(h,h,h-r,h);
         shape.lineTo(-h+r,h); shape.quadraticCurveTo(-h,h,-h,h-r);
         shape.lineTo(-h,-h+r); shape.quadraticCurveTo(-h,-h,-h+r,-h);
         const geometry = new THREE.ExtrudeGeometry(shape, {
           depth: 0.30, steps: 1, bevelEnabled: true,
-          bevelSegments: 1, bevelThickness: 0.002, bevelSize: 0.002, curveSegments: 1
+          bevelSegments: 1, bevelThickness: 0.003, bevelSize: 0.003, curveSegments: 1
         });
         geometry.translate(0, 0, -0.15);
         const material = new THREE.MeshStandardMaterial({
-          color: 0xfbeb8c, roughness: 0.86, metalness: 0
+          color: 0xd99a45, roughness: 0.72, metalness: 0
         });
         const cube = new THREE.Mesh(geometry, material);
         cube.castShadow = true; cube.receiveShadow = true;
         group.add(cube);
         const edgeMaterial = new THREE.LineBasicMaterial({
-          color: 0x8f6848, transparent: true, opacity: 0.24
+          color: 0x70431f, transparent: true, opacity: 0.18
         });
         group.add(new THREE.LineSegments(
           new THREE.EdgesGeometry(geometry, 28), edgeMaterial

@@ -1092,8 +1092,12 @@
         initialProgram.nodes.every(item => item?.id === startNode.id ||
           item?.id?.startsWith("program-node-island-quick-") ||
           item?.id?.startsWith("program-node-atmosphere-quick-"));
+      const seededTerrainGraph = activeEventId === "initialize" &&
+        (!initialProgram || hasOnlyStart || legacyIslandOnly);
       if (initialProgram && !legacyIslandOnly && !(activeEventId === "initialize" && hasOnlyStart)) applyProgram(initialProgram);
       else if (activeEventId === "initialize") seedInitialTerrainGraph();
+      if (initialProgram && !seededTerrainGraph &&
+          !initialProgram.nodes?.some(item => item?.id?.includes("program-node-terrain-"))) centerStartNode();
       save();
     } catch (error) {
       console.warn("Не удалось восстановить сценарии мира:", error);

@@ -21,7 +21,7 @@
   <main class="world-editor-main"><section class="content-section world-programmer-content" id="programmer-view">
       <div class="section-heading programmer-heading">
         <div><div class="eyebrow">WORLD PROGRAMMING</div><h2>Программатор мира</h2><p class="muted">Собирай сценарии из нод. Соединяй выходные и входные порты, создавай ветвления и собственные блоки.</p></div>
-        <div class="programmer-controls"><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Готов к запуску</span><button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button><button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button><input id="programmer-import-file" type="file" accept="application/json,.json" hidden></div>
+        <div class="programmer-controls"><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Редактор готов</span><button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button><button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button><input id="programmer-import-file" type="file" accept="application/json,.json" hidden></div>
       </div>
       <div class="programmer-workspace-shell">
         <div class="programmer-editor-toolbar">
@@ -35,7 +35,7 @@
         
         <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
         <div class="programmer-viewport" id="programmer-viewport">
-        <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство программы робота">
+        <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство сценария мира">
           <svg class="programmer-connections" id="programmer-connections" aria-hidden="true"><path id="programmer-main-connection" d="" /><path id="programmer-preview-connection" d="" /><path id="programmer-connection-hit" d="" /></svg>
           <article class="program-node program-node-start" id="program-node-start" style="left:16%;top:39%">
             <header class="program-node-header"><span class="program-node-icon">▶</span><span>Событие</span><span class="program-node-menu">•••</span></header>
@@ -45,25 +45,25 @@
           <article class="program-node program-node-action" id="program-node-move" style="left:37%;top:39%">
             <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">↗</span><span>Движение</span><span class="program-node-menu">•••</span></header>
-            <div class="program-node-body"><strong>Идти вперёд</strong><label class="program-node-setting" for="program-node-move-count">Количество шагов</label><input class="program-node-number" id="program-node-move-count" type="number" min="1" max="99" step="1" value="1" inputmode="numeric" aria-label="Количество шагов вперёд"></div>
+            <div class="program-node-body"><strong>Переместить объект</strong><label class="program-node-setting" for="program-node-move-count">Количество шагов</label><input class="program-node-number" id="program-node-move-count" type="number" min="1" max="99" step="1" value="1" inputmode="numeric" aria-label="Количество шагов вперёд"></div>
             <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
           </article>
           <article class="program-node program-node-action program-node-turn" id="program-node-turn" style="left:70%;top:39%">
             <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">↻</span><span>Поворот</span><span class="program-node-menu">•••</span></header>
-            <div class="program-node-body"><strong>Повернуть</strong><label class="program-node-setting" for="program-node-turn-direction">Направление</label><select class="program-node-number" id="program-node-turn-direction" aria-label="Направление поворота"><option value="right">Направо</option><option value="left">Налево</option></select></div>
+            <div class="program-node-body"><strong>Повернуть объект</strong><label class="program-node-setting" for="program-node-turn-direction">Направление</label><select class="program-node-number" id="program-node-turn-direction" aria-label="Направление поворота"><option value="right">Направо</option><option value="left">Налево</option></select></div>
           <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
           </article>
           <article class="program-node program-node-animation" id="program-node-animation" hidden aria-label="Шаблон ноды анимации">
             <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">▶</span><span>Анимация</span><span class="program-node-menu">•••</span></header>
-            <div class="program-node-body"><strong>Проиграть анимацию</strong><label class="program-node-setting" for="program-node-animation-clip">Клип персонажа</label><select class="program-node-number" id="program-node-animation-clip" aria-label="Выбрать анимацию персонажа"><option value="" disabled selected>Загрузка списка…</option></select><small>Список клипов модели</small></div>
+            <div class="program-node-body"><strong>Проиграть анимацию объекта</strong><label class="program-node-setting" for="program-node-animation-clip">Клип персонажа</label><select class="program-node-number" id="program-node-animation-clip" aria-label="Выбрать анимацию объекта"><option value="" disabled selected>Загрузка списка…</option></select><small>Список анимаций выбранного объекта</small></div>
             <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
           </article>
           <article class="program-node program-node-message" id="program-node-message" hidden aria-label="Шаблон ноды сообщения">
             <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">💬</span><span>Сообщение</span><span class="program-node-menu">•••</span></header>
-            <div class="program-node-body"><strong>Сказать от имени персонажа</strong><label class="program-node-setting" for="program-node-message-text">Текст сообщения</label><textarea class="program-node-number" id="program-node-message-text" rows="3" maxlength="120" placeholder="Привет!"></textarea><small>До 120 символов</small></div>
+            <div class="program-node-body"><strong>Показать сообщение</strong><label class="program-node-setting" for="program-node-message-text">Текст сообщения</label><textarea class="program-node-number" id="program-node-message-text" rows="3" maxlength="120" placeholder="Привет!"></textarea><small>До 120 символов</small></div>
             <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
           </article>
           <article class="program-node program-node-variable" id="program-node-variable" hidden aria-label="Шаблон ноды переменной">

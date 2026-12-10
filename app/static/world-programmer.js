@@ -2273,7 +2273,7 @@
   }
 
   function resolveProgramContexts(plan) {
-    const result = new Map();
+    const result = { terrainByNode: new Map(), atmosphere: null };
     if (!Number.isInteger(plan.entryIndex) || plan.entryIndex < 0) return result;
     const pending = [{ index: plan.entryIndex, context: createProgramContext() }];
     const visited = new Set();
@@ -2288,8 +2288,9 @@
       if (visited.has(visitKey)) continue;
       visited.add(visitKey);
       if (command.type === "terrain-build") {
-        result.set(command.nodeId, cloneProgramContext(context).terrain);
+        result.terrainByNode.set(command.nodeId, cloneProgramContext(context).terrain);
       }
+      if (context.atmosphere) result.atmosphere = { ...context.atmosphere };
       if (command.type === "branch") {
         if (Number.isInteger(command.trueIndex) && command.trueIndex >= 0) {
           pending.push({ index: command.trueIndex, context: cloneProgramContext(context) });
@@ -2313,7 +2314,6 @@
     try {
       const plan = buildCommands();
       const programContexts = resolveProgramContexts(plan);
-      const atmosphereCommands = plan.commands.filter(command => command.type === "atmosphere");
       const visualCommands = plan.commands.filter(command =>
         command.type === "block" || command.type === "cluster" || command.type === "island" || command.type === "terrain-build"
       );
@@ -2328,17 +2328,9 @@
 
       // Атмосфера — глобальное состояние мира, поэтому применяем только итоговую
       // (последнюю по графу) ноду и только когда её параметры действительно изменились.
-      const activeAtmosphere = atmosphereCommands.at(-1) || null;
+      const activeAtmosphere = programContexts.atmosphere;
       const atmosphereSignature = activeAtmosphere
-        ? JSON.stringify({
-            nodeId: activeAtmosphere.nodeId,
-            skyColor: activeAtmosphere.skyColor,
-            fogEnabled: activeAtmosphere.fogEnabled,
-            fogDistance: activeAtmosphere.fogDistance,
-            ambientIntensity: activeAtmosphere.ambientIntensity,
-            sunColor: activeAtmosphere.sunColor,
-            sunIntensity: activeAtmosphere.sunIntensity
-          })
+        ? JSON.stringify(activeAtmosphere)
         : "default";
       if (atmosphereSignature !== previewAtmosphereSignature) {
         if (activeAtmosphere) previewAtmosphereCommand(activeAtmosphere);
@@ -2352,7 +2344,7 @@
       // Существующие объекты остаются в сцене. Пересоздаём только изменённую ноду.
       visualCommands.forEach(command => {
         const terrainConfig = command.type === "terrain-build"
-          ? (programContexts.get(command.nodeId) || buildTerrainConfig([command]))
+          ? (programContexts.terrainByNode.get(command.nodeId) || buildTerrainConfig([command]))
           : null;
         const signature = JSON.stringify({
           type: command.type,

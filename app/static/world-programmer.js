@@ -2068,13 +2068,17 @@
       ],
       depth: 3
     };
+    let hasMaterialRules = false;
     commands.forEach(command => {
       if (command.type === "terrain-chunk") config.chunk = { size: command.size, x: command.chunkX, z: command.chunkZ };
       else if (command.type === "terrain-height") config.height = { base: command.base, amplitude: command.amplitude };
       else if (command.type === "terrain-noise") config.noise = { scale: command.scale, strength: command.strength, seed: command.seed };
       else if (command.type === "terrain-slope") config.slope = { influence: command.influence };
       else if (command.type === "terrain-material") {
-        config.materials = config.materials.filter(rule => rule.kind !== command.kind);
+        if (!hasMaterialRules) {
+          config.materials = [];
+          hasMaterialRules = true;
+        }
         config.materials.push({
           kind: command.kind, heightMin: Math.min(command.heightMin, command.heightMax),
           heightMax: Math.max(command.heightMin, command.heightMax),

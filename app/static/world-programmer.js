@@ -770,7 +770,7 @@
     try {
       localStorage.setItem(storageKey, JSON.stringify(snapshot()));
     } catch (error) {
-      console.warn("Не удалось сохранить программу робота:", error);
+      console.warn("Не удалось сохранить сценарий мира:", error);
     }
   }
 

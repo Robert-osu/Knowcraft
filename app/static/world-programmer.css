@@ -657,3 +657,11 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-atmosphere-check input{margin:0}
 .programmer-pie-option.is-atmosphere{background:#e8f3fa;color:#315d78;border-color:#cfe3ef}
 .programmer-pie-option.is-atmosphere .programmer-pie-icon{background:#d5eaf5;color:#397b9e}
+
+.program-node-block{width:210px;border-color:#a8b98b;background:#fbfdf7}
+.program-node-block .program-node-header{background:#edf4e4;border-bottom-color:#dce8ce;color:#526b3b}
+.program-node-block .program-node-icon{background:#dcebcf;color:#587d3c}
+.program-node-block .program-node-body{display:grid;gap:6px}
+.program-node-block .program-node-body select{width:100%;min-width:0}
+.programmer-pie-option.is-block{background:#edf4e4;color:#526b3b;border-color:#dce8ce}
+.programmer-pie-option.is-block .programmer-pie-icon{background:#dcebcf;color:#587d3c}

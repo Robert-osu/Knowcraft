@@ -259,6 +259,23 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       });
       render();
     },
+    removeObject(object) {
+      if (!object || object === hemisphereLight || object === sunlight) return;
+      scene.remove(object);
+      const geometries = new Set();
+      const materials = new Set();
+      object.traverse?.(child => {
+        if (child.geometry) geometries.add(child.geometry);
+        const list = Array.isArray(child.material) ? child.material : [child.material];
+        list.filter(Boolean).forEach(material => materials.add(material));
+      });
+      geometries.forEach(geometry => geometry.dispose?.());
+      materials.forEach(material => {
+        material.map?.dispose?.();
+        material.dispose?.();
+      });
+      render();
+    },
     createBlockCluster(kind = "small-sand") {
       const source = this.createBlock(kind);
       if (!source) return null;

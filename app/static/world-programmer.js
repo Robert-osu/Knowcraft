@@ -466,6 +466,15 @@
       (target.isContentEditable || target.matches("input, textarea, select"));
   }
 
+  function getClipboardTemplate(node) {
+    return [
+      moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode,
+      branchNode, atmosphereNode, blockNode, clusterNode, islandNode,
+      terrainChunkNode, terrainHeightNode, terrainNoiseNode, terrainSlopeNode,
+      terrainMaterialNode, terrainSizeNode, terrainBuildNode
+    ].find(template => node.id === template.id || node.id.startsWith(template.id + "-quick-")) || null;
+  }
+
   function copySelectedNodes() {
     const copied = Array.from(selectedNodes).filter(node => node !== startNode);
     if (!copied.length) return false;
@@ -474,21 +483,27 @@
     const top = Math.min(...copied.map(node => node.offsetTop));
     const copiedIds = new Set(copied.map(node => node.id));
     const payload = {
-      version: 1,
-      nodes: copied.map(node => ({
-        type: node.classList.contains("program-node-turn") ? "turn" :
-          node.classList.contains("program-node-animation") ? "animation" :
-          node.classList.contains("program-node-message") ? "message" :
-          node.classList.contains("program-node-variable") ? "variable" :
-          node.classList.contains("program-node-branch") ? "branch" :
-          node.classList.contains("program-node-atmosphere") ? "atmosphere" :
-          node.classList.contains("program-node-empty") ? "empty" : "move",
-        x: node.offsetLeft - left,
-        y: node.offsetTop - top,
-        values: Array.from(node.querySelectorAll("input, select, textarea")).map(field => field.value)
-      })),
+      version: 2,
+      nodes: copied.map(node => {
+        const template = getClipboardTemplate(node);
+        const fields = Array.from(node.querySelectorAll("input, select, textarea")).map(field => ({
+          value: field.value,
+          checked: "checked" in field ? field.checked : undefined
+        }));
+        return {
+          templateId: template?.id || null,
+          functionId: node.classList.contains("program-node-function") ? (node.dataset.functionId || "") : "",
+          x: node.offsetLeft - left,
+          y: node.offsetTop - top,
+          fields
+        };
+      }),
       connections: edges.filter(edge => copiedIds.has(edge.from) && copiedIds.has(edge.to))
-        .map(edge => ({ from: copied.findIndex(node => node.id === edge.from), to: copied.findIndex(node => node.id === edge.to), fromPort: edge.fromPort || "output" }))
+        .map(edge => ({
+          from: copied.findIndex(node => node.id === edge.from),
+          to: copied.findIndex(node => node.id === edge.to),
+          fromPort: edge.fromPort || "output"
+        }))
     };
 
     const serialized = JSON.stringify(payload);
@@ -524,27 +539,55 @@
     } catch {
       return false;
     }
-    if (payload?.version !== 1 || !Array.isArray(payload.nodes) || !payload.nodes.length) return false;
+    if (![1, 2].includes(payload?.version) || !Array.isArray(payload.nodes) || !payload.nodes.length) return false;
 
+    const templates = [
+      moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode,
+      branchNode, atmosphereNode, blockNode, clusterNode, islandNode,
+      terrainChunkNode, terrainHeightNode, terrainNoiseNode, terrainSlopeNode,
+      terrainMaterialNode, terrainSizeNode, terrainBuildNode
+    ];
     const created = [];
 
     payload.nodes.forEach((saved, index) => {
-      const template = saved.type === "turn" ? turnNode :
-        saved.type === "animation" ? animationNode :
-        saved.type === "message" ? messageNode :
-        saved.type === "variable" ? variableNode : saved.type === "branch" ? branchNode :
-        saved.type === "move" ? moveNode : saved.type === "atmosphere" ? atmosphereNode :
-        saved.type === "block" ? blockNode : saved.type === "cluster" ? clusterNode : saved.type === "empty" ? emptyNode : null;
-      if (!template) return;
-      const node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
-      Array.from(node.querySelectorAll("input, select, textarea")).forEach((field, fieldIndex) => {
-        if (saved.values && saved.values[fieldIndex] !== undefined) {
-          field.value = String(saved.values[fieldIndex]);
+      let node = null;
+      if (saved.functionId) {
+        node = createFunctionNode({ x: 0, y: 0 }, saved.functionId);
+      } else {
+        let template = saved.templateId
+          ? templates.find(item => item.id === saved.templateId)
+          : null;
+
+        // Поддержка старого формата буфера версии 1.
+        if (!template && payload.version === 1) {
+          const legacy = {
+            turn: turnNode, animation: animationNode, message: messageNode,
+            variable: variableNode, branch: branchNode, atmosphere: atmosphereNode,
+            empty: emptyNode, move: moveNode
+          };
+          template = legacy[saved.type] || null;
         }
-      });
-      nodes.push(node);
-      nodeById.set(node.id, node);
-      registerDynamicNode(node);
+        if (!template) return;
+        node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
+        nodes.push(node);
+        nodeById.set(node.id, node);
+        registerDynamicNode(node);
+      }
+
+      if (!node) return;
+      const fields = Array.from(node.querySelectorAll("input, select, textarea"));
+      if (Array.isArray(saved.fields)) {
+        fields.forEach((field, fieldIndex) => {
+          const state = saved.fields[fieldIndex];
+          if (!state) return;
+          if (state.value !== undefined) field.value = String(state.value);
+          if (state.checked !== undefined && "checked" in field) field.checked = Boolean(state.checked);
+        });
+      } else if (Array.isArray(saved.values)) {
+        fields.forEach((field, fieldIndex) => {
+          if (saved.values[fieldIndex] !== undefined) field.value = String(saved.values[fieldIndex]);
+        });
+      }
       created[index] = node;
     });
 
@@ -586,7 +629,6 @@
       if (from && to && from !== to) edges.push({ from: from.id, to: to.id, fromPort: edge.fromPort || "output" });
     });
 
-    if (!created.some(Boolean)) return false;
     selectedNodes.clear();
     created.filter(Boolean).forEach(node => selectedNodes.add(node));
     renderNodeSelection();
@@ -606,7 +648,7 @@
     const textSelection = window.getSelection();
     if (textSelection && !textSelection.isCollapsed && textSelection.toString()) return;
 
-    // Use physical key codes so Ctrl+C / Ctrl+V work with any keyboard layout.
+    // Физические коды клавиш работают и при русской раскладке.
     const key = event.code;
     if (key === "KeyC" && selectedNodes.size) {
       event.preventDefault();
@@ -969,6 +1011,7 @@
         saved.id.startsWith(terrainNoiseNode.id + "-quick-") ? terrainNoiseNode :
         saved.id.startsWith(terrainSlopeNode.id + "-quick-") ? terrainSlopeNode :
         saved.id.startsWith(terrainMaterialNode.id + "-quick-") ? terrainMaterialNode :
+        saved.id.startsWith(terrainSizeNode.id + "-quick-") ? terrainSizeNode :
         saved.id.startsWith(terrainBuildNode.id + "-quick-") ? terrainBuildNode :
         saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
       if (!template) return;

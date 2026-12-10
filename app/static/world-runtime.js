@@ -250,33 +250,123 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         object.traverse?.(child => {
           child.geometry?.dispose?.();
           const materials = Array.isArray(child.material) ? child.material : [child.material];
-          materials.filter(Boolean).forEach(material => material.dispose?.());
+          materials.filter(Boolean).forEach(material => {
+            material.map?.dispose?.();
+            material.dispose?.();
+          });
         });
       });
       render();
     },
     createBlock(kind = "grass") {
-      const palette = {
-        grass: { side: 0x80502f, top: 0x65a83e, emissive: 0x182b0e },
-        dirt: { side: 0x80502f, top: 0x80502f, emissive: 0x241306 },
-        stone: { side: 0x858b91, top: 0x9da3a8, emissive: 0x202326 }
+      const palettes = {
+        grass: {
+          top: ["#4f963b", "#65aa45", "#79b94d", "#3f8134", "#8bc65b"],
+          soil: ["#80502f", "#96613a", "#704329", "#a06b40", "#68402b"],
+          edge: ["#4c8f37", "#5da342", "#71b34a", "#3d7d31"]
+        },
+        dirt: {
+          top: ["#80502f", "#96613a", "#704329", "#a06b40", "#68402b"],
+          soil: ["#80502f", "#96613a", "#704329", "#a06b40", "#68402b"],
+          edge: ["#80502f", "#96613a", "#704329"]
+        },
+        stone: {
+          top: ["#858b91", "#a4a9ad", "#747b82", "#969da3", "#626a72"],
+          soil: ["#858b91", "#a4a9ad", "#747b82", "#969da3", "#626a72"],
+          edge: ["#858b91", "#a4a9ad", "#747b82"]
+        }
       };
-      const colors = palette[kind] || palette.grass;
-      const material = color => new THREE.MeshStandardMaterial({
-        color, roughness: 1, metalness: 0,
-        emissive: color, emissiveIntensity: 0.12
+      const selected = palettes[kind] || palettes.grass;
+      const makePixelTexture = (colors, mode) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext("2d");
+        const seedBase = kind === "stone" ? 37 : kind === "dirt" ? 19 : 11;
+        let seed = seedBase;
+        const random = () => {
+          seed = (seed * 9301 + 49297) % 233280;
+          return seed / 233280;
+        };
+        ctx.fillStyle = colors[0];
+        ctx.fillRect(0, 0, 64, 64);
+        for (let y = 0; y < 64; y += 4) {
+          for (let x = 0; x < 64; x += 4) {
+            if (random() > 0.36) {
+              ctx.fillStyle = colors[Math.floor(random() * colors.length)];
+              const inset = random() > 0.72 ? 1 : 0;
+              ctx.fillRect(x + inset, y + inset, 4 - inset, 4 - inset);
+            }
+          }
+        }
+        if (mode === "grass-side") {
+          ctx.fillStyle = selected.edge[0];
+          ctx.fillRect(0, 0, 64, 9);
+          for (let x = 0; x < 64; x += 4) {
+            const height = 2 + Math.floor(random() * 5);
+            ctx.fillStyle = selected.edge[Math.floor(random() * selected.edge.length)];
+            ctx.fillRect(x, 7, 4, height);
+          }
+          for (let i = 0; i < 26; i++) {
+            const x = Math.floor(random() * 64);
+            const y = 12 + Math.floor(random() * 50);
+            ctx.fillStyle = selected.soil[Math.floor(random() * selected.soil.length)];
+            ctx.fillRect(x, y, 2 + Math.floor(random() * 4), 2 + Math.floor(random() * 3));
+          }
+        }
+        if (mode === "stone") {
+          ctx.strokeStyle = "rgba(45,51,57,.38)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(10, 12); ctx.lineTo(19, 17); ctx.lineTo(16, 25);
+          ctx.moveTo(43, 34); ctx.lineTo(36, 41); ctx.lineTo(40, 49);
+          ctx.stroke();
+        }
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.magFilter = THREE.NearestFilter;
+        texture.minFilter = THREE.NearestFilter;
+        texture.generateMipmaps = false;
+        return texture;
+      };
+      const topTexture = makePixelTexture(selected.top, kind === "stone" ? "stone" : "top");
+      const sideTexture = makePixelTexture(selected.soil, kind === "grass" ? "grass-side" : kind === "stone" ? "stone" : "side");
+      const sideMat = new THREE.MeshStandardMaterial({
+        map: sideTexture, roughness: 1, metalness: 0,
+        color: 0xffffff, emissive: kind === "stone" ? 0x202326 : 0x241306,
+        emissiveIntensity: 0.1
+      });
+      const topMat = new THREE.MeshStandardMaterial({
+        map: topTexture, roughness: 1, metalness: 0,
+        color: 0xffffff, emissive: kind === "grass" ? 0x182b0e : 0x241306,
+        emissiveIntensity: 0.1
       });
       const group = new THREE.Group();
-      group.name = "voxel-block-" + (palette[kind] ? kind : "grass");
+      group.name = "voxel-block-" + (palettes[kind] ? kind : "grass");
+      const cube = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]
+      );
+      cube.castShadow = true;
+      cube.receiveShadow = true;
+      group.add(cube);
+
       if (kind === "grass") {
-        const soil = new THREE.Mesh(new THREE.BoxGeometry(1, 0.86, 1), material(colors.side));
-        soil.position.y = -0.07;
-        const turf = new THREE.Mesh(new THREE.BoxGeometry(1, 0.14, 1), material(colors.top));
-        turf.position.y = 0.43;
-        group.add(soil, turf);
-      } else {
-        const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material(colors.side));
-        group.add(cube);
+        const detailColors = [0x3f8134, 0x70ad43, 0x8bc65b];
+        for (let i = 0; i < 7; i++) {
+          const x = -0.4 + ((i * 17) % 7) * 0.12;
+          const z = -0.38 + ((i * 29) % 7) * 0.12;
+          const h = 0.025 + (i % 3) * 0.012;
+          const color = detailColors[i % detailColors.length];
+          const tuft = new THREE.Mesh(
+            new THREE.BoxGeometry(0.035, h, 0.035),
+            new THREE.MeshStandardMaterial({
+              color, emissive: color, emissiveIntensity: 0.12, roughness: 1
+            })
+          );
+          tuft.position.set(x, 0.5 + h / 2, z);
+          group.add(tuft);
+        }
       }
       group.position.set(0, 0, 0);
       scene.add(group);

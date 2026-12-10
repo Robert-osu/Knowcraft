@@ -100,7 +100,78 @@
 
   }
 
-  function openQuickNodeMenu(clientX, clientY) {
+  const commonNodeCategories = [
+    { id: "control", label: "Управление", icon: "⑂", nodes: [
+      { kind: "branch", icon: "⑂", label: "Условие", className: "is-branch" },
+      { kind: "function-call", icon: "ƒ", label: "Вызов функции", className: "is-function" }
+    ] },
+    { id: "variables", label: "Переменные", icon: "x=", nodes: [
+      { kind: "variable", icon: "x=", label: "Переменная", className: "is-variable" }
+    ] },
+    { id: "communication", label: "Сообщения", icon: "💬", nodes: [
+      { kind: "message", icon: "💬", label: "Сообщение", className: "is-message" }
+    ] },
+    { id: "utility", label: "Служебные", icon: "◇", nodes: [
+      { kind: "empty", icon: "◇", label: "Пустая нода", className: "is-empty" }
+    ] }
+  ];
+  const eventNodeCategories = {
+    initialize: [{ id: "preparation", label: "Подготовка", icon: "⚙", nodes: [
+      { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" }
+    ] }],
+    start: [{ id: "startup", label: "Действия запуска", icon: "▶", nodes: [
+      { kind: "move", icon: "↗", label: "Движение", className: "is-move" },
+      { kind: "turn", icon: "↻", label: "Поворот", className: "is-turn" },
+      { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" }
+    ] }],
+    update: [{ id: "frame", label: "Действия кадра", icon: "↻", nodes: [
+      { kind: "move", icon: "↗", label: "Движение", className: "is-move" },
+      { kind: "turn", icon: "↻", label: "Поворот", className: "is-turn" },
+      { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" }
+    ] }],
+    "fixed-update": [{ id: "physics", label: "Физика", icon: "▦", nodes: [
+      { kind: "move", icon: "↗", label: "Движение", className: "is-move" },
+      { kind: "turn", icon: "↻", label: "Поворот", className: "is-turn" }
+    ] }],
+    pause: [{ id: "pause-actions", label: "Обработка паузы", icon: "Ⅱ", nodes: [
+      { kind: "message", icon: "💬", label: "Сообщение", className: "is-message" }
+    ] }],
+    destroy: [{ id: "cleanup", label: "Завершение", icon: "⌫", nodes: [
+      { kind: "empty", icon: "◇", label: "Пустая нода", className: "is-empty" }
+    ] }]
+  };
+
+  function renderQuickNodeMenu(point, options, categoryId = "") {
+    const menu = document.createElement("div");
+    menu.className = "programmer-pie-menu";
+    menu.setAttribute("role", "group");
+    menu.setAttribute("aria-label", categoryId ? "Ноды категории" : "Категории нод");
+    const diameter = 420;
+    const radius = options.length === 1 ? 0 : 175;
+    const sectorAngle = (Math.PI * 2) / options.length;
+    options.forEach((option, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "programmer-pie-option " + (option.className || "");
+      button.dataset.nodeKind = option.kind;
+      button.innerHTML = '<span class="programmer-pie-icon">' + option.icon + '</span><span>' + option.label + '</span>';
+      button.setAttribute("aria-label", option.label);
+      const angle = -Math.PI / 2 + (index + 0.5) * sectorAngle;
+      button.style.left = (50 + Math.cos(angle) * radius / diameter * 100) + "%";
+      button.style.top = (50 + Math.sin(angle) * radius / diameter * 100) + "%";
+      menu.appendChild(button);
+    });
+    const left = Math.max(8, Math.min(workspace.offsetWidth - diameter - 8, point.x - diameter / 2));
+    const top = Math.max(8, Math.min(workspace.offsetHeight - diameter - 8, point.y - diameter / 2));
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
+    workspace.appendChild(menu);
+    quickMenu = menu;
+    quickMenuOptions = options;
+    quickMenuActiveIndex = -2;
+  }
+
+  function openQuickNodeMenu(clientX, clientY, categoryId = "") {
     closeQuickNodeMenu();
     const area = workspace.getBoundingClientRect();
     const point = {
@@ -108,51 +179,20 @@
       y: Math.max(0, Math.min(workspace.offsetHeight, (clientY - area.top) / workspaceZoom))
     };
     quickMenuPosition = point;
-    const menu = document.createElement("div");
-    menu.className = "programmer-pie-menu";
-    menu.setAttribute("role", "group");
-    menu.setAttribute("aria-label", "Добавить ноду");
-
-    const options = [
-      { kind: "move", icon: "↗", label: "Движение", className: "is-move" },
-      { kind: "turn", icon: "↻", label: "Поворот", className: "is-turn" },
-      { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" },
-      { kind: "message", icon: "💬", label: "Сообщение", className: "is-message" },
-      { kind: "variable", icon: "x=", label: "Переменная", className: "is-variable" },
-      { kind: "branch", icon: "⑂", label: "Условие", className: "is-branch" },
-      { kind: "empty", icon: "◇", label: "Пустая", className: "is-empty" }
-    ];
-    options.push({
-      kind: "function-call",
-      icon: "ƒ",
-      label: "Вызов пользовательской ноды",
-      className: "is-function"
-    });
-    quickMenuOptions = options;
-
-    const diameter = 420;
-    const radius = options.length === 1 ? 0 : 175;
-    const sectorAngle = (Math.PI * 2) / options.length;
-    options.forEach((option, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "programmer-pie-option " + option.className;
-      button.dataset.nodeKind = option.kind;
-      button.innerHTML = '<span class="programmer-pie-icon">' + option.icon + '</span><span>' + option.label + '</span>';
-      button.setAttribute("aria-label", "Добавить ноду " + option.label.toLowerCase());
-      const angle = -Math.PI / 2 + (index + 0.5) * sectorAngle;
-      button.style.left = (50 + Math.cos(angle) * radius / diameter * 100) + "%";
-      button.style.top = (50 + Math.sin(angle) * radius / diameter * 100) + "%";
-      menu.appendChild(button);
-    });
-
-    const left = Math.max(8, Math.min(workspace.offsetWidth - diameter - 8, point.x - diameter / 2));
-    const top = Math.max(8, Math.min(workspace.offsetHeight - diameter - 8, point.y - diameter / 2));
-    menu.style.left = left + "px";
-    menu.style.top = top + "px";
-    workspace.appendChild(menu);
-    quickMenu = menu;
-    quickMenuActiveIndex = -2;
+    const categories = [...commonNodeCategories, ...(eventNodeCategories[activeEventId] || [])];
+    if (!categoryId) {
+      const options = categories.map(category => ({
+        kind: "category:" + category.id, icon: category.icon, label: category.label,
+        className: "is-category"
+      }));
+      renderQuickNodeMenu(point, options);
+      return;
+    }
+    const category = categories.find(item => item.id === categoryId);
+    if (!category) return;
+    const options = category.nodes.map(item => ({ ...item }));
+    options.push({ kind: "back-to-categories", icon: "←", label: "Назад", className: "is-category-back" });
+    renderQuickNodeMenu(point, options, categoryId);
     updateQuickNodeMenuSelection(clientX, clientY);
   }
 
@@ -173,6 +213,19 @@
     if (!quickMenu || !quickMenuPosition) return;
     const point = { ...quickMenuPosition };
     closeQuickNodeMenu();
+    if (kind.startsWith("category:")) {
+      const categoryId = kind.slice("category:".length);
+      const area = workspace.getBoundingClientRect();
+      const clientX = area.left + point.x * workspaceZoom;
+      const clientY = area.top + point.y * workspaceZoom;
+      openQuickNodeMenu(clientX, clientY, categoryId);
+      return;
+    }
+    if (kind === "back-to-categories") {
+      const area = workspace.getBoundingClientRect();
+      openQuickNodeMenu(area.left + point.x * workspaceZoom, area.top + point.y * workspaceZoom);
+      return;
+    }
     const isFunctionCall = kind === "function-call";
     const isTest = kind.startsWith("test-");
     if (isFunctionCall) {

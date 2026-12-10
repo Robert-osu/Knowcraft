@@ -255,6 +255,34 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       });
       render();
     },
+    createBlock(kind = "grass") {
+      const palette = {
+        grass: { side: 0x80502f, top: 0x65a83e, emissive: 0x182b0e },
+        dirt: { side: 0x80502f, top: 0x80502f, emissive: 0x241306 },
+        stone: { side: 0x858b91, top: 0x9da3a8, emissive: 0x202326 }
+      };
+      const colors = palette[kind] || palette.grass;
+      const material = color => new THREE.MeshStandardMaterial({
+        color, roughness: 1, metalness: 0,
+        emissive: color, emissiveIntensity: 0.12
+      });
+      const group = new THREE.Group();
+      group.name = "voxel-block-" + (palette[kind] ? kind : "grass");
+      if (kind === "grass") {
+        const soil = new THREE.Mesh(new THREE.BoxGeometry(1, 0.86, 1), material(colors.side));
+        soil.position.y = -0.07;
+        const turf = new THREE.Mesh(new THREE.BoxGeometry(1, 0.14, 1), material(colors.top));
+        turf.position.y = 0.43;
+        group.add(soil, turf);
+      } else {
+        const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material(colors.side));
+        group.add(cube);
+      }
+      group.position.set(0, 0, 0);
+      scene.add(group);
+      render();
+      return group;
+    },
     setSkyColor(color) {
       scene.background = new THREE.Color(color);
       if (scene.fog) scene.fog.color.set(color);

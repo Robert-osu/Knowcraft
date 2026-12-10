@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-logic-branch-2">
   <link rel="stylesheet" href="/static/world-programmer.css?v=world-events-2">
   <script src="/static/world-programmer.js?v=world-events-1" defer></script>
+  <script type="module" src="/static/world-runtime.js?v=three-runtime-1"></script>
 </head>
 <body class="world-programmer-page">
   <header class="world-editor-topbar">
@@ -108,14 +109,11 @@
           <div class="world-editor-hsplit" id="world-editor-hsplit" role="separator" aria-orientation="vertical" aria-label="Изменить ширину редактора и мира" tabindex="0"></div>
           <section class="world-scene-pane" aria-label="Новый мир">
             <div class="world-scene-viewport" id="world-scene-viewport">
-              <div class="world-scene-grid" aria-hidden="true"></div>
-              <div class="world-scene-empty">
+              <div class="world-scene-empty" id="world-scene-fallback">
                 <span class="world-scene-cube" aria-hidden="true">◇</span>
-                <strong>Мир пока пуст</strong>
-                <span>Здесь будем размещать объекты и собирать окружение</span>
+                <strong>Подготовка 3D-сцены…</strong>
+                <span>Загружаем Three.js</span>
               </div>
-              <div class="world-scene-axis world-scene-axis-x">X</div>
-              <div class="world-scene-axis world-scene-axis-z">Z</div>
             </div>
           </section>
         </div>

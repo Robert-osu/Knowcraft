@@ -260,118 +260,53 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
     },
     createBlock(kind = "grass") {
       const palettes = {
-        grass: {
-          top: ["#4f963b", "#65aa45", "#79b94d", "#3f8134", "#8bc65b"],
-          soil: ["#80502f", "#96613a", "#704329", "#a06b40", "#68402b"],
-          edge: ["#4c8f37", "#5da342", "#71b34a", "#3d7d31"]
-        },
-        dirt: {
-          top: ["#80502f", "#96613a", "#704329", "#a06b40", "#68402b"],
-          soil: ["#80502f", "#96613a", "#704329", "#a06b40", "#68402b"],
-          edge: ["#80502f", "#96613a", "#704329"]
-        },
-        stone: {
-          top: ["#858b91", "#a4a9ad", "#747b82", "#969da3", "#626a72"],
-          soil: ["#858b91", "#a4a9ad", "#747b82", "#969da3", "#626a72"],
-          edge: ["#858b91", "#a4a9ad", "#747b82"]
-        }
+        grass:{top:["#76ad45","#8fc65a","#65983d"],side:["#8b5a35","#a16a3e","#74472d"],edge:0xc1d99b},
+        dirt:{top:["#9b6942","#ad794d","#805331"],side:["#8b5a35","#a16a3e","#74472d"],edge:0xc1d99b},
+        sand:{top:["#e8c66e","#f5d986","#dcb65c","#f8df9b"],side:["#d2ad5e","#e3c273","#c49d4e"],edge:0xffe5a0},
+        stone:{top:["#aeb5b9","#c5c9c9","#929a9f"],side:["#858e94","#9da5a8","#747d83"],edge:0xdce2df},
+        water:{top:["#63d7e8","#8ce9f2","#38b8d4"],side:["#168caf","#26abc8","#087b9f"],edge:0xb8faff}
       };
-      const selected = palettes[kind] || palettes.grass;
-      const makePixelTexture = (colors, mode) => {
-        const canvas = document.createElement("canvas");
-        canvas.width = 64;
-        canvas.height = 64;
-        const ctx = canvas.getContext("2d");
-        const seedBase = kind === "stone" ? 37 : kind === "dirt" ? 19 : 11;
-        let seed = seedBase;
-        const random = () => {
-          seed = (seed * 9301 + 49297) % 233280;
-          return seed / 233280;
-        };
-        ctx.fillStyle = colors[0];
-        ctx.fillRect(0, 0, 64, 64);
-        for (let y = 0; y < 64; y += 4) {
-          for (let x = 0; x < 64; x += 4) {
-            if (random() > 0.36) {
-              ctx.fillStyle = colors[Math.floor(random() * colors.length)];
-              const inset = random() > 0.72 ? 1 : 0;
-              ctx.fillRect(x + inset, y + inset, 4 - inset, 4 - inset);
-            }
+      const p=palettes[kind]||palettes.grass, water=kind==="water";
+      let seed=({grass:17,dirt:29,sand:43,stone:61,water:79})[kind]||17;
+      const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+      const texture=face=>{
+        const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d"),colors=face==="top"?p.top:p.side;
+        x.fillStyle=colors[0];x.fillRect(0,0,128,128);
+        if(kind==="sand"&&face==="top"){
+          for(let r=0;r<3;r++)for(let col=0;col<3;col++){
+            const px=col*42+2,py=r*42+2;x.fillStyle="rgba(112,79,34,.48)";x.fillRect(px-1,py-1,42,42);
+            x.fillStyle=colors[Math.floor(rnd()*colors.length)];x.fillRect(px,py,40,40);
+            x.fillStyle="rgba(255,246,199,.58)";x.fillRect(px+2,py+2,36,2);x.fillRect(px+2,py+2,2,36);
+            x.fillStyle="rgba(135,99,43,.25)";x.fillRect(px+2,py+37,36,2);x.fillRect(px+37,py+2,2,36);
+            for(let i=0;i<12;i++){x.fillStyle=i%2?"rgba(255,255,220,.2)":"rgba(139,103,45,.17)";x.fillRect(px+5+rnd()*29,py+5+rnd()*29,1+rnd()*3,1);}
           }
+          for(let i=0;i<180;i++){x.fillStyle=rnd()>.5?"rgba(255,248,211,.24)":"rgba(139,103,45,.15)";x.fillRect(rnd()*128,rnd()*128,1+rnd()*2,1+rnd()*2);}
+        }else if(kind==="stone"){
+          for(let yy=0;yy<128;yy+=8)for(let xx=0;xx<128;xx+=8)if(rnd()>.35){x.fillStyle=colors[Math.floor(rnd()*colors.length)];x.fillRect(xx+1,yy+1,6,6);}
+          x.strokeStyle="rgba(48,55,59,.65)";x.lineWidth=2;
+          const paths=face==="top"?[[18,15,30,28,24,43,40,54],[91,22,80,37,89,49,76,63],[48,87,59,98,52,113,67,122]]:[[16,17,30,29,22,43,39,55],[91,27,79,39,89,51,77,67]];
+          paths.forEach(q=>{x.beginPath();x.moveTo(q[0],q[1]);for(let i=2;i<q.length;i+=2)x.lineTo(q[i],q[i+1]);x.stroke();});
+        }else if(water){
+          for(let i=0;i<40;i++){x.strokeStyle=i%2?"rgba(220,255,255,.55)":"rgba(5,103,145,.25)";x.lineWidth=1+rnd()*2;x.beginPath();x.ellipse(rnd()*128,rnd()*128,5+rnd()*15,2+rnd()*3,-.15,0,Math.PI*2);x.stroke();}
+          if(face==="side"){x.fillStyle="rgba(195,250,255,.28)";x.fillRect(0,0,128,5);}
+        }else{
+          for(let i=0;i<360;i++){x.fillStyle=colors[Math.floor(rnd()*colors.length)];x.globalAlpha=.18+rnd()*.38;x.fillRect(rnd()*128,rnd()*128,2+rnd()*5,2+rnd()*4);}x.globalAlpha=1;
+          if(kind==="grass"&&face==="side"){x.fillStyle="#548a35";x.fillRect(0,0,128,15);for(let xx=0;xx<128;xx+=5){x.fillStyle=rnd()>.5?"#6fae43":"#4f8c35";x.fillRect(xx,11,3,3+rnd()*8);}}
         }
-        if (mode === "grass-side") {
-          ctx.fillStyle = selected.edge[0];
-          ctx.fillRect(0, 0, 64, 9);
-          for (let x = 0; x < 64; x += 4) {
-            const height = 2 + Math.floor(random() * 5);
-            ctx.fillStyle = selected.edge[Math.floor(random() * selected.edge.length)];
-            ctx.fillRect(x, 7, 4, height);
-          }
-          for (let i = 0; i < 26; i++) {
-            const x = Math.floor(random() * 64);
-            const y = 12 + Math.floor(random() * 50);
-            ctx.fillStyle = selected.soil[Math.floor(random() * selected.soil.length)];
-            ctx.fillRect(x, y, 2 + Math.floor(random() * 4), 2 + Math.floor(random() * 3));
-          }
-        }
-        if (mode === "stone") {
-          ctx.strokeStyle = "rgba(45,51,57,.38)";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(10, 12); ctx.lineTo(19, 17); ctx.lineTo(16, 25);
-          ctx.moveTo(43, 34); ctx.lineTo(36, 41); ctx.lineTo(40, 49);
-          ctx.stroke();
-        }
-        const texture = new THREE.CanvasTexture(canvas);
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.magFilter = THREE.NearestFilter;
-        texture.minFilter = THREE.NearestFilter;
-        texture.generateMipmaps = false;
-        return texture;
+        const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
       };
-      const topTexture = makePixelTexture(selected.top, kind === "stone" ? "stone" : "top");
-      const sideTexture = makePixelTexture(selected.soil, kind === "grass" ? "grass-side" : kind === "stone" ? "stone" : "side");
-      const sideMat = new THREE.MeshStandardMaterial({
-        map: sideTexture, roughness: 1, metalness: 0,
-        color: 0xffffff, emissive: kind === "stone" ? 0x202326 : 0x241306,
-        emissiveIntensity: 0.1
-      });
-      const topMat = new THREE.MeshStandardMaterial({
-        map: topTexture, roughness: 1, metalness: 0,
-        color: 0xffffff, emissive: kind === "grass" ? 0x182b0e : 0x241306,
-        emissiveIntensity: 0.1
-      });
-      const group = new THREE.Group();
-      group.name = "voxel-block-" + (palettes[kind] ? kind : "grass");
-      const cube = new THREE.Mesh(
-        new THREE.BoxGeometry(1, 1, 1),
-        [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]
-      );
-      cube.castShadow = true;
-      cube.receiveShadow = true;
-      group.add(cube);
-
-      if (kind === "grass") {
-        const detailColors = [0x3f8134, 0x70ad43, 0x8bc65b];
-        for (let i = 0; i < 7; i++) {
-          const x = -0.4 + ((i * 17) % 7) * 0.12;
-          const z = -0.38 + ((i * 29) % 7) * 0.12;
-          const h = 0.025 + (i % 3) * 0.012;
-          const color = detailColors[i % detailColors.length];
-          const tuft = new THREE.Mesh(
-            new THREE.BoxGeometry(0.035, h, 0.035),
-            new THREE.MeshStandardMaterial({
-              color, emissive: color, emissiveIntensity: 0.12, roughness: 1
-            })
-          );
-          tuft.position.set(x, 0.5 + h / 2, z);
-          group.add(tuft);
-        }
+      const top=texture("top"),side=texture("side");
+      const sideMat=new THREE.MeshStandardMaterial({map:side,roughness:water?.22:.92,metalness:water?.08:0,transparent:water,opacity:water?.78:1,depthWrite:!water,emissive:water?0x063b50:0,emissiveIntensity:water?.24:0});
+      const topMat=new THREE.MeshStandardMaterial({map:top,roughness:water?.16:.9,metalness:water?.12:0,transparent:water,opacity:water?.84:1,depthWrite:!water,emissive:water?0x06465a:0,emissiveIntensity:water?.28:0});
+      const group=new THREE.Group();group.name="voxel-block-"+kind;
+      const cube=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),[sideMat,sideMat,topMat,sideMat,sideMat,sideMat]);cube.castShadow=true;cube.receiveShadow=true;group.add(cube);
+      const outline=new THREE.LineBasicMaterial({color:p.edge,transparent:true,opacity:water?.42:.3});
+      group.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002,1.002,1.002)),outline));
+      if(kind==="grass"){
+        const blades=new THREE.MeshStandardMaterial({color:0x69a83e,roughness:1,side:THREE.DoubleSide});
+        for(let i=0;i<5;i++){const blade=new THREE.Mesh(new THREE.PlaneGeometry(.055,.13+(i%2)*.035),blades);blade.position.set(-.28+i*.12,.565+(i%2)*.015,-.12+(i%3)*.1);blade.rotation.y=(i%2)*Math.PI/2;blade.rotation.z=(i-2)*.13;group.add(blade);}
       }
-      group.position.set(0, 0, 0);
-      scene.add(group);
-      render();
-      return group;
+      group.position.set(0,0,0);scene.add(group);render();return group;
     },
     setSkyColor(color) {
       scene.background = new THREE.Color(color);

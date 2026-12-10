@@ -671,3 +671,5 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-range{display:flex;align-items:center;gap:10px;width:100%;min-width:0}
 .program-node-range input[type="range"]{flex:1 1 auto;width:0;min-width:0;margin:0;accent-color:#5369dc}
 .program-node-range output{flex:0 0 42px;text-align:right;color:#5369dc;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+
+.program-node-cluster .program-node-header{background:#f5efe5}.program-node-cluster .program-node-icon{background:#f0dfc5;color:#987044}.programmer-pie-option.is-cluster .programmer-pie-icon{background:#f0dfc5;color:#987044}

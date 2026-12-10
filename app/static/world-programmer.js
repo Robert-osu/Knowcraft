@@ -1891,7 +1891,11 @@
     });
     try {
       const plan = buildCommands();
-      plan.commands.forEach(command => {
+      const orderedCommands = [
+        ...plan.commands.filter(command => command.type === "atmosphere"),
+        ...plan.commands.filter(command => command.type !== "atmosphere")
+      ];
+      orderedCommands.forEach(command => {
         if (command.type === "atmosphere") previewAtmosphereCommand(command);
         else if (command.type === "block") runtime.createBlock?.(command.blockKind);
         else if (command.type === "cluster") runtime.createBlockCluster?.(command.blockKind);

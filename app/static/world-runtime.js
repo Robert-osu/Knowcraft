@@ -264,13 +264,13 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       scene.remove(source);
       const cluster = new THREE.Group();
       cluster.name = "assembled-block-cube";
-      const step = 0.312;
-      const angle = 0.018;
-      for (let x = 0; x < 3; x++) {
-        for (let y = 0; y < 3; y++) {
-          for (let z = 0; z < 3; z++) {
+      const step = 0.302;
+      const angle = 0.012;
+      for (let x = 0; x < 2; x++) {
+        for (let y = 0; y < 2; y++) {
+          for (let z = 0; z < 2; z++) {
             const piece = source.clone(true);
-            piece.position.set((x - 1) * step, (y - 1) * step, (z - 1) * step);
+            piece.position.set((x - 0.5) * step, (y - 0.5) * step, (z - 0.5) * step);
             piece.rotation.set(
               Math.sin((x + 1) * 1.7 + z) * angle,
               Math.cos((y + 1) * 1.3 + x) * angle,

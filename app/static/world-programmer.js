@@ -1836,8 +1836,6 @@
     mist: { sky: "#aebfc5", fog: true, ambient: 1.35, sun: 0.8, sunColor: "#d8e5ed" }
   };
   function applyAtmosphereNode(node) {
-    const runtime = window.worldRuntime;
-    if (!runtime?.setAtmosphere) return;
     const presetName = node.querySelector('[data-role="atmosphere-preset"]')?.value || "clear";
     const preset = atmospherePresets[presetName] || atmospherePresets.clear;
     if (node.dataset.atmospherePreset !== presetName) {

@@ -340,6 +340,156 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       render();
       return cluster;
     },
+    createTerrainChunk(config = {}) {
+      const chunk = config.chunk || {};
+      const heightSettings = config.height || {};
+      const noiseSettings = config.noise || {};
+      const slopeSettings = config.slope || {};
+      const rules = Array.isArray(config.materials) && config.materials.length
+        ? config.materials : [
+          { kind: "small-sand", heightMin: 0, heightMax: 2, slopeMin: 0, slopeMax: 0.6, blend: 1.2 },
+          { kind: "small-dirt", heightMin: 1, heightMax: 5, slopeMin: 0, slopeMax: 0.85, blend: 1.4 },
+          { kind: "small-stone", heightMin: 2, heightMax: 12, slopeMin: 0.25, slopeMax: 1, blend: 1.2 }
+        ];
+      const size = Math.max(8, Math.min(32, Math.round(Number(chunk.size) || 16)));
+      const chunkX = Math.max(-999, Math.min(999, Math.round(Number(chunk.x) || 0)));
+      const chunkZ = Math.max(-999, Math.min(999, Math.round(Number(chunk.z) || 0)));
+      const base = Math.max(1, Math.min(10, Number(heightSettings.base) || 3));
+      const amplitude = Math.max(0, Math.min(6, Number(heightSettings.amplitude) || 0));
+      const frequency = Math.max(0.03, Math.min(1, Number(noiseSettings.scale) || 0.12));
+      const strength = Math.max(0, Math.min(3, Number(noiseSettings.strength) || 0));
+      const seed = Math.max(1, Math.round(Number(noiseSettings.seed) || 21));
+      const slopeInfluence = Math.max(0, Math.min(2, Number(slopeSettings.influence) ?? 1));
+      const depth = Math.max(1, Math.min(8, Math.round(Number(config.depth) || 3)));
+      const startX = chunkX * size;
+      const startZ = chunkZ * size;
+
+      const hash = (x, z, salt = 0) => {
+        let n = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul((seed + salt) | 0, 1442695041);
+        n = Math.imul(n ^ (n >>> 13), 1274126177);
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+      };
+      const fade = value => value * value * (3 - 2 * value);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const valueNoise = (x, z, salt = 0) => {
+        const x0 = Math.floor(x), z0 = Math.floor(z);
+        const tx = fade(x - x0), tz = fade(z - z0);
+        const a = lerp(hash(x0, z0, salt), hash(x0 + 1, z0, salt), tx);
+        const b = lerp(hash(x0, z0 + 1, salt), hash(x0 + 1, z0 + 1, salt), tx);
+        return lerp(a, b, tz) * 2 - 1;
+      };
+      const heights = new Map();
+      const key = (x, z) => x + "," + z;
+      for (let z = 0; z < size; z++) {
+        for (let x = 0; x < size; x++) {
+          const wx = startX + x, wz = startZ + z;
+          const broad = valueNoise(wx * frequency, wz * frequency, 0) * 0.72;
+          const detail = valueNoise(wx * frequency * 2.1, wz * frequency * 2.1, 37) * 0.28;
+          const elevation = Math.max(1, Math.min(16, Math.round(base + (broad + detail) * amplitude * strength)));
+          heights.set(key(x, z), elevation);
+        }
+      }
+      const smoothRange = (value, min, max, blend) => {
+        const width = Math.max(0.001, blend);
+        const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+        return smooth((value - (min - width)) / width) * smooth(((max + width) - value) / width);
+      };
+      const chooseMaterial = (x, z, elevation, slope) => {
+        const weighted = rules.map(rule => {
+          const hWeight = smoothRange(elevation, Number(rule.heightMin) || 0, Number(rule.heightMax) || 0, Number(rule.blend) || 1);
+          const sWeight = smoothRange(slope, Number(rule.slopeMin) || 0, Number(rule.slopeMax) ?? 1, 0.16);
+          return { kind: rule.kind, weight: hWeight * sWeight };
+        }).filter(item => ["small-sand", "small-dirt", "small-stone"].includes(item.kind));
+        const total = weighted.reduce((sum, item) => sum + item.weight, 0);
+        if (total <= 0) return "small-dirt";
+        let target = hash(startX + x, startZ + z, 101) * total;
+        for (const item of weighted) {
+          target -= item.weight;
+          if (target <= 0) return item.kind;
+        }
+        return weighted[weighted.length - 1]?.kind || "small-dirt";
+      };
+
+      const buckets = new Map([
+        ["small-sand", []], ["small-dirt", []], ["small-stone", []]
+      ]);
+      const addBlockInstances = (kind, x, y, z, tint) => {
+        const bucket = buckets.get(kind);
+        if (!bucket) return;
+        for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) for (let sz = 0; sz < 2; sz++) {
+          bucket.push({
+            x: x + (sx - 0.5) * 0.502,
+            y: y + (sy - 0.5) * 0.502,
+            z: z + (sz - 0.5) * 0.502,
+            tint
+          });
+        }
+      };
+
+      const slopes = new Map();
+      for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+        const elevation = heights.get(key(x, z));
+        const neighbors = [
+          heights.get(key(x - 1, z)) ?? elevation,
+          heights.get(key(x + 1, z)) ?? elevation,
+          heights.get(key(x, z - 1)) ?? elevation,
+          heights.get(key(x, z + 1)) ?? elevation
+        ];
+        const difference = Math.max(...neighbors.map(value => Math.abs(value - elevation)));
+        slopes.set(key(x, z), Math.min(1, difference * 0.34 * slopeInfluence));
+      }
+      for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+        const elevation = heights.get(key(x, z));
+        const slope = slopes.get(key(x, z));
+        const topKind = chooseMaterial(x, z, elevation, slope);
+        const worldX = startX + x;
+        const worldZ = startZ + z;
+        for (let layer = 0; layer <= depth; layer++) {
+          const kind = layer === 0 ? topKind : (layer >= depth - 1 || topKind === "small-stone" ? "small-stone" : "small-dirt");
+          const y = elevation - layer - 0.5;
+          const tint = 0.94 + hash(worldX * 2 + layer, worldZ * 2 - layer, 211) * 0.08;
+          addBlockInstances(kind, worldX, y, worldZ, tint);
+        }
+      }
+
+      const terrain = new THREE.Group();
+      terrain.name = "terrain-chunk-" + chunkX + "-" + chunkZ;
+      terrain.userData.terrainChunk = { x: chunkX, z: chunkZ, size };
+      const templateKinds = ["small-sand", "small-dirt", "small-stone"];
+      templateKinds.forEach(kind => {
+        const entries = buckets.get(kind);
+        if (!entries.length) return;
+        const source = this.createBlock(kind);
+        if (!source) return;
+        scene.remove(source);
+        const mesh = source.children.find(child => child.isMesh);
+        const edges = source.children.find(child => child.isLineSegments);
+        if (edges) {
+          edges.geometry?.dispose?.();
+          edges.material?.dispose?.();
+        }
+        if (!mesh) return;
+        const instanced = new THREE.InstancedMesh(mesh.geometry, mesh.material, entries.length);
+        instanced.name = kind + "-terrain-instances";
+        instanced.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+        const dummy = new THREE.Object3D();
+        entries.forEach((entry, index) => {
+          dummy.position.set(entry.x, entry.y, entry.z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          instanced.setMatrixAt(index, dummy.matrix);
+          instanced.setColorAt(index, new THREE.Color(1, 1, 1).multiplyScalar(entry.tint));
+        });
+        instanced.instanceMatrix.needsUpdate = true;
+        if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
+        instanced.computeBoundingSphere();
+        terrain.add(instanced);
+      });
+      scene.add(terrain);
+      render();
+      return terrain;
+    },
     createIsland({ radius = 7, height = 3, roughness = 25, waterLevel = 0, depth = 3, seed = 1 } = {}) {
       const island = new THREE.Group();
       island.name = "generated-island";

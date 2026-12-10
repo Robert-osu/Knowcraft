@@ -1860,11 +1860,16 @@
   function startWire(event, sourceNode, sourcePort = "output", originalTargetId = null) {
     if (event.button !== 0) return;
     const area = workspace.getBoundingClientRect();
+    const originalEdge = originalTargetId
+      ? edges.find(item => item.from === sourceNode.id &&
+          item.to === originalTargetId && (item.fromPort || "output") === sourcePort)
+      : null;
     edges = edges.filter(item => item.from !== sourceNode.id || (item.fromPort || "output") !== sourcePort);
     wireState = {
       from: sourceNode.id,
       fromPort: sourcePort,
       originalTargetId,
+      originalEdge: originalEdge ? { ...originalEdge } : null,
       pointerId: event.pointerId,
       pointer: { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom }
     };
@@ -2079,12 +2084,16 @@
     if (!wireState || wireState.pointerId !== event.pointerId) return;
     const targetPort = document.elementFromPoint(event.clientX, event.clientY)?.closest(".program-node-port-input");
     const targetNode = targetPort?.closest(".program-node");
-    if (targetNode && targetNode.id !== wireState.from &&
-        targetNode.id !== wireState.originalTargetId) {
-      // Заменяем только исходящее соединение текущей ноды.
-      // Существующие входящие соединения целевой ноды сохраняем.
-      edges = edges.filter(item => item.from !== wireState.from || (item.fromPort || "output") !== (wireState.fromPort || "output"));
-      edges.push({ from: wireState.from, to: targetNode.id, fromPort: wireState.fromPort || "output" });
+    if (targetNode && targetNode.id !== wireState.from) {
+      // Возврат на исходный вход не должен удалять соединение.
+      if (targetNode.id === wireState.originalTargetId && wireState.originalEdge) {
+        edges.push(wireState.originalEdge);
+      } else if (targetNode.id !== wireState.originalTargetId) {
+        // Заменяем только исходящее соединение текущей ноды.
+        // Существующие входящие соединения целевой ноды сохраняем.
+        edges = edges.filter(item => item.from !== wireState.from || (item.fromPort || "output") !== (wireState.fromPort || "output"));
+        edges.push({ from: wireState.from, to: targetNode.id, fromPort: wireState.fromPort || "output" });
+      }
     }
     wireState = null;
     save();
@@ -2093,6 +2102,7 @@
   document.addEventListener("pointerup", finishWire);
   document.addEventListener("pointercancel", event => {
     if (!wireState || wireState.pointerId !== event.pointerId) return;
+    if (wireState.originalEdge) edges.push(wireState.originalEdge);
     wireState = null;
     save();
     draw();

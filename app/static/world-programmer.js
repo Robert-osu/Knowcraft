@@ -1838,26 +1838,20 @@
         throw new Error("У пользовательской ноды повреждена внутренняя программа");
       }
       const offset = commands.length;
+      // Сохраняем продолжение внешнего графа: после последней внутренней ноды
+      // пользовательская нода должна вернуться к обычной цепочке.
+      const continuationIndex = command.nextIndex;
       const nested = definition.commands.map((item, nestedIndex) => {
         const copy = { ...item, nodeId: command.nodeId + "::" + nestedIndex };
         if (copy.type === "branch") {
-          copy.trueIndex = Number.isInteger(copy.trueIndex) && copy.trueIndex >= 0 ? copy.trueIndex + offset : -1;
-          copy.falseIndex = Number.isInteger(copy.falseIndex) && copy.falseIndex >= 0 ? copy.falseIndex + offset : -1;
+          copy.trueIndex = Number.isInteger(copy.trueIndex) && copy.trueIndex >= 0
+            ? copy.trueIndex + offset : continuationIndex;
+          copy.falseIndex = Number.isInteger(copy.falseIndex) && copy.falseIndex >= 0
+            ? copy.falseIndex + offset : continuationIndex;
         } else if (Number.isInteger(copy.nextIndex)) {
-          copy.nextIndex = copy.nextIndex >= 0 ? copy.nextIndex + offset : -1;
+          copy.nextIndex = copy.nextIndex >= 0 ? copy.nextIndex + offset : continuationIndex;
         }
         return copy;
-      });
-      // Внутренняя цепочка наследует область и настройки, заданные перед вызовом
-      // пользовательской ноды. Её собственные параметры затем переопределяют унаследованные.
-      const inheritedTerrainConfig = buildTerrainConfig(commands.slice(0, index));
-      nested.forEach((item, nestedIndex) => {
-        if (item.type === "terrain-build") {
-          item.terrainConfig = buildTerrainConfig(
-            definition.commands.slice(0, nestedIndex + 1),
-            inheritedTerrainConfig
-          );
-        }
       });
       delete command.functionDefinition;
       command.nextIndex = offset + definition.entryIndex;
@@ -2199,6 +2193,115 @@
     return config;
   }
 
+  // Общий контекст программы. Каждая нода получает состояние предыдущей
+  // и передаёт обновлённое состояние дальше. Вызовы пользовательских нод уже
+  // раскрыты в общий граф, поэтому для них не нужен отдельный путь обработки.
+  function createProgramContext() {
+    return {
+      terrain: {
+        chunk: { size: 16, x: 0, z: 0 },
+        height: { base: 3, amplitude: 2.5 },
+        noise: { scale: 0.12, strength: 1, seed: 21 },
+        slope: { influence: 1 },
+        materials: [
+          { kind: "small-sand", heightMin: 0, heightMax: 3, slopeMin: 0, slopeMax: 0.8, blend: 1.5 },
+          { kind: "small-dirt", heightMin: 1, heightMax: 5, slopeMin: 0, slopeMax: 0.8, blend: 1.4 },
+          { kind: "small-stone", heightMin: 2, heightMax: 12, slopeMin: 0.2, slopeMax: 1, blend: 1.2 }
+        ],
+        sizeRules: [],
+        depth: 3
+      },
+      atmosphere: null
+    };
+  }
+
+  function cloneProgramContext(context) {
+    return {
+      terrain: {
+        chunk: { ...context.terrain.chunk },
+        height: { ...context.terrain.height },
+        noise: { ...context.terrain.noise },
+        slope: { ...context.terrain.slope },
+        materials: context.terrain.materials.map(rule => ({ ...rule })),
+        sizeRules: context.terrain.sizeRules.map(rule => ({ ...rule })),
+        depth: context.terrain.depth
+      },
+      atmosphere: context.atmosphere ? { ...context.atmosphere } : null
+    };
+  }
+
+  function applyCommandToProgramContext(context, command) {
+    const terrain = context.terrain;
+    if (command.type === "terrain-chunk") {
+      terrain.chunk = { size: command.size, x: command.chunkX, z: command.chunkZ };
+    } else if (command.type === "terrain-height") {
+      terrain.height = { base: command.base, amplitude: command.amplitude };
+    } else if (command.type === "terrain-noise") {
+      terrain.noise = { scale: command.scale, strength: command.strength, seed: command.seed };
+    } else if (command.type === "terrain-slope") {
+      terrain.slope = { influence: command.influence };
+    } else if (command.type === "terrain-material") {
+      if (!command._materialRulesStarted) {
+        terrain.materials = [];
+        command._materialRulesStarted = true;
+      }
+      terrain.materials.push({
+        kind: command.kind,
+        heightMin: Math.min(command.heightMin, command.heightMax),
+        heightMax: Math.max(command.heightMin, command.heightMax),
+        slopeMin: Math.min(command.slopeMin, command.slopeMax),
+        slopeMax: Math.max(command.slopeMin, command.slopeMax),
+        blend: command.blend
+      });
+    } else if (command.type === "terrain-size") {
+      terrain.sizeRules.push({
+        kind: command.kind, layer: command.layer, size: command.size,
+        probability: command.probability
+      });
+    } else if (command.type === "terrain-build") {
+      terrain.depth = command.depth;
+    } else if (command.type === "atmosphere") {
+      context.atmosphere = {
+        skyColor: command.skyColor, fogEnabled: command.fogEnabled,
+        fogDistance: command.fogDistance, ambientIntensity: command.ambientIntensity,
+        sunColor: command.sunColor, sunIntensity: command.sunIntensity
+      };
+    }
+    return context;
+  }
+
+  function resolveProgramContexts(plan) {
+    const result = new Map();
+    if (!Number.isInteger(plan.entryIndex) || plan.entryIndex < 0) return result;
+    const pending = [{ index: plan.entryIndex, context: createProgramContext() }];
+    const visited = new Set();
+    let processed = 0;
+    while (pending.length && processed++ < 10000) {
+      const current = pending.pop();
+      const command = plan.commands[current.index];
+      if (!command) continue;
+      const context = applyCommandToProgramContext(current.context, command);
+      const signature = JSON.stringify(context);
+      const visitKey = current.index + "|" + signature;
+      if (visited.has(visitKey)) continue;
+      visited.add(visitKey);
+      if (command.type === "terrain-build") {
+        result.set(command.nodeId, cloneProgramContext(context).terrain);
+      }
+      if (command.type === "branch") {
+        if (Number.isInteger(command.trueIndex) && command.trueIndex >= 0) {
+          pending.push({ index: command.trueIndex, context: cloneProgramContext(context) });
+        }
+        if (Number.isInteger(command.falseIndex) && command.falseIndex >= 0) {
+          pending.push({ index: command.falseIndex, context: cloneProgramContext(context) });
+        }
+      } else if (Number.isInteger(command.nextIndex) && command.nextIndex >= 0) {
+        pending.push({ index: command.nextIndex, context: cloneProgramContext(context) });
+      }
+    }
+    return result;
+  }
+
   const previewNodeCache = new Map();
   let previewAtmosphereSignature = null;
 
@@ -2207,6 +2310,7 @@
     if (!runtime?.setAtmosphere) return;
     try {
       const plan = buildCommands();
+      const programContexts = resolveProgramContexts(plan);
       const atmosphereCommands = plan.commands.filter(command => command.type === "atmosphere");
       const visualCommands = plan.commands.filter(command =>
         command.type === "block" || command.type === "cluster" || command.type === "island" || command.type === "terrain-build"
@@ -2245,9 +2349,8 @@
 
       // Существующие объекты остаются в сцене. Пересоздаём только изменённую ноду.
       visualCommands.forEach(command => {
-        const commandIndex = plan.commands.indexOf(command);
         const terrainConfig = command.type === "terrain-build"
-          ? (command.terrainConfig || buildTerrainConfig(plan.commands.slice(0, commandIndex + 1)))
+          ? (programContexts.get(command.nodeId) || buildTerrainConfig([command]))
           : null;
         const signature = JSON.stringify({
           type: command.type,

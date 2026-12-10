@@ -31,8 +31,11 @@
     return clone;
   }
 
-  startNode.style.left = "180px";
-  startNode.style.top = "260px";
+  function centerStartNode() {
+    startNode.style.left = Math.max(0, (workspace.offsetWidth - startNode.offsetWidth) / 2) + "px";
+    startNode.style.top = Math.max(0, (workspace.offsetHeight - startNode.offsetHeight) / 2) + "px";
+  }
+  centerStartNode();
   [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode].forEach(node => {
     node.hidden = true;
   });
@@ -949,7 +952,8 @@
       }
       const initialProgram = scenePrograms[activeEventId];
       if (initialProgram) applyProgram(initialProgram);
-      else save();
+      centerStartNode();
+      save();
     } catch (error) {
       console.warn("Не удалось восстановить сценарии мира:", error);
       if (status) status.textContent = "Не удалось прочитать сохранённый сценарий";
@@ -967,8 +971,7 @@
     nodeById.set(startNode.id, startNode);
     edges = [];
     quickNodeSequence = 0;
-    startNode.style.left = "180px";
-    startNode.style.top = "260px";
+    centerStartNode();
     renderNodeSelection();
   }
 
@@ -983,6 +986,7 @@
     if (savedProgram) {
       try {
         applyProgram(savedProgram);
+        centerStartNode();
       } catch (error) {
         console.warn("Не удалось открыть сценарий события:", activeEventId, error);
         if (status) status.textContent = "Не удалось открыть сценарий события";
@@ -1873,18 +1877,9 @@
   function centerViewportOnWorkspace() {
     if (!workspaceViewport || workspaceViewport.clientWidth <= 0 || workspaceViewport.clientHeight <= 0) return false;
 
-    // Центрируем обзор по группе нод, а не по пустой середине большого холста.
-    // Сами ноды и их сохранённые координаты при этом не меняются.
-    const bounds = nodes.reduce((area, node) => ({
-      left: Math.min(area.left, node.offsetLeft),
-      top: Math.min(area.top, node.offsetTop),
-      right: Math.max(area.right, node.offsetLeft + node.offsetWidth),
-      bottom: Math.max(area.bottom, node.offsetTop + node.offsetHeight)
-    }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
-
-    if (!Number.isFinite(bounds.left)) return false;
-    const centerX = (bounds.left + bounds.right) / 2;
-    const centerY = (bounds.top + bounds.bottom) / 2;
+    // Камера смотрит в геометрический центр рабочей области.
+    const centerX = workspace.offsetWidth / 2;
+    const centerY = workspace.offsetHeight / 2;
     const maxLeft = Math.max(0, workspace.scrollWidth - workspaceViewport.clientWidth);
     const maxTop = Math.max(0, workspace.scrollHeight - workspaceViewport.clientHeight);
     const left = Math.max(0, Math.min(maxLeft, centerX * workspaceZoom - workspaceViewport.clientWidth / 2));

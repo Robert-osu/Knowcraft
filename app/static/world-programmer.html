@@ -37,7 +37,10 @@
             <button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button>
             <button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button>
             <input id="programmer-import-file" type="file" accept="application/json,.json" hidden>
-            <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
+            <div class="world-runtime-controls">
+              <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
+              <button class="world-runtime-toggle is-on" id="world-runtime-toggle" type="button" aria-label="Остановить предпросмотр" title="Остановить предпросмотр" aria-pressed="true"><span class="world-runtime-indicator"></span><span>Runtime</span></button>
+            </div>
           </div>
         </div>
         <select class="world-event-select" id="world-event-select" aria-label="Выбрать событие">

@@ -13,7 +13,8 @@
   const messageNode = document.getElementById("program-node-message");
   const variableNode = document.getElementById("program-node-variable");
   const branchNode = document.getElementById("program-node-branch");
-  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode) return;
+  const atmosphereNode = document.getElementById("program-node-atmosphere");
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode) return;
 
   function cloneNode(source, suffix, left) {
     const clone = source.cloneNode(true);
@@ -36,7 +37,7 @@
     startNode.style.top = Math.max(0, (workspace.offsetHeight - startNode.offsetHeight) / 2) + "px";
   }
   centerStartNode();
-  [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode].forEach(node => {
+  [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode, atmosphereNode].forEach(node => {
     node.hidden = true;
   });
   const nodes = [startNode];
@@ -117,6 +118,7 @@
   ];
   const eventNodeCategories = {
     initialize: [{ id: "preparation", label: "Подготовка", icon: "⚙", nodes: [
+      { kind: "atmosphere", icon: "☁", label: "Атмосфера", className: "is-atmosphere" },
       { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" }
     ] }],
     start: [{ id: "startup", label: "Действия запуска", icon: "▶", nodes: [
@@ -242,7 +244,7 @@
     const source = kind === "move" || isTest ? moveNode :
       kind === "turn" ? turnNode : kind === "animation" ? animationNode :
       kind === "message" ? messageNode : kind === "variable" ? variableNode :
-      kind === "branch" ? branchNode : emptyNode;
+      kind === "branch" ? branchNode : kind === "atmosphere" ? atmosphereNode : emptyNode;
     const sequence = ++quickNodeSequence;
     const node = cloneNode(source, "quick-" + sequence, 0);
     if (isTest) {
@@ -452,6 +454,7 @@
           node.classList.contains("program-node-message") ? "message" :
           node.classList.contains("program-node-variable") ? "variable" :
           node.classList.contains("program-node-branch") ? "branch" :
+          node.classList.contains("program-node-atmosphere") ? "atmosphere" :
           node.classList.contains("program-node-empty") ? "empty" : "move",
         x: node.offsetLeft - left,
         y: node.offsetTop - top,
@@ -503,7 +506,8 @@
         saved.type === "animation" ? animationNode :
         saved.type === "message" ? messageNode :
         saved.type === "variable" ? variableNode : saved.type === "branch" ? branchNode :
-        saved.type === "move" ? moveNode : saved.type === "empty" ? emptyNode : null;
+        saved.type === "move" ? moveNode : saved.type === "atmosphere" ? atmosphereNode :
+        saved.type === "empty" ? emptyNode : null;
       if (!template) return;
       const node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
       Array.from(node.querySelectorAll("input, select, textarea")).forEach((field, fieldIndex) => {
@@ -928,6 +932,7 @@
         saved.id.startsWith(messageNode.id + "-quick-") ? messageNode :
         saved.id.startsWith(variableNode.id + "-quick-") ? variableNode :
         saved.id.startsWith(branchNode.id + "-quick-") ? branchNode :
+        saved.id.startsWith(atmosphereNode.id + "-quick-") ? atmosphereNode :
         saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
       if (!template) return;
       const suffix = testMatch ? "quick-" + testMatch[2] : saved.id.slice(template.id.length + 1);
@@ -1500,6 +1505,14 @@
         node.dataset.functionId = definition.id;
         return { type: "jump", nodeId: id, nextIndex: -1, functionDefinition: definition };
       }
+      if (node.classList.contains("program-node-atmosphere")) {
+        const preset = node.querySelector('[data-role="atmosphere-preset"]')?.value || "clear";
+        const skyColor = node.querySelector('[data-role="atmosphere-sky"]')?.value || "#9bbbd4";
+        const fogEnabled = Boolean(node.querySelector('[data-role="atmosphere-fog"]')?.checked);
+        const fogDistance = Math.max(20, Math.min(160, Number(node.querySelector('[data-role="atmosphere-distance"]')?.value) || 72));
+        return { type: "atmosphere", nodeId: id, preset, skyColor, fogEnabled, fogDistance,
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
       if (node.classList.contains("program-node-branch")) {
         const variable = (node.querySelector('[data-role="variable-name"]')?.value || "").trim();
         const operator = node.querySelector('[data-role="condition-operator"]')?.value || "==";
@@ -1591,6 +1604,7 @@
   }
   function nodeTypeForFunction(node) {
     if (node.classList.contains("program-node-branch")) return "branch";
+    if (node.classList.contains("program-node-atmosphere")) return "atmosphere";
     if (node.classList.contains("program-node-variable")) return "variable";
     if (node.classList.contains("program-node-turn")) return "turn";
     if (node.classList.contains("program-node-animation")) return "animation";
@@ -1810,6 +1824,26 @@
     event.stopPropagation();
   }
 
+  const atmospherePresets = {
+    clear: { sky: "#9bbbd4", fog: false, ambient: 1.7, sun: 2.1, sunColor: "#ffe6bd" },
+    dawn: { sky: "#d99a83", fog: true, ambient: 1.25, sun: 1.35, sunColor: "#ffc18a" },
+    sunset: { sky: "#bd746d", fog: true, ambient: 0.95, sun: 1.1, sunColor: "#ff9a68" },
+    night: { sky: "#101a35", fog: false, ambient: 0.42, sun: 0.18, sunColor: "#9bb8ff" },
+    mist: { sky: "#aebfc5", fog: true, ambient: 1.35, sun: 0.8, sunColor: "#d8e5ed" }
+  };
+  function applyAtmosphereNode(node) {
+    const runtime = window.worldRuntime;
+    if (!runtime?.setAtmosphere) return;
+    const presetName = node.querySelector('[data-role="atmosphere-preset"]')?.value || "clear";
+    const preset = atmospherePresets[presetName] || atmospherePresets.clear;
+    const skyColor = node.querySelector('[data-role="atmosphere-sky"]')?.value || preset.sky;
+    const fogEnabled = Boolean(node.querySelector('[data-role="atmosphere-fog"]')?.checked);
+    const distance = Math.max(20, Math.min(160, Number(node.querySelector('[data-role="atmosphere-distance"]')?.value) || 72));
+    runtime.setAtmosphere({ skyColor, fogEnabled, fogColor: skyColor,
+      fogNear: Math.max(8, distance * 0.25), fogFar: distance,
+      ambientIntensity: preset.ambient, sunColor: preset.sunColor, sunIntensity: preset.sun });
+  }
+
   function registerDynamicNode(node) {
     if (registeredNodes.has(node)) return;
     registeredNodes.add(node);
@@ -1860,8 +1894,14 @@
     // This avoids losing pointer events when a dynamically cloned node is moved
     // or the pointer leaves its header while pointer capture is being released.
     node.querySelectorAll("input, select, textarea").forEach(field => {
-      field.addEventListener("input", save);
-      field.addEventListener("change", save);
+      field.addEventListener("input", () => {
+        save();
+        if (node.classList.contains("program-node-atmosphere")) applyAtmosphereNode(node);
+      });
+      field.addEventListener("change", () => {
+        save();
+        if (node.classList.contains("program-node-atmosphere")) applyAtmosphereNode(node);
+      });
     });
   }
 

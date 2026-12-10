@@ -942,6 +942,7 @@
         saved.id.startsWith(branchNode.id + "-quick-") ? branchNode :
         saved.id.startsWith(atmosphereNode.id + "-quick-") ? atmosphereNode :
         saved.id.startsWith(blockNode.id + "-quick-") ? blockNode :
+        saved.id.startsWith(clusterNode.id + "-quick-") ? clusterNode :
         saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
       if (!template) return;
       const suffix = testMatch ? "quick-" + testMatch[2] : saved.id.slice(template.id.length + 1);

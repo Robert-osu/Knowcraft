@@ -186,6 +186,7 @@
         className: "is-category"
       }));
       renderQuickNodeMenu(point, options);
+      updateQuickNodeMenuSelection(clientX, clientY);
       return;
     }
     const category = categories.find(item => item.id === categoryId);

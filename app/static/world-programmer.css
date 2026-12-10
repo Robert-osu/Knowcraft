@@ -586,3 +586,11 @@ body:has(#programmer-view:not(.hidden)){
   .world-editor-toolbar-right .secondary-button{min-height:32px;padding:0 7px;font-size:10px}
   .world-editor-graph-pane .programmer-fullscreen-button{width:32px;height:32px;min-height:32px;flex-basis:32px}
 }
+
+
+/* Выбор независимого графа события жизненного цикла мира. */
+.world-editor-toolbar-left .world-event-select-label{font-size:11px;font-weight:700;color:#68758a;white-space:nowrap}
+.world-event-select{height:36px;min-width:170px;max-width:230px;padding:0 30px 0 10px;border:1px solid #dce3ed;border-radius:8px;background:#fff;color:#293449;font:600 12px inherit;cursor:pointer}
+.world-event-select:focus{outline:2px solid #aab7f2;outline-offset:1px}
+@media(max-width:900px){.world-event-select{min-width:145px;max-width:190px}}
+@media(max-width:650px){.world-event-select{height:32px;min-width:130px;max-width:160px;font-size:10px}}

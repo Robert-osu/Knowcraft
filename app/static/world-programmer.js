@@ -16,7 +16,8 @@
   const atmosphereNode = document.getElementById("program-node-atmosphere");
   const blockNode = document.getElementById("program-node-block");
   const clusterNode = document.getElementById("program-node-cluster");
-  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode || !blockNode || !clusterNode) return;
+  const islandNode = document.getElementById("program-node-island");
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode || !blockNode || !clusterNode || !islandNode) return;
 
   function cloneNode(source, suffix, left) {
     const clone = source.cloneNode(true);
@@ -39,7 +40,7 @@
     startNode.style.top = Math.max(0, (workspace.offsetHeight - startNode.offsetHeight) / 2) + "px";
   }
   centerStartNode();
-  [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode, atmosphereNode, blockNode, clusterNode].forEach(node => {
+  [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode, atmosphereNode, blockNode, clusterNode, islandNode].forEach(node => {
     node.hidden = true;
   });
   const nodes = [startNode];
@@ -123,6 +124,7 @@
       { kind: "atmosphere", icon: "☁", label: "Атмосфера", className: "is-atmosphere" },
       { kind: "block", icon: "▦", label: "Создать блок", className: "is-block" },
       { kind: "cluster", icon: "▦", label: "Собрать большой блок", className: "is-cluster" },
+      { kind: "island", icon: "▧", label: "Генерация острова", className: "is-island" },
       { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" }
     ] }],
     start: [{ id: "startup", label: "Действия запуска", icon: "▶", nodes: [
@@ -249,7 +251,7 @@
       kind === "turn" ? turnNode : kind === "animation" ? animationNode :
       kind === "message" ? messageNode : kind === "variable" ? variableNode :
       kind === "branch" ? branchNode : kind === "atmosphere" ? atmosphereNode :
-      kind === "block" ? blockNode : kind === "cluster" ? clusterNode : emptyNode;
+      kind === "block" ? blockNode : kind === "cluster" ? clusterNode : kind === "island" ? islandNode : emptyNode;
     const sequence = ++quickNodeSequence;
     const node = cloneNode(source, "quick-" + sequence, 0);
     if (isTest) {
@@ -944,6 +946,7 @@
         saved.id.startsWith(atmosphereNode.id + "-quick-") ? atmosphereNode :
         saved.id.startsWith(blockNode.id + "-quick-") ? blockNode :
         saved.id.startsWith(clusterNode.id + "-quick-") ? clusterNode :
+        saved.id.startsWith(islandNode.id + "-quick-") ? islandNode :
         saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
       if (!template) return;
       const suffix = testMatch ? "quick-" + testMatch[2] : saved.id.slice(template.id.length + 1);
@@ -1565,6 +1568,10 @@
         node.dataset.functionId = definition.id;
         return { type: "jump", nodeId: id, nextIndex: -1, functionDefinition: definition };
       }
+      if (node.classList.contains("program-node-island")) {
+        const read = (role, fallback) => node.querySelector('[data-role="' + role + '"]')?.value ?? fallback;
+        return { type: "island", nodeId: id, radius: Math.max(3, Math.min(14, Number(read("island-radius", 7)) || 7)), height: Math.max(2, Math.min(7, Number(read("island-height", 3)) || 3)), roughness: Math.max(0, Math.min(100, Number(read("island-roughness", 25)) || 0)), waterLevel: Math.max(-3, Math.min(4, Number(read("island-water", 0)) || 0)), depth: Math.max(1, Math.min(6, Number(read("island-depth", 3)) || 3)), seed: Math.max(1, Math.min(999999, Number(read("island-seed", 1)) || 1)), nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
       if (node.classList.contains("program-node-cluster")) {
         const blockKind = node.querySelector('[data-role="cluster-kind"]')?.value || "small-sand";
         return { type: "cluster", nodeId: id, blockKind,
@@ -1941,7 +1948,7 @@
       const plan = buildCommands();
       const atmosphereCommands = plan.commands.filter(command => command.type === "atmosphere");
       const visualCommands = plan.commands.filter(command =>
-        command.type === "block" || command.type === "cluster"
+        command.type === "block" || command.type === "cluster" || command.type === "island"
       );
       const activeIds = new Set(visualCommands.map(command => command.nodeId));
 
@@ -1980,6 +1987,8 @@
         const signature = JSON.stringify({
           type: command.type,
           blockKind: command.blockKind,
+          radius: command.radius, height: command.height, roughness: command.roughness,
+          waterLevel: command.waterLevel, depth: command.depth, seed: command.seed,
           connections: plan.connectionSignature
         });
         const cached = previewNodeCache.get(command.nodeId);
@@ -1987,7 +1996,9 @@
         if (cached?.object) runtime.removeObject?.(cached.object);
         const object = command.type === "block"
           ? runtime.createBlock?.(command.blockKind)
-          : runtime.createBlockCluster?.(command.blockKind);
+          : command.type === "island"
+            ? runtime.createIsland?.(command)
+            : runtime.createBlockCluster?.(command.blockKind);
         previewNodeCache.set(command.nodeId, { signature, object: object || null });
       });
     } catch (error) {

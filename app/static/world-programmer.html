@@ -93,6 +93,24 @@
             <span class="program-node-port program-node-port-output program-node-port-output-true" data-port="true" aria-label="Да"></span>
             <span class="program-node-port program-node-port-output program-node-port-output-false" data-port="false" aria-label="Нет"></span>
           </article>
+          <article class="program-node program-node-atmosphere" id="program-node-atmosphere" hidden aria-label="Шаблон ноды атмосферы">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">☁</span><span>Атмосфера</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body">
+              <strong>Создать атмосферу мира</strong>
+              <label class="program-node-setting" for="program-node-atmosphere-preset">Пресет</label>
+              <select class="program-node-number" id="program-node-atmosphere-preset" data-role="atmosphere-preset">
+                <option value="clear">Ясный день</option><option value="dawn">Рассвет</option><option value="sunset">Закат</option><option value="night">Ночь</option><option value="mist">Туман</option>
+              </select>
+              <label class="program-node-setting" for="program-node-atmosphere-sky">Цвет неба</label>
+              <input class="program-node-number" id="program-node-atmosphere-sky" data-role="atmosphere-sky" type="color" value="#9bbbd4">
+              <label class="program-node-setting program-node-atmosphere-check" for="program-node-atmosphere-fog"><input id="program-node-atmosphere-fog" data-role="atmosphere-fog" type="checkbox"> Включить туман</label>
+              <label class="program-node-setting" for="program-node-atmosphere-distance">Дальность тумана</label>
+              <input class="program-node-number" id="program-node-atmosphere-distance" data-role="atmosphere-distance" type="range" min="20" max="160" step="5" value="72">
+              <small>Изменения сразу отображаются в окне мира</small>
+            </div>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
+          </article>
           <article class="program-node program-node-empty" id="program-node-empty" hidden aria-label="Шаблон пустой ноды" title="Пустая нода — переходник соединений">
             <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">◇</span><span>Связь</span><span class="program-node-menu">•••</span></header>

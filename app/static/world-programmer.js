@@ -304,7 +304,8 @@
   document.addEventListener("keydown", event => {
     if (event.code !== "Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
-    const focusedFullscreenButton = target instanceof HTMLElement && target.id === "programmer-fullscreen";
+    const focusedFullscreenButton = target instanceof HTMLElement &&
+      (target.id === "programmer-fullscreen" || target.id === "world-runtime-toggle");
     const focusedSelect = target instanceof HTMLSelectElement && workspace.contains(target);
     const editable = target instanceof HTMLElement &&
       (target.isContentEditable || target.matches("input, textarea, select"));

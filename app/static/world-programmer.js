@@ -1484,8 +1484,34 @@
       return null;
     }
 
+    // Снимок всех реальных соединений, достижимых от стартовой ноды.
+    // Проходим и через пустые ноды, так как они тоже являются частью маршрута.
+    const reachableConnections = [];
+    const visitedGraphNodes = new Set([startNode.id]);
+    const graphPending = [startNode.id];
+    while (graphPending.length) {
+      const from = graphPending.pop();
+      edges.forEach(edge => {
+        if (edge.from !== from) return;
+        reachableConnections.push({
+          from: edge.from,
+          fromPort: edge.fromPort || "output",
+          to: edge.to,
+          toPort: edge.toPort || "input"
+        });
+        if (edge.to && !visitedGraphNodes.has(edge.to)) {
+          visitedGraphNodes.add(edge.to);
+          graphPending.push(edge.to);
+        }
+      });
+    }
+    reachableConnections.sort((a, b) =>
+      JSON.stringify(a).localeCompare(JSON.stringify(b))
+    );
+    const connectionSignature = JSON.stringify(reachableConnections);
+
     const entryId = resolveExecutable(startNode.id);
-    if (!entryId) return { commands: [], entryIndex: -1 };
+    if (!entryId) return { commands: [], entryIndex: -1, connectionSignature };
     const reachable = new Set();
     const pending = [entryId];
     while (pending.length) {
@@ -1624,7 +1650,7 @@
       visitState[index] = 2;
     }
     visit(entryIndex);
-    return { commands, entryIndex, hasCycle };
+    return { commands, entryIndex, hasCycle, connectionSignature };
   }
   function nodeTypeForFunction(node) {
     if (node.classList.contains("program-node-branch")) return "branch";
@@ -1923,7 +1949,7 @@
 
       // Существующие объекты остаются в сцене. Пересоздаём только изменённую ноду.
       visualCommands.forEach(command => {
-        const signature = JSON.stringify({ type: command.type, blockKind: command.blockKind });
+        const signature = JSON.stringify({\n          type: command.type,\n          blockKind: command.blockKind,\n          connections: plan.connectionSignature\n        });
         const cached = previewNodeCache.get(command.nodeId);
         if (cached?.signature === signature && cached.object) return;
         if (cached?.object) runtime.removeObject?.(cached.object);

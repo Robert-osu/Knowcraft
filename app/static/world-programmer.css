@@ -628,3 +628,11 @@ body:has(#programmer-view:not(.hidden)){
   background:#e9edff;
   color:#5369dc;
 }
+
+
+/* Three.js viewport */
+.world-scene-viewport{display:block;background:#91b8d4}
+.world-scene-viewport canvas{display:block;width:100%;height:100%;outline:none}
+.world-scene-grid,.world-scene-axis{display:none!important}
+.world-scene-empty{position:absolute;inset:0;z-index:2;justify-content:center;color:#dce6fa}
+.world-scene-empty[hidden]{display:none}

@@ -2211,7 +2211,8 @@
         sizeRules: [],
         depth: 3
       },
-      atmosphere: null
+      atmosphere: null,
+      materialsOverridden: false
     };
   }
 
@@ -2226,7 +2227,8 @@
         sizeRules: context.terrain.sizeRules.map(rule => ({ ...rule })),
         depth: context.terrain.depth
       },
-      atmosphere: context.atmosphere ? { ...context.atmosphere } : null
+      atmosphere: context.atmosphere ? { ...context.atmosphere } : null,
+      materialsOverridden: context.materialsOverridden
     };
   }
 
@@ -2241,9 +2243,9 @@
     } else if (command.type === "terrain-slope") {
       terrain.slope = { influence: command.influence };
     } else if (command.type === "terrain-material") {
-      if (!command._materialRulesStarted) {
+      if (!context.materialsOverridden) {
         terrain.materials = [];
-        command._materialRulesStarted = true;
+        context.materialsOverridden = true;
       }
       terrain.materials.push({
         kind: command.kind,

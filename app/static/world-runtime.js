@@ -351,6 +351,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
           { kind: "small-dirt", heightMin: 1, heightMax: 5, slopeMin: 0, slopeMax: 0.85, blend: 1.4 },
           { kind: "small-stone", heightMin: 2, heightMax: 12, slopeMin: 0.25, slopeMax: 1, blend: 1.2 }
         ];
+      const sizeRules = Array.isArray(config.sizeRules) ? config.sizeRules : [];
       const size = Math.max(8, Math.min(32, Math.round(Number(chunk.size) || 16)));
       const chunkX = Math.max(-999, Math.min(999, Math.round(Number(chunk.x) || 0)));
       const chunkZ = Math.max(-999, Math.min(999, Math.round(Number(chunk.z) || 0)));
@@ -414,16 +415,32 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       const buckets = new Map([
         ["small-sand", []], ["small-dirt", []], ["small-stone", []]
       ]);
-      const addBlockInstances = (kind, x, y, z, tint) => {
+      const addBlockInstances = (kind, x, y, z, tint, assembled = false, salt = 0) => {
         const bucket = buckets.get(kind);
         if (!bucket) return;
         for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) for (let sz = 0; sz < 2; sz++) {
-          bucket.push({
-            x: x + (sx - 0.5) * 0.502,
-            y: y + (sy - 0.5) * 0.502,
-            z: z + (sz - 0.5) * 0.502,
-            tint
-          });
+          let px = x + (sx - 0.5) * 0.502;
+          let py = y + (sy - 0.5) * 0.502;
+          let pz = z + (sz - 0.5) * 0.502;
+          let rx = 0, ry = 0, rz = 0;
+          if (assembled) {
+            const a = hash(x * 2 + sx, z * 2 + sz, salt + sy * 17 + 701);
+            const b = hash(x * 2 + sx + 31, z * 2 + sz - 19, salt + sy * 23 + 719);
+            const c = hash(x * 2 + sx - 13, z * 2 + sz + 7, salt + sy * 29 + 733);
+            px += (a - 0.5) * 0.006;
+            py += (b - 0.5) * 0.004;
+            pz += (c - 0.5) * 0.004;
+            if (a > 0.72) {
+              const offset = (0.02 + b * 0.03) * (c < 0.5 ? -1 : 1);
+              if (c < 0.33) px += offset;
+              else if (c < 0.66) py += offset;
+              else pz += offset;
+            }
+            rx = (a - 0.5) * 0.024;
+            ry = (b - 0.5) * 0.024;
+            rz = (c - 0.5) * 0.024;
+          }
+          bucket.push({ x: px, y: py, z: pz, rx, ry, rz, tint });
         }
       };
 
@@ -450,8 +467,13 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         for (let y = foundationY; y < elevation; y++) {
           const layer = elevation - y - 1;
           const kind = layer === 0 ? topKind : (layer >= depth - 1 || topKind === "small-stone" ? "small-stone" : "small-dirt");
+          const layerType = layer === 0 ? "surface" : "foundation";
+          const sizeRule = sizeRules.filter(rule => rule.kind === kind &&
+            (rule.layer === "both" || rule.layer === layerType)).at(-1);
+          const isAssembled = sizeRule?.size === "large" &&
+            hash(worldX + layer * 17, worldZ - layer * 13, 701) < Math.max(0, Math.min(100, Number(sizeRule.probability) || 0)) / 100;
           const tint = 0.94 + hash(worldX * 2 + layer, worldZ * 2 - layer, 211) * 0.08;
-          addBlockInstances(kind, worldX, y + 0.5, worldZ, tint);
+          addBlockInstances(kind, worldX, y + 0.5, worldZ, tint, isAssembled, layer * 101 + worldX * 7 + worldZ);
         }
       }
 
@@ -478,7 +500,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         const dummy = new THREE.Object3D();
         entries.forEach((entry, index) => {
           dummy.position.set(entry.x, entry.y, entry.z);
-          dummy.rotation.set(0, 0, 0);
+          dummy.rotation.set(entry.rx || 0, entry.ry || 0, entry.rz || 0);
           dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();
           instanced.setMatrixAt(index, dummy.matrix);

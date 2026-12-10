@@ -259,29 +259,84 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       render();
     },
     createBlock(kind = "grass") {
+      // Sand is built from individual beveled stone slabs, not a flat painted cube.
+      if (kind === "sand") {
+        const group = new THREE.Group();
+        group.name = "voxel-block-sand";
+        const grout = new THREE.MeshStandardMaterial({ color: 0x987642, roughness: 1 });
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1, 0.88, 1), grout);
+        base.position.y = -0.06;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        group.add(base);
+
+        const tileColors = [0xe8c66e, 0xf2d581, 0xdcb65c, 0xf6d98a, 0xe5c16b, 0xf8df9b, 0xd9b45c, 0xefcf7c, 0xe9c36a];
+        const makeTileShape = (width, radius) => {
+          const h = width / 2, r = radius;
+          const shape = new THREE.Shape();
+          shape.moveTo(-h + r, -h);
+          shape.lineTo(h - r, -h); shape.quadraticCurveTo(h, -h, h, -h + r);
+          shape.lineTo(h, h - r); shape.quadraticCurveTo(h, h, h - r, h);
+          shape.lineTo(-h + r, h); shape.quadraticCurveTo(-h, h, -h, h - r);
+          shape.lineTo(-h, -h + r); shape.quadraticCurveTo(-h, -h, -h + r, -h);
+          return shape;
+        };
+
+        for (let row = 0; row < 3; row++) {
+          for (let col = 0; col < 3; col++) {
+            const index = row * 3 + col;
+            const material = new THREE.MeshStandardMaterial({
+              color: tileColors[index], roughness: 0.88,
+              metalness: 0, flatShading: false
+            });
+            const geometry = new THREE.ExtrudeGeometry(makeTileShape(0.306, 0.018), {
+              depth: 0.052, steps: 1, bevelEnabled: true,
+              bevelSegments: 2, bevelThickness: 0.012, bevelSize: 0.009,
+              curveSegments: 3
+            });
+            geometry.rotateX(-Math.PI / 2);
+            geometry.computeVertexNormals();
+            const tile = new THREE.Mesh(geometry, material);
+            tile.position.set((col - 1) * 0.327, 0.38 + ((index % 3) - 1) * 0.0015, (row - 1) * 0.327);
+            tile.castShadow = true;
+            tile.receiveShadow = true;
+            group.add(tile);
+
+            // A few tiny warm mineral flecks make the surface less synthetic.
+            if (index === 1 || index === 4 || index === 6) {
+              const fleckMat = new THREE.MeshStandardMaterial({ color: 0xc49b4e, roughness: 1 });
+              for (let n = 0; n < 3; n++) {
+                const fleck = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.002, 0.006), fleckMat);
+                fleck.position.set(
+                  tile.position.x - 0.07 + n * 0.045,
+                  0.478,
+                  tile.position.z + 0.055 - n * 0.018
+                );
+                group.add(fleck);
+              }
+            }
+          }
+        }
+
+        group.position.set(0, 0, 0);
+        scene.add(group);
+        render();
+        return group;
+      }
+
       const palettes = {
         grass:{top:["#76ad45","#8fc65a","#65983d"],side:["#8b5a35","#a16a3e","#74472d"],edge:0xc1d99b},
         dirt:{top:["#9b6942","#ad794d","#805331"],side:["#8b5a35","#a16a3e","#74472d"],edge:0xc1d99b},
-        sand:{top:["#e8c66e","#f5d986","#dcb65c","#f8df9b"],side:["#d2ad5e","#e3c273","#c49d4e"],edge:0xffe5a0},
         stone:{top:["#aeb5b9","#c5c9c9","#929a9f"],side:["#858e94","#9da5a8","#747d83"],edge:0xdce2df},
         water:{top:["#63d7e8","#8ce9f2","#38b8d4"],side:["#168caf","#26abc8","#087b9f"],edge:0xb8faff}
       };
       const p=palettes[kind]||palettes.grass, water=kind==="water";
-      let seed=({grass:17,dirt:29,sand:43,stone:61,water:79})[kind]||17;
+      let seed=({grass:17,dirt:29,stone:61,water:79})[kind]||17;
       const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
       const texture=face=>{
         const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d"),colors=face==="top"?p.top:p.side;
         x.fillStyle=colors[0];x.fillRect(0,0,128,128);
-        if(kind==="sand"&&face==="top"){
-          for(let r=0;r<3;r++)for(let col=0;col<3;col++){
-            const px=col*42+2,py=r*42+2;x.fillStyle="rgba(112,79,34,.48)";x.fillRect(px-1,py-1,42,42);
-            x.fillStyle=colors[Math.floor(rnd()*colors.length)];x.fillRect(px,py,40,40);
-            x.fillStyle="rgba(255,246,199,.58)";x.fillRect(px+2,py+2,36,2);x.fillRect(px+2,py+2,2,36);
-            x.fillStyle="rgba(135,99,43,.25)";x.fillRect(px+2,py+37,36,2);x.fillRect(px+37,py+2,2,36);
-            for(let i=0;i<12;i++){x.fillStyle=i%2?"rgba(255,255,220,.2)":"rgba(139,103,45,.17)";x.fillRect(px+5+rnd()*29,py+5+rnd()*29,1+rnd()*3,1);}
-          }
-          for(let i=0;i<180;i++){x.fillStyle=rnd()>.5?"rgba(255,248,211,.24)":"rgba(139,103,45,.15)";x.fillRect(rnd()*128,rnd()*128,1+rnd()*2,1+rnd()*2);}
-        }else if(kind==="stone"){
+        if(kind==="stone"){
           for(let yy=0;yy<128;yy+=8)for(let xx=0;xx<128;xx+=8)if(rnd()>.35){x.fillStyle=colors[Math.floor(rnd()*colors.length)];x.fillRect(xx+1,yy+1,6,6);}
           x.strokeStyle="rgba(48,55,59,.65)";x.lineWidth=2;
           const paths=face==="top"?[[18,15,30,28,24,43,40,54],[91,22,80,37,89,49,76,63],[48,87,59,98,52,113,67,122]]:[[16,17,30,29,22,43,39,55],[91,27,79,39,89,51,77,67]];

@@ -24,6 +24,15 @@
           <section class="world-editor-graph-pane" aria-label="Редактор сценария">
         <div class="programmer-editor-toolbar">
           <div class="world-editor-toolbar-left">
+            <label class="world-event-select-label" for="world-event-select">Событие</label>
+            <select class="world-event-select" id="world-event-select" aria-label="Выбрать событие">
+              <option value="initialize">Инициализация</option>
+              <option value="start">Запуск</option>
+              <option value="update">Обновление</option>
+              <option value="fixed-update">Фиксированное обновление</option>
+              <option value="pause">Пауза</option>
+              <option value="destroy">Завершение</option>
+            </select>
             <div class="programmer-zoom-control" id="programmer-zoom-control">
               <label for="programmer-zoom">Масштаб</label>
               <input id="programmer-zoom" type="range" min="40" max="150" step="5" value="100" aria-label="Масштаб рабочей области">

@@ -257,7 +257,6 @@
     nodes.push(node);
     nodeById.set(node.id, node);
     registerDynamicNode(node);
-    if (node.classList.contains("program-node-atmosphere")) applyAtmosphereNode(node);
     selectedNodes.clear();
     selectedNodes.add(node);
     renderNodeSelection();
@@ -381,6 +380,7 @@
   } catch (_) {}
   updateStartNodeDescription();
   let scenePrograms = {};
+  let refreshWorldPreview = null;
   let dragState = null;
   let wireState = null;
   let edges = [];
@@ -866,6 +866,7 @@
     } catch (error) {
       console.warn("Не удалось сохранить сценарий события мира:", error);
     }
+    refreshWorldPreview?.();
   }
 
   function applyProgram(data) {
@@ -1056,6 +1057,7 @@
     }
     draw();
     renderMinimap();
+    refreshWorldPreview?.();
     if (status) {
       const event = worldEvents.find(item => item.id === activeEventId);
       status.textContent = "Сценарий: " + event.label;
@@ -1847,10 +1849,55 @@
     const skyColor = node.querySelector('[data-role="atmosphere-sky"]')?.value || preset.sky;
     const fogEnabled = Boolean(node.querySelector('[data-role="atmosphere-fog"]')?.checked);
     const distance = Math.max(20, Math.min(160, Number(node.querySelector('[data-role="atmosphere-distance"]')?.value) || 72));
-    runtime.setAtmosphere({ skyColor, fogEnabled, fogColor: skyColor,
+    return { skyColor, fogEnabled, fogColor: skyColor,
       fogNear: Math.max(8, distance * 0.25), fogFar: distance,
-      ambientIntensity: preset.ambient, sunColor: preset.sunColor, sunIntensity: preset.sun });
+      ambientIntensity: preset.ambient, sunColor: preset.sunColor, sunIntensity: preset.sun };
   }
+
+  function previewAtmosphereCommand(command) {
+    const preset = atmospherePresets[command.preset] || atmospherePresets.clear;
+    const distance = Math.max(20, Math.min(160, Number(command.fogDistance) || 72));
+    window.worldRuntime?.setAtmosphere?.({
+      skyColor: command.skyColor || preset.sky,
+      fogEnabled: Boolean(command.fogEnabled),
+      fogColor: command.skyColor || preset.sky,
+      fogNear: Math.max(8, distance * 0.25),
+      fogFar: distance,
+      ambientIntensity: preset.ambient,
+      sunColor: preset.sunColor,
+      sunIntensity: preset.sun
+    });
+  }
+
+  refreshWorldPreview = function refreshWorldPreviewFromConnectedGraph() {
+    const runtime = window.worldRuntime;
+    if (!runtime?.setAtmosphere) return;
+    // Каждый пересчёт начинается с исходной атмосферы, чтобы удаление связи
+    // или ноды также убирало её прежнее влияние на мир.
+    runtime.setAtmosphere({
+      skyColor: atmospherePresets.clear.sky,
+      fogEnabled: false,
+      ambientIntensity: atmospherePresets.clear.ambient,
+      sunColor: atmospherePresets.clear.sunColor,
+      sunIntensity: atmospherePresets.clear.sun
+    });
+    try {
+      const plan = buildCommands();
+      plan.commands.forEach(command => {
+        if (command.type === "atmosphere") previewAtmosphereCommand(command);
+      });
+    } catch (error) {
+      // Незавершённая программа не должна частично менять мир.
+      runtime.setAtmosphere({
+        skyColor: atmospherePresets.clear.sky,
+        fogEnabled: false,
+        ambientIntensity: atmospherePresets.clear.ambient,
+        sunColor: atmospherePresets.clear.sunColor,
+        sunIntensity: atmospherePresets.clear.sun
+      });
+      if (status) status.textContent = error.message || "Не удалось обновить предпросмотр";
+    }
+  };
 
   function registerDynamicNode(node) {
     if (registeredNodes.has(node)) return;
@@ -1904,7 +1951,6 @@
     node.querySelectorAll("input, select, textarea").forEach(field => {
       field.addEventListener("input", () => {
         save();
-        if (node.classList.contains("program-node-atmosphere")) applyAtmosphereNode(node);
       });
       field.addEventListener("change", () => {
         save();
@@ -2005,5 +2051,6 @@
     if (event.detail?.view === "programmer") centerViewportAfterLayout();
   });
   
+  refreshWorldPreview?.();
   centerViewportAfterLayout();
 })();

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111b54">
+  <title>Программатор мира · DevRoadmap</title>
+  <link rel="icon" type="image/png" href="/static/icon.png?v=app-icon-1">
+  <link rel="stylesheet" href="/static/settings.css?v=font-scale-3">
+  <link rel="stylesheet" href="/static/styles.css?v=header-hitarea-2">
+  <link rel="stylesheet" href="/static/world-programmer.css?v=world-editor-1">
+  <script src="/static/world-programmer.js?v=world-editor-1" defer></script>
+</head>
+<body class="world-programmer-page">
+  <header class="world-editor-topbar">
+    <a class="world-editor-back" href="/" aria-label="Вернуться в DevRoadmap">←</a>
+    <div class="world-editor-brand"><span class="world-editor-mark">⌘</span><div><strong>Программатор мира</strong><small>Универсальная логика сцены</small></div></div>
+    <div class="world-editor-actions">
+      <span class="world-editor-save-state" id="world-save-state" role="status">Изменения сохраняются автоматически</span>
+      <button class="world-editor-button world-editor-button-danger" id="world-clear" type="button">Очистить поле</button>
+    </div>
+  </header>
+  <main class="world-editor-layout">
+    <aside class="world-node-library" aria-label="Библиотека нод">
+      <div class="world-panel-heading"><span class="eyebrow">БИБЛИОТЕКА</span><h2>Ноды</h2><p>Добавляй блоки на рабочее поле.</p></div>
+      <section class="world-node-group">
+        <h3>Поток выполнения</h3>
+        <button class="world-node-add" data-node-type="start" type="button"><i class="node-symbol node-symbol-start">▶</i><span><b>Старт</b><small>Начало сценария</small></span><span class="node-add-mark">＋</span></button>
+        <button class="world-node-add" data-node-type="event" type="button"><i class="node-symbol node-symbol-event">⚡</i><span><b>Событие</b><small>Запуск по событию</small></span><span class="node-add-mark">＋</span></button>
+        <button class="world-node-add" data-node-type="condition" type="button"><i class="node-symbol node-symbol-condition">⑂</i><span><b>Условие</b><small>Проверка состояния</small></span><span class="node-add-mark">＋</span></button>
+        <button class="world-node-add" data-node-type="wait" type="button"><i class="node-symbol node-symbol-wait">◷</i><span><b>Ожидание</b><small>Пауза в сценарии</small></span><span class="node-add-mark">＋</span></button>
+      </section>
+      <section class="world-node-group">
+        <h3>Мир и объекты</h3>
+        <button class="world-node-add" data-node-type="object" type="button"><i class="node-symbol node-symbol-object">◇</i><span><b>Выбрать объект</b><small>Цель для команды</small></span><span class="node-add-mark">＋</span></button>
+        <button class="world-node-add" data-node-type="action" type="button"><i class="node-symbol node-symbol-action">✳</i><span><b>Действие</b><small>Изменить объект или мир</small></span><span class="node-add-mark">＋</span></button>
+        <button class="world-node-add" data-node-type="variable" type="button"><i class="node-symbol node-symbol-variable">x=</i><span><b>Переменная</b><small>Хранить значение</small></span><span class="node-add-mark">＋</span></button>
+      </section>
+      <div class="world-library-note"><span>ⓘ</span><p>Это начальный набор. Позже ноды получат параметры и соединения между собой.</p></div>
+    </aside>
+    <section class="world-workspace-panel" aria-label="Рабочее поле программатора">
+      <div class="world-workspace-toolbar">
+        <div><span class="eyebrow">СЦЕНАРИЙ</span><strong>Новый сценарий</strong></div>
+        <div class="world-workspace-tools"><button id="world-zoom-out" type="button" aria-label="Уменьшить масштаб">−</button><output id="world-zoom-value">100%</output><button id="world-zoom-in" type="button" aria-label="Увеличить масштаб">＋</button><button id="world-zoom-reset" type="button" title="Сбросить масштаб">⤢</button></div>
+      </div>
+      <div class="world-workspace-viewport" id="world-viewport">
+        <div class="world-workspace-grid" id="world-workspace" aria-label="Пустое поле для нод">
+          <div class="world-workspace-empty" id="world-empty-state"><span>⌘</span><strong>Рабочее поле пока пустое</strong><p>Выбери ноду слева, чтобы добавить её сюда.</p></div>
+        </div>
+      </div>
+      <footer class="world-workspace-footer"><span id="world-node-count">0 нод</span><span>Перетаскивай ноды мышью · Delete — удалить выбранную</span></footer>
+    </section>
+    <aside class="world-inspector" aria-label="Свойства выбранной ноды">
+      <div class="world-panel-heading"><span class="eyebrow">ИНСПЕКТОР</span><h2>Свойства</h2><p>Настройки выбранного блока.</p></div>
+      <div class="world-inspector-empty" id="world-inspector-empty"><span>◇</span><p>Выбери ноду на рабочем поле, чтобы увидеть её свойства.</p></div>
+      <div class="world-inspector-content" id="world-inspector-content" hidden>
+        <label for="world-node-title">Название</label>
+        <input id="world-node-title" type="text" maxlength="60">
+        <div class="world-inspector-type" id="world-node-type"></div>
+        <button class="world-delete-node" id="world-delete-selected" type="button">Удалить ноду</button>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>

@@ -1111,6 +1111,28 @@
   draw();
 
   const fullscreenButton = document.getElementById("programmer-fullscreen");
+  const runtimeToggle = document.getElementById("world-runtime-toggle");
+
+  function syncRuntimeToggle() {
+    const enabled = runtimeToggle?.getAttribute("aria-pressed") !== "false";
+    runtimeToggle?.classList.toggle("is-on", enabled);
+    runtimeToggle?.classList.toggle("is-off", !enabled);
+    if (runtimeToggle) {
+      runtimeToggle.setAttribute("aria-pressed", String(enabled));
+      runtimeToggle.setAttribute("aria-label", enabled ? "Остановить предпросмотр" : "Запустить предпросмотр");
+      runtimeToggle.title = enabled ? "Остановить предпросмотр" : "Запустить предпросмотр";
+    }
+    window.worldRuntime?.setEnabled?.(enabled);
+  }
+
+  runtimeToggle?.addEventListener("click", () => {
+    const enabled = runtimeToggle.getAttribute("aria-pressed") !== "true";
+    runtimeToggle.setAttribute("aria-pressed", String(enabled));
+    syncRuntimeToggle();
+  });
+
+  window.addEventListener("world-runtime-ready", syncRuntimeToggle);
+  if (window.worldRuntime) syncRuntimeToggle();
   const workspaceShell = workspace.closest(".programmer-workspace-shell");
   workspaceViewport = document.getElementById("programmer-viewport");
   const splitLayout = document.getElementById("world-editor-split-layout");

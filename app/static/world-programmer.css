@@ -600,3 +600,13 @@ body:has(#programmer-view:not(.hidden)){
 .world-event-select:focus{outline:2px solid #aab7f2;outline-offset:1px}
 @media(max-width:900px){.world-editor-graph-pane>.world-event-select{top:68px;left:10px;min-width:165px;max-width:205px}}
 @media(max-width:650px){.world-editor-graph-pane>.world-event-select{top:60px;left:8px;height:32px;min-width:145px;max-width:175px;font-size:10px}}
+
+/* Стартовые ноды событий выделяются красным цветом. */
+.program-node-start{border-color:#e5a0a0;background:#fffafa}
+.program-node-start .program-node-header{background:#fee8e8;border-bottom-color:#f4cccc;color:#a83232}
+.program-node-start .program-node-icon{background:#f8caca;color:#b42323}
+.program-node-start .program-node-body strong{color:#8f2525}
+.program-node-start .program-node-body small{color:#a45b5b}
+.program-node-start .program-node-port-output{background:#d93636;box-shadow:0 0 0 1px #e9a1a1}
+.program-node-start.is-selected{border-color:#d93636;box-shadow:0 0 0 2px rgba(217,54,54,.2),0 8px 22px rgba(38,51,82,.12)}
+.program-node-start.is-selected .program-node-header{background:#fbdada}

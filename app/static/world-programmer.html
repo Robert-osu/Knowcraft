@@ -126,6 +126,20 @@
             <div class="program-node-body"><strong>Собрать куб из маленьких</strong><label class="program-node-setting" for="program-node-cluster-kind">Исходный кубик</label><select class="program-node-number" id="program-node-cluster-kind" data-role="cluster-kind"><option value="small-sand">Маленький песчаный кубик</option><option value="small-dirt">Маленький кубик земли</option><option value="small-stone">Маленький каменный кубик</option><option value="small-water">Маленький кубик воды</option></select><small>8 кубиков 2 × 2 × 2, плотно собранных с минимальными зазорами и лёгкими поворотами</small></div>
             <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
           </article>
+          <article class="program-node program-node-island" id="program-node-island" hidden aria-label="Шаблон ноды генерации острова">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">▧</span><span>Генерация острова</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Остров из больших блоков</strong>
+              <label class="program-node-setting" for="program-node-island-radius">Радиус</label><input class="program-node-number" id="program-node-island-radius" data-role="island-radius" type="number" min="3" max="14" value="7">
+              <label class="program-node-setting" for="program-node-island-height">Высота центра</label><input class="program-node-number" id="program-node-island-height" data-role="island-height" type="number" min="2" max="7" value="3">
+              <label class="program-node-setting" for="program-node-island-roughness">Неровность берегов, %</label><input class="program-node-number" id="program-node-island-roughness" data-role="island-roughness" type="number" min="0" max="100" value="25">
+              <label class="program-node-setting" for="program-node-island-water">Уровень воды</label><input class="program-node-number" id="program-node-island-water" data-role="island-water" type="number" min="-3" max="4" value="0">
+              <label class="program-node-setting" for="program-node-island-depth">Глубина основания</label><input class="program-node-number" id="program-node-island-depth" data-role="island-depth" type="number" min="1" max="6" value="3">
+              <label class="program-node-setting" for="program-node-island-seed">Seed</label><input class="program-node-number" id="program-node-island-seed" data-role="island-seed" type="number" min="1" max="999999" value="1">
+              <small>Земля сверху, песчаный берег, каменное основание и вода вокруг. Каждый блок — 1 × 1 × 1.</small>
+            </div>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
+          </article>
           <article class="program-node program-node-empty" id="program-node-empty" hidden aria-label="Шаблон пустой ноды" title="Пустая нода — переходник соединений">
             <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">◇</span><span>Связь</span><span class="program-node-menu">•••</span></header>

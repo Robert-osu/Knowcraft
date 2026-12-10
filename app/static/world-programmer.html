@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/static/styles.css?v=header-hitarea-2">
   <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-logic-branch-2">
   <link rel="stylesheet" href="/static/world-programmer.css?v=function-output-visible-2">
-  <script src="/static/world-programmer.js?v=generic-node-persistence-1" defer></script>
+  <script src="/static/world-programmer.js?v=terrain-size-no-water-1" defer></script>
   <script type="module" src="/static/world-runtime.js?v=flat-water-surface-1"></script>
 </head>
 <body class="world-programmer-page">
@@ -211,7 +211,7 @@
             <header class="program-node-header"><span class="program-node-icon">▦</span><span>Правило размера</span><span class="program-node-menu">•••</span></header>
             <div class="program-node-body"><strong>Размер блоков породы</strong>
               <label class="program-node-setting" for="program-node-terrain-size-kind">Порода</label>
-              <select class="program-node-number" id="program-node-terrain-size-kind" data-role="terrain-size-kind"><option value="small-sand">Песок</option><option value="small-dirt">Земля</option><option value="small-stone" selected>Камень</option><option value="small-water">Вода</option></select>
+              <select class="program-node-number" id="program-node-terrain-size-kind" data-role="terrain-size-kind"><option value="small-sand">Песок</option><option value="small-dirt">Земля</option><option value="small-stone" selected>Камень</option></select>
               <label class="program-node-setting" for="program-node-terrain-size-layer">Слой</label>
               <select class="program-node-number" id="program-node-terrain-size-layer" data-role="terrain-size-layer"><option value="surface">Поверхность</option><option value="foundation" selected>Основание</option><option value="both">Весь чанк</option></select>
               <label class="program-node-setting" for="program-node-terrain-size-mode">Тип блока</label>

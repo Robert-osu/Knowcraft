@@ -2142,57 +2142,6 @@
     });
   }
 
-  function buildTerrainConfig(commands, inheritedConfig = null) {
-    const defaults = {
-      chunk: { size: 16, x: 0, z: 0 },
-      height: { base: 3, amplitude: 2.5 },
-      noise: { scale: 0.12, strength: 1, seed: 21 },
-      slope: { influence: 1 },
-      materials: [
-        { kind: "small-sand", heightMin: 0, heightMax: 3, slopeMin: 0, slopeMax: 0.8, blend: 1.5 },
-        { kind: "small-dirt", heightMin: 1, heightMax: 5, slopeMin: 0, slopeMax: 0.8, blend: 1.4 },
-        { kind: "small-stone", heightMin: 2, heightMax: 12, slopeMin: 0.2, slopeMax: 1, blend: 1.2 }
-      ],
-      sizeRules: [],
-      depth: 3
-    };
-    const base = inheritedConfig || defaults;
-    const config = {
-      chunk: { ...base.chunk },
-      height: { ...base.height },
-      noise: { ...base.noise },
-      slope: { ...base.slope },
-      materials: base.materials.map(rule => ({ ...rule })),
-      sizeRules: base.sizeRules.map(rule => ({ ...rule })),
-      depth: base.depth
-    };
-    let hasMaterialRules = false;
-    commands.forEach(command => {
-      if (command.type === "terrain-chunk") config.chunk = { size: command.size, x: command.chunkX, z: command.chunkZ };
-      else if (command.type === "terrain-height") config.height = { base: command.base, amplitude: command.amplitude };
-      else if (command.type === "terrain-noise") config.noise = { scale: command.scale, strength: command.strength, seed: command.seed };
-      else if (command.type === "terrain-slope") config.slope = { influence: command.influence };
-      else if (command.type === "terrain-material") {
-        if (!hasMaterialRules) {
-          config.materials = [];
-          hasMaterialRules = true;
-        }
-        config.materials.push({
-          kind: command.kind, heightMin: Math.min(command.heightMin, command.heightMax),
-          heightMax: Math.max(command.heightMin, command.heightMax),
-          slopeMin: Math.min(command.slopeMin, command.slopeMax),
-          slopeMax: Math.max(command.slopeMin, command.slopeMax), blend: command.blend
-        });
-      } else if (command.type === "terrain-size") {
-        config.sizeRules.push({
-          kind: command.kind, layer: command.layer, size: command.size,
-          probability: command.probability
-        });
-      } else if (command.type === "terrain-build") config.depth = command.depth;
-    });
-    return config;
-  }
-
   // Общий контекст программы. Каждая нода получает состояние предыдущей
   // и передаёт обновлённое состояние дальше. Вызовы пользовательских нод уже
   // раскрыты в общий граф, поэтому для них не нужен отдельный путь обработки.
@@ -2387,6 +2336,9 @@
         const terrainConfig = command.type === "terrain-build"
           ? programContexts.terrainByNode.get(command.nodeId)
           : null;
+        if (command.type === "terrain-build" && !terrainConfig) {
+          throw new Error("Не удалось получить контекст для сборки поверхности");
+        }
         const signature = JSON.stringify({
           type: command.type,
           blockKind: command.blockKind,

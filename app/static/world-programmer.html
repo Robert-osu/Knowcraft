@@ -140,6 +140,71 @@
             </div>
             <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
           </article>
+          <article class="program-node program-node-terrain-chunk" id="program-node-terrain-chunk" hidden aria-label="Шаблон области генерации">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">▦</span><span>Область генерации</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Только один чанк</strong>
+              <label class="program-node-setting" for="program-node-terrain-chunk-size">Размер чанка</label>
+              <select class="program-node-number" id="program-node-terrain-chunk-size" data-role="terrain-chunk-size"><option value="8">8 × 8</option><option value="16" selected>16 × 16</option><option value="32">32 × 32</option></select>
+              <label class="program-node-setting" for="program-node-terrain-chunk-x">Координаты чанка X / Z</label>
+              <div class="program-node-pair"><input class="program-node-number" id="program-node-terrain-chunk-x" data-role="terrain-chunk-x" type="number" value="0" aria-label="Координата чанка X"><input class="program-node-number" id="program-node-terrain-chunk-z" data-role="terrain-chunk-z" type="number" value="0" aria-label="Координата чанка Z"></div>
+              <small>Генерируется только выбранный чанк, соседние не создаются</small>
+            </div>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-terrain-height" id="program-node-terrain-height" hidden aria-label="Шаблон высоты поверхности">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">↗</span><span>Высота</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Базовый рельеф</strong>
+              <label class="program-node-setting" for="program-node-terrain-height-base">Средняя высота</label><input class="program-node-number" id="program-node-terrain-height-base" data-role="terrain-height-base" type="number" min="1" max="10" step="0.5" value="3">
+              <label class="program-node-setting" for="program-node-terrain-height-amplitude">Перепад высот</label><input class="program-node-number" id="program-node-terrain-height-amplitude" data-role="terrain-height-amplitude" type="number" min="0" max="6" step="0.5" value="2.5">
+              <small>Задаёт основу формы поверхности</small>
+            </div>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-terrain-noise" id="program-node-terrain-noise" hidden aria-label="Шаблон шума поверхности">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">〰</span><span>Шум</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Неровности рельефа</strong>
+              <label class="program-node-setting" for="program-node-terrain-noise-scale">Масштаб шума</label><input class="program-node-number" id="program-node-terrain-noise-scale" data-role="terrain-noise-scale" type="number" min="0.03" max="1" step="0.01" value="0.12">
+              <label class="program-node-setting" for="program-node-terrain-noise-strength">Сила шума</label><input class="program-node-number" id="program-node-terrain-noise-strength" data-role="terrain-noise-strength" type="number" min="0" max="3" step="0.1" value="1">
+              <label class="program-node-setting" for="program-node-terrain-noise-seed">Seed</label><input class="program-node-number" id="program-node-terrain-noise-seed" data-role="terrain-noise-seed" type="number" min="1" max="999999" value="21">
+              <small>Одинаковый seed даёт одинаковый рисунок</small>
+            </div>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-terrain-slope" id="program-node-terrain-slope" hidden aria-label="Шаблон уклона поверхности">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">∠</span><span>Уклон</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Влияние крутизны</strong>
+              <label class="program-node-setting" for="program-node-terrain-slope-influence">Чувствительность</label><input class="program-node-number" id="program-node-terrain-slope-influence" data-role="terrain-slope-influence" type="number" min="0" max="2" step="0.1" value="1">
+              <small>Крутые участки получают больший вес камня</small>
+            </div>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-terrain-material" id="program-node-terrain-material" hidden aria-label="Шаблон правила распределения породы">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">◈</span><span>Правило породы</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Распределение материала</strong>
+              <label class="program-node-setting" for="program-node-terrain-material-kind">Порода</label>
+              <select class="program-node-number" id="program-node-terrain-material-kind" data-role="terrain-material-kind"><option value="small-sand">Песок</option><option value="small-dirt">Земля</option><option value="small-stone">Камень</option></select>
+              <label class="program-node-setting" for="program-node-terrain-material-height-min">Диапазон высоты</label>
+              <div class="program-node-pair"><input class="program-node-number" id="program-node-terrain-material-height-min" data-role="terrain-material-height-min" type="number" step="0.5" value="0" aria-label="Минимальная высота"><input class="program-node-number" id="program-node-terrain-material-height-max" data-role="terrain-material-height-max" type="number" step="0.5" value="3" aria-label="Максимальная высота"></div>
+              <label class="program-node-setting" for="program-node-terrain-material-slope-min">Диапазон уклона</label>
+              <div class="program-node-pair"><input class="program-node-number" id="program-node-terrain-material-slope-min" data-role="terrain-material-slope-min" type="number" min="0" max="1" step="0.05" value="0" aria-label="Минимальный уклон"><input class="program-node-number" id="program-node-terrain-material-slope-max" data-role="terrain-material-slope-max" type="number" min="0" max="1" step="0.05" value="1" aria-label="Максимальный уклон"></div>
+              <label class="program-node-setting" for="program-node-terrain-material-blend">Ширина перехода</label><input class="program-node-number" id="program-node-terrain-material-blend" data-role="terrain-material-blend" type="number" min="0.1" max="4" step="0.1" value="1">
+            </div>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-terrain-build" id="program-node-terrain-build" hidden aria-label="Шаблон сборки поверхности">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">▧</span><span>Сборка поверхности</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Построить чанк</strong>
+              <label class="program-node-setting" for="program-node-terrain-build-depth">Глубина основания</label><input class="program-node-number" id="program-node-terrain-build-depth" data-role="terrain-build-depth" type="number" min="1" max="8" value="3">
+              <small>Собирает рельеф и слои пород в одну поверхность</small>
+            </div>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
+          </article>
           <article class="program-node program-node-empty" id="program-node-empty" hidden aria-label="Шаблон пустой ноды" title="Пустая нода — переходник соединений">
             <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">◇</span><span>Связь</span><span class="program-node-menu">•••</span></header>

@@ -674,6 +674,35 @@ body:has(#programmer-view:not(.hidden)){
 
 .program-node-cluster .program-node-header{background:#f5efe5}.program-node-cluster .program-node-icon{background:#f0dfc5;color:#987044}.programmer-pie-option.is-cluster .programmer-pie-icon{background:#f0dfc5;color:#987044}
 
+
+/* Terrain construction nodes */
+.program-node-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%;min-width:0}
+.program-node-pair .program-node-number{width:100%;min-width:0}
+.program-node-terrain-chunk{width:220px;border-color:#82b9bd;background:#f7fcfc}
+.program-node-terrain-chunk .program-node-header{background:#e5f3f3;border-bottom-color:#d0e7e7;color:#386e73}
+.program-node-terrain-chunk .program-node-icon{background:#d5ebeb;color:#397b80}
+.program-node-terrain-height{width:210px;border-color:#a8bd91;background:#fbfdf8}
+.program-node-terrain-height .program-node-header{background:#edf4e6;border-bottom-color:#dce9d0;color:#587344}
+.program-node-terrain-height .program-node-icon{background:#dcebcf;color:#587d3c}
+.program-node-terrain-noise{width:210px;border-color:#b6a4d1;background:#fcfaff}
+.program-node-terrain-noise .program-node-header{background:#f0eafb;border-bottom-color:#e1d8f0;color:#70538f}
+.program-node-terrain-noise .program-node-icon{background:#e6dcf4;color:#76549b}
+.program-node-terrain-slope{width:210px;border-color:#aab4c2;background:#fafbfd}
+.program-node-terrain-slope .program-node-header{background:#edf1f6;border-bottom-color:#dce3ed;color:#536579}
+.program-node-terrain-slope .program-node-icon{background:#dfe7f0;color:#526b85}
+.program-node-terrain-material{width:220px;border-color:#d4b17d;background:#fffdf8}
+.program-node-terrain-material .program-node-header{background:#f8efdf;border-bottom-color:#eee0c7;color:#876437}
+.program-node-terrain-material .program-node-icon{background:#f1e1c5;color:#987044}
+.program-node-terrain-build{width:220px;border-color:#9db8a0;background:#f8fcf8}
+.program-node-terrain-build .program-node-header{background:#eaf3eb;border-bottom-color:#d8e7da;color:#4e7355}
+.program-node-terrain-build .program-node-icon{background:#dcebdd;color:#4d7c55}
+.programmer-pie-option.is-terrain-chunk{background:#e5f3f3;color:#386e73;border-color:#d0e7e7}
+.programmer-pie-option.is-terrain-height{background:#edf4e6;color:#587344;border-color:#dce9d0}
+.programmer-pie-option.is-terrain-noise{background:#f0eafb;color:#70538f;border-color:#e1d8f0}
+.programmer-pie-option.is-terrain-slope{background:#edf1f6;color:#536579;border-color:#dce3ed}
+.programmer-pie-option.is-terrain-material{background:#f8efdf;color:#876437;border-color:#eee0c7}
+.programmer-pie-option.is-terrain-build{background:#eaf3eb;color:#4e7355;border-color:#d8e7da}
+
 /* Runtime toggle is placed below the editor toolbar, opposite the event selector. */
 .world-editor-graph-pane>.world-runtime-toggle{position:absolute;top:70px;right:14px;z-index:14;display:flex;align-items:center;justify-content:center;gap:5px;min-width:62px;height:25px;padding:0 7px;border:1px solid #cfd8e7;border-radius:8px;background:#f1f3f7;color:#7c8798;font-size:9px;font-weight:800;letter-spacing:.02em;cursor:pointer;box-shadow:0 4px 14px rgba(28,36,48,.12)}
 .world-runtime-toggle .world-runtime-indicator{width:7px;height:7px;border-radius:50%;background:#9aa4b3;box-shadow:0 0 0 2px rgba(154,164,179,.15)}

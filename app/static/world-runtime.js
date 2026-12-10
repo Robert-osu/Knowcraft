@@ -402,7 +402,8 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         }).filter(item => ["small-sand", "small-dirt", "small-stone"].includes(item.kind));
         const total = weighted.reduce((sum, item) => sum + item.weight, 0);
         if (total <= 0) return "small-dirt";
-        let target = hash(startX + x, startZ + z, 101) * total;
+        const patch = (valueNoise((startX + x) * 0.24, (startZ + z) * 0.24, 333) + 1) * 0.5;
+        let target = patch * total;
         for (const item of weighted) {
           target -= item.weight;
           if (target <= 0) return item.kind;

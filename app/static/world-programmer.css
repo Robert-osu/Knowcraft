@@ -693,6 +693,9 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-terrain-material{width:220px;border-color:#d4b17d;background:#fffdf8}
 .program-node-terrain-material .program-node-header{background:#f8efdf;border-bottom-color:#eee0c7;color:#876437}
 .program-node-terrain-material .program-node-icon{background:#f1e1c5;color:#987044}
+.program-node-terrain-size{width:220px;border-color:#9bafc8;background:#f8faff}
+.program-node-terrain-size .program-node-header{background:#eaf0f8;border-bottom-color:#d9e3f0;color:#526b88}
+.program-node-terrain-size .program-node-icon{background:#dce7f5;color:#4e6e96}
 .program-node-terrain-build{width:220px;border-color:#9db8a0;background:#f8fcf8}
 .program-node-terrain-build .program-node-header{background:#eaf3eb;border-bottom-color:#d8e7da;color:#4e7355}
 .program-node-terrain-build .program-node-icon{background:#dcebdd;color:#4d7c55}
@@ -701,6 +704,7 @@ body:has(#programmer-view:not(.hidden)){
 .programmer-pie-option.is-terrain-noise{background:#f0eafb;color:#70538f;border-color:#e1d8f0}
 .programmer-pie-option.is-terrain-slope{background:#edf1f6;color:#536579;border-color:#dce3ed}
 .programmer-pie-option.is-terrain-material{background:#f8efdf;color:#876437;border-color:#eee0c7}
+.programmer-pie-option.is-terrain-size{background:#eaf0f8;color:#526b88;border-color:#d9e3f0}
 .programmer-pie-option.is-terrain-build{background:#eaf3eb;color:#4e7355;border-color:#d8e7da}
 
 /* Runtime toggle is placed below the editor toolbar, opposite the event selector. */

@@ -1,151 +1,1912 @@
 (() => {
-  const workspace = document.getElementById("world-workspace");
-  const viewport = document.getElementById("world-viewport");
-  const emptyState = document.getElementById("world-empty-state");
-  const inspectorEmpty = document.getElementById("world-inspector-empty");
-  const inspectorContent = document.getElementById("world-inspector-content");
-  const titleInput = document.getElementById("world-node-title");
-  const typeLabel = document.getElementById("world-node-type");
-  const saveState = document.getElementById("world-save-state");
-  const countLabel = document.getElementById("world-node-count");
+  "use strict";
+
+  const workspace = document.getElementById("programmer-workspace");
+  const visiblePath = document.getElementById("programmer-main-connection");
+  const previewPath = document.getElementById("programmer-preview-connection");
+  const hitPath = document.getElementById("programmer-connection-hit");
+  const startNode = document.getElementById("program-node-start");
+  const moveNode = document.getElementById("program-node-move");
+  const turnNode = document.getElementById("program-node-turn");
+  const emptyNode = document.getElementById("program-node-empty");
+  const animationNode = document.getElementById("program-node-animation");
+  const messageNode = document.getElementById("program-node-message");
+  const variableNode = document.getElementById("program-node-variable");
+  const branchNode = document.getElementById("program-node-branch");
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode) return;
+
+  function cloneNode(source, suffix, left) {
+    const clone = source.cloneNode(true);
+    clone.hidden = false;
+    clone.id = source.id + "-" + suffix;
+    clone.querySelectorAll("[id]").forEach(field => {
+      field.id = field.id.replace(source.id, clone.id);
+    });
+    clone.querySelectorAll("[for]").forEach(field => {
+      field.htmlFor = field.htmlFor.replace(source.id, clone.id);
+    });
+    clone.style.left = left + "px";
+    clone.style.top = "210px";
+    workspace.appendChild(clone);
+    return clone;
+  }
+
+  startNode.style.left = "180px";
+  startNode.style.top = "260px";
+  [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode].forEach(node => {
+    node.hidden = true;
+  });
+  const nodes = [startNode];
+  const actionNodes = [];
+  let quickNodeSequence = 0;
+  const customFunctionsStorageKey = "devroadmap.world-programmer.v1.functions";
+  const isNumberedTestFunction = item =>
+    /^(?:тест|test)\\s*[-_]?\\s*\\d+$/i.test(item?.name?.trim() || "");
+  let customFunctions = [];
+  try {
+    const savedFunctions = JSON.parse(localStorage.getItem(customFunctionsStorageKey) || "[]");
+    if (Array.isArray(savedFunctions)) customFunctions = savedFunctions.filter(item =>
+      item && typeof item.id === "string" && typeof item.name === "string" &&
+      !isNumberedTestFunction(item) &&
+      Array.isArray(item.commands) && Number.isInteger(item.entryIndex) &&
+      item.entryIndex >= 0 && item.entryIndex < item.commands.length);
+    localStorage.setItem(customFunctionsStorageKey, JSON.stringify(customFunctions));
+  } catch (error) {
+    console.warn("Не удалось восстановить библиотеку пользовательских нод:", error);
+  }
+  let quickMenu = null;
+  let quickMenuPosition = null;
+  let quickMenuOptions = [];
+  let quickMenuActiveIndex = -1;
+  let lastWorkspacePointer = null;
+
+  function closeQuickNodeMenu() {
+    if (!quickMenu) return;
+    quickMenu.remove();
+    quickMenu = null;
+    quickMenuPosition = null;
+    quickMenuOptions = [];
+    quickMenuActiveIndex = -1;
+  }
+
+  function updateQuickNodeMenuSelection(clientX, clientY) {
+    if (!quickMenu || !quickMenuOptions.length) return;
+    const rect = quickMenu.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const dx = clientX - centerX;
+    const dy = clientY - centerY;
+    const distance = Math.hypot(dx, dy);
+    const radius = Math.min(rect.width, rect.height) / 2;
+    let nextIndex = -1;
+
+    if (quickMenuOptions.length === 1 && distance <= radius) {
+      nextIndex = 0;
+    } else if (distance >= 18 && distance <= radius) {
+      const step = (Math.PI * 2) / quickMenuOptions.length;
+      const angle = Math.atan2(dy, dx);
+      const relativeAngle = (angle + Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
+      nextIndex = Math.min(quickMenuOptions.length - 1, Math.floor(relativeAngle / step));
+    }
+
+    if (nextIndex === quickMenuActiveIndex) return;
+    quickMenuActiveIndex = nextIndex;
+    quickMenu.querySelectorAll(".programmer-pie-option").forEach((button, index) => {
+      button.classList.toggle("is-active", index === nextIndex);
+    });
+
+  }
+
+  function openQuickNodeMenu(clientX, clientY) {
+    closeQuickNodeMenu();
+    const area = workspace.getBoundingClientRect();
+    const point = {
+      x: Math.max(0, Math.min(workspace.offsetWidth, (clientX - area.left) / workspaceZoom)),
+      y: Math.max(0, Math.min(workspace.offsetHeight, (clientY - area.top) / workspaceZoom))
+    };
+    quickMenuPosition = point;
+    const menu = document.createElement("div");
+    menu.className = "programmer-pie-menu";
+    menu.setAttribute("role", "group");
+    menu.setAttribute("aria-label", "Добавить ноду");
+
+    const options = [
+      { kind: "move", icon: "↗", label: "Движение", className: "is-move" },
+      { kind: "turn", icon: "↻", label: "Поворот", className: "is-turn" },
+      { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" },
+      { kind: "message", icon: "💬", label: "Сообщение", className: "is-message" },
+      { kind: "variable", icon: "x=", label: "Переменная", className: "is-variable" },
+      { kind: "branch", icon: "⑂", label: "Условие", className: "is-branch" },
+      { kind: "empty", icon: "◇", label: "Пустая", className: "is-empty" }
+    ];
+    options.push({
+      kind: "function-call",
+      icon: "ƒ",
+      label: "Вызов пользовательской ноды",
+      className: "is-function"
+    });
+    quickMenuOptions = options;
+
+    const diameter = 420;
+    const radius = options.length === 1 ? 0 : 175;
+    const sectorAngle = (Math.PI * 2) / options.length;
+    options.forEach((option, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "programmer-pie-option " + option.className;
+      button.dataset.nodeKind = option.kind;
+      button.innerHTML = '<span class="programmer-pie-icon">' + option.icon + '</span><span>' + option.label + '</span>';
+      button.setAttribute("aria-label", "Добавить ноду " + option.label.toLowerCase());
+      const angle = -Math.PI / 2 + (index + 0.5) * sectorAngle;
+      button.style.left = (50 + Math.cos(angle) * radius / diameter * 100) + "%";
+      button.style.top = (50 + Math.sin(angle) * radius / diameter * 100) + "%";
+      menu.appendChild(button);
+    });
+
+    const left = Math.max(8, Math.min(workspace.offsetWidth - diameter - 8, point.x - diameter / 2));
+    const top = Math.max(8, Math.min(workspace.offsetHeight - diameter - 8, point.y - diameter / 2));
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
+    workspace.appendChild(menu);
+    quickMenu = menu;
+    quickMenuActiveIndex = -2;
+    updateQuickNodeMenuSelection(clientX, clientY);
+  }
+
+  function configureTestNode(node, number) {
+    node.classList.remove("program-node-action");
+    node.classList.add("program-node-test");
+    const icon = node.querySelector(".program-node-icon");
+    const title = node.querySelector(".program-node-header span:not(.program-node-icon)");
+    const bodyTitle = node.querySelector(".program-node-body strong");
+    const bodyHint = node.querySelector(".program-node-body small");
+    if (icon) icon.textContent = number;
+    if (title) title.textContent = "Тест " + number;
+    if (bodyTitle) bodyTitle.textContent = "Тестовая нода " + number;
+    if (bodyHint) bodyHint.textContent = "Демонстрационный элемент";
+  }
+
+  function addQuickNode(kind) {
+    if (!quickMenu || !quickMenuPosition) return;
+    const point = { ...quickMenuPosition };
+    closeQuickNodeMenu();
+    const isFunctionCall = kind === "function-call";
+    const isTest = kind.startsWith("test-");
+    if (isFunctionCall) {
+      const node = createFunctionNode(point);
+      if (!node) return;
+      selectedNodes.clear();
+      selectedNodes.add(node);
+      renderNodeSelection();
+      draw();
+      save();
+      return;
+    }
+    const source = kind === "move" || isTest ? moveNode :
+      kind === "turn" ? turnNode : kind === "animation" ? animationNode :
+      kind === "message" ? messageNode : kind === "variable" ? variableNode :
+      kind === "branch" ? branchNode : emptyNode;
+    const sequence = ++quickNodeSequence;
+    const node = cloneNode(source, "quick-" + sequence, 0);
+    if (isTest) {
+      const number = kind.slice(5);
+      node.id = "program-node-test-" + number + "-quick-" + sequence;
+      configureTestNode(node, number);
+    }
+    node.style.left = Math.max(0, Math.min(workspace.offsetWidth - node.offsetWidth, point.x - node.offsetWidth / 2)) + "px";
+    node.style.top = Math.max(0, Math.min(workspace.offsetHeight - node.offsetHeight, point.y - node.offsetHeight / 2)) + "px";
+    nodes.push(node);
+    nodeById.set(node.id, node);
+    registerDynamicNode(node);
+    selectedNodes.clear();
+    selectedNodes.add(node);
+    renderNodeSelection();
+    draw();
+    save();
+  }
+
+  // Явно снимаем фокус с поля ввода при клике по другой части редактора.
+  // Некоторые обработчики перетаскивания вызывают preventDefault() на pointerdown,
+  // из-за чего браузер не выполняет обычный переход фокуса.
+  document.addEventListener("pointerdown", event => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) ||
+        !active.matches("input, textarea, select")) return;
+    if (event.target === active || active.contains(event.target)) return;
+
+    // Отложенный blur выполняется после стандартной обработки pointerdown.
+    // Это важно для нативного select: браузер иначе может сохранить ему фокус.
+    requestAnimationFrame(() => {
+      if (document.activeElement === active) active.blur();
+    });
+  }, true);
+
+  // Снимаем фокус со всех выпадающих списков нод после выбора значения.
+  // Делегированный обработчик покрывает как новые, так и старые ноды.
+  document.addEventListener("change", event => {
+    const select = event.target;
+    if (!(select instanceof HTMLSelectElement) || !workspace.contains(select)) return;
+    requestAnimationFrame(() => {
+      if (document.activeElement === select) select.blur();
+    });
+  }, true);
+
+  document.addEventListener("pointermove", event => {
+    lastWorkspacePointer = { x: event.clientX, y: event.clientY };
+    updateQuickNodeMenuSelection(event.clientX, event.clientY);
+  }, { passive: true });
+
+  document.addEventListener("keydown", event => {
+    if (event.code !== "Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target;
+    const focusedFullscreenButton = target instanceof HTMLElement && target.id === "programmer-fullscreen";
+    const focusedSelect = target instanceof HTMLSelectElement && workspace.contains(target);
+    const editable = target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches("input, textarea, select"));
+    if (editable && !focusedSelect) return;
+
+    // Если нативный select удержал фокус после клика снаружи,
+    // пробел должен открыть меню редактора, а не повторно раскрыть список.
+    if (focusedSelect) target.blur();
+
+    const pointerInsideViewport = workspaceViewport && lastWorkspacePointer && (() => {
+      const rect = workspaceViewport.getBoundingClientRect();
+      return lastWorkspacePointer.x >= rect.left && lastWorkspacePointer.x <= rect.right &&
+        lastWorkspacePointer.y >= rect.top && lastWorkspacePointer.y <= rect.bottom;
+    })();
+
+    // Пока используется Space в редакторе, браузер не должен прокручивать страницу
+    // или активировать сфокусированную кнопку.
+    if (quickMenu || pointerInsideViewport || focusedFullscreenButton) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+
+    if (quickMenu || !pointerInsideViewport) return;
+    openQuickNodeMenu(lastWorkspacePointer.x, lastWorkspacePointer.y);
+  }, true);
+
+  // Выбор фиксируется только при отпускании пробела: пока клавиша зажата,
+  // курсор свободно перемещается между пунктами кругового меню.
+  document.addEventListener("keyup", event => {
+    if (event.code !== "Space" || !quickMenu) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const selectedOption = quickMenuOptions[quickMenuActiveIndex];
+    if (selectedOption) addQuickNode(selectedOption.kind);
+    else closeQuickNodeMenu();
+  }, true);
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && quickMenu) closeQuickNodeMenu();
+  });
+  document.addEventListener("pointerdown", event => {
+    if (quickMenu && !quickMenu.contains(event.target)) closeQuickNodeMenu();
+  });
+  // Clicking the empty center of the radial menu dismisses it without adding a node.
+  document.addEventListener("click", event => {
+    if (quickMenu && event.target === quickMenu) closeQuickNodeMenu();
+  });
+
+  const nodeById = new Map(nodes.map(node => [node.id, node]));
   const storageKey = "devroadmap.world-programmer.v1";
-  const definitions = {
-    start:{title:"Старт",description:"Точка входа сценария",symbol:"▶",style:"start"},
-    event:{title:"Событие",description:"Запускает сценарий при наступлении события",symbol:"⚡",style:"event"},
-    condition:{title:"Условие",description:"Проверяет состояние мира или объекта",symbol:"⑂",style:"condition"},
-    wait:{title:"Ожидание",description:"Приостанавливает выполнение сценария",symbol:"◷",style:"wait"},
-    object:{title:"Выбрать объект",description:"Определяет объект, к которому применяются команды",symbol:"◇",style:"object"},
-    action:{title:"Действие",description:"Изменяет выбранный объект или параметры мира",symbol:"✳",style:"action"},
-    variable:{title:"Переменная",description:"Сохраняет значение для дальнейшей логики",symbol:"x=",style:"variable"}
-  };
-  let nodes = [];
-  let selectedId = null;
-  let nextId = 1;
-  let zoom = 1;
-  let drag = null;
+  let dragState = null;
+  let wireState = null;
+  let edges = [];
+  const svgNS = "http://www.w3.org/2000/svg";
+  const edgePaths = [visiblePath];
+  const selectedNodes = new Set();
+  const registeredNodes = new WeakSet();
+  let selectionBox = null;
+  let selectionState = null;
+
+  function renderNodeSelection() {
+    nodes.forEach(node => node.classList.toggle("is-selected", selectedNodes.has(node)));
+  }
+
+  function deleteSelectedNodes() {
+    const removable = Array.from(selectedNodes).filter(node => node !== startNode);
+    if (!removable.length) {
+      if (selectedNodes.has(startNode) && status) {
+        status.textContent = "Стартовую ноду удалить нельзя";
+      }
+      return false;
+    }
+
+    const removedIds = new Set(removable.map(node => node.id));
+    removable.forEach(node => {
+      nodeById.delete(node.id);
+      node.remove();
+      const index = nodes.indexOf(node);
+      if (index !== -1) nodes.splice(index, 1);
+    });
+
+    edges = edges.filter(edge => !removedIds.has(edge.from) && !removedIds.has(edge.to));
+    if (wireState && removedIds.has(wireState.from)) wireState = null;
+    selectedNodes.clear();
+    renderNodeSelection();
+    draw();
+    save();
+    return true;
+  }
+
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Delete" || event.repeat || event.isComposing) return;
+    const target = event.target;
+    if (target instanceof HTMLElement &&
+        (target.isContentEditable || target.matches("input, textarea, select"))) return;
+    if (!selectedNodes.size) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    deleteSelectedNodes();
+  }, true);
+
+  const nodeClipboardKey = storageKey + ".node-clipboard";
+
+  function isEditableTarget(target) {
+    return target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches("input, textarea, select"));
+  }
+
+  function copySelectedNodes() {
+    const copied = Array.from(selectedNodes).filter(node => node !== startNode);
+    if (!copied.length) return false;
+
+    const left = Math.min(...copied.map(node => node.offsetLeft));
+    const top = Math.min(...copied.map(node => node.offsetTop));
+    const copiedIds = new Set(copied.map(node => node.id));
+    const payload = {
+      version: 1,
+      nodes: copied.map(node => ({
+        type: node.classList.contains("program-node-turn") ? "turn" :
+          node.classList.contains("program-node-animation") ? "animation" :
+          node.classList.contains("program-node-message") ? "message" :
+          node.classList.contains("program-node-variable") ? "variable" :
+          node.classList.contains("program-node-branch") ? "branch" :
+          node.classList.contains("program-node-empty") ? "empty" : "move",
+        x: node.offsetLeft - left,
+        y: node.offsetTop - top,
+        values: Array.from(node.querySelectorAll("input, select, textarea")).map(field => field.value)
+      })),
+      connections: edges.filter(edge => copiedIds.has(edge.from) && copiedIds.has(edge.to))
+        .map(edge => ({ from: copied.findIndex(node => node.id === edge.from), to: copied.findIndex(node => node.id === edge.to), fromPort: edge.fromPort || "output" }))
+    };
+
+    const serialized = JSON.stringify(payload);
+    try {
+      localStorage.setItem(nodeClipboardKey, serialized);
+    } catch (error) {
+      console.warn("Не удалось сохранить буфер нод:", error);
+      if (status) status.textContent = "Не удалось сохранить копию нод";
+      return false;
+    }
+
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(serialized).catch(() => {});
+    }
+    if (status) status.textContent = copied.length === 1
+      ? "Нода скопирована"
+      : "Скопировано нод: " + copied.length;
+    return true;
+  }
+
+  function pasteCopiedNodes() {
+    let serialized = null;
+    try {
+      serialized = localStorage.getItem(nodeClipboardKey);
+    } catch (error) {
+      console.warn("Не удалось прочитать буфер нод:", error);
+    }
+    if (!serialized) return false;
+
+    let payload;
+    try {
+      payload = JSON.parse(serialized);
+    } catch {
+      return false;
+    }
+    if (payload?.version !== 1 || !Array.isArray(payload.nodes) || !payload.nodes.length) return false;
+
+    const created = [];
+
+    payload.nodes.forEach((saved, index) => {
+      const template = saved.type === "turn" ? turnNode :
+        saved.type === "animation" ? animationNode :
+        saved.type === "message" ? messageNode :
+        saved.type === "variable" ? variableNode : saved.type === "branch" ? branchNode :
+        saved.type === "move" ? moveNode : saved.type === "empty" ? emptyNode : null;
+      if (!template) return;
+      const node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
+      Array.from(node.querySelectorAll("input, select, textarea")).forEach((field, fieldIndex) => {
+        if (saved.values && saved.values[fieldIndex] !== undefined) {
+          field.value = String(saved.values[fieldIndex]);
+        }
+      });
+      nodes.push(node);
+      nodeById.set(node.id, node);
+      registerDynamicNode(node);
+      created[index] = node;
+    });
+
+    if (!created.some(Boolean)) return false;
+
+    // Вставляем группу около курсора, а если курсор вне редактора — в центре видимой области.
+    const viewportRect = workspaceViewport?.getBoundingClientRect();
+    const pointerInsideViewport = viewportRect && lastWorkspacePointer &&
+      lastWorkspacePointer.x >= viewportRect.left && lastWorkspacePointer.x <= viewportRect.right &&
+      lastWorkspacePointer.y >= viewportRect.top && lastWorkspacePointer.y <= viewportRect.bottom;
+    const anchorX = workspaceViewport
+      ? ((workspaceViewport.scrollLeft + (pointerInsideViewport
+          ? lastWorkspacePointer.x - viewportRect.left
+          : workspaceViewport.clientWidth / 2)) / workspaceZoom)
+      : workspace.offsetWidth / 2;
+    const anchorY = workspaceViewport
+      ? ((workspaceViewport.scrollTop + (pointerInsideViewport
+          ? lastWorkspacePointer.y - viewportRect.top
+          : workspaceViewport.clientHeight / 2)) / workspaceZoom)
+      : workspace.offsetHeight / 2;
+    const groupWidth = Math.max(...created.map((node, index) =>
+      node ? (Number(payload.nodes[index].x) || 0) + node.offsetWidth : 0));
+    const groupHeight = Math.max(...created.map((node, index) =>
+      node ? (Number(payload.nodes[index].y) || 0) + node.offsetHeight : 0));
+    const baseX = Math.max(0, Math.min(workspace.offsetWidth - groupWidth,
+      anchorX - groupWidth / 2));
+    const baseY = Math.max(0, Math.min(workspace.offsetHeight - groupHeight,
+      anchorY - groupHeight / 2));
+
+    created.forEach((node, index) => {
+      if (!node) return;
+      node.style.left = (baseX + (Number(payload.nodes[index].x) || 0)) + "px";
+      node.style.top = (baseY + (Number(payload.nodes[index].y) || 0)) + "px";
+    });
+
+    (payload.connections || []).forEach(edge => {
+      const from = created[edge.from];
+      const to = created[edge.to];
+      if (from && to && from !== to) edges.push({ from: from.id, to: to.id, fromPort: edge.fromPort || "output" });
+    });
+
+    if (!created.some(Boolean)) return false;
+    selectedNodes.clear();
+    created.filter(Boolean).forEach(node => selectedNodes.add(node));
+    renderNodeSelection();
+    draw();
+    save();
+    if (status) status.textContent = created.filter(Boolean).length === 1
+      ? "Нода вставлена"
+      : "Вставлено нод: " + created.filter(Boolean).length;
+    return true;
+  }
+
+  document.addEventListener("keydown", event => {
+    if (event.isComposing || isEditableTarget(event.target)) return;
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+
+    // Не перехватываем Ctrl+C, если пользователь выделил обычный текст страницы.
+    const textSelection = window.getSelection();
+    if (textSelection && !textSelection.isCollapsed && textSelection.toString()) return;
+
+    // Use physical key codes so Ctrl+C / Ctrl+V work with any keyboard layout.
+    const key = event.code;
+    if (key === "KeyC" && selectedNodes.size) {
+      event.preventDefault();
+      event.stopPropagation();
+      copySelectedNodes();
+    } else if (key === "KeyV") {
+      if (pasteCopiedNodes()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+  }, true);
+
+  function nodeRectInWorkspace(node) {
+    return {
+      left: node.offsetLeft,
+      top: node.offsetTop,
+      right: node.offsetLeft + node.offsetWidth,
+      bottom: node.offsetTop + node.offsetHeight
+    };
+  }
+
+  function updateSelectionBox(event) {
+    if (!selectionState || selectionState.pointerId !== event.pointerId || !selectionBox) return;
+    const area = workspace.getBoundingClientRect();
+    const x = (event.clientX - area.left) / workspaceZoom;
+    const y = (event.clientY - area.top) / workspaceZoom;
+    const left = Math.min(selectionState.startX, x);
+    const top = Math.min(selectionState.startY, y);
+    const width = Math.abs(x - selectionState.startX);
+    const height = Math.abs(y - selectionState.startY);
+    Object.assign(selectionBox.style, {
+      left: left + "px", top: top + "px",
+      width: width + "px", height: height + "px"
+    });
+  }
+
+  function finishSelection(event) {
+    if (!selectionState || selectionState.pointerId !== event.pointerId) return;
+    const area = workspace.getBoundingClientRect();
+    const x = (event.clientX - area.left) / workspaceZoom;
+    const y = (event.clientY - area.top) / workspaceZoom;
+    const bounds = {
+      left: Math.min(selectionState.startX, x),
+      top: Math.min(selectionState.startY, y),
+      right: Math.max(selectionState.startX, x),
+      bottom: Math.max(selectionState.startY, y)
+    };
+    if (Math.abs(x - selectionState.startX) > 4 || Math.abs(y - selectionState.startY) > 4) {
+      if (!selectionState.additive) selectedNodes.clear();
+      nodes.forEach(node => {
+        const rect = nodeRectInWorkspace(node);
+        const intersects = rect.right >= bounds.left && rect.left <= bounds.right &&
+          rect.bottom >= bounds.top && rect.top <= bounds.bottom;
+        if (intersects) selectedNodes.add(node);
+      });
+    } else if (!selectionState.additive) {
+      selectedNodes.clear();
+    }
+    selectionBox?.remove();
+    selectionBox = null;
+    selectionState = null;
+    renderNodeSelection();
+  }
+
+  workspace.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || event.target !== workspace) return;
+    const area = workspace.getBoundingClientRect();
+    selectionState = {
+      pointerId: event.pointerId,
+      startX: (event.clientX - area.left) / workspaceZoom,
+      startY: (event.clientY - area.top) / workspaceZoom,
+      additive: event.ctrlKey || event.metaKey || event.shiftKey
+    };
+    selectionBox = document.createElement("div");
+    selectionBox.className = "programmer-selection-box";
+    workspace.appendChild(selectionBox);
+    workspace.setPointerCapture(event.pointerId);
+    updateSelectionBox(event);
+    event.preventDefault();
+  });
+  workspace.addEventListener("pointermove", updateSelectionBox);
+  workspace.addEventListener("pointerup", finishSelection);
+  workspace.addEventListener("pointercancel", finishSelection);
+
+  const status = document.getElementById("programmer-run-status");
+  let workspaceViewport = null;
+  let minimap = null;
+  let minimapSvg = null;
+
+  function port(node, type) {
+    return node.querySelector(`.program-node-port[data-port="${type}"]`) || node.querySelector(".program-node-port-" + type);
+  }
+
+  let workspaceZoom = 1;
+  const minZoom = 0.4;
+  const maxZoom = 1.5;
+
+  function pointFor(element) {
+    const area = workspace.getBoundingClientRect();
+    const rect = element.getBoundingClientRect();
+    return {
+      x: (rect.left + rect.width / 2 - area.left) / workspaceZoom,
+      y: (rect.top + rect.height / 2 - area.top) / workspaceZoom
+    };
+  }
+
+  function portDirection(node, portElement, fallback) {
+    if (!node || !portElement) return fallback;
+    const nodeRect = node.getBoundingClientRect();
+    const portRect = portElement.getBoundingClientRect();
+    const nodeCenter = nodeRect.left + nodeRect.width / 2;
+    const portCenter = portRect.left + portRect.width / 2;
+    return portCenter < nodeCenter ? -1 : 1;
+  }
+
+  function roundedPolyline(points, radius = 12) {
+    if (points.length < 2) return "";
+    const parts = ["M", points[0].x, points[0].y];
+
+    for (let index = 1; index < points.length - 1; index++) {
+      const previous = points[index - 1];
+      const corner = points[index];
+      const next = points[index + 1];
+      const inX = corner.x - previous.x;
+      const inY = corner.y - previous.y;
+      const outX = next.x - corner.x;
+      const outY = next.y - corner.y;
+      const inLength = Math.hypot(inX, inY);
+      const outLength = Math.hypot(outX, outY);
+      const cross = inX * outY - inY * outX;
+
+      if (inLength < 0.001 || outLength < 0.001 || Math.abs(cross) < 0.001) {
+        parts.push("L", corner.x, corner.y);
+        continue;
+      }
+
+      const r = Math.min(radius, inLength / 2, outLength / 2);
+      const entry = {
+        x: corner.x - inX / inLength * r,
+        y: corner.y - inY / inLength * r
+      };
+      const exit = {
+        x: corner.x + outX / outLength * r,
+        y: corner.y + outY / outLength * r
+      };
+      parts.push("L", entry.x, entry.y, "Q", corner.x, corner.y, exit.x, exit.y);
+    }
+
+    const last = points[points.length - 1];
+    parts.push("L", last.x, last.y);
+    return parts.join(" ");
+  }
+
+  function curve(a, b, sourceNode, targetNode, sourcePort, targetPort) {
+    const sourceDirection = portDirection(sourceNode, sourcePort, 1);
+    // Даже во время перетаскивания свободный конец имитирует входной порт: линия подходит к нему слева направо.
+    const targetDirection = portDirection(targetNode, targetPort, -1);
+    const startStub = { x: a.x + sourceDirection * 24, y: a.y };
+    const endStub = { x: b.x + targetDirection * 24, y: b.y };
+    const left = Math.min(a.x, b.x, startStub.x, endStub.x);
+    const right = Math.max(a.x, b.x, startStub.x, endStub.x);
+    const top = Math.min(a.y, b.y);
+    const bottom = Math.max(a.y, b.y);
+    const area = workspace.getBoundingClientRect();
+    // Все координаты маршрута должны быть в локальных координатах SVG.
+    // getBoundingClientRect() возвращает экранные координаты с учётом zoom.
+    const obstacles = nodes.filter(node => node !== sourceNode && node !== targetNode).map(node => {
+      const rect = node.getBoundingClientRect();
+      return {
+        left: (rect.left - area.left) / workspaceZoom,
+        right: (rect.right - area.left) / workspaceZoom,
+        top: (rect.top - area.top) / workspaceZoom,
+        bottom: (rect.bottom - area.top) / workspaceZoom
+      };
+    }).filter(rect =>
+      rect.right > left + 8 && rect.left < right - 8 &&
+      rect.bottom > top - 12 && rect.top < bottom + 12
+    );
+
+    // При соединении с нодой слева нельзя вести кривую напрямую:
+    // она может пройти под карточками. Обходим обе связанные ноды сверху.
+    if (targetNode && b.x < a.x) {
+      const sourceRect = sourceNode.getBoundingClientRect();
+      const targetRect = targetNode.getBoundingClientRect();
+      const lane = Math.max(12, Math.min(
+        (sourceRect.top - area.top) / workspaceZoom,
+        (targetRect.top - area.top) / workspaceZoom
+      ) - 24);
+      return roundedPolyline([
+        a,
+        startStub,
+        { x: startStub.x, y: lane },
+        { x: endStub.x, y: lane },
+        { x: endStub.x, y: b.y },
+        b
+      ], 12);
+    }
+
+    // Если между концами есть другая нода, ведём линию через свободный коридор над ней.
+    if (obstacles.length) {
+      const lane = Math.max(12, Math.min(...obstacles.map(rect => rect.top)) - 24);
+      return roundedPolyline([
+        a,
+        startStub,
+        { x: startStub.x, y: lane },
+        { x: endStub.x, y: lane },
+        { x: endStub.x, y: b.y },
+        b
+      ], 12);
+    }
+
+    const bend = Math.max(32, Math.min(72, Math.abs(b.x - a.x) * 0.42));
+    return "M " + a.x + " " + a.y +
+      " C " + (a.x + sourceDirection * bend) + " " + a.y +
+      ", " + (b.x + targetDirection * bend) + " " + b.y +
+      ", " + b.x + " " + b.y;
+  }
+
+  function draw(pointer) {
+    while (edgePaths.length < edges.length) {
+      const path = document.createElementNS(svgNS, "path");
+      visiblePath.parentNode.insertBefore(path, previewPath);
+      edgePaths.push(path);
+    }
+    // Удаляем SVG-пути соединений, которые больше не соответствуют рёбрам.
+    // Первый путь — это исходный #programmer-main-connection из HTML.
+    // Его нельзя удалять: при повторном добавлении связи он используется как точка вставки.
+    // Удаляем только дополнительные пути, созданные динамически.
+    while (edgePaths.length > Math.max(1, edges.length)) {
+      edgePaths.pop()?.remove();
+    }
+    edgePaths.forEach((path, index) => {
+      const edge = edges[index];
+      if (!edge) {
+        path.setAttribute("d", "");
+        return;
+      }
+      const from = nodes.find(node => node.id === edge.from);
+      const to = nodes.find(node => node.id === edge.to);
+      const sourcePort = edge.fromPort || "output";
+      path.setAttribute("d", from && to ? curve(pointFor(port(from, sourcePort)), pointFor(port(to, "input")), from, to, port(from, sourcePort), port(to, "input")) : "");
+    });
+    if (hitPath) hitPath.setAttribute("d", edges[0] ? edgePaths[0].getAttribute("d") : "");
+
+    renderMinimap();
+    if (wireState) {
+      const from = nodes.find(node => node.id === wireState.from);
+      if (!from) return;
+      const cursor = pointer || wireState.pointer;
+      const sourcePort = wireState.fromPort || "output";
+      previewPath.setAttribute("d", curve(pointFor(port(from, sourcePort)), cursor, from, null, port(from, sourcePort), null));
+    } else {
+      previewPath.setAttribute("d", "");
+    }
+  }
+
+  function snapshot() {
+    const area = workspace.getBoundingClientRect();
+    return {
+      version: 5,
+      functions: customFunctions,
+      nodes: nodes.map(node => {
+        const rect = node.getBoundingClientRect();
+        return {
+          id: node.id,
+          functionId: node.classList.contains("program-node-function") ? node.dataset.functionId : undefined,
+          x: area.width ? (rect.left - area.left) / area.width : 0,
+          y: area.height ? (rect.top - area.top) / area.height : 0,
+          parameters: Object.fromEntries(Array.from(node.querySelectorAll("input, select, textarea"))
+            .filter(field => field.id)
+            .map(field => [field.id, field.value]))
+        };
+      }),
+      connections: edges.map(edge => ({ from: edge.from, to: edge.to, fromPort: edge.fromPort || "output" }))
+    };
+  }
 
   function save() {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({version:1,nodes,nextId}));
-      saveState.textContent = "Сохранено";
-    } catch (_) {
-      saveState.textContent = "Не удалось сохранить";
+      localStorage.setItem(storageKey, JSON.stringify(snapshot()));
+    } catch (error) {
+      console.warn("Не удалось сохранить программу робота:", error);
     }
   }
-  function updateInspector() {
-    const node = nodes.find(item => item.id === selectedId);
-    inspectorEmpty.hidden = Boolean(node);
-    inspectorContent.hidden = !node;
-    if (!node) return;
-    titleInput.value = node.title;
-    typeLabel.textContent = definitions[node.type].description;
-  }
-  function updateStatus() {
-    const count = nodes.length;
-    countLabel.textContent = count + (count === 1 ? " нода" : count > 1 && count < 5 ? " ноды" : " нод");
-    emptyState.hidden = count > 0;
-    workspace.querySelectorAll(".world-editor-node").forEach(el => el.classList.toggle("is-selected",el.dataset.nodeId === selectedId));
-    updateInspector();
-  }
-  function renderNode(node) {
-    const def = definitions[node.type];
-    const el = document.createElement("article");
-    el.className = "world-editor-node";
-    el.dataset.nodeId = node.id;
-    el.style.left = node.x + "px";
-    el.style.top = node.y + "px";
-    el.innerHTML = '<header><i class="node-symbol node-symbol-' + def.style + '">' + def.symbol + '</i><span></span></header><div class="world-editor-node-body"><strong></strong><span></span></div>';
-    el.querySelector("header span").textContent = node.title;
-    el.querySelector(".world-editor-node-body strong").textContent = def.title;
-    el.querySelector(".world-editor-node-body span").textContent = def.description;
-    el.addEventListener("pointerdown",event => {
-      if (event.button !== 0) return;
-      event.stopPropagation();
-      selectedId = node.id;
-      updateStatus();
-      const rect = workspace.getBoundingClientRect();
-      drag = {id:node.id,startX:event.clientX,startY:event.clientY,originX:node.x,originY:node.y};
-      el.setPointerCapture(event.pointerId);
-    });
-    el.addEventListener("pointermove",event => {
-      if (!drag || drag.id !== node.id) return;
-      const current = nodes.find(item => item.id === node.id);
-      if (!current) return;
-      current.x = Math.max(8,drag.originX + (event.clientX-drag.startX)/zoom);
-      current.y = Math.max(8,drag.originY + (event.clientY-drag.startY)/zoom);
-      el.style.left = current.x + "px";
-      el.style.top = current.y + "px";
-    });
-    el.addEventListener("pointerup",() => { if(drag?.id === node.id){drag=null;save();} });
-    el.addEventListener("pointercancel",() => { drag=null; });
-    workspace.appendChild(el);
-  }
-  function render() {
-    workspace.querySelectorAll(".world-editor-node").forEach(el => el.remove());
-    nodes.forEach(renderNode);
-    updateStatus();
-  }
-  function addNode(type) {
-    const def = definitions[type];
-    if (!def) return;
-    const id = "world-node-" + nextId++;
-    const offset = (nodes.length % 8) * 24;
-    const node = {id,type,title:def.title,x:Math.max(30,viewport.scrollLeft+viewport.clientWidth/2-105+offset),y:Math.max(30,viewport.scrollTop+viewport.clientHeight/2-40+offset)};
-    nodes.push(node);
-    selectedId = id;
-    render();
-    save();
-  }
-  function setZoom(value) {
-    zoom = Math.max(.5,Math.min(1.5,value));
-    workspace.style.transform = "scale(" + zoom + ")";
-    document.getElementById("world-zoom-value").textContent = Math.round(zoom*100) + "%";
-  }
-  document.querySelectorAll("[data-node-type]").forEach(button => button.addEventListener("click",() => addNode(button.dataset.nodeType)));
-  workspace.addEventListener("pointerdown",event => {
-    if (event.target !== workspace && event.target !== emptyState) return;
-    selectedId = null;
-    updateStatus();
-  });
-  titleInput.addEventListener("input",() => {
-    const node = nodes.find(item => item.id === selectedId);
-    if (!node) return;
-    node.title = titleInput.value;
-    const el = workspace.querySelector('[data-node-id="' + node.id + '"] header span');
-    if (el) el.textContent = node.title;
-    save();
-  });
-  function deleteSelected() {
-    if (!selectedId) return;
-    nodes = nodes.filter(item => item.id !== selectedId);
-    selectedId = null;
-    render();
-    save();
-  }
-  document.getElementById("world-delete-selected").addEventListener("click",deleteSelected);
-  document.addEventListener("keydown",event => {
-    if ((event.key === "Delete" || event.key === "Backspace") && selectedId && !event.target.matches("input,textarea,select")) {
-      event.preventDefault();
-      deleteSelected();
+
+  function applyProgram(data) {
+    if (!data || ![1, 2, 3, 4, 5].includes(data.version) || !Array.isArray(data.nodes)) {
+      throw new Error("Некорректный формат программы");
     }
-  });
-  document.getElementById("world-clear").addEventListener("click",() => {
-    if (!nodes.length || !confirm("Удалить все ноды с рабочего поля?")) return;
-    nodes = [];
-    selectedId = null;
-    render();
+
+    // Пользовательские ноды входят в файл программы вместе с экземплярами,
+    // поэтому их можно восстановить и добавить из обычного меню нод.
+    if (Array.isArray(data.functions)) {
+      const definitions = new Map(customFunctions.map(item => [item.id, item]));
+      data.functions.forEach(item => {
+        if (item && typeof item.id === "string" && typeof item.name === "string" &&
+            !isNumberedTestFunction(item) &&
+            Array.isArray(item.commands) && Number.isInteger(item.entryIndex) &&
+            item.entryIndex >= 0 && item.entryIndex < item.commands.length) {
+          definitions.set(item.id, item);
+        }
+      });
+      customFunctions = Array.from(definitions.values());
+      try {
+        localStorage.setItem(customFunctionsStorageKey, JSON.stringify(customFunctions));
+      } catch (error) {
+        console.warn("Не удалось сохранить библиотеку пользовательских нод:", error);
+      }
+    }
+
+    data.nodes.forEach(saved => {
+      if (!saved || typeof saved.id !== "string" || nodeById.has(saved.id)) return;
+      const testMatch = saved.id.match(/^program-node-test-([1-5])-quick-(\d+)$/);
+      if (saved.functionId && customFunctions.some(item => item.id === saved.functionId)) {
+        const definition = customFunctions.find(item => item.id === saved.functionId);
+        const functionNode = document.createElement("article");
+        functionNode.className = "program-node program-node-function";
+        functionNode.id = saved.id;
+        const functionSequence = Number.parseInt(saved.id.split("-").pop(), 10);
+        if (Number.isFinite(functionSequence)) quickNodeSequence = Math.max(quickNodeSequence, functionSequence);
+        functionNode.dataset.functionId = definition.id;
+        functionNode.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span>Вызов ноды</span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская нода</strong><select data-role="function-select" aria-label="Выбрать пользовательскую ноду"></select><small>Выполнить выбранную последовательность</small></div>';
+        const functionSelect = functionNode.querySelector('[data-role="function-select"]');
+        customFunctions.forEach(item => {
+          const option = document.createElement("option");
+          option.value = item.id;
+          option.textContent = item.name;
+          functionSelect.appendChild(option);
+        });
+        functionSelect.value = definition.id;
+        functionSelect.addEventListener("change", () => {
+          if (functionSelect.value) functionNode.dataset.functionId = functionSelect.value;
+          else delete functionNode.dataset.functionId;
+          save();
+        });
+        functionNode.style.left = "0px";
+        functionNode.style.top = "0px";
+        workspace.appendChild(functionNode);
+        nodes.push(functionNode);
+        nodeById.set(functionNode.id, functionNode);
+        registerDynamicNode(functionNode);
+        return;
+      }
+      const template = testMatch ? moveNode :
+        saved.id.startsWith(moveNode.id + "-quick-") ? moveNode :
+        saved.id.startsWith(turnNode.id + "-quick-") ? turnNode :
+        saved.id.startsWith(animationNode.id + "-quick-") ? animationNode :
+        saved.id.startsWith(messageNode.id + "-quick-") ? messageNode :
+        saved.id.startsWith(variableNode.id + "-quick-") ? variableNode :
+        saved.id.startsWith(branchNode.id + "-quick-") ? branchNode :
+        saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
+      if (!template) return;
+      const suffix = testMatch ? "quick-" + testMatch[2] : saved.id.slice(template.id.length + 1);
+      const dynamicNode = cloneNode(template, suffix, 0);
+      if (testMatch) {
+        dynamicNode.id = saved.id;
+        configureTestNode(dynamicNode, testMatch[1]);
+      }
+      nodes.push(dynamicNode);
+      nodeById.set(dynamicNode.id, dynamicNode);
+      registerDynamicNode(dynamicNode);
+      const sequence = Number.parseInt(suffix.replace("quick-", ""), 10);
+      if (Number.isFinite(sequence)) quickNodeSequence = Math.max(quickNodeSequence, sequence);
+    });
+
+    data.nodes.forEach(saved => {
+      const node = nodes.find(item => item.id === saved.id);
+      if (!node) return;
+
+      if (Number.isFinite(saved.x)) {
+        const x = Math.max(0, Math.min(1, saved.x));
+        node.style.left = (x * 100) + "%";
+      }
+      if (Number.isFinite(saved.y)) {
+        const y = Math.max(0, Math.min(1, saved.y));
+        node.style.top = (y * 100) + "%";
+      }
+
+      if (saved.parameters && typeof saved.parameters === "object") {
+        Object.entries(saved.parameters).forEach(([id, value]) => {
+          const field = node.querySelector("#" + CSS.escape(id));
+          if (field && (typeof value === "string" || typeof value === "number")) {
+            if (field.tagName === "SELECT" && node.classList.contains("program-node-animation") &&
+                !Array.from(field.options).some(option => option.value === String(value))) {
+              field.dataset.savedValue = String(value);
+            } else {
+              field.value = String(value);
+            }
+          }
+        });
+      }
+    });
+
+    if (data.version === 2 && Array.isArray(data.connections)) {
+      edges = data.connections.filter(edge => edge && edge.from === startNode.id && edge.to === moveNode.id).slice(0, 1);
+    } else if ([3, 4, 5].includes(data.version) && Array.isArray(data.connections)) {
+      const idMap = {
+        "program-node-move": moveNode.id,
+        "program-node-turn": turnNode.id
+      };
+      const valid = data.connections.map(edge => edge && ({
+        from: idMap[edge.from] || edge.from,
+        to: idMap[edge.to] || edge.to,
+        fromPort: edge.fromPort === "true" || edge.fromPort === "false" ? edge.fromPort : "output"
+      })).filter(edge => edge && nodeById.has(edge.from) && nodeById.has(edge.to) && edge.from !== edge.to &&
+        (edge.fromPort === "output" || nodeById.get(edge.from).classList.contains("program-node-branch")));
+      edges = valid.filter((edge, index) => valid.findIndex(item => item.from === edge.from && item.fromPort === edge.fromPort) === index);
+    }
+  }
+
+  function restore() {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) applyProgram(JSON.parse(raw));
+    } catch (error) {
+      console.warn("Не удалось восстановить программу робота:", error);
+      if (status) status.textContent = "Не удалось прочитать сохранённую программу";
+    }
+  }
+
+  function exportJson() {
     save();
-  });
-  document.getElementById("world-zoom-in").addEventListener("click",() => setZoom(zoom+.1));
-  document.getElementById("world-zoom-out").addEventListener("click",() => setZoom(zoom-.1));
-  document.getElementById("world-zoom-reset").addEventListener("click",() => setZoom(1));
+    const blob = new Blob([JSON.stringify(snapshot(), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "robot-program.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importJson(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result || ""));
+        applyProgram(data);
+        save();
+        draw();
+        if (status) status.textContent = "Программа загружена из JSON";
+      } catch (error) {
+        console.warn("Не удалось импортировать программу:", error);
+        if (status) status.textContent = "Ошибка JSON: программа не изменена";
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  restore();
+
+  // Ноды не двигаем автоматически: центрируем только обзор редактора.
+  draw();
+
+  const fullscreenButton = document.getElementById("programmer-fullscreen");
+  const workspaceShell = workspace.closest(".programmer-workspace-shell");
+  workspaceViewport = document.getElementById("programmer-viewport");
+  minimap = document.getElementById("programmer-minimap");
+  minimapSvg = document.getElementById("programmer-minimap-svg");
+  // Сохраняем положение камеры в координатах холста, а не в пикселях окна:
+  // так оно корректно восстанавливается и при изменении размера окна.
+  const cameraStorageKey = storageKey + ".camera";
+  let savedCamera = null;
+  let restoringCamera = false;
+  let cameraSaveTimer = null;
   try {
-    const stored = JSON.parse(localStorage.getItem(storageKey) || "null");
-    if (stored?.version === 1 && Array.isArray(stored.nodes)) {
-      nodes = stored.nodes.filter(node => definitions[node.type] && typeof node.id === "string" && Number.isFinite(node.x) && Number.isFinite(node.y));
-      nextId = Math.max(1,Number(stored.nextId)||1);
+    const rawCamera = localStorage.getItem(cameraStorageKey);
+    const parsedCamera = rawCamera ? JSON.parse(rawCamera) : null;
+    if (parsedCamera && Number.isFinite(parsedCamera.centerX) &&
+        Number.isFinite(parsedCamera.centerY) && Number.isFinite(parsedCamera.zoom)) {
+      savedCamera = {
+        centerX: parsedCamera.centerX,
+        centerY: parsedCamera.centerY,
+        zoom: Math.max(minZoom, Math.min(maxZoom, parsedCamera.zoom))
+      };
     }
+  } catch (error) {
+    console.warn("Не удалось прочитать положение камеры:", error);
+  }
+
+  function saveCameraState() {
+    if (restoringCamera || !workspaceViewport || workspaceViewport.clientWidth <= 0) return;
+    savedCamera = {
+      centerX: (workspaceViewport.scrollLeft + workspaceViewport.clientWidth / 2) / workspaceZoom,
+      centerY: (workspaceViewport.scrollTop + workspaceViewport.clientHeight / 2) / workspaceZoom,
+      zoom: workspaceZoom
+    };
+    try {
+      localStorage.setItem(cameraStorageKey, JSON.stringify(savedCamera));
+    } catch (error) {
+      console.warn("Не удалось сохранить положение камеры:", error);
+    }
+  }
+
+  function scheduleCameraSave() {
+    if (restoringCamera) return;
+    if (cameraSaveTimer !== null) window.clearTimeout(cameraSaveTimer);
+    cameraSaveTimer = window.setTimeout(() => {
+      cameraSaveTimer = null;
+      saveCameraState();
+    }, 140);
+  }
+
+  function restoreCameraOrCenter() {
+    if (!workspaceViewport || workspaceViewport.clientWidth <= 0 || workspaceViewport.clientHeight <= 0) return false;
+    if (!savedCamera) {
+      centerViewportOnWorkspace();
+      saveCameraState();
+      return true;
+    }
+    restoringCamera = true;
+    setWorkspaceZoom(savedCamera.zoom);
+    workspaceViewport.scrollLeft = savedCamera.centerX * workspaceZoom - workspaceViewport.clientWidth / 2;
+    workspaceViewport.scrollTop = savedCamera.centerY * workspaceZoom - workspaceViewport.clientHeight / 2;
+    restoringCamera = false;
+    renderMinimap();
+    draw();
+    return true;
+  }
+
+  workspaceViewport?.addEventListener("scroll", scheduleCameraSave, { passive: true });
+  window.addEventListener("pagehide", () => {
+    if (cameraSaveTimer !== null) window.clearTimeout(cameraSaveTimer);
+    cameraSaveTimer = null;
+    saveCameraState();
+  });
+
+
+  // Панорамирование рабочей области правой кнопкой мыши.
+  let panState = null;
+  workspaceViewport?.addEventListener("contextmenu", event => event.preventDefault());
+  workspaceViewport?.addEventListener("pointerdown", event => {
+    if (event.button !== 2 || event.target.closest("#programmer-minimap")) return;
+    panState = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      scrollLeft: workspaceViewport.scrollLeft,
+      scrollTop: workspaceViewport.scrollTop
+    };
+    workspaceViewport.setPointerCapture(event.pointerId);
+    workspaceViewport.classList.add("is-panning");
+    event.preventDefault();
+  });
+  workspaceViewport?.addEventListener("pointermove", event => {
+    if (!panState || panState.pointerId !== event.pointerId) return;
+    workspaceViewport.scrollLeft = panState.scrollLeft - (event.clientX - panState.startX);
+    workspaceViewport.scrollTop = panState.scrollTop - (event.clientY - panState.startY);
+    renderMinimap();
+    event.preventDefault();
+  });
+  const stopPan = event => {
+    if (!panState || panState.pointerId !== event.pointerId) return;
+    panState = null;
+    workspaceViewport.classList.remove("is-panning");
+    saveCameraState();
+  };
+  workspaceViewport?.addEventListener("pointerup", stopPan);
+  workspaceViewport?.addEventListener("pointercancel", stopPan);
+  const zoomSlider = document.getElementById("programmer-zoom");
+  const zoomValue = document.getElementById("programmer-zoom-value");
+
+  function setWorkspaceZoom(nextZoom, anchorX, anchorY) {
+    if (!workspaceViewport) return;
+    const next = Math.max(minZoom, Math.min(maxZoom, Math.round(nextZoom * 100) / 100));
+    const old = workspaceZoom;
+    if (Math.abs(next - old) < 0.001) return;
+
+    const viewportRect = workspaceViewport.getBoundingClientRect();
+    const x = anchorX ?? viewportRect.left + workspaceViewport.clientWidth / 2;
+    const y = anchorY ?? viewportRect.top + workspaceViewport.clientHeight / 2;
+    const localX = x - viewportRect.left;
+    const localY = y - viewportRect.top;
+    const contentX = (workspaceViewport.scrollLeft + localX) / old;
+    const contentY = (workspaceViewport.scrollTop + localY) / old;
+
+    workspaceZoom = next;
+    workspace.style.zoom = String(next);
+    workspaceViewport.scrollLeft = contentX * next - localX;
+    workspaceViewport.scrollTop = contentY * next - localY;
+    if (zoomSlider) zoomSlider.value = String(Math.round(next * 100));
+    if (zoomValue) zoomValue.textContent = Math.round(next * 100) + "%";
+    draw();
+  }
+
+  zoomSlider?.addEventListener("input", () => {
+    setWorkspaceZoom(Number(zoomSlider.value) / 100);
+    saveCameraState();
+  });
+  workspaceViewport?.addEventListener("wheel", event => {
+    event.preventDefault();
+    setWorkspaceZoom(workspaceZoom + (event.deltaY < 0 ? 0.05 : -0.05), event.clientX, event.clientY);
+    saveCameraState();
+  }, { passive: false });
+
+  centerViewportAfterLayout();
+  const minimapNS = "http://www.w3.org/2000/svg";
+  let minimapDragging = false;
+  let minimapBackground = null;
+  let minimapViewport = null;
+  const minimapEdgePaths = [];
+  const minimapNodeRects = [];
+
+  function renderMinimap() {
+    if (!minimapSvg || !workspaceViewport) return;
+    const mapWidth = 180;
+    const mapHeight = 112;
+    // Мини-карта использует реальные размеры холста без CSS zoom.
+    const contentWidth = Math.max(1, workspace.offsetWidth);
+    const contentHeight = Math.max(1, workspace.offsetHeight);
+    const scaleX = mapWidth / contentWidth;
+    const scaleY = mapHeight / contentHeight;
+
+    // Постоянные SVG-элементы переиспользуются: обновляем атрибуты вместо
+    // полного удаления и повторного создания DOM при каждом движении.
+    if (!minimapBackground) {
+      minimapBackground = document.createElementNS(minimapNS, "rect");
+      minimapBackground.setAttribute("width", mapWidth);
+      minimapBackground.setAttribute("height", mapHeight);
+      minimapBackground.setAttribute("rx", "7");
+      minimapBackground.setAttribute("class", "programmer-minimap-bg");
+      minimapSvg.appendChild(minimapBackground);
+    }
+
+    while (minimapEdgePaths.length < edges.length) {
+      const line = document.createElementNS(minimapNS, "path");
+      line.setAttribute("class", "programmer-minimap-edge");
+      minimapSvg.insertBefore(line, minimapNodeRects[0] || minimapViewport);
+      minimapEdgePaths.push(line);
+    }
+    while (minimapEdgePaths.length > edges.length) {
+      minimapEdgePaths.pop()?.remove();
+    }
+    edges.forEach((edge, index) => {
+      const from = nodeById.get(edge.from);
+      const to = nodeById.get(edge.to);
+      const line = minimapEdgePaths[index];
+      if (!from || !to) {
+        line.setAttribute("d", "");
+        return;
+      }
+      line.setAttribute("d", `M ${(from.offsetLeft + from.offsetWidth / 2) * scaleX} ${(from.offsetTop + from.offsetHeight / 2) * scaleY} L ${(to.offsetLeft + to.offsetWidth / 2) * scaleX} ${(to.offsetTop + to.offsetHeight / 2) * scaleY}`);
+    });
+
+    while (minimapNodeRects.length < nodes.length) {
+      const rect = document.createElementNS(minimapNS, "rect");
+      rect.setAttribute("rx", "2");
+      minimapSvg.insertBefore(rect, minimapViewport);
+      minimapNodeRects.push(rect);
+    }
+    while (minimapNodeRects.length > nodes.length) {
+      minimapNodeRects.pop()?.remove();
+    }
+    nodes.forEach((node, index) => {
+      const rect = minimapNodeRects[index];
+      rect.setAttribute("x", node.offsetLeft * scaleX);
+      rect.setAttribute("y", node.offsetTop * scaleY);
+      rect.setAttribute("width", Math.max(3, node.offsetWidth * scaleX));
+      rect.setAttribute("height", Math.max(3, node.offsetHeight * scaleY));
+      rect.setAttribute("class", "programmer-minimap-node" + (node === startNode ? " is-start" : ""));
+    });
+
+    if (!minimapViewport) {
+      minimapViewport = document.createElementNS(minimapNS, "rect");
+      minimapViewport.setAttribute("class", "programmer-minimap-viewport");
+      minimapSvg.appendChild(minimapViewport);
+    }
+    // scrollLeft/clientWidth измеряются в экранных пикселях с учётом zoom.
+    minimapViewport.setAttribute("x", (workspaceViewport.scrollLeft / workspaceZoom) * scaleX);
+    minimapViewport.setAttribute("y", (workspaceViewport.scrollTop / workspaceZoom) * scaleY);
+    minimapViewport.setAttribute("width", Math.min(mapWidth, (workspaceViewport.clientWidth / workspaceZoom) * scaleX));
+    minimapViewport.setAttribute("height", Math.min(mapHeight, (workspaceViewport.clientHeight / workspaceZoom) * scaleY));
+  }
+
+  function moveViewportFromMinimap(event) {
+    if (!minimapSvg || !workspaceViewport) return;
+    const rect = minimapSvg.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    // Координаты клика переводим из мини-карты в координаты холста,
+    // затем учитываем текущий масштаб редактора.
+    workspaceViewport.scrollLeft = x * workspace.offsetWidth * workspaceZoom - workspaceViewport.clientWidth / 2;
+    workspaceViewport.scrollTop = y * workspace.offsetHeight * workspaceZoom - workspaceViewport.clientHeight / 2;
+    renderMinimap();
+  }
+
+  minimap?.addEventListener("pointerdown", event => {
+    minimapDragging = true;
+    minimap.setPointerCapture(event.pointerId);
+    moveViewportFromMinimap(event);
+  });
+  minimap?.addEventListener("pointermove", event => {
+    if (minimapDragging) moveViewportFromMinimap(event);
+  });
+  minimap?.addEventListener("pointerup", () => { minimapDragging = false; saveCameraState(); });
+  minimap?.addEventListener("pointercancel", () => { minimapDragging = false; });
+  workspaceViewport?.addEventListener("scroll", renderMinimap, { passive: true });
+
+
+
+  fullscreenButton?.addEventListener("click", async () => {
+    try {
+      if (document.fullscreenElement === workspaceShell) {
+        await document.exitFullscreen();
+      } else if (!document.fullscreenElement && workspaceShell?.requestFullscreen) {
+        await workspaceShell.requestFullscreen();
+      }
+    } catch (error) {
+      console.warn("Не удалось переключить полноэкранный режим:", error);
+      if (status) status.textContent = "Не удалось открыть редактор на весь экран";
+    }
+  });
+  const islandPane = null;
+  const islandSplitter = null;
+  const splitStorageKey = "devroadmap:programmer-split:v1";
+  let splitRatio = 0.55;
+  try {
+    const savedRatio = Number(localStorage.getItem(splitStorageKey));
+    if (Number.isFinite(savedRatio) && savedRatio >= 0.30 && savedRatio <= 0.75) splitRatio = savedRatio;
   } catch (_) {}
-  render();
-  setZoom(1);
+
+  function applySplitRatio() {
+    if (!workspaceShell) return;
+    workspaceShell.style.setProperty("--programmer-editor-width", (splitRatio * 100) + "%");
+    islandSplitter?.setAttribute("aria-valuenow", String(Math.round(splitRatio * 100)));
+  }
+  applySplitRatio();
+
+  function updateSplitFromPointer(event) {
+    if (!workspaceShell) return;
+    const rect = workspaceShell.getBoundingClientRect();
+    const minRatio = Math.max(320 / rect.width, 0.30);
+    const maxRatio = Math.min(1 - 288 / rect.width, 0.75);
+    splitRatio = Math.max(minRatio, Math.min(maxRatio, (event.clientX - rect.left) / rect.width));
+    applySplitRatio();
+  }
+  islandSplitter?.addEventListener("pointerdown", event => {
+    if (document.fullscreenElement !== workspaceShell || event.button !== 0) return;
+    islandSplitter.setPointerCapture(event.pointerId);
+    updateSplitFromPointer(event);
+    event.preventDefault();
+  });
+  islandSplitter?.addEventListener("pointermove", event => {
+    if (islandSplitter.hasPointerCapture(event.pointerId)) updateSplitFromPointer(event);
+  });
+  const finishSplitDrag = event => {
+    if (!islandSplitter?.hasPointerCapture(event.pointerId)) return;
+    islandSplitter.releasePointerCapture(event.pointerId);
+    try { localStorage.setItem(splitStorageKey, String(splitRatio)); } catch (_) {}
+  };
+  islandSplitter?.addEventListener("pointerup", finishSplitDrag);
+  islandSplitter?.addEventListener("pointercancel", finishSplitDrag);
+  islandSplitter?.addEventListener("keydown", event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    splitRatio = Math.max(0.30, Math.min(0.75, splitRatio + (event.key === "ArrowRight" ? 0.02 : -0.02)));
+    applySplitRatio();
+    try { localStorage.setItem(splitStorageKey, String(splitRatio)); } catch (_) {}
+    event.preventDefault();
+  });
+
+  function syncFullscreenButton() {
+    const active = document.fullscreenElement === workspaceShell;
+    if (!fullscreenButton) return;
+    fullscreenButton.innerHTML = active
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>';
+    fullscreenButton.setAttribute("aria-label", active ? "Выйти из полноэкранного режима" : "На весь экран");
+    fullscreenButton.title = active ? "Выйти из полноэкранного режима" : "На весь экран";
+    fullscreenButton.setAttribute("aria-pressed", String(active));
+    
+    applySplitRatio();
+    centerViewportAfterLayout();
+  }
+
+  document.addEventListener("fullscreenchange", syncFullscreenButton);
+  syncFullscreenButton();
+
+  document.getElementById("programmer-export-json")?.addEventListener("click", exportJson);
+  const importInput = document.getElementById("programmer-import-file");
+  document.getElementById("programmer-import-json")?.addEventListener("click", () => importInput?.click());
+  importInput?.addEventListener("change", () => {
+    if (importInput.files && importInput.files[0]) importJson(importInput.files[0]);
+    importInput.value = "";
+  });
+
+  function syncRobotAnimationOptions(names) {
+    if (!Array.isArray(names) || !names.length) return;
+    const selects = [animationNode.querySelector("select"),
+      ...nodes.filter(node => node.classList.contains("program-node-animation"))
+        .map(node => node.querySelector("select"))].filter(Boolean);
+    selects.forEach(select => {
+      const selected = select.value || select.dataset.savedValue || "";
+      select.replaceChildren();
+      names.forEach(name => {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        select.appendChild(option);
+      });
+      select.value = names.includes(selected) ? selected : names[0];
+      delete select.dataset.savedValue;
+    });
+    animationNode.querySelector(".program-node-body small").textContent =
+      names.length + " анимаций доступно";
+  }
+
+  window.addEventListener("devroadmap:robot-animations-ready", event => {
+    syncRobotAnimationOptions(event.detail?.names);
+  });
+  if (Array.isArray(window.DevRoadmapRobot?.animationNames)) {
+    syncRobotAnimationOptions(window.DevRoadmapRobot.animationNames);
+  }
+
+  function buildCommands() {
+    function parseNodeValue(value) {
+      const trimmed = String(value).trim();
+      if (/^-?(?:\\d+\\.?\\d*|\\.\\d+)$/.test(trimmed)) return Number(trimmed);
+      return trimmed;
+    }
+    function outgoing(nodeId, portName = "output") {
+      return edges.find(edge => edge.from === nodeId && (edge.fromPort || "output") === portName)?.to || null;
+    }
+    function resolveExecutable(nodeId, portName = "output") {
+      let current = outgoing(nodeId, portName);
+      const seen = new Set();
+      while (current) {
+        if (seen.has(current)) return null;
+        seen.add(current);
+        const node = nodeById.get(current);
+        if (!node) return null;
+        if (!node.classList.contains("program-node-empty")) return current;
+        current = outgoing(current, "output");
+      }
+      return null;
+    }
+
+    const entryId = resolveExecutable(startNode.id);
+    if (!entryId) return { commands: [], entryIndex: -1 };
+    const reachable = new Set();
+    const pending = [entryId];
+    while (pending.length) {
+      const id = pending.pop();
+      if (!id || reachable.has(id)) continue;
+      const node = nodeById.get(id);
+      if (!node || node.classList.contains("program-node-empty")) continue;
+      reachable.add(id);
+      if (node.classList.contains("program-node-branch")) {
+        const yes = resolveExecutable(id, "true");
+        const no = resolveExecutable(id, "false");
+        if (!yes || !no) throw new Error("Подключи обе ветки ноды условия: «Да» и «Нет»");
+        pending.push(yes, no);
+      } else {
+        const next = resolveExecutable(id);
+        if (next) pending.push(next);
+      }
+    }
+
+    const ids = [...reachable];
+    const indexById = new Map(ids.map((id, index) => [id, index]));
+    const commands = ids.map(id => {
+      const node = nodeById.get(id);
+      if (node.classList.contains("program-node-function")) {
+        const functionId = node.querySelector('[data-role="function-select"]')?.value || node.dataset.functionId;
+        const definition = customFunctions.find(item => item.id === functionId);
+        if (!definition) throw new Error("Выбери пользовательскую ноду из списка");
+        node.dataset.functionId = definition.id;
+        return { type: "jump", nodeId: id, nextIndex: -1, functionDefinition: definition };
+      }
+      if (node.classList.contains("program-node-branch")) {
+        const variable = (node.querySelector('[data-role="variable-name"]')?.value || "").trim();
+        const operator = node.querySelector('[data-role="condition-operator"]')?.value || "==";
+        const rawValue = (node.querySelector('[data-role="condition-value"]')?.value || "").trim();
+        if (!variable) throw new Error("Укажи имя переменной в ноде условия");
+        if (!/^[a-zA-Zа-яА-ЯёЁ_][a-zA-Zа-яА-ЯёЁ0-9_]*$/.test(variable)) throw new Error("Некорректное имя переменной в условии");
+        if (!rawValue) throw new Error("Укажи значение для сравнения");
+        return { type: "branch", nodeId: id, variable, operator, value: parseNodeValue(rawValue),
+          trueIndex: indexById.get(resolveExecutable(id, "true")) ?? -1,
+          falseIndex: indexById.get(resolveExecutable(id, "false")) ?? -1 };
+      }
+      if (node.classList.contains("program-node-variable")) {
+        const name = (node.querySelector('[data-role="variable-name"]')?.value || "").trim();
+        const rawValue = (node.querySelector('[data-role="variable-value"]')?.value || "").trim();
+        if (!name) throw new Error("Укажи имя переменной");
+        if (!/^[a-zA-Zа-яА-ЯёЁ_][a-zA-Zа-яА-ЯёЁ0-9_]*$/.test(name)) throw new Error("Имя переменной: буквы, цифры и подчёркивание");
+        if (!rawValue) throw new Error("Укажи значение переменной");
+        const scope = node.querySelector('[data-role="variable-scope"]')?.value === "local" ? "local" : "global";
+        return { type: "set", nodeId: id, scope, name, value: parseNodeValue(rawValue),
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-turn")) {
+        return { type: "turn", nodeId: id, direction: node.querySelector("select")?.value === "left" ? "left" : "right",
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-animation")) {
+        const name = node.querySelector("select")?.value || "";
+        if (!name) throw new Error("Выбери анимацию персонажа");
+        return { type: "animation", nodeId: id, name, nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-message")) {
+        const message = (node.querySelector("textarea")?.value || "").trim();
+        if (!message) throw new Error("Напиши сообщение для персонажа");
+        return { type: "say", nodeId: id, text: message.slice(0, 120),
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-action")) {
+        const field = node.querySelector('input[type="number"]');
+        const parsed = Number.parseInt(field?.value || "1", 10);
+        const count = Number.isFinite(parsed) ? Math.max(1, Math.min(99, parsed)) : 1;
+        if (field) field.value = String(count);
+        return { type: "move", nodeId: id, count, nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      return null;
+    }).filter(Boolean);
+    for (let index = 0; index < commands.length; index++) {
+      const command = commands[index];
+      if (command.type !== "jump" || !command.functionDefinition) continue;
+      const definition = command.functionDefinition;
+      if (!Array.isArray(definition.commands) || !Number.isInteger(definition.entryIndex) ||
+          definition.entryIndex < 0 || definition.entryIndex >= definition.commands.length) {
+        throw new Error("У пользовательской ноды повреждена внутренняя программа");
+      }
+      const offset = commands.length;
+      const nested = definition.commands.map((item, nestedIndex) => {
+        const copy = { ...item, nodeId: command.nodeId + "::" + nestedIndex };
+        if (copy.type === "branch") {
+          copy.trueIndex = Number.isInteger(copy.trueIndex) && copy.trueIndex >= 0 ? copy.trueIndex + offset : -1;
+          copy.falseIndex = Number.isInteger(copy.falseIndex) && copy.falseIndex >= 0 ? copy.falseIndex + offset : -1;
+        } else if (Number.isInteger(copy.nextIndex)) {
+          copy.nextIndex = copy.nextIndex >= 0 ? copy.nextIndex + offset : -1;
+        }
+        return copy;
+      });
+      delete command.functionDefinition;
+      command.nextIndex = offset + definition.entryIndex;
+      commands.push(...nested);
+    }
+    const entryIndex = indexById.get(entryId) ?? -1;
+    const visitState = new Uint8Array(commands.length);
+    let hasCycle = false;
+    function visit(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= commands.length || hasCycle) return;
+      if (visitState[index] === 1) {
+        hasCycle = true;
+        return;
+      }
+      if (visitState[index] === 2) return;
+      visitState[index] = 1;
+      const command = commands[index];
+      const next = command.type === "branch"
+        ? [command.trueIndex, command.falseIndex]
+        : [command.nextIndex];
+      next.forEach(visit);
+      visitState[index] = 2;
+    }
+    visit(entryIndex);
+    return { commands, entryIndex, hasCycle };
+  }
+  function nodeTypeForFunction(node) {
+    if (node.classList.contains("program-node-branch")) return "branch";
+    if (node.classList.contains("program-node-variable")) return "variable";
+    if (node.classList.contains("program-node-turn")) return "turn";
+    if (node.classList.contains("program-node-animation")) return "animation";
+    if (node.classList.contains("program-node-message")) return "message";
+    if (node.classList.contains("program-node-empty")) return "empty";
+    if (node.classList.contains("program-node-action")) return "move";
+    return null;
+  }
+
+  function refreshFunctionNodeSelects() {
+    workspace.querySelectorAll('.program-node-function [data-role="function-select"]').forEach(select => {
+      const previousId = select.value || select.closest(".program-node-function")?.dataset.functionId || "";
+      const options = customFunctions.map(item => {
+        const option = document.createElement("option");
+        option.value = item.id;
+        option.textContent = item.name;
+        return option;
+      });
+      select.replaceChildren(...options);
+      const hasPrevious = customFunctions.some(item => item.id === previousId);
+      const selectedId = hasPrevious ? previousId : (customFunctions[0]?.id || "");
+      select.value = selectedId;
+      select.disabled = customFunctions.length === 0;
+      const node = select.closest(".program-node-function");
+      if (node) {
+        if (selectedId) node.dataset.functionId = selectedId;
+        else delete node.dataset.functionId;
+      }
+    });
+    save();
+  }
+
+  function createFunctionNode(point, savedFunctionId = "") {
+    const node = document.createElement("article");
+    node.className = "program-node program-node-function";
+    node.id = "program-node-function-quick-" + (++quickNodeSequence);
+    const selectedId = customFunctions.some(item => item.id === savedFunctionId)
+      ? savedFunctionId : (customFunctions[0]?.id || "");
+    if (selectedId) node.dataset.functionId = selectedId;
+    const options = customFunctions.map(item =>
+      '<option value="' + item.id.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;") + '">' +
+      item.name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + '</option>'
+    ).join("");
+    node.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span>Вызов ноды</span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская нода</strong><select data-role="function-select" aria-label="Выбрать пользовательскую ноду">' +
+      (options || '<option value="">Нет сохранённых нод</option>') + '</select><small>Выполнить выбранную последовательность</small></div>';
+    const select = node.querySelector('[data-role="function-select"]');
+    if (select) {
+      select.value = selectedId;
+      select.disabled = customFunctions.length === 0;
+      select.addEventListener("change", () => {
+        if (select.value) node.dataset.functionId = select.value;
+        else delete node.dataset.functionId;
+        save();
+      });
+    }
+    node.style.left = Math.max(0, Math.min(workspace.offsetWidth - 210, point.x - 105)) + "px";
+    node.style.top = Math.max(0, Math.min(workspace.offsetHeight - 140, point.y - 70)) + "px";
+    workspace.appendChild(node);
+    nodes.push(node);
+    nodeById.set(node.id, node);
+    registerDynamicNode(node);
+    return node;
+  }
+
+  function createFunctionFromSelection(requestedName) {
+    const selected = Array.from(selectedNodes).filter(node => node !== startNode);
+    if (!selected.length) {
+      if (status) status.textContent = "Выдели ноды, из которых нужно создать функцию";
+      return;
+    }
+    if (selected.some(node => node.classList.contains("program-node-function"))) {
+      if (status) status.textContent = "Пока нельзя включать пользовательские функции в другие функции";
+      return;
+    }
+    const selectedIds = new Set(selected.map(node => node.id));
+    const entries = edges.filter(edge => selectedIds.has(edge.to) && !selectedIds.has(edge.from));
+    if (entries.length !== 1) {
+      if (status) status.textContent = "Для функции нужна одна входная нода — выдели одну связанную последовательность";
+      return;
+    }
+    if (typeof requestedName !== "string") {
+      openFunctionNameDialog();
+      return;
+    }
+    const name = requestedName;
+    const cleanName = name.trim().slice(0, 40);
+    if (!cleanName) {
+      if (status) status.textContent = "Укажи название функции";
+      return;
+    }
+
+    const savedMap = new Map(nodeById);
+    const savedEdges = edges;
+    const tempNodes = selected.map((original, index) => {
+      const clone = original.cloneNode(true);
+      clone.id = "custom-function-node-" + index;
+      clone.dataset.functionSource = nodeTypeForFunction(original) || "";
+      return clone;
+    });
+    const tempIdByOriginal = new Map(selected.map((original, index) => [original.id, tempNodes[index].id]));
+    const tempEntryId = tempIdByOriginal.get(entries[0].to);
+    const tempEdges = [{ from: startNode.id, to: tempEntryId }];
+    edges.forEach(edge => {
+      if (selectedIds.has(edge.from) && selectedIds.has(edge.to)) {
+        tempEdges.push({ from: tempIdByOriginal.get(edge.from), to: tempIdByOriginal.get(edge.to), fromPort: edge.fromPort || "output" });
+      }
+    });
+    let plan;
+    try {
+      nodeById.clear();
+      nodeById.set(startNode.id, startNode);
+      tempNodes.forEach(node => nodeById.set(node.id, node));
+      edges = tempEdges;
+      plan = buildCommands();
+      const executableCount = selected.filter(node => !node.classList.contains("program-node-empty")).length;
+      if (!plan.commands.length || plan.commands.length !== executableCount) {
+        throw new Error("Выделенные ноды должны образовывать одну связанную программу без отдельных фрагментов");
+      }
+    } catch (error) {
+      if (status) status.textContent = error.message || "Не удалось создать функцию";
+      return;
+    } finally {
+      nodeById.clear();
+      savedMap.forEach((node, id) => nodeById.set(id, node));
+      edges = savedEdges;
+    }
+
+    const definition = {
+      id: "function-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7),
+      name: cleanName,
+      commands: plan.commands,
+      entryIndex: plan.entryIndex
+    };
+    customFunctions.push(definition);
+    try {
+      localStorage.setItem(customFunctionsStorageKey, JSON.stringify(customFunctions));
+    } catch (error) {
+      customFunctions.pop();
+      if (status) status.textContent = "Не удалось сохранить библиотеку пользовательских нод";
+      return;
+    }
+    refreshFunctionNodeSelects();
+    if (status) status.textContent = "Нода «" + cleanName + "» добавлена в меню нод. Списки вызова обновлены.";
+  }
+
+  let functionNameDialog = null;
+
+  function closeFunctionNameDialog() {
+    if (!functionNameDialog) return;
+    functionNameDialog.hidden = true;
+    const trigger = document.getElementById("programmer-create-function");
+    trigger?.focus({ preventScroll: true });
+  }
+
+  function openFunctionNameDialog() {
+    if (!workspaceShell) return;
+    if (!functionNameDialog) {
+      functionNameDialog = document.createElement("div");
+      functionNameDialog.className = "programmer-function-dialog";
+      functionNameDialog.hidden = true;
+      functionNameDialog.innerHTML = '<form class="programmer-function-dialog-card" role="dialog" aria-modal="true" aria-labelledby="programmer-function-dialog-title"><h3 id="programmer-function-dialog-title">Новая пользовательская нода</h3><label for="programmer-function-name">Название</label><input id="programmer-function-name" name="functionName" type="text" maxlength="40" autocomplete="off" placeholder="Например, Обойти препятствие"><p class="programmer-function-dialog-error" aria-live="polite"></p><div class="programmer-function-dialog-actions"><button class="secondary-button" type="button" data-function-dialog-cancel>Отмена</button><button class="primary-button" type="submit">Создать ноду</button></div></form>';
+      workspaceShell.appendChild(functionNameDialog);
+      const form = functionNameDialog.querySelector("form");
+      const input = functionNameDialog.querySelector("input");
+      const error = functionNameDialog.querySelector(".programmer-function-dialog-error");
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        const value = input.value.trim();
+        if (!value) {
+          error.textContent = "Укажи название функции";
+          input.focus();
+          return;
+        }
+        closeFunctionNameDialog();
+        createFunctionFromSelection(value);
+      });
+      functionNameDialog.querySelector("[data-function-dialog-cancel]").addEventListener("click", closeFunctionNameDialog);
+      functionNameDialog.addEventListener("pointerdown", event => {
+        if (event.target === functionNameDialog) closeFunctionNameDialog();
+      });
+      functionNameDialog.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeFunctionNameDialog();
+        }
+      });
+    }
+    const input = functionNameDialog.querySelector("input");
+    const error = functionNameDialog.querySelector(".programmer-function-dialog-error");
+    input.value = "Функция " + (customFunctions.length + 1);
+    error.textContent = "";
+    functionNameDialog.hidden = false;
+    requestAnimationFrame(() => {
+      input.focus();
+      input.select();
+    });
+  }
+
+  document.getElementById("programmer-create-function")?.addEventListener("click", openFunctionNameDialog);
+
+  const playButton = document.getElementById("programmer-play");
+  let programLoopRunning = false;
+
+  function getProgramCommands() {
+    if (!edges.some(edge => edge.from === startNode.id)) {
+      if (status) status.textContent = "Сначала соедини ноды";
+      return null;
+    }
+    try {
+      const plan = buildCommands();
+      if (!plan.commands.length || plan.entryIndex < 0) {
+        if (status) status.textContent = "В программе пока нет действий";
+        return null;
+      }
+      return plan;
+    } catch (error) {
+      if (status) status.textContent = error.message;
+      return null;
+    }
+  }
+
+  playButton?.addEventListener("click", () => {
+    const robot = window.DevRoadmapRobot;
+    if (!robot) {
+      if (status) status.textContent = "Робот ещё загружается";
+      return;
+    }
+    if (programLoopRunning) {
+      robot.stopProgramLoop();
+      return;
+    }
+    const plan = getProgramCommands();
+    if (!plan) return;
+    const started = robot.startProgramLoop(plan);
+    if (!started && status) status.textContent = "Робот сейчас занят";
+    save();
+  });
+
+  window.addEventListener("devroadmap:program-loop-state", event => {
+    const running = Boolean(event.detail?.running);
+    programLoopRunning = running;
+    if (playButton) {
+      playButton.textContent = running ? "■ Стоп" : "▶ Плей";
+      playButton.setAttribute("aria-pressed", String(running));
+      playButton.classList.toggle("is-active", running);
+    }
+    if (status && event.detail?.reason === "blocked") {
+      status.textContent = "Путь заблокирован — цикл остановлен";
+    } else if (status && event.detail?.reason === "fall") {
+      status.textContent = "Робот падает — цикл остановлен";
+    } else if (status && running) {
+      status.textContent = "Программа выполняется по кругу…";
+    } else if (status && event.detail?.reason === "completed") {
+      status.textContent = "Программа завершена";
+    } else if (status && event.detail?.reason === "stopped") {
+      status.textContent = "Программа остановлена";
+    }
+  });
+
+  // Один проход программы по кнопке «Шаг» и из увеличенного вида острова.
+  const runSinglePass = () => {
+    const robot = window.DevRoadmapRobot;
+    if (!robot) {
+      if (status) status.textContent = "Робот ещё загружается";
+      return;
+    }
+    const plan = getProgramCommands();
+    if (!plan) return;
+    const started = robot.runProgramStep(plan);
+    if (status) status.textContent = started ? "Выполняется одна нода…" : "Нет следующей ноды или робот занят";
+    save();
+  };
+  document.getElementById("programmer-run-once")?.addEventListener("click", runSinglePass);
+  document.getElementById("programmer-run-step")?.addEventListener("click", runSinglePass);
+
+  window.addEventListener("devroadmap:program-step-state", event => {
+    if (!status) return;
+    if (event.detail?.completed) {
+      status.textContent = "Программа завершена";
+    } else if (event.detail?.paused) {
+      status.textContent = "Пауза — готов к следующей ноде";
+    } else {
+      status.textContent = "Выполняется одна нода…";
+    }
+  });
+
+  function startWire(event, sourceNode, sourcePort = "output") {
+    if (event.button !== 0) return;
+    const area = workspace.getBoundingClientRect();
+    edges = edges.filter(item => item.from !== sourceNode.id || (item.fromPort || "output") !== sourcePort);
+    wireState = {
+      from: sourceNode.id,
+      fromPort: sourcePort,
+      pointerId: event.pointerId,
+      pointer: { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom }
+    };
+    // Capture on the stable workspace, not on a port/node that may move
+    // underneath the pointer while the connection is being dragged.
+    workspace.setPointerCapture(event.pointerId);
+    save();
+    draw(wireState.pointer);
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  function registerDynamicNode(node) {
+    if (registeredNodes.has(node)) return;
+    registeredNodes.add(node);
+    node.querySelectorAll(".program-node-port-output").forEach(output => {
+      output.addEventListener("pointerdown", event => startWire(event, node, output.dataset.port || "output"));
+    });
+    port(node, "input")?.addEventListener("pointerdown", event => {
+      const edge = edges.find(item => item.to === node.id);
+      if (!edge) return;
+      const source = nodes.find(item => item.id === edge.from);
+      if (source) startWire(event, source, edge.fromPort || "output");
+    });
+
+    const header = node.querySelector(".program-node-header");
+    header?.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || event.target.closest(".program-node-port")) return;
+      if (event.ctrlKey || event.metaKey || event.shiftKey) {
+        if (selectedNodes.has(node)) selectedNodes.delete(node);
+        else selectedNodes.add(node);
+        renderNodeSelection();
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (!selectedNodes.has(node)) {
+        selectedNodes.clear();
+        selectedNodes.add(node);
+        renderNodeSelection();
+      }
+      const startPositions = new Map();
+      selectedNodes.forEach(selected => {
+        startPositions.set(selected, { left: selected.offsetLeft, top: selected.offsetTop });
+        selected.classList.add("is-dragging");
+      });
+      dragState = {
+        node,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        startPositions
+      };
+      // Keep pointer capture on the stationary workspace. Capturing the
+      // moving header can interrupt subsequent pointer events in some browsers.
+      workspace.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    // Drag movement and completion are handled at document level below.
+    // This avoids losing pointer events when a dynamically cloned node is moved
+    // or the pointer leaves its header while pointer capture is being released.
+    node.querySelectorAll("input, select, textarea").forEach(field => {
+      field.addEventListener("input", save);
+      field.addEventListener("change", save);
+    });
+  }
+
+  nodes.forEach(registerDynamicNode);
+
+  document.addEventListener("pointermove", event => {
+    if (dragState && dragState.pointerId === event.pointerId) {
+      const dx = (event.clientX - dragState.startX) / workspaceZoom;
+      const dy = (event.clientY - dragState.startY) / workspaceZoom;
+      dragState.startPositions.forEach((position, selected) => {
+        const left = Math.max(0, Math.min(workspace.clientWidth - selected.offsetWidth, position.left + dx));
+        const top = Math.max(0, Math.min(workspace.clientHeight - selected.offsetHeight, position.top + dy));
+        selected.style.left = left + "px";
+        selected.style.top = top + "px";
+      });
+      draw();
+    }
+    if (wireState && wireState.pointerId === event.pointerId) {
+      const area = workspace.getBoundingClientRect();
+      wireState.pointer = { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom };
+      draw();
+    }
+  });
+
+  function finishNodeDrag(event) {
+    if (!dragState || dragState.pointerId !== event.pointerId) return;
+    dragState.startPositions.forEach((position, selected) => selected.classList.remove("is-dragging"));
+    dragState = null;
+    save();
+    draw();
+  }
+  document.addEventListener("pointerup", finishNodeDrag);
+  document.addEventListener("pointercancel", finishNodeDrag);
+
+  function finishWire(event) {
+    if (!wireState || wireState.pointerId !== event.pointerId) return;
+    const targetPort = document.elementFromPoint(event.clientX, event.clientY)?.closest(".program-node-port-input");
+    const targetNode = targetPort?.closest(".program-node");
+    if (targetNode && targetNode.id !== wireState.from) {
+      // Заменяем только исходящее соединение текущей ноды.
+      // Существующие входящие соединения целевой ноды сохраняем.
+      edges = edges.filter(item => item.from !== wireState.from || (item.fromPort || "output") !== (wireState.fromPort || "output"));
+      edges.push({ from: wireState.from, to: targetNode.id, fromPort: wireState.fromPort || "output" });
+    }
+    wireState = null;
+    save();
+    draw();
+  }
+  document.addEventListener("pointerup", finishWire);
+  document.addEventListener("pointercancel", event => {
+    if (!wireState || wireState.pointerId !== event.pointerId) return;
+    wireState = null;
+    save();
+    draw();
+  });
+
+  workspace.querySelectorAll("input, select, textarea").forEach(field => {
+    field.addEventListener("input", save);
+    field.addEventListener("change", save);
+  });
+
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(() => draw()).observe(workspace);
+  } else {
+    window.addEventListener("resize", () => draw());
+  }
+  function centerViewportOnWorkspace() {
+    if (!workspaceViewport || workspaceViewport.clientWidth <= 0 || workspaceViewport.clientHeight <= 0) return false;
+
+    // Центрируем обзор по группе нод, а не по пустой середине большого холста.
+    // Сами ноды и их сохранённые координаты при этом не меняются.
+    const bounds = nodes.reduce((area, node) => ({
+      left: Math.min(area.left, node.offsetLeft),
+      top: Math.min(area.top, node.offsetTop),
+      right: Math.max(area.right, node.offsetLeft + node.offsetWidth),
+      bottom: Math.max(area.bottom, node.offsetTop + node.offsetHeight)
+    }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+
+    if (!Number.isFinite(bounds.left)) return false;
+    const centerX = (bounds.left + bounds.right) / 2;
+    const centerY = (bounds.top + bounds.bottom) / 2;
+    const maxLeft = Math.max(0, workspace.scrollWidth - workspaceViewport.clientWidth);
+    const maxTop = Math.max(0, workspace.scrollHeight - workspaceViewport.clientHeight);
+    const left = Math.max(0, Math.min(maxLeft, centerX * workspaceZoom - workspaceViewport.clientWidth / 2));
+    const top = Math.max(0, Math.min(maxTop, centerY * workspaceZoom - workspaceViewport.clientHeight / 2));
+
+    workspaceViewport.scrollTo({ left: Math.round(left), top: Math.round(top), behavior: "instant" });
+    renderMinimap();
+    return true;
+  }
+
+  function centerViewportAfterLayout() {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      restoreCameraOrCenter();
+      draw();
+    }));
+  }
+
+  // При загрузке приложение может восстановить программатор программно,
+  // поэтому ждём событие после снятия .hidden, а не только клик по меню.
+  window.addEventListener("devroadmap:view-changed", event => {
+    if (event.detail?.view === "programmer") centerViewportAfterLayout();
+  });
+  
+  centerViewportAfterLayout();
 })();

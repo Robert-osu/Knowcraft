@@ -551,6 +551,33 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       render();
       return terrain;
     },
+    createTerrainArea(config = {}) {
+      const chunk = config.chunk || {};
+      const count = Math.max(1, Math.min(8, Math.round(Number(chunk.scale) || 1)));
+      if (count === 1) return this.createTerrainChunk(config);
+      const area = new THREE.Group();
+      area.name = "terrain-area-" + (chunk.x || 0) + "-" + (chunk.z || 0) + "-" + count;
+      area.userData.terrainArea = { x: chunk.x || 0, z: chunk.z || 0, scale: count, chunkSize: chunk.size || 16 };
+      try {
+        for (let z = 0; z < count; z++) {
+          for (let x = 0; x < count; x++) {
+            const part = this.createTerrainChunk({
+              ...config,
+              chunk: { ...chunk, x: (Number(chunk.x) || 0) + x, z: (Number(chunk.z) || 0) + z, scale: 1 }
+            });
+            if (!part) throw new Error("Не удалось создать чанк области");
+            scene.remove(part);
+            area.add(part);
+          }
+        }
+      } catch (error) {
+        this.removeObject(area);
+        throw error;
+      }
+      scene.add(area);
+      render();
+      return area;
+    },
     createIsland({ radius = 7, height = 3, roughness = 25, waterLevel = 0, depth = 3, seed = 1 } = {}) {
       const island = new THREE.Group();
       island.name = "generated-island";

@@ -375,6 +375,29 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
           addBigBlock(kind, column.x, layer + 0.5, column.z);
         }
       });
+
+      // Небольшие декоративные кубики на поверхности добавляют острову фактуру.
+      // Их размещение детерминировано seed и не меняет форму основного рельефа.
+      land.forEach(column => {
+        const detailChance = column.distance >= size * 0.68 ? 0.34 : 0.22;
+        if (random() > detailChance) return;
+        const detailKind = column.distance >= size * 0.68
+          ? (random() < 0.72 ? "small-sand" : "small-stone")
+          : (random() < 0.68 ? "small-dirt" : "small-stone");
+        const detail = this.createBlock(detailKind);
+        if (!detail) return;
+        scene.remove(detail);
+        detail.scale.setScalar(0.72);
+        detail.position.set(
+          column.x + (random() - 0.5) * 0.58,
+          column.top + 0.18,
+          column.z + (random() - 0.5) * 0.58
+        );
+        const tilt = (random() - 0.5) * 0.16;
+        detail.rotation.set(tilt, random() * Math.PI, -tilt * 0.6);
+        island.add(detail);
+      });
+
       for (let x = -size - 2; x <= size + 2; x++) for (let z = -size - 2; z <= size + 2; z++) {
         if (land.has(key(x, z)) || Math.hypot(x, z) > size + 2.1) continue;
         addBigBlock("small-water", x, waterY + 0.5, z);

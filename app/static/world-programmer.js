@@ -300,6 +300,13 @@
     { id: "destroy", label: "Завершение" }
   ];
   let activeEventId = "initialize";
+  const activeEventStorageKey = storageKey + ".active-event";
+  try {
+    const savedEventId = localStorage.getItem(activeEventStorageKey);
+    if (["initialize", "start", "update", "fixed-update", "pause", "destroy"].includes(savedEventId)) {
+      activeEventId = savedEventId;
+    }
+  } catch (_) {}
   let scenePrograms = {};
   let dragState = null;
   let wireState = null;
@@ -956,6 +963,7 @@
     if (!worldEvents.some(event => event.id === nextEventId) || nextEventId === activeEventId) return;
     save();
     activeEventId = nextEventId;
+    try { localStorage.setItem(activeEventStorageKey, activeEventId); } catch (_) {}
     clearActiveGraph();
     const savedProgram = scenePrograms[activeEventId];
     if (savedProgram) {

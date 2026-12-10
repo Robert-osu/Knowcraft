@@ -920,7 +920,10 @@
           y: area.height ? (rect.top - area.top) / area.height : 0,
           parameters: Object.fromEntries(Array.from(node.querySelectorAll("input, select, textarea"))
             .filter(field => field.id)
-            .map(field => [field.id, field.value]))
+            .map(field => [field.id, {
+              value: field.value,
+              ...(field.type === "checkbox" || field.type === "radio" ? { checked: field.checked } : {})
+            }]))
         };
       }),
       connections: edges.map(edge => ({ from: edge.from, to: edge.to, fromPort: edge.fromPort || "output" }))
@@ -1044,12 +1047,18 @@
       if (saved.parameters && typeof saved.parameters === "object") {
         Object.entries(saved.parameters).forEach(([id, value]) => {
           const field = node.querySelector("#" + CSS.escape(id));
-          if (field && (typeof value === "string" || typeof value === "number")) {
+          if (!field) return;
+          // Новый формат хранит value и checked отдельно; старые сохранения со скалярным value поддерживаются.
+          const state = value && typeof value === "object" ? value : { value };
+          if (state.checked !== undefined && (field.type === "checkbox" || field.type === "radio")) {
+            field.checked = Boolean(state.checked);
+          }
+          if (typeof state.value === "string" || typeof state.value === "number") {
             if (field.tagName === "SELECT" && node.classList.contains("program-node-animation") &&
-                !Array.from(field.options).some(option => option.value === String(value))) {
-              field.dataset.savedValue = String(value);
+                !Array.from(field.options).some(option => option.value === String(state.value))) {
+              field.dataset.savedValue = String(state.value);
             } else {
-              field.value = String(value);
+              field.value = String(state.value);
             }
           }
         });
@@ -1865,6 +1874,7 @@
     return { commands, entryIndex, hasCycle, connectionSignature };
   }
   function nodeTypeForFunction(node) {
+    if (node.classList.contains("program-node-island")) return "island";
     if (node.classList.contains("program-node-branch")) return "branch";
     if (node.classList.contains("program-node-atmosphere")) return "atmosphere";
     if (node.classList.contains("program-node-terrain-chunk")) return "terrain-chunk";

@@ -8,58 +8,90 @@
   <link rel="icon" type="image/png" href="/static/icon.png?v=app-icon-1">
   <link rel="stylesheet" href="/static/settings.css?v=font-scale-3">
   <link rel="stylesheet" href="/static/styles.css?v=header-hitarea-2">
-  <link rel="stylesheet" href="/static/world-programmer.css?v=world-editor-1">
-  <script src="/static/world-programmer.js?v=world-editor-1" defer></script>
+  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-logic-branch-2">
+  <link rel="stylesheet" href="/static/world-programmer.css?v=world-editor-2">
+  <script src="/static/world-programmer.js?v=world-editor-2" defer></script>
 </head>
 <body class="world-programmer-page">
   <header class="world-editor-topbar">
     <a class="world-editor-back" href="/" aria-label="Вернуться в DevRoadmap">←</a>
     <div class="world-editor-brand"><span class="world-editor-mark">⌘</span><div><strong>Программатор мира</strong><small>Универсальная логика сцены</small></div></div>
-    <div class="world-editor-actions">
-      <span class="world-editor-save-state" id="world-save-state" role="status">Изменения сохраняются автоматически</span>
-      <button class="world-editor-button world-editor-button-danger" id="world-clear" type="button">Очистить поле</button>
-    </div>
+    <div class="world-editor-actions"><span>Независимый редактор сценариев</span></div>
   </header>
-  <main class="world-editor-layout">
-    <aside class="world-node-library" aria-label="Библиотека нод">
-      <div class="world-panel-heading"><span class="eyebrow">БИБЛИОТЕКА</span><h2>Ноды</h2><p>Добавляй блоки на рабочее поле.</p></div>
-      <section class="world-node-group">
-        <h3>Поток выполнения</h3>
-        <button class="world-node-add" data-node-type="start" type="button"><i class="node-symbol node-symbol-start">▶</i><span><b>Старт</b><small>Начало сценария</small></span><span class="node-add-mark">＋</span></button>
-        <button class="world-node-add" data-node-type="event" type="button"><i class="node-symbol node-symbol-event">⚡</i><span><b>Событие</b><small>Запуск по событию</small></span><span class="node-add-mark">＋</span></button>
-        <button class="world-node-add" data-node-type="condition" type="button"><i class="node-symbol node-symbol-condition">⑂</i><span><b>Условие</b><small>Проверка состояния</small></span><span class="node-add-mark">＋</span></button>
-        <button class="world-node-add" data-node-type="wait" type="button"><i class="node-symbol node-symbol-wait">◷</i><span><b>Ожидание</b><small>Пауза в сценарии</small></span><span class="node-add-mark">＋</span></button>
-      </section>
-      <section class="world-node-group">
-        <h3>Мир и объекты</h3>
-        <button class="world-node-add" data-node-type="object" type="button"><i class="node-symbol node-symbol-object">◇</i><span><b>Выбрать объект</b><small>Цель для команды</small></span><span class="node-add-mark">＋</span></button>
-        <button class="world-node-add" data-node-type="action" type="button"><i class="node-symbol node-symbol-action">✳</i><span><b>Действие</b><small>Изменить объект или мир</small></span><span class="node-add-mark">＋</span></button>
-        <button class="world-node-add" data-node-type="variable" type="button"><i class="node-symbol node-symbol-variable">x=</i><span><b>Переменная</b><small>Хранить значение</small></span><span class="node-add-mark">＋</span></button>
-      </section>
-      <div class="world-library-note"><span>ⓘ</span><p>Это начальный набор. Позже ноды получат параметры и соединения между собой.</p></div>
-    </aside>
-    <section class="world-workspace-panel" aria-label="Рабочее поле программатора">
-      <div class="world-workspace-toolbar">
-        <div><span class="eyebrow">СЦЕНАРИЙ</span><strong>Новый сценарий</strong></div>
-        <div class="world-workspace-tools"><button id="world-zoom-out" type="button" aria-label="Уменьшить масштаб">−</button><output id="world-zoom-value">100%</output><button id="world-zoom-in" type="button" aria-label="Увеличить масштаб">＋</button><button id="world-zoom-reset" type="button" title="Сбросить масштаб">⤢</button></div>
+  <main class="world-editor-main"><section class="content-section world-programmer-content" id="programmer-view">
+      <div class="section-heading programmer-heading">
+        <div><div class="eyebrow">WORLD PROGRAMMING</div><h2>Программатор мира</h2><p class="muted">Собирай сценарии из нод. Соединяй выходные и входные порты, создавай ветвления и собственные блоки.</p></div>
+        <div class="programmer-controls"><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Готов к запуску</span><button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button><button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button><input id="programmer-import-file" type="file" accept="application/json,.json" hidden></div>
       </div>
-      <div class="world-workspace-viewport" id="world-viewport">
-        <div class="world-workspace-grid" id="world-workspace" aria-label="Пустое поле для нод">
-          <div class="world-workspace-empty" id="world-empty-state"><span>⌘</span><strong>Рабочее поле пока пустое</strong><p>Выбери ноду слева, чтобы добавить её сюда.</p></div>
+      <div class="programmer-workspace-shell">
+        <div class="programmer-editor-toolbar">
+          <div class="programmer-zoom-control" id="programmer-zoom-control">
+            <label for="programmer-zoom">Масштаб</label>
+            <input id="programmer-zoom" type="range" min="40" max="150" step="5" value="100" aria-label="Масштаб рабочей области">
+            <output id="programmer-zoom-value" for="programmer-zoom">100%</output>
+          </div>
+          <button class="secondary-button" id="programmer-create-function" type="button">＋ Создать ноду из выделенных</button>
+        </div>
+        
+        <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
+        <div class="programmer-viewport" id="programmer-viewport">
+        <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство программы робота">
+          <svg class="programmer-connections" id="programmer-connections" aria-hidden="true"><path id="programmer-main-connection" d="" /><path id="programmer-preview-connection" d="" /><path id="programmer-connection-hit" d="" /></svg>
+          <article class="program-node program-node-start" id="program-node-start" style="left:16%;top:39%">
+            <header class="program-node-header"><span class="program-node-icon">▶</span><span>Событие</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Начало программы</strong><small>Запускает последовательность</small></div>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-action" id="program-node-move" style="left:37%;top:39%">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">↗</span><span>Движение</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Идти вперёд</strong><label class="program-node-setting" for="program-node-move-count">Количество шагов</label><input class="program-node-number" id="program-node-move-count" type="number" min="1" max="99" step="1" value="1" inputmode="numeric" aria-label="Количество шагов вперёд"></div>
+            <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-action program-node-turn" id="program-node-turn" style="left:70%;top:39%">
+            <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">↻</span><span>Поворот</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Повернуть</strong><label class="program-node-setting" for="program-node-turn-direction">Направление</label><select class="program-node-number" id="program-node-turn-direction" aria-label="Направление поворота"><option value="right">Направо</option><option value="left">Налево</option></select></div>
+          <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-animation" id="program-node-animation" hidden aria-label="Шаблон ноды анимации">
+            <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">▶</span><span>Анимация</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Проиграть анимацию</strong><label class="program-node-setting" for="program-node-animation-clip">Клип персонажа</label><select class="program-node-number" id="program-node-animation-clip" aria-label="Выбрать анимацию персонажа"><option value="" disabled selected>Загрузка списка…</option></select><small>Список клипов модели</small></div>
+            <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-message" id="program-node-message" hidden aria-label="Шаблон ноды сообщения">
+            <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">💬</span><span>Сообщение</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Сказать от имени персонажа</strong><label class="program-node-setting" for="program-node-message-text">Текст сообщения</label><textarea class="program-node-number" id="program-node-message-text" rows="3" maxlength="120" placeholder="Привет!"></textarea><small>До 120 символов</small></div>
+            <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-variable" id="program-node-variable" hidden aria-label="Шаблон ноды переменной">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">x=</span><span>Переменная</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Задать значение</strong><label class="program-node-setting" for="program-node-variable-name">Имя переменной</label><input class="program-node-number" id="program-node-variable-name" data-role="variable-name" type="text" maxlength="32" placeholder="score"><label class="program-node-setting" for="program-node-variable-scope">Область видимости</label><select class="program-node-number" id="program-node-variable-scope" data-role="variable-scope"><option value="global">Глобальная</option><option value="local">Локальная</option></select><label class="program-node-setting" for="program-node-variable-value">Новое значение</label><input class="program-node-number" id="program-node-variable-value" data-role="variable-value" type="text" maxlength="64" placeholder="10"><small>Локальная переменная сбрасывается в начале каждого цикла</small></div>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-branch" id="program-node-branch" hidden aria-label="Шаблон ноды условия">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">⑂</span><span>Условие</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Проверить переменную</strong><label class="program-node-setting" for="program-node-branch-name">Переменная</label><input class="program-node-number" id="program-node-branch-name" data-role="variable-name" type="text" maxlength="32" placeholder="score"><label class="program-node-setting" for="program-node-branch-operator">Условие</label><select class="program-node-number" id="program-node-branch-operator" data-role="condition-operator"><option value="==">равно</option><option value="!=">не равно</option><option value="&gt;">больше</option><option value="&lt;">меньше</option><option value="&gt;=">не меньше</option><option value="&lt;=">не больше</option></select><label class="program-node-setting" for="program-node-branch-value">Сравнить со значением</label><input class="program-node-number" id="program-node-branch-value" data-role="condition-value" type="text" maxlength="64" placeholder="10"><small>Подключи оба выхода: Да и Нет</small></div>
+            <span class="program-node-port program-node-port-output program-node-port-output-true" data-port="true" aria-label="Да"></span>
+            <span class="program-node-port program-node-port-output program-node-port-output-false" data-port="false" aria-label="Нет"></span>
+          </article>
+          <article class="program-node program-node-empty" id="program-node-empty" hidden aria-label="Шаблон пустой ноды" title="Пустая нода — переходник соединений">
+            <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">◇</span><span>Связь</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Пустая нода</strong><small>Передаёт соединение дальше</small></div>
+            <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <div class="programmer-workspace-hint">Потяни ноду, чтобы изменить расположение. Соединение перестроится автоматически.</div>
+        </div>
+        </div>
+        <div class="programmer-minimap" id="programmer-minimap" aria-label="Мини-карта нод" title="Нажми или перетащи, чтобы переместить обзор">
+          <svg id="programmer-minimap-svg" viewBox="0 0 180 112" role="img" aria-label="Обзор расположения нод"></svg>
         </div>
       </div>
-      <footer class="world-workspace-footer"><span id="world-node-count">0 нод</span><span>Перетаскивай ноды мышью · Delete — удалить выбранную</span></footer>
-    </section>
-    <aside class="world-inspector" aria-label="Свойства выбранной ноды">
-      <div class="world-panel-heading"><span class="eyebrow">ИНСПЕКТОР</span><h2>Свойства</h2><p>Настройки выбранного блока.</p></div>
-      <div class="world-inspector-empty" id="world-inspector-empty"><span>◇</span><p>Выбери ноду на рабочем поле, чтобы увидеть её свойства.</p></div>
-      <div class="world-inspector-content" id="world-inspector-content" hidden>
-        <label for="world-node-title">Название</label>
-        <input id="world-node-title" type="text" maxlength="60">
-        <div class="world-inspector-type" id="world-node-type"></div>
-        <button class="world-delete-node" id="world-delete-selected" type="button">Удалить ноду</button>
-      </div>
-    </aside>
-  </main>
+    </section></main>
 </body>
 </html>

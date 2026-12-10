@@ -17,7 +17,13 @@
   const blockNode = document.getElementById("program-node-block");
   const clusterNode = document.getElementById("program-node-cluster");
   const islandNode = document.getElementById("program-node-island");
-  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode || !blockNode || !clusterNode || !islandNode) return;
+  const terrainChunkNode = document.getElementById("program-node-terrain-chunk");
+  const terrainHeightNode = document.getElementById("program-node-terrain-height");
+  const terrainNoiseNode = document.getElementById("program-node-terrain-noise");
+  const terrainSlopeNode = document.getElementById("program-node-terrain-slope");
+  const terrainMaterialNode = document.getElementById("program-node-terrain-material");
+  const terrainBuildNode = document.getElementById("program-node-terrain-build");
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode || !blockNode || !clusterNode || !islandNode || !terrainChunkNode || !terrainHeightNode || !terrainNoiseNode || !terrainSlopeNode || !terrainMaterialNode || !terrainBuildNode) return;
 
   function cloneNode(source, suffix, left) {
     const clone = source.cloneNode(true);
@@ -40,7 +46,7 @@
     startNode.style.top = Math.max(0, (workspace.offsetHeight - startNode.offsetHeight) / 2) + "px";
   }
   centerStartNode();
-  [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode, atmosphereNode, blockNode, clusterNode, islandNode].forEach(node => {
+  [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode, atmosphereNode, blockNode, clusterNode, islandNode, terrainChunkNode, terrainHeightNode, terrainNoiseNode, terrainSlopeNode, terrainMaterialNode, terrainBuildNode].forEach(node => {
     node.hidden = true;
   });
   const nodes = [startNode];
@@ -124,7 +130,12 @@
       { kind: "atmosphere", icon: "☁", label: "Атмосфера", className: "is-atmosphere" },
       { kind: "block", icon: "▦", label: "Создать блок", className: "is-block" },
       { kind: "cluster", icon: "▦", label: "Собрать большой блок", className: "is-cluster" },
-      { kind: "island", icon: "▧", label: "Генерация острова", className: "is-island" },
+      { kind: "terrain-chunk", icon: "▦", label: "Область: один чанк", className: "is-terrain-chunk" },
+      { kind: "terrain-height", icon: "↗", label: "Высота", className: "is-terrain-height" },
+      { kind: "terrain-noise", icon: "〰", label: "Шум", className: "is-terrain-noise" },
+      { kind: "terrain-slope", icon: "∠", label: "Уклон", className: "is-terrain-slope" },
+      { kind: "terrain-material", icon: "◈", label: "Правило породы", className: "is-terrain-material" },
+      { kind: "terrain-build", icon: "▧", label: "Сборка поверхности", className: "is-terrain-build" },
       { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" }
     ] }],
     start: [{ id: "startup", label: "Действия запуска", icon: "▶", nodes: [
@@ -251,7 +262,10 @@
       kind === "turn" ? turnNode : kind === "animation" ? animationNode :
       kind === "message" ? messageNode : kind === "variable" ? variableNode :
       kind === "branch" ? branchNode : kind === "atmosphere" ? atmosphereNode :
-      kind === "block" ? blockNode : kind === "cluster" ? clusterNode : kind === "island" ? islandNode : emptyNode;
+      kind === "block" ? blockNode : kind === "cluster" ? clusterNode : kind === "island" ? islandNode :
+      kind === "terrain-chunk" ? terrainChunkNode : kind === "terrain-height" ? terrainHeightNode :
+      kind === "terrain-noise" ? terrainNoiseNode : kind === "terrain-slope" ? terrainSlopeNode :
+      kind === "terrain-material" ? terrainMaterialNode : kind === "terrain-build" ? terrainBuildNode : emptyNode;
     const sequence = ++quickNodeSequence;
     const node = cloneNode(source, "quick-" + sequence, 0);
     if (isTest) {
@@ -947,6 +961,12 @@
         saved.id.startsWith(blockNode.id + "-quick-") ? blockNode :
         saved.id.startsWith(clusterNode.id + "-quick-") ? clusterNode :
         saved.id.startsWith(islandNode.id + "-quick-") ? islandNode :
+        saved.id.startsWith(terrainChunkNode.id + "-quick-") ? terrainChunkNode :
+        saved.id.startsWith(terrainHeightNode.id + "-quick-") ? terrainHeightNode :
+        saved.id.startsWith(terrainNoiseNode.id + "-quick-") ? terrainNoiseNode :
+        saved.id.startsWith(terrainSlopeNode.id + "-quick-") ? terrainSlopeNode :
+        saved.id.startsWith(terrainMaterialNode.id + "-quick-") ? terrainMaterialNode :
+        saved.id.startsWith(terrainBuildNode.id + "-quick-") ? terrainBuildNode :
         saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
       if (!template) return;
       const suffix = testMatch ? "quick-" + testMatch[2] : saved.id.slice(template.id.length + 1);
@@ -1007,6 +1027,45 @@
     }
   }
 
+  function seedInitialTerrainGraph() {
+    clearActiveGraph();
+    const centerX = Number.parseFloat(startNode.style.left) || workspace.offsetWidth / 2;
+    const centerY = Number.parseFloat(startNode.style.top) || workspace.offsetHeight / 2;
+    const x0 = Math.max(24, centerX - 585);
+    const y0 = Math.max(24, centerY - 180);
+    const sequence = [
+      { template: terrainChunkNode, x: x0 + 240, y: y0 },
+      { template: terrainHeightNode, x: x0 + 480, y: y0 },
+      { template: terrainNoiseNode, x: x0 + 720, y: y0 },
+      { template: terrainSlopeNode, x: x0 + 960, y: y0 },
+      { template: terrainMaterialNode, x: x0 + 960, y: y0 + 260, kind: "small-sand", min: 0, max: 2, slopeMin: 0, slopeMax: 0.6 },
+      { template: terrainMaterialNode, x: x0 + 720, y: y0 + 260, kind: "small-dirt", min: 1, max: 5, slopeMin: 0, slopeMax: 0.85 },
+      { template: terrainMaterialNode, x: x0 + 480, y: y0 + 260, kind: "small-stone", min: 2, max: 12, slopeMin: 0.25, slopeMax: 1 },
+      { template: terrainBuildNode, x: x0 + 240, y: y0 + 260 }
+    ];
+    startNode.style.left = x0 + "px";
+    startNode.style.top = y0 + "px";
+    let previous = startNode;
+    sequence.forEach(item => {
+      const node = cloneNode(item.template, "quick-" + (++quickNodeSequence), item.x);
+      node.style.top = item.y + "px";
+      if (item.kind) {
+        node.querySelector('[data-role="terrain-material-kind"]').value = item.kind;
+        node.querySelector('[data-role="terrain-material-height-min"]').value = String(item.min);
+        node.querySelector('[data-role="terrain-material-height-max"]').value = String(item.max);
+        node.querySelector('[data-role="terrain-material-slope-min"]').value = String(item.slopeMin);
+        node.querySelector('[data-role="terrain-material-slope-max"]').value = String(item.slopeMax);
+      }
+      nodes.push(node);
+      nodeById.set(node.id, node);
+      registerDynamicNode(node);
+      edges.push({ from: previous.id, to: node.id, fromPort: "output" });
+      previous = node;
+    });
+    draw();
+    renderMinimap();
+  }
+
   function restore() {
     try {
       const savedScenes = localStorage.getItem(scenesStorageKey);
@@ -1024,8 +1083,12 @@
         }
       }
       const initialProgram = scenePrograms[activeEventId];
-      if (initialProgram) applyProgram(initialProgram);
-      centerStartNode();
+      const legacyIslandOnly = activeEventId === "initialize" && initialProgram &&
+        Array.isArray(initialProgram.nodes) &&
+        initialProgram.nodes.some(item => item?.id?.startsWith("program-node-island-quick-")) &&
+        initialProgram.nodes.every(item => item?.id === startNode.id || item?.id?.startsWith("program-node-island-quick-"));
+      if (initialProgram && !legacyIslandOnly) applyProgram(initialProgram);
+      else if (activeEventId === "initialize") seedInitialTerrainGraph();
       save();
     } catch (error) {
       console.warn("Не удалось восстановить сценарии мира:", error);
@@ -1572,6 +1635,53 @@
         const read = (role, fallback) => node.querySelector('[data-role="' + role + '"]')?.value ?? fallback;
         return { type: "island", nodeId: id, radius: Math.max(3, Math.min(14, Number(read("island-radius", 7)) || 7)), height: Math.max(2, Math.min(7, Number(read("island-height", 3)) || 3)), roughness: Math.max(0, Math.min(100, Number(read("island-roughness", 25)) || 0)), waterLevel: Math.max(-3, Math.min(4, Number(read("island-water", 0)) || 0)), depth: Math.max(1, Math.min(6, Number(read("island-depth", 3)) || 3)), seed: Math.max(1, Math.min(999999, Number(read("island-seed", 1)) || 1)), nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
       }
+      const terrainValue = role => node.querySelector('[data-role="' + role + '"]')?.value;
+      const terrainNumber = (role, fallback) => {
+        const value = Number(terrainValue(role) ?? fallback);
+        return Number.isFinite(value) ? value : fallback;
+      };
+      if (node.classList.contains("program-node-terrain-chunk")) {
+        const size = Number(terrainValue("terrain-chunk-size") || 16);
+        return { type: "terrain-chunk", nodeId: id, size: [8, 16, 32].includes(size) ? size : 16,
+          chunkX: Math.max(-999, Math.min(999, Math.round(terrainNumber("terrain-chunk-x", 0)))),
+          chunkZ: Math.max(-999, Math.min(999, Math.round(terrainNumber("terrain-chunk-z", 0)))),
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-terrain-height")) {
+        return { type: "terrain-height", nodeId: id,
+          base: Math.max(1, Math.min(10, terrainNumber("terrain-height-base", 3))),
+          amplitude: Math.max(0, Math.min(6, terrainNumber("terrain-height-amplitude", 2.5))),
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-terrain-noise")) {
+        return { type: "terrain-noise", nodeId: id,
+          scale: Math.max(0.03, Math.min(1, terrainNumber("terrain-noise-scale", 0.12))),
+          strength: Math.max(0, Math.min(3, terrainNumber("terrain-noise-strength", 1))),
+          seed: Math.max(1, Math.min(999999, Math.round(terrainNumber("terrain-noise-seed", 21)))),
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-terrain-slope")) {
+        return { type: "terrain-slope", nodeId: id,
+          influence: Math.max(0, Math.min(2, terrainNumber("terrain-slope-influence", 1))),
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-terrain-material")) {
+        const kind = ["small-sand", "small-dirt", "small-stone"].includes(terrainValue("terrain-material-kind"))
+          ? terrainValue("terrain-material-kind") : "small-dirt";
+        return { type: "terrain-material", nodeId: id, kind,
+          heightMin: terrainNumber("terrain-material-height-min", 0),
+          heightMax: terrainNumber("terrain-material-height-max", 3),
+          slopeMin: Math.max(0, Math.min(1, terrainNumber("terrain-material-slope-min", 0))),
+          slopeMax: Math.max(0, Math.min(1, terrainNumber("terrain-material-slope-max", 1))),
+          blend: Math.max(0.1, Math.min(4, terrainNumber("terrain-material-blend", 1))),
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-terrain-build")) {
+        return { type: "terrain-build", nodeId: id,
+          depth: Math.max(1, Math.min(8, Math.round(terrainNumber("terrain-build-depth", 3)))),
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+
       if (node.classList.contains("program-node-cluster")) {
         const blockKind = node.querySelector('[data-role="cluster-kind"]')?.value || "small-sand";
         return { type: "cluster", nodeId: id, blockKind,
@@ -1685,6 +1795,12 @@
   function nodeTypeForFunction(node) {
     if (node.classList.contains("program-node-branch")) return "branch";
     if (node.classList.contains("program-node-atmosphere")) return "atmosphere";
+    if (node.classList.contains("program-node-terrain-chunk")) return "terrain-chunk";
+    if (node.classList.contains("program-node-terrain-height")) return "terrain-height";
+    if (node.classList.contains("program-node-terrain-noise")) return "terrain-noise";
+    if (node.classList.contains("program-node-terrain-slope")) return "terrain-slope";
+    if (node.classList.contains("program-node-terrain-material")) return "terrain-material";
+    if (node.classList.contains("program-node-terrain-build")) return "terrain-build";
     if (node.classList.contains("program-node-block")) return "block";
     if (node.classList.contains("program-node-cluster")) return "cluster";
     if (node.classList.contains("program-node-variable")) return "variable";
@@ -1938,6 +2054,37 @@
     });
   }
 
+  function buildTerrainConfig(commands) {
+    const config = {
+      chunk: { size: 16, x: 0, z: 0 },
+      height: { base: 3, amplitude: 2.5 },
+      noise: { scale: 0.12, strength: 1, seed: 21 },
+      slope: { influence: 1 },
+      materials: [
+        { kind: "small-sand", heightMin: 0, heightMax: 2, slopeMin: 0, slopeMax: 0.6, blend: 1.2 },
+        { kind: "small-dirt", heightMin: 1, heightMax: 5, slopeMin: 0, slopeMax: 0.85, blend: 1.4 },
+        { kind: "small-stone", heightMin: 2, heightMax: 12, slopeMin: 0.25, slopeMax: 1, blend: 1.2 }
+      ],
+      depth: 3
+    };
+    commands.forEach(command => {
+      if (command.type === "terrain-chunk") config.chunk = { size: command.size, x: command.chunkX, z: command.chunkZ };
+      else if (command.type === "terrain-height") config.height = { base: command.base, amplitude: command.amplitude };
+      else if (command.type === "terrain-noise") config.noise = { scale: command.scale, strength: command.strength, seed: command.seed };
+      else if (command.type === "terrain-slope") config.slope = { influence: command.influence };
+      else if (command.type === "terrain-material") {
+        config.materials = config.materials.filter(rule => rule.kind !== command.kind);
+        config.materials.push({
+          kind: command.kind, heightMin: Math.min(command.heightMin, command.heightMax),
+          heightMax: Math.max(command.heightMin, command.heightMax),
+          slopeMin: Math.min(command.slopeMin, command.slopeMax),
+          slopeMax: Math.max(command.slopeMin, command.slopeMax), blend: command.blend
+        });
+      } else if (command.type === "terrain-build") config.depth = command.depth;
+    });
+    return config;
+  }
+
   const previewNodeCache = new Map();
   let previewAtmosphereSignature = null;
 
@@ -1948,7 +2095,7 @@
       const plan = buildCommands();
       const atmosphereCommands = plan.commands.filter(command => command.type === "atmosphere");
       const visualCommands = plan.commands.filter(command =>
-        command.type === "block" || command.type === "cluster" || command.type === "island"
+        command.type === "block" || command.type === "cluster" || command.type === "island" || command.type === "terrain-build"
       );
       const activeIds = new Set(visualCommands.map(command => command.nodeId));
 
@@ -1984,11 +2131,16 @@
 
       // Существующие объекты остаются в сцене. Пересоздаём только изменённую ноду.
       visualCommands.forEach(command => {
+        const commandIndex = plan.commands.indexOf(command);
+        const terrainConfig = command.type === "terrain-build"
+          ? buildTerrainConfig(plan.commands.slice(0, commandIndex + 1))
+          : null;
         const signature = JSON.stringify({
           type: command.type,
           blockKind: command.blockKind,
           radius: command.radius, height: command.height, roughness: command.roughness,
           waterLevel: command.waterLevel, depth: command.depth, seed: command.seed,
+          terrainConfig,
           connections: plan.connectionSignature
         });
         const cached = previewNodeCache.get(command.nodeId);
@@ -1998,7 +2150,9 @@
           ? runtime.createBlock?.(command.blockKind)
           : command.type === "island"
             ? runtime.createIsland?.(command)
-            : runtime.createBlockCluster?.(command.blockKind);
+            : command.type === "terrain-build"
+              ? runtime.createTerrainChunk?.(terrainConfig)
+              : runtime.createBlockCluster?.(command.blockKind);
         previewNodeCache.set(command.nodeId, { signature, object: object || null });
       });
     } catch (error) {

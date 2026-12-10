@@ -400,7 +400,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
           const hWeight = smoothRange(elevation, Number(rule.heightMin) || 0, Number(rule.heightMax) || 0, Number(rule.blend) || 1);
           const sWeight = smoothRange(slope, Number(rule.slopeMin) || 0, Number(rule.slopeMax) ?? 1, 0.16);
           return { kind: rule.kind, weight: hWeight * sWeight };
-        }).filter(item => ["small-sand", "small-dirt", "small-stone"].includes(item.kind));
+        }).filter(item => ["small-sand", "small-dirt", "small-stone", "small-water"].includes(item.kind));
         const total = weighted.reduce((sum, item) => sum + item.weight, 0);
         if (total <= 0) return "small-dirt";
         const patch = (valueNoise((startX + x) * 0.24, (startZ + z) * 0.24, 333) + 1) * 0.5;
@@ -413,7 +413,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       };
 
       const buckets = new Map([
-        ["small-sand", []], ["small-dirt", []], ["small-stone", []]
+        ["small-sand", []], ["small-dirt", []], ["small-stone", []], ["small-water", []]
       ]);
       const addBlockInstances = (kind, x, y, z, tint, assembled = false, salt = 0) => {
         const bucket = buckets.get(kind);
@@ -480,7 +480,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       const terrain = new THREE.Group();
       terrain.name = "terrain-chunk-" + chunkX + "-" + chunkZ;
       terrain.userData.terrainChunk = { x: chunkX, z: chunkZ, size };
-      const templateKinds = ["small-sand", "small-dirt", "small-stone"];
+      const templateKinds = ["small-sand", "small-dirt", "small-stone", "small-water"];
       templateKinds.forEach(kind => {
         const entries = buckets.get(kind);
         if (!entries.length) return;

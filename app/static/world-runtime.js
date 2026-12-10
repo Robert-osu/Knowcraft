@@ -259,6 +259,36 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       render();
     },
     createBlock(kind = "grass") {
+      if (kind === "small-sand") {
+        const group = new THREE.Group();
+        group.name = "small-sandstone-cube";
+        const shape = new THREE.Shape();
+        const h = 0.15, r = 0.025;
+        shape.moveTo(-h+r,-h); shape.lineTo(h-r,-h); shape.quadraticCurveTo(h,-h,h,-h+r);
+        shape.lineTo(h,h-r); shape.quadraticCurveTo(h,h,h-r,h);
+        shape.lineTo(-h+r,h); shape.quadraticCurveTo(-h,h,-h,h-r);
+        shape.lineTo(-h,-h+r); shape.quadraticCurveTo(-h,-h,-h+r,-h);
+        const geometry = new THREE.ExtrudeGeometry(shape, {
+          depth: 0.30, steps: 1, bevelEnabled: true,
+          bevelSegments: 3, bevelThickness: 0.012, bevelSize: 0.012, curveSegments: 4
+        });
+        geometry.translate(0, 0, -0.15);
+        const material = new THREE.MeshStandardMaterial({
+          color: 0xe8c66e, roughness: 0.86, metalness: 0
+        });
+        const cube = new THREE.Mesh(geometry, material);
+        cube.castShadow = true; cube.receiveShadow = true;
+        group.add(cube);
+        const edgeMaterial = new THREE.LineBasicMaterial({
+          color: 0xb28b42, transparent: true, opacity: 0.32
+        });
+        group.add(new THREE.LineSegments(
+          new THREE.EdgesGeometry(geometry, 28), edgeMaterial
+        ));
+        scene.add(group);
+        render();
+        return group;
+      }
       // Sand is built from individual beveled stone slabs, not a flat painted cube.
       if (kind === "sand") {
         const group = new THREE.Group();

@@ -13,6 +13,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   let isDisposed = false;
 
   const scene = new THREE.Scene();
+  let currentAtmosphereColor = "#000000";
   scene.background = new THREE.Color(0x000000);
   scene.fog = null;
 
@@ -313,7 +314,8 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       const palettes = {
         "small-sand": { name: "small-sandstone-cube", color: 0xd99a45, edge: 0x70431f },
         "small-dirt": { name: "small-dirt-cube", color: 0x8b5735, edge: 0x4f3021 },
-        "small-stone": { name: "small-stone-cube", color: 0x748fa5, edge: 0x3c586c }
+        "small-stone": { name: "small-stone-cube", color: 0x748fa5, edge: 0x3c586c },
+        "small-water": { name: "small-water-cube", color: currentAtmosphereColor, edge: currentAtmosphereColor }
       };
       const palette = palettes[kind];
       if (!palette) return null;
@@ -331,13 +333,15 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       });
       geometry.translate(0, 0, -0.25);
       const material = new THREE.MeshStandardMaterial({
-        color: palette.color, roughness: kind === "small-stone" ? 0.9 : 0.84, metalness: 0
+        color: palette.color, roughness: kind === "small-water" ? 0.16 : kind === "small-stone" ? 0.9 : 0.84, metalness: 0,
+        transparent: kind === "small-water", opacity: kind === "small-water" ? 0.48 : 1,
+        depthWrite: kind !== "small-water"
       });
       const cube = new THREE.Mesh(geometry, material);
       cube.castShadow = true; cube.receiveShadow = true;
       group.add(cube);
       const edgeMaterial = new THREE.LineBasicMaterial({
-        color: palette.edge, transparent: true, opacity: 0.18
+        color: palette.edge, transparent: true, opacity: kind === "small-water" ? 0.12 : 0.18
       });
       group.add(new THREE.LineSegments(
         new THREE.EdgesGeometry(geometry, 28), edgeMaterial
@@ -353,7 +357,10 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
     },
     setAtmosphere({ skyColor, fogEnabled = false, fogColor, fogNear = 18, fogFar = 72,
       ambientIntensity = 1.7, sunColor = "#ffe6bd", sunIntensity = 2.1 } = {}) {
-      if (skyColor !== undefined) scene.background = new THREE.Color(skyColor);
+      if (skyColor !== undefined) {
+        currentAtmosphereColor = new THREE.Color(skyColor).getStyle();
+        scene.background = new THREE.Color(skyColor);
+      }
       scene.fog = fogEnabled
         ? new THREE.Fog(fogColor || skyColor || 0x9bbbd4, Math.max(0, Number(fogNear) || 0),
           Math.max((Number(fogNear) || 0) + 0.1, Number(fogFar) || 72))

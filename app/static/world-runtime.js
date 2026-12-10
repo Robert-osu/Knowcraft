@@ -439,17 +439,19 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         const difference = Math.max(...neighbors.map(value => Math.abs(value - elevation)));
         slopes.set(key(x, z), Math.min(1, difference * 0.34 * slopeInfluence));
       }
+      const lowestSurface = Math.min(...heights.values());
+      const foundationY = lowestSurface - depth;
       for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
         const elevation = heights.get(key(x, z));
         const slope = slopes.get(key(x, z));
         const topKind = chooseMaterial(x, z, elevation, slope);
         const worldX = startX + x;
         const worldZ = startZ + z;
-        for (let layer = 0; layer <= depth; layer++) {
+        for (let y = foundationY; y < elevation; y++) {
+          const layer = elevation - y - 1;
           const kind = layer === 0 ? topKind : (layer >= depth - 1 || topKind === "small-stone" ? "small-stone" : "small-dirt");
-          const y = elevation - layer - 0.5;
           const tint = 0.94 + hash(worldX * 2 + layer, worldZ * 2 - layer, 211) * 0.08;
-          addBlockInstances(kind, worldX, y, worldZ, tint);
+          addBlockInstances(kind, worldX, y + 0.5, worldZ, tint);
         }
       }
 

@@ -610,3 +610,21 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-start .program-node-port-output{background:#d93636;box-shadow:0 0 0 1px #e9a1a1}
 .program-node-start.is-selected{border-color:#d93636;box-shadow:0 0 0 2px rgba(217,54,54,.2),0 8px 22px rgba(38,51,82,.12)}
 .program-node-start.is-selected .program-node-header{background:#fbdada}
+
+
+/* Категории кругового меню нод. */
+.programmer-pie-option.is-category,
+.programmer-pie-option.is-category-back{
+  width:132px;
+  min-height:48px;
+  padding:7px 9px;
+  white-space:normal;
+  text-align:center;
+  line-height:1.25;
+}
+.programmer-pie-option.is-category .programmer-pie-icon,
+.programmer-pie-option.is-category-back .programmer-pie-icon{
+  flex:0 0 27px;
+  background:#e9edff;
+  color:#5369dc;
+}

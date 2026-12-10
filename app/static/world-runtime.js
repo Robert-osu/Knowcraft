@@ -345,6 +345,8 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       const heightSettings = config.height || {};
       const noiseSettings = config.noise || {};
       const slopeSettings = config.slope || {};
+      const waterSettings = config.water || {};
+      const waterLevel = waterSettings.level == null ? null : Math.max(1, Math.min(16, Number(waterSettings.level) || 1));
       const rules = Array.isArray(config.materials) && config.materials.length
         ? config.materials : [
           { kind: "small-sand", heightMin: 0, heightMax: 2, slopeMin: 0, slopeMax: 0.6, blend: 1.2 },
@@ -400,7 +402,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
           const hWeight = smoothRange(elevation, Number(rule.heightMin) || 0, Number(rule.heightMax) || 0, Number(rule.blend) || 1);
           const sWeight = smoothRange(slope, Number(rule.slopeMin) || 0, Number(rule.slopeMax) ?? 1, 0.16);
           return { kind: rule.kind, weight: hWeight * sWeight };
-        }).filter(item => ["small-sand", "small-dirt", "small-stone", "small-water"].includes(item.kind));
+        }).filter(item => ["small-sand", "small-dirt", "small-stone"].includes(item.kind));
         const total = weighted.reduce((sum, item) => sum + item.weight, 0);
         if (total <= 0) return "small-dirt";
         const patch = (valueNoise((startX + x) * 0.24, (startZ + z) * 0.24, 333) + 1) * 0.5;
@@ -474,6 +476,13 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
             hash(worldX + layer * 17, worldZ - layer * 13, 701) < Math.max(0, Math.min(100, Number(sizeRule.probability) || 0)) / 100;
           const tint = 0.94 + hash(worldX * 2 + layer, worldZ * 2 - layer, 211) * 0.08;
           addBlockInstances(kind, worldX, y + 0.5, worldZ, tint, isAssembled, layer * 101 + worldX * 7 + worldZ);
+        }
+        // Вода заполняет низины до общей горизонтальной отметки.
+        if (waterLevel != null) {
+          const waterY = Math.floor(waterLevel);
+          for (let y = elevation; y < waterY; y++) {
+            addBlockInstances("small-water", worldX, y + 0.5, worldZ, 1, false);
+          }
         }
       }
 

@@ -274,13 +274,13 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         });
         geometry.translate(0, 0, -0.15);
         const material = new THREE.MeshStandardMaterial({
-          color: 0xe8c66e, roughness: 0.86, metalness: 0
+          color: 0xbd895b, roughness: 0.86, metalness: 0
         });
         const cube = new THREE.Mesh(geometry, material);
         cube.castShadow = true; cube.receiveShadow = true;
         group.add(cube);
         const edgeMaterial = new THREE.LineBasicMaterial({
-          color: 0xb28b42, transparent: true, opacity: 0.32
+          color: 0x8f6848, transparent: true, opacity: 0.24
         });
         group.add(new THREE.LineSegments(
           new THREE.EdgesGeometry(geometry, 28), edgeMaterial

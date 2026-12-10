@@ -68,6 +68,135 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
     return;
   }
 
+
+  // Camera navigation: left mouse rotates, right/middle mouse pans, wheel zooms.
+  const cameraTarget = new THREE.Vector3(0, 0, 0);
+  const homePosition = new THREE.Vector3(10, 9, 12);
+  const orbit = {
+    radius: homePosition.length(),
+    theta: Math.atan2(homePosition.x, homePosition.z),
+    phi: Math.acos(homePosition.y / homePosition.length())
+  };
+  const activePointers = new Map();
+  let dragMode = null;
+  let pinchDistance = 0;
+  let pinchCenter = null;
+
+  function updateCamera() {
+    orbit.phi = THREE.MathUtils.clamp(orbit.phi, 0.08, Math.PI / 2 - 0.015);
+    orbit.radius = THREE.MathUtils.clamp(orbit.radius, 2.5, 90);
+    const sinPhi = Math.sin(orbit.phi);
+    camera.position.set(
+      cameraTarget.x + orbit.radius * sinPhi * Math.sin(orbit.theta),
+      cameraTarget.y + orbit.radius * Math.cos(orbit.phi),
+      cameraTarget.z + orbit.radius * sinPhi * Math.cos(orbit.theta)
+    );
+    camera.lookAt(cameraTarget);
+    render();
+  }
+
+  function zoomCamera(factor) {
+    orbit.radius = THREE.MathUtils.clamp(orbit.radius * factor, 2.5, 90);
+    updateCamera();
+  }
+
+  function panCamera(dx, dy) {
+    const offset = camera.position.clone().sub(cameraTarget);
+    const right = new THREE.Vector3().crossVectors(camera.up, offset).normalize();
+    const forward = new THREE.Vector3().crossVectors(offset, right).normalize();
+    const scale = orbit.radius * 0.0018;
+    cameraTarget.addScaledVector(right, -dx * scale);
+    cameraTarget.addScaledVector(forward, dy * scale);
+    updateCamera();
+  }
+
+  function localPointer(event) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+
+  function onPointerDown(event) {
+    if (event.pointerType === "mouse") {
+      if (event.button === 0) dragMode = "orbit";
+      else if (event.button === 1 || event.button === 2) dragMode = "pan";
+      else return;
+    } else {
+      dragMode = "touch";
+    }
+    event.preventDefault();
+    renderer.domElement.setPointerCapture(event.pointerId);
+    activePointers.set(event.pointerId, localPointer(event));
+    if (activePointers.size === 2) {
+      const pair = [...activePointers.values()];
+      pinchDistance = Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y);
+      pinchCenter = { x: (pair[0].x + pair[1].x) / 2, y: (pair[0].y + pair[1].y) / 2 };
+    }
+    renderer.domElement.classList.add("is-camera-dragging");
+  }
+
+  function onPointerMove(event) {
+    if (!activePointers.has(event.pointerId)) return;
+    const point = localPointer(event);
+    const previous = activePointers.get(event.pointerId);
+    activePointers.set(event.pointerId, point);
+    if (activePointers.size >= 2) {
+      const pair = [...activePointers.values()];
+      const distance = Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y);
+      const center = { x: (pair[0].x + pair[1].x) / 2, y: (pair[0].y + pair[1].y) / 2 };
+      if (pinchDistance > 0) zoomCamera(pinchDistance / Math.max(1, distance));
+      if (pinchCenter) panCamera(center.x - pinchCenter.x, center.y - pinchCenter.y);
+      pinchDistance = distance;
+      pinchCenter = center;
+      return;
+    }
+    const dx = point.x - previous.x;
+    const dy = point.y - previous.y;
+    if (event.pointerType === "mouse" && dragMode === "pan") panCamera(dx, dy);
+    else {
+      orbit.theta -= dx * 0.006;
+      orbit.phi -= dy * 0.006;
+      updateCamera();
+    }
+  }
+
+  function onPointerUp(event) {
+    activePointers.delete(event.pointerId);
+    if (!activePointers.size) {
+      dragMode = null;
+      pinchDistance = 0;
+      pinchCenter = null;
+      renderer.domElement.classList.remove("is-camera-dragging");
+    } else {
+      pinchDistance = 0;
+      pinchCenter = null;
+    }
+  }
+
+  function onWheel(event) {
+    event.preventDefault();
+    zoomCamera(Math.exp(event.deltaY * 0.001));
+  }
+
+  renderer.domElement.addEventListener("contextmenu", event => event.preventDefault());
+  renderer.domElement.addEventListener("pointerdown", onPointerDown);
+  renderer.domElement.addEventListener("pointermove", onPointerMove);
+  renderer.domElement.addEventListener("pointerup", onPointerUp);
+  renderer.domElement.addEventListener("pointercancel", onPointerUp);
+  renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
+
+  const cameraControls = document.createElement("div");
+  cameraControls.className = "world-camera-controls";
+  cameraControls.innerHTML = '<button type="button" class="world-camera-reset" aria-label="Сбросить камеру" title="Вернуть исходный ракурс">⟲</button><span class="world-camera-help">ЛКМ — вращение · ПКМ — перемещение · Колесо — масштаб</span>';
+  viewport.appendChild(cameraControls);
+  cameraControls.querySelector("button").addEventListener("click", () => {
+    cameraTarget.set(0, 0, 0);
+    orbit.radius = homePosition.length();
+    orbit.theta = Math.atan2(homePosition.x, homePosition.z);
+    orbit.phi = Math.acos(homePosition.y / orbit.radius);
+    updateCamera();
+  });
+  updateCamera();
+
   function resize() {
     if (isDisposed || !renderer) return;
     const width = Math.max(1, viewport.clientWidth);
@@ -167,6 +296,12 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       resizeObserver.disconnect();
       visibilityObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      renderer.domElement.removeEventListener("pointermove", onPointerMove);
+      renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      renderer.domElement.removeEventListener("pointercancel", onPointerUp);
+      renderer.domElement.removeEventListener("wheel", onWheel);
+      cameraControls.remove();
       renderer.dispose();
       renderer.domElement.remove();
     }

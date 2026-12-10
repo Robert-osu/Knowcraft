@@ -1031,18 +1031,18 @@
     clearActiveGraph();
     const centerX = Number.parseFloat(startNode.style.left) || workspace.offsetWidth / 2;
     const centerY = Number.parseFloat(startNode.style.top) || workspace.offsetHeight / 2;
-    const x0 = Math.max(24, centerX - 585);
+    const x0 = Math.max(24, centerX - 705);
     const y0 = Math.max(24, centerY - 180);
     const sequence = [
       { template: atmosphereNode, x: x0 + 240, y: y0 },
       { template: terrainChunkNode, x: x0 + 480, y: y0 },
       { template: terrainHeightNode, x: x0 + 720, y: y0 },
       { template: terrainNoiseNode, x: x0 + 960, y: y0 },
-      { template: terrainSlopeNode, x: x0 + 960, y: y0 + 260 },
-      { template: terrainMaterialNode, x: x0 + 720, y: y0 + 260, kind: "small-sand", min: 0, max: 3, slopeMin: 0, slopeMax: 0.8 },
-      { template: terrainMaterialNode, x: x0 + 480, y: y0 + 260, kind: "small-dirt", min: 1, max: 5, slopeMin: 0, slopeMax: 0.8 },
-      { template: terrainMaterialNode, x: x0 + 240, y: y0 + 260, kind: "small-stone", min: 2, max: 12, slopeMin: 0.2, slopeMax: 1 },
-      { template: terrainBuildNode, x: x0, y: y0 + 260 }
+      { template: terrainSlopeNode, x: x0 + 1200, y: y0 + 260 },
+      { template: terrainMaterialNode, x: x0 + 960, y: y0 + 260, kind: "small-sand", min: 0, max: 3, slopeMin: 0, slopeMax: 0.8 },
+      { template: terrainMaterialNode, x: x0 + 720, y: y0 + 260, kind: "small-dirt", min: 1, max: 5, slopeMin: 0, slopeMax: 0.8 },
+      { template: terrainMaterialNode, x: x0 + 480, y: y0 + 260, kind: "small-stone", min: 2, max: 12, slopeMin: 0.2, slopeMax: 1 },
+      { template: terrainBuildNode, x: x0 + 240, y: y0 + 260 }
     ];
     startNode.style.left = x0 + "px";
     startNode.style.top = y0 + "px";

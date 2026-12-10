@@ -396,36 +396,20 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         return smooth((value - (min - width)) / width) * smooth(((max + width) - value) / width);
       };
       const chooseMaterial = (x, z, elevation, slope) => {
-        // Сначала объединяем повторяющиеся правила одной породы:
-        // для каждой породы действует её самое подходящее правило.
-        const bestWeightByKind = new Map();
-        for (const rule of rules) {
-          if (!["small-sand", "small-dirt", "small-stone", "small-water"].includes(rule.kind)) continue;
-          const heightMin = Number.isFinite(Number(rule.heightMin)) ? Number(rule.heightMin) : 0;
-          const heightMax = Number.isFinite(Number(rule.heightMax)) ? Number(rule.heightMax) : heightMin;
-          const slopeMin = Number.isFinite(Number(rule.slopeMin)) ? Number(rule.slopeMin) : 0;
-          const slopeMax = Number.isFinite(Number(rule.slopeMax)) ? Number(rule.slopeMax) : 1;
-          const blend = Number.isFinite(Number(rule.blend)) ? Math.max(0.1, Number(rule.blend)) : 1;
-          const hWeight = smoothRange(elevation, Math.min(heightMin, heightMax), Math.max(heightMin, heightMax), blend);
-          const sWeight = smoothRange(slope, Math.min(slopeMin, slopeMax), Math.max(slopeMin, slopeMax), 0.16);
-          const weight = hWeight * sWeight;
-          bestWeightByKind.set(rule.kind, Math.max(bestWeightByKind.get(rule.kind) || 0, weight));
-        }
-
-        const candidates = [...bestWeightByKind.entries()]
-          .filter(([, weight]) => weight > 0)
-          .map(([kind, weight]) => ({ kind, weight }));
-        if (!candidates.length) return "small-dirt";
-
-        const highestWeight = Math.max(...candidates.map(item => item.weight));
-        const tied = candidates.filter(item => Math.abs(item.weight - highestWeight) <= 1e-6);
-        if (tied.length === 1) return tied[0].kind;
-
-        // Шум влияет только на равные по силе правила, но не может
-        // перебить правило, которое подходит заметно лучше.
+        const weighted = rules.map(rule => {
+          const hWeight = smoothRange(elevation, Number(rule.heightMin) || 0, Number(rule.heightMax) || 0, Number(rule.blend) || 1);
+          const sWeight = smoothRange(slope, Number(rule.slopeMin) || 0, Number(rule.slopeMax) ?? 1, 0.16);
+          return { kind: rule.kind, weight: hWeight * sWeight };
+        }).filter(item => ["small-sand", "small-dirt", "small-stone", "small-water"].includes(item.kind));
+        const total = weighted.reduce((sum, item) => sum + item.weight, 0);
+        if (total <= 0) return "small-dirt";
         const patch = (valueNoise((startX + x) * 0.24, (startZ + z) * 0.24, 333) + 1) * 0.5;
-        const index = Math.min(tied.length - 1, Math.floor(patch * tied.length));
-        return tied[index].kind;
+        let target = patch * total;
+        for (const item of weighted) {
+          target -= item.weight;
+          if (target <= 0) return item.kind;
+        }
+        return weighted[weighted.length - 1]?.kind || "small-dirt";
       };
 
       const buckets = new Map([

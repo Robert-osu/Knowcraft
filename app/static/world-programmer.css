@@ -674,12 +674,11 @@ body:has(#programmer-view:not(.hidden)){
 
 .program-node-cluster .program-node-header{background:#f5efe5}.program-node-cluster .program-node-icon{background:#f0dfc5;color:#987044}.programmer-pie-option.is-cluster .programmer-pie-icon{background:#f0dfc5;color:#987044}
 
-/* Runtime toggle sits directly below fullscreen control. */
-.world-runtime-controls{display:flex;flex-direction:column;align-items:center;gap:5px;flex:0 0 auto}
-.world-editor-graph-pane .world-runtime-controls .programmer-fullscreen-button{flex:0 0 36px}
-.world-runtime-toggle{display:flex;align-items:center;justify-content:center;gap:5px;min-width:62px;height:25px;padding:0 7px;border:1px solid #cfd8e7;border-radius:8px;background:#f1f3f7;color:#7c8798;font-size:9px;font-weight:800;letter-spacing:.02em;cursor:pointer}
+/* Runtime toggle is placed below the editor toolbar, opposite the event selector. */
+.world-editor-graph-pane>.world-runtime-toggle{position:absolute;top:70px;right:14px;z-index:14;display:flex;align-items:center;justify-content:center;gap:5px;min-width:62px;height:25px;padding:0 7px;border:1px solid #cfd8e7;border-radius:8px;background:#f1f3f7;color:#7c8798;font-size:9px;font-weight:800;letter-spacing:.02em;cursor:pointer;box-shadow:0 4px 14px rgba(28,36,48,.12)}
 .world-runtime-toggle .world-runtime-indicator{width:7px;height:7px;border-radius:50%;background:#9aa4b3;box-shadow:0 0 0 2px rgba(154,164,179,.15)}
 .world-runtime-toggle.is-on{border-color:#b9e2cb;background:#effaf3;color:#25834f}
 .world-runtime-toggle.is-on .world-runtime-indicator{background:#2eae68;box-shadow:0 0 0 2px rgba(46,174,104,.16)}
 .world-runtime-toggle.is-off{border-color:#d7dce5;background:#f1f3f7;color:#7c8798}
-@media(max-width:650px){.world-runtime-toggle{min-width:54px;height:23px;font-size:8px}.world-editor-graph-pane .world-runtime-controls .programmer-fullscreen-button{width:32px;height:32px;min-height:32px;flex-basis:32px}}
+@media(max-width:900px){.world-editor-graph-pane>.world-runtime-toggle{top:68px;right:10px}}
+@media(max-width:650px){.world-editor-graph-pane>.world-runtime-toggle{top:60px;right:8px;min-width:54px;height:23px;font-size:8px}}

@@ -904,7 +904,7 @@
       const raw = localStorage.getItem(storageKey);
       if (raw) applyProgram(JSON.parse(raw));
     } catch (error) {
-      console.warn("Не удалось восстановить программу робота:", error);
+      console.warn("Не удалось восстановить сценарий мира:", error);
       if (status) status.textContent = "Не удалось прочитать сохранённую программу";
     }
   }
@@ -1200,54 +1200,6 @@
       if (status) status.textContent = "Не удалось открыть редактор на весь экран";
     }
   });
-  const islandPane = null;
-  const islandSplitter = null;
-  const splitStorageKey = "devroadmap:programmer-split:v1";
-  let splitRatio = 0.55;
-  try {
-    const savedRatio = Number(localStorage.getItem(splitStorageKey));
-    if (Number.isFinite(savedRatio) && savedRatio >= 0.30 && savedRatio <= 0.75) splitRatio = savedRatio;
-  } catch (_) {}
-
-  function applySplitRatio() {
-    if (!workspaceShell) return;
-    workspaceShell.style.setProperty("--programmer-editor-width", (splitRatio * 100) + "%");
-    islandSplitter?.setAttribute("aria-valuenow", String(Math.round(splitRatio * 100)));
-  }
-  applySplitRatio();
-
-  function updateSplitFromPointer(event) {
-    if (!workspaceShell) return;
-    const rect = workspaceShell.getBoundingClientRect();
-    const minRatio = Math.max(320 / rect.width, 0.30);
-    const maxRatio = Math.min(1 - 288 / rect.width, 0.75);
-    splitRatio = Math.max(minRatio, Math.min(maxRatio, (event.clientX - rect.left) / rect.width));
-    applySplitRatio();
-  }
-  islandSplitter?.addEventListener("pointerdown", event => {
-    if (document.fullscreenElement !== workspaceShell || event.button !== 0) return;
-    islandSplitter.setPointerCapture(event.pointerId);
-    updateSplitFromPointer(event);
-    event.preventDefault();
-  });
-  islandSplitter?.addEventListener("pointermove", event => {
-    if (islandSplitter.hasPointerCapture(event.pointerId)) updateSplitFromPointer(event);
-  });
-  const finishSplitDrag = event => {
-    if (!islandSplitter?.hasPointerCapture(event.pointerId)) return;
-    islandSplitter.releasePointerCapture(event.pointerId);
-    try { localStorage.setItem(splitStorageKey, String(splitRatio)); } catch (_) {}
-  };
-  islandSplitter?.addEventListener("pointerup", finishSplitDrag);
-  islandSplitter?.addEventListener("pointercancel", finishSplitDrag);
-  islandSplitter?.addEventListener("keydown", event => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    splitRatio = Math.max(0.30, Math.min(0.75, splitRatio + (event.key === "ArrowRight" ? 0.02 : -0.02)));
-    applySplitRatio();
-    try { localStorage.setItem(splitStorageKey, String(splitRatio)); } catch (_) {}
-    event.preventDefault();
-  });
-
   function syncFullscreenButton() {
     const active = document.fullscreenElement === workspaceShell;
     if (!fullscreenButton) return;
@@ -1258,7 +1210,6 @@
     fullscreenButton.title = active ? "Выйти из полноэкранного режима" : "На весь экран";
     fullscreenButton.setAttribute("aria-pressed", String(active));
     
-    applySplitRatio();
     centerViewportAfterLayout();
   }
 
@@ -1273,7 +1224,7 @@
     importInput.value = "";
   });
 
-  function syncRobotAnimationOptions(names) {
+  function syncObjectAnimationOptions(names) {
     if (!Array.isArray(names) || !names.length) return;
     const selects = [animationNode.querySelector("select"),
       ...nodes.filter(node => node.classList.contains("program-node-animation"))
@@ -1294,12 +1245,9 @@
       names.length + " анимаций доступно";
   }
 
-  window.addEventListener("devroadmap:robot-animations-ready", event => {
-    syncRobotAnimationOptions(event.detail?.names);
+  window.addEventListener("devroadmap:object-animations-ready", event => {
+    syncObjectAnimationOptions(event.detail?.names);
   });
-  if (Array.isArray(window.DevRoadmapRobot?.animationNames)) {
-    syncRobotAnimationOptions(window.DevRoadmapRobot.animationNames);
-  }
 
   function buildCommands() {
     function parseNodeValue(value) {
@@ -1646,92 +1594,6 @@
   }
 
   document.getElementById("programmer-create-function")?.addEventListener("click", openFunctionNameDialog);
-
-  const playButton = document.getElementById("programmer-play");
-  let programLoopRunning = false;
-
-  function getProgramCommands() {
-    if (!edges.some(edge => edge.from === startNode.id)) {
-      if (status) status.textContent = "Сначала соедини ноды";
-      return null;
-    }
-    try {
-      const plan = buildCommands();
-      if (!plan.commands.length || plan.entryIndex < 0) {
-        if (status) status.textContent = "В программе пока нет действий";
-        return null;
-      }
-      return plan;
-    } catch (error) {
-      if (status) status.textContent = error.message;
-      return null;
-    }
-  }
-
-  playButton?.addEventListener("click", () => {
-    const robot = window.DevRoadmapRobot;
-    if (!robot) {
-      if (status) status.textContent = "Робот ещё загружается";
-      return;
-    }
-    if (programLoopRunning) {
-      robot.stopProgramLoop();
-      return;
-    }
-    const plan = getProgramCommands();
-    if (!plan) return;
-    const started = robot.startProgramLoop(plan);
-    if (!started && status) status.textContent = "Робот сейчас занят";
-    save();
-  });
-
-  window.addEventListener("devroadmap:program-loop-state", event => {
-    const running = Boolean(event.detail?.running);
-    programLoopRunning = running;
-    if (playButton) {
-      playButton.textContent = running ? "■ Стоп" : "▶ Плей";
-      playButton.setAttribute("aria-pressed", String(running));
-      playButton.classList.toggle("is-active", running);
-    }
-    if (status && event.detail?.reason === "blocked") {
-      status.textContent = "Путь заблокирован — цикл остановлен";
-    } else if (status && event.detail?.reason === "fall") {
-      status.textContent = "Робот падает — цикл остановлен";
-    } else if (status && running) {
-      status.textContent = "Программа выполняется по кругу…";
-    } else if (status && event.detail?.reason === "completed") {
-      status.textContent = "Программа завершена";
-    } else if (status && event.detail?.reason === "stopped") {
-      status.textContent = "Программа остановлена";
-    }
-  });
-
-  // Один проход программы по кнопке «Шаг» и из увеличенного вида острова.
-  const runSinglePass = () => {
-    const robot = window.DevRoadmapRobot;
-    if (!robot) {
-      if (status) status.textContent = "Робот ещё загружается";
-      return;
-    }
-    const plan = getProgramCommands();
-    if (!plan) return;
-    const started = robot.runProgramStep(plan);
-    if (status) status.textContent = started ? "Выполняется одна нода…" : "Нет следующей ноды или робот занят";
-    save();
-  };
-  document.getElementById("programmer-run-once")?.addEventListener("click", runSinglePass);
-  document.getElementById("programmer-run-step")?.addEventListener("click", runSinglePass);
-
-  window.addEventListener("devroadmap:program-step-state", event => {
-    if (!status) return;
-    if (event.detail?.completed) {
-      status.textContent = "Программа завершена";
-    } else if (event.detail?.paused) {
-      status.textContent = "Пауза — готов к следующей ноде";
-    } else {
-      status.textContent = "Выполняется одна нода…";
-    }
-  });
 
   function startWire(event, sourceNode, sourcePort = "output") {
     if (event.button !== 0) return;

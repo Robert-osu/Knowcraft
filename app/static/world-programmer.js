@@ -2433,7 +2433,9 @@
         });
         const cached = previewNodeCache.get(command.nodeId);
         if (cached?.signature === signature && cached.object) return;
-        if (cached?.object) runtime.removeObject?.(cached.object);
+
+        // Сначала создаём новый результат и только после успеха удаляем старый.
+        // Если генерация чанка завершится ошибкой, предыдущая поверхность останется видимой.
         const object = command.type === "block"
           ? runtime.createBlock?.(command.blockKind)
           : command.type === "island"
@@ -2441,7 +2443,13 @@
             : command.type === "terrain-build"
               ? runtime.createTerrainChunk?.(terrainConfig)
               : runtime.createBlockCluster?.(command.blockKind);
-        previewNodeCache.set(command.nodeId, { signature, object: object || null });
+        if (!object) {
+          throw new Error(command.type === "terrain-build"
+            ? "Генератор не вернул чанк. Предыдущая поверхность сохранена."
+            : "Не удалось создать объект предпросмотра");
+        }
+        if (cached?.object) runtime.removeObject?.(cached.object);
+        previewNodeCache.set(command.nodeId, { signature, object });
       });
     } catch (error) {
       if (status) status.textContent = error.message || "Не удалось обновить предпросмотр";

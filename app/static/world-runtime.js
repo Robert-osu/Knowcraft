@@ -277,6 +277,18 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       if (scene.fog) scene.fog.color.set(color);
       render();
     },
+    setAtmosphere({ skyColor, fogEnabled = false, fogColor, fogNear = 18, fogFar = 72,
+      ambientIntensity = 1.7, sunColor = "#ffe6bd", sunIntensity = 2.1 } = {}) {
+      if (skyColor !== undefined) scene.background = new THREE.Color(skyColor);
+      scene.fog = fogEnabled
+        ? new THREE.Fog(fogColor || skyColor || 0x9bbbd4, Math.max(0, Number(fogNear) || 0),
+          Math.max((Number(fogNear) || 0) + 0.1, Number(fogFar) || 72))
+        : null;
+      hemisphereLight.intensity = Math.max(0, Number(ambientIntensity) || 0);
+      sunlight.color.set(sunColor);
+      sunlight.intensity = Math.max(0, Number(sunIntensity) || 0);
+      render();
+    },
     setFog(enabled, color = 0x9bbbd4, near = 24, far = 72) {
       scene.fog = enabled ? new THREE.Fog(color, near, Math.max(near + 0.1, far)) : null;
       render();

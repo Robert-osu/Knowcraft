@@ -264,7 +264,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       scene.remove(source);
       const cluster = new THREE.Group();
       cluster.name = "assembled-block-cube";
-      const step = 0.302;
+      const step = 0.502;
       const angle = 0.012;
       for (let x = 0; x < 2; x++) {
         for (let y = 0; y < 2; y++) {
@@ -276,13 +276,13 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
               (z - 0.5) * step
             );
             // Небольшой естественный разброс у всех деталей.
-            position.x += (Math.random() - 0.5) * 0.004;
+            position.x += (Math.random() - 0.5) * 0.006;
             position.y += (Math.random() - 0.5) * 0.004;
             position.z += (Math.random() - 0.5) * 0.004;
             // Иногда одна деталь заметно выходит из своего паза — до 10% размера кубика.
             if (Math.random() < 0.28) {
               const axis = Math.floor(Math.random() * 3);
-              const offset = (0.012 + Math.random() * 0.018) * (Math.random() < 0.5 ? -1 : 1);
+              const offset = (0.02 + Math.random() * 0.03) * (Math.random() < 0.5 ? -1 : 1);
               if (axis === 0) position.x += offset;
               else if (axis === 1) position.y += offset;
               else position.z += offset;
@@ -320,16 +320,16 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       const group = new THREE.Group();
       group.name = palette.name;
       const shape = new THREE.Shape();
-      const h = 0.15, r = 0.006;
+      const h = 0.25, r = 0.01;
       shape.moveTo(-h+r,-h); shape.lineTo(h-r,-h); shape.quadraticCurveTo(h,-h,h,-h+r);
       shape.lineTo(h,h-r); shape.quadraticCurveTo(h,h,h-r,h);
       shape.lineTo(-h+r,h); shape.quadraticCurveTo(-h,h,-h,h-r);
       shape.lineTo(-h,-h+r); shape.quadraticCurveTo(-h,-h,-h+r,-h);
       const geometry = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.30, steps: 1, bevelEnabled: true,
-        bevelSegments: 1, bevelThickness: 0.003, bevelSize: 0.003, curveSegments: 1
+        depth: 0.50, steps: 1, bevelEnabled: true,
+        bevelSegments: 1, bevelThickness: 0.005, bevelSize: 0.005, curveSegments: 1
       });
-      geometry.translate(0, 0, -0.15);
+      geometry.translate(0, 0, -0.25);
       const material = new THREE.MeshStandardMaterial({
         color: palette.color, roughness: kind === "small-stone" ? 0.9 : 0.84, metalness: 0
       });

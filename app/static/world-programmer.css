@@ -665,3 +665,9 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-block .program-node-body select{width:100%;min-width:0}
 .programmer-pie-option.is-block{background:#edf4e4;color:#526b3b;border-color:#dce8ce}
 .programmer-pie-option.is-block .programmer-pie-icon{background:#dcebcf;color:#587d3c}
+
+
+/* Numeric readouts for atmosphere range controls. */
+.program-node-range{display:flex;align-items:center;gap:10px;width:100%;min-width:0}
+.program-node-range input[type="range"]{flex:1 1 auto;width:0;min-width:0;margin:0;accent-color:#5369dc}
+.program-node-range output{flex:0 0 42px;text-align:right;color:#5369dc;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}

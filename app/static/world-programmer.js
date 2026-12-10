@@ -1899,7 +1899,18 @@
     }
   };
 
+  function updateAtmosphereRangeDisplays(node) {
+    node.querySelectorAll('input[type="range"][data-role^="atmosphere-"]').forEach(input => {
+      const output = node.querySelector('[data-range-value="' + input.dataset.role + '"]');
+      if (output) {
+        const decimals = Number(input.step) < 1 ? 2 : 0;
+        output.textContent = Number(input.value).toFixed(decimals);
+      }
+    });
+  }
+
   function registerDynamicNode(node) {
+    updateAtmosphereRangeDisplays(node);
     if (registeredNodes.has(node)) return;
     registeredNodes.add(node);
     node.querySelectorAll(".program-node-port-output").forEach(output => {
@@ -1952,7 +1963,10 @@
     // or the pointer leaves its header while pointer capture is being released.
     node.querySelectorAll("input, select, textarea").forEach(field => {
       field.addEventListener("input", () => {
-        if (node.classList.contains("program-node-atmosphere")) applyAtmosphereNode(node);
+        if (node.classList.contains("program-node-atmosphere")) {
+          updateAtmosphereRangeDisplays(node);
+          applyAtmosphereNode(node);
+        }
         save();
       });
       field.addEventListener("change", () => {

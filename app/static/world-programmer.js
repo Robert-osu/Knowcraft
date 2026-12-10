@@ -1724,7 +1724,7 @@
         const definition = customFunctions.find(item => item.id === functionId);
         if (!definition) throw new Error("Выбери пользовательскую ноду из списка");
         node.dataset.functionId = definition.id;
-        return { type: "jump", nodeId: id, nextIndex: -1, functionDefinition: definition };
+        return { type: "jump", nodeId: id, nextIndex: indexById.get(resolveExecutable(id)) ?? -1, functionDefinition: definition };
       }
       if (node.classList.contains("program-node-island")) {
         const read = (role, fallback) => node.querySelector('[data-role="' + role + '"]')?.value ?? fallback;

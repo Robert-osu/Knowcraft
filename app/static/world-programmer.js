@@ -1862,23 +1862,30 @@
         throw new Error("У пользовательской ноды повреждена внутренняя программа");
       }
       const offset = commands.length;
-      // Сохраняем продолжение внешнего графа: после последней внутренней ноды
-      // пользовательская нода должна вернуться к обычной цепочке.
+      // После последней внутренней ноды управление возвращается в граф вызывающей ноды.
       const continuationIndex = command.nextIndex;
+      // Старые сохранённые функции ещё не содержат outputIndex/outputPort.
+      // Для них продолжаем выполнение из всех конечных выходов, иначе
+      // программа обрывается внутри пользовательской ноды.
+      const hasExplicitOutput = Number.isInteger(definition.outputIndex) &&
+        definition.outputIndex >= 0 && definition.outputIndex < definition.commands.length;
       const nested = definition.commands.map((item, nestedIndex) => {
         const copy = { ...item, nodeId: command.nodeId + "::" + nestedIndex };
-        const isDefinedOutput = nestedIndex === definition.outputIndex;
+        const isDefinedOutput = hasExplicitOutput && nestedIndex === definition.outputIndex;
         if (copy.type === "branch") {
           copy.trueIndex = Number.isInteger(copy.trueIndex) && copy.trueIndex >= 0
             ? copy.trueIndex + offset
-            : isDefinedOutput && definition.outputPort === "true" ? continuationIndex : -1;
+            : (!hasExplicitOutput || (isDefinedOutput && definition.outputPort === "true"))
+              ? continuationIndex : -1;
           copy.falseIndex = Number.isInteger(copy.falseIndex) && copy.falseIndex >= 0
             ? copy.falseIndex + offset
-            : isDefinedOutput && definition.outputPort === "false" ? continuationIndex : -1;
+            : (!hasExplicitOutput || (isDefinedOutput && definition.outputPort === "false"))
+              ? continuationIndex : -1;
         } else if (Number.isInteger(copy.nextIndex)) {
           copy.nextIndex = copy.nextIndex >= 0
             ? copy.nextIndex + offset
-            : isDefinedOutput && definition.outputPort === "output" ? continuationIndex : -1;
+            : (!hasExplicitOutput || (isDefinedOutput && definition.outputPort === "output"))
+              ? continuationIndex : -1;
         }
         return copy;
       });

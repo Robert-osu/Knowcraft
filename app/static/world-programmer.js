@@ -2440,7 +2440,7 @@
           : command.type === "island"
             ? runtime.createIsland?.(command)
             : command.type === "terrain-build"
-              ? runtime.createTerrainChunk?.(terrainConfig)
+              ? runtime.createTerrainArea?.(terrainConfig)
               : runtime.createBlockCluster?.(command.blockKind);
         if (!object) {
           throw new Error(command.type === "terrain-build"

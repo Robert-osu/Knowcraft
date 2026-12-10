@@ -1034,14 +1034,15 @@
     const x0 = Math.max(24, centerX - 585);
     const y0 = Math.max(24, centerY - 180);
     const sequence = [
-      { template: terrainChunkNode, x: x0 + 240, y: y0 },
-      { template: terrainHeightNode, x: x0 + 480, y: y0 },
-      { template: terrainNoiseNode, x: x0 + 720, y: y0 },
-      { template: terrainSlopeNode, x: x0 + 960, y: y0 },
-      { template: terrainMaterialNode, x: x0 + 960, y: y0 + 260, kind: "small-sand", min: 0, max: 2, slopeMin: 0, slopeMax: 0.6 },
-      { template: terrainMaterialNode, x: x0 + 720, y: y0 + 260, kind: "small-dirt", min: 1, max: 5, slopeMin: 0, slopeMax: 0.85 },
-      { template: terrainMaterialNode, x: x0 + 480, y: y0 + 260, kind: "small-stone", min: 2, max: 12, slopeMin: 0.25, slopeMax: 1 },
-      { template: terrainBuildNode, x: x0 + 240, y: y0 + 260 }
+      { template: atmosphereNode, x: x0 + 240, y: y0 },
+      { template: terrainChunkNode, x: x0 + 480, y: y0 },
+      { template: terrainHeightNode, x: x0 + 720, y: y0 },
+      { template: terrainNoiseNode, x: x0 + 960, y: y0 },
+      { template: terrainSlopeNode, x: x0 + 960, y: y0 + 260 },
+      { template: terrainMaterialNode, x: x0 + 720, y: y0 + 260, kind: "small-sand", min: 0, max: 2, slopeMin: 0, slopeMax: 0.6 },
+      { template: terrainMaterialNode, x: x0 + 480, y: y0 + 260, kind: "small-dirt", min: 1, max: 5, slopeMin: 0, slopeMax: 0.85 },
+      { template: terrainMaterialNode, x: x0 + 240, y: y0 + 260, kind: "small-stone", min: 2, max: 12, slopeMin: 0.25, slopeMax: 1 },
+      { template: terrainBuildNode, x: x0, y: y0 + 260 }
     ];
     startNode.style.left = x0 + "px";
     startNode.style.top = y0 + "px";
@@ -1087,7 +1088,10 @@
       const legacyIslandOnly = activeEventId === "initialize" && initialProgram &&
         Array.isArray(initialProgram.nodes) &&
         initialProgram.nodes.some(item => item?.id?.startsWith("program-node-island-quick-")) &&
-        initialProgram.nodes.every(item => item?.id === startNode.id || item?.id?.startsWith("program-node-island-quick-"));
+        !initialProgram.nodes.some(item => item?.id?.includes("program-node-terrain-")) &&
+        initialProgram.nodes.every(item => item?.id === startNode.id ||
+          item?.id?.startsWith("program-node-island-quick-") ||
+          item?.id?.startsWith("program-node-atmosphere-quick-"));
       if (initialProgram && !legacyIslandOnly && !(activeEventId === "initialize" && hasOnlyStart)) applyProgram(initialProgram);
       else if (activeEventId === "initialize") seedInitialTerrainGraph();
       save();

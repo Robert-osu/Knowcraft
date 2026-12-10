@@ -1522,7 +1522,7 @@
           nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
       }
       if (node.classList.contains("program-node-block")) {
-        const blockKind = node.querySelector('[data-role="block-kind"]')?.value || "grass";
+        const blockKind = node.querySelector('[data-role="block-kind"]')?.value || "small-sand";
         return { type: "block", nodeId: id, blockKind,
           nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
       }

@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/settings.css?v=font-scale-3">
   <link rel="stylesheet" href="/static/styles.css?v=header-hitarea-2">
   <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-logic-branch-2">
-  <link rel="stylesheet" href="/static/world-programmer.css?v=world-events-1">
+  <link rel="stylesheet" href="/static/world-programmer.css?v=world-events-2">
   <script src="/static/world-programmer.js?v=world-events-1" defer></script>
 </head>
 <body class="world-programmer-page">
@@ -24,15 +24,6 @@
           <section class="world-editor-graph-pane" aria-label="Редактор сценария">
         <div class="programmer-editor-toolbar">
           <div class="world-editor-toolbar-left">
-            <label class="world-event-select-label" for="world-event-select">Событие</label>
-            <select class="world-event-select" id="world-event-select" aria-label="Выбрать событие">
-              <option value="initialize">Инициализация</option>
-              <option value="start">Запуск</option>
-              <option value="update">Обновление</option>
-              <option value="fixed-update">Фиксированное обновление</option>
-              <option value="pause">Пауза</option>
-              <option value="destroy">Завершение</option>
-            </select>
             <div class="programmer-zoom-control" id="programmer-zoom-control">
               <label for="programmer-zoom">Масштаб</label>
               <input id="programmer-zoom" type="range" min="40" max="150" step="5" value="100" aria-label="Масштаб рабочей области">
@@ -48,6 +39,14 @@
             <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
           </div>
         </div>
+        <select class="world-event-select" id="world-event-select" aria-label="Выбрать событие">
+          <option value="initialize">Инициализация</option>
+          <option value="start">Запуск</option>
+          <option value="update">Обновление</option>
+          <option value="fixed-update">Фиксированное обновление</option>
+          <option value="pause">Пауза</option>
+          <option value="destroy">Завершение</option>
+        </select>
         <div class="programmer-viewport" id="programmer-viewport">
         <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство сценария мира">
           <svg class="programmer-connections" id="programmer-connections" aria-hidden="true"><path id="programmer-main-connection" d="" /><path id="programmer-preview-connection" d="" /><path id="programmer-connection-hit" d="" /></svg>

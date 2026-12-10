@@ -15,7 +15,8 @@
   const branchNode = document.getElementById("program-node-branch");
   const atmosphereNode = document.getElementById("program-node-atmosphere");
   const blockNode = document.getElementById("program-node-block");
-  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode || !blockNode) return;
+  const clusterNode = document.getElementById("program-node-cluster");
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode || !blockNode || !clusterNode) return;
 
   function cloneNode(source, suffix, left) {
     const clone = source.cloneNode(true);
@@ -38,7 +39,7 @@
     startNode.style.top = Math.max(0, (workspace.offsetHeight - startNode.offsetHeight) / 2) + "px";
   }
   centerStartNode();
-  [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode, atmosphereNode, blockNode].forEach(node => {
+  [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode, atmosphereNode, blockNode, clusterNode].forEach(node => {
     node.hidden = true;
   });
   const nodes = [startNode];
@@ -121,6 +122,7 @@
     initialize: [{ id: "preparation", label: "Подготовка", icon: "⚙", nodes: [
       { kind: "atmosphere", icon: "☁", label: "Атмосфера", className: "is-atmosphere" },
       { kind: "block", icon: "▦", label: "Создать блок", className: "is-block" },
+      { kind: "cluster", icon: "▦", label: "Собрать большой блок", className: "is-cluster" },
       { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" }
     ] }],
     start: [{ id: "startup", label: "Действия запуска", icon: "▶", nodes: [
@@ -247,7 +249,7 @@
       kind === "turn" ? turnNode : kind === "animation" ? animationNode :
       kind === "message" ? messageNode : kind === "variable" ? variableNode :
       kind === "branch" ? branchNode : kind === "atmosphere" ? atmosphereNode :
-      kind === "block" ? blockNode : emptyNode;
+      kind === "block" ? blockNode : kind === "cluster" ? clusterNode : emptyNode;
     const sequence = ++quickNodeSequence;
     const node = cloneNode(source, "quick-" + sequence, 0);
     if (isTest) {
@@ -512,7 +514,7 @@
         saved.type === "message" ? messageNode :
         saved.type === "variable" ? variableNode : saved.type === "branch" ? branchNode :
         saved.type === "move" ? moveNode : saved.type === "atmosphere" ? atmosphereNode :
-        saved.type === "block" ? blockNode : saved.type === "empty" ? emptyNode : null;
+        saved.type === "block" ? blockNode : saved.type === "cluster" ? clusterNode : saved.type === "empty" ? emptyNode : null;
       if (!template) return;
       const node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
       Array.from(node.querySelectorAll("input, select, textarea")).forEach((field, fieldIndex) => {
@@ -1513,6 +1515,11 @@
         node.dataset.functionId = definition.id;
         return { type: "jump", nodeId: id, nextIndex: -1, functionDefinition: definition };
       }
+      if (node.classList.contains("program-node-cluster")) {
+        const blockKind = node.querySelector('[data-role="cluster-kind"]')?.value || "small-sand";
+        return { type: "cluster", nodeId: id, blockKind,
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
       if (node.classList.contains("program-node-block")) {
         const blockKind = node.querySelector('[data-role="block-kind"]')?.value || "grass";
         return { type: "block", nodeId: id, blockKind,
@@ -1622,6 +1629,7 @@
     if (node.classList.contains("program-node-branch")) return "branch";
     if (node.classList.contains("program-node-atmosphere")) return "atmosphere";
     if (node.classList.contains("program-node-block")) return "block";
+    if (node.classList.contains("program-node-cluster")) return "cluster";
     if (node.classList.contains("program-node-variable")) return "variable";
     if (node.classList.contains("program-node-turn")) return "turn";
     if (node.classList.contains("program-node-animation")) return "animation";
@@ -1885,6 +1893,7 @@
       plan.commands.forEach(command => {
         if (command.type === "atmosphere") previewAtmosphereCommand(command);
         else if (command.type === "block") runtime.createBlock?.(command.blockKind);
+        else if (command.type === "cluster") runtime.createBlockCluster?.(command.blockKind);
       });
     } catch (error) {
       // Незавершённая программа не должна частично менять мир.

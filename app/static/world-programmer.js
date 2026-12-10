@@ -26,8 +26,32 @@
   const terrainBuildNode = document.getElementById("program-node-terrain-build");
   if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode || !blockNode || !clusterNode || !islandNode || !terrainChunkNode || !terrainHeightNode || !terrainNoiseNode || !terrainSlopeNode || !terrainMaterialNode || !terrainSizeNode || !terrainBuildNode) return;
 
+  function copyFormState(source, target) {
+    const sourceFields = source.querySelectorAll("input, select, textarea");
+    const targetFields = target.querySelectorAll("input, select, textarea");
+    sourceFields.forEach((field, index) => {
+      const copy = targetFields[index];
+      if (!copy) return;
+      if (field instanceof HTMLInputElement) {
+        copy.value = field.value;
+        if (field.type === "checkbox" || field.type === "radio") {
+          copy.checked = field.checked;
+          copy.indeterminate = field.indeterminate;
+        }
+      } else if (field instanceof HTMLSelectElement) {
+        copy.selectedIndex = field.selectedIndex;
+        Array.from(field.options).forEach((option, optionIndex) => {
+          if (copy.options[optionIndex]) copy.options[optionIndex].selected = option.selected;
+        });
+      } else if (field instanceof HTMLTextAreaElement) {
+        copy.value = field.value;
+      }
+    });
+  }
+
   function cloneNode(source, suffix, left) {
     const clone = source.cloneNode(true);
+    copyFormState(source, clone);
     clone.hidden = false;
     clone.id = source.id + "-" + suffix;
     clone.querySelectorAll("[id]").forEach(field => {
@@ -1986,6 +2010,10 @@
     const savedEdges = edges;
     const tempNodes = selected.map((original, index) => {
       const clone = original.cloneNode(true);
+      // cloneNode не гарантирует перенос изменённых пользователем свойств
+      // value/checked/selected. Компиляция функции должна читать именно
+      // текущее состояние выделенных нод, а не значения из HTML-шаблонов.
+      copyFormState(original, clone);
       clone.id = "custom-function-node-" + index;
       clone.dataset.functionSource = nodeTypeForFunction(original) || "";
       return clone;

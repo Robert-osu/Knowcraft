@@ -1861,7 +1861,18 @@
           definition.entryIndex < 0 || definition.entryIndex >= definition.commands.length) {
         throw new Error("У пользовательской ноды повреждена внутренняя программа");
       }
-      const offset = commands.length;
+      const hasOwnMaterialRules = definition.commands.some(item => item.type === "terrain-material");
+      // Если функция содержит правила пород, ставим перед её входом служебную
+      // команду сброса. Все индексы внутренних переходов считаем от nestedOffset.
+      const resetIndex = commands.length;
+      const nestedOffset = resetIndex + (hasOwnMaterialRules ? 1 : 0);
+      if (hasOwnMaterialRules) {
+        commands.push({
+          type: "terrain-material-reset",
+          nodeId: command.nodeId + "::__material-reset",
+          nextIndex: nestedOffset + definition.entryIndex
+        });
+      }
       // После последней внутренней ноды управление возвращается в граф вызывающей ноды.
       const continuationIndex = command.nextIndex;
       // Старые сохранённые функции ещё не содержат outputIndex/outputPort.
@@ -1874,23 +1885,25 @@
         const isDefinedOutput = hasExplicitOutput && nestedIndex === definition.outputIndex;
         if (copy.type === "branch") {
           copy.trueIndex = Number.isInteger(copy.trueIndex) && copy.trueIndex >= 0
-            ? copy.trueIndex + offset
+            ? copy.trueIndex + nestedOffset
             : (!hasExplicitOutput || (isDefinedOutput && definition.outputPort === "true"))
               ? continuationIndex : -1;
           copy.falseIndex = Number.isInteger(copy.falseIndex) && copy.falseIndex >= 0
-            ? copy.falseIndex + offset
+            ? copy.falseIndex + nestedOffset
             : (!hasExplicitOutput || (isDefinedOutput && definition.outputPort === "false"))
               ? continuationIndex : -1;
         } else if (Number.isInteger(copy.nextIndex)) {
           copy.nextIndex = copy.nextIndex >= 0
-            ? copy.nextIndex + offset
+            ? copy.nextIndex + nestedOffset
             : (!hasExplicitOutput || (isDefinedOutput && definition.outputPort === "output"))
               ? continuationIndex : -1;
         }
         return copy;
       });
       delete command.functionDefinition;
-      command.nextIndex = offset + definition.entryIndex;
+      command.nextIndex = hasOwnMaterialRules
+        ? resetIndex
+        : nestedOffset + definition.entryIndex;
       commands.push(...nested);
     }
     const entryIndex = indexById.get(entryId) ?? -1;
@@ -2258,6 +2271,11 @@
       terrain.noise = { scale: command.scale, strength: command.strength, seed: command.seed };
     } else if (command.type === "terrain-slope") {
       terrain.slope = { influence: command.influence };
+    } else if (command.type === "terrain-material-reset") {
+      // Пользовательская функция со своей цепочкой пород начинает новый набор.
+      // Он заменяет все правила, накопленные до вызова функции.
+      terrain.materials = [];
+      context.materialsOverridden = true;
     } else if (command.type === "terrain-material") {
       if (!context.materialsOverridden) {
         terrain.materials = [];

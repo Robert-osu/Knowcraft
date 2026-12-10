@@ -1848,6 +1848,13 @@
         }
         return copy;
       });
+      // Каждая пользовательская нода получает собственную конфигурацию чанка.
+      // Это также восстанавливает конфигурацию для функций, созданных до исправления.
+      nested.forEach((item, nestedIndex) => {
+        if (item.type === "terrain-build") {
+          item.terrainConfig = buildTerrainConfig(definition.commands.slice(0, nestedIndex + 1));
+        }
+      });
       delete command.functionDefinition;
       command.nextIndex = offset + definition.entryIndex;
       commands.push(...nested);
@@ -2226,7 +2233,7 @@
       visualCommands.forEach(command => {
         const commandIndex = plan.commands.indexOf(command);
         const terrainConfig = command.type === "terrain-build"
-          ? buildTerrainConfig(plan.commands.slice(0, commandIndex + 1))
+          ? (command.terrainConfig || buildTerrainConfig(plan.commands.slice(0, commandIndex + 1)))
           : null;
         const signature = JSON.stringify({
           type: command.type,

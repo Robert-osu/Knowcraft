@@ -1726,6 +1726,7 @@
       if (node.classList.contains("program-node-terrain-chunk")) {
         const size = Number(terrainValue("terrain-chunk-size") || 16);
         return { type: "terrain-chunk", nodeId: id, size: [8, 16, 32].includes(size) ? size : 16,
+          scale: Math.max(1, Math.min(8, Math.round(terrainNumber("terrain-chunk-scale", 1)))),
           chunkX: Math.max(-999, Math.min(999, Math.round(terrainNumber("terrain-chunk-x", 0)))),
           chunkZ: Math.max(-999, Math.min(999, Math.round(terrainNumber("terrain-chunk-z", 0)))),
           nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
@@ -2217,7 +2218,7 @@
   function createProgramContext() {
     return {
       terrain: {
-        chunk: { size: 16, x: 0, z: 0 },
+        chunk: { size: 16, x: 0, z: 0, scale: 1 },
         height: { base: 3, amplitude: 2.5 },
         noise: { scale: 0.12, strength: 1, seed: 21 },
         slope: { influence: 1 },
@@ -2260,7 +2261,7 @@
   function applyCommandToProgramContext(context, command) {
     const terrain = context.terrain;
     if (command.type === "terrain-chunk") {
-      terrain.chunk = { size: command.size, x: command.chunkX, z: command.chunkZ };
+      terrain.chunk = { size: command.size, x: command.chunkX, z: command.chunkZ, scale: command.scale || 1 };
     } else if (command.type === "terrain-height") {
       terrain.height = { base: command.base, amplitude: command.amplitude };
     } else if (command.type === "terrain-noise") {

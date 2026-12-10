@@ -257,6 +257,7 @@
     nodes.push(node);
     nodeById.set(node.id, node);
     registerDynamicNode(node);
+    if (node.classList.contains("program-node-atmosphere")) applyAtmosphereNode(node);
     selectedNodes.clear();
     selectedNodes.add(node);
     renderNodeSelection();
@@ -1950,11 +1951,12 @@
     // or the pointer leaves its header while pointer capture is being released.
     node.querySelectorAll("input, select, textarea").forEach(field => {
       field.addEventListener("input", () => {
+        if (node.classList.contains("program-node-atmosphere")) applyAtmosphereNode(node);
         save();
       });
       field.addEventListener("change", () => {
-        save();
         if (node.classList.contains("program-node-atmosphere")) applyAtmosphereNode(node);
+        save();
       });
     });
   }

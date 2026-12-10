@@ -1949,7 +1949,11 @@
 
       // Существующие объекты остаются в сцене. Пересоздаём только изменённую ноду.
       visualCommands.forEach(command => {
-        const signature = JSON.stringify({\n          type: command.type,\n          blockKind: command.blockKind,\n          connections: plan.connectionSignature\n        });
+        const signature = JSON.stringify({
+          type: command.type,
+          blockKind: command.blockKind,
+          connections: plan.connectionSignature
+        });
         const cached = previewNodeCache.get(command.nodeId);
         if (cached?.signature === signature && cached.object) return;
         if (cached?.object) runtime.removeObject?.(cached.object);

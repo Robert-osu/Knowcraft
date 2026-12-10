@@ -339,6 +339,49 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       render();
       return cluster;
     },
+    createIsland({ radius = 7, height = 3, roughness = 25, waterLevel = 0, depth = 3, seed = 1 } = {}) {
+      const island = new THREE.Group();
+      island.name = "generated-island";
+      const size = Math.max(3, Math.min(14, Math.round(Number(radius) || 7)));
+      const peak = Math.max(2, Math.min(7, Math.round(Number(height) || 3)));
+      const noise = Math.max(0, Math.min(1, Number(roughness) / 100 || 0));
+      const waterY = Math.max(-3, Math.min(4, Math.round(Number(waterLevel) || 0)));
+      const baseDepth = Math.max(1, Math.min(6, Math.round(Number(depth) || 3)));
+      let randomState = (Math.round(Number(seed) || 1) >>> 0) || 1;
+      const random = () => { randomState = (randomState * 1664525 + 1013904223) >>> 0; return randomState / 4294967296; };
+      const land = new Map();
+      const key = (x, z) => x + "," + z;
+      for (let x = -size - 2; x <= size + 2; x++) for (let z = -size - 2; z <= size + 2; z++) {
+        const distance = Math.hypot(x, z);
+        const localRadius = size + (random() - 0.5) * 2 * noise * 1.8;
+        if (distance > localRadius) continue;
+        const normalized = Math.min(1, distance / size);
+        const columnHeight = Math.max(1, Math.round(peak * Math.pow(1 - normalized, 0.72) + (random() - 0.5) * noise * 1.5));
+        land.set(key(x, z), { x, z, top: columnHeight, distance });
+      }
+      const addBigBlock = (kind, x, y, z) => {
+        const block = this.createBlockCluster(kind);
+        if (!block) return;
+        scene.remove(block);
+        block.position.set(x, y, z);
+        island.add(block);
+      };
+      land.forEach(column => {
+        for (let layer = -baseDepth; layer < column.top; layer++) {
+          let kind = "small-stone";
+          if (layer === column.top - 1) kind = column.distance >= size * 0.68 ? "small-sand" : "small-dirt";
+          else if (layer >= column.top - 3) kind = "small-dirt";
+          addBigBlock(kind, column.x, layer + 0.5, column.z);
+        }
+      });
+      for (let x = -size - 2; x <= size + 2; x++) for (let z = -size - 2; z <= size + 2; z++) {
+        if (land.has(key(x, z)) || Math.hypot(x, z) > size + 2.1) continue;
+        addBigBlock("small-water", x, waterY + 0.5, z);
+      }
+      scene.add(island);
+      render();
+      return island;
+    },
     createBlock(kind = "small-sand") {
       const palettes = {
         "small-sand": { name: "small-sandstone-cube", color: 0xd99a45, edge: 0x70431f },

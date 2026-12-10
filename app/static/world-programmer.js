@@ -2289,10 +2289,9 @@
         slopeMax: Math.max(command.slopeMin, command.slopeMax),
         blend: command.blend
       };
-      // Последнее правило для этой породы переопределяет унаследованное.
-      // Правила других пород остаются в контексте без изменений.
-      const previousRuleIndex = terrain.materials.findIndex(rule => rule.kind === nextRule.kind);
-      if (previousRuleIndex >= 0) terrain.materials.splice(previousRuleIndex, 1);
+      // Сохраняем все правила цепочки: несколько диапазонов одной породы
+      // могут описывать разные высоты и уклоны. Замена унаследованного набора
+      // выполняется отдельно при входе в функцию через terrain-material-reset.
       terrain.materials.push(nextRule);
     } else if (command.type === "terrain-size") {
       terrain.sizeRules.push({

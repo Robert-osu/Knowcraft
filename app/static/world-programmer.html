@@ -9,9 +9,9 @@
   <link rel="stylesheet" href="/static/settings.css?v=font-scale-3">
   <link rel="stylesheet" href="/static/styles.css?v=header-hitarea-2">
   <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-logic-branch-2">
-  <link rel="stylesheet" href="/static/world-programmer.css?v=world-terrain-1">
-  <script src="/static/world-programmer.js?v=world-terrain-1" defer></script>
-  <script type="module" src="/static/world-runtime.js?v=terrain-chunk-1"></script>
+  <link rel="stylesheet" href="/static/world-programmer.css?v=terrain-size-rule-1">
+  <script src="/static/world-programmer.js?v=terrain-size-rule-1" defer></script>
+  <script type="module" src="/static/world-runtime.js?v=terrain-size-rule-1"></script>
 </head>
 <body class="world-programmer-page">
   <header class="world-editor-topbar">
@@ -193,6 +193,22 @@
               <label class="program-node-setting" for="program-node-terrain-material-slope-min">Диапазон уклона</label>
               <div class="program-node-pair"><input class="program-node-number" id="program-node-terrain-material-slope-min" data-role="terrain-material-slope-min" type="number" min="0" max="1" step="0.05" value="0" aria-label="Минимальный уклон"><input class="program-node-number" id="program-node-terrain-material-slope-max" data-role="terrain-material-slope-max" type="number" min="0" max="1" step="0.05" value="1" aria-label="Максимальный уклон"></div>
               <label class="program-node-setting" for="program-node-terrain-material-blend">Ширина перехода</label><input class="program-node-number" id="program-node-terrain-material-blend" data-role="terrain-material-blend" type="number" min="0.1" max="4" step="0.1" value="1">
+            </div>
+            <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-terrain-size" id="program-node-terrain-size" hidden aria-label="Шаблон правила размера блока">
+            <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">▦</span><span>Правило размера</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Размер блоков породы</strong>
+              <label class="program-node-setting" for="program-node-terrain-size-kind">Порода</label>
+              <select class="program-node-number" id="program-node-terrain-size-kind" data-role="terrain-size-kind"><option value="small-sand">Песок</option><option value="small-dirt">Земля</option><option value="small-stone" selected>Камень</option></select>
+              <label class="program-node-setting" for="program-node-terrain-size-layer">Слой</label>
+              <select class="program-node-number" id="program-node-terrain-size-layer" data-role="terrain-size-layer"><option value="surface">Поверхность</option><option value="foundation" selected>Основание</option><option value="both">Весь чанк</option></select>
+              <label class="program-node-setting" for="program-node-terrain-size-mode">Тип блока</label>
+              <select class="program-node-number" id="program-node-terrain-size-mode" data-role="terrain-size-mode"><option value="small">Мелкие кубики</option><option value="large" selected>Большой собранный куб</option></select>
+              <label class="program-node-setting" for="program-node-terrain-size-chance">Вероятность, %</label>
+              <input class="program-node-number" id="program-node-terrain-size-chance" data-role="terrain-size-chance" type="number" min="0" max="100" step="5" value="100">
+              <small>Большой куб собирается из 8 наших маленьких кубиков</small>
             </div>
             <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
           </article>

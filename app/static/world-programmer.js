@@ -2433,9 +2433,6 @@
     updateAtmosphereRangeDisplays(node);
     if (registeredNodes.has(node)) return;
     registeredNodes.add(node);
-    node.querySelectorAll(".program-node-port-output").forEach(output => {
-      output.addEventListener("pointerdown", event => startWire(event, node, output.dataset.port || "output"));
-    });
     port(node, "input")?.addEventListener("pointerdown", event => {
       const edge = edges.find(item => item.to === node.id);
       if (!edge) return;
@@ -2495,6 +2492,17 @@
       });
     });
   }
+
+  // Delegate output-port handling so dynamically created function nodes
+  // always start wire dragging through the same path.
+  workspace.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    const output = event.target.closest?.(".program-node-port-output");
+    if (!output || !workspace.contains(output)) return;
+    const node = output.closest(".program-node");
+    if (!node) return;
+    startWire(event, node, output.dataset.port || "output");
+  }, true);
 
   nodes.forEach(registerDynamicNode);
 

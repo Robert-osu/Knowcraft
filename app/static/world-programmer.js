@@ -1867,13 +1867,18 @@
       const continuationIndex = command.nextIndex;
       const nested = definition.commands.map((item, nestedIndex) => {
         const copy = { ...item, nodeId: command.nodeId + "::" + nestedIndex };
+        const isDefinedOutput = nestedIndex === definition.outputIndex;
         if (copy.type === "branch") {
           copy.trueIndex = Number.isInteger(copy.trueIndex) && copy.trueIndex >= 0
-            ? copy.trueIndex + offset : continuationIndex;
+            ? copy.trueIndex + offset
+            : isDefinedOutput && definition.outputPort === "true" ? continuationIndex : -1;
           copy.falseIndex = Number.isInteger(copy.falseIndex) && copy.falseIndex >= 0
-            ? copy.falseIndex + offset : continuationIndex;
+            ? copy.falseIndex + offset
+            : isDefinedOutput && definition.outputPort === "false" ? continuationIndex : -1;
         } else if (Number.isInteger(copy.nextIndex)) {
-          copy.nextIndex = copy.nextIndex >= 0 ? copy.nextIndex + offset : continuationIndex;
+          copy.nextIndex = copy.nextIndex >= 0
+            ? copy.nextIndex + offset
+            : isDefinedOutput && definition.outputPort === "output" ? continuationIndex : -1;
         }
         return copy;
       });
@@ -1995,6 +2000,13 @@
       if (status) status.textContent = "Для функции нужна одна входная нода — выдели одну связанную последовательность";
       return;
     }
+    // Выход определяется так же, как вход: по единственному соединению,
+    // пересекающему границу выделенной группы наружу.
+    const exits = edges.filter(edge => selectedIds.has(edge.from) && !selectedIds.has(edge.to));
+    if (exits.length !== 1) {
+      if (status) status.textContent = "Для функции нужен один выход — соедини последнюю ноду с продолжением программы";
+      return;
+    }
     if (typeof requestedName !== "string") {
       openFunctionNameDialog();
       return;
@@ -2020,6 +2032,8 @@
     });
     const tempIdByOriginal = new Map(selected.map((original, index) => [original.id, tempNodes[index].id]));
     const tempEntryId = tempIdByOriginal.get(entries[0].to);
+    const exit = exits[0];
+    const tempExitId = tempIdByOriginal.get(exit.from);
     const tempEdges = [{ from: startNode.id, to: tempEntryId }];
     edges.forEach(edge => {
       if (selectedIds.has(edge.from) && selectedIds.has(edge.to)) {
@@ -2046,11 +2060,24 @@
       edges = savedEdges;
     }
 
+    const outputIndex = plan.commands.findIndex(command => command.nodeId === tempExitId);
+    if (outputIndex < 0) {
+      if (status) status.textContent = "Не удалось определить выход пользовательской ноды";
+      return;
+    }
+    const outputPort = exit.fromPort || "output";
+    const outputCommand = plan.commands[outputIndex];
+    if (outputCommand.type === "branch" ? !["true", "false"].includes(outputPort) : outputPort !== "output") {
+      if (status) status.textContent = "Выход функции должен быть подключён к обычному выходному порту ноды";
+      return;
+    }
     const definition = {
       id: "function-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7),
       name: cleanName,
       commands: plan.commands,
-      entryIndex: plan.entryIndex
+      entryIndex: plan.entryIndex,
+      outputIndex,
+      outputPort
     };
     customFunctions.push(definition);
     try {

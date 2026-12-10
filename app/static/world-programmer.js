@@ -1039,9 +1039,9 @@
       { template: terrainHeightNode, x: x0 + 720, y: y0 },
       { template: terrainNoiseNode, x: x0 + 960, y: y0 },
       { template: terrainSlopeNode, x: x0 + 960, y: y0 + 260 },
-      { template: terrainMaterialNode, x: x0 + 720, y: y0 + 260, kind: "small-sand", min: 0, max: 2, slopeMin: 0, slopeMax: 0.6 },
-      { template: terrainMaterialNode, x: x0 + 480, y: y0 + 260, kind: "small-dirt", min: 1, max: 5, slopeMin: 0, slopeMax: 0.85 },
-      { template: terrainMaterialNode, x: x0 + 240, y: y0 + 260, kind: "small-stone", min: 2, max: 12, slopeMin: 0.25, slopeMax: 1 },
+      { template: terrainMaterialNode, x: x0 + 720, y: y0 + 260, kind: "small-sand", min: 0, max: 3, slopeMin: 0, slopeMax: 0.8 },
+      { template: terrainMaterialNode, x: x0 + 480, y: y0 + 260, kind: "small-dirt", min: 1, max: 5, slopeMin: 0, slopeMax: 0.8 },
+      { template: terrainMaterialNode, x: x0 + 240, y: y0 + 260, kind: "small-stone", min: 2, max: 12, slopeMin: 0.2, slopeMax: 1 },
       { template: terrainBuildNode, x: x0, y: y0 + 260 }
     ];
     startNode.style.left = x0 + "px";
@@ -2066,9 +2066,9 @@
       noise: { scale: 0.12, strength: 1, seed: 21 },
       slope: { influence: 1 },
       materials: [
-        { kind: "small-sand", heightMin: 0, heightMax: 2, slopeMin: 0, slopeMax: 0.6, blend: 1.2 },
-        { kind: "small-dirt", heightMin: 1, heightMax: 5, slopeMin: 0, slopeMax: 0.85, blend: 1.4 },
-        { kind: "small-stone", heightMin: 2, heightMax: 12, slopeMin: 0.25, slopeMax: 1, blend: 1.2 }
+        { kind: "small-sand", heightMin: 0, heightMax: 3, slopeMin: 0, slopeMax: 0.8, blend: 1.5 },
+        { kind: "small-dirt", heightMin: 1, heightMax: 5, slopeMin: 0, slopeMax: 0.8, blend: 1.4 },
+        { kind: "small-stone", heightMin: 2, heightMax: 12, slopeMin: 0.2, slopeMax: 1, blend: 1.2 }
       ],
       depth: 3
     };

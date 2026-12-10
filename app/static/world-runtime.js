@@ -11,6 +11,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   let animationFrame = 0;
   let isVisible = true;
   let isDisposed = false;
+  let isEnabled = true;
 
   const scene = new THREE.Scene();
   let currentAtmosphereColor = "#000000";
@@ -204,7 +205,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   }
 
   function render() {
-    if (!isDisposed && renderer) renderer.render(scene, camera);
+    if (isEnabled && !isDisposed && renderer) renderer.render(scene, camera);
   }
 
   function stopLoop() {
@@ -213,10 +214,10 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   }
 
   function startLoop() {
-    if (isDisposed || !isVisible || animationFrame || document.hidden) return;
+    if (!isEnabled || isDisposed || !isVisible || animationFrame || document.hidden) return;
     const frame = () => {
       animationFrame = 0;
-      if (isDisposed || !isVisible || document.hidden) return;
+      if (!isEnabled || isDisposed || !isVisible || document.hidden) return;
       render();
       animationFrame = requestAnimationFrame(frame);
     };
@@ -241,6 +242,17 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
 
   window.worldRuntime = {
     THREE,
+    setEnabled(enabled) {
+      isEnabled = Boolean(enabled);
+      if (isEnabled) {
+        render();
+        startLoop();
+      } else {
+        stopLoop();
+      }
+      return isEnabled;
+    },
+    get enabled() { return isEnabled; },
     scene,
     camera,
     renderer,

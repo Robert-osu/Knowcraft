@@ -443,7 +443,8 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
             ry = (b - 0.5) * 0.024;
             rz = (c - 0.5) * 0.024;
           }
-          bucket.push({ x: px, y: py, z: pz, rx, ry, rz, tint });
+          const underwaterDepth = waterLevel == null ? 0 : Math.max(0, waterLevel - (y + 0.5));
+          bucket.push({ x: px, y: py, z: pz, rx, ry, rz, tint, underwaterDepth });
         }
       };
 
@@ -535,7 +536,11 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
           dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();
           instanced.setMatrixAt(index, dummy.matrix);
-          instanced.setColorAt(index, new THREE.Color(1, 1, 1).multiplyScalar(entry.tint));
+          const underwaterAmount = Math.min(0.5, entry.underwaterDepth * 0.085);
+          const instanceColor = new THREE.Color(1, 1, 1)
+            .lerp(new THREE.Color(0x426b82), underwaterAmount)
+            .multiplyScalar(entry.tint);
+          instanced.setColorAt(index, instanceColor);
         });
         instanced.instanceMatrix.needsUpdate = true;
         if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;

@@ -447,6 +447,15 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-function .program-node-icon {
   font-weight: 800;
 }
+.program-node-function > .program-node-port-output {
+  display: block;
+  visibility: visible;
+  opacity: 1;
+  top: 50%;
+  right: -7px;
+  z-index: 5;
+  pointer-events: auto;
+}
 
 
 

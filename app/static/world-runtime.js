@@ -309,146 +309,42 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       render();
       return cluster;
     },
-    createBlock(kind = "grass") {
-      if (["small-sand", "small-dirt", "small-stone"].includes(kind)) {
-        const palettes = {
-          "small-sand": { name: "small-sandstone-cube", color: 0xd99a45, edge: 0x70431f },
-          "small-dirt": { name: "small-dirt-cube", color: 0x8b5735, edge: 0x4f3021 },
-          "small-stone": { name: "small-stone-cube", color: 0x788f9f, edge: 0x3f5968 }
-        };
-        const palette = palettes[kind];
-        const group = new THREE.Group();
-        group.name = palette.name;
-        const shape = new THREE.Shape();
-        const h = 0.15, r = 0.006;
-        shape.moveTo(-h+r,-h); shape.lineTo(h-r,-h); shape.quadraticCurveTo(h,-h,h,-h+r);
-        shape.lineTo(h,h-r); shape.quadraticCurveTo(h,h,h-r,h);
-        shape.lineTo(-h+r,h); shape.quadraticCurveTo(-h,h,-h,h-r);
-        shape.lineTo(-h,-h+r); shape.quadraticCurveTo(-h,-h,-h+r,-h);
-        const geometry = new THREE.ExtrudeGeometry(shape, {
-          depth: 0.30, steps: 1, bevelEnabled: true,
-          bevelSegments: 1, bevelThickness: 0.003, bevelSize: 0.003, curveSegments: 1
-        });
-        geometry.translate(0, 0, -0.15);
-        const material = new THREE.MeshStandardMaterial({
-          color: palette.color, roughness: kind === "small-stone" ? 0.9 : 0.84, metalness: 0
-        });
-        const cube = new THREE.Mesh(geometry, material);
-        cube.castShadow = true; cube.receiveShadow = true;
-        group.add(cube);
-        const edgeMaterial = new THREE.LineBasicMaterial({
-          color: palette.edge, transparent: true, opacity: 0.18
-        });
-        group.add(new THREE.LineSegments(
-          new THREE.EdgesGeometry(geometry, 28), edgeMaterial
-        ));
-        scene.add(group);
-        render();
-        return group;
-      }
-      // Sand is built from individual beveled stone slabs, not a flat painted cube.
-      if (kind === "sand") {
-        const group = new THREE.Group();
-        group.name = "voxel-block-sand";
-        const grout = new THREE.MeshStandardMaterial({ color: 0x987642, roughness: 1 });
-        const base = new THREE.Mesh(new THREE.BoxGeometry(1, 0.88, 1), grout);
-        base.position.y = -0.06;
-        base.castShadow = true;
-        base.receiveShadow = true;
-        group.add(base);
-
-        const tileColors = [0xe8c66e, 0xf2d581, 0xdcb65c, 0xf6d98a, 0xe5c16b, 0xf8df9b, 0xd9b45c, 0xefcf7c, 0xe9c36a];
-        const makeTileShape = (width, radius) => {
-          const h = width / 2, r = radius;
-          const shape = new THREE.Shape();
-          shape.moveTo(-h + r, -h);
-          shape.lineTo(h - r, -h); shape.quadraticCurveTo(h, -h, h, -h + r);
-          shape.lineTo(h, h - r); shape.quadraticCurveTo(h, h, h - r, h);
-          shape.lineTo(-h + r, h); shape.quadraticCurveTo(-h, h, -h, h - r);
-          shape.lineTo(-h, -h + r); shape.quadraticCurveTo(-h, -h, -h + r, -h);
-          return shape;
-        };
-
-        for (let row = 0; row < 3; row++) {
-          for (let col = 0; col < 3; col++) {
-            const index = row * 3 + col;
-            const material = new THREE.MeshStandardMaterial({
-              color: tileColors[index], roughness: 0.88,
-              metalness: 0, flatShading: false
-            });
-            const geometry = new THREE.ExtrudeGeometry(makeTileShape(0.306, 0.018), {
-              depth: 0.052, steps: 1, bevelEnabled: true,
-              bevelSegments: 2, bevelThickness: 0.012, bevelSize: 0.009,
-              curveSegments: 3
-            });
-            geometry.rotateX(-Math.PI / 2);
-            geometry.computeVertexNormals();
-            const tile = new THREE.Mesh(geometry, material);
-            tile.position.set((col - 1) * 0.327, 0.38 + ((index % 3) - 1) * 0.0015, (row - 1) * 0.327);
-            tile.castShadow = true;
-            tile.receiveShadow = true;
-            group.add(tile);
-
-            // A few tiny warm mineral flecks make the surface less synthetic.
-            if (index === 1 || index === 4 || index === 6) {
-              const fleckMat = new THREE.MeshStandardMaterial({ color: 0xc49b4e, roughness: 1 });
-              for (let n = 0; n < 3; n++) {
-                const fleck = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.002, 0.006), fleckMat);
-                fleck.position.set(
-                  tile.position.x - 0.07 + n * 0.045,
-                  0.478,
-                  tile.position.z + 0.055 - n * 0.018
-                );
-                group.add(fleck);
-              }
-            }
-          }
-        }
-
-        group.position.set(0, 0, 0);
-        scene.add(group);
-        render();
-        return group;
-      }
-
+    createBlock(kind = "small-sand") {
       const palettes = {
-        grass:{top:["#76ad45","#8fc65a","#65983d"],side:["#8b5a35","#a16a3e","#74472d"],edge:0xc1d99b},
-        dirt:{top:["#9b6942","#ad794d","#805331"],side:["#8b5a35","#a16a3e","#74472d"],edge:0xc1d99b},
-        stone:{top:["#aeb5b9","#c5c9c9","#929a9f"],side:["#858e94","#9da5a8","#747d83"],edge:0xdce2df},
-        water:{top:["#63d7e8","#8ce9f2","#38b8d4"],side:["#168caf","#26abc8","#087b9f"],edge:0xb8faff}
+        "small-sand": { name: "small-sandstone-cube", color: 0xd99a45, edge: 0x70431f },
+        "small-dirt": { name: "small-dirt-cube", color: 0x8b5735, edge: 0x4f3021 },
+        "small-stone": { name: "small-stone-cube", color: 0x788f9f, edge: 0x3f5968 }
       };
-      const p=palettes[kind]||palettes.grass, water=kind==="water";
-      let seed=({grass:17,dirt:29,stone:61,water:79})[kind]||17;
-      const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-      const texture=face=>{
-        const c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d"),colors=face==="top"?p.top:p.side;
-        x.fillStyle=colors[0];x.fillRect(0,0,128,128);
-        if(kind==="stone"){
-          for(let yy=0;yy<128;yy+=8)for(let xx=0;xx<128;xx+=8)if(rnd()>.35){x.fillStyle=colors[Math.floor(rnd()*colors.length)];x.fillRect(xx+1,yy+1,6,6);}
-          x.strokeStyle="rgba(48,55,59,.65)";x.lineWidth=2;
-          const paths=face==="top"?[[18,15,30,28,24,43,40,54],[91,22,80,37,89,49,76,63],[48,87,59,98,52,113,67,122]]:[[16,17,30,29,22,43,39,55],[91,27,79,39,89,51,77,67]];
-          paths.forEach(q=>{x.beginPath();x.moveTo(q[0],q[1]);for(let i=2;i<q.length;i+=2)x.lineTo(q[i],q[i+1]);x.stroke();});
-        }else if(water){
-          for(let i=0;i<40;i++){x.strokeStyle=i%2?"rgba(220,255,255,.55)":"rgba(5,103,145,.25)";x.lineWidth=1+rnd()*2;x.beginPath();x.ellipse(rnd()*128,rnd()*128,5+rnd()*15,2+rnd()*3,-.15,0,Math.PI*2);x.stroke();}
-          if(face==="side"){x.fillStyle="rgba(195,250,255,.28)";x.fillRect(0,0,128,5);}
-        }else{
-          for(let i=0;i<360;i++){x.fillStyle=colors[Math.floor(rnd()*colors.length)];x.globalAlpha=.18+rnd()*.38;x.fillRect(rnd()*128,rnd()*128,2+rnd()*5,2+rnd()*4);}x.globalAlpha=1;
-          if(kind==="grass"&&face==="side"){x.fillStyle="#548a35";x.fillRect(0,0,128,15);for(let xx=0;xx<128;xx+=5){x.fillStyle=rnd()>.5?"#6fae43":"#4f8c35";x.fillRect(xx,11,3,3+rnd()*8);}}
-        }
-        const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
-      };
-      const top=texture("top"),side=texture("side");
-      const sideMat=new THREE.MeshStandardMaterial({map:side,roughness:water?.22:.92,metalness:water?.08:0,transparent:water,opacity:water?.78:1,depthWrite:!water,emissive:water?0x063b50:0,emissiveIntensity:water?.24:0});
-      const topMat=new THREE.MeshStandardMaterial({map:top,roughness:water?.16:.9,metalness:water?.12:0,transparent:water,opacity:water?.84:1,depthWrite:!water,emissive:water?0x06465a:0,emissiveIntensity:water?.28:0});
-      const group=new THREE.Group();group.name="voxel-block-"+kind;
-      const cube=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),[sideMat,sideMat,topMat,sideMat,sideMat,sideMat]);cube.castShadow=true;cube.receiveShadow=true;group.add(cube);
-      const outline=new THREE.LineBasicMaterial({color:p.edge,transparent:true,opacity:water?.42:.3});
-      group.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002,1.002,1.002)),outline));
-      if(kind==="grass"){
-        const blades=new THREE.MeshStandardMaterial({color:0x69a83e,roughness:1,side:THREE.DoubleSide});
-        for(let i=0;i<5;i++){const blade=new THREE.Mesh(new THREE.PlaneGeometry(.055,.13+(i%2)*.035),blades);blade.position.set(-.28+i*.12,.565+(i%2)*.015,-.12+(i%3)*.1);blade.rotation.y=(i%2)*Math.PI/2;blade.rotation.z=(i-2)*.13;group.add(blade);}
-      }
-      group.position.set(0,0,0);scene.add(group);render();return group;
+      const palette = palettes[kind];
+      if (!palette) return null;
+      const group = new THREE.Group();
+      group.name = palette.name;
+      const shape = new THREE.Shape();
+      const h = 0.15, r = 0.006;
+      shape.moveTo(-h+r,-h); shape.lineTo(h-r,-h); shape.quadraticCurveTo(h,-h,h,-h+r);
+      shape.lineTo(h,h-r); shape.quadraticCurveTo(h,h,h-r,h);
+      shape.lineTo(-h+r,h); shape.quadraticCurveTo(-h,h,-h,h-r);
+      shape.lineTo(-h,-h+r); shape.quadraticCurveTo(-h,-h,-h+r,-h);
+      const geometry = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.30, steps: 1, bevelEnabled: true,
+        bevelSegments: 1, bevelThickness: 0.003, bevelSize: 0.003, curveSegments: 1
+      });
+      geometry.translate(0, 0, -0.15);
+      const material = new THREE.MeshStandardMaterial({
+        color: palette.color, roughness: kind === "small-stone" ? 0.9 : 0.84, metalness: 0
+      });
+      const cube = new THREE.Mesh(geometry, material);
+      cube.castShadow = true; cube.receiveShadow = true;
+      group.add(cube);
+      const edgeMaterial = new THREE.LineBasicMaterial({
+        color: palette.edge, transparent: true, opacity: 0.18
+      });
+      group.add(new THREE.LineSegments(
+        new THREE.EdgesGeometry(geometry, 28), edgeMaterial
+      ));
+      scene.add(group);
+      render();
+      return group;
     },
     setSkyColor(color) {
       scene.background = new THREE.Color(color);

@@ -270,11 +270,28 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         for (let y = 0; y < 2; y++) {
           for (let z = 0; z < 2; z++) {
             const piece = source.clone(true);
-            piece.position.set((x - 0.5) * step, (y - 0.5) * step, (z - 0.5) * step);
+            const position = new THREE.Vector3(
+              (x - 0.5) * step,
+              (y - 0.5) * step,
+              (z - 0.5) * step
+            );
+            // Небольшой естественный разброс у всех деталей.
+            position.x += (Math.random() - 0.5) * 0.004;
+            position.y += (Math.random() - 0.5) * 0.004;
+            position.z += (Math.random() - 0.5) * 0.004;
+            // Иногда одна деталь заметно выходит из своего паза — до 10% размера кубика.
+            if (Math.random() < 0.28) {
+              const axis = Math.floor(Math.random() * 3);
+              const offset = (0.012 + Math.random() * 0.018) * (Math.random() < 0.5 ? -1 : 1);
+              if (axis === 0) position.x += offset;
+              else if (axis === 1) position.y += offset;
+              else position.z += offset;
+            }
+            piece.position.copy(position);
             piece.rotation.set(
-              Math.sin((x + 1) * 1.7 + z) * angle,
-              Math.cos((y + 1) * 1.3 + x) * angle,
-              Math.sin((z + 1) * 1.9 + y) * angle
+              (Math.random() - 0.5) * angle * 2,
+              (Math.random() - 0.5) * angle * 2,
+              (Math.random() - 0.5) * angle * 2
             );
             piece.traverse(child => {
               if (!child.isMesh || !child.material) return;

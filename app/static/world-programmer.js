@@ -14,7 +14,8 @@
   const variableNode = document.getElementById("program-node-variable");
   const branchNode = document.getElementById("program-node-branch");
   const atmosphereNode = document.getElementById("program-node-atmosphere");
-  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode) return;
+  const blockNode = document.getElementById("program-node-block");
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode || !blockNode) return;
 
   function cloneNode(source, suffix, left) {
     const clone = source.cloneNode(true);
@@ -37,7 +38,7 @@
     startNode.style.top = Math.max(0, (workspace.offsetHeight - startNode.offsetHeight) / 2) + "px";
   }
   centerStartNode();
-  [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode, atmosphereNode].forEach(node => {
+  [moveNode, turnNode, emptyNode, animationNode, messageNode, variableNode, branchNode, atmosphereNode, blockNode].forEach(node => {
     node.hidden = true;
   });
   const nodes = [startNode];
@@ -119,6 +120,7 @@
   const eventNodeCategories = {
     initialize: [{ id: "preparation", label: "Подготовка", icon: "⚙", nodes: [
       { kind: "atmosphere", icon: "☁", label: "Атмосфера", className: "is-atmosphere" },
+      { kind: "block", icon: "▦", label: "Создать блок", className: "is-block" },
       { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" }
     ] }],
     start: [{ id: "startup", label: "Действия запуска", icon: "▶", nodes: [
@@ -244,7 +246,8 @@
     const source = kind === "move" || isTest ? moveNode :
       kind === "turn" ? turnNode : kind === "animation" ? animationNode :
       kind === "message" ? messageNode : kind === "variable" ? variableNode :
-      kind === "branch" ? branchNode : kind === "atmosphere" ? atmosphereNode : emptyNode;
+      kind === "branch" ? branchNode : kind === "atmosphere" ? atmosphereNode :
+      kind === "block" ? blockNode : emptyNode;
     const sequence = ++quickNodeSequence;
     const node = cloneNode(source, "quick-" + sequence, 0);
     if (isTest) {
@@ -509,7 +512,7 @@
         saved.type === "message" ? messageNode :
         saved.type === "variable" ? variableNode : saved.type === "branch" ? branchNode :
         saved.type === "move" ? moveNode : saved.type === "atmosphere" ? atmosphereNode :
-        saved.type === "empty" ? emptyNode : null;
+        saved.type === "block" ? blockNode : saved.type === "empty" ? emptyNode : null;
       if (!template) return;
       const node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
       Array.from(node.querySelectorAll("input, select, textarea")).forEach((field, fieldIndex) => {
@@ -936,6 +939,7 @@
         saved.id.startsWith(variableNode.id + "-quick-") ? variableNode :
         saved.id.startsWith(branchNode.id + "-quick-") ? branchNode :
         saved.id.startsWith(atmosphereNode.id + "-quick-") ? atmosphereNode :
+        saved.id.startsWith(blockNode.id + "-quick-") ? blockNode :
         saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
       if (!template) return;
       const suffix = testMatch ? "quick-" + testMatch[2] : saved.id.slice(template.id.length + 1);
@@ -1509,6 +1513,11 @@
         node.dataset.functionId = definition.id;
         return { type: "jump", nodeId: id, nextIndex: -1, functionDefinition: definition };
       }
+      if (node.classList.contains("program-node-block")) {
+        const blockKind = node.querySelector('[data-role="block-kind"]')?.value || "grass";
+        return { type: "block", nodeId: id, blockKind,
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
       if (node.classList.contains("program-node-atmosphere")) {
         const skyColor = node.querySelector('[data-role="atmosphere-sky"]')?.value || "#9bbbd4";
         const fogEnabled = Boolean(node.querySelector('[data-role="atmosphere-fog"]')?.checked);
@@ -1612,6 +1621,7 @@
   function nodeTypeForFunction(node) {
     if (node.classList.contains("program-node-branch")) return "branch";
     if (node.classList.contains("program-node-atmosphere")) return "atmosphere";
+    if (node.classList.contains("program-node-block")) return "block";
     if (node.classList.contains("program-node-variable")) return "variable";
     if (node.classList.contains("program-node-turn")) return "turn";
     if (node.classList.contains("program-node-animation")) return "animation";
@@ -1861,8 +1871,8 @@
   refreshWorldPreview = function refreshWorldPreviewFromConnectedGraph() {
     const runtime = window.worldRuntime;
     if (!runtime?.setAtmosphere) return;
-    // Каждый пересчёт начинается с исходной атмосферы, чтобы удаление связи
-    // или ноды также убирало её прежнее влияние на мир.
+    // Пересобираем предпросмотр только из нод, достижимых от старта.
+    runtime.clearWorld?.();
     runtime.setAtmosphere({
       skyColor: "#000000",
       fogEnabled: false,
@@ -1874,6 +1884,7 @@
       const plan = buildCommands();
       plan.commands.forEach(command => {
         if (command.type === "atmosphere") previewAtmosphereCommand(command);
+        else if (command.type === "block") runtime.createBlock?.(command.blockKind);
       });
     } catch (error) {
       // Незавершённая программа не должна частично менять мир.

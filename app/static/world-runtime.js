@@ -376,26 +376,39 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         }
       });
 
-      // Небольшие декоративные кубики на поверхности добавляют острову фактуру.
-      // Их размещение детерминировано seed и не меняет форму основного рельефа.
+      // Маленькие кубики размещаются только на открытых боковых стыках,
+      // смягчая ступенчатые перепады высоты и внешний край острова.
+      const directions = [
+        { x: 1, z: 0, side: "x" },
+        { x: -1, z: 0, side: "x" },
+        { x: 0, z: 1, side: "z" },
+        { x: 0, z: -1, side: "z" }
+      ];
       land.forEach(column => {
-        const detailChance = column.distance >= size * 0.68 ? 0.34 : 0.22;
-        if (random() > detailChance) return;
-        const detailKind = column.distance >= size * 0.68
-          ? (random() < 0.72 ? "small-sand" : "small-stone")
-          : (random() < 0.68 ? "small-dirt" : "small-stone");
-        const detail = this.createBlock(detailKind);
-        if (!detail) return;
-        scene.remove(detail);
-        detail.scale.setScalar(0.72);
-        detail.position.set(
-          column.x + (random() - 0.5) * 0.58,
-          column.top + 0.18,
-          column.z + (random() - 0.5) * 0.58
-        );
-        const tilt = (random() - 0.5) * 0.16;
-        detail.rotation.set(tilt, random() * Math.PI, -tilt * 0.6);
-        island.add(detail);
+        directions.forEach(direction => {
+          const neighbor = land.get(key(column.x + direction.x, column.z + direction.z));
+          const neighborTop = neighbor ? neighbor.top : -baseDepth;
+          const exposedHeight = column.top - neighborTop;
+          if (exposedHeight < 1) return;
+          // Не обкладываем каждый стык: оставляем естественные участки крупных граней.
+          if (random() > (neighbor ? 0.38 : 0.52)) return;
+          const y = neighborTop + Math.max(0.28, Math.min(exposedHeight - 0.28, exposedHeight * 0.55));
+          const kind = column.distance >= size * 0.68
+            ? (random() < 0.7 ? "small-sand" : "small-stone")
+            : (random() < 0.65 ? "small-dirt" : "small-stone");
+          const detail = this.createBlock(kind);
+          if (!detail) return;
+          scene.remove(detail);
+          detail.scale.setScalar(0.82);
+          detail.position.set(
+            column.x + direction.x * 0.39,
+            y,
+            column.z + direction.z * 0.39
+          );
+          const tilt = (random() - 0.5) * 0.12;
+          detail.rotation.set(tilt, random() * Math.PI, -tilt * 0.5);
+          island.add(detail);
+        });
       });
 
       for (let x = -size - 2; x <= size + 2; x++) for (let z = -size - 2; z <= size + 2; z++) {

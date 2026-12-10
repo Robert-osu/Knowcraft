@@ -78,7 +78,6 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
     phi: Math.acos(homePosition.y / homePosition.length())
   };
   const activePointers = new Map();
-  let dragMode = null;
   let pinchDistance = 0;
   let pinchCenter = null;
 
@@ -116,16 +115,21 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   }
 
   function onPointerDown(event) {
+    let mode;
     if (event.pointerType === "mouse") {
-      if (event.button === 0) dragMode = "orbit";
-      else if (event.button === 1 || event.button === 2) dragMode = "pan";
+      if (event.button === 0) mode = "orbit";
+      else if (event.button === 1 || event.button === 2) mode = "pan";
       else return;
     } else {
-      dragMode = "touch";
+      mode = "touch";
     }
     event.preventDefault();
-    renderer.domElement.setPointerCapture(event.pointerId);
-    activePointers.set(event.pointerId, localPointer(event));
+    try {
+      renderer.domElement.setPointerCapture(event.pointerId);
+    } catch (_) {
+      // Pointer capture can fail if the pointer is no longer active.
+    }
+    activePointers.set(event.pointerId, { ...localPointer(event), mode });
     if (activePointers.size === 2) {
       const pair = [...activePointers.values()];
       pinchDistance = Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y);
@@ -135,10 +139,14 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   }
 
   function onPointerMove(event) {
-    if (!activePointers.has(event.pointerId)) return;
-    const point = localPointer(event);
     const previous = activePointers.get(event.pointerId);
-    activePointers.set(event.pointerId, point);
+    if (!previous) return;
+    if (event.pointerType === "mouse" && event.buttons === 0) {
+      onPointerUp(event);
+      return;
+    }
+    const point = localPointer(event);
+    activePointers.set(event.pointerId, { ...point, mode: previous.mode });
     if (activePointers.size >= 2) {
       const pair = [...activePointers.values()];
       const distance = Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y);
@@ -151,7 +159,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
     }
     const dx = point.x - previous.x;
     const dy = point.y - previous.y;
-    if (event.pointerType === "mouse" && dragMode === "pan") panCamera(dx, dy);
+    if (previous.mode === "pan") panCamera(dx, dy);
     else {
       orbit.theta -= dx * 0.006;
       orbit.phi -= dy * 0.006;
@@ -161,15 +169,16 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
 
   function onPointerUp(event) {
     activePointers.delete(event.pointerId);
-    if (!activePointers.size) {
-      dragMode = null;
-      pinchDistance = 0;
-      pinchCenter = null;
-      renderer.domElement.classList.remove("is-camera-dragging");
-    } else {
-      pinchDistance = 0;
-      pinchCenter = null;
-    }
+    pinchDistance = 0;
+    pinchCenter = null;
+    if (!activePointers.size) renderer.domElement.classList.remove("is-camera-dragging");
+  }
+
+  function clearPointerState() {
+    activePointers.clear();
+    pinchDistance = 0;
+    pinchCenter = null;
+    renderer.domElement.classList.remove("is-camera-dragging");
   }
 
   function onWheel(event) {
@@ -182,6 +191,8 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   renderer.domElement.addEventListener("pointermove", onPointerMove);
   renderer.domElement.addEventListener("pointerup", onPointerUp);
   renderer.domElement.addEventListener("pointercancel", onPointerUp);
+  renderer.domElement.addEventListener("lostpointercapture", onPointerUp);
+  window.addEventListener("blur", clearPointerState);
   renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
 
   const cameraControls = document.createElement("div");
@@ -300,6 +311,8 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("pointercancel", onPointerUp);
+      renderer.domElement.removeEventListener("lostpointercapture", onPointerUp);
+      window.removeEventListener("blur", clearPointerState);
       renderer.domElement.removeEventListener("wheel", onWheel);
       cameraControls.remove();
       renderer.dispose();

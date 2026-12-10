@@ -415,8 +415,9 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       };
 
       const buckets = new Map([
-        ["small-sand", []], ["small-dirt", []], ["small-stone", []], ["small-water", []]
+        ["small-sand", []], ["small-dirt", []], ["small-stone", []]
       ]);
+      const waterCells = [];
       const addBlockInstances = (kind, x, y, z, tint, assembled = false, salt = 0) => {
         const bucket = buckets.get(kind);
         if (!bucket) return;
@@ -477,19 +478,40 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
           const tint = 0.94 + hash(worldX * 2 + layer, worldZ * 2 - layer, 211) * 0.08;
           addBlockInstances(kind, worldX, y + 0.5, worldZ, tint, isAssembled, layer * 101 + worldX * 7 + worldZ);
         }
-        // Вода заполняет низины до общей горизонтальной отметки.
-        if (waterLevel != null) {
-          const waterY = Math.floor(waterLevel);
-          for (let y = elevation; y < waterY; y++) {
-            addBlockInstances("small-water", worldX, y + 0.5, worldZ, 1, false);
-          }
+        // Отмечаем затопленные клетки; сама вода будет одной плоской поверхностью.
+        if (waterLevel != null && elevation < waterLevel) {
+          waterCells.push({ x: worldX, z: worldZ });
         }
       }
 
       const terrain = new THREE.Group();
       terrain.name = "terrain-chunk-" + chunkX + "-" + chunkZ;
       terrain.userData.terrainChunk = { x: chunkX, z: chunkZ, size };
-      const templateKinds = ["small-sand", "small-dirt", "small-stone", "small-water"];
+      if (waterCells.length && waterLevel != null) {
+        const positions = [];
+        const y = waterLevel + 0.015;
+        waterCells.forEach(({ x, z }) => {
+          const x0 = x - 0.5, x1 = x + 0.5;
+          const z0 = z - 0.5, z1 = z + 0.5;
+          positions.push(
+            x0, y, z0, x1, y, z0, x1, y, z1,
+            x0, y, z0, x1, y, z1, x0, y, z1
+          );
+        });
+        const waterGeometry = new THREE.BufferGeometry();
+        waterGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        waterGeometry.computeVertexNormals();
+        const waterMaterial = new THREE.MeshPhysicalMaterial({
+          color: 0x78c9e8, roughness: 0.12, metalness: 0,
+          transparent: true, opacity: 0.38, depthWrite: false,
+          side: THREE.DoubleSide, clearcoat: 0.7, clearcoatRoughness: 0.12
+        });
+        const waterSurface = new THREE.Mesh(waterGeometry, waterMaterial);
+        waterSurface.name = "terrain-water-surface";
+        waterSurface.renderOrder = 2;
+        terrain.add(waterSurface);
+      }
+      const templateKinds = ["small-sand", "small-dirt", "small-stone"];
       templateKinds.forEach(kind => {
         const entries = buckets.get(kind);
         if (!entries.length) return;

@@ -1809,13 +1809,14 @@
 
   document.getElementById("programmer-create-function")?.addEventListener("click", openFunctionNameDialog);
 
-  function startWire(event, sourceNode, sourcePort = "output") {
+  function startWire(event, sourceNode, sourcePort = "output", originalTargetId = null) {
     if (event.button !== 0) return;
     const area = workspace.getBoundingClientRect();
     edges = edges.filter(item => item.from !== sourceNode.id || (item.fromPort || "output") !== sourcePort);
     wireState = {
       from: sourceNode.id,
       fromPort: sourcePort,
+      originalTargetId,
       pointerId: event.pointerId,
       pointer: { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom }
     };
@@ -1908,7 +1909,9 @@
       const edge = edges.find(item => item.to === node.id);
       if (!edge) return;
       const source = nodes.find(item => item.id === edge.from);
-      if (source) startWire(event, source, edge.fromPort || "output");
+      // При перетаскивании от входа запоминаем исходную цель. Если отпустить
+      // указатель на том же входе, связь считается отключённой, а не создаётся заново.
+      if (source) startWire(event, source, edge.fromPort || "output", node.id);
     });
 
     const header = node.querySelector(".program-node-header");
@@ -1994,7 +1997,8 @@
     if (!wireState || wireState.pointerId !== event.pointerId) return;
     const targetPort = document.elementFromPoint(event.clientX, event.clientY)?.closest(".program-node-port-input");
     const targetNode = targetPort?.closest(".program-node");
-    if (targetNode && targetNode.id !== wireState.from) {
+    if (targetNode && targetNode.id !== wireState.from &&
+        targetNode.id !== wireState.originalTargetId) {
       // Заменяем только исходящее соединение текущей ноды.
       // Существующие входящие соединения целевой ноды сохраняем.
       edges = edges.filter(item => item.from !== wireState.from || (item.fromPort || "output") !== (wireState.fromPort || "output"));

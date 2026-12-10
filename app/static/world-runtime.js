@@ -314,7 +314,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         const palettes = {
           "small-sand": { name: "small-sandstone-cube", color: 0xd99a45, edge: 0x70431f },
           "small-dirt": { name: "small-dirt-cube", color: 0x8b5735, edge: 0x4f3021 },
-          "small-stone": { name: "small-stone-cube", color: 0x929b9f, edge: 0x50595e }
+          "small-stone": { name: "small-stone-cube", color: 0x788f9f, edge: 0x3f5968 }
         };
         const palette = palettes[kind];
         const group = new THREE.Group();

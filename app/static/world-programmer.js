@@ -1000,7 +1000,7 @@
         const functionSequence = Number.parseInt(saved.id.split("-").pop(), 10);
         if (Number.isFinite(functionSequence)) quickNodeSequence = Math.max(quickNodeSequence, functionSequence);
         functionNode.dataset.functionId = definition.id;
-        functionNode.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span>Вызов ноды</span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская нода</strong><select data-role="function-select" aria-label="Выбрать пользовательскую ноду"></select><small>Выполнить выбранную последовательность</small></div>';
+        functionNode.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span>Вызов ноды</span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская нода</strong><select data-role="function-select" aria-label="Выбрать пользовательскую ноду"></select><small>Выполнить выбранную последовательность</small></div>';
         const functionSelect = functionNode.querySelector('[data-role="function-select"]');
         customFunctions.forEach(item => {
           const option = document.createElement("option");
@@ -1963,7 +1963,7 @@
       '<option value="' + item.id.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;") + '">' +
       item.name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + '</option>'
     ).join("");
-    node.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span>Вызов ноды</span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская нода</strong><select data-role="function-select" aria-label="Выбрать пользовательскую ноду">' +
+    node.innerHTML = '<span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span><span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span><header class="program-node-header"><span class="program-node-icon">ƒ</span><span>Вызов ноды</span><span class="program-node-menu">•••</span></header><div class="program-node-body"><strong>Пользовательская нода</strong><select data-role="function-select" aria-label="Выбрать пользовательскую ноду">' +
       (options || '<option value="">Нет сохранённых нод</option>') + '</select><small>Выполнить выбранную последовательность</small></div>';
     const select = node.querySelector('[data-role="function-select"]');
     if (select) {

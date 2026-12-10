@@ -10,8 +10,8 @@
   <link rel="stylesheet" href="/static/styles.css?v=header-hitarea-2">
   <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-logic-branch-2">
   <link rel="stylesheet" href="/static/world-programmer.css?v=function-output-visible-2">
-  <script src="/static/world-programmer.js?v=terrain-preview-keep-1" defer></script>
-  <script type="module" src="/static/world-runtime.js?v=restore-material-selection-1"></script>
+  <script src="/static/world-programmer.js?v=water-level-node-1" defer></script>
+  <script type="module" src="/static/world-runtime.js?v=water-level-node-1"></script>
 </head>
 <body class="world-programmer-page">
   <header class="world-editor-topbar">
@@ -201,7 +201,7 @@
             <header class="program-node-header"><span class="program-node-icon">≈</span><span>Уровень воды</span><span class="program-node-menu">•••</span></header>
             <div class="program-node-body"><strong>Горизонтальная поверхность воды</strong>
               <label class="program-node-setting" for="program-node-terrain-water-level">Высота уровня</label>
-              <input class="program-node-number" id="program-node-terrain-water-level" data-role="terrain-water-level" type="number" min="1" max="16" step="0.5" value="2.5">
+              <input class="program-node-number" id="program-node-terrain-water-level" data-role="terrain-water-level" type="number" min="1" max="16" step="1" value="3">
               <small>Вода заполняет низины до одной общей высоты</small>
             </div>
             <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>

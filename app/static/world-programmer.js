@@ -22,9 +22,10 @@
   const terrainNoiseNode = document.getElementById("program-node-terrain-noise");
   const terrainSlopeNode = document.getElementById("program-node-terrain-slope");
   const terrainMaterialNode = document.getElementById("program-node-terrain-material");
+  const terrainWaterNode = document.getElementById("program-node-terrain-water");
   const terrainSizeNode = document.getElementById("program-node-terrain-size");
   const terrainBuildNode = document.getElementById("program-node-terrain-build");
-  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode || !blockNode || !clusterNode || !islandNode || !terrainChunkNode || !terrainHeightNode || !terrainNoiseNode || !terrainSlopeNode || !terrainMaterialNode || !terrainSizeNode || !terrainBuildNode) return;
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode || !animationNode || !messageNode || !variableNode || !branchNode || !atmosphereNode || !blockNode || !clusterNode || !islandNode || !terrainChunkNode || !terrainHeightNode || !terrainNoiseNode || !terrainSlopeNode || !terrainMaterialNode || !terrainWaterNode || !terrainSizeNode || !terrainBuildNode) return;
 
   function copyFormState(source, target) {
     const sourceFields = source.querySelectorAll("input, select, textarea");
@@ -160,6 +161,7 @@
       { kind: "terrain-noise", icon: "〰", label: "Шум", className: "is-terrain-noise" },
       { kind: "terrain-slope", icon: "∠", label: "Уклон", className: "is-terrain-slope" },
       { kind: "terrain-material", icon: "◈", label: "Правило породы", className: "is-terrain-material" },
+      { kind: "terrain-water", icon: "≈", label: "Уровень воды", className: "is-terrain-water" },
       { kind: "terrain-size", icon: "▦", label: "Правило размера", className: "is-terrain-size" },
       { kind: "terrain-build", icon: "▧", label: "Сборка поверхности", className: "is-terrain-build" },
       { kind: "animation", icon: "▶", label: "Анимация", className: "is-animation" }
@@ -291,7 +293,7 @@
       kind === "block" ? blockNode : kind === "cluster" ? clusterNode : kind === "island" ? islandNode :
       kind === "terrain-chunk" ? terrainChunkNode : kind === "terrain-height" ? terrainHeightNode :
       kind === "terrain-noise" ? terrainNoiseNode : kind === "terrain-slope" ? terrainSlopeNode :
-      kind === "terrain-material" ? terrainMaterialNode : kind === "terrain-size" ? terrainSizeNode :
+      kind === "terrain-material" ? terrainMaterialNode : kind === "terrain-water" ? terrainWaterNode : kind === "terrain-size" ? terrainSizeNode :
       kind === "terrain-build" ? terrainBuildNode : emptyNode;
     const sequence = ++quickNodeSequence;
     const node = cloneNode(source, "quick-" + sequence, 0);
@@ -1122,6 +1124,7 @@
       { template: terrainMaterialNode, x: x0 + 720, y: y0 + 260, kind: "small-dirt", min: 1, max: 5, slopeMin: 0, slopeMax: 0.8 },
       { template: terrainMaterialNode, x: x0 + 480, y: y0 + 260, kind: "small-stone", min: 2, max: 12, slopeMin: 0.2, slopeMax: 1 },
       { template: terrainSizeNode, x: x0 + 360, y: y0 + 260, sizeRule: true },
+      { template: terrainWaterNode, x: x0 + 240, y: y0 + 520, waterRule: true },
       { template: terrainBuildNode, x: x0 + 240, y: y0 + 260 }
     ];
     startNode.style.left = x0 + "px";
@@ -1136,6 +1139,9 @@
         node.querySelector('[data-role="terrain-material-height-max"]').value = String(item.max);
         node.querySelector('[data-role="terrain-material-slope-min"]').value = String(item.slopeMin);
         node.querySelector('[data-role="terrain-material-slope-max"]').value = String(item.slopeMax);
+      }
+      if (item.waterRule) {
+        node.querySelector('[data-role="terrain-water-level"]').value = "2.5";
       }
       if (item.sizeRule) {
         node.querySelector('[data-role="terrain-size-kind"]').value = "small-stone";
@@ -1761,7 +1767,7 @@
           nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
       }
       if (node.classList.contains("program-node-terrain-material")) {
-        const kind = ["small-sand", "small-dirt", "small-stone", "small-water"].includes(terrainValue("terrain-material-kind"))
+        const kind = ["small-sand", "small-dirt", "small-stone"].includes(terrainValue("terrain-material-kind"))
           ? terrainValue("terrain-material-kind") : "small-dirt";
         return { type: "terrain-material", nodeId: id, kind,
           heightMin: terrainNumber("terrain-material-height-min", 0),
@@ -1769,6 +1775,11 @@
           slopeMin: Math.max(0, Math.min(1, terrainNumber("terrain-material-slope-min", 0))),
           slopeMax: Math.max(0, Math.min(1, terrainNumber("terrain-material-slope-max", 1))),
           blend: Math.max(0.1, Math.min(4, terrainNumber("terrain-material-blend", 1))),
+          nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
+      }
+      if (node.classList.contains("program-node-terrain-water")) {
+        return { type: "terrain-water", nodeId: id,
+          level: Math.max(1, Math.min(16, terrainNumber("terrain-water-level", 2.5))),
           nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
       }
       if (node.classList.contains("program-node-terrain-size")) {
@@ -1936,6 +1947,7 @@
     if (node.classList.contains("program-node-terrain-noise")) return "terrain-noise";
     if (node.classList.contains("program-node-terrain-slope")) return "terrain-slope";
     if (node.classList.contains("program-node-terrain-material")) return "terrain-material";
+    if (node.classList.contains("program-node-terrain-water")) return "terrain-water";
     if (node.classList.contains("program-node-terrain-size")) return "terrain-size";
     if (node.classList.contains("program-node-terrain-build")) return "terrain-build";
     if (node.classList.contains("program-node-block")) return "block";
@@ -2227,6 +2239,7 @@
         height: { base: 3, amplitude: 2.5 },
         noise: { scale: 0.12, strength: 1, seed: 21 },
         slope: { influence: 1 },
+        water: { level: null },
         materials: [
           { kind: "small-sand", heightMin: 0, heightMax: 3, slopeMin: 0, slopeMax: 0.8, blend: 1.5 },
           { kind: "small-dirt", heightMin: 1, heightMax: 5, slopeMin: 0, slopeMax: 0.8, blend: 1.4 },
@@ -2248,6 +2261,7 @@
         height: { ...context.terrain.height },
         noise: { ...context.terrain.noise },
         slope: { ...context.terrain.slope },
+        water: context.terrain.water ? { ...context.terrain.water } : { level: null },
         materials: context.terrain.materials.map(rule => ({ ...rule })),
         sizeRules: context.terrain.sizeRules.map(rule => ({ ...rule })),
         depth: context.terrain.depth
@@ -2271,6 +2285,8 @@
       terrain.noise = { scale: command.scale, strength: command.strength, seed: command.seed };
     } else if (command.type === "terrain-slope") {
       terrain.slope = { influence: command.influence };
+    } else if (command.type === "terrain-water") {
+      terrain.water = { level: command.level };
     } else if (command.type === "terrain-material-reset") {
       // Пользовательская функция со своей цепочкой пород начинает новый набор.
       // Он заменяет все правила, накопленные до вызова функции.

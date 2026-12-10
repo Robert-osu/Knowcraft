@@ -290,6 +290,17 @@
 
   const nodeById = new Map(nodes.map(node => [node.id, node]));
   const storageKey = "devroadmap.world-programmer.v1";
+  const scenesStorageKey = storageKey + ".scenes";
+  const worldEvents = [
+    { id: "initialize", label: "Инициализация" },
+    { id: "start", label: "Запуск" },
+    { id: "update", label: "Обновление" },
+    { id: "fixed-update", label: "Фиксированное обновление" },
+    { id: "pause", label: "Пауза" },
+    { id: "destroy", label: "Завершение" }
+  ];
+  let activeEventId = "initialize";
+  let scenePrograms = {};
   let dragState = null;
   let wireState = null;
   let edges = [];
@@ -768,9 +779,10 @@
 
   function save() {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(snapshot()));
+      scenePrograms[activeEventId] = snapshot();
+      localStorage.setItem(scenesStorageKey, JSON.stringify(scenePrograms));
     } catch (error) {
-      console.warn("Не удалось сохранить сценарий мира:", error);
+      console.warn("Не удалось сохранить сценарий события мира:", error);
     }
   }
 
@@ -901,11 +913,66 @@
 
   function restore() {
     try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) applyProgram(JSON.parse(raw));
+      const savedScenes = localStorage.getItem(scenesStorageKey);
+      if (savedScenes) {
+        const parsedScenes = JSON.parse(savedScenes);
+        if (parsedScenes && typeof parsedScenes === "object" && !Array.isArray(parsedScenes)) {
+          scenePrograms = parsedScenes;
+        }
+      } else {
+        // Совместимость с прежней версией: старый единый граф становится инициализацией.
+        const legacyProgram = localStorage.getItem(storageKey);
+        if (legacyProgram) {
+          scenePrograms.initialize = JSON.parse(legacyProgram);
+          localStorage.setItem(scenesStorageKey, JSON.stringify(scenePrograms));
+        }
+      }
+      const initialProgram = scenePrograms[activeEventId];
+      if (initialProgram) applyProgram(initialProgram);
+      else save();
     } catch (error) {
-      console.warn("Не удалось восстановить сценарий мира:", error);
-      if (status) status.textContent = "Не удалось прочитать сохранённую программу";
+      console.warn("Не удалось восстановить сценарии мира:", error);
+      if (status) status.textContent = "Не удалось прочитать сохранённый сценарий";
+    }
+  }
+
+  function clearActiveGraph() {
+    selectedNodes.clear();
+    closeQuickNodeMenu();
+    nodes.slice().forEach(node => {
+      if (node !== startNode) node.remove();
+    });
+    nodes.splice(0, nodes.length, startNode);
+    nodeById.clear();
+    nodeById.set(startNode.id, startNode);
+    edges = [];
+    quickNodeSequence = 0;
+    startNode.style.left = "180px";
+    startNode.style.top = "260px";
+    renderNodeSelection();
+  }
+
+  function switchWorldEvent(nextEventId) {
+    if (!worldEvents.some(event => event.id === nextEventId) || nextEventId === activeEventId) return;
+    save();
+    activeEventId = nextEventId;
+    clearActiveGraph();
+    const savedProgram = scenePrograms[activeEventId];
+    if (savedProgram) {
+      try {
+        applyProgram(savedProgram);
+      } catch (error) {
+        console.warn("Не удалось открыть сценарий события:", activeEventId, error);
+        if (status) status.textContent = "Не удалось открыть сценарий события";
+      }
+    } else {
+      save();
+    }
+    draw();
+    renderMinimap();
+    if (status) {
+      const event = worldEvents.find(item => item.id === activeEventId);
+      status.textContent = "Сценарий: " + event.label;
     }
   }
 
@@ -938,6 +1005,11 @@
   }
 
   restore();
+  const worldEventSelect = document.getElementById("world-event-select");
+  if (worldEventSelect) {
+    worldEventSelect.value = activeEventId;
+    worldEventSelect.addEventListener("change", () => switchWorldEvent(worldEventSelect.value));
+  }
 
   // Ноды не двигаем автоматически: центрируем только обзор редактора.
   draw();

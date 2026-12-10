@@ -263,14 +263,14 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         const group = new THREE.Group();
         group.name = "small-sandstone-cube";
         const shape = new THREE.Shape();
-        const h = 0.15, r = 0.025;
+        const h = 0.15, r = 0.003;
         shape.moveTo(-h+r,-h); shape.lineTo(h-r,-h); shape.quadraticCurveTo(h,-h,h,-h+r);
         shape.lineTo(h,h-r); shape.quadraticCurveTo(h,h,h-r,h);
         shape.lineTo(-h+r,h); shape.quadraticCurveTo(-h,h,-h,h-r);
         shape.lineTo(-h,-h+r); shape.quadraticCurveTo(-h,-h,-h+r,-h);
         const geometry = new THREE.ExtrudeGeometry(shape, {
           depth: 0.30, steps: 1, bevelEnabled: true,
-          bevelSegments: 3, bevelThickness: 0.012, bevelSize: 0.012, curveSegments: 4
+          bevelSegments: 1, bevelThickness: 0.002, bevelSize: 0.002, curveSegments: 1
         });
         geometry.translate(0, 0, -0.15);
         const material = new THREE.MeshStandardMaterial({

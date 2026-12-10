@@ -547,3 +547,42 @@ body:has(#programmer-view:not(.hidden)){
 .world-programmer-content .programmer-workspace-shell:fullscreen .world-editor-graph-pane .programmer-viewport{height:auto!important}
 @media(max-width:900px){.world-editor-split-layout{grid-template-columns:minmax(260px,var(--world-editor-left,50%)) 8px minmax(220px,1fr)}.world-programmer-content .programmer-workspace-shell{height:calc(100vh - 205px)}}
 @media(max-width:650px){.world-editor-split-layout{grid-template-columns:minmax(190px,var(--world-editor-left,50%)) 7px minmax(170px,1fr)}.world-scene-heading{padding:0 9px}.world-scene-heading small{display:none}.world-scene-state{font-size:9px}.world-editor-graph-pane .programmer-editor-toolbar{padding:8px}}
+
+
+/* World editor controls live in the graph pane's top-right corner. */
+.world-programmer-content .programmer-workspace-shell{height:calc(100vh - 115px);min-height:460px}
+.world-editor-graph-pane .programmer-editor-toolbar{
+  position:relative;inset:auto;z-index:15;
+  display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;
+  gap:10px;flex-wrap:wrap;
+  min-height:58px;padding:9px 12px;
+  box-sizing:border-box;
+  border-bottom:1px solid #e5e9f0;
+  background:#fff;
+}
+.world-editor-toolbar-left,.world-editor-toolbar-right{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.world-editor-toolbar-right{margin-left:auto;justify-content:flex-end}
+.world-editor-toolbar-right .programmer-status{font-size:11px;white-space:nowrap}
+.world-editor-toolbar-right .secondary-button{min-height:36px;padding:0 10px;white-space:nowrap}
+.world-editor-graph-pane .programmer-fullscreen-button{
+  position:static;inset:auto;
+  flex:0 0 36px;width:36px;height:36px;min-height:36px;
+  box-shadow:none;font-size:21px;
+}
+.world-programmer-content .programmer-workspace-shell:fullscreen{height:100vh;min-height:0}
+.world-programmer-content .programmer-workspace-shell:fullscreen .world-editor-graph-pane .programmer-editor-toolbar{padding:10px 14px}
+.world-programmer-content .programmer-workspace-shell:fullscreen .programmer-fullscreen-button{position:static;inset:auto}
+.world-editor-resizing{cursor:col-resize!important;user-select:none!important}
+@media(max-width:900px){
+  .world-programmer-content .programmer-workspace-shell{height:calc(100vh - 90px)}
+  .world-editor-graph-pane .programmer-editor-toolbar{align-items:flex-start}
+  .world-editor-toolbar-right{margin-left:0}
+}
+@media(max-width:650px){
+  .world-programmer-content .programmer-workspace-shell{height:calc(100vh - 84px)}
+  .world-editor-graph-pane .programmer-editor-toolbar{gap:7px;padding:8px}
+  .world-editor-toolbar-left,.world-editor-toolbar-right{gap:6px}
+  .world-editor-toolbar-right .programmer-status{max-width:100px;overflow:hidden;text-overflow:ellipsis}
+  .world-editor-toolbar-right .secondary-button{min-height:32px;padding:0 7px;font-size:10px}
+  .world-editor-graph-pane .programmer-fullscreen-button{width:32px;height:32px;min-height:32px;flex-basis:32px}
+}

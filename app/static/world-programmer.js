@@ -1761,7 +1761,7 @@
           nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
       }
       if (node.classList.contains("program-node-terrain-material")) {
-        const kind = ["small-sand", "small-dirt", "small-stone"].includes(terrainValue("terrain-material-kind"))
+        const kind = ["small-sand", "small-dirt", "small-stone", "small-water"].includes(terrainValue("terrain-material-kind"))
           ? terrainValue("terrain-material-kind") : "small-dirt";
         return { type: "terrain-material", nodeId: id, kind,
           heightMin: terrainNumber("terrain-material-height-min", 0),
@@ -1772,7 +1772,7 @@
           nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
       }
       if (node.classList.contains("program-node-terrain-size")) {
-        const kind = ["small-sand", "small-dirt", "small-stone"].includes(terrainValue("terrain-size-kind"))
+        const kind = ["small-sand", "small-dirt", "small-stone", "small-water"].includes(terrainValue("terrain-size-kind"))
           ? terrainValue("terrain-size-kind") : "small-stone";
         const layer = ["surface", "foundation", "both"].includes(terrainValue("terrain-size-layer"))
           ? terrainValue("terrain-size-layer") : "foundation";

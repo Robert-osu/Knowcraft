@@ -310,9 +310,15 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       return cluster;
     },
     createBlock(kind = "grass") {
-      if (kind === "small-sand") {
+      if (["small-sand", "small-dirt", "small-stone"].includes(kind)) {
+        const palettes = {
+          "small-sand": { name: "small-sandstone-cube", color: 0xd99a45, edge: 0x70431f },
+          "small-dirt": { name: "small-dirt-cube", color: 0x8b5735, edge: 0x4f3021 },
+          "small-stone": { name: "small-stone-cube", color: 0x929b9f, edge: 0x50595e }
+        };
+        const palette = palettes[kind];
         const group = new THREE.Group();
-        group.name = "small-sandstone-cube";
+        group.name = palette.name;
         const shape = new THREE.Shape();
         const h = 0.15, r = 0.006;
         shape.moveTo(-h+r,-h); shape.lineTo(h-r,-h); shape.quadraticCurveTo(h,-h,h,-h+r);
@@ -325,13 +331,13 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         });
         geometry.translate(0, 0, -0.15);
         const material = new THREE.MeshStandardMaterial({
-          color: 0xd99a45, roughness: 0.72, metalness: 0
+          color: palette.color, roughness: kind === "small-stone" ? 0.9 : 0.84, metalness: 0
         });
         const cube = new THREE.Mesh(geometry, material);
         cube.castShadow = true; cube.receiveShadow = true;
         group.add(cube);
         const edgeMaterial = new THREE.LineBasicMaterial({
-          color: 0x70431f, transparent: true, opacity: 0.18
+          color: palette.edge, transparent: true, opacity: 0.18
         });
         group.add(new THREE.LineSegments(
           new THREE.EdgesGeometry(geometry, 28), edgeMaterial

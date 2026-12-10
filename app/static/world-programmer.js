@@ -257,6 +257,7 @@
     nodes.push(node);
     nodeById.set(node.id, node);
     registerDynamicNode(node);
+    if (node.classList.contains("program-node-atmosphere")) applyAtmosphereNode(node);
     selectedNodes.clear();
     selectedNodes.add(node);
     renderNodeSelection();
@@ -1836,6 +1837,13 @@
     if (!runtime?.setAtmosphere) return;
     const presetName = node.querySelector('[data-role="atmosphere-preset"]')?.value || "clear";
     const preset = atmospherePresets[presetName] || atmospherePresets.clear;
+    if (node.dataset.atmospherePreset !== presetName) {
+      const skyInput = node.querySelector('[data-role="atmosphere-sky"]');
+      const fogInput = node.querySelector('[data-role="atmosphere-fog"]');
+      if (skyInput) skyInput.value = preset.sky;
+      if (fogInput) fogInput.checked = preset.fog;
+      node.dataset.atmospherePreset = presetName;
+    }
     const skyColor = node.querySelector('[data-role="atmosphere-sky"]')?.value || preset.sky;
     const fogEnabled = Boolean(node.querySelector('[data-role="atmosphere-fog"]')?.checked);
     const distance = Math.max(20, Math.min(160, Number(node.querySelector('[data-role="atmosphere-distance"]')?.value) || 72));

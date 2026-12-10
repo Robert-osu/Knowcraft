@@ -1877,38 +1877,62 @@
     });
   }
 
+  const previewNodeCache = new Map();
+  let previewAtmosphereSignature = null;
+
   refreshWorldPreview = function refreshWorldPreviewFromConnectedGraph() {
     const runtime = window.worldRuntime;
     if (!runtime?.setAtmosphere) return;
-    // Пересобираем предпросмотр только из нод, достижимых от старта.
-    runtime.clearWorld?.();
-    runtime.setAtmosphere({
-      skyColor: "#000000",
-      fogEnabled: false,
-      ambientIntensity: 0,
-      sunColor: "#ffffff",
-      sunIntensity: 0
-    });
     try {
       const plan = buildCommands();
-      const orderedCommands = [
-        ...plan.commands.filter(command => command.type === "atmosphere"),
-        ...plan.commands.filter(command => command.type !== "atmosphere")
-      ];
-      orderedCommands.forEach(command => {
-        if (command.type === "atmosphere") previewAtmosphereCommand(command);
-        else if (command.type === "block") runtime.createBlock?.(command.blockKind);
-        else if (command.type === "cluster") runtime.createBlockCluster?.(command.blockKind);
+      const atmosphereCommands = plan.commands.filter(command => command.type === "atmosphere");
+      const visualCommands = plan.commands.filter(command =>
+        command.type === "block" || command.type === "cluster"
+      );
+      const activeIds = new Set(visualCommands.map(command => command.nodeId));
+
+      // Удаляем только результаты нод, которые больше не подключены к старту.
+      for (const [nodeId, cached] of previewNodeCache) {
+        if (activeIds.has(nodeId)) continue;
+        cached.object && runtime.removeObject?.(cached.object);
+        previewNodeCache.delete(nodeId);
+      }
+
+      // Атмосфера — глобальное состояние мира, поэтому применяем только итоговую
+      // (последнюю по графу) ноду и только когда её параметры действительно изменились.
+      const activeAtmosphere = atmosphereCommands.at(-1) || null;
+      const atmosphereSignature = activeAtmosphere
+        ? JSON.stringify({
+            nodeId: activeAtmosphere.nodeId,
+            skyColor: activeAtmosphere.skyColor,
+            fogEnabled: activeAtmosphere.fogEnabled,
+            fogDistance: activeAtmosphere.fogDistance,
+            ambientIntensity: activeAtmosphere.ambientIntensity,
+            sunColor: activeAtmosphere.sunColor,
+            sunIntensity: activeAtmosphere.sunIntensity
+          })
+        : "default";
+      if (atmosphereSignature !== previewAtmosphereSignature) {
+        if (activeAtmosphere) previewAtmosphereCommand(activeAtmosphere);
+        else runtime.setAtmosphere({
+          skyColor: "#000000", fogEnabled: false, ambientIntensity: 0,
+          sunColor: "#ffffff", sunIntensity: 0
+        });
+        previewAtmosphereSignature = atmosphereSignature;
+      }
+
+      // Существующие объекты остаются в сцене. Пересоздаём только изменённую ноду.
+      visualCommands.forEach(command => {
+        const signature = JSON.stringify({ type: command.type, blockKind: command.blockKind });
+        const cached = previewNodeCache.get(command.nodeId);
+        if (cached?.signature === signature && cached.object) return;
+        if (cached?.object) runtime.removeObject?.(cached.object);
+        const object = command.type === "block"
+          ? runtime.createBlock?.(command.blockKind)
+          : runtime.createBlockCluster?.(command.blockKind);
+        previewNodeCache.set(command.nodeId, { signature, object: object || null });
       });
     } catch (error) {
-      // Незавершённая программа не должна частично менять мир.
-      runtime.setAtmosphere({
-        skyColor: "#000000",
-        fogEnabled: false,
-        ambientIntensity: 0,
-        sunColor: "#ffffff",
-        sunIntensity: 0
-      });
       if (status) status.textContent = error.message || "Не удалось обновить предпросмотр";
     }
   };

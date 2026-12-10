@@ -2212,7 +2212,8 @@
         depth: 3
       },
       atmosphere: null,
-      materialsOverridden: false
+      materialsOverridden: false,
+      variables: { global: {}, local: {} }
     };
   }
 
@@ -2228,7 +2229,11 @@
         depth: context.terrain.depth
       },
       atmosphere: context.atmosphere ? { ...context.atmosphere } : null,
-      materialsOverridden: context.materialsOverridden
+      materialsOverridden: context.materialsOverridden,
+      variables: {
+        global: { ...context.variables.global },
+        local: { ...context.variables.local }
+      }
     };
   }
 
@@ -2268,39 +2273,74 @@
         fogDistance: command.fogDistance, ambientIntensity: command.ambientIntensity,
         sunColor: command.sunColor, sunIntensity: command.sunIntensity
       };
+    } else if (command.type === "set") {
+      const target = command.scope === "local" ? context.variables.local : context.variables.global;
+      target[command.name] = command.value;
     }
     return context;
   }
 
+  function evaluateProgramCondition(context, command) {
+    const name = command.variable;
+    const value = Object.prototype.hasOwnProperty.call(context.variables.local, name)
+      ? context.variables.local[name]
+      : context.variables.global[name];
+    if (value === undefined) return false;
+    const expected = command.value;
+    switch (command.operator) {
+      case "==": return value === expected;
+      case "!=": return value !== expected;
+      case ">": return Number(value) > Number(expected);
+      case "<": return Number(value) < Number(expected);
+      case ">=": return Number(value) >= Number(expected);
+      case "<=": return Number(value) <= Number(expected);
+      default: return false;
+    }
+  }
+
   function resolveProgramContexts(plan) {
-    const result = { terrainByNode: new Map(), atmosphere: null };
+    const result = {
+      terrainByNode: new Map(),
+      atmosphere: null,
+      reachedNodeIds: new Set(),
+      stoppedAtCycle: false
+    };
     if (!Number.isInteger(plan.entryIndex) || plan.entryIndex < 0) return result;
-    const pending = [{ index: plan.entryIndex, context: createProgramContext() }];
-    const visited = new Set();
+    const pending = [{
+      index: plan.entryIndex,
+      context: createProgramContext(),
+      path: new Set()
+    }];
     let processed = 0;
     while (pending.length && processed++ < 10000) {
       const current = pending.pop();
+      if (current.path.has(current.index)) {
+        result.stoppedAtCycle = true;
+        continue;
+      }
       const command = plan.commands[current.index];
       if (!command) continue;
       const context = applyCommandToProgramContext(current.context, command);
-      const signature = JSON.stringify(context);
-      const visitKey = current.index + "|" + signature;
-      if (visited.has(visitKey)) continue;
-      visited.add(visitKey);
+      result.reachedNodeIds.add(command.nodeId);
       if (command.type === "terrain-build") {
         result.terrainByNode.set(command.nodeId, cloneProgramContext(context).terrain);
       }
       if (context.atmosphere) result.atmosphere = { ...context.atmosphere };
+      const path = new Set(current.path);
+      path.add(current.index);
       if (command.type === "branch") {
-        if (Number.isInteger(command.trueIndex) && command.trueIndex >= 0) {
-          pending.push({ index: command.trueIndex, context: cloneProgramContext(context) });
-        }
-        if (Number.isInteger(command.falseIndex) && command.falseIndex >= 0) {
-          pending.push({ index: command.falseIndex, context: cloneProgramContext(context) });
+        const nextIndex = evaluateProgramCondition(context, command)
+          ? command.trueIndex : command.falseIndex;
+        if (Number.isInteger(nextIndex) && nextIndex >= 0) {
+          pending.push({ index: nextIndex, context: cloneProgramContext(context), path });
         }
       } else if (Number.isInteger(command.nextIndex) && command.nextIndex >= 0) {
-        pending.push({ index: command.nextIndex, context: cloneProgramContext(context) });
+        pending.push({ index: command.nextIndex, context: cloneProgramContext(context), path });
       }
+    }
+    if (processed >= 10000) throw new Error("Предпросмотр остановлен: слишком много шагов в графе");
+    if (result.stoppedAtCycle) {
+      if (status) status.textContent = "В предпросмотре обнаружен цикл: повторный проход остановлен";
     }
     return result;
   }
@@ -2315,7 +2355,8 @@
       const plan = buildCommands();
       const programContexts = resolveProgramContexts(plan);
       const visualCommands = plan.commands.filter(command =>
-        command.type === "block" || command.type === "cluster" || command.type === "island" || command.type === "terrain-build"
+        programContexts.reachedNodeIds.has(command.nodeId) &&
+        (command.type === "block" || command.type === "cluster" || command.type === "island" || command.type === "terrain-build")
       );
       const activeIds = new Set(visualCommands.map(command => command.nodeId));
 
@@ -2344,7 +2385,7 @@
       // Существующие объекты остаются в сцене. Пересоздаём только изменённую ноду.
       visualCommands.forEach(command => {
         const terrainConfig = command.type === "terrain-build"
-          ? (programContexts.terrainByNode.get(command.nodeId) || buildTerrainConfig([command]))
+          ? programContexts.terrainByNode.get(command.nodeId)
           : null;
         const signature = JSON.stringify({
           type: command.type,

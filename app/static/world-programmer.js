@@ -2263,14 +2263,19 @@
         terrain.materials = [];
         context.materialsOverridden = true;
       }
-      terrain.materials.push({
+      const nextRule = {
         kind: command.kind,
         heightMin: Math.min(command.heightMin, command.heightMax),
         heightMax: Math.max(command.heightMin, command.heightMax),
         slopeMin: Math.min(command.slopeMin, command.slopeMax),
         slopeMax: Math.max(command.slopeMin, command.slopeMax),
         blend: command.blend
-      });
+      };
+      // Последнее правило для этой породы переопределяет унаследованное.
+      // Правила других пород остаются в контексте без изменений.
+      const previousRuleIndex = terrain.materials.findIndex(rule => rule.kind === nextRule.kind);
+      if (previousRuleIndex >= 0) terrain.materials.splice(previousRuleIndex, 1);
+      terrain.materials.push(nextRule);
     } else if (command.type === "terrain-size") {
       terrain.sizeRules.push({
         kind: command.kind, layer: command.layer, size: command.size,

@@ -10,8 +10,8 @@
   <link rel="stylesheet" href="/static/styles.css?v=header-hitarea-2">
   <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-logic-branch-2">
   <link rel="stylesheet" href="/static/world-programmer.css?v=function-output-visible-2">
-  <script src="/static/world-programmer.js?v=terrain-size-no-water-1" defer></script>
-  <script type="module" src="/static/world-runtime.js?v=flat-water-surface-1"></script>
+  <script src="/static/world-programmer.js?v=terrain-area-scale-1" defer></script>
+  <script type="module" src="/static/world-runtime.js?v=terrain-area-scale-1"></script>
 </head>
 <body class="world-programmer-page">
   <header class="world-editor-topbar">
@@ -143,12 +143,14 @@
           <article class="program-node program-node-terrain-chunk" id="program-node-terrain-chunk" hidden aria-label="Шаблон области генерации">
             <span class="program-node-port program-node-port-input" data-port="input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">▦</span><span>Область генерации</span><span class="program-node-menu">•••</span></header>
-            <div class="program-node-body"><strong>Только один чанк</strong>
-              <label class="program-node-setting" for="program-node-terrain-chunk-size">Размер чанка</label>
+            <div class="program-node-body"><strong>Область из нескольких чанков</strong>
+              <label class="program-node-setting" for="program-node-terrain-chunk-scale">Масштаб области (чанков по стороне)</label>
+              <input class="program-node-number" id="program-node-terrain-chunk-scale" data-role="terrain-chunk-scale" type="number" min="1" max="8" step="1" value="1">
+              <label class="program-node-setting" for="program-node-terrain-chunk-size">Размер одного чанка</label>
               <select class="program-node-number" id="program-node-terrain-chunk-size" data-role="terrain-chunk-size"><option value="8">8 × 8</option><option value="16" selected>16 × 16</option><option value="32">32 × 32</option></select>
               <label class="program-node-setting" for="program-node-terrain-chunk-x">Координаты чанка X / Z</label>
               <div class="program-node-pair"><input class="program-node-number" id="program-node-terrain-chunk-x" data-role="terrain-chunk-x" type="number" value="0" aria-label="Координата чанка X"><input class="program-node-number" id="program-node-terrain-chunk-z" data-role="terrain-chunk-z" type="number" value="0" aria-label="Координата чанка Z"></div>
-              <small>Генерируется только выбранный чанк, соседние не создаются</small>
+              <small>1 = один чанк, 2 = 2 × 2, 3 = 3 × 3. Координаты задают первый чанк области</small>
             </div>
             <span class="program-node-port program-node-port-output" data-port="output" aria-label="Выход"></span>
           </article>

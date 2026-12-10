@@ -1848,11 +1848,15 @@
         }
         return copy;
       });
-      // Каждая пользовательская нода получает собственную конфигурацию чанка.
-      // Это также восстанавливает конфигурацию для функций, созданных до исправления.
+      // Внутренняя цепочка наследует область и настройки, заданные перед вызовом
+      // пользовательской ноды. Её собственные параметры затем переопределяют унаследованные.
+      const inheritedTerrainConfig = buildTerrainConfig(commands.slice(0, index));
       nested.forEach((item, nestedIndex) => {
         if (item.type === "terrain-build") {
-          item.terrainConfig = buildTerrainConfig(definition.commands.slice(0, nestedIndex + 1));
+          item.terrainConfig = buildTerrainConfig(
+            definition.commands.slice(0, nestedIndex + 1),
+            inheritedTerrainConfig
+          );
         }
       });
       delete command.functionDefinition;
@@ -2144,8 +2148,8 @@
     });
   }
 
-  function buildTerrainConfig(commands) {
-    const config = {
+  function buildTerrainConfig(commands, inheritedConfig = null) {
+    const defaults = {
       chunk: { size: 16, x: 0, z: 0 },
       height: { base: 3, amplitude: 2.5 },
       noise: { scale: 0.12, strength: 1, seed: 21 },
@@ -2157,6 +2161,16 @@
       ],
       sizeRules: [],
       depth: 3
+    };
+    const base = inheritedConfig || defaults;
+    const config = {
+      chunk: { ...base.chunk },
+      height: { ...base.height },
+      noise: { ...base.noise },
+      slope: { ...base.slope },
+      materials: base.materials.map(rule => ({ ...rule })),
+      sizeRules: base.sizeRules.map(rule => ({ ...rule })),
+      depth: base.depth
     };
     let hasMaterialRules = false;
     commands.forEach(command => {

@@ -60,6 +60,11 @@ def index():
     return FileResponse(BASE_DIR / "static" / "index.html")
 
 
+@app.get("/world-programmer", include_in_schema=False)
+def world_programmer():
+    return FileResponse(BASE_DIR / "static" / "world-programmer.html")
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "devroadmap"}

@@ -1510,11 +1510,14 @@
         return { type: "jump", nodeId: id, nextIndex: -1, functionDefinition: definition };
       }
       if (node.classList.contains("program-node-atmosphere")) {
-        const preset = node.querySelector('[data-role="atmosphere-preset"]')?.value || "clear";
         const skyColor = node.querySelector('[data-role="atmosphere-sky"]')?.value || "#9bbbd4";
         const fogEnabled = Boolean(node.querySelector('[data-role="atmosphere-fog"]')?.checked);
         const fogDistance = Math.max(20, Math.min(160, Number(node.querySelector('[data-role="atmosphere-distance"]')?.value) || 72));
-        return { type: "atmosphere", nodeId: id, preset, skyColor, fogEnabled, fogDistance,
+        const ambientIntensity = Math.max(0, Math.min(3, Number(node.querySelector('[data-role="atmosphere-ambient"]')?.value) || 0));
+        const sunColor = node.querySelector('[data-role="atmosphere-sun-color"]')?.value || "#ffffff";
+        const sunIntensity = Math.max(0, Math.min(4, Number(node.querySelector('[data-role="atmosphere-sun"]')?.value) || 0));
+        return { type: "atmosphere", nodeId: id, skyColor, fogEnabled, fogDistance,
+          ambientIntensity, sunColor, sunIntensity,
           nextIndex: indexById.get(resolveExecutable(id)) ?? -1 };
       }
       if (node.classList.contains("program-node-branch")) {
@@ -1829,43 +1832,29 @@
     event.stopPropagation();
   }
 
-  const atmospherePresets = {
-    clear: { sky: "#9bbbd4", fog: false, ambient: 1.7, sun: 2.1, sunColor: "#ffe6bd" },
-    dawn: { sky: "#d99a83", fog: true, ambient: 1.25, sun: 1.35, sunColor: "#ffc18a" },
-    sunset: { sky: "#bd746d", fog: true, ambient: 0.95, sun: 1.1, sunColor: "#ff9a68" },
-    night: { sky: "#101a35", fog: false, ambient: 0.42, sun: 0.18, sunColor: "#9bb8ff" },
-    mist: { sky: "#aebfc5", fog: true, ambient: 1.35, sun: 0.8, sunColor: "#d8e5ed" }
-  };
   function applyAtmosphereNode(node) {
-    const presetName = node.querySelector('[data-role="atmosphere-preset"]')?.value || "clear";
-    const preset = atmospherePresets[presetName] || atmospherePresets.clear;
-    if (node.dataset.atmospherePreset !== presetName) {
-      const skyInput = node.querySelector('[data-role="atmosphere-sky"]');
-      const fogInput = node.querySelector('[data-role="atmosphere-fog"]');
-      if (skyInput) skyInput.value = preset.sky;
-      if (fogInput) fogInput.checked = preset.fog;
-      node.dataset.atmospherePreset = presetName;
-    }
-    const skyColor = node.querySelector('[data-role="atmosphere-sky"]')?.value || preset.sky;
+    const skyColor = node.querySelector('[data-role="atmosphere-sky"]')?.value || "#9bbbd4";
     const fogEnabled = Boolean(node.querySelector('[data-role="atmosphere-fog"]')?.checked);
     const distance = Math.max(20, Math.min(160, Number(node.querySelector('[data-role="atmosphere-distance"]')?.value) || 72));
+    const ambientIntensity = Math.max(0, Math.min(3, Number(node.querySelector('[data-role="atmosphere-ambient"]')?.value) || 0));
+    const sunColor = node.querySelector('[data-role="atmosphere-sun-color"]')?.value || "#ffffff";
+    const sunIntensity = Math.max(0, Math.min(4, Number(node.querySelector('[data-role="atmosphere-sun"]')?.value) || 0));
     return { skyColor, fogEnabled, fogColor: skyColor,
       fogNear: Math.max(8, distance * 0.25), fogFar: distance,
-      ambientIntensity: preset.ambient, sunColor: preset.sunColor, sunIntensity: preset.sun };
+      ambientIntensity, sunColor, sunIntensity };
   }
 
   function previewAtmosphereCommand(command) {
-    const preset = atmospherePresets[command.preset] || atmospherePresets.clear;
     const distance = Math.max(20, Math.min(160, Number(command.fogDistance) || 72));
     window.worldRuntime?.setAtmosphere?.({
-      skyColor: command.skyColor || preset.sky,
+      skyColor: command.skyColor || "#9bbbd4",
       fogEnabled: Boolean(command.fogEnabled),
-      fogColor: command.skyColor || preset.sky,
+      fogColor: command.skyColor || "#9bbbd4",
       fogNear: Math.max(8, distance * 0.25),
       fogFar: distance,
-      ambientIntensity: preset.ambient,
-      sunColor: preset.sunColor,
-      sunIntensity: preset.sun
+      ambientIntensity: Math.max(0, Math.min(3, Number(command.ambientIntensity) || 0)),
+      sunColor: command.sunColor || "#ffffff",
+      sunIntensity: Math.max(0, Math.min(4, Number(command.sunIntensity) || 0))
     });
   }
 
@@ -1878,7 +1867,7 @@
       skyColor: "#000000",
       fogEnabled: false,
       ambientIntensity: 0,
-      sunColor: atmospherePresets.clear.sunColor,
+      sunColor: "#ffffff",
       sunIntensity: 0
     });
     try {
@@ -1892,7 +1881,7 @@
         skyColor: "#000000",
         fogEnabled: false,
         ambientIntensity: 0,
-        sunColor: atmospherePresets.clear.sunColor,
+        sunColor: "#ffffff",
         sunIntensity: 0
       });
       if (status) status.textContent = error.message || "Не удалось обновить предпросмотр";

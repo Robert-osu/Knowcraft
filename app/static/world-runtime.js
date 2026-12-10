@@ -14,7 +14,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9bbbd4);
-  scene.fog = new THREE.Fog(0x9bbbd4, 24, 72);
+  scene.fog = null;
 
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 300);
   camera.position.set(10, 9, 12);
@@ -26,22 +26,6 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   const sunlight = new THREE.DirectionalLight(0xffe6bd, 2.1);
   sunlight.position.set(-8, 14, 7);
   scene.add(sunlight);
-
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(200, 200),
-    new THREE.MeshStandardMaterial({ color: 0x667b61, roughness: 1 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.035;
-  scene.add(ground);
-
-  const grid = new THREE.GridHelper(100, 100, 0x405a66, 0x78908b);
-  grid.position.y = 0.01;
-  scene.add(grid);
-
-  const axes = new THREE.AxesHelper(2.5);
-  axes.position.y = 0.025;
-  scene.add(axes);
 
   try {
     renderer = new THREE.WebGLRenderer({
@@ -260,9 +244,8 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
     camera,
     renderer,
     clearWorld() {
-      const retained = new Set([ground, grid, axes]);
       [...scene.children].forEach(object => {
-        if (retained.has(object) || object === hemisphereLight || object === sunlight) return;
+        if (object === hemisphereLight || object === sunlight) return;
         scene.remove(object);
         object.traverse?.(child => {
           child.geometry?.dispose?.();

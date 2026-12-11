@@ -124,6 +124,7 @@
       terrainByNode: new Map(),
       atmosphere: null,
       reachedNodeIds: new Set(),
+      executionOrder: [],
       stoppedAtCycle: false
     };
     if (!Number.isInteger(plan.entryIndex) || plan.entryIndex < 0) return result;
@@ -141,6 +142,8 @@
       }
       const command = plan.commands[current.index];
       if (!command) continue;
+      // Фиксируем реальный порядок обхода графа, а не порядок команд в массиве.
+      result.executionOrder.push(command.nodeId);
       const context = applyCommandToProgramContext(current.context, command);
       result.reachedNodeIds.add(command.nodeId);
       if (command.type === "terrain-build") {

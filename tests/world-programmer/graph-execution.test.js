@@ -158,6 +158,44 @@ test("фиксирует обратный переход, но анализир�
   assert.equal(plan.commands[1].nextIndex, 0);
 });
 
+
+test("фиксирует цикл, проходящий через выбранную ветку условия", () => {
+  const plan = {
+    entryIndex: 0,
+    commands: [
+      { type: "set", nodeId: "counter", name: "ready", scope: "global", value: true, nextIndex: 1 },
+      { type: "branch", nodeId: "check", variable: "ready", operator: "==", value: true, trueIndex: 0, falseIndex: 2 },
+      { type: "set", nodeId: "unselected", name: "wrong", scope: "global", value: true }
+    ]
+  };
+
+  const result = resolveProgramContexts(plan);
+
+  assert.deepEqual(result.executionOrder, ["counter", "check"]);
+  assert.deepEqual([...result.reachedNodeIds], ["counter", "check"]);
+  assert.deepEqual(result.cycleEdges, [{
+    fromNodeId: "check",
+    toNodeId: "counter",
+    fromIndex: 1,
+    toIndex: 0
+  }]);
+  assert.equal(result.reachedNodeIds.has("unselected"), false);
+});
+
+test("для программы без циклов не создаёт ложных циклических переходов", () => {
+  const result = resolveProgramContexts({
+    entryIndex: 0,
+    commands: [
+      { type: "set", nodeId: "first", name: "value", scope: "global", value: 1, nextIndex: 1 },
+      { type: "set", nodeId: "second", name: "value", scope: "global", value: 2 }
+    ]
+  });
+
+  assert.equal(result.stoppedAtCycle, false);
+  assert.deepEqual(result.cycleEdges, []);
+  assert.deepEqual(result.executionOrder, ["first", "second"]);
+});
+
 test("фиксирует самозацикливание как переход, не повторяя ноду в анализе", () => {
   const result = resolveProgramContexts({
     entryIndex: 0,

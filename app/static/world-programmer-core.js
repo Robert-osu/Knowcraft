@@ -125,11 +125,13 @@
       atmosphere: null,
       reachedNodeIds: new Set(),
       executionOrder: [],
+      cycleEdges: [],
       stoppedAtCycle: false
     };
     if (!Number.isInteger(plan.entryIndex) || plan.entryIndex < 0) return result;
     const pending = [{
       index: plan.entryIndex,
+      fromIndex: null,
       context: createProgramContext(),
       path: new Set()
     }];
@@ -137,15 +139,27 @@
     while (pending.length && processed++ < 10000) {
       const current = pending.pop();
       if (current.path.has(current.index)) {
+        // Анализ предпросмотра не зацикливается, но сам переход остаётся
+        // частью плана и может быть выполнен отдельным runtime-исполнителем.
         result.stoppedAtCycle = true;
+        const from = plan.commands[current.fromIndex];
+        const to = plan.commands[current.index];
+        if (from && to) {
+          result.cycleEdges.push({
+            fromNodeId: from.nodeId,
+            toNodeId: to.nodeId,
+            fromIndex: current.fromIndex,
+            toIndex: current.index
+          });
+        }
         continue;
       }
       const command = plan.commands[current.index];
       if (!command) continue;
       // Фиксируем реальный порядок обхода графа, а не порядок команд в массиве.
       result.executionOrder.push(command.nodeId);
-      const context = applyCommandToProgramContext(current.context, command);
       result.reachedNodeIds.add(command.nodeId);
+      const context = applyCommandToProgramContext(current.context, command);
       if (command.type === "terrain-build") {
         result.terrainByNode.set(command.nodeId, cloneProgramContext(context).terrain);
       }
@@ -156,10 +170,20 @@
         const nextIndex = evaluateProgramCondition(context, command)
           ? command.trueIndex : command.falseIndex;
         if (Number.isInteger(nextIndex) && nextIndex >= 0) {
-          pending.push({ index: nextIndex, context: cloneProgramContext(context), path });
+          pending.push({
+            index: nextIndex,
+            fromIndex: current.index,
+            context: cloneProgramContext(context),
+            path
+          });
         }
       } else if (Number.isInteger(command.nextIndex) && command.nextIndex >= 0) {
-        pending.push({ index: command.nextIndex, context: cloneProgramContext(context), path });
+        pending.push({
+          index: command.nextIndex,
+          fromIndex: current.index,
+          context: cloneProgramContext(context),
+          path
+        });
       }
     }
     if (processed >= 10000) throw new Error("Предпросмотр остановлен: слишком много шагов в графе");

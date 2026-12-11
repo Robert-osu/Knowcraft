@@ -191,10 +191,63 @@
   }
 
 
+  // Runtime-исполнитель проходит по соединениям повторно, в том числе по циклам.
+  // maxSteps нужен для тестов и защитных запусков; обычное завершение определяется
+  // отсутствием следующего перехода, а не повторным посещением ноды.
+  function executeProgramSteps(plan, options = {}) {
+    const maxSteps = Number.isInteger(options.maxSteps) && options.maxSteps > 0
+      ? options.maxSteps
+      : 10000;
+    const result = {
+      status: "finished",
+      stepsExecuted: 0,
+      currentNodeId: null,
+      context: createProgramContext()
+    };
+    if (!Number.isInteger(plan.entryIndex) || plan.entryIndex < 0) return result;
+
+    let index = plan.entryIndex;
+    while (Number.isInteger(index) && index >= 0) {
+      if (options.shouldStop?.()) {
+        result.status = "stopped";
+        return result;
+      }
+      const command = plan.commands[index];
+      if (!command) return result;
+
+      result.context = applyCommandToProgramContext(result.context, command);
+      result.currentNodeId = command.nodeId ?? null;
+      result.stepsExecuted += 1;
+      options.onStep?.({
+        step: result.stepsExecuted,
+        nodeId: result.currentNodeId,
+        command,
+        context: cloneProgramContext(result.context)
+      });
+
+      if (command.type === "branch") {
+        index = evaluateProgramCondition(result.context, command)
+          ? command.trueIndex
+          : command.falseIndex;
+      } else {
+        index = command.nextIndex;
+      }
+
+      if (!Number.isInteger(index) || index < 0) return result;
+      if (result.stepsExecuted >= maxSteps) {
+        result.status = "step-limit";
+        return result;
+      }
+    }
+    return result;
+  }
+
+
 export {
   createProgramContext,
   cloneProgramContext,
   applyCommandToProgramContext,
   evaluateProgramCondition,
-  resolveProgramContexts
+  resolveProgramContexts,
+  executeProgramSteps
 };

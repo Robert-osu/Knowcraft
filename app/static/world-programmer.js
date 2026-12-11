@@ -1,10 +1,4 @@
-import {
-  createProgramContext,
-  cloneProgramContext,
-  applyCommandToProgramContext,
-  evaluateProgramCondition,
-  resolveProgramContexts
-} from "./world-programmer-core.js";
+import { resolveProgramContexts } from "./world-programmer-core.js?v=core-1";
 
 (() => {
   "use strict";

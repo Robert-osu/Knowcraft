@@ -1,7 +1,121 @@
 import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createProgramContext,
+  cloneProgramContext,
+  applyCommandToProgramContext,
+  evaluateProgramCondition,
+  resolveProgramContexts
+} from "../../app/static/world-programmer-core.js";
 
-test.todo("неподключённые ноды не влияют на результат выполнения");
-test.todo("выполняются только ноды, достижимые от события");
-test.todo("ветвление выполняет только выбранную ветку");
-test.todo("пользовательская функция использует общий контекст программы");
-test.todo("правила материалов внутри функции переопределяют предыдущие правила");
+test("создаёт начальный контекст с настройками мира по умолчанию", () => {
+  const context = createProgramContext();
+  assert.deepEqual(context.terrain.chunk, { size: 16, x: 0, z: 0, scale: 1 });
+  assert.deepEqual(context.terrain.height, { base: 3, amplitude: 2.5 });
+  assert.equal(context.terrain.water.level, null);
+  assert.equal(context.terrain.materials.length, 3);
+  assert.deepEqual(context.variables, { global: {}, local: {} });
+});
+
+test("клонирование контекста не разделяет вложенные изменяемые данные", () => {
+  const original = createProgramContext();
+  const copy = cloneProgramContext(original);
+  copy.terrain.chunk.x = 12;
+  copy.terrain.materials[0].kind = "small-stone";
+  copy.variables.global.score = 10;
+  assert.equal(original.terrain.chunk.x, 0);
+  assert.equal(original.terrain.materials[0].kind, "small-sand");
+  assert.equal(original.variables.global.score, undefined);
+});
+
+test("применяет параметры чанка и масштаб области к общему контексту", () => {
+  const context = createProgramContext();
+  applyCommandToProgramContext(context, {
+    type: "terrain-chunk", size: 8, chunkX: -2, chunkZ: 4, scale: 3
+  });
+  assert.deepEqual(context.terrain.chunk, { size: 8, x: -2, z: 4, scale: 3 });
+});
+
+test("новые правила материалов заменяют стандартный набор, а следующие добавляются", () => {
+  const context = createProgramContext();
+  applyCommandToProgramContext(context, {
+    type: "terrain-material", kind: "small-stone",
+    heightMin: 4, heightMax: 2, slopeMin: 0.9, slopeMax: 0.1, blend: 0.5
+  });
+  applyCommandToProgramContext(context, {
+    type: "terrain-material", kind: "small-dirt",
+    heightMin: 1, heightMax: 5, slopeMin: 0, slopeMax: 1, blend: 1
+  });
+  assert.equal(context.terrain.materials.length, 2);
+  assert.deepEqual(context.terrain.materials[0], {
+    kind: "small-stone", heightMin: 2, heightMax: 4,
+    slopeMin: 0.1, slopeMax: 0.9, blend: 0.5
+  });
+});
+
+test("переопределяет унаследованные правила при входе в пользовательскую функцию", () => {
+  const context = createProgramContext();
+  applyCommandToProgramContext(context, { type: "terrain-material-reset" });
+  applyCommandToProgramContext(context, {
+    type: "terrain-material", kind: "small-stone",
+    heightMin: 2, heightMax: 8, slopeMin: 0, slopeMax: 1, blend: 1
+  });
+  assert.equal(context.terrain.materials.length, 1);
+  assert.equal(context.terrain.materials[0].kind, "small-stone");
+});
+
+test("переменная локальной области имеет приоритет при проверке условия", () => {
+  const context = createProgramContext();
+  context.variables.global.score = 5;
+  context.variables.local.score = 8;
+  assert.equal(evaluateProgramCondition(context, {
+    variable: "score", operator: ">", value: 6
+  }), true);
+  assert.equal(evaluateProgramCondition(context, {
+    variable: "missing", operator: "==", value: 0
+  }), false);
+});
+
+test("выполняет только достижимые команды и передаёт контекст до создания ландшафта", () => {
+  const plan = {
+    entryIndex: 0,
+    commands: [
+      { type: "terrain-chunk", nodeId: "chunk", size: 8, chunkX: 1, chunkZ: 2, scale: 2, nextIndex: 1 },
+      { type: "terrain-build", nodeId: "build", depth: 4 },
+      { type: "terrain-chunk", nodeId: "disconnected", size: 32, chunkX: 9, chunkZ: 9, scale: 1 }
+    ]
+  };
+  const result = resolveProgramContexts(plan);
+  assert.deepEqual([...result.reachedNodeIds], ["chunk", "build"]);
+  assert.deepEqual(result.terrainByNode.get("build").chunk, {
+    size: 8, x: 1, z: 2, scale: 2
+  });
+  assert.equal(result.terrainByNode.get("build").depth, 4);
+});
+
+test("условие выбирает только соответствующую ветку графа", () => {
+  const plan = {
+    entryIndex: 0,
+    commands: [
+      { type: "set", nodeId: "score", name: "score", scope: "global", value: 10, nextIndex: 1 },
+      { type: "branch", nodeId: "branch", variable: "score", operator: ">=", value: 10, trueIndex: 2, falseIndex: 3 },
+      { type: "terrain-build", nodeId: "yes", depth: 2 },
+      { type: "terrain-build", nodeId: "no", depth: 7 }
+    ]
+  };
+  const result = resolveProgramContexts(plan);
+  assert.deepEqual([...result.reachedNodeIds], ["score", "branch", "yes"]);
+  assert.equal(result.terrainByNode.get("yes").depth, 2);
+  assert.equal(result.terrainByNode.has("no"), false);
+});
+
+test("обнаруживает цикл и останавливает повторное прохождение", () => {
+  const result = resolveProgramContexts({
+    entryIndex: 0,
+    commands: [
+      { type: "set", nodeId: "loop", name: "counter", scope: "global", value: 1, nextIndex: 0 }
+    ]
+  });
+  assert.equal(result.stoppedAtCycle, true);
+  assert.deepEqual([...result.reachedNodeIds], ["loop"]);
+});

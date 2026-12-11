@@ -134,14 +134,44 @@ test("условие выбирает только соответствующу�
   assert.equal(result.terrainByNode.has("no"), false);
 });
 
-test("обнаруживает цикл и останавливает повторное прохождение", () => {
+test("фиксирует обратный переход, но анализирует каждую ноду цикла только один раз", () => {
+  const plan = {
+    entryIndex: 0,
+    commands: [
+      { type: "set", nodeId: "first", name: "counter", scope: "global", value: 1, nextIndex: 1 },
+      { type: "set", nodeId: "second", name: "counter", scope: "global", value: 2, nextIndex: 0 }
+    ]
+  };
+
+  const result = resolveProgramContexts(plan);
+
+  assert.equal(result.stoppedAtCycle, true);
+  assert.deepEqual(result.executionOrder, ["first", "second"]);
+  assert.deepEqual([...result.reachedNodeIds], ["first", "second"]);
+  assert.deepEqual(result.cycleEdges, [{
+    fromNodeId: "second",
+    toNodeId: "first",
+    fromIndex: 1,
+    toIndex: 0
+  }]);
+  // Обратное соединение не удаляется из исходного плана.
+  assert.equal(plan.commands[1].nextIndex, 0);
+});
+
+test("фиксирует самозацикливание как переход, не повторяя ноду в анализе", () => {
   const result = resolveProgramContexts({
     entryIndex: 0,
     commands: [
       { type: "set", nodeId: "loop", name: "counter", scope: "global", value: 1, nextIndex: 0 }
     ]
   });
+
   assert.equal(result.stoppedAtCycle, true);
-  assert.deepEqual([...result.reachedNodeIds], ["loop"]);
   assert.deepEqual(result.executionOrder, ["loop"]);
+  assert.deepEqual(result.cycleEdges, [{
+    fromNodeId: "loop",
+    toNodeId: "loop",
+    fromIndex: 0,
+    toIndex: 0
+  }]);
 });

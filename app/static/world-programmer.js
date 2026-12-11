@@ -2225,7 +2225,7 @@ import { resolveProgramContexts } from "./world-programmer-core.js?v=core-1";
       const plan = buildCommands();
       const programContexts = resolveProgramContexts(plan);
       if (programContexts.stoppedAtCycle && status) {
-        status.textContent = "В предпросмотре обнаружен цикл: повторный проход остановлен";
+        status.textContent = "В графе есть цикл. Анализ предпросмотра проверяет каждую ноду один раз; циклический переход сохранён в программе.";
       }
       const visualCommands = plan.commands.filter(command =>
         programContexts.reachedNodeIds.has(command.nodeId) &&

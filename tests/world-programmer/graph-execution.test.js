@@ -87,10 +87,35 @@ test("выполняет только достижимые команды и п�
   };
   const result = resolveProgramContexts(plan);
   assert.deepEqual([...result.reachedNodeIds], ["chunk", "build"]);
+  assert.deepEqual(result.executionOrder, ["chunk", "build"]);
   assert.deepEqual(result.terrainByNode.get("build").chunk, {
     size: 8, x: 1, z: 2, scale: 2
   });
   assert.equal(result.terrainByNode.get("build").depth, 4);
+});
+
+test("выполняет ноды по соединениям, а не по порядку команд в массиве", () => {
+  // Массив намеренно расположен в обратном порядке относительно цепочки.
+  // Переходы nextIndex задают правильную последовательность.
+  const plan = {
+    entryIndex: 3,
+    commands: [
+      { type: "terrain-build", nodeId: "build", depth: 4 },
+      { type: "terrain-noise", nodeId: "noise", scale: 0.25, strength: 2, seed: 42, nextIndex: 0 },
+      { type: "terrain-height", nodeId: "height", base: 7, amplitude: 3, nextIndex: 1 },
+      { type: "start", nodeId: "start", nextIndex: 2 }
+    ]
+  };
+
+  const result = resolveProgramContexts(plan);
+
+  assert.deepEqual(result.executionOrder, ["start", "height", "noise", "build"]);
+  assert.deepEqual(result.terrainByNode.get("build").height, {
+    base: 7, amplitude: 3
+  });
+  assert.deepEqual(result.terrainByNode.get("build").noise, {
+    scale: 0.25, strength: 2, seed: 42
+  });
 });
 
 test("условие выбирает только соответствующую ветку графа", () => {
@@ -118,4 +143,5 @@ test("обнаруживает цикл и останавливает повто
   });
   assert.equal(result.stoppedAtCycle, true);
   assert.deepEqual([...result.reachedNodeIds], ["loop"]);
+  assert.deepEqual(result.executionOrder, ["loop"]);
 });

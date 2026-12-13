@@ -2275,19 +2275,14 @@ body.app-modal-open{overflow:hidden}
 }
 
 
-/* Symmetric cascading reveal and hide.
-   Each tab keeps its stagger delay in both directions. */
+/* Randomized, simultaneous tab motion: no cascade and no intentional delay. */
 @media (min-width: 851px) {
-  .sidebar nav .nav-item:nth-child(1) { transition-delay: 0ms; }
-  .sidebar nav .nav-item:nth-child(2) { transition-delay: 55ms; }
-  .sidebar nav .nav-item:nth-child(3) { transition-delay: 110ms; }
-  .sidebar nav .nav-item:nth-child(4) { transition-delay: 165ms; }
-  .sidebar nav .nav-item:nth-child(5) { transition-delay: 220ms; }
-
-  .sidebar:hover nav .nav-item,
-  .sidebar:focus-within nav .nav-item {
-    transform: translateX(0);
+  .sidebar nav .nav-item {
+    transition-duration: var(--tab-motion-duration, 190ms), 180ms, 180ms, 180ms;
+    transition-delay: 0ms;
   }
+  .sidebar:hover nav .nav-item,
+  .sidebar:focus-within nav .nav-item,
   .sidebar .nav-item:hover,
   .sidebar .nav-item:focus-visible {
     transform: translateX(0);

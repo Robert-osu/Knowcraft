@@ -2251,8 +2251,7 @@ body.app-modal-open{overflow:hidden}
     font-size: 18px;
   }
   .sidebar .nav-item:hover,
-  .sidebar .nav-item:focus-visible,
-  .sidebar .nav-item.active {
+  .sidebar .nav-item:focus-visible {
     transform: translateX(0);
   }
   .sidebar .nav-item:hover,

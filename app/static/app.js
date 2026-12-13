@@ -1795,13 +1795,18 @@ function saveNotifications(notifications) {
 
 function ensureWelcomeNotification() {
   const notifications = loadNotifications();
-  if (!notifications.some(item => item.id === WELCOME_NOTIFICATION_ID)) {
+  const welcomeMessage = "Привет! Это твоё пространство для изучения любых знаний. Создавай учебные планы, применяй изученное на практике, сохраняй подтверждения своей работы и отслеживай прогресс. Карточки с интервальными повторениями помогут вовремя возвращаться к важным темам.\n\nНачни с выбора области знаний и двигайся небольшими последовательными шагами. Постепенно ты сможешь увидеть, как новые знания превращаются в реальные навыки и результаты.";
+  const welcomeNotification = notifications.find(item => item.id === WELCOME_NOTIFICATION_ID);
+  if (!welcomeNotification) {
     notifications.unshift({
       id: WELCOME_NOTIFICATION_ID,
       title: "Добро пожаловать в Knowcraft!",
-      message: "Привет! Это твоё пространство для изучения любых знаний. Создавай учебные планы, переходи от теории к практике, сохраняй подтверждения выполненной работы и наблюдай за прогрессом. Карточки с интервальными повторениями помогут возвращаться к важному в нужный момент.\n\nНачни с выбора области знаний и двигайся небольшими последовательными шагами. Пусть каждое занятие оставляет после себя не только новые знания, но и результат.",
+      message: welcomeMessage,
       createdAt: new Date().toISOString()
     });
+    saveNotifications(notifications);
+  } else if (welcomeNotification.message !== welcomeMessage) {
+    welcomeNotification.message = welcomeMessage;
     saveNotifications(notifications);
   }
   return notifications;

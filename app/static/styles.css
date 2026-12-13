@@ -2058,7 +2058,7 @@ body.app-modal-open{overflow:hidden}
   margin-top: 24px;
 }
 @media (max-width: 850px) {
-  .hero { margin-top: 33px; }
+  .hero { margin-top: 0; }
 }
 @media (max-width: 560px) {
   .hero { margin-top: 38px; }
@@ -2074,7 +2074,7 @@ body.app-modal-open{overflow:hidden}
   height: auto;
   min-height: 0;
   --hero-reserved-height: 142px;
-  margin-top: 24px;
+  margin-top: 0;
   margin-bottom: 0;
   padding: 20px 24px;
   overflow: visible;
@@ -2140,7 +2140,7 @@ body.app-modal-open{overflow:hidden}
     --hero-reserved-height: 166px;
     min-height: 0;
     height: auto;
-    margin-top: 38px;
+    margin-top: 0;
     padding: 17px 16px;
     align-items: stretch;
   }

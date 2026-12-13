@@ -1905,39 +1905,76 @@ body.app-modal-open{overflow:hidden}
   min-height: 300px;
 }
 .notifications-content {
-  min-height: 250px;
-  padding: 24px;
+  min-height: 120px;
+  max-height: min(62vh, 560px);
+  overflow-y: auto;
+  padding: 16px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .notification-item {
-  padding: 22px;
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 11px;
   background: var(--surface, #fff);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .16s, background .16s, box-shadow .16s;
+}
+.notification-item:hover {
+  border-color: #cbd2fa;
+  background: #fafaff;
+}
+.notification-item:focus-visible {
+  outline: 3px solid rgba(83,105,220,.22);
+  outline-offset: 2px;
+}
+.notification-item.is-expanded {
+  border-color: #cbd2fa;
+  background: #fbfbff;
+  box-shadow: 0 4px 14px rgba(28,36,48,.06);
 }
 .notification-item-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 13px;
+  margin-bottom: 5px;
   color: var(--muted);
   font-size: var(--font-xs);
 }
 .notification-item-label {
   color: #6577d9;
   font-weight: 700;
-  letter-spacing: .08em;
+  letter-spacing: .06em;
 }
-.notification-item h3 {
-  margin: 0 0 12px;
+.notification-item-title,
+.notification-item-preview,
+.notification-item-message {
+  display: block;
+}
+.notification-item-title {
+  margin-bottom: 3px;
   color: var(--ink);
-  font-size: var(--font-lg);
+  font-size: var(--font-md);
+  font-weight: 700;
 }
-.notification-item p {
-  margin: 0;
+.notification-item-preview {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-sm);
+  line-height: 1.45;
+  text-overflow: ellipsis;
+}
+.notification-item-message {
+  margin-top: 10px;
   color: var(--muted);
   font-size: var(--font-md);
-  line-height: 1.7;
+  line-height: 1.65;
   white-space: normal;
 }
 .notifications-empty {
@@ -1984,7 +2021,7 @@ body.app-modal-open{overflow:hidden}
   .notifications-button { width: 34px; height: 34px; padding: 7px; }
   .notifications-button svg { width: 18px; height: 18px; transform: scaleX(1.2); }
   .notifications-dialog .dialog-head { padding: 17px; }
-  .notifications-content { padding: 16px; }
+  .notifications-content { padding: 12px 16px 16px; }
 }
 
 .notifications-button { position: relative; }

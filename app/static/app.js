@@ -1832,6 +1832,22 @@ async function syncDailyLearningReports() {
   }
 }
 
+
+function scheduleDailyReportCheck() {
+  const nextMidnight = new Date();
+  nextMidnight.setHours(24, 0, 0, 0);
+  const delay = Math.max(1000, nextMidnight.getTime() - Date.now() + 250);
+  window.setTimeout(async () => {
+    await syncDailyLearningReports();
+    scheduleDailyReportCheck();
+  }, delay);
+}
+
+scheduleDailyReportCheck();
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) syncDailyLearningReports();
+});
+
 function saveNotifications(notifications) {
   try {
     localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(notifications));

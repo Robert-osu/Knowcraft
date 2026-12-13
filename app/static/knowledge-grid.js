@@ -37,8 +37,9 @@
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    columns = makeAxis(width, width < 600 ? 48 : 62, 8);
-    rows = makeAxis(height, width < 600 ? 46 : 58, 7);
+    // Wider-than-tall cells give the background a calmer, horizontal rhythm.
+    columns = makeAxis(width, width < 600 ? 69 : 84, width < 600 ? 7 : 9);
+    rows = makeAxis(height, width < 600 ? 46 : 56, 6);
     draw();
   }
 

@@ -2042,3 +2042,11 @@ body.app-modal-open{overflow:hidden}
   pointer-events: none;
 }
 .notifications-badge[hidden] { display: none; }
+
+
+/* Prevent accidental text selection in the sidebar menu. */
+.sidebar nav,
+.sidebar nav * {
+  -webkit-user-select: none;
+  user-select: none;
+}

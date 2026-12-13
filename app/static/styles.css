@@ -1891,8 +1891,9 @@ body.app-modal-open{overflow:hidden}
   outline-offset: 2px;
 }
 .notifications-button svg {
-  width: 23px;
+  width: 20px;
   height: 20px;
+  transform: scaleX(1.2);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -1949,7 +1950,7 @@ body.app-modal-open{overflow:hidden}
   .header-fixed-actions { top: 10px; right: 10px; gap: 6px; }
   .header-fixed-actions .github-link--fixed { font-size: var(--font-sm); padding: 7px 9px; }
   .notifications-button { width: 34px; height: 34px; padding: 7px; }
-  .notifications-button svg { width: 21px; height: 18px; }
+  .notifications-button svg { width: 18px; height: 18px; transform: scaleX(1.2); }
   .notifications-dialog .dialog-head { padding: 17px; }
   .notifications-content { padding: 16px; }
 }

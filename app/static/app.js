@@ -1818,6 +1818,8 @@ function updateNotificationsBadge(notifications) {
   notificationsButton?.setAttribute("title", label);
 }
 
+let expandedNotificationId = null;
+
 function renderNotifications() {
   const content = document.querySelector(".notifications-content");
   const notifications = ensureWelcomeNotification();
@@ -1830,11 +1832,28 @@ function renderNotifications() {
   content.innerHTML = notifications.map(item => {
     const date = new Date(item.createdAt);
     const dateLabel = Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("ru-RU", {day:"numeric", month:"long", year:"numeric"});
-    return '<article class="notification-item"><div class="notification-item-top"><span class="notification-item-label">ПИСЬМО ОТ KNOWCRAFT</span><time>' + esc(dateLabel) + '</time></div><h3>' + esc(item.title) + '</h3><p>' + esc(item.message).replace(/\n/g, "<br>") + '</p></article>';
+    const expanded = item.id === expandedNotificationId;
+    const plainMessage = String(item.message || "").replace(/\s+/g, " ").trim();
+    const preview = plainMessage.length > 105 ? plainMessage.slice(0, 105).trimEnd() + "…" : plainMessage;
+    return '<button class="notification-item' + (expanded ? ' is-expanded' : '') + '" type="button" data-notification-id="' + esc(item.id) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '">' +
+      '<span class="notification-item-top"><span class="notification-item-label">KNOWCRAFT</span><time>' + esc(dateLabel) + '</time></span>' +
+      '<span class="notification-item-title">' + esc(item.title) + '</span>' +
+      (expanded
+        ? '<span class="notification-item-message">' + esc(item.message).replace(/\n/g, "<br>") + '</span>'
+        : '<span class="notification-item-preview">' + esc(preview) + '</span>') +
+      '</button>';
   }).join("");
 }
 
 if (notificationsDialog && notificationsButton) {
+  const notificationsContent = document.querySelector(".notifications-content");
+  notificationsContent?.addEventListener("click", event => {
+    const item = event.target.closest("[data-notification-id]");
+    if (!item) return;
+    const id = item.dataset.notificationId;
+    expandedNotificationId = expandedNotificationId === id ? null : id;
+    renderNotifications();
+  });
   renderNotifications();
   notificationsButton.addEventListener("click", () => {
     // Open first so storage/rendering errors cannot swallow the user's click.

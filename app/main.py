@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .database import get_db
 from .flashcards import router as flashcards_router
-from .models import DailyLearningReport, FlashcardReview, Topic, TopicProgressEvent
+from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, Topic, TopicProgressEvent
 from .schemas import TopicOut, TopicUpdate
 from .startup import initialize_database
 
@@ -215,9 +215,34 @@ def process_daily_reports(payload: DailyReportProcessRequest, db: Session = Depe
     try:
         user_timezone = ZoneInfo(payload.timezone)
     except (ZoneInfoNotFoundError, ValueError):
-        raise HTTPException(status_code=400, detail="Некорректный часовой пояс")
+        raise HTTPException(status_code=400, detail="Нек    today = datetime.now(user_timezone).date()
+    yesterday = today - timedelta(days=1)
+    schedule_state = db.get(DailyReportScheduleState, 1)
+    if schedule_state is None:
+        # First run starts with yesterday; subsequent launches can safely catch up
+        # every completed day since the previous successful check.
+        schedule_state = DailyReportScheduleState(
+            id=1,
+            last_processed_date=(yesterday - timedelta(days=1)).isoformat(),
+            timezone=payload.timezone,
+        )
+        db.add(schedule_state)
+        db.flush()
 
-    today = datetime.now(user_timezone).date()
+    first_day = date.fromisoformat(schedule_state.last_processed_date) + timedelta(days=1)
+    if first_day > yesterday:
+        schedule_state.timezone = payload.timezone
+        db.commit()
+        reports = db.query(DailyLearningReport).order_by(
+            DailyLearningReport.report_date.asc()
+        ).all()
+        return [{
+            "id": f"daily-learning-report-{report.report_date}",
+            "report_date": report.report_date,
+            "created_at": report.created_at,
+            "stats": json.loads(report.stats_json),
+        } for report in reports]
+
     reviews = db.query(FlashcardReview).order_by(
         FlashcardReview.reviewed_at.asc(), FlashcardReview.id.asc()
     ).all()
@@ -234,7 +259,7 @@ def process_daily_reports(payload: DailyReportProcessRequest, db: Session = Depe
             local_day = occurred_at.astimezone(user_timezone).date()
         except (TypeError, ValueError):
             continue
-        if local_day < today:
+        if first_day <= local_day <= yesterday:
             bucket = activity_by_day.setdefault(local_day.isoformat(), {"reviews": [], "topics": []})
             bucket["reviews"].append(review)
 
@@ -246,7 +271,7 @@ def process_daily_reports(payload: DailyReportProcessRequest, db: Session = Depe
             local_day = occurred_at.astimezone(user_timezone).date()
         except (TypeError, ValueError):
             continue
-        if local_day < today:
+        if first_day <= local_day <= yesterday:
             bucket = activity_by_day.setdefault(local_day.isoformat(), {"reviews": [], "topics": []})
             bucket["topics"].append({
                 "topic_id": event.topic_id,
@@ -284,6 +309,9 @@ def process_daily_reports(payload: DailyReportProcessRequest, db: Session = Depe
             created_at=datetime.now(timezone.utc).isoformat(),
             stats_json=json.dumps(stats, ensure_ascii=False),
         ))
+
+    schedule_state.last_processed_date = yesterday.isoformat()
+    schedule_state.timezone = payload.timezone
     db.commit()
 
     reports = db.query(DailyLearningReport).order_by(
@@ -294,7 +322,7 @@ def process_daily_reports(payload: DailyReportProcessRequest, db: Session = Depe
         "report_date": report.report_date,
         "created_at": report.created_at,
         "stats": json.loads(report.stats_json),
-    } for report in reports]
+    } for report in reports]  } for report in reports]
 
 
 @app.get("/api/stats/daily")

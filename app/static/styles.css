@@ -2050,3 +2050,16 @@ body.app-modal-open{overflow:hidden}
   -webkit-user-select: none;
   user-select: none;
 }
+
+
+/* Keep the sticky study banner below the fixed mail/GitHub controls. */
+.hero {
+  top: 58px;
+  margin-top: 24px;
+}
+@media (max-width: 850px) {
+  .hero { margin-top: 33px; }
+}
+@media (max-width: 560px) {
+  .hero { margin-top: 38px; }
+}

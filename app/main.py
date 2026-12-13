@@ -215,12 +215,13 @@ def process_daily_reports(payload: DailyReportProcessRequest, db: Session = Depe
     try:
         user_timezone = ZoneInfo(payload.timezone)
     except (ZoneInfoNotFoundError, ValueError):
-        raise HTTPException(status_code=400, detail="Нек    today = datetime.now(user_timezone).date()
+        raise HTTPException(status_code=400, detail="Некорректный часовой пояс")
+
+    today = datetime.now(user_timezone).date()
     yesterday = today - timedelta(days=1)
     schedule_state = db.get(DailyReportScheduleState, 1)
     if schedule_state is None:
-        # First run starts with yesterday; subsequent launches can safely catch up
-        # every completed day since the previous successful check.
+        # First run starts with yesterday; later launches catch up missed days.
         schedule_state = DailyReportScheduleState(
             id=1,
             last_processed_date=(yesterday - timedelta(days=1)).isoformat(),
@@ -230,87 +231,75 @@ def process_daily_reports(payload: DailyReportProcessRequest, db: Session = Depe
         db.flush()
 
     first_day = date.fromisoformat(schedule_state.last_processed_date) + timedelta(days=1)
-    if first_day > yesterday:
-        schedule_state.timezone = payload.timezone
-        db.commit()
-        reports = db.query(DailyLearningReport).order_by(
-            DailyLearningReport.report_date.asc()
+    if first_day <= yesterday:
+        reviews = db.query(FlashcardReview).order_by(
+            FlashcardReview.reviewed_at.asc(), FlashcardReview.id.asc()
         ).all()
-        return [{
-            "id": f"daily-learning-report-{report.report_date}",
-            "report_date": report.report_date,
-            "created_at": report.created_at,
-            "stats": json.loads(report.stats_json),
-        } for report in reports]
+        topic_events = db.query(TopicProgressEvent).filter(
+            TopicProgressEvent.event_type == "verified"
+        ).order_by(TopicProgressEvent.occurred_at.asc(), TopicProgressEvent.id.asc()).all()
 
-    reviews = db.query(FlashcardReview).order_by(
-        FlashcardReview.reviewed_at.asc(), FlashcardReview.id.asc()
-    ).all()
-    topic_events = db.query(TopicProgressEvent).filter(
-        TopicProgressEvent.event_type == "verified"
-    ).order_by(TopicProgressEvent.occurred_at.asc(), TopicProgressEvent.id.asc()).all()
+        activity_by_day = {}
+        for review in reviews:
+            try:
+                occurred_at = datetime.fromisoformat(review.reviewed_at.replace("Z", "+00:00"))
+                if occurred_at.tzinfo is None:
+                    occurred_at = occurred_at.replace(tzinfo=timezone.utc)
+                local_day = occurred_at.astimezone(user_timezone).date()
+            except (TypeError, ValueError):
+                continue
+            if first_day <= local_day <= yesterday:
+                bucket = activity_by_day.setdefault(local_day.isoformat(), {"reviews": [], "topics": []})
+                bucket["reviews"].append(review)
 
-    activity_by_day = {}
-    for review in reviews:
-        try:
-            occurred_at = datetime.fromisoformat(review.reviewed_at.replace("Z", "+00:00"))
-            if occurred_at.tzinfo is None:
-                occurred_at = occurred_at.replace(tzinfo=timezone.utc)
-            local_day = occurred_at.astimezone(user_timezone).date()
-        except (TypeError, ValueError):
-            continue
-        if first_day <= local_day <= yesterday:
-            bucket = activity_by_day.setdefault(local_day.isoformat(), {"reviews": [], "topics": []})
-            bucket["reviews"].append(review)
+        for event in topic_events:
+            try:
+                occurred_at = datetime.fromisoformat(event.occurred_at.replace("Z", "+00:00"))
+                if occurred_at.tzinfo is None:
+                    occurred_at = occurred_at.replace(tzinfo=timezone.utc)
+                local_day = occurred_at.astimezone(user_timezone).date()
+            except (TypeError, ValueError):
+                continue
+            if first_day <= local_day <= yesterday:
+                bucket = activity_by_day.setdefault(local_day.isoformat(), {"reviews": [], "topics": []})
+                bucket["topics"].append({
+                    "topic_id": event.topic_id,
+                    "title": event.topic_title,
+                    "subject_id": event.subject_id,
+                    "stage": event.stage,
+                })
 
-    for event in topic_events:
-        try:
-            occurred_at = datetime.fromisoformat(event.occurred_at.replace("Z", "+00:00"))
-            if occurred_at.tzinfo is None:
-                occurred_at = occurred_at.replace(tzinfo=timezone.utc)
-            local_day = occurred_at.astimezone(user_timezone).date()
-        except (TypeError, ValueError):
-            continue
-        if first_day <= local_day <= yesterday:
-            bucket = activity_by_day.setdefault(local_day.isoformat(), {"reviews": [], "topics": []})
-            bucket["topics"].append({
-                "topic_id": event.topic_id,
-                "title": event.topic_title,
-                "subject_id": event.subject_id,
-                "stage": event.stage,
-            })
-
-    existing_dates = {
-        value for (value,) in db.query(DailyLearningReport.report_date).all()
-    }
-    for report_date in sorted(activity_by_day):
-        if report_date in existing_dates:
-            continue
-        activity = activity_by_day[report_date]
-        final_rating_by_card = {}
-        for review in activity["reviews"]:
-            final_rating_by_card[review.flashcard_id] = review.rating
-        successful = sum(rating != "again" for rating in final_rating_by_card.values())
-        forgotten = sum(rating == "again" for rating in final_rating_by_card.values())
-        stats = {
-            "date": report_date,
-            "cards": {
-                "successful": successful,
-                "forgotten": forgotten,
-                "reviewed": len(final_rating_by_card),
-            },
-            "verified_topics": activity["topics"],
-            "activity": bool(final_rating_by_card or activity["topics"]),
+        existing_dates = {
+            value for (value,) in db.query(DailyLearningReport.report_date).all()
         }
-        if not stats["activity"]:
-            continue
-        db.add(DailyLearningReport(
-            report_date=report_date,
-            created_at=datetime.now(timezone.utc).isoformat(),
-            stats_json=json.dumps(stats, ensure_ascii=False),
-        ))
+        for report_date in sorted(activity_by_day):
+            if report_date in existing_dates:
+                continue
+            activity = activity_by_day[report_date]
+            final_rating_by_card = {}
+            for review in activity["reviews"]:
+                final_rating_by_card[review.flashcard_id] = review.rating
+            successful = sum(rating != "again" for rating in final_rating_by_card.values())
+            forgotten = sum(rating == "again" for rating in final_rating_by_card.values())
+            stats = {
+                "date": report_date,
+                "cards": {
+                    "successful": successful,
+                    "forgotten": forgotten,
+                    "reviewed": len(final_rating_by_card),
+                },
+                "verified_topics": activity["topics"],
+                "activity": bool(final_rating_by_card or activity["topics"]),
+            }
+            if stats["activity"]:
+                db.add(DailyLearningReport(
+                    report_date=report_date,
+                    created_at=datetime.now(timezone.utc).isoformat(),
+                    stats_json=json.dumps(stats, ensure_ascii=False),
+                ))
 
-    schedule_state.last_processed_date = yesterday.isoformat()
+        schedule_state.last_processed_date = yesterday.isoformat()
+
     schedule_state.timezone = payload.timezone
     db.commit()
 
@@ -322,7 +311,7 @@ def process_daily_reports(payload: DailyReportProcessRequest, db: Session = Depe
         "report_date": report.report_date,
         "created_at": report.created_at,
         "stats": json.loads(report.stats_json),
-    } for report in reports]  } for report in reports]
+    } for report in reports]
 
 
 @app.get("/api/stats/daily")

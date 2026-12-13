@@ -1770,7 +1770,7 @@ if (notificationsDialog && notificationsButton) {
   const tabs = [...sidebar.querySelectorAll("nav .nav-item")];
   const randomizeMotion = () => {
     tabs.forEach(tab => {
-      const duration = 145 + Math.floor(Math.random() * 116);
+      const duration = 320 + Math.floor(Math.random() * 331);
       tab.style.setProperty("--tab-motion-duration", duration + "ms");
     });
   };

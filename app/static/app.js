@@ -1494,9 +1494,13 @@ loadSubjects().then(async () => {
   activateView(savedUiState.view, false);
   await syncDailyLearningReports();
   await refresh();
-  // The cards view has its own lazy request. Wait for its real content before
-  // measuring page height and restoring the saved scroll position.
-  if (activeView === "cards") await ensureFlashcardsLoaded().catch(() => {});
+  // Load the review launcher counters on startup, even when the user stays
+  // on the roadmap. The shared promise prevents duplicate requests if the
+  // cards view or review panel is opened at the same time.
+  const flashcardsReady = ensureFlashcardsLoaded().catch(() => {});
+  // Wait for card content before restoring scroll only when the cards view
+  // is currently active.
+  if (activeView === "cards") await flashcardsReady;
   restoreViewScroll(activeView);
 }).catch(error => {
   console.error("Не удалось загрузить roadmap:", error);

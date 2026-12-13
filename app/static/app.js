@@ -1805,14 +1805,14 @@ async function syncDailyLearningReports() {
       const lines = [
         "Отчёт за: " + new Date(report.report_date + "T00:00:00").toLocaleDateString("ru-RU", {day:"numeric", month:"long", year:"numeric"}),
         "",
-        "Карточки:",
-        "• Не остались в категории «Забыл»: " + (cards.successful || 0),
-        "• Остались в категории «Забыл»: " + (cards.forgotten || 0),
-        "• Всего повторено: " + (cards.reviewed || 0)
+        "Повторение карточек:",
+        "• Удалось вспомнить: " + (cards.successful || 0),
+        "• Нужно повторить ещё раз: " + (cards.forgotten || 0),
+        "• Всего карточек повторено: " + (cards.reviewed || 0)
       ];
       const topics = Array.isArray(stats.verified_topics) ? stats.verified_topics : [];
       if (topics.length) {
-        lines.push("", "Подтверждённые темы:");
+        lines.push("", "Что удалось подтвердить:");
         for (const topic of topics) lines.push("• " + topic.title);
       }
       notifications.unshift({

@@ -2212,10 +2212,18 @@ body.app-modal-open{overflow:hidden}
   .brand-mark {
     transform: rotate(-32deg);
     transform-origin: 50% 50%;
+    animation: brand-peek-tilt 17s ease-in-out infinite;
     transition: transform .42s cubic-bezier(.2,.75,.25,1);
+  }
+  @keyframes brand-peek-tilt {
+    0%, 86%, 100% { transform: rotate(-32deg); }
+    89% { transform: rotate(-40deg); }
+    92% { transform: rotate(-24deg); }
+    95% { transform: rotate(-35deg); }
   }
   .sidebar:hover .brand-mark,
   .sidebar:has(.nav-item:focus-visible) .brand-mark {
+    animation: none;
     transform: rotate(0deg);
   }
   .sidebar:hover .brand,
@@ -2304,4 +2312,9 @@ body.app-modal-open{overflow:hidden}
   .sidebar .nav-item:focus-visible {
     transform: translateX(0);
   }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark { animation: none; }
 }

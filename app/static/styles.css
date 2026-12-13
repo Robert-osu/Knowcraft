@@ -1991,17 +1991,17 @@ body.app-modal-open{overflow:hidden}
 .notifications-badge {
   position: absolute;
   top: -6px;
-  right: -6px;
+  right: -9px;
   display: grid;
   place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
   border: 2px solid #fff;
   border-radius: 999px;
   background: #e34b5f;
   color: #fff;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
   line-height: 1;
   box-sizing: content-box;

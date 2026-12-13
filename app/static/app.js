@@ -1685,8 +1685,8 @@ loadSubjects().then(async () => {
   $("stage-filter").value = getStageOrder().includes(savedUiState.stage) ? savedUiState.stage : "all";
   savedUiState.stage = $("stage-filter").value;
   activateView(savedUiState.view, false);
-  await refresh();
   await syncDailyLearningReports();
+  await refresh();
   // The cards view has its own lazy request. Wait for its real content before
   // measuring page height and restoring the saved scroll position.
   if (activeView === "cards") await ensureFlashcardsLoaded().catch(() => {});

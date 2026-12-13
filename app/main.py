@@ -1,9 +1,10 @@
 from contextlib import asynccontextmanager
+from datetime import date, datetime, time, timedelta, timezone
 import json
 import logging
 from pathlib import Path
 import uuid
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
@@ -11,7 +12,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .database import get_db
 from .flashcards import router as flashcards_router
-from .models import Topic
+from .models import FlashcardReview, Topic, TopicProgressEvent
 from .schemas import TopicOut, TopicUpdate
 from .startup import initialize_database
 
@@ -185,11 +186,79 @@ def update_topic(topic_id: int, payload: TopicUpdate, db: Session = Depends(get_
     topic = db.get(Topic, topic_id)
     if not topic:
         raise HTTPException(status_code=404, detail="Тема не найдена")
+    previous_status = topic.status
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(topic, key, value)
+    if previous_status != "verified" and topic.status == "verified":
+        db.add(TopicProgressEvent(
+            topic_id=topic.id,
+            subject_id=topic.subject_id,
+            topic_title=topic.title,
+            stage=topic.stage or "",
+            event_type="verified",
+            occurred_at=datetime.now(timezone.utc).isoformat(),
+        ))
     db.commit()
     db.refresh(topic)
     return topic
+
+
+@app.get("/api/stats/daily")
+def daily_learning_stats(
+    day: date | None = Query(default=None),
+    utc_offset_minutes: int = Query(default=0, ge=-840, le=840),
+    db: Session = Depends(get_db),
+):
+    """Return learning outcomes for one user's local calendar day."""
+    local_day = day or (datetime.now(timezone.utc) + timedelta(minutes=utc_offset_minutes)).date()
+    local_start = datetime.combine(local_day, time.min) - timedelta(minutes=utc_offset_minutes)
+    local_end = local_start + timedelta(days=1)
+    start_iso = local_start.replace(tzinfo=timezone.utc).isoformat()
+    end_iso = local_end.replace(tzinfo=timezone.utc).isoformat()
+
+    reviews = (
+        db.query(FlashcardReview)
+        .filter(FlashcardReview.reviewed_at >= start_iso, FlashcardReview.reviewed_at < end_iso)
+        .order_by(FlashcardReview.reviewed_at.asc(), FlashcardReview.id.asc())
+        .all()
+    )
+    # Count each card once per day, using its final answer for that day.
+    final_rating_by_card = {}
+    for review in reviews:
+        final_rating_by_card[review.flashcard_id] = review.rating
+
+    successful_cards = sum(rating != "again" for rating in final_rating_by_card.values())
+    forgotten_cards = sum(rating == "again" for rating in final_rating_by_card.values())
+
+    verified_events = (
+        db.query(TopicProgressEvent)
+        .filter(
+            TopicProgressEvent.occurred_at >= start_iso,
+            TopicProgressEvent.occurred_at < end_iso,
+            TopicProgressEvent.event_type == "verified",
+        )
+        .order_by(TopicProgressEvent.occurred_at.asc(), TopicProgressEvent.id.asc())
+        .all()
+    )
+    verified_topics = [
+        {
+            "topic_id": event.topic_id,
+            "title": event.topic_title,
+            "subject_id": event.subject_id,
+            "stage": event.stage,
+        }
+        for event in verified_events
+    ]
+    return {
+        "date": local_day.isoformat(),
+        "cards": {
+            "successful": successful_cards,
+            "forgotten": forgotten_cards,
+            "reviewed": len(final_rating_by_card),
+        },
+        "verified_topics": verified_topics,
+        "activity": bool(final_rating_by_card or verified_topics),
+    }
 
 
 @app.get("/api/progress")

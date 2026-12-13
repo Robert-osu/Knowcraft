@@ -1986,3 +1986,25 @@ body.app-modal-open{overflow:hidden}
   .notifications-dialog .dialog-head { padding: 17px; }
   .notifications-content { padding: 16px; }
 }
+
+.notifications-button { position: relative; }
+.notifications-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #e34b5f;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  box-sizing: content-box;
+  pointer-events: none;
+}
+.notifications-badge[hidden] { display: none; }

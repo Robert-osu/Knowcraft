@@ -2200,16 +2200,24 @@ body.app-modal-open{overflow:hidden}
     left: 0;
     width: 146px;
     padding: 0;
-    transform: translateX(-146px);
-    opacity: 0;
+    transform: translateX(-86px);
+    opacity: 1;
     pointer-events: none;
-    transition: transform .32s cubic-bezier(.2,.75,.25,1), opacity .22s ease;
+    transition: transform .42s cubic-bezier(.2,.75,.25,1), opacity .22s ease;
+  }
+  .brand > div {
+    opacity: 0;
+    transition: opacity .2s ease;
   }
   .sidebar:hover .brand,
   .sidebar:has(.nav-item:focus-visible) .brand {
     transform: translateX(0);
     opacity: 1;
     pointer-events: auto;
+  }
+  .sidebar:hover .brand > div,
+  .sidebar:has(.nav-item:focus-visible) .brand > div {
+    opacity: 1;
   }
 
   .sidebar nav {

@@ -1852,3 +1852,104 @@ body.app-modal-open{overflow:hidden}
 @media (prefers-reduced-motion: reduce) {
   .forgotten-card-explosion { display: none; }
 }
+
+
+/* Fixed header actions: notifications sit immediately before the project link. */
+.header-fixed-actions {
+  position: fixed;
+  top: 14px;
+  right: 18px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.header-fixed-actions .github-link--fixed {
+  position: static;
+}
+.notifications-button {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: #5369dc;
+  box-shadow: 0 3px 12px rgba(28,36,48,.12);
+  cursor: pointer;
+  transition: background .16s, border-color .16s, transform .12s;
+}
+.notifications-button:hover {
+  background: #f4f5ff;
+  border-color: #cbd2fa;
+}
+.notifications-button:active { transform: scale(.96); }
+.notifications-button:focus-visible {
+  outline: 3px solid rgba(83,105,220,.25);
+  outline-offset: 2px;
+}
+.notifications-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.notifications-dialog {
+  width: min(560px, calc(100vw - 28px));
+  min-height: 300px;
+}
+.notifications-content {
+  min-height: 250px;
+  padding: 24px;
+}
+.notifications-empty {
+  min-height: 245px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  text-align: center;
+  color: var(--muted);
+}
+.notifications-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin-bottom: 5px;
+  border-radius: 18px;
+  background: #f0f2ff;
+  color: #6577d9;
+}
+.notifications-empty-icon svg {
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.notifications-empty strong {
+  color: var(--ink);
+  font-size: var(--font-lg);
+}
+.notifications-empty > span:last-child {
+  max-width: 300px;
+  font-size: var(--font-md);
+  line-height: 1.5;
+}
+@media(max-width:560px) {
+  .header-fixed-actions { top: 10px; right: 10px; gap: 6px; }
+  .header-fixed-actions .github-link--fixed { font-size: var(--font-sm); padding: 7px 9px; }
+  .notifications-button { width: 34px; height: 34px; padding: 7px; }
+  .notifications-button svg { width: 18px; height: 18px; }
+  .notifications-dialog .dialog-head { padding: 17px; }
+  .notifications-content { padding: 16px; }
+}

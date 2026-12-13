@@ -2179,3 +2179,98 @@ body.app-modal-open{overflow:hidden}
     width: calc(100% - 70px);
   }
 }
+
+
+/* Hover-reveal sidebar: keep the page column fixed while exposing only
+   the brand on rail hover and individual rounded navigation tabs. */
+@media (min-width: 851px) {
+  .sidebar {
+    width: 245px;
+    padding: 28px 18px;
+    overflow: visible;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    z-index: 40;
+  }
+
+  .brand {
+    position: absolute;
+    top: 24px;
+    left: 0;
+    width: 245px;
+    padding: 0 8px 24px;
+    transform: translateX(-245px);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform .32s cubic-bezier(.2,.75,.25,1), opacity .22s ease;
+  }
+  .sidebar:hover .brand,
+  .sidebar:focus-within .brand {
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .sidebar nav {
+    position: absolute;
+    top: 150px;
+    left: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 11px;
+    overflow: visible;
+  }
+  .sidebar .nav-item {
+    position: relative;
+    flex: 0 0 auto;
+    width: 146px;
+    min-height: 48px;
+    padding: 11px 38px 11px 14px;
+    border: 1px solid rgba(135,151,190,.22);
+    border-left: 0;
+    border-radius: 0 25px 25px 0;
+    background: rgba(24,31,49,.92);
+    color: #c4cbe0;
+    text-align: left;
+    white-space: nowrap;
+    box-shadow: 0 5px 18px rgba(9,14,28,.13);
+    transform: translateX(-108px);
+    transition: transform .28s cubic-bezier(.2,.75,.25,1),
+                background .18s ease, color .18s ease, box-shadow .18s ease;
+  }
+  .sidebar .nav-item span {
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    width: auto;
+    transform: translateY(-50%);
+    color: #aebaff;
+    font-size: 18px;
+  }
+  .sidebar .nav-item:hover,
+  .sidebar .nav-item:focus-visible,
+  .sidebar .nav-item.active {
+    transform: translateX(0);
+  }
+  .sidebar .nav-item:hover,
+  .sidebar .nav-item:focus-visible {
+    background: #303b60;
+    color: #fff;
+    box-shadow: 0 8px 22px rgba(9,14,28,.2);
+  }
+  .sidebar .nav-item.active {
+    background: #4659a8;
+    color: #fff;
+  }
+  .sidebar .nav-item.active span { color: #fff; }
+
+  .sidebar-island {
+    width: 100%;
+    margin-top: auto;
+    border: 1px solid rgba(135,151,190,.2);
+    box-shadow: 0 8px 24px rgba(9,14,28,.1);
+  }
+}

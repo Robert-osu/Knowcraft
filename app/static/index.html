@@ -39,7 +39,12 @@
     </section>
     <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small></div>
   </aside>
-  <a class="github-link github-link--fixed" href="https://github.com/Robert-osu/Mine3d" target="_blank" rel="noreferrer">↗ Mine3d на GitHub</a>
+  <div class="header-fixed-actions">
+    <button class="notifications-button" id="notifications-button" type="button" aria-label="Открыть уведомления" title="Уведомления">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 6.5A2.5 2.5 0 0 1 6 4h12a2.5 2.5 0 0 1 2.5 2.5v11A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5z"/><path d="m4.5 6 7.5 6 7.5-6"/></svg>
+    </button>
+    <a class="github-link github-link--fixed" href="https://github.com/Robert-osu/Mine3d" target="_blank" rel="noreferrer">↗ Mine3d на GitHub</a>
+  </div>
   <main class="main">
     <section class="hero">
       <div class="hero-mosaic" id="hero-mosaic" role="button" tabindex="0" aria-label="Запустить волну на мозаике" title="Нажми, чтобы запустить волну"></div>
@@ -303,6 +308,22 @@
       <label class="field-label" for="topic-notes">Заметки / что понял</label>
       <textarea id="topic-notes" class="full-input" rows="4" placeholder="Кратко запиши выводы, решения и вопросы…"></textarea>
       <div class="modal-actions"><span id="save-message" class="muted"></span><button id="save-topic" class="primary-button" type="button">Сохранить</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="notifications-dialog" class="notifications-dialog" aria-labelledby="notifications-title">
+    <form method="dialog" class="dialog-head">
+      <div><div class="eyebrow">KNOWCRAFT</div><h2 id="notifications-title">Уведомления</h2></div>
+      <button class="icon-button" id="close-notifications" type="submit" aria-label="Закрыть">×</button>
+    </form>
+    <div class="notifications-content">
+      <div class="notifications-empty" role="status">
+        <span class="notifications-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" focusable="false"><path d="M7 13a4 4 0 0 1 4-4h26a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4z"/><path d="m8 13 16 13 16-13"/></svg>
+        </span>
+        <strong>Пока нет уведомлений</strong>
+        <span>Здесь будут появляться важные события и обновления.</span>
+      </div>
     </div>
   </dialog>
 

@@ -1853,9 +1853,16 @@ if (notificationsDialog && notificationsButton) {
     renderNotifications();
   });
   renderNotifications();
+  const NOTIFICATIONS_DIALOG_OPEN_KEY = "knowcraft-notifications-dialog-open";
+  try {
+    if (localStorage.getItem(NOTIFICATIONS_DIALOG_OPEN_KEY) === "1" && !notificationsDialog.open) {
+      notificationsDialog.showModal();
+    }
+  } catch (_) {}
   notificationsButton.addEventListener("click", () => {
     // Open first so storage/rendering errors cannot swallow the user's click.
     if (!notificationsDialog.open) notificationsDialog.showModal();
+    try { localStorage.setItem(NOTIFICATIONS_DIALOG_OPEN_KEY, "1"); } catch (_) {}
     const notifications = ensureWelcomeNotification();
     const openedAt = new Date().toISOString();
     const updated = notifications.map(item => item.readAt ? item : {...item, readAt: openedAt});
@@ -1873,6 +1880,7 @@ if (notificationsDialog && notificationsButton) {
     else notificationsDialog.close();
   });
   notificationsDialog.addEventListener("close", () => {
+    try { localStorage.removeItem(NOTIFICATIONS_DIALOG_OPEN_KEY); } catch (_) {}
     if (document.activeElement === document.body) notificationsButton.focus();
   });
 }

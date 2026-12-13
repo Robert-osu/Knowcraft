@@ -1760,3 +1760,22 @@ if (notificationsDialog && notificationsButton) {
     if (document.activeElement === document.body) notificationsButton.focus();
   });
 }
+
+
+// Randomize each sidebar tab's movement speed on every reveal/hide.
+// All tabs start together; variation is in duration, never in a queued delay.
+(() => {
+  const sidebar = document.querySelector(".sidebar");
+  if (!sidebar) return;
+  const tabs = [...sidebar.querySelectorAll("nav .nav-item")];
+  const randomizeMotion = () => {
+    tabs.forEach(tab => {
+      const duration = 145 + Math.floor(Math.random() * 116);
+      tab.style.setProperty("--tab-motion-duration", duration + "ms");
+    });
+  };
+  sidebar.addEventListener("pointerenter", randomizeMotion);
+  sidebar.addEventListener("pointerleave", randomizeMotion);
+  sidebar.addEventListener("focusin", randomizeMotion);
+  sidebar.addEventListener("focusout", randomizeMotion);
+})();

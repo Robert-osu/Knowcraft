@@ -1807,10 +1807,22 @@ function ensureWelcomeNotification() {
   return notifications;
 }
 
+function updateNotificationsBadge(notifications) {
+  const badge = $("notifications-badge");
+  if (!badge) return;
+  const unreadCount = notifications.filter(item => !item.readAt).length;
+  badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+  badge.hidden = unreadCount === 0;
+  const label = unreadCount ? `Уведомления, новых: ${unreadCount}` : "Открыть уведомления";
+  notificationsButton?.setAttribute("aria-label", label);
+  notificationsButton?.setAttribute("title", label);
+}
+
 function renderNotifications() {
   const content = document.querySelector(".notifications-content");
-  if (!content) return;
   const notifications = ensureWelcomeNotification();
+  updateNotificationsBadge(notifications);
+  if (!content) return;
   if (!notifications.length) {
     content.innerHTML = '<div class="notifications-empty" role="status"><strong>Пока нет уведомлений</strong><span>Здесь будут появляться важные события и обновления.</span></div>';
     return;
@@ -1825,6 +1837,11 @@ function renderNotifications() {
 if (notificationsDialog && notificationsButton) {
   renderNotifications();
   notificationsButton.addEventListener("click", () => {
+    const notifications = ensureWelcomeNotification();
+    const openedAt = new Date().toISOString();
+    const updated = notifications.map(item => item.readAt ? item : {...item, readAt: openedAt});
+    saveNotifications(updated);
+    renderNotifications();
     if (window.AppModalManager) AppModalManager.open(notificationsDialog);
     else if (!notificationsDialog.open) notificationsDialog.showModal();
   });

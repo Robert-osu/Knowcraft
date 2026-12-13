@@ -2162,20 +2162,20 @@ body.app-modal-open{overflow:hidden}
   .hero-current-progress { flex-basis: 48px; }
 }
 
-/* Step 1: remove the permanent sidebar surface and reclaim its layout width.
-   Keep the existing sidebar contents in place for the later slide-out work. */
+/* Step 1: remove only the sidebar surface.
+   Preserve the original content column position and width. */
 .sidebar {
   background: transparent;
   border-right: 0;
   box-shadow: none;
 }
 .main {
-  margin-left: 0;
-  width: 100%;
+  margin-left: 245px;
+  width: calc(100% - 245px);
 }
 @media (max-width: 850px) {
   .main {
-    margin-left: 0;
-    width: 100%;
+    margin-left: 70px;
+    width: calc(100% - 70px);
   }
 }

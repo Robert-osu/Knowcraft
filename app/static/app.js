@@ -1818,7 +1818,7 @@ async function syncDailyLearningReports() {
       notifications.unshift({
         id: report.id,
         title: "Итоги обучения за " + new Date(report.report_date + "T00:00:00").toLocaleDateString("ru-RU", {day:"numeric", month:"long"}),
-        message: lines.join("\\n"),
+        message: lines.join("\n"),
         createdAt: report.created_at,
         reportDate: report.report_date,
         sender: "KNOWCRAFT"

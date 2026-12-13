@@ -1835,8 +1835,9 @@ function renderNotifications() {
     const expanded = item.id === expandedNotificationId;
     return '<button class="notification-item' + (expanded ? ' is-expanded' : '') + '" type="button" data-notification-id="' + esc(item.id) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '">' +
       '<span class="notification-item-title">' + esc(item.title) + '</span>' +
+      '<span class="notification-item-top"><span class="notification-item-label">От: ' + esc(item.sender || "KNOWCRAFT") + '</span><time>' + esc(dateLabel) + '</time></span>' +
       (expanded
-        ? '<span class="notification-item-top"><span class="notification-item-label">KNOWCRAFT</span><time>' + esc(dateLabel) + '</time></span><span class="notification-item-message">' + esc(item.message).replace(/\n/g, "<br>") + '</span>'
+        ? '<span class="notification-item-message">' + esc(item.message).replace(/\n/g, "<br>") + '</span>'
         : '') +
       '</button>';
   }).join("");

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Knowcraft">
+  <defs>
+    <linearGradient id="bg" x1="10" y1="8" x2="118" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#211344"/>
+      <stop offset="1" stop-color="#0d102d"/>
+    </linearGradient>
+    <linearGradient id="stem" x1="30" y1="24" x2="54" y2="104" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e0c0ff"/>
+      <stop offset="1" stop-color="#7950e8"/>
+    </linearGradient>
+    <linearGradient id="upper" x1="44" y1="64" x2="99" y2="26" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#a99aff"/>
+      <stop offset="1" stop-color="#7edcff"/>
+    </linearGradient>
+    <linearGradient id="lower" x1="44" y1="64" x2="99" y2="103" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8d7bf0"/>
+      <stop offset="1" stop-color="#ffc477"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="29" fill="url(#bg)"/>
+  <!-- Rounded, dimensional bars rotated into a K -->
+  <g stroke="#08051b" stroke-opacity=".5" stroke-width="3.5" stroke-linejoin="round">
+    <rect x="39" y="35" width="62" height="23" rx="11.5" transform="rotate(-38 70 46.5)" fill="url(#upper)"/>
+    <rect x="39" y="70" width="62" height="23" rx="11.5" transform="rotate(38 70 81.5)" fill="url(#lower)"/>
+    <rect x="30" y="24" width="24" height="80" rx="12" fill="url(#stem)"/>
+  </g>
+  <!-- Glossy highlights -->
+  <g fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="2.2" stroke-linecap="round">
+    <path d="M36 36V91"/>
+    <path d="M49 57 85 29"/>
+    <path d="M49 71 85 99"/>
+  </g>
+  <g fill="#fff" opacity=".18">
+    <ellipse cx="40" cy="31" rx="4" ry="2.5"/>
+    <ellipse cx="87" cy="31" rx="5" ry="2"/>
+    <ellipse cx="87" cy="97" rx="5" ry="2"/>
+  </g>
+</svg>

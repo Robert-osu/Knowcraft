@@ -75,3 +75,33 @@ class DailyNewCardUsage(Base):
 
     local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
     count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class TopicProgressEvent(Base):
+    __tablename__ = "topic_progress_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    topic_id: Mapped[int] = mapped_column(Integer, index=True)
+    subject_id: Mapped[str] = mapped_column(String(80), index=True)
+    topic_title: Mapped[str] = mapped_column(String(160))
+    stage: Mapped[str] = mapped_column(String(40), default="")
+    event_type: Mapped[str] = mapped_column(String(30), default="verified")
+    occurred_at: Mapped[str] = mapped_column(String(40), index=True)
+
+
+
+class DailyLearningReport(Base):
+    __tablename__ = "daily_learning_reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    report_date: Mapped[str] = mapped_column(String(10), unique=True, index=True)
+    created_at: Mapped[str] = mapped_column(String(40), index=True)
+    stats_json: Mapped[str] = mapped_column(Text)
+
+
+class DailyReportScheduleState(Base):
+    __tablename__ = "daily_report_schedule_state"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    last_processed_date: Mapped[str] = mapped_column(String(10))
+    timezone: Mapped[str] = mapped_column(String(100), default="UTC")

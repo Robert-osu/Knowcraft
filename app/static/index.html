@@ -3,46 +3,68 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DevRoadmap</title>
+  <title>Knowcraft</title>
   <meta name="theme-color" content="#111b54">
-  <link rel="icon" type="image/png" href="/static/icon.png?v=app-icon-1">
+  <link rel="icon" type="image/svg+xml" href="/static/knowcraft-mark.svg?v=1">
   <link rel="apple-touch-icon" href="/static/icon.png?v=app-icon-1">
   <link rel="stylesheet" href="/static/settings.css?v=font-scale-3">
-  <link rel="stylesheet" href="/static/styles.css?v=header-hitarea-2">
+  <link rel="stylesheet" href="/static/styles.css?v=sidebar-brand-centered-1">
+  <link rel="stylesheet" href="/static/knowledge-grid.css?v=knowledge-grid-1">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
   <link rel="stylesheet" href="/static/island.css?v=island-zoom-2">
   <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-island-preview-2">
+  <script>
+    // Register the notification launcher before deferred application scripts start.
+    // The header button can become visible while app.js is still initializing.
+    document.addEventListener("click", event => {
+      const button = event.target instanceof Element
+        ? event.target.closest("#notifications-button")
+        : null;
+      if (!button) return;
+      const dialog = document.getElementById("notifications-dialog");
+      if (dialog && !dialog.open && typeof dialog.showModal === "function") {
+        try { localStorage.setItem("knowcraft-notifications-dialog-open", "1"); } catch (_) {}
+        dialog.showModal();
+      }
+    }, true);
+  </script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
   </script>
   <script src="/static/modal-manager.js?v=1" defer></script>
-  <script src="/static/app.js?v=header-hitarea-1" defer></script>
+  <script src="/static/app.js?v=sidebar-brand-centered-1" defer></script>
+  <script src="/static/knowledge-grid.js?v=knowledge-grid-3" defer></script>
   <script src="/static/spider-taunts.js?v=taunts-module-1" defer></script>
   <script src="/static/spider.js?v=taunts-module-1" defer></script>
   <script src="/static/island.js?v=modal-manager-1" defer></script>
   <script src="/static/robot-programmer.js?v=preserve-primary-svg-wire-1" defer></script>
 </head>
 <body>
+  <canvas id="knowledge-grid-background" aria-hidden="true"></canvas>
   <aside class="sidebar">
-    <div class="brand"><img class="brand-mark" src="/static/icon.png" alt=""><div><b>DevRoadmap</b><small>Backend journey</small></div></div>
+    <div class="brand"><img class="brand-mark" src="/static/knowcraft-mark.svg?v=1" alt="" draggable="false"><div><b>Knowcraft</b></div></div>
     <nav>
-      <button class="nav-item active" data-view="roadmap"><span>▦</span> Roadmap</button>
-      <button class="nav-item" data-view="progress"><span>◷</span> Прогресс</button>
-      <button class="nav-item" data-view="cards"><span>▤</span> Карточки</button>
-      <button class="nav-item" data-view="programmer"><span>⌘</span> Программатор</button>
-      <button class="nav-item" data-view="settings"><span>⚙</span> Настройки</button>
+      <button class="nav-item active" data-view="roadmap">Roadmap</button>
+      <button class="nav-item" data-view="progress">Прогресс</button>
+      <button class="nav-item" data-view="cards">Карточки</button>
+      <button class="nav-item" data-view="programmer">Программатор</button>
+      <button class="nav-item" data-view="settings">Настройки</button>
     </nav>
     <section class="sidebar-island" aria-label="Декоративный трёхмерный остров">
       <canvas id="sidebar-island-canvas" aria-hidden="true"></canvas>
       <button class="sidebar-island-expand" type="button" aria-label="Увеличить остров" title="Увеличить остров">⛶</button>
-      <span class="sidebar-island-caption">A LITTLE WORLD</span>
     </section>
     <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small></div>
   </aside>
-  <a class="github-link github-link--fixed" href="https://github.com/Robert-osu/Mine3d" target="_blank" rel="noreferrer">↗ Mine3d на GitHub</a>
+  <div class="header-fixed-actions">
+    <button class="notifications-button" id="notifications-button" type="button" aria-label="Открыть уведомления" title="Уведомления">
+      <span class="notifications-badge" id="notifications-badge" hidden aria-hidden="true"></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 6.5A2.5 2.5 0 0 1 6 4h12a2.5 2.5 0 0 1 2.5 2.5v11A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5z"/><path d="m4.5 6 7.5 6 7.5-6"/></svg>
+    </button>
+    <a class="github-link github-link--fixed" href="https://github.com/Robert-osu/Mine3d" target="_blank" rel="noreferrer">↗ Mine3d на GitHub</a>
+  </div>
   <main class="main">
     <section class="hero">
-      <div class="hero-mosaic" id="hero-mosaic" role="button" tabindex="0" aria-label="Запустить волну на мозаике" title="Нажми, чтобы запустить волну"></div>
       <div class="hero-current">
         <div class="hero-current-copy">
           <div class="hero-topline"><div class="eyebrow light">BACKEND DEVELOPER · ПУТЬ ДО SENIOR</div></div>
@@ -303,6 +325,22 @@
       <label class="field-label" for="topic-notes">Заметки / что понял</label>
       <textarea id="topic-notes" class="full-input" rows="4" placeholder="Кратко запиши выводы, решения и вопросы…"></textarea>
       <div class="modal-actions"><span id="save-message" class="muted"></span><button id="save-topic" class="primary-button" type="button">Сохранить</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="notifications-dialog" class="notifications-dialog" aria-labelledby="notifications-title">
+    <form method="dialog" class="dialog-head">
+      <div><div class="eyebrow">KNOWCRAFT</div><h2 id="notifications-title">Уведомления</h2></div>
+      <button class="icon-button" id="close-notifications" type="submit" aria-label="Закрыть">×</button>
+    </form>
+    <div class="notifications-content">
+      <div class="notifications-empty" role="status">
+        <span class="notifications-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" focusable="false"><path d="M7 13a4 4 0 0 1 4-4h26a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4z"/><path d="m8 13 16 13 16-13"/></svg>
+        </span>
+        <strong>Пока нет уведомлений</strong>
+        <span>Здесь будут появляться важные события и обновления.</span>
+      </div>
     </div>
   </dialog>
 

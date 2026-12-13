@@ -1,9 +1,11 @@
 from contextlib import asynccontextmanager
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import json
 import logging
 from pathlib import Path
 import uuid
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
@@ -11,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .database import get_db
 from .flashcards import router as flashcards_router
-from .models import Topic
+from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, Topic, TopicProgressEvent
 from .schemas import TopicOut, TopicUpdate
 from .startup import initialize_database
 
@@ -185,11 +187,189 @@ def update_topic(topic_id: int, payload: TopicUpdate, db: Session = Depends(get_
     topic = db.get(Topic, topic_id)
     if not topic:
         raise HTTPException(status_code=404, detail="Тема не найдена")
+    previous_status = topic.status
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(topic, key, value)
+    if previous_status != "verified" and topic.status == "verified":
+        db.add(TopicProgressEvent(
+            topic_id=topic.id,
+            subject_id=topic.subject_id,
+            topic_title=topic.title,
+            stage=topic.stage or "",
+            event_type="verified",
+            occurred_at=datetime.now(timezone.utc).isoformat(),
+        ))
     db.commit()
     db.refresh(topic)
     return topic
+
+
+
+class DailyReportProcessRequest(BaseModel):
+    timezone: str = Field(default="UTC", min_length=1, max_length=100)
+
+
+@app.post("/api/reports/daily/process")
+def process_daily_reports(payload: DailyReportProcessRequest, db: Session = Depends(get_db)):
+    """Create missing reports for completed local days and return saved snapshots."""
+    try:
+        user_timezone = ZoneInfo(payload.timezone)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise HTTPException(status_code=400, detail="Некорректный часовой пояс")
+
+    today = datetime.now(user_timezone).date()
+    yesterday = today - timedelta(days=1)
+    schedule_state = db.get(DailyReportScheduleState, 1)
+    if schedule_state is None:
+        # First run starts with yesterday; later launches catch up missed days.
+        schedule_state = DailyReportScheduleState(
+            id=1,
+            last_processed_date=(yesterday - timedelta(days=1)).isoformat(),
+            timezone=payload.timezone,
+        )
+        db.add(schedule_state)
+        db.flush()
+
+    first_day = date.fromisoformat(schedule_state.last_processed_date) + timedelta(days=1)
+    if first_day <= yesterday:
+        reviews = db.query(FlashcardReview).order_by(
+            FlashcardReview.reviewed_at.asc(), FlashcardReview.id.asc()
+        ).all()
+        topic_events = db.query(TopicProgressEvent).filter(
+            TopicProgressEvent.event_type == "verified"
+        ).order_by(TopicProgressEvent.occurred_at.asc(), TopicProgressEvent.id.asc()).all()
+
+        activity_by_day = {}
+        for review in reviews:
+            try:
+                occurred_at = datetime.fromisoformat(review.reviewed_at.replace("Z", "+00:00"))
+                if occurred_at.tzinfo is None:
+                    occurred_at = occurred_at.replace(tzinfo=timezone.utc)
+                local_day = occurred_at.astimezone(user_timezone).date()
+            except (TypeError, ValueError):
+                continue
+            if first_day <= local_day <= yesterday:
+                bucket = activity_by_day.setdefault(local_day.isoformat(), {"reviews": [], "topics": []})
+                bucket["reviews"].append(review)
+
+        for event in topic_events:
+            try:
+                occurred_at = datetime.fromisoformat(event.occurred_at.replace("Z", "+00:00"))
+                if occurred_at.tzinfo is None:
+                    occurred_at = occurred_at.replace(tzinfo=timezone.utc)
+                local_day = occurred_at.astimezone(user_timezone).date()
+            except (TypeError, ValueError):
+                continue
+            if first_day <= local_day <= yesterday:
+                bucket = activity_by_day.setdefault(local_day.isoformat(), {"reviews": [], "topics": []})
+                bucket["topics"].append({
+                    "topic_id": event.topic_id,
+                    "title": event.topic_title,
+                    "subject_id": event.subject_id,
+                    "stage": event.stage,
+                })
+
+        existing_dates = {
+            value for (value,) in db.query(DailyLearningReport.report_date).all()
+        }
+        for report_date in sorted(activity_by_day):
+            if report_date in existing_dates:
+                continue
+            activity = activity_by_day[report_date]
+            final_rating_by_card = {}
+            for review in activity["reviews"]:
+                final_rating_by_card[review.flashcard_id] = review.rating
+            successful = sum(rating != "again" for rating in final_rating_by_card.values())
+            forgotten = sum(rating == "again" for rating in final_rating_by_card.values())
+            stats = {
+                "date": report_date,
+                "cards": {
+                    "successful": successful,
+                    "forgotten": forgotten,
+                    "reviewed": len(final_rating_by_card),
+                },
+                "verified_topics": activity["topics"],
+                "activity": bool(final_rating_by_card or activity["topics"]),
+            }
+            if stats["activity"]:
+                db.add(DailyLearningReport(
+                    report_date=report_date,
+                    created_at=datetime.now(timezone.utc).isoformat(),
+                    stats_json=json.dumps(stats, ensure_ascii=False),
+                ))
+
+        schedule_state.last_processed_date = yesterday.isoformat()
+
+    schedule_state.timezone = payload.timezone
+    db.commit()
+
+    reports = db.query(DailyLearningReport).order_by(
+        DailyLearningReport.report_date.asc()
+    ).all()
+    return [{
+        "id": f"daily-learning-report-{report.report_date}",
+        "report_date": report.report_date,
+        "created_at": report.created_at,
+        "stats": json.loads(report.stats_json),
+    } for report in reports]
+
+
+@app.get("/api/stats/daily")
+def daily_learning_stats(
+    day: date | None = Query(default=None),
+    utc_offset_minutes: int = Query(default=0, ge=-840, le=840),
+    db: Session = Depends(get_db),
+):
+    """Return learning outcomes for one user's local calendar day."""
+    local_day = day or (datetime.now(timezone.utc) + timedelta(minutes=utc_offset_minutes)).date()
+    local_start = datetime.combine(local_day, time.min) - timedelta(minutes=utc_offset_minutes)
+    local_end = local_start + timedelta(days=1)
+    start_iso = local_start.replace(tzinfo=timezone.utc).isoformat()
+    end_iso = local_end.replace(tzinfo=timezone.utc).isoformat()
+
+    reviews = (
+        db.query(FlashcardReview)
+        .filter(FlashcardReview.reviewed_at >= start_iso, FlashcardReview.reviewed_at < end_iso)
+        .order_by(FlashcardReview.reviewed_at.asc(), FlashcardReview.id.asc())
+        .all()
+    )
+    # Count each card once per day, using its final answer for that day.
+    final_rating_by_card = {}
+    for review in reviews:
+        final_rating_by_card[review.flashcard_id] = review.rating
+
+    successful_cards = sum(rating != "again" for rating in final_rating_by_card.values())
+    forgotten_cards = sum(rating == "again" for rating in final_rating_by_card.values())
+
+    verified_events = (
+        db.query(TopicProgressEvent)
+        .filter(
+            TopicProgressEvent.occurred_at >= start_iso,
+            TopicProgressEvent.occurred_at < end_iso,
+            TopicProgressEvent.event_type == "verified",
+        )
+        .order_by(TopicProgressEvent.occurred_at.asc(), TopicProgressEvent.id.asc())
+        .all()
+    )
+    verified_topics = [
+        {
+            "topic_id": event.topic_id,
+            "title": event.topic_title,
+            "subject_id": event.subject_id,
+            "stage": event.stage,
+        }
+        for event in verified_events
+    ]
+    return {
+        "date": local_day.isoformat(),
+        "cards": {
+            "successful": successful_cards,
+            "forgotten": forgotten_cards,
+            "reviewed": len(final_rating_by_card),
+        },
+        "verified_topics": verified_topics,
+        "activity": bool(final_rating_by_card or verified_topics),
+    }
 
 
 @app.get("/api/progress")

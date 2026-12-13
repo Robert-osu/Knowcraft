@@ -87,3 +87,13 @@ class TopicProgressEvent(Base):
     stage: Mapped[str] = mapped_column(String(40), default="")
     event_type: Mapped[str] = mapped_column(String(30), default="verified")
     occurred_at: Mapped[str] = mapped_column(String(40), index=True)
+
+
+
+class DailyLearningReport(Base):
+    __tablename__ = "daily_learning_reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    report_date: Mapped[str] = mapped_column(String(10), unique=True, index=True)
+    created_at: Mapped[str] = mapped_column(String(40), index=True)
+    stats_json: Mapped[str] = mapped_column(Text)

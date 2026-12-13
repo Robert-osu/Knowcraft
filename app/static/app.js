@@ -1686,6 +1686,7 @@ loadSubjects().then(async () => {
   savedUiState.stage = $("stage-filter").value;
   activateView(savedUiState.view, false);
   await refresh();
+  await syncDailyLearningReports();
   // The cards view has its own lazy request. Wait for its real content before
   // measuring page height and restoring the saved scroll position.
   if (activeView === "cards") await ensureFlashcardsLoaded().catch(() => {});
@@ -1784,6 +1785,50 @@ function loadNotifications() {
     return Array.isArray(stored) ? stored.filter(item => item && typeof item.id === "string") : [];
   } catch (_) {
     return [];
+  }
+}
+
+
+async function syncDailyLearningReports() {
+  try {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const reports = await api("/api/reports/daily/process", {
+      method: "POST",
+      body: JSON.stringify({timezone})
+    });
+    const notifications = loadNotifications();
+    const knownIds = new Set(notifications.map(item => item.id));
+    for (const report of reports) {
+      if (knownIds.has(report.id)) continue;
+      const stats = report.stats || {};
+      const cards = stats.cards || {};
+      const lines = [
+        "Отчёт за: " + new Date(report.report_date + "T00:00:00").toLocaleDateString("ru-RU", {day:"numeric", month:"long", year:"numeric"}),
+        "",
+        "Карточки:",
+        "• Не остались в категории «Забыл»: " + (cards.successful || 0),
+        "• Остались в категории «Забыл»: " + (cards.forgotten || 0),
+        "• Всего повторено: " + (cards.reviewed || 0)
+      ];
+      const topics = Array.isArray(stats.verified_topics) ? stats.verified_topics : [];
+      if (topics.length) {
+        lines.push("", "Подтверждённые темы:");
+        for (const topic of topics) lines.push("• " + topic.title);
+      }
+      notifications.unshift({
+        id: report.id,
+        title: "Итоги обучения за " + new Date(report.report_date + "T00:00:00").toLocaleDateString("ru-RU", {day:"numeric", month:"long"}),
+        message: lines.join("\\n"),
+        createdAt: report.created_at,
+        reportDate: report.report_date,
+        sender: "KNOWCRAFT"
+      });
+      knownIds.add(report.id);
+    }
+    if (reports.length) saveNotifications(notifications);
+    renderNotifications();
+  } catch (error) {
+    console.error("Не удалось проверить ежедневные отчёты:", error);
   }
 }
 

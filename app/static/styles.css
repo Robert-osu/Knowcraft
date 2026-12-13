@@ -2209,6 +2209,15 @@ body.app-modal-open{overflow:hidden}
     opacity: 0;
     transition: opacity .2s ease;
   }
+  .brand-mark {
+    transform: rotate(-32deg);
+    transform-origin: 50% 50%;
+    transition: transform .42s cubic-bezier(.2,.75,.25,1);
+  }
+  .sidebar:hover .brand-mark,
+  .sidebar:has(.nav-item:focus-visible) .brand-mark {
+    transform: rotate(0deg);
+  }
   .sidebar:hover .brand,
   .sidebar:has(.nav-item:focus-visible) .brand {
     transform: translateX(0);

@@ -1,15 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Knowcraft">
   <defs>
     <linearGradient id="bg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse"><stop stop-color="#202b72"/><stop offset="1" stop-color="#101638"/></linearGradient>
-    <linearGradient id="book" x1="26" y1="74" x2="102" y2="110" gradientUnits="userSpaceOnUse"><stop stop-color="#fff5d8"/><stop offset="1" stop-color="#d9c7a0"/></linearGradient>
-    <linearGradient id="hat" x1="43" y1="20" x2="88" y2="82" gradientUnits="userSpaceOnUse"><stop stop-color="#a99aff"/><stop offset="1" stop-color="#6656d9"/></linearGradient>
+    <linearGradient id="book" x1="24" y1="76" x2="104" y2="112" gradientUnits="userSpaceOnUse"><stop stop-color="#fff5d8"/><stop offset="1" stop-color="#d9c7a0"/></linearGradient>
+    <linearGradient id="hat" x1="64" y1="20" x2="64" y2="79" gradientUnits="userSpaceOnUse"><stop stop-color="#a99aff"/><stop offset="1" stop-color="#6656d9"/></linearGradient>
   </defs>
   <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#bg)"/>
-  <path d="M20 86c13-8 27-8 44 1 17-9 31-9 44-1v23c-14-8-29-7-44 2-15-9-30-10-44-2z" fill="url(#book)" stroke="#fff4d5" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M64 87v24" stroke="#b49d73" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M35 82c11-4 20-2 29 5 9-7 18-9 29-5" fill="none" stroke="#fff8e8" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M48 73 57 33c2-8 12-10 17-3l24 36c-15-4-32-1-50 7z" fill="url(#hat)" stroke="#c6bcff" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M37 76c16-10 38-13 59-7 7 2 12 7 10 11-2 5-12 6-20 3-17-6-33-5-49 2-8 3-14 1-14-3 0-2 5-5 14-6z" fill="#8878ed" stroke="#c6bcff" stroke-width="2.5"/>
-  <path d="m77 20 3.5 7.5L89 31l-8.5 3.5L77 43l-3.5-8.5L65 31l8.5-3.5z" fill="#ffe7a1"/>
-  <circle cx="100" cy="49" r="3" fill="#ffe7a1"/>
+  <!-- Symmetrical, upright wizard hat -->
+  <path d="M43 73 59 27Q64 17 69 27L85 73Q64 67 43 73Z" fill="url(#hat)" stroke="#c6bcff" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M33 73Q64 62 95 73Q105 77 99 82Q64 92 29 82Q23 77 33 73Z" fill="#8878ed" stroke="#c6bcff" stroke-width="2.5"/>
+  <path d="m64 30 3.2 6.6 7.3 1.1-5.3 5.1 1.3 7.2-6.5-3.4-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1.1z" fill="#ffe7a1"/>
+  <!-- Open book -->
+  <path d="M17 88Q39 78 63 91Q65 92 67 91Q89 78 111 88V108Q87 99 65 113Q63 114 61 113Q39 99 17 108Z" fill="url(#book)" stroke="#fff4d5" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M64 91V112" stroke="#b49d73" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Brown printed lines on both pages -->
+  <g fill="none" stroke="#a8794f" stroke-width="2.8" stroke-linecap="round">
+    <path d="M27 91Q43 86 56 94"/>
+    <path d="M25 98Q42 93 56 101"/>
+    <path d="M27 105Q43 100 57 108"/>
+    <path d="M72 94Q85 86 101 91"/>
+    <path d="M72 101Q86 93 103 98"/>
+    <path d="M71 108Q85 100 101 105"/>
+  </g>
 </svg>

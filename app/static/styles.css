@@ -1901,8 +1901,12 @@ body.app-modal-open{overflow:hidden}
   stroke-linejoin: round;
 }
 .notifications-dialog {
-  width: min(560px, calc(100vw - 28px));
-  min-height: 300px;
+  width: min(860px, calc(100vw - 40px));
+  min-height: min(620px, calc(100dvh - 64px));
+  max-height: calc(100dvh - 48px);
+}
+.notifications-dialog .notifications-content {
+  max-height: min(72vh, 680px);
 }
 .notifications-content {
   min-height: 120px;

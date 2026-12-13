@@ -1771,3 +1771,26 @@ function stopFlashcardClock() {
   flashcardClockTimer = null;
 }
 startFlashcardClock();
+
+// In-app notification center.
+const notificationsDialog = $("notifications-dialog");
+const notificationsButton = $("notifications-button");
+if (notificationsDialog && notificationsButton) {
+  notificationsButton.addEventListener("click", () => {
+    if (window.AppModalManager) AppModalManager.open(notificationsDialog);
+    else if (!notificationsDialog.open) notificationsDialog.showModal();
+  });
+  $("close-notifications")?.addEventListener("click", event => {
+    event.preventDefault();
+    if (window.AppModalManager) AppModalManager.close(notificationsDialog);
+    else if (notificationsDialog.open) notificationsDialog.close();
+  });
+  notificationsDialog.addEventListener("click", event => {
+    if (event.target !== notificationsDialog) return;
+    if (window.AppModalManager) AppModalManager.close(notificationsDialog);
+    else notificationsDialog.close();
+  });
+  notificationsDialog.addEventListener("close", () => {
+    if (document.activeElement === document.body) notificationsButton.focus();
+  });
+}

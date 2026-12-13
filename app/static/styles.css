@@ -1943,7 +1943,7 @@ body.app-modal-open{overflow:hidden}
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 5px;
+  margin: 0 0 5px;
   color: var(--muted);
   font-size: var(--font-xs);
 }
@@ -1958,17 +1958,10 @@ body.app-modal-open{overflow:hidden}
   display: block;
 }
 .notification-item-title {
-  margin-bottom: 3px;
+  margin-bottom: 0;
   color: var(--ink);
   font-size: var(--font-md);
   font-weight: 700;
-}
-.notification-item-preview {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--font-sm);
-  line-height: 1.45;
-  text-overflow: ellipsis;
 }
 .notification-item-message {
   margin-top: 10px;

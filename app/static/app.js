@@ -1775,7 +1775,55 @@ startFlashcardClock();
 // In-app notification center.
 const notificationsDialog = $("notifications-dialog");
 const notificationsButton = $("notifications-button");
+const NOTIFICATIONS_STORAGE_KEY = "knowcraft-notifications-v1";
+const WELCOME_NOTIFICATION_ID = "welcome-to-knowcraft-v1";
+
+function loadNotifications() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(NOTIFICATIONS_STORAGE_KEY) || "[]");
+    return Array.isArray(stored) ? stored.filter(item => item && typeof item.id === "string") : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveNotifications(notifications) {
+  try {
+    localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(notifications));
+  } catch (_) {}
+}
+
+function ensureWelcomeNotification() {
+  const notifications = loadNotifications();
+  if (!notifications.some(item => item.id === WELCOME_NOTIFICATION_ID)) {
+    notifications.unshift({
+      id: WELCOME_NOTIFICATION_ID,
+      title: "Добро пожаловать в Knowcraft!",
+      message: "Привет! Это твоё пространство для изучения любых знаний. Создавай учебные планы, переходи от теории к практике, сохраняй подтверждения выполненной работы и наблюдай за прогрессом. Карточки с интервальными повторениями помогут возвращаться к важному в нужный момент.\n\nНачни с выбора области знаний и двигайся небольшими последовательными шагами. Пусть каждое занятие оставляет после себя не только новые знания, но и результат.",
+      createdAt: new Date().toISOString()
+    });
+    saveNotifications(notifications);
+  }
+  return notifications;
+}
+
+function renderNotifications() {
+  const content = document.querySelector(".notifications-content");
+  if (!content) return;
+  const notifications = ensureWelcomeNotification();
+  if (!notifications.length) {
+    content.innerHTML = '<div class="notifications-empty" role="status"><strong>Пока нет уведомлений</strong><span>Здесь будут появляться важные события и обновления.</span></div>';
+    return;
+  }
+  content.innerHTML = notifications.map(item => {
+    const date = new Date(item.createdAt);
+    const dateLabel = Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("ru-RU", {day:"numeric", month:"long", year:"numeric"});
+    return '<article class="notification-item"><div class="notification-item-top"><span class="notification-item-label">ПИСЬМО ОТ KNOWCRAFT</span><time>' + esc(dateLabel) + '</time></div><h3>' + esc(item.title) + '</h3><p>' + esc(item.message).replace(/\n/g, "<br>") + '</p></article>';
+  }).join("");
+}
+
 if (notificationsDialog && notificationsButton) {
+  renderNotifications();
   notificationsButton.addEventListener("click", () => {
     if (window.AppModalManager) AppModalManager.open(notificationsDialog);
     else if (!notificationsDialog.open) notificationsDialog.showModal();

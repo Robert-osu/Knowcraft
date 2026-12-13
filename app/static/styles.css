@@ -1916,7 +1916,7 @@ body.app-modal-open{overflow:hidden}
 .notification-item {
   display: block;
   width: 100%;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 11px;
   background: var(--surface, #fff);
@@ -1945,7 +1945,7 @@ body.app-modal-open{overflow:hidden}
   gap: 12px;
   margin: 5px 0 0;
   color: var(--muted);
-  font-size: var(--font-xs);
+  font-size: var(--font-sm);
 }
 .notification-item-label {
   color: #6577d9;
@@ -1960,7 +1960,7 @@ body.app-modal-open{overflow:hidden}
 .notification-item-title {
   margin-bottom: 0;
   color: var(--ink);
-  font-size: var(--font-md);
+  font-size: var(--font-lg);
   font-weight: 700;
 }
 .notification-item-message {

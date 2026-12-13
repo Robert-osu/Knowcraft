@@ -11,109 +11,114 @@
   let height = 0;
   let dpr = 1;
   let frame = 0;
-  let columns = [];
-  let rows = [];
+  let points = [];
+  let links = [];
 
-  const makeAxis = (length, base, variation) => {
-    const values = [0];
-    let position = 0;
-    let index = 0;
-    while (position < length + base) {
-      const wobble = Math.sin(index * 1.71) * variation
-        + Math.cos(index * .63) * variation * .45;
-      position += base + wobble;
-      values.push(position);
-      index += 1;
-    }
-    return values;
-  };
-
-  function resize() {
-    const nextWidth = Math.max(1, window.innerWidth);
-    const nextHeight = Math.max(1, window.innerHeight);
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    width = nextWidth;
-    height = nextHeight;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // Wider-than-tall cells give the background a calmer, horizontal rhythm.
-    columns = makeAxis(width, width < 600 ? 69 : 84, width < 600 ? 7 : 9);
-    rows = makeAxis(height, width < 600 ? 46 : 56, 6);
-    draw();
+  // Stable pseudo-random values keep the irregular mesh from changing on every redraw.
+  function noise(column, row, salt = 0) {
+    const value = Math.sin(column * 127.1 + row * 311.7 + salt * 74.7) * 43758.5453;
+    return value - Math.floor(value);
   }
 
-  function pointAt(column, row) {
-    const x = columns[column] + Math.sin(row * 1.23 + column * .71) * 3.2;
-    const y = rows[row] + Math.cos(column * .91 - row * .58) * 3.0;
-    let px = x;
-    let py = y;
+  function buildMesh() {
+    const stepX = width < 600 ? 78 : 102;
+    const stepY = width < 600 ? 62 : 78;
+    const columns = Math.ceil(width / stepX) + 3;
+    const rows = Math.ceil(height / stepY) + 3;
+    points = [];
+    links = [];
 
+    for (let row = 0; row < rows; row += 1) {
+      const line = [];
+      for (let column = 0; column < columns; column += 1) {
+        const x = (column - 1) * stepX
+          + (noise(column, row, 1) - .5) * stepX * .62
+          + (row - 1) * 9;
+        const y = (row - 1) * stepY
+          + (noise(column, row, 2) - .5) * stepY * .66
+          + (column - 1) * 7;
+        line.push({ x, y, column, row });
+      }
+      points.push(line);
+    }
+
+    // Uneven cells plus occasional diagonals make it feel like a loose graph/network.
+    for (let row = 0; row < rows; row += 1) {
+      for (let column = 0; column < columns; column += 1) {
+        if (column + 1 < columns && noise(column, row, 3) > .08) {
+          links.push([points[row][column], points[row][column + 1]]);
+        }
+        if (row + 1 < rows && noise(column, row, 4) > .07) {
+          links.push([points[row][column], points[row + 1][column]]);
+        }
+        if (row + 1 < rows && column + 1 < columns && noise(column, row, 5) > .57) {
+          links.push([points[row][column], points[row + 1][column + 1]]);
+        }
+        if (row + 1 < rows && column > 0 && noise(column, row, 6) > .78) {
+          links.push([points[row][column], points[row + 1][column - 1]]);
+        }
+        if (column + 2 < columns && noise(column, row, 7) > .94) {
+          links.push([points[row][column], points[row][column + 2]]);
+        }
+      }
+    }
+  }
+
+  function movedPoint(point) {
+    let x = point.x;
+    let y = point.y;
     if (pointer.active && !reducedMotion.matches) {
       const dx = x - pointer.x;
       const dy = y - pointer.y;
       const distance = Math.hypot(dx, dy);
       const radius = 190;
-      if (distance < radius && distance > 0.1) {
-        const force = Math.pow(1 - distance / radius, 2) * 15;
-        px += dx / distance * force;
-        py += dy / distance * force;
+      if (distance < radius && distance > .1) {
+        const force = Math.pow(1 - distance / radius, 2) * 17;
+        x += dx / distance * force;
+        y += dy / distance * force;
       }
     }
-    return { x: px, y: py };
+    return { x, y };
   }
 
   function draw() {
     if (document.hidden) return;
     ctx.clearRect(0, 0, width, height);
 
-    const columnCount = columns.length;
-    const rowCount = rows.length;
-    const points = Array.from({ length: rowCount }, (_, row) =>
-      Array.from({ length: columnCount }, (_, column) => pointAt(column, row))
-    );
+    const positions = new Map();
+    for (const line of points) {
+      for (const point of line) positions.set(point, movedPoint(point));
+    }
 
     ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(77, 94, 153, .105)";
+    ctx.strokeStyle = "rgba(77, 94, 153, .12)";
     ctx.beginPath();
-    for (let row = 0; row < rowCount; row += 1) {
-      for (let column = 0; column < columnCount - 1; column += 1) {
-        const a = points[row][column];
-        const b = points[row][column + 1];
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-      }
-    }
-    for (let column = 0; column < columnCount; column += 1) {
-      for (let row = 0; row < rowCount - 1; row += 1) {
-        const a = points[row][column];
-        const b = points[row + 1][column];
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-      }
+    for (const [a, b] of links) {
+      const pa = positions.get(a);
+      const pb = positions.get(b);
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
     }
     ctx.stroke();
 
-    for (let row = 0; row < rowCount; row += 1) {
-      for (let column = 0; column < columnCount; column += 1) {
-        const point = points[row][column];
-        const distance = pointer.active
-          ? Math.hypot(point.x - pointer.x, point.y - pointer.y)
-          : Infinity;
+    for (const line of points) {
+      for (const point of line) {
+        const p = positions.get(point);
+        const distance = pointer.active ? Math.hypot(p.x - pointer.x, p.y - pointer.y) : Infinity;
         const nearCursor = distance < 190;
-        const seed = (column * 17 + row * 29) % 37;
-        const isGold = seed === 4 || seed === 23;
-        const isViolet = seed === 7 || seed === 18 || seed === 31;
-        const radius = nearCursor ? 1.25 + (1 - distance / 190) * 2.1 : (seed % 5 === 0 ? 1.45 : .8);
+        const seed = noise(point.column, point.row, 8);
+        const isGold = seed > .91;
+        const isViolet = seed > .76 && seed <= .91;
+        const radius = nearCursor ? 1.3 + (1 - distance / 190) * 2.1 : (seed > .82 ? 1.45 : .8);
         ctx.beginPath();
-        ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
         ctx.fillStyle = nearCursor
           ? "rgba(105, 112, 218, " + (0.22 + (1 - distance / 190) * .5) + ")"
           : isGold
-            ? "rgba(190, 151, 89, .35)"
+            ? "rgba(190, 151, 89, .38)"
             : isViolet
-              ? "rgba(126, 111, 202, .34)"
-              : "rgba(88, 111, 174, .28)";
+              ? "rgba(126, 111, 202, .36)"
+              : "rgba(88, 111, 174, .3)";
         ctx.fill();
       }
     }
@@ -125,6 +130,17 @@
       ctx.fillStyle = glow;
       ctx.fillRect(pointer.x - 175, pointer.y - 175, 350, 350);
     }
+  }
+
+  function resize() {
+    width = Math.max(1, window.innerWidth);
+    height = Math.max(1, window.innerHeight);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    buildMesh();
+    draw();
   }
 
   function scheduleDraw() {

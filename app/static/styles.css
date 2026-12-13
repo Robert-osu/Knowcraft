@@ -1943,7 +1943,7 @@ body.app-modal-open{overflow:hidden}
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 0 5px;
+  margin: 5px 0 0;
   color: var(--muted);
   font-size: var(--font-xs);
 }

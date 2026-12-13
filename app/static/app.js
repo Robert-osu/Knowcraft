@@ -1850,9 +1850,13 @@ function renderNotifications() {
 
 if (notificationsDialog && notificationsButton) {
   const notificationsContent = document.querySelector(".notifications-content");
+  let lastNotificationOpenAt = 0;
   notificationsContent?.addEventListener("click", event => {
     const item = event.target.closest("[data-notification-id]");
     if (!item) return;
+    const now = Date.now();
+    if (now - lastNotificationOpenAt < 300) return;
+    lastNotificationOpenAt = now;
     const id = item.dataset.notificationId;
     expandedNotificationId = expandedNotificationId === id ? null : id;
     renderNotifications();

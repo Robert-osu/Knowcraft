@@ -4,34 +4,35 @@
       <stop stop-color="#211344"/>
       <stop offset="1" stop-color="#0d102d"/>
     </linearGradient>
-    <linearGradient id="stem" x1="25" y1="24" x2="52" y2="105" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#d5b0ff"/>
+    <linearGradient id="stem" x1="30" y1="24" x2="54" y2="104" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e0c0ff"/>
       <stop offset="1" stop-color="#7950e8"/>
     </linearGradient>
-    <linearGradient id="upper" x1="45" y1="64" x2="94" y2="25" gradientUnits="userSpaceOnUse">
+    <linearGradient id="upper" x1="44" y1="64" x2="99" y2="26" gradientUnits="userSpaceOnUse">
       <stop stop-color="#a99aff"/>
       <stop offset="1" stop-color="#7edcff"/>
     </linearGradient>
-    <linearGradient id="lower" x1="43" y1="64" x2="96" y2="104" gradientUnits="userSpaceOnUse">
+    <linearGradient id="lower" x1="44" y1="64" x2="99" y2="103" gradientUnits="userSpaceOnUse">
       <stop stop-color="#8d7bf0"/>
       <stop offset="1" stop-color="#ffc477"/>
     </linearGradient>
   </defs>
   <rect x="4" y="4" width="120" height="120" rx="29" fill="url(#bg)"/>
-  <g fill="none" stroke="#05051a" stroke-opacity=".42" stroke-width="21" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M39 25V103"/>
-    <path d="M43 64 91 27"/>
-    <path d="M43 64 91 101"/>
+  <!-- Rounded, dimensional bars rotated into a K -->
+  <g stroke="#08051b" stroke-opacity=".5" stroke-width="3.5" stroke-linejoin="round">
+    <rect x="39" y="35" width="62" height="23" rx="11.5" transform="rotate(-38 70 46.5)" fill="url(#upper)"/>
+    <rect x="39" y="70" width="62" height="23" rx="11.5" transform="rotate(38 70 81.5)" fill="url(#lower)"/>
+    <rect x="30" y="24" width="24" height="80" rx="12" fill="url(#stem)"/>
   </g>
-  <g fill="none" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M39 25V103" stroke="url(#stem)"/>
-    <path d="M43 64 91 27" stroke="url(#upper)"/>
-    <path d="M43 64 91 101" stroke="url(#lower)"/>
+  <!-- Glossy highlights -->
+  <g fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="2.2" stroke-linecap="round">
+    <path d="M36 36V91"/>
+    <path d="M49 57 85 29"/>
+    <path d="M49 71 85 99"/>
   </g>
-  <g fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M34 29V99"/>
-    <path d="M47 61 87 30"/>
-    <path d="M47 67 87 98"/>
+  <g fill="#fff" opacity=".18">
+    <ellipse cx="40" cy="31" rx="4" ry="2.5"/>
+    <ellipse cx="87" cy="31" rx="5" ry="2"/>
+    <ellipse cx="87" cy="97" rx="5" ry="2"/>
   </g>
-  <circle cx="43" cy="64" r="5.5" fill="#fff0d2" stroke="#fff" stroke-opacity=".65" stroke-width="1.5"/>
 </svg>

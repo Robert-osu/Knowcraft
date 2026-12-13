@@ -2206,7 +2206,7 @@ body.app-modal-open{overflow:hidden}
     transition: transform .32s cubic-bezier(.2,.75,.25,1), opacity .22s ease;
   }
   .sidebar:hover .brand,
-  .sidebar:focus-within .brand {
+  .sidebar:has(.nav-item:focus-visible) .brand {
     transform: translateX(0);
     opacity: 1;
     pointer-events: auto;
@@ -2282,7 +2282,7 @@ body.app-modal-open{overflow:hidden}
     transition-delay: var(--tab-motion-delay, 0ms), 0ms, 0ms, 0ms;
   }
   .sidebar:hover nav .nav-item,
-  .sidebar:focus-within nav .nav-item,
+  .sidebar:has(.nav-item:focus-visible) nav .nav-item,
   .sidebar .nav-item:hover,
   .sidebar .nav-item:focus-visible {
     transform: translateX(0);

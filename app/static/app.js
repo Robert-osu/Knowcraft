@@ -1833,14 +1833,11 @@ function renderNotifications() {
     const date = new Date(item.createdAt);
     const dateLabel = Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("ru-RU", {day:"numeric", month:"long", year:"numeric"});
     const expanded = item.id === expandedNotificationId;
-    const plainMessage = String(item.message || "").replace(/\s+/g, " ").trim();
-    const preview = plainMessage.length > 105 ? plainMessage.slice(0, 105).trimEnd() + "…" : plainMessage;
     return '<button class="notification-item' + (expanded ? ' is-expanded' : '') + '" type="button" data-notification-id="' + esc(item.id) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '">' +
-      '<span class="notification-item-top"><span class="notification-item-label">KNOWCRAFT</span><time>' + esc(dateLabel) + '</time></span>' +
       '<span class="notification-item-title">' + esc(item.title) + '</span>' +
       (expanded
-        ? '<span class="notification-item-message">' + esc(item.message).replace(/\n/g, "<br>") + '</span>'
-        : '<span class="notification-item-preview">' + esc(preview) + '</span>') +
+        ? '<span class="notification-item-top"><span class="notification-item-label">KNOWCRAFT</span><time>' + esc(dateLabel) + '</time></span><span class="notification-item-message">' + esc(item.message).replace(/\n/g, "<br>") + '</span>'
+        : '') +
       '</button>';
   }).join("");
 }

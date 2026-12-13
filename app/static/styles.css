@@ -2216,10 +2216,8 @@ body.app-modal-open{overflow:hidden}
     transition: transform .42s cubic-bezier(.2,.75,.25,1);
   }
   @keyframes brand-peek-tilt {
-    0%, 86%, 100% { transform: rotate(-32deg); }
-    89% { transform: rotate(-40deg); }
-    92% { transform: rotate(-24deg); }
-    95% { transform: rotate(-35deg); }
+    0%, 70% { transform: rotate(-32deg); }
+    100% { transform: rotate(1408deg); }
   }
   .sidebar:hover .brand-mark,
   .sidebar:has(.nav-item:focus-visible) .brand-mark {

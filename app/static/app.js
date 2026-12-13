@@ -1807,8 +1807,7 @@ async function syncDailyLearningReports() {
         "",
         "Повторение карточек:",
         "• Удалось вспомнить: " + (cards.successful || 0),
-        "• Нужно повторить ещё раз: " + (cards.forgotten || 0),
-        "• Всего карточек повторено: " + (cards.reviewed || 0)
+        "• Нужно повторить ещё раз: " + (cards.forgotten || 0)
       ];
       const topics = Array.isArray(stats.verified_topics) ? stats.verified_topics : [];
       if (topics.length) {

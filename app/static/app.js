@@ -181,197 +181,6 @@ function renderTopics() {
   }
   $("topic-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
 }
-const heroMosaic = $("hero-mosaic");
-const MOSAIC_GAP = 3;
-const MOSAIC_TARGET_CELL = 14;
-let MOSAIC_COLS = 0;
-let MOSAIC_ROWS = 0;
-let mosaicCellSize = 0;
-const mosaicCells = [];
-let mosaicWaveTimer = null;
-let lastMosaicWaveAt = 0;
-let currentMosaicProgress = 0;
-let mosaicWaveCanvas = null;
-let mosaicWaveContext = null;
-let mosaicWaveFrame = 0;
-let activeMosaicWaves = [];
-let mosaicCellRects = [];
-
-
-function rebuildHeroMosaic() {
-  if (!heroMosaic) return;
-  const style = getComputedStyle(heroMosaic);
-  const width = heroMosaic.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-  const height = heroMosaic.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-  if (width <= 0 || height <= 0) return;
-
-  const cols = Math.max(1, Math.floor((width + MOSAIC_GAP) / (MOSAIC_TARGET_CELL + MOSAIC_GAP)));
-  const rows = Math.max(1, Math.floor((height + MOSAIC_GAP) / (MOSAIC_TARGET_CELL + MOSAIC_GAP)));
-  const cellWidth = (width - MOSAIC_GAP * (cols - 1)) / cols;
-  const cellHeight = (height - MOSAIC_GAP * (rows - 1)) / rows;
-  const cellSize = Math.min(cellWidth, cellHeight);
-  if (cols === MOSAIC_COLS && rows === MOSAIC_ROWS && Math.abs(cellSize - mosaicCellSize) < .1) return;
-
-  MOSAIC_COLS = cols;
-  MOSAIC_ROWS = rows;
-  mosaicCellSize = cellSize;
-  mosaicCells.length = 0;
-  heroMosaic.querySelectorAll(".mosaic-cell").forEach(cell => cell.remove());
-  heroMosaic.style.setProperty("--mosaic-cols", MOSAIC_COLS);
-  heroMosaic.style.setProperty("--mosaic-rows", MOSAIC_ROWS);
-  heroMosaic.style.setProperty("--mosaic-cell-size", mosaicCellSize.toFixed(2) + "px");
-
-  const fragment = document.createDocumentFragment();
-  for (let col = 0; col < MOSAIC_COLS; col++) {
-    for (let row = 0; row < MOSAIC_ROWS; row++) {
-      const cell = document.createElement("span");
-      cell.className = "mosaic-cell";
-      cell.dataset.col = col;
-      cell.dataset.row = row;
-      fragment.appendChild(cell);
-      mosaicCells.push(cell);
-    }
-  }
-  heroMosaic.appendChild(fragment);
-  updateHeroMosaic(currentMosaicProgress);
-  ensureMosaicWaveCanvas();
-}
-
-if (heroMosaic) {
-  if ("ResizeObserver" in window) {
-    const mosaicResizeObserver = new ResizeObserver(rebuildHeroMosaic);
-    mosaicResizeObserver.observe(heroMosaic);
-  } else {
-    window.addEventListener("resize", rebuildHeroMosaic, {passive:true});
-  }
-  rebuildHeroMosaic();
-}
-
-function updateHeroMosaic(percent) {
-  currentMosaicProgress = Math.max(0, Math.min(100, Number(percent) || 0));
-  if (!MOSAIC_COLS) return;
-  const filledColumns = currentMosaicProgress / 100 * MOSAIC_COLS;
-  mosaicCells.forEach(cell => {
-    const col = Number(cell.dataset.col);
-    const amount = Math.max(0, Math.min(1, filledColumns - col));
-    cell.classList.toggle("is-filled", amount > 0);
-    cell.style.setProperty("--fill-opacity", amount > 0 ? String(.35 + amount * .47) : ".45");
-  });
-}
-function ensureMosaicWaveCanvas() {
-  if (!heroMosaic) return;
-  if (!mosaicWaveCanvas) {
-    mosaicWaveCanvas = document.createElement("canvas");
-    mosaicWaveCanvas.className = "mosaic-wave-canvas";
-    mosaicWaveCanvas.setAttribute("aria-hidden", "true");
-    mosaicWaveContext = mosaicWaveCanvas.getContext("2d", { alpha: true });
-  }
-  if (mosaicWaveCanvas.parentElement !== heroMosaic) heroMosaic.appendChild(mosaicWaveCanvas);
-  const width = heroMosaic.clientWidth;
-  const height = heroMosaic.clientHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const pixelWidth = Math.round(width * dpr);
-  const pixelHeight = Math.round(height * dpr);
-  if (mosaicWaveCanvas.width !== pixelWidth || mosaicWaveCanvas.height !== pixelHeight) {
-    mosaicWaveCanvas.width = pixelWidth;
-    mosaicWaveCanvas.height = pixelHeight;
-    mosaicWaveCanvas.style.width = width + "px";
-    mosaicWaveCanvas.style.height = height + "px";
-  }
-  mosaicWaveContext.setTransform(dpr, 0, 0, dpr, 0, 0);
-  mosaicCellRects = mosaicCells.map(cell => ({
-    x: cell.offsetLeft, y: cell.offsetTop,
-    width: cell.offsetWidth, height: cell.offsetHeight,
-    col: Number(cell.dataset.col), row: Number(cell.dataset.row),
-    filled: cell.classList.contains("is-filled")
-  }));
-}
-
-function mosaicWaveOpacity(progress) {
-  const stops = [[0,0],[.18,.92],[.38,.78],[.60,.62],[.78,.30],[1,0]];
-  for (let i = 1; i < stops.length; i++) {
-    if (progress <= stops[i][0]) {
-      const [p0,v0] = stops[i-1], [p1,v1] = stops[i];
-      return v0 + (v1-v0) * ((progress-p0)/(p1-p0));
-    }
-  }
-  return 0;
-}
-
-function drawMosaicWaves(now) {
-  mosaicWaveFrame = 0;
-  if (!mosaicWaveContext || !heroMosaic?.isConnected) {
-    activeMosaicWaves = [];
-    return;
-  }
-  const ctx = mosaicWaveContext;
-  ctx.clearRect(0, 0, heroMosaic.clientWidth, heroMosaic.clientHeight);
-  activeMosaicWaves = activeMosaicWaves.filter(wave => now - wave.startedAt < wave.totalDuration);
-
-  for (const wave of activeMosaicWaves) {
-    for (const cell of mosaicCellRects) {
-      const delay = Math.hypot(cell.col - wave.col, cell.row - wave.row) * 50;
-      const elapsed = now - wave.startedAt - delay;
-      if (elapsed < 0 || elapsed >= 720) continue;
-      const opacity = mosaicWaveOpacity(elapsed / 720) * (cell.filled ? 1 : .42);
-      if (opacity <= .005) continue;
-      ctx.globalAlpha = opacity;
-      ctx.fillStyle = cell.filled ? "#a5b4fc" : "#65718f";
-      ctx.fillRect(cell.x, cell.y, cell.width, cell.height);
-    }
-  }
-  ctx.globalAlpha = 1;
-  if (activeMosaicWaves.length) mosaicWaveFrame = window.requestAnimationFrame(drawMosaicWaves);
-}
-
-function triggerHeroMosaicWave(originCell = null) {
-  if (!mosaicCells.length || document.hidden ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const now = performance.now();
-  if (now - lastMosaicWaveAt < 300) return;
-  lastMosaicWaveAt = now;
-
-  const origin = originCell || mosaicCells[Math.floor(Math.random() * mosaicCells.length)];
-  const col = Number(origin.dataset.col), row = Number(origin.dataset.row);
-  const maxDelay = Math.max(...mosaicCellRects.map(cell => Math.hypot(cell.col-col, cell.row-row) * 50), 0);
-  activeMosaicWaves.push({ col, row, startedAt: now, totalDuration: maxDelay + 720 });
-  if (!mosaicWaveFrame) mosaicWaveFrame = window.requestAnimationFrame(drawMosaicWaves);
-}
-if (heroMosaic) {
-  heroMosaic.addEventListener("click", event => {
-    const cell = event.target.closest(".mosaic-cell");
-    if (!cell || !heroMosaic.contains(cell)) return;
-    triggerHeroMosaicWave(cell);
-  });
-  heroMosaic.addEventListener("keydown", event => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      triggerHeroMosaicWave();
-    }
-  });
-  function startMosaicWaveTimer() {
-    if (mosaicWaveTimer !== null || document.hidden ||
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-        (window.AppModalManager && window.AppModalManager.isOpen())) return;
-    mosaicWaveTimer = window.setInterval(() => triggerHeroMosaicWave(), 8500);
-  }
-  function stopMosaicWaveTimer() {
-    if (mosaicWaveTimer === null) return;
-    window.clearInterval(mosaicWaveTimer);
-    mosaicWaveTimer = null;
-  }
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopMosaicWaveTimer();
-    else startMosaicWaveTimer();
-  });
-  if (window.AppModalManager) {
-    window.AppModalManager.subscribe(open => {
-      if (open) stopMosaicWaveTimer();
-      else startMosaicWaveTimer();
-    });
-  }
-  startMosaicWaveTimer();
-}
 function renderProgress(progress) {
   $("progress-details").setAttribute("aria-busy", "false");
   $("progress-details").classList.remove("loading-shell");
@@ -396,8 +205,6 @@ function renderProgress(progress) {
   document.querySelector(".hero-current-copy > p").textContent = state.currentSubject?.description || "Добавь первую тему, чтобы начать формировать учебный план.";
   const overallPercent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
   $("overall-percent").textContent = overallPercent+"%";
-  document.querySelector(".hero").style.setProperty("--progress", overallPercent+"%");
-  updateHeroMosaic(overallPercent);
 }
 let roadmapRefreshRequestId = 0;
 
@@ -1685,6 +1492,7 @@ loadSubjects().then(async () => {
   $("stage-filter").value = getStageOrder().includes(savedUiState.stage) ? savedUiState.stage : "all";
   savedUiState.stage = $("stage-filter").value;
   activateView(savedUiState.view, false);
+  await syncDailyLearningReports();
   await refresh();
   // The cards view has its own lazy request. Wait for its real content before
   // measuring page height and restoring the saved scroll position.
@@ -1771,3 +1579,212 @@ function stopFlashcardClock() {
   flashcardClockTimer = null;
 }
 startFlashcardClock();
+
+// In-app notification center.
+const notificationsDialog = $("notifications-dialog");
+const notificationsButton = $("notifications-button");
+const NOTIFICATIONS_STORAGE_KEY = "knowcraft-notifications-v1";
+const WELCOME_NOTIFICATION_ID = "welcome-to-knowcraft-v1";
+
+function loadNotifications() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(NOTIFICATIONS_STORAGE_KEY) || "[]");
+    return Array.isArray(stored) ? stored.filter(item => item && typeof item.id === "string") : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+
+async function syncDailyLearningReports() {
+  try {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const reports = await api("/api/reports/daily/process", {
+      method: "POST",
+      body: JSON.stringify({timezone})
+    });
+    const notifications = loadNotifications();
+    const knownIds = new Set(notifications.map(item => item.id));
+    for (const report of reports) {
+      if (knownIds.has(report.id)) continue;
+      const stats = report.stats || {};
+      const cards = stats.cards || {};
+      const lines = [
+        "Отчёт за: " + new Date(report.report_date + "T00:00:00").toLocaleDateString("ru-RU", {day:"numeric", month:"long", year:"numeric"}),
+        "",
+        "Повторение карточек:",
+        "• Удалось вспомнить: " + (cards.successful || 0),
+        "• Нужно повторить ещё раз: " + (cards.forgotten || 0)
+      ];
+      const topics = Array.isArray(stats.verified_topics) ? stats.verified_topics : [];
+      if (topics.length) {
+        lines.push("", "Что удалось подтвердить:");
+        for (const topic of topics) lines.push("• " + topic.title);
+      }
+      notifications.unshift({
+        id: report.id,
+        title: "Итоги обучения за " + new Date(report.report_date + "T00:00:00").toLocaleDateString("ru-RU", {day:"numeric", month:"long"}),
+        message: lines.join("\n"),
+        createdAt: report.created_at,
+        reportDate: report.report_date,
+        sender: "KNOWCRAFT"
+      });
+      knownIds.add(report.id);
+    }
+    if (reports.length) saveNotifications(notifications);
+    renderNotifications();
+  } catch (error) {
+    console.error("Не удалось проверить ежедневные отчёты:", error);
+  }
+}
+
+
+function scheduleDailyReportCheck() {
+  const nextMidnight = new Date();
+  nextMidnight.setHours(24, 0, 0, 0);
+  const delay = Math.max(1000, nextMidnight.getTime() - Date.now() + 250);
+  window.setTimeout(async () => {
+    await syncDailyLearningReports();
+    scheduleDailyReportCheck();
+  }, delay);
+}
+
+scheduleDailyReportCheck();
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) syncDailyLearningReports();
+});
+
+function saveNotifications(notifications) {
+  try {
+    localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(notifications));
+  } catch (_) {}
+}
+
+function ensureWelcomeNotification() {
+  const notifications = loadNotifications();
+  const welcomeMessage = "Привет! Это твоё пространство для изучения любых знаний. Создавай учебные планы, применяй изученное на практике, сохраняй подтверждения своей работы и отслеживай прогресс. Карточки с интервальными повторениями помогут вовремя возвращаться к важным темам.\n\nНачни с выбора области знаний и двигайся небольшими последовательными шагами. Постепенно ты сможешь увидеть, как новые знания превращаются в реальные навыки и результаты.";
+  const welcomeNotification = notifications.find(item => item.id === WELCOME_NOTIFICATION_ID);
+  if (!welcomeNotification) {
+    notifications.unshift({
+      id: WELCOME_NOTIFICATION_ID,
+      title: "Добро пожаловать в Knowcraft!",
+      message: welcomeMessage,
+      createdAt: new Date().toISOString()
+    });
+    saveNotifications(notifications);
+  } else if (welcomeNotification.message !== welcomeMessage) {
+    welcomeNotification.message = welcomeMessage;
+    saveNotifications(notifications);
+  }
+  return notifications;
+}
+
+function updateNotificationsBadge(notifications) {
+  const badge = $("notifications-badge");
+  if (!badge) return;
+  const unreadCount = notifications.filter(item => !item.readAt).length;
+  badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+  badge.hidden = unreadCount === 0;
+  const label = unreadCount ? `Уведомления, новых: ${unreadCount}` : "Открыть уведомления";
+  notificationsButton?.setAttribute("aria-label", label);
+  notificationsButton?.setAttribute("title", label);
+}
+
+let expandedNotificationId = null;
+
+function renderNotifications() {
+  const content = document.querySelector(".notifications-content");
+  const notifications = ensureWelcomeNotification();
+  updateNotificationsBadge(notifications);
+  if (!content) return;
+  if (!notifications.length) {
+    content.innerHTML = '<div class="notifications-empty" role="status"><strong>Пока нет уведомлений</strong><span>Здесь будут появляться важные события и обновления.</span></div>';
+    return;
+  }
+  content.innerHTML = notifications.map(item => {
+    const date = new Date(item.createdAt);
+    const dateLabel = Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("ru-RU", {day:"numeric", month:"long", year:"numeric"});
+    const expanded = item.id === expandedNotificationId;
+    return '<button class="notification-item' + (expanded ? ' is-expanded' : '') + '" type="button" data-notification-id="' + esc(item.id) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '">' +
+      '<span class="notification-item-top"><span class="notification-item-label">От: ' + esc(item.sender || "KNOWCRAFT") + '</span><time>' + esc(dateLabel) + '</time></span>' +
+      '<span class="notification-item-title">' + esc(item.title) + '</span>' +
+      (expanded
+        ? '<span class="notification-item-message">' + esc(item.message).replace(/\n/g, "<br>") + '</span>'
+        : '') +
+      '</button>';
+  }).join("");
+}
+
+if (notificationsDialog && notificationsButton) {
+  const notificationsContent = document.querySelector(".notifications-content");
+  let lastNotificationOpenAt = 0;
+  notificationsContent?.addEventListener("click", event => {
+    const item = event.target.closest("[data-notification-id]");
+    if (!item) return;
+    const now = Date.now();
+    if (now - lastNotificationOpenAt < 300) return;
+    lastNotificationOpenAt = now;
+    const id = item.dataset.notificationId;
+    expandedNotificationId = expandedNotificationId === id ? null : id;
+    renderNotifications();
+  });
+  renderNotifications();
+  const NOTIFICATIONS_DIALOG_OPEN_KEY = "knowcraft-notifications-dialog-open";
+  try {
+    if (localStorage.getItem(NOTIFICATIONS_DIALOG_OPEN_KEY) === "1" && !notificationsDialog.open) {
+      notificationsDialog.showModal();
+    }
+  } catch (_) {}
+  notificationsButton.addEventListener("click", () => {
+    // Open first so storage/rendering errors cannot swallow the user's click.
+    if (!notificationsDialog.open) notificationsDialog.showModal();
+    try { localStorage.setItem(NOTIFICATIONS_DIALOG_OPEN_KEY, "1"); } catch (_) {}
+    const notifications = ensureWelcomeNotification();
+    const openedAt = new Date().toISOString();
+    const updated = notifications.map(item => item.readAt ? item : {...item, readAt: openedAt});
+    saveNotifications(updated);
+    renderNotifications();
+  });
+  $("close-notifications")?.addEventListener("click", event => {
+    event.preventDefault();
+    if (window.AppModalManager) AppModalManager.close(notificationsDialog);
+    else if (notificationsDialog.open) notificationsDialog.close();
+  });
+  notificationsDialog.addEventListener("click", event => {
+    if (event.target !== notificationsDialog) return;
+    if (window.AppModalManager) AppModalManager.close(notificationsDialog);
+    else notificationsDialog.close();
+  });
+  notificationsDialog.addEventListener("close", () => {
+    try { localStorage.removeItem(NOTIFICATIONS_DIALOG_OPEN_KEY); } catch (_) {}
+    if (document.activeElement === document.body) notificationsButton.focus();
+  });
+}
+
+
+// Randomize each sidebar tab's movement speed on every reveal/hide.
+// All tabs start together; variation is in duration, never in a queued delay.
+(() => {
+  const sidebar = document.querySelector(".sidebar");
+  if (!sidebar) return;
+  const tabs = [...sidebar.querySelectorAll("nav .nav-item")];
+  const randomizeMotion = () => {
+    // Shuffle the reveal order on every entry/exit, then give each tab
+    // a slightly different start delay and travel duration.
+    const shuffled = [...tabs];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const delays = shuffled.map((_, index) => index * 48 + Math.floor(Math.random() * 28));
+    shuffled.forEach((tab, index) => {
+      const duration = 320 + Math.floor(Math.random() * 331);
+      tab.style.setProperty("--tab-motion-duration", duration + "ms");
+      tab.style.setProperty("--tab-motion-delay", delays[index] + "ms");
+    });
+  };
+  sidebar.addEventListener("pointerenter", randomizeMotion);
+  sidebar.addEventListener("pointerleave", randomizeMotion);
+  sidebar.addEventListener("focusin", randomizeMotion);
+  sidebar.addEventListener("focusout", randomizeMotion);
+})();

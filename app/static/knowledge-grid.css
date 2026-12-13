@@ -1,0 +1,20 @@
+/* Knowcraft knowledge field: a quiet, interactive canvas layer. */
+#knowledge-grid-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  opacity: .78;
+}
+body > :not(#knowledge-grid-background) {
+  z-index: 1;
+}
+@media (max-width: 560px) {
+  #knowledge-grid-background { opacity: .58; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #knowledge-grid-background { opacity: .42; }
+}

@@ -1837,13 +1837,13 @@ function renderNotifications() {
 if (notificationsDialog && notificationsButton) {
   renderNotifications();
   notificationsButton.addEventListener("click", () => {
+    // Open first so storage/rendering errors cannot swallow the user's click.
+    if (!notificationsDialog.open) notificationsDialog.showModal();
     const notifications = ensureWelcomeNotification();
     const openedAt = new Date().toISOString();
     const updated = notifications.map(item => item.readAt ? item : {...item, readAt: openedAt});
     saveNotifications(updated);
     renderNotifications();
-    if (window.AppModalManager) AppModalManager.open(notificationsDialog);
-    else if (!notificationsDialog.open) notificationsDialog.showModal();
   });
   $("close-notifications")?.addEventListener("click", event => {
     event.preventDefault();

@@ -1769,9 +1769,18 @@ if (notificationsDialog && notificationsButton) {
   if (!sidebar) return;
   const tabs = [...sidebar.querySelectorAll("nav .nav-item")];
   const randomizeMotion = () => {
-    tabs.forEach(tab => {
+    // Shuffle the reveal order on every entry/exit, then give each tab
+    // a slightly different start delay and travel duration.
+    const shuffled = [...tabs];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const delays = shuffled.map((_, index) => index * 48 + Math.floor(Math.random() * 28));
+    shuffled.forEach((tab, index) => {
       const duration = 320 + Math.floor(Math.random() * 331);
       tab.style.setProperty("--tab-motion-duration", duration + "ms");
+      tab.style.setProperty("--tab-motion-delay", delays[index] + "ms");
     });
   };
   sidebar.addEventListener("pointerenter", randomizeMotion);

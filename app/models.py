@@ -97,3 +97,11 @@ class DailyLearningReport(Base):
     report_date: Mapped[str] = mapped_column(String(10), unique=True, index=True)
     created_at: Mapped[str] = mapped_column(String(40), index=True)
     stats_json: Mapped[str] = mapped_column(Text)
+
+
+class DailyReportScheduleState(Base):
+    __tablename__ = "daily_report_schedule_state"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    last_processed_date: Mapped[str] = mapped_column(String(10))
+    timezone: Mapped[str] = mapped_column(String(100), default="UTC")

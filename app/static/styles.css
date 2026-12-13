@@ -1908,6 +1908,38 @@ body.app-modal-open{overflow:hidden}
   min-height: 250px;
   padding: 24px;
 }
+.notification-item {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+}
+.notification-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 13px;
+  color: var(--muted);
+  font-size: var(--font-xs);
+}
+.notification-item-label {
+  color: #6577d9;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+.notification-item h3 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: var(--font-lg);
+}
+.notification-item p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-md);
+  line-height: 1.7;
+  white-space: normal;
+}
 .notifications-empty {
   min-height: 245px;
   display: flex;

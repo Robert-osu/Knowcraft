@@ -2196,28 +2196,27 @@ body.app-modal-open{overflow:hidden}
 
   .brand {
     position: absolute;
-    top: 50%;
+    top: 24px;
     left: 0;
-    width: 245px;
-    padding: 0 8px 24px;
-    transform: translate(-245px, -50%);
+    width: 146px;
+    padding: 0;
+    transform: translateX(-146px);
     opacity: 0;
     pointer-events: none;
     transition: transform .32s cubic-bezier(.2,.75,.25,1), opacity .22s ease;
   }
   .sidebar:hover .brand,
   .sidebar:has(.nav-item:focus-visible) .brand {
-    transform: translate(0, -50%);
+    transform: translateX(0);
     opacity: 1;
     pointer-events: auto;
   }
 
   .sidebar nav {
     position: absolute;
-    top: 50%;
+    top: 150px;
     left: 0;
     width: 100%;
-    transform: translateY(-50%);
     display: flex;
     flex-direction: column;
     align-items: flex-start;

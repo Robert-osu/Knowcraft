@@ -302,6 +302,38 @@ async function loadSubjects() {
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
   updateStageFilterLabels();
 }
+const THEME_SETTINGS_KEY = "knowcraft-theme";
+function readThemeSetting() {
+  try {
+    return localStorage.getItem(THEME_SETTINGS_KEY) === "neural" ? "neural" : "light";
+  } catch (_) {
+    return "light";
+  }
+}
+function applyTheme(theme, persist = false) {
+  const selectedTheme = theme === "neural" ? "neural" : "light";
+  document.documentElement.dataset.theme = selectedTheme;
+  const themeSelect = $("theme-select");
+  if (themeSelect) themeSelect.value = selectedTheme;
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) themeColor.content = selectedTheme === "neural" ? "#000814" : "#f5f6f8";
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_SETTINGS_KEY, selectedTheme);
+      $("font-settings-status").textContent = "Тема сохранена на этом устройстве.";
+    } catch (_) {
+      $("font-settings-status").textContent = "Браузер не разрешил сохранить тему.";
+    }
+  }
+  window.dispatchEvent(new Event("knowcraft:theme-change"));
+}
+let currentTheme = readThemeSetting();
+applyTheme(currentTheme);
+$("theme-select")?.addEventListener("change", event => {
+  currentTheme = event.target.value;
+  applyTheme(currentTheme, true);
+});
+
 const FONT_SETTINGS_KEY = "devroadmap-font-settings";
 const FONT_STACKS = {
   mixed: '"Comic Cards", monospace',

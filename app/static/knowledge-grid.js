@@ -30,6 +30,7 @@
   let linkByKey = new Map();
   // Nodes with 5+ active connections are indexed incrementally.
   const crowdedNodeCandidates = new Set();
+  let retractingCrowdedNode = null;
   function linkKey(a, b) {
     const low = Math.min(a.id, b.id);
     const high = Math.max(a.id, b.id);
@@ -445,6 +446,8 @@
   }
 
   function retractCrowdedNodes() {
+    // Allow only one crowded node to retract at a time.
+    if (retractingCrowdedNode) return;
     const protectedNodes = new Set([spider?.from, spider?.to]);
     for (const node of crowdedNodeCandidates) {
       if (!node || node.retracting || !nodes.includes(node)) {
@@ -469,8 +472,10 @@
         link.dynamic = true;
         dynamicLinks.add(link);
       }
+      retractingCrowdedNode = node;
+      staticCacheDirty = true;
+      return;
     }
-    staticCacheDirty = true;
   }
 
   function chooseNextLink() {
@@ -1023,6 +1028,7 @@
       const removedLinks = new Set();
       const affectedNodes = new Set();
       for (const node of completedRetractions) {
+        if (retractingCrowdedNode === node) retractingCrowdedNode = null;
         crowdedNodeCandidates.delete(node);
         for (const link of node.links || []) {
           removedLinks.add(link);

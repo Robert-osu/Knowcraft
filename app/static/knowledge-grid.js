@@ -309,32 +309,38 @@
         const forward = pair < 2 ? 1 : -1;
         const upperLength = 6.4;
         const lowerLength = 13.6;
-        const stepDirection = 1;
-        let kneeAngle;
-        let lift = 0;
-
-        if (phase < stanceDuration) {
-          // The planted foot trails behind the body, closing the knee angle.
-          // At the front of the step the visible interior angle is exactly 90°.
-          const stance = phase / stanceDuration;
-          kneeAngle = 45 + stance * 90;
-        } else {
-          // At the rear the foot lifts, swings forward, and the knee opens again.
-          const swing = (phase - stanceDuration) / (1 - stanceDuration);
-          const eased = swing * swing * (3 - 2 * swing);
-          kneeAngle = 135 - eased * 90;
-          lift = Math.sin(swing * Math.PI) * 5.5;
-        }
-
         const hipX = hips[pair];
         const hipY = side * .9;
-        const kneeX = hipX + forward * upperLength * .707;
-        const kneeY = hipY + side * upperLength * .707;
-        const lowerRadians = kneeAngle * Math.PI / 180;
-        const footX = kneeX + stepDirection * lowerLength * Math.cos(lowerRadians);
-        // During stance the foot is planted directly on the thread (local y = 0).
-        // Only the lifted swing phase leaves the thread before reaching forward.
-        const footY = phase < stanceDuration ? 0 : -side * lift;
+        let footX;
+        let footY;
+        let bendAngle;
+
+        if (phase < stanceDuration) {
+          // The foot stays planted on the thread while its position moves
+          // backward relative to the advancing body: front -> under body -> rear.
+          const stance = phase / stanceDuration;
+          footX = hipX + forward * (14 - 28 * stance);
+          footY = 0;
+          // The knee straightens as it passes the body's level, then bends again.
+          bendAngle = Math.abs(stance * 2 - 1) * 90;
+        } else {
+          // Lift the foot from behind and carry it forward for the next placement.
+          const swing = (phase - stanceDuration) / (1 - stanceDuration);
+          const eased = swing * swing * (3 - 2 * swing);
+          footX = hipX + forward * (-14 + 28 * eased);
+          footY = -side * Math.sin(swing * Math.PI) * 5.5;
+          bendAngle = 90;
+        }
+
+        // Place the knee between hip and foot, then bend it away from the body.
+        // At bendAngle = 0 both leg segments become collinear.
+        const legDX = footX - hipX;
+        const legDY = footY - hipY;
+        const legLength = Math.max(0.001, Math.hypot(legDX, legDY));
+        const bend = Math.sin(bendAngle * Math.PI / 180) * 7.5;
+        const outward = side * (legDX >= 0 ? 1 : -1);
+        const kneeX = hipX + legDX * .48 - (legDY / legLength) * bend * outward;
+        const kneeY = hipY + legDY * .48 + (legDX / legLength) * bend * outward;
 
         ctx.strokeStyle = legColor;
         ctx.globalAlpha = side < 0 ? .78 : 1;

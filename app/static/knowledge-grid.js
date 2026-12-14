@@ -332,7 +332,9 @@
         const kneeY = hipY + side * upperLength * .707;
         const lowerRadians = kneeAngle * Math.PI / 180;
         const footX = kneeX + stepDirection * lowerLength * Math.cos(lowerRadians);
-        const footY = kneeY - side * lowerLength * Math.sin(lowerRadians) - lift;
+        // During stance the foot is planted directly on the thread (local y = 0).
+        // Only the lifted swing phase leaves the thread before reaching forward.
+        const footY = phase < stanceDuration ? 0 : -side * lift;
 
         ctx.strokeStyle = legColor;
         ctx.globalAlpha = side < 0 ? .78 : 1;
@@ -353,7 +355,7 @@
         ctx.lineWidth = .95;
         ctx.beginPath();
         ctx.moveTo(footX, footY);
-        ctx.lineTo(footX + forward * .9, footY + side * .9);
+        ctx.lineTo(footX + forward * .9, footY);
         ctx.stroke();
         ctx.globalAlpha = 1;
       }

@@ -433,19 +433,43 @@
     const current = spider.to;
     const previous = spider.from;
 
-    // The spider has just reached this endpoint: only now weave the deferred
-    // cross-thread to the least-connected neighboring junction, if one was chosen.
+    // The spider has reached the original graph. Only now create the deferred
+    // connection, then let the new thread finish fading in beneath its feet.
+    if (spider.pendingConnection) {
+      const { from, to } = spider.pendingConnection;
+      spider.pendingConnection = null;
+      const anchorLink = addLink(from, to, "cross", 0);
+      if (anchorLink) {
+        spider.from = from;
+        spider.to = to;
+        spider.link = anchorLink;
+        spider.progress = 1;
+        staticCacheDirty = true;
+        saveGraph();
+      }
+      return;
+    }
+
+    // After reaching the freshly grown endpoint, run back to the selected
+    // original junction along the still-invisible route. The actual thread
+    // is created only when the spider arrives there.
     if (current.pendingAnchor) {
       const anchor = current.pendingAnchor;
       current.pendingAnchor = null;
       const anchorVisible = anchor.x > 24 && anchor.x < width - 24 &&
         anchor.y > 24 && anchor.y < height - 24;
       if (anchorVisible) {
-        const anchorLink = addLink(anchor, current, "cross", 0);
-        if (anchorLink) {
-          staticCacheDirty = true;
-          saveGraph();
-        }
+        spider.pendingConnection = { from: current, to: anchor };
+        spider.from = current;
+        spider.to = anchor;
+        spider.link = {
+          a: current, b: anchor, bend: .105,
+          side: noise(current.id, anchor.id, 37) > .5 ? 1 : -1,
+          dynamic: false
+        };
+        spider.progress = 0;
+        spider.weaving = false;
+        return;
       }
     }
     const options = (current.links || []).filter(link => {

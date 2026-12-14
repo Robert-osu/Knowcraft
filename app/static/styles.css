@@ -2329,11 +2329,11 @@ body.app-modal-open{overflow:hidden}
   --accent: #00dff4;
   --green: #43c99a;
   --shadow: 0 10px 34px rgba(0, 0, 0, .28);
-  --grid-line: rgba(0, 234, 255, .16);
-  --grid-dot: rgba(0, 190, 220, .46);
-  --grid-dot-violet: rgba(66, 150, 220, .42);
-  --grid-dot-gold: rgba(0, 234, 255, .56);
-  --grid-glow: rgba(0, 220, 255, .12);
+  --grid-line: rgba(0, 234, 255, .42);
+  --grid-dot: rgba(0, 225, 245, .82);
+  --grid-dot-violet: rgba(54, 177, 255, .76);
+  --grid-dot-gold: rgba(0, 245, 255, .98);
+  --grid-glow: rgba(0, 234, 255, .3);
   --grid-glow-end: rgba(0, 234, 255, 0);
 }
 :root[data-theme="neural"] body { background: var(--bg); color: var(--ink); }
@@ -2431,7 +2431,9 @@ body.app-modal-open{overflow:hidden}
   background: linear-gradient(145deg, #10263a, #081629 78%);
   border-color: var(--rarity-border);
 }
-:root[data-theme="neural"] #knowledge-grid-background { opacity: .96; }
+:root[data-theme="neural"] #knowledge-grid-background { opacity: 1; filter: drop-shadow(0 0 2px rgba(0, 234, 255, .12)); }
+@media (max-width: 560px) { :root[data-theme="neural"] #knowledge-grid-background { opacity: .9; } }
+@media (prefers-reduced-transparency: reduce) { :root[data-theme="neural"] #knowledge-grid-background { opacity: .82; } }
 
 .theme-settings-group .theme-preview-row { display: flex; gap: 10px; margin-top: 12px; }
 .theme-preview {

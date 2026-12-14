@@ -91,7 +91,8 @@
     }
 
     const palette = getComputedStyle(document.documentElement);
-    ctx.lineWidth = 1;
+    const neuralTheme = document.documentElement.dataset.theme === "neural";
+    ctx.lineWidth = neuralTheme ? 1.25 : 1;
     ctx.strokeStyle = palette.getPropertyValue("--grid-line").trim() || "rgba(77, 94, 153, .12)";
     ctx.beginPath();
     for (const [a, b] of links) {
@@ -113,6 +114,8 @@
         const radius = nearCursor ? 1.3 + (1 - distance / 190) * 2.1 : (seed > .82 ? 1.45 : .8);
         ctx.beginPath();
         ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        ctx.shadowBlur = neuralTheme && (nearCursor || isGold || seed > .66) ? (nearCursor ? 16 : 9) : 0;
+        ctx.shadowColor = "#00eaff";
         ctx.fillStyle = nearCursor
           ? (palette.getPropertyValue("--grid-glow").trim() || "rgba(111, 119, 220, .075)")
           : isGold
@@ -121,6 +124,7 @@
               ? (palette.getPropertyValue("--grid-dot-violet").trim() || "rgba(126, 111, 202, .36)")
               : (palette.getPropertyValue("--grid-dot").trim() || "rgba(88, 111, 174, .3)");
         ctx.fill();
+        ctx.shadowBlur = 0;
       }
     }
 

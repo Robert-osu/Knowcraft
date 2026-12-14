@@ -88,7 +88,7 @@
   const staticCanvas = document.createElement("canvas");
   const staticCtx = staticCanvas.getContext("2d", { alpha: true });
   let staticCacheDirty = true;
-  let spider = null, nextWorkAt = 0, lastSpiderSaveAt = 0;
+  let spider = null, lastSpiderSaveAt = 0;
 
   function noise(a, b, salt = 0) {
     const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
@@ -340,7 +340,6 @@
     from ||= link.a;
     const to = link.a === from ? link.b : link.a;
     spider = { link, from, to, progress, direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0, progressScale: 1 };
-    nextWorkAt = performance.now() + 1800;
     updateSpiderPosition();
     saveSpiderPosition();
   }
@@ -527,66 +526,6 @@
     spider.link = next;
     spider.progress = 0;
     spider.weaving = false;
-  }
-
-  function nearbyNodes(point, radius) {
-    return querySpatialNodes(point, radius)
-      .filter(node => node !== point && node.alpha > .8)
-      .sort((a, b) => distance(a, point) - distance(b, point));
-  }
-
-  function buildAtSpider() {
-    if (!spider || nodes.length > 2200) return;
-    const point = { x: spider.x, y: spider.y };
-    const nearby = querySpatialNodes(point, 145)
-      .filter(node => node.alpha > .8 && distance(node, point) > 24)
-      .sort((a, b) => distance(a, point) - distance(b, point)).slice(0, 5);
-    if (nearby.length < 2) return;
-    const first = nearby[0], second = nearby.find(node => !getLink(first, node));
-    if (!second) return;
-
-    // Add a small organic junction close to the spider, then weave it into two nearby threads.
-    const angle = Math.atan2(first.y - point.y, first.x - point.x) +
-      (Math.random() - .5) * 1.25;
-    const node = {
-      x: point.x + Math.cos(angle) * 24,
-      y: point.y + Math.sin(angle) * 24,
-      weight: .85, id: nextNodeId++, index: nodes.length,
-      seed: noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now()
-    };
-    nodes.push(node);
-    indexSpatialNode(node);
-    dynamicNodes.add(node);
-    if (nodes.length > positionX.length) {
-      positionX = Float32Array.from(nodes, item => item.x);
-      positionY = Float32Array.from(nodes, item => item.y);
-    }
-    addLink(node, first, "thread", 0);
-    addLink(node, second, "cross", 0);
-    saveGraph();
-  }
-
-  function pruneAtSpider() {
-    if (!spider) return;
-    // Only trim secondary cross-threads; the main structural mesh stays connected.
-    const candidates = links.filter(link =>
-      (link.type === "cross" || link.type === "anchor" || link.type === "spoke") &&
-      link !== spider.link && link.a !== spider.from && link.b !== spider.from &&
-      link.a !== spider.to && link.b !== spider.to && link.alpha > .95);
-    if (!candidates.length) return;
-    const link = candidates[Math.floor(Math.random() * candidates.length)];
-    link.targetAlpha = 0;
-    link.fading = true;
-    link.dynamic = true;
-    dynamicLinks.add(link);
-    staticCacheDirty = true;
-  }
-
-  function doWebWork(now) {
-    if (now < nextWorkAt || !spider) return;
-    if (Math.random() < .66) buildAtSpider();
-    else pruneAtSpider();
-    nextWorkAt = now + 2600 + Math.random() * 2600;
   }
 
   function moved(node) {

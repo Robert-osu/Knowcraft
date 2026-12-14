@@ -8,6 +8,9 @@
   const pointer = { x: -10000, y: -10000, active: false };
   let width = 0, height = 0, dpr = 1, frame = 0, lastFrame = 0;
   let nodes = [], links = [], nextNodeId = 0;
+  // Keep transient elements separately so animation never scans the full graph.
+  const dynamicNodes = new Set();
+  const dynamicLinks = new Set();
   let positionX = new Float32Array(0), positionY = new Float32Array(0);
   let palette = null;
   const staticCanvas = document.createElement("canvas");
@@ -29,6 +32,7 @@
     const side = noise(a.id, b.id, 37) > .5 ? 1 : -1;
     const link = { a, b, type, bend, side, alpha, targetAlpha: 1, dynamic: alpha < 1 };
     links.push(link);
+    if (link.dynamic) dynamicLinks.add(link);
     // Keep per-node adjacency so local cursor redraws only inspect nearby links.
     (a.links ||= []).push(link);
     (b.links ||= []).push(link);
@@ -323,12 +327,14 @@
         pendingAnchor: anchor || null
       };
       nodes.push(node);
+      dynamicNodes.add(node);
       positionX = Float32Array.from(nodes, item => item.x);
       positionY = Float32Array.from(nodes, item => item.y);
       // At creation time the endpoint is connected only to the current junction.
       const travelLink = addLink(current, node, "thread", 0);
       if (!travelLink) {
         nodes.pop();
+        dynamicNodes.delete(node);
         positionX = Float32Array.from(nodes, item => item.x);
         positionY = Float32Array.from(nodes, item => item.y);
         return null;
@@ -435,6 +441,7 @@
       seed: noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now()
     };
     nodes.push(node);
+    dynamicNodes.add(node);
     if (nodes.length > positionX.length) {
       positionX = Float32Array.from(nodes, item => item.x);
       positionY = Float32Array.from(nodes, item => item.y);
@@ -456,6 +463,7 @@
     link.targetAlpha = 0;
     link.fading = true;
     link.dynamic = true;
+    dynamicLinks.add(link);
     staticCacheDirty = true;
   }
 
@@ -689,8 +697,8 @@
 
     // Only the few threads and junctions being woven or removed are redrawn.
     ctx.beginPath();
-    for (const link of links) {
-      if (!link.dynamic || link.alpha <= .01) continue;
+    for (const link of dynamicLinks) {
+      if (link.alpha <= .01) continue;
       ctx.globalAlpha = link.alpha;
       drawLink(link, positionX, positionY);
     }
@@ -698,7 +706,7 @@
     ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
     ctx.stroke();
     ctx.globalAlpha = 1;
-    for (const node of nodes) if (node.dynamic) drawNode(ctx, node, node.alpha);
+    for (const node of dynamicNodes) drawNode(ctx, node, node.alpha);
 
     // Locally redraw the cached mesh with cursor displacement, leaving the rest untouched.
     if (pointer.active && !reducedMotion.matches) {
@@ -771,7 +779,7 @@
     const neural = document.documentElement.dataset.theme === "neural";
     // The neon canvas is decorative; 30 FPS is enough for its motion and halves
     // the amount of per-frame graph work compared with a 60 FPS loop.
-    if (neural && lastFrame && now - lastFrame < 1000 / 30) {
+    if (lastFrame && now - lastFrame < 1000 / 30) {
       frame = requestAnimationFrame(animate);
       return;
     }
@@ -845,23 +853,30 @@
     }
 
     // Fade newly woven threads in and removed threads out without rebuilding the canvas graph.
-    for (const link of links) {
-      if (link.dynamic) {
-        link.alpha += ((link.targetAlpha ?? 1) - link.alpha) * .055;
-        if (!link.fading && link.alpha > .985) { link.alpha = 1; link.dynamic = false; staticCacheDirty = true; }
+    for (const link of dynamicLinks) {
+      link.alpha += ((link.targetAlpha ?? 1) - link.alpha) * .055;
+      if (!link.fading && link.alpha > .985) {
+        link.alpha = 1;
+        link.dynamic = false;
+        dynamicLinks.delete(link);
+        staticCacheDirty = true;
       }
     }
-    for (const node of nodes) {
+    for (const node of dynamicNodes) {
       if (node.waitingForSpider) continue;
-      if (node.dynamic && node.alpha < 1) {
-        node.alpha += (1 - node.alpha) * .045;
-        if (node.alpha > .985) { node.alpha = 1; node.dynamic = false; staticCacheDirty = true; }
+      node.alpha += (1 - node.alpha) * .045;
+      if (node.alpha > .985) {
+        node.alpha = 1;
+        node.dynamic = false;
+        dynamicNodes.delete(node);
+        staticCacheDirty = true;
       }
     }
-    const expiredLinks = links.filter(link => link.fading && link.alpha < .035);
+    const expiredLinks = Array.from(dynamicLinks).filter(link => link.fading && link.alpha < .035);
     if (expiredLinks.length) {
       const expired = new Set(expiredLinks);
       for (const link of expiredLinks) {
+        dynamicLinks.delete(link);
         link.a.links = (link.a.links || []).filter(item => !expired.has(item));
         link.b.links = (link.b.links || []).filter(item => !expired.has(item));
       }

@@ -2354,6 +2354,8 @@ body.app-modal-open{overflow:hidden}
   border-color: var(--line);
 }
 :root[data-theme="neural"] .sidebar { border-right-color: var(--line); }
+/* The navigation rail itself stays transparent in every theme. */
+:root[data-theme="neural"] .sidebar { background: transparent; border: 0; box-shadow: none; }
 :root[data-theme="neural"] .brand small,
 :root[data-theme="neural"] .sidebar-bottom,
 :root[data-theme="neural"] .sidebar-bottom small,

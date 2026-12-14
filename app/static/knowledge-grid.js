@@ -280,31 +280,46 @@
     if (!spider) return;
     const pulse = Math.sin(now * .012) * .7;
     const x = spider.x, y = spider.y;
+    const neural = document.documentElement.dataset.theme === "neural";
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(spider.angle);
     ctx.lineCap = "round";
-    ctx.lineWidth = 1.15;
-    ctx.strokeStyle = document.documentElement.dataset.theme === "neural"
-      ? "rgba(0,238,255,.95)" : "rgba(45,55,82,.82)";
-    for (let i = 0; i < 4; i += 1) {
-      const side = i < 2 ? -1 : 1;
-      const row = i % 2 === 0 ? -1 : 1;
-      const swing = spider.paused ? 0 : Math.sin(now * .018 + i * 1.7) * 2.2;
-      ctx.beginPath();
-      ctx.moveTo(-1, row * 1.1);
-      ctx.quadraticCurveTo(-4 + swing, row * (5 + i * .35), -7 + swing, side * (7 + i * .55));
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(1, row * 1.1);
-      ctx.quadraticCurveTo(4 - swing, row * (5 + i * .35), 7 - swing, side * (7 + i * .55));
-      ctx.stroke();
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 1.05;
+    ctx.strokeStyle = neural ? "rgba(0,238,255,.95)" : "rgba(45,55,82,.86)";
+
+    // Four balanced pairs, attached along the abdomen and thorax.
+    // Each leg has a clear elbow and a tapered-looking two-segment silhouette.
+    const pairs = [
+      { anchor: 2.0, elbow: 4.0, foot: 6.0, spread: 10.5 },
+      { anchor: 0.7, elbow: 3.0, foot: 3.8, spread: 12.0 },
+      { anchor: -0.8, elbow: -2.5, foot: -3.8, spread: 12.0 },
+      { anchor: -2.2, elbow: -4.0, foot: -6.0, spread: 10.5 }
+    ];
+    for (let i = 0; i < pairs.length; i += 1) {
+      const leg = pairs[i];
+      const gait = spider.paused ? 0 : Math.sin(now * .018 + i * Math.PI) * 1.15;
+      for (const side of [-1, 1]) {
+        const hipX = leg.anchor;
+        const hipY = side * 1.7;
+        const kneeX = leg.elbow + gait * (i % 2 === 0 ? 1 : -1);
+        const kneeY = side * 5.7;
+        const footX = leg.foot + gait * (i % 2 === 0 ? -1 : 1);
+        const footY = side * leg.spread;
+        ctx.beginPath();
+        ctx.moveTo(hipX, hipY);
+        ctx.lineTo(kneeX, kneeY);
+        ctx.lineTo(footX, footY);
+        ctx.stroke();
+      }
     }
-    ctx.fillStyle = document.documentElement.dataset.theme === "neural" ? "#071b2b" : "#263047";
-    ctx.beginPath(); ctx.ellipse(0, 0, 4.1, 3.1, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(4.2, 0, 2.25, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = document.documentElement.dataset.theme === "neural" ? "#00f0ff" : "#6c7da8";
-    ctx.beginPath(); ctx.arc(4.8, -.7, .65 + pulse * .12, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = neural ? "#071b2b" : "#263047";
+    ctx.beginPath(); ctx.ellipse(-.8, 0, 3.4, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(3.4, 0, 2.5, 2.15, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = neural ? "#00f0ff" : "#6c7da8";
+    ctx.beginPath(); ctx.arc(4.0, -.75, .65 + pulse * .12, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 

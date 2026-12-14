@@ -1,107 +1,88 @@
 (() => {
   const canvas = document.getElementById("knowledge-grid-background");
   if (!canvas) return;
-
   const ctx = canvas.getContext("2d", { alpha: true });
   if (!ctx) return;
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointer = { x: -10000, y: -10000, active: false };
-  let width = 0;
-  let height = 0;
-  let dpr = 1;
-  let frame = 0;
-  let strands = [];
-  let joints = [];
+  let width = 0, height = 0, dpr = 1, frame = 0;
+  let strands = [], joints = [];
 
-  function noise(a, b, salt = 0) {
-    const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
-    return value - Math.floor(value);
+  function noise(value, salt = 0) {
+    const n = Math.sin(value * 127.1 + salt * 311.7) * 43758.5453;
+    return n - Math.floor(n);
   }
 
-  function buildWebs() {
+  // One continuous web, anchored near the center and spanning beyond all four edges.
+  function buildWeb() {
     strands = [];
     joints = [];
-    const spacingX = width < 600 ? 310 : 390;
-    const spacingY = width < 600 ? 270 : 330;
-    const columns = Math.ceil(width / spacingX) + 2;
-    const rows = Math.ceil(height / spacingY) + 2;
+    const cx = width * .52;
+    const cy = height * .49;
+    const radius = Math.hypot(width, height) * .76;
+    const spokeCount = Math.max(26, Math.min(38, Math.round(width / 42)));
+    const ringCount = 17;
+    const rotation = -.12;
+    const rays = [];
 
-    for (let row = -1; row < rows; row += 1) {
-      for (let column = -1; column < columns; column += 1) {
-        const seed = noise(column, row, 11);
-        const cx = column * spacingX + spacingX * (.5 + (noise(column, row, 12) - .5) * .42);
-        const cy = row * spacingY + spacingY * (.5 + (noise(column, row, 13) - .5) * .42);
-        const radius = Math.min(spacingX, spacingY) * (.43 + seed * .12);
-        const spokeCount = 10 + Math.floor(noise(column, row, 14) * 5);
-        const rotation = noise(column, row, 15) * Math.PI * 2;
-        const ringCount = 4 + Math.floor(noise(column, row, 16) * 2);
-        const center = { x: cx, y: cy, weight: 1.35 };
-        joints.push(center);
-
-        const rayEnds = [];
-        for (let spoke = 0; spoke < spokeCount; spoke += 1) {
-          const angle = rotation + spoke / spokeCount * Math.PI * 2;
-          const reach = radius * (.82 + noise(column + spoke, row, 17) * .2);
-          const bend = (noise(column, row + spoke, 18) - .5) * 22;
-          const end = {
-            x: cx + Math.cos(angle) * reach + Math.cos(angle + Math.PI / 2) * bend,
-            y: cy + Math.sin(angle) * reach + Math.sin(angle + Math.PI / 2) * bend,
-            weight: .65
-          };
-          rayEnds.push({ angle, end });
-          strands.push([
-            center,
-            { x: cx + Math.cos(angle + .12) * reach * .48 + Math.cos(angle + Math.PI / 2) * bend * .5,
-              y: cy + Math.sin(angle + .12) * reach * .48 + Math.sin(angle + Math.PI / 2) * bend * .5 },
-            end
-          ]);
-          joints.push(end);
-        }
-
-        // Uneven curved cross-threads connect neighboring radial strands into a web.
-        for (let ring = 1; ring <= ringCount; ring += 1) {
-          const fraction = ring / (ringCount + .35);
-          const ringPoints = [];
-          for (let spoke = 0; spoke < spokeCount; spoke += 1) {
-            const { angle } = rayEnds[spoke];
-            const wobble = (noise(column + spoke, row + ring, 19) - .5) * radius * .12;
-            const r = radius * fraction + wobble;
-            ringPoints.push({
-              x: cx + Math.cos(angle) * r,
-              y: cy + Math.sin(angle) * r,
-              weight: ring === ringCount ? .45 : .7
-            });
-          }
-          const closed = [...ringPoints, ringPoints[0]];
-          strands.push(closed);
-          if (ring % 2 === 0) joints.push(...ringPoints);
-        }
-
-        // A few loose bridge threads make neighboring webs feel naturally entangled.
-        if (column < columns - 1 && noise(column, row, 20) > .35) {
-          const targetX = cx + spacingX * (.72 + noise(column, row, 21) * .12);
-          const targetY = cy + (noise(column, row, 22) - .5) * spacingY * .55;
-          strands.push([
-            { x: cx + radius * .55, y: cy - radius * .12 },
-            { x: (cx + targetX) * .5, y: (cy + targetY) * .5 - 18 },
-            { x: targetX, y: targetY }
-          ]);
-        }
-      }
+    for (let i = 0; i < spokeCount; i += 1) {
+      const angle = rotation + i / spokeCount * Math.PI * 2;
+      const irregularity = .91 + noise(i, 1) * .17;
+      const reach = radius * irregularity;
+      const bend = (noise(i, 2) - .5) * 38;
+      const points = [
+        { x: cx, y: cy, weight: 1.8 },
+        { x: cx + Math.cos(angle) * reach * .48 + Math.cos(angle + Math.PI / 2) * bend * .55,
+          y: cy + Math.sin(angle) * reach * .48 + Math.sin(angle + Math.PI / 2) * bend * .55 },
+        { x: cx + Math.cos(angle) * reach + Math.cos(angle + Math.PI / 2) * bend,
+          y: cy + Math.sin(angle) * reach + Math.sin(angle + Math.PI / 2) * bend, weight: .8 }
+      ];
+      rays.push({ angle, reach, bend });
+      strands.push(points);
+      joints.push(points[0], points[2]);
     }
+
+    // Each cross-thread is a single uneven loop connecting every radial strand.
+    for (let ring = 1; ring <= ringCount; ring += 1) {
+      const fraction = Math.pow(ring / ringCount, .92);
+      const points = [];
+      for (let i = 0; i < spokeCount; i += 1) {
+        const ray = rays[i];
+        const wobble = (noise(i + ring * 19, 3) - .5) * radius * .022 * fraction;
+        const r = ray.reach * fraction + wobble;
+        const angle = ray.angle;
+        points.push({
+          x: cx + Math.cos(angle) * r + Math.cos(angle + Math.PI / 2) * ray.bend * fraction,
+          y: cy + Math.sin(angle) * r + Math.sin(angle + Math.PI / 2) * ray.bend * fraction,
+          weight: ring === ringCount ? .55 : .35
+        });
+      }
+      strands.push([...points, points[0]]);
+      if (ring % 2 === 0) joints.push(...points);
+    }
+
+    // A few deliberate gaps and short diagonal ties give the web a hand-woven feel.
+    for (let i = 0; i < spokeCount; i += 3) {
+      const a = rays[i];
+      const b = rays[(i + 1) % spokeCount];
+      const r = radius * (.28 + noise(i, 4) * .25);
+      const midAngle = (a.angle + b.angle) * .5;
+      const p1 = { x: cx + Math.cos(a.angle) * r, y: cy + Math.sin(a.angle) * r };
+      const p2 = { x: cx + Math.cos(midAngle) * r * 1.08, y: cy + Math.sin(midAngle) * r * 1.08 };
+      const p3 = { x: cx + Math.cos(b.angle) * r, y: cy + Math.sin(b.angle) * r };
+      strands.push([p1, p2, p3]);
+    }
+    joints.push({ x: cx, y: cy, weight: 2.2 });
   }
 
-  function movedPoint(point) {
-    let x = point.x;
-    let y = point.y;
+  function moved(point) {
+    let x = point.x, y = point.y;
     if (pointer.active && !reducedMotion.matches) {
-      const dx = x - pointer.x;
-      const dy = y - pointer.y;
+      const dx = x - pointer.x, dy = y - pointer.y;
       const distance = Math.hypot(dx, dy);
-      const radius = 175;
-      if (distance < radius && distance > .1) {
-        const force = Math.pow(1 - distance / radius, 2) * 13;
+      if (distance < 190 && distance > .1) {
+        const force = Math.pow(1 - distance / 190, 2) * 11;
         x += dx / distance * force;
         y += dy / distance * force;
       }
@@ -109,21 +90,14 @@
     return { x, y };
   }
 
-  function drawStrand(points, positions) {
+  function drawCurve(points, positions) {
     if (points.length < 2) return;
     const first = positions.get(points[0]);
     ctx.moveTo(first.x, first.y);
-    if (points.length === 2) {
-      const last = positions.get(points[1]);
-      ctx.lineTo(last.x, last.y);
-      return;
-    }
     for (let i = 1; i < points.length - 1; i += 1) {
-      const current = positions.get(points[i]);
+      const p = positions.get(points[i]);
       const next = positions.get(points[i + 1]);
-      const mx = (current.x + next.x) * .5;
-      const my = (current.y + next.y) * .5;
-      ctx.quadraticCurveTo(current.x, current.y, mx, my);
+      ctx.quadraticCurveTo(p.x, p.y, (p.x + next.x) / 2, (p.y + next.y) / 2);
     }
     const last = positions.get(points[points.length - 1]);
     ctx.lineTo(last.x, last.y);
@@ -132,49 +106,35 @@
   function draw() {
     if (document.hidden) return;
     ctx.clearRect(0, 0, width, height);
-    const positions = new Map();
-    for (const strand of strands) {
-      for (const point of strand) if (!positions.has(point)) positions.set(point, movedPoint(point));
-    }
-    for (const point of joints) if (!positions.has(point)) positions.set(point, movedPoint(point));
-
     const palette = getComputedStyle(document.documentElement);
-    const neuralTheme = document.documentElement.dataset.theme === "neural";
-    ctx.lineWidth = neuralTheme ? 1.15 : .9;
-    ctx.strokeStyle = palette.getPropertyValue("--grid-line").trim() || "rgba(77, 94, 153, .12)";
-    ctx.shadowBlur = neuralTheme ? 5 : 0;
-    ctx.shadowColor = "#00eaff";
+    const neural = document.documentElement.dataset.theme === "neural";
+    const positions = new Map();
+    for (const strand of strands) for (const p of strand) if (!positions.has(p)) positions.set(p, moved(p));
+    for (const p of joints) if (!positions.has(p)) positions.set(p, moved(p));
+
     ctx.beginPath();
-    for (const strand of strands) drawStrand(strand, positions);
+    for (const strand of strands) drawCurve(strand, positions);
+    ctx.lineWidth = neural ? 1.15 : .85;
+    ctx.strokeStyle = palette.getPropertyValue("--grid-line").trim() || "rgba(77,94,153,.12)";
+    ctx.shadowBlur = neural ? 6 : 0;
+    ctx.shadowColor = "#00eaff";
     ctx.stroke();
     ctx.shadowBlur = 0;
 
-    for (const point of joints) {
-      const p = positions.get(point);
-      const distance = pointer.active ? Math.hypot(p.x - pointer.x, p.y - pointer.y) : Infinity;
-      const nearCursor = distance < 175;
-      const seed = noise(Math.round(point.x), Math.round(point.y), 23);
-      const radius = nearCursor ? 1.1 + (1 - distance / 175) * 1.6 : (point.weight > 1 ? 1.25 : .55);
+    for (const p of joints) {
+      const q = positions.get(p);
+      const distance = pointer.active ? Math.hypot(q.x - pointer.x, q.y - pointer.y) : Infinity;
+      const near = distance < 190;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-      ctx.shadowBlur = neuralTheme && (nearCursor || point.weight > 1) ? (nearCursor ? 13 : 7) : 0;
+      ctx.arc(q.x, q.y, near ? 1.1 + (1 - distance / 190) * 1.5 : (p.weight || .35), 0, Math.PI * 2);
+      ctx.fillStyle = near
+        ? (palette.getPropertyValue("--grid-dot-gold").trim() || "rgba(190,151,89,.38)")
+        : (palette.getPropertyValue("--grid-dot").trim() || "rgba(88,111,174,.3)");
+      ctx.shadowBlur = neural && (near || p.weight > 1) ? 9 : 0;
       ctx.shadowColor = "#00eaff";
-      ctx.fillStyle = nearCursor
-        ? (palette.getPropertyValue("--grid-glow").trim() || "rgba(111, 119, 220, .075)")
-        : seed > .72
-          ? (palette.getPropertyValue("--grid-dot-violet").trim() || "rgba(126, 111, 202, .36)")
-          : (palette.getPropertyValue("--grid-dot").trim() || "rgba(88, 111, 174, .3)");
       ctx.fill();
     }
     ctx.shadowBlur = 0;
-
-    if (pointer.active && !reducedMotion.matches) {
-      const glow = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 165);
-      glow.addColorStop(0, palette.getPropertyValue("--grid-glow").trim() || "rgba(111, 119, 220, .075)");
-      glow.addColorStop(1, palette.getPropertyValue("--grid-glow-end").trim() || "rgba(111, 119, 220, 0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(pointer.x - 165, pointer.y - 165, 330, 330);
-    }
   }
 
   function resize() {
@@ -184,37 +144,24 @@
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    buildWebs();
+    buildWeb();
     draw();
   }
 
   function scheduleDraw() {
     if (frame) return;
-    frame = window.requestAnimationFrame(() => {
-      frame = 0;
-      draw();
-    });
+    frame = requestAnimationFrame(() => { frame = 0; draw(); });
   }
 
   window.addEventListener("pointermove", event => {
     if (event.pointerType === "touch" || reducedMotion.matches) return;
-    pointer.x = event.clientX;
-    pointer.y = event.clientY;
-    pointer.active = true;
+    pointer.x = event.clientX; pointer.y = event.clientY; pointer.active = true;
     scheduleDraw();
   }, { passive: true });
-  window.addEventListener("pointerleave", () => {
-    pointer.active = false;
-    scheduleDraw();
-  }, { passive: true });
+  window.addEventListener("pointerleave", () => { pointer.active = false; scheduleDraw(); }, { passive: true });
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("knowcraft:theme-change", scheduleDraw);
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) scheduleDraw();
-  });
-  reducedMotion.addEventListener?.("change", () => {
-    pointer.active = false;
-    scheduleDraw();
-  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) scheduleDraw(); });
+  reducedMotion.addEventListener?.("change", () => { pointer.active = false; scheduleDraw(); });
   resize();
 })();

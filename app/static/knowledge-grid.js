@@ -306,6 +306,7 @@
       for (const side of [-1, 1]) {
         const phase = ((gaitPhase + phases[pair][String(side)]) % 1 + 1) % 1;
         const stanceDuration = .76;
+        const forward = pair < 2 ? 1 : -1;
         const upperLength = 6.4;
         const lowerLength = 13.6;
         const stepDirection = 1;
@@ -537,7 +538,8 @@
           spider.progress -= 1;
           chooseNextLink();
         }
-        doWebWork(now);
+        // Keep the background web topology stable while the spider walks.
+        // Dynamic weaving/pruning caused the visible network to keep changing.
       }
       // Advance the leg cycle by the distance the body actually travelled,
       // not by elapsed time. This keeps the feet in step with the spider and

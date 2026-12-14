@@ -204,7 +204,15 @@
       return nextNode.x > 18 && nextNode.x < width - 18 &&
         nextNode.y > 18 && nextNode.y < height - 18;
     });
-    if (!options.length) { startSpider(); return; }
+    if (!options.length) {
+      // At a dead end, reverse along the same thread instead of respawning
+      // elsewhere in the graph. The current endpoint remains exactly fixed.
+      const previous = spider.from;
+      spider.from = current;
+      spider.to = previous;
+      spider.progress = 0;
+      return;
+    }
     const previous = spider.from;
     const forward = options.filter(link => (link.a === current ? link.b : link.a) !== previous);
     const pool = forward.length ? forward : options;

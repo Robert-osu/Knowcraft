@@ -29,6 +29,9 @@
     const side = noise(a.id, b.id, 37) > .5 ? 1 : -1;
     const link = { a, b, type, bend, side, alpha, targetAlpha: 1, dynamic: alpha < 1 };
     links.push(link);
+    // Keep per-node adjacency so local cursor redraws only inspect nearby links.
+    (a.links ||= []).push(link);
+    (b.links ||= []).push(link);
     return link;
   }
 
@@ -515,9 +518,16 @@
       ctx.clearRect(pointer.x - redrawRadius, pointer.y - redrawRadius,
         redrawRadius * 2, redrawRadius * 2);
 
+      // Gather connections from the nearby nodes instead of scanning the
+      // entire graph's link array on every cursor frame.
+      const affectedLinks = new Set();
+      for (const node of affected.keys()) {
+        for (const link of node.links || []) affectedLinks.add(link);
+      }
+
       ctx.beginPath();
-      for (const link of links) {
-        if (link.dynamic || link.fading || (!affected.has(link.a) && !affected.has(link.b))) continue;
+      for (const link of affectedLinks) {
+        if (link.dynamic || link.fading) continue;
         const a = affected.get(link.a) || link.a;
         const b = affected.get(link.b) || link.b;
         const dx = b.x - a.x, dy = b.y - a.y;
@@ -626,9 +636,16 @@
         if (node.alpha > .985) { node.alpha = 1; node.dynamic = false; staticCacheDirty = true; }
       }
     }
-    const previousLinkCount = links.length;
-    links = links.filter(link => !(link.fading && link.alpha < .035));
-    if (links.length !== previousLinkCount) staticCacheDirty = true;
+    const expiredLinks = links.filter(link => link.fading && link.alpha < .035);
+    if (expiredLinks.length) {
+      const expired = new Set(expiredLinks);
+      for (const link of expiredLinks) {
+        link.a.links = (link.a.links || []).filter(item => !expired.has(item));
+        link.b.links = (link.b.links || []).filter(item => !expired.has(item));
+      }
+      links = links.filter(link => !expired.has(link));
+      staticCacheDirty = true;
+    }
     draw(now);
     frame = requestAnimationFrame(animate);
   }

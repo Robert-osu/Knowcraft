@@ -126,8 +126,8 @@
 
     if (pointer.active && !reducedMotion.matches) {
       const glow = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 175);
-      glow.addColorStop(0, "rgba(111, 119, 220, .075)");
-      glow.addColorStop(1, "rgba(111, 119, 220, 0)");
+      glow.addColorStop(0, palette.getPropertyValue("--grid-glow").trim() || "rgba(111, 119, 220, .075)");
+      glow.addColorStop(1, palette.getPropertyValue("--grid-glow-end").trim() || "rgba(111, 119, 220, 0)");
       ctx.fillStyle = glow;
       ctx.fillRect(pointer.x - 175, pointer.y - 175, 350, 350);
     }

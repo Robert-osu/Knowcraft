@@ -314,6 +314,24 @@
     // Front, middle, rear: progressively shorter stride, without scaling the legs.
     const strideByPair = [34, 27, 20];
 
+    // Project both ends of the current thread into the spider's local frame.
+    // Feet are kept between these limits so a stride cannot overshoot a junction
+    // and visibly step into empty space at the end of a short thread.
+    const cos = Math.cos(spider.angle);
+    const sin = Math.sin(spider.angle);
+    const fromDx = spider.from.x - spider.x;
+    const fromDy = spider.from.y - spider.y;
+    const toDx = spider.to.x - spider.x;
+    const toDy = spider.to.y - spider.y;
+    const threadStartX = fromDx * cos + fromDy * sin;
+    const threadEndX = toDx * cos + toDy * sin;
+    const footMinX = Math.min(threadStartX, threadEndX, 0);
+    const footMaxX = Math.max(threadStartX, threadEndX, 0);
+
+    function clampToThread(x) {
+      return Math.max(footMinX, Math.min(footMaxX, x));
+    }
+
     function steppingGroup(pair, side) {
       return (pair + (side > 0 ? 1 : 0)) % 3;
     }
@@ -358,6 +376,10 @@
           kneeY = side * (7.4 + lift * .7);
         }
 
+        // Clamp the actual contact point to the current thread segment.
+        // This matters most when the spider reaches a short link's endpoint.
+        footX = clampToThread(footX);
+
         ctx.strokeStyle = legColor;
         // Both sides use identical opacity and thickness; neither side is dimmed.
         ctx.globalAlpha = 1;
@@ -380,7 +402,7 @@
           ctx.lineWidth = .95;
           ctx.beginPath();
           ctx.moveTo(footX, footY);
-          ctx.lineTo(footX + .9, footY);
+          ctx.lineTo(clampToThread(footX + .9), footY);
           ctx.stroke();
         }
         ctx.globalAlpha = 1;

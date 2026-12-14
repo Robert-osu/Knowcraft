@@ -160,7 +160,10 @@
   function updateSpiderPosition() {
     if (!spider) return;
     const link = spider.link;
-    const a = { x: link.a.x, y: link.a.y }, b = { x: link.b.x, y: link.b.y };
+    // When the spider pauses near the pointer, use the same displaced endpoints
+    // as the visible mesh so its body stays seated on the bending thread.
+    const a = pointer.active && !reducedMotion.matches ? moved(link.a) : { x: link.a.x, y: link.a.y };
+    const b = pointer.active && !reducedMotion.matches ? moved(link.b) : { x: link.b.x, y: link.b.y };
     const dx = b.x - a.x, dy = b.y - a.y;
     const bend = link.bend;
     const side = link.side;
@@ -287,7 +290,7 @@
     for (let i = 0; i < 4; i += 1) {
       const side = i < 2 ? -1 : 1;
       const row = i % 2 === 0 ? -1 : 1;
-      const swing = Math.sin(now * .018 + i * 1.7) * 2.2;
+      const swing = spider.paused ? 0 : Math.sin(now * .018 + i * 1.7) * 2.2;
       ctx.beginPath();
       ctx.moveTo(-1, row * 1.1);
       ctx.quadraticCurveTo(-4 + swing, row * (5 + i * .35), -7 + swing, side * (7 + i * .55));
@@ -435,6 +438,7 @@
       // This makes it feel observant instead of being pushed around by the cursor.
       const pointerNearSpider = pointer.active &&
         Math.hypot(pointer.x - spider.x, pointer.y - spider.y) < 155;
+      spider.paused = pointerNearSpider;
 
       if (!pointerNearSpider) {
         const speed = width < 600 ? .00022 : .00019;
@@ -443,9 +447,11 @@
           spider.progress -= 1;
           chooseNextLink();
         }
-        updateSpiderPosition();
         doWebWork(now);
       }
+      // Re-evaluate the curve even while paused: nearby cursor force bends the
+      // thread and the spider follows that exact local shape without crawling.
+      updateSpiderPosition();
     }
 
     // Fade newly woven threads in and removed threads out without rebuilding the canvas graph.

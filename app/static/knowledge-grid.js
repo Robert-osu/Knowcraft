@@ -151,7 +151,7 @@
     link ||= candidates[Math.floor(Math.random() * candidates.length)];
     from ||= link.a;
     const to = link.a === from ? link.b : link.a;
-    spider = { link, from, to, progress, direction: 1, x: 0, y: 0, angle: 0, gaitTime: 0 };
+    spider = { link, from, to, progress, direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0 };
     nextWorkAt = performance.now() + 1800;
     updateSpiderPosition();
     saveSpiderPosition();
@@ -279,7 +279,7 @@
   function drawSpider(now) {
     if (!spider) return;
     const neural = document.documentElement.dataset.theme === "neural";
-    const gaitTime = spider.gaitTime || 0;
+    const gaitPhase = spider.gaitPhase || 0;
 
     ctx.save();
     ctx.translate(spider.x, spider.y);
@@ -306,7 +306,7 @@
       const swingDuration = .2;
 
       for (const side of [-1, 1]) {
-        const phase = ((gaitTime * .00062 + phases[pair][String(side)]) % 1 + 1) % 1;
+        const phase = ((gaitPhase + phases[pair][String(side)]) % 1 + 1) % 1;
         let stride = 0;
         let lift = 0;
         if (phase < swingDuration) {
@@ -522,8 +522,9 @@
         Math.hypot(pointer.x - spider.x, pointer.y - spider.y) < 155;
       spider.paused = pointerNearSpider;
 
+      const previousX = spider.x;
+      const previousY = spider.y;
       if (!pointerNearSpider) {
-        spider.gaitTime = (spider.gaitTime || 0) + dt;
         const speed = width < 600 ? .00022 : .00019;
         spider.progress += dt * speed;
         while (spider.progress >= 1) {
@@ -532,9 +533,14 @@
         }
         doWebWork(now);
       }
-      // Re-evaluate the curve even while paused: nearby cursor force bends the
-      // thread and the spider follows that exact local shape without crawling.
+      // Advance the leg cycle by the distance the body actually travelled,
+      // not by elapsed time. This keeps the feet in step with the spider and
+      // naturally freezes the gait whenever the body pauses.
       updateSpiderPosition();
+      const travelled = Math.hypot(spider.x - previousX, spider.y - previousY);
+      if (!pointerNearSpider && travelled > 0) {
+        spider.gaitPhase = ((spider.gaitPhase || 0) + travelled / 26) % 1;
+      }
     }
 
     // Fade newly woven threads in and removed threads out without rebuilding the canvas graph.

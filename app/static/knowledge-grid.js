@@ -337,7 +337,7 @@
           const alongThread = swing * swing * (3 - 2 * swing);
           const lift = Math.sin(swing * Math.PI) * 8;
           footX = hipX - 17 + 30 * alongThread;
-          footY = side * lift;
+          footY = -side * lift;
 
           // Keep the hip end attached to the body and articulate the knee
           // between the hip and the moving tip; do not swing the whole leg.

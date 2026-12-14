@@ -506,13 +506,6 @@
 
   function drawSpider(now) {
     if (!spider) return;
-    // When the interface is hidden, reveal the spider only inside the
-    // cursor's influence radius, matching the cursor-revealed web.
-    if (document.body.classList.contains("interface-hidden")) {
-      const revealRadius = 175;
-      if (!pointer.active ||
-          Math.hypot(pointer.x - spider.x, pointer.y - spider.y) > revealRadius) return;
-    }
     const neural = document.documentElement.dataset.theme === "neural";
     const gaitPhase = spider.gaitPhase || 0;
 

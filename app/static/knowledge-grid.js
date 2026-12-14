@@ -307,40 +307,40 @@
         const phase = ((gaitPhase + phases[pair][String(side)]) % 1 + 1) % 1;
         const stanceDuration = .76;
         const forward = pair < 2 ? 1 : -1;
-        const upperLength = 6.4;
-        const lowerLength = 13.6;
+        const segmentLength = 8;
         const hipX = hips[pair];
         const hipY = side * .9;
         let footX;
         let footY;
-        let bendAngle;
 
         if (phase < stanceDuration) {
-          // The foot stays planted on the thread while its position moves
-          // backward relative to the advancing body: front -> under body -> rear.
+          // Keep the foot planted on the thread. As the body advances,
+          // the foot moves backward through local space at the body's pace.
           const stance = phase / stanceDuration;
-          footX = hipX + forward * (14 - 28 * stance);
+          const stanceTravel = 26 * stanceDuration;
+          footX = hipX + forward * (stanceTravel * (.5 - stance));
           footY = 0;
-          // The knee straightens as it passes the body's level, then bends again.
-          bendAngle = Math.abs(stance * 2 - 1) * 90;
         } else {
-          // Lift the foot from behind and carry it forward for the next placement.
+          // Lift the foot only for the return stroke, then plant it ahead.
           const swing = (phase - stanceDuration) / (1 - stanceDuration);
           const eased = swing * swing * (3 - 2 * swing);
-          footX = hipX + forward * (-14 + 28 * eased);
+          const stanceTravel = 26 * stanceDuration;
+          footX = hipX + forward * (-stanceTravel * .5 + stanceTravel * eased);
           footY = -side * Math.sin(swing * Math.PI) * 5.5;
-          bendAngle = 90;
         }
 
-        // Place the knee between hip and foot, then bend it away from the body.
-        // At bendAngle = 0 both leg segments become collinear.
-        const legDX = footX - hipX;
-        const legDY = footY - hipY;
-        const legLength = Math.max(0.001, Math.hypot(legDX, legDY));
-        const bend = Math.sin(bendAngle * Math.PI / 180) * 7.5;
-        const outward = side * (legDX >= 0 ? 1 : -1);
-        const kneeX = hipX + legDX * .48 - (legDY / legLength) * bend * outward;
-        const kneeY = hipY + legDY * .48 + (legDX / legLength) * bend * outward;
+        // Two-link inverse kinematics: both leg segments keep a stable length.
+        // The outward knee branch is chosen consistently for each side so it
+        // travels smoothly as the planted foot passes from ahead to behind.
+        const dx = footX - hipX;
+        const dy = footY - hipY;
+        const distance = Math.max(.001, Math.hypot(dx, dy));
+        const reach = Math.min(segmentLength * 2 - .001, Math.max(.001, distance));
+        const along = reach * .5;
+        const perpendicular = Math.sqrt(Math.max(0, segmentLength * segmentLength - along * along));
+        const direction = side * (dx < 0 ? -1 : 1);
+        const kneeX = hipX + dx / distance * along - dy / distance * perpendicular * direction;
+        const kneeY = hipY + dy / distance * along + dx / distance * perpendicular * direction;
 
         ctx.strokeStyle = legColor;
         ctx.globalAlpha = side < 0 ? .78 : 1;

@@ -354,7 +354,7 @@
         ctx.lineWidth = .95;
         ctx.beginPath();
         ctx.moveTo(footX, footY);
-        ctx.lineTo(footX + forward * .9, footY);
+        ctx.lineTo(footX + .9, footY);
         ctx.stroke();
         ctx.globalAlpha = 1;
       }

@@ -1,7 +1,15 @@
 (() => {
   const canvas = document.getElementById("knowledge-grid-background");
   if (!canvas) return;
-  const ctx = canvas.getContext("2d", { alpha: true });
+  const baseCtx = canvas.getContext("2d", { alpha: true });
+  if (!baseCtx) return;
+  // Keep the cached mesh on the original canvas and draw motion on a
+  // transparent overlay so the static layer is never touched per frame.
+  const overlayCanvas = document.createElement("canvas");
+  overlayCanvas.id = "knowledge-grid-dynamic";
+  overlayCanvas.setAttribute("aria-hidden", "true");
+  canvas.insertAdjacentElement("afterend", overlayCanvas);
+  const ctx = overlayCanvas.getContext("2d", { alpha: true });
   if (!ctx) return;
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -691,7 +699,12 @@
 
   function draw(now = performance.now()) {
     if (document.hidden) return;
-    if (staticCacheDirty) rebuildStaticCache();
+    if (staticCacheDirty) {
+      rebuildStaticCache();
+      baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      baseCtx.clearRect(0, 0, width, height);
+      baseCtx.drawImage(staticCanvas, 0, 0, width, height);
+    }
     ctx.clearRect(0, 0, width, height);
     ctx.drawImage(staticCanvas, 0, 0, width, height);
 
@@ -913,6 +926,9 @@
       dpr = nextDpr;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
+      overlayCanvas.width = canvas.width;
+      overlayCanvas.height = canvas.height;
+      baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
   }
@@ -927,10 +943,14 @@
 
     const pixelWidth = Math.round(width * dpr);
     const pixelHeight = Math.round(height * dpr);
-    const backingStoreChanged = canvas.width !== pixelWidth || canvas.height !== pixelHeight;
+    const backingStoreChanged = canvas.width !== pixelWidth || canvas.height !== pixelHeight ||
+      overlayCanvas.width !== pixelWidth || overlayCanvas.height !== pixelHeight;
     if (backingStoreChanged) {
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
+      overlayCanvas.width = pixelWidth;
+      overlayCanvas.height = pixelHeight;
+      baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       staticCacheDirty = true;
     }

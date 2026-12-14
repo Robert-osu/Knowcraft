@@ -291,22 +291,24 @@
     const jointColor = neural ? "#54f5ff" : "#647493";
     const bodyColor = neural ? "#071827" : "#263149";
     const bodyEdge = neural ? "rgba(0,224,245,.8)" : "rgba(107,126,163,.85)";
-    // Diagonal gait: front-left moves with rear-right, and vice versa.
-    // The two middle pairs follow the same crossed pattern.
+    // Four diagonal stepping groups. Exactly one diagonal pair swings at a
+    // time; the other six feet stay planted on the web and support the body.
+    // Group 0: front-left + rear-right; group 1: front-right + rear-left.
+    // The two middle legs on each side form groups 2 and 3 in the same way.
     const hips = [2.15, .65, -.85, -2.25];
-    const reach = [1.0, .9, .94, 1.08];
-    const phases = [
-      { "-1": 0,   "1": .5  }, // front pair
-      { "-1": .25, "1": .75 }, // front-middle pair
-      { "-1": .75, "1": .25 }, // rear-middle pair
-      { "-1": .5,  "1": 0   }  // rear pair
-    ];
+
+    function steppingGroup(pair, side) {
+      if (pair === 0) return side < 0 ? 0 : 1;
+      if (pair === 3) return side > 0 ? 0 : 1;
+      if (pair === 1) return side < 0 ? 2 : 3;
+      return side > 0 ? 2 : 3;
+    }
 
     for (let pair = 0; pair < 4; pair += 1) {
       for (const side of [-1, 1]) {
-        const phase = ((gaitPhase + phases[pair][String(side)]) % 1 + 1) % 1;
-        const stanceDuration = .76;
-        const forward = pair < 2 ? 1 : -1;
+        const group = steppingGroup(pair, side);
+        const phase = ((gaitPhase + group * .25) % 1 + 1) % 1;
+        const swingDuration = .25;
         const hipX = hips[pair];
         const hipY = side * .9;
         let kneeX;
@@ -314,20 +316,20 @@
         let footX;
         let footY;
 
-        // The web end is planted during stance. As the body advances, that
-        // anchor travels from ahead of the spider to behind it in local space.
-        if (phase < stanceDuration) {
-          const stance = phase / stanceDuration;
-          footX = hipX + forward * (13 - 30 * stance);
+        // During stance the foot is fixed to the web. Relative to the moving
+        // body it travels smoothly from ahead to behind; all six support feet
+        // remain planted while only the active diagonal pair is lifted.
+        if (phase >= swingDuration) {
+          const stance = (phase - swingDuration) / (1 - swingDuration);
+          footX = hipX + 13 - 30 * stance;
           footY = 0;
-          // The knee follows the anchored end while remaining visibly bent.
           kneeX = hipX + (footX - hipX) * .48;
           kneeY = hipY + side * 7.2;
         } else {
-          // Once the anchor has passed behind the body, lift and swing it forward.
-          const swing = (phase - stanceDuration) / (1 - stanceDuration);
+          // The active pair lifts from behind, swings forward, and plants again.
+          const swing = phase / swingDuration;
           const eased = swing * swing * (3 - 2 * swing);
-          footX = hipX + forward * (-17 + 30 * eased);
+          footX = hipX - 17 + 30 * eased;
           footY = -side * Math.sin(swing * Math.PI) * 5.5;
           kneeX = hipX + (footX - hipX) * .48;
           kneeY = hipY + side * (7.2 - Math.sin(swing * Math.PI) * 2.0);

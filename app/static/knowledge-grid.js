@@ -312,45 +312,43 @@
         if (phase < swingDuration) {
           const swing = phase / swingDuration;
           const eased = swing * swing * (3 - 2 * swing);
-          stride = -3.8 + eased * 7.6;
-          lift = Math.sin(swing * Math.PI) * 4.2;
+          stride = -2.2 + eased * 4.4;
+          lift = Math.sin(swing * Math.PI) * 2.8;
         } else {
           const stance = (phase - swingDuration) / (1 - swingDuration);
-          stride = 3.8 - stance * 7.6;
+          stride = 2.2 - stance * 4.4;
         }
 
-        // Legs project sideways from the thread; only the foot's small
-        // fore/aft offset changes during the lift-and-place step.
+        // Legs point into/out of the screen (Z axis), so their screen-space
+        // projection is deliberately short rather than splayed sideways.
+        // The tiny lateral offset and overlap suggest depth and near/far legs.
         const hipX = hips[pair];
-        const hipY = side * 1.05;
-        const coxaX = hipX + stride * .12;
-        const coxaY = side * 3.4;
-        const femurX = hipX + stride * .28;
-        const femurY = side * 7.2;
-        const tibiaX = hipX + stride * .72;
-        const tibiaY = side * (11.0 - lift * .35);
+        const hipY = side * .72;
+        const depth = side * (1.65 + lift * .12);
+        const kneeX = hipX + stride * .22;
+        const kneeY = side * (1.35 + lift * .32);
         const footX = hipX + stride;
-        const footY = side * (14.2 - lift);
+        const footY = side * (2.05 + lift);
 
         ctx.strokeStyle = legColor;
-        ctx.lineWidth = 1.12;
+        ctx.lineWidth = side < 0 ? .9 : 1.18;
         ctx.beginPath();
         ctx.moveTo(hipX, hipY);
-        ctx.quadraticCurveTo(coxaX, side * 2.4, coxaX, coxaY);
-        ctx.quadraticCurveTo(femurX - stride * .08, side * 5.4, femurX, femurY);
-        ctx.quadraticCurveTo(tibiaX, side * 9.0, tibiaX, tibiaY);
-        ctx.quadraticCurveTo(footX, footY - side * .7, footX, footY);
+        ctx.quadraticCurveTo(hipX + stride * .08, depth * .55, kneeX, kneeY);
+        ctx.quadraticCurveTo(footX - stride * .12, footY * .82, footX, footY);
         ctx.stroke();
 
         ctx.fillStyle = jointColor;
         ctx.beginPath();
-        ctx.arc(femurX, femurY, .55, 0, Math.PI * 2);
+        ctx.arc(kneeX, kneeY, .42, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.lineWidth = .78;
+        // A small hooked tip gives the foot a readable contact point.
+        ctx.lineWidth = .72;
         ctx.beginPath();
         ctx.moveTo(footX, footY);
-        ctx.lineTo(footX + stride * .08, footY + side * .85);
+        ctx.quadraticCurveTo(footX + stride * .08, footY + side * .35,
+          footX + stride * .12, footY + side * .18);
         ctx.stroke();
       }
     }

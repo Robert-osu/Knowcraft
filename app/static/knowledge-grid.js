@@ -8,7 +8,7 @@
   const pointer = { x: -10000, y: -10000, active: false };
   let width = 0, height = 0, dpr = 1, frame = 0, lastFrame = 0;
   let nodes = [], links = [], nextNodeId = 0;
-  let spider = null, nextWorkAt = 0;
+  let spider = null, nextWorkAt = 0, lastSpiderSaveAt = 0;
 
   function noise(a, b, salt = 0) {
     const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
@@ -80,14 +80,71 @@
     startSpider();
   }
 
+  const SPIDER_STORAGE_KEY = "knowcraft-graph-spider-position";
+
+  function readSavedSpider() {
+    try {
+      const value = JSON.parse(localStorage.getItem(SPIDER_STORAGE_KEY) || "null");
+      if (!value || !Number.isFinite(value.x) || !Number.isFinite(value.y)) return null;
+      return value;
+    } catch (_) { return null; }
+  }
+
+  function saveSpiderPosition() {
+    if (!spider || !width || !height) return;
+    try {
+      localStorage.setItem(SPIDER_STORAGE_KEY, JSON.stringify({
+        fromId: spider.from.id,
+        toId: spider.to.id,
+        progress: spider.progress,
+        x: spider.x / width,
+        y: spider.y / height
+      }));
+    } catch (_) {}
+  }
+
   function startSpider() {
     const candidates = links.filter(link => link.a.x > -30 && link.a.x < width + 30 &&
       link.a.y > -30 && link.a.y < height + 30);
-    const link = candidates[Math.floor(Math.random() * candidates.length)] || links[0];
-    if (!link) return;
-    spider = { link, from: link.a, to: link.b, progress: Math.random(), direction: 1, x: 0, y: 0, angle: 0 };
+    if (!candidates.length) return;
+    const saved = readSavedSpider();
+    let link = null, from = null, progress = 0;
+
+    if (saved) {
+      const savedFrom = nodes.find(node => node.id === saved.fromId);
+      const savedTo = nodes.find(node => node.id === saved.toId);
+      link = candidates.find(item =>
+        (item.a === savedFrom && item.b === savedTo) ||
+        (item.a === savedTo && item.b === savedFrom)) || null;
+      if (link) {
+        from = savedFrom;
+        progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
+      } else {
+        // If the viewport changed, resume on the closest available thread.
+        const target = { x: saved.x * width, y: saved.y * height };
+        let bestDistance = Infinity;
+        for (const candidate of candidates) {
+          const mx = (candidate.a.x + candidate.b.x) * .5;
+          const my = (candidate.a.y + candidate.b.y) * .5;
+          const d = Math.hypot(mx - target.x, my - target.y);
+          if (d < bestDistance) { bestDistance = d; link = candidate; }
+        }
+        if (link) {
+          const dx = link.b.x - link.a.x, dy = link.b.y - link.a.y;
+          progress = Math.max(0, Math.min(1,
+            ((target.x - link.a.x) * dx + (target.y - link.a.y) * dy) / (dx * dx + dy * dy || 1)));
+          from = link.a;
+        }
+      }
+    }
+
+    link ||= candidates[Math.floor(Math.random() * candidates.length)];
+    from ||= link.a;
+    const to = link.a === from ? link.b : link.a;
+    spider = { link, from, to, progress, direction: 1, x: 0, y: 0, angle: 0 };
     nextWorkAt = performance.now() + 1800;
     updateSpiderPosition();
+    saveSpiderPosition();
   }
 
   function updateSpiderPosition() {
@@ -284,6 +341,11 @@
     const dt = Math.min(40, now - (lastFrame || now));
     lastFrame = now;
 
+    if (spider && now - lastSpiderSaveAt >= 1000) {
+      saveSpiderPosition();
+      lastSpiderSaveAt = now;
+    }
+
     if (spider) {
       // Let the spider pause on its thread when the pointer approaches.
       // This makes it feel observant instead of being pushed around by the cursor.
@@ -339,6 +401,8 @@
     scheduleDraw();
   }, { passive: true });
   window.addEventListener("pointerleave", () => { pointer.active = false; scheduleDraw(); }, { passive: true });
+  window.addEventListener("pagehide", saveSpiderPosition);
+  window.addEventListener("beforeunload", saveSpiderPosition);
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("knowcraft:theme-change", scheduleDraw);
   document.addEventListener("visibilitychange", () => {

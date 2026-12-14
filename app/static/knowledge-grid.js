@@ -350,8 +350,9 @@
         }
 
         ctx.strokeStyle = legColor;
-        ctx.globalAlpha = side < 0 ? .78 : 1;
-        ctx.lineWidth = side < 0 ? 1.05 : 1.4;
+        // Both sides use identical opacity and thickness; neither side is dimmed.
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(hipX, hipY);
         ctx.lineTo(kneeX, kneeY);

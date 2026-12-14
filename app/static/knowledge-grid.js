@@ -84,8 +84,8 @@
         node.weight = 2;
       }
     }
-    positionX = new Float32Array(nodes.length);
-    positionY = new Float32Array(nodes.length);
+    positionX = Float32Array.from(nodes, node => node.x);
+    positionY = Float32Array.from(nodes, node => node.y);
     staticCacheDirty = true;
     startSpider();
   }
@@ -222,8 +222,8 @@
     };
     nodes.push(node);
     if (nodes.length > positionX.length) {
-      positionX = new Float32Array(nodes.length);
-      positionY = new Float32Array(nodes.length);
+      positionX = Float32Array.from(nodes, item => item.x);
+      positionY = Float32Array.from(nodes, item => item.y);
     }
     addLink(node, first, "thread", 0);
     addLink(node, second, "cross", 0);

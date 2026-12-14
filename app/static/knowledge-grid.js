@@ -291,27 +291,21 @@
     const jointColor = neural ? "#54f5ff" : "#647493";
     const bodyColor = neural ? "#071827" : "#263149";
     const bodyEdge = neural ? "rgba(0,224,245,.8)" : "rgba(107,126,163,.85)";
-    // Four diagonal stepping groups. Exactly one diagonal pair swings at a
-    // time; the other six feet stay planted on the web and support the body.
-    // Group 0: front-left + rear-right; group 1: front-right + rear-left.
-    // The two middle legs on each side form groups 2 and 3 in the same way.
-    // Attach all four leg pairs along the thorax, not at the head/abdomen ends.
-    // Slightly tighter spacing gives the spider a compact, naturally fanned stance.
-    const hips = [1.55, .55, -.45, -1.35];
-    const kneeFan = [1.8, .8, -.45, -1.35];
+    // Three leg pairs per side (six legs total), moving in three
+    // alternating diagonal pairs. The other four feet remain in stance.
+    // Attach the legs along the thorax with a compact, naturally fanned stance.
+    const hips = [1.35, .15, -1.05];
+    const kneeFan = [1.35, .15, -1.05];
 
     function steppingGroup(pair, side) {
-      if (pair === 0) return side < 0 ? 0 : 1;
-      if (pair === 3) return side > 0 ? 0 : 1;
-      if (pair === 1) return side < 0 ? 2 : 3;
-      return side > 0 ? 2 : 3;
+      return (pair + (side > 0 ? 1 : 0)) % 3;
     }
 
-    for (let pair = 0; pair < 4; pair += 1) {
+    for (let pair = 0; pair < 3; pair += 1) {
       for (const side of [-1, 1]) {
         const group = steppingGroup(pair, side);
-        const phase = ((gaitPhase + group * .25) % 1 + 1) % 1;
-        const swingDuration = .25;
+        const phase = ((gaitPhase + group / 3) % 1 + 1) % 1;
+        const swingDuration = 1 / 3;
         const hipX = hips[pair];
         const hipY = side * 1.45;
         let kneeX;

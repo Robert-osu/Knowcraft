@@ -329,7 +329,7 @@
           footX = hipX - 17 + 30 * eased;
           // Lift the foot clear of the silk during the forward transfer.
           // It returns to the thread only when the swing reaches its end.
-          footY = side * Math.sin(swing * Math.PI) * 8;
+          footY = side * Math.sin(swing * Math.PI) * 17;
           // Fold the leg at an obtuse knee angle while reaching forward.
           // Place the knee near the hip-foot midpoint, with a small outward
           // bend; this keeps the joint angle above 90 degrees through the lift.
@@ -557,7 +557,7 @@
       updateSpiderPosition();
       const travelled = Math.hypot(spider.x - previousX, spider.y - previousY);
       if (!pointerNearSpider && travelled > 0) {
-        spider.gaitPhase = ((spider.gaitPhase || 0) + travelled / 26) % 1;
+        spider.gaitPhase = ((spider.gaitPhase || 0) + travelled / 40) % 1;
       }
     }
 

@@ -836,20 +836,23 @@
         for (const link of node.links || []) affectedLinks.add(link);
       }
 
-      ctx.beginPath();
+      // Redraw displaced threads with their original palette and opacity.
+      // Hover emphasis is reserved for nodes; threads receive no highlight.
+      ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
+      ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
       for (const link of affectedLinks) {
         if (link.dynamic || link.fading) continue;
         const a = affected.get(link.a) || link.a;
         const b = affected.get(link.b) || link.b;
         const dx = b.x - a.x, dy = b.y - a.y;
+        ctx.globalAlpha = link.alpha ?? 1;
+        ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.quadraticCurveTo((a.x + b.x) * .5 - dy * link.bend * link.side,
           (a.y + b.y) * .5 + dx * link.bend * link.side, b.x, b.y);
+        ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
-      ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
-      ctx.stroke();
 
       for (const [node, point] of affected) {
         if (node.dynamic) continue;

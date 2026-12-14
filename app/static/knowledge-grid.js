@@ -26,6 +26,16 @@
   // Keep transient elements separately so animation never scans the full graph.
   const dynamicNodes = new Set();
   const dynamicLinks = new Set();
+  // O(1) lookup for an undirected edge, keyed by its endpoint IDs.
+  let linkByKey = new Map();
+  function linkKey(a, b) {
+    const low = Math.min(a.id, b.id);
+    const high = Math.max(a.id, b.id);
+    return low + ":" + high;
+  }
+  function getLink(a, b) {
+    return linkByKey.get(linkKey(a, b)) || null;
+  }
 
   // Uniform spatial hash: cursor and spider proximity checks visit only cells
   // intersecting the requested radius instead of scanning every graph node.
@@ -88,12 +98,14 @@
   function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
   function addLink(a, b, type = "thread", alpha = 1) {
-    if (!a || !b || a === b || links.some(link =>
-      (link.a === a && link.b === b) || (link.a === b && link.b === a))) return null;
+    if (!a || !b || a === b) return null;
+    const key = linkKey(a, b);
+    if (linkByKey.has(key)) return null;
     const bend = type === "thread" ? .018 : type === "anchor" ? .055 : .105;
     const side = noise(a.id, b.id, 37) > .5 ? 1 : -1;
     const link = { a, b, type, bend, side, alpha, targetAlpha: 1, dynamic: alpha < 1 };
     links.push(link);
+    linkByKey.set(key, link);
     if (link.dynamic) dynamicLinks.add(link);
     // Keep per-node adjacency so local cursor redraws only inspect nearby links.
     (a.links ||= []).push(link);
@@ -104,6 +116,7 @@
   function buildGraph() {
     nodes = [];
     links = [];
+    linkByKey = new Map();
     spatialBuckets = new Map();
     nextNodeId = 0;
     const spacing = width < 600 ? 92 : 116;
@@ -238,6 +251,7 @@
         dynamic: false
       };
       restoredLinks.push(link);
+      linkByKey.set(linkKey(a, b), link);
       (a.links ||= []).push(link);
       (b.links ||= []).push(link);
     }
@@ -497,8 +511,7 @@
       .filter(node => node.alpha > .8 && distance(node, point) > 24)
       .sort((a, b) => distance(a, point) - distance(b, point)).slice(0, 5);
     if (nearby.length < 2) return;
-    const first = nearby[0], second = nearby.find(node => !links.some(link =>
-      (link.a === first && link.b === node) || (link.b === first && link.a === node)));
+    const first = nearby[0], second = nearby.find(node => !getLink(first, node));
     if (!second) return;
 
     // Add a small organic junction close to the spider, then weave it into two nearby threads.
@@ -966,6 +979,8 @@
       const expired = new Set(expiredLinks);
       for (const link of expiredLinks) {
         dynamicLinks.delete(link);
+        const key = linkKey(link.a, link.b);
+        if (linkByKey.get(key) === link) linkByKey.delete(key);
         link.a.links = (link.a.links || []).filter(item => !expired.has(item));
         link.b.links = (link.b.links || []).filter(item => !expired.has(item));
       }

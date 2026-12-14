@@ -1020,6 +1020,7 @@
 
     // Fade newly woven threads in and removed threads out without rebuilding the canvas graph.
     for (const link of dynamicLinks) {
+      if (link.retractFrom) continue;
       link.alpha += ((link.targetAlpha ?? 1) - link.alpha) * .055;
       if (!link.fading && link.alpha > .985) {
         link.alpha = 1;
@@ -1029,7 +1030,7 @@
       }
     }
     for (const node of dynamicNodes) {
-      if (node.waitingForSpider) continue;
+      if (node.waitingForSpider || node.retracting) continue;
       node.alpha += (1 - node.alpha) * .045;
       if (node.alpha > .985) {
         node.alpha = 1;

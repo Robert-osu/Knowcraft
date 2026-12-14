@@ -2433,7 +2433,7 @@ body.app-modal-open{overflow:hidden}
   background: linear-gradient(145deg, #10263a, #081629 78%);
   border-color: var(--rarity-border);
 }
-:root[data-theme="neural"] #knowledge-grid-background { opacity: 1; filter: drop-shadow(0 0 2px rgba(0, 234, 255, .12)); }
+:root[data-theme="neural"] #knowledge-grid-background { opacity: 1; filter: none; }
 @media (max-width: 560px) { :root[data-theme="neural"] #knowledge-grid-background { opacity: .9; } }
 @media (prefers-reduced-transparency: reduce) { :root[data-theme="neural"] #knowledge-grid-background { opacity: .82; } }
 

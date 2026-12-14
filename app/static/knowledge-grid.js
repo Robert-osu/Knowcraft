@@ -580,7 +580,7 @@
     const weightedOptions = options.map(link => {
       const target = link.a === current ? link.b : link.a;
       const targetDegree = (target.links || []).filter(candidate => !candidate.fading).length;
-      return { link, weight: 1 / (1 + targetDegree * .35) };
+      return { link, weight: 1 / Math.pow(1 + targetDegree, 2) };
     });
     const totalWeight = weightedOptions.reduce((sum, option) => sum + option.weight, 0);
     let roll = Math.random() * totalWeight;

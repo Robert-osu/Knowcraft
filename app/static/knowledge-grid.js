@@ -195,32 +195,107 @@
     spider.targetAngle = targetAngle;
   }
 
+  function growFromJunction(current, previous, neighbors) {
+    if (nodes.length >= 2200 || !neighbors.length) return null;
+    // Attach the new junction to the least-connected eligible neighbor,
+    // excluding the node the spider arrived from.
+    const anchor = neighbors
+      .map(node => ({ node, degree: (node.links || []).filter(link => !link.fading).length }))
+      .sort((a, b) => a.degree - b.degree)[0]?.node;
+    if (!anchor) return null;
+
+    const dx = anchor.x - current.x;
+    const dy = anchor.y - current.y;
+    const baseAngle = Math.atan2(dy, dx);
+    const length = 78;
+    const offsets = [Math.PI * .5, -Math.PI * .5, .9, -.9, 1.25, -1.25, Math.PI];
+    for (const offset of offsets) {
+      const angle = baseAngle + offset;
+      const x = anchor.x + Math.cos(angle) * length;
+      const y = anchor.y + Math.sin(angle) * length;
+      if (x < 24 || x > width - 24 || y < 24 || y > height - 24) continue;
+      if (nodes.some(node => distance(node, { x, y }) < 42)) continue;
+      const node = {
+        x, y, weight: .85, id: nextNodeId++, index: nodes.length,
+        seed: noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now()
+      };
+      nodes.push(node);
+      positionX = Float32Array.from(nodes, item => item.x);
+      positionY = Float32Array.from(nodes, item => item.y);
+      // The new node is reachable directly from the current junction and is
+      // also tethered to the least-connected neighboring junction.
+      const travelLink = addLink(current, node, "thread", 0);
+      const anchorLink = addLink(anchor, node, "cross", 0);
+      if (!travelLink || !anchorLink) {
+        if (travelLink) {
+          links = links.filter(link => link !== travelLink);
+          current.links = (current.links || []).filter(link => link !== travelLink);
+          node.links = (node.links || []).filter(link => link !== travelLink);
+        }
+        if (anchorLink) {
+          links = links.filter(link => link !== anchorLink);
+          anchor.links = (anchor.links || []).filter(link => link !== anchorLink);
+          node.links = (node.links || []).filter(link => link !== anchorLink);
+        }
+        nodes.pop();
+        positionX = Float32Array.from(nodes, item => item.x);
+        positionY = Float32Array.from(nodes, item => item.y);
+        return null;
+      }
+      staticCacheDirty = true;
+      return { node, link: travelLink };
+    }
+    return null;
+  }
+
   function chooseNextLink() {
     if (!spider) return;
     const current = spider.to;
-    const options = links.filter(link => {
-      if (link.alpha <= .85 || (link.a !== current && link.b !== current)) return false;
+    const previous = spider.from;
+    const options = (current.links || []).filter(link => {
+      if (link.alpha <= .85 || link.fading) return false;
       const nextNode = link.a === current ? link.b : link.a;
-      return nextNode.x > 18 && nextNode.x < width - 18 &&
+      return nextNode !== previous &&
+        nextNode.x > 18 && nextNode.x < width - 18 &&
         nextNode.y > 18 && nextNode.y < height - 18;
     });
+    const eligibleNeighbors = (current.links || [])
+      .filter(link => !link.fading)
+      .map(link => link.a === current ? link.b : link.a)
+      .filter(node => node !== previous && node.alpha > .8);
+
+    // Growth becomes less likely as the current junction gains connections.
+    // At a dead end it is attempted unconditionally.
+    const degree = (current.links || []).filter(link => !link.fading).length;
+    const buildChance = Math.min(.42, .42 / (1 + Math.max(0, degree - 1) * .7));
+    const shouldBuild = nodes.length < 2200 && eligibleNeighbors.length > 0 &&
+      (options.length === 0 || Math.random() < buildChance);
+
+    if (shouldBuild) {
+      const grown = growFromJunction(current, previous, eligibleNeighbors);
+      if (grown) {
+        spider.from = current;
+        spider.to = grown.node;
+        spider.link = grown.link;
+        spider.progress = 0;
+        spider.weaving = true;
+        return;
+      }
+    }
+
     if (!options.length) {
-      // At a dead end, reverse along the same thread instead of respawning
-      // elsewhere in the graph. The current endpoint remains exactly fixed.
-      const previous = spider.from;
+      // No safe growth location: reverse along the arrival thread.
       spider.from = current;
       spider.to = previous;
       spider.progress = 0;
       return;
     }
-    const previous = spider.from;
-    const forward = options.filter(link => (link.a === current ? link.b : link.a) !== previous);
-    const pool = forward.length ? forward : options;
-    const next = pool[Math.floor(Math.random() * pool.length)];
+    const next = options[Math.floor(Math.random() * options.length)];
     spider.from = current;
     spider.to = next.a === current ? next.b : next.a;
     spider.link = next;
     spider.progress = 0;
+    spider.weaving = false;
   }
 
   function nearbyNodes(point, radius) {
@@ -601,7 +676,8 @@
 
       const previousX = spider.x;
       const previousY = spider.y;
-      if (!threadTouchesCursorRegion) {
+      const waitingForSilk = spider.link.dynamic || spider.to.dynamic;
+      if (!threadTouchesCursorRegion && !waitingForSilk) {
         // Move by a fixed number of screen pixels per second, not a fixed
         // fraction of each link. progressScale is the curve's local derivative.
         updateSpiderPosition();
@@ -611,9 +687,8 @@
           spider.progress -= 1;
           chooseNextLink();
           updateSpiderPosition();
+          if (spider.link.dynamic || spider.to.dynamic) break;
         }
-        // Keep the background web topology stable while the spider walks.
-        // Dynamic weaving/pruning caused the visible network to keep changing.
       }
       // Advance the leg cycle by the distance the body actually travelled,
       // not by elapsed time. This keeps the feet in step with the spider and

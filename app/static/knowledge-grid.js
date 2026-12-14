@@ -268,14 +268,21 @@
     lastFrame = now;
 
     if (spider) {
-      const speed = width < 600 ? .00022 : .00019;
-      spider.progress += dt * speed;
-      while (spider.progress >= 1) {
-        spider.progress -= 1;
-        chooseNextLink();
+      // Let the spider pause on its thread when the pointer approaches.
+      // This makes it feel observant instead of being pushed around by the cursor.
+      const pointerNearSpider = pointer.active &&
+        Math.hypot(pointer.x - spider.x, pointer.y - spider.y) < 155;
+
+      if (!pointerNearSpider) {
+        const speed = width < 600 ? .00022 : .00019;
+        spider.progress += dt * speed;
+        while (spider.progress >= 1) {
+          spider.progress -= 1;
+          chooseNextLink();
+        }
+        updateSpiderPosition();
+        doWebWork(now);
       }
-      updateSpiderPosition();
-      doWebWork(now);
     }
 
     // Fade newly woven threads in and removed threads out without rebuilding the canvas graph.

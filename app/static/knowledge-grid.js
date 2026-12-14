@@ -855,6 +855,7 @@
         if (node.dynamic) continue;
         const distanceToPointer = Math.hypot(node.x - pointer.x, node.y - pointer.y);
         if (distanceToPointer >= influenceRadius) continue;
+        const proximity = 1 - distanceToPointer / influenceRadius;
         ctx.globalAlpha = 1;
         ctx.beginPath();
         ctx.arc(point.x, point.y, node.weight, 0, Math.PI * 2);
@@ -862,11 +863,13 @@
           ? (palette?.violet || "rgba(126,111,202,.36)")
           : (palette?.dot || "rgba(88,111,174,.3)");
         ctx.fill();
-        ctx.globalAlpha = 1 - distanceToPointer / influenceRadius;
+
+        // Brighten the existing node color instead of replacing it with a
+        // generic hover color. The white overlay preserves its original hue.
+        ctx.globalAlpha = proximity * (neural ? .24 : .3);
         ctx.beginPath();
-        ctx.arc(point.x, point.y, 1.1 + (1 - distanceToPointer / influenceRadius) * 1.5,
-          0, Math.PI * 2);
-        ctx.fillStyle = palette?.gold || "rgba(190,151,89,.38)";
+        ctx.arc(point.x, point.y, node.weight, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff";
         ctx.fill();
       }
       ctx.restore();

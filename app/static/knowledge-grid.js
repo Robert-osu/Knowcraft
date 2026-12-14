@@ -576,7 +576,22 @@
       spider.progress = 0;
       return;
     }
-    const next = options[Math.floor(Math.random() * options.length)];
+    // Prefer less-connected destinations, while keeping the route choice random.
+    const weightedOptions = options.map(link => {
+      const target = link.a === current ? link.b : link.a;
+      const targetDegree = (target.links || []).filter(candidate => !candidate.fading).length;
+      return { link, weight: 1 / (1 + targetDegree * .35) };
+    });
+    const totalWeight = weightedOptions.reduce((sum, option) => sum + option.weight, 0);
+    let roll = Math.random() * totalWeight;
+    let next = weightedOptions[weightedOptions.length - 1].link;
+    for (const option of weightedOptions) {
+      roll -= option.weight;
+      if (roll <= 0) {
+        next = option.link;
+        break;
+      }
+    }
     spider.from = current;
     spider.to = next.a === current ? next.b : next.a;
     spider.link = next;

@@ -197,8 +197,8 @@
 
   function growFromJunction(current, previous, neighbors) {
     if (nodes.length >= 2200) return null;
-    // Prefer attaching the new junction to the least-connected eligible neighbor.
-    // If none exists, create a free endpoint connected only to the current junction.
+    // Select the least-connected neighbor now, but attach it only after
+    // the spider has travelled all the way to the new endpoint.
     const anchor = neighbors
       .map(node => ({ node, degree: (node.links || []).filter(link => !link.fading).length }))
       .sort((a, b) => a.degree - b.degree)[0]?.node;
@@ -220,24 +220,15 @@
       if (nodes.some(node => distance(node, { x, y }) < 42)) continue;
       const node = {
         x, y, weight: .85, id: nextNodeId++, index: nodes.length,
-        seed: noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now()
+        seed: noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now(),
+        pendingAnchor: anchor || null
       };
       nodes.push(node);
       positionX = Float32Array.from(nodes, item => item.x);
       positionY = Float32Array.from(nodes, item => item.y);
+      // At creation time the endpoint is connected only to the current junction.
       const travelLink = addLink(current, node, "thread", 0);
-      const anchorLink = anchor ? addLink(anchor, node, "cross", 0) : null;
-      if (!travelLink || (anchor && !anchorLink)) {
-        if (travelLink) {
-          links = links.filter(link => link !== travelLink);
-          current.links = (current.links || []).filter(link => link !== travelLink);
-          node.links = (node.links || []).filter(link => link !== travelLink);
-        }
-        if (anchorLink) {
-          links = links.filter(link => link !== anchorLink);
-          anchor.links = (anchor.links || []).filter(link => link !== anchorLink);
-          node.links = (node.links || []).filter(link => link !== anchorLink);
-        }
+      if (!travelLink) {
         nodes.pop();
         positionX = Float32Array.from(nodes, item => item.x);
         positionY = Float32Array.from(nodes, item => item.y);
@@ -253,6 +244,18 @@
     if (!spider) return;
     const current = spider.to;
     const previous = spider.from;
+    // The spider has just reached this endpoint: only now weave the deferred
+    // cross-thread to the least-connected neighboring junction, if one was chosen.
+    if (current.pendingAnchor) {
+      const anchor = current.pendingAnchor;
+      current.pendingAnchor = null;
+      const anchorVisible = anchor.x > 24 && anchor.x < width - 24 &&
+        anchor.y > 24 && anchor.y < height - 24;
+      if (anchorVisible) {
+        const anchorLink = addLink(anchor, current, "cross", 0);
+        if (anchorLink) staticCacheDirty = true;
+      }
+    }
     const options = (current.links || []).filter(link => {
       if (link.alpha <= .85 || link.fading) return false;
       const nextNode = link.a === current ? link.b : link.a;

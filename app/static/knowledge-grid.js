@@ -583,15 +583,17 @@
     }
 
     if (spider) {
-      // Let the spider pause on its thread when the pointer approaches.
-      // This makes it feel observant instead of being pushed around by the cursor.
-      const pointerNearSpider = pointer.active &&
-        Math.hypot(pointer.x - spider.x, pointer.y - spider.y) < 155;
-      spider.paused = pointerNearSpider;
+      // Pause the spider when its current thread is attached to a node
+      // inside the cursor's deformation radius. The body still follows the
+      // displaced curve in updateSpiderPosition(), but progress and gait freeze.
+      const threadTouchesCursorRegion = pointer.active && !reducedMotion.matches &&
+        [spider.link.a, spider.link.b].some(node =>
+          Math.hypot(pointer.x - node.x, pointer.y - node.y) < 175);
+      spider.paused = threadTouchesCursorRegion;
 
       const previousX = spider.x;
       const previousY = spider.y;
-      if (!pointerNearSpider) {
+      if (!threadTouchesCursorRegion) {
         // Move by a fixed number of screen pixels per second, not a fixed
         // fraction of each link. progressScale is the curve's local derivative.
         updateSpiderPosition();
@@ -618,7 +620,7 @@
       const turnEase = 1 - Math.exp(-dt / 240);
       spider.angle += angleDelta * turnEase;
       const travelled = Math.hypot(spider.x - previousX, spider.y - previousY);
-      if (!pointerNearSpider && travelled > 0) {
+      if (!threadTouchesCursorRegion && travelled > 0) {
         spider.gaitPhase = ((spider.gaitPhase || 0) + travelled / 40) % 1;
       }
     }

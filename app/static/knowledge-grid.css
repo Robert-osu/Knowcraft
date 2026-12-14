@@ -2,6 +2,14 @@
 #knowledge-grid-background,
 #knowledge-grid-mask,
 #knowledge-grid-dynamic {
+  filter: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#knowledge-grid-background,
+#knowledge-grid-mask,
+#knowledge-grid-dynamic {
   position: fixed;
   inset: 0;
   width: 100%;

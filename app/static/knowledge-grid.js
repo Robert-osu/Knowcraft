@@ -344,7 +344,7 @@
           const legDX = footX - hipX;
           const legDY = footY - hipY;
           const legLength = Math.hypot(legDX, legDY) || 1;
-          const bend = legLength * .28;
+          const bend = legLength * .28 * (side < 0 ? -1 : 1);
           kneeX = hipX + legDX * .5 + (legDY / legLength) * bend;
           kneeY = hipY + legDY * .5 - (legDX / legLength) * bend;
         }

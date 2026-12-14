@@ -301,7 +301,9 @@
     // Three leg pairs per side (six legs total), moving in three
     // alternating diagonal pairs. The other four feet remain in stance.
     // Attach the legs along the thorax with a compact, naturally fanned stance.
-    const hips = [1.35, .15, -1.05];
+    // Spread the attachment points along the thorax without changing leg proportions.
+    // kneeFan and all relative knee/foot offsets stay unchanged, so each leg keeps its shape.
+    const hips = [1.8, 0, -1.8];
     const kneeFan = [1.35, .15, -1.05];
 
     function steppingGroup(pair, side) {

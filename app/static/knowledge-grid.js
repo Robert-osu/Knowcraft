@@ -279,7 +279,6 @@
   function drawSpider(now) {
     if (!spider) return;
     const neural = document.documentElement.dataset.theme === "neural";
-    const pulse = Math.sin(now * .012) * .7;
     const gaitTime = spider.gaitTime || 0;
 
     ctx.save();
@@ -288,85 +287,72 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    const legColor = neural ? "rgba(0,238,255,.95)" : "rgba(45,55,82,.9)";
-    const jointColor = neural ? "#00eaff" : "#536487";
+    const legColor = neural ? "rgba(0,238,255,.92)" : "rgba(45,55,82,.88)";
+    const jointColor = neural ? "#00dff0" : "#536487";
     const bodyColor = neural ? "#071b2b" : "#263047";
 
-    // Four pairs of articulated legs. Each leg has three visible segments,
-    // with the middle joints pushed outward to create the angular silhouette
-    // of the reference SVG spider rather than a person holding onto a rope.
-    const anchors = [-4.1, -1.45, 1.45, 4.1];
-    const pairReach = [1.0, .72, .72, 1.0];
+    // Keep the silhouette readable: eight fine legs, but only one performs
+    // a quick step at a time. The other seven remain planted on the silk.
+    const anchors = [-4.0, -1.35, 1.35, 4.0];
+    const reach = [1.0, .78, .78, 1.0];
+    let legIndex = 0;
 
     for (let pair = 0; pair < 4; pair += 1) {
       for (const side of [-1, 1]) {
-        const phase = ((gaitTime * .00105 + pair * .25 + (side < 0 ? .5 : 0)) % 1 + 1) % 1;
-        const stance = .62;
-        let stride, lift = 0;
-        if (phase < stance) {
-          stride = 1.65 - phase / stance * 3.3;
+        const phase = ((gaitTime * .00115 + legIndex * .125) % 1 + 1) % 1;
+        const swingDuration = .115;
+        let stride = 1.25;
+        let lift = 0;
+
+        if (phase < swingDuration) {
+          const swing = phase / swingDuration;
+          stride = 1.25 - swing * 2.5;
+          lift = Math.sin(swing * Math.PI) * 2.6;
         } else {
-          const swing = (phase - stance) / (1 - stance);
-          stride = -1.65 + swing * 3.3;
-          lift = Math.sin(swing * Math.PI) * 2.0;
+          // Long planted phase: almost no visible movement between steps.
+          stride = -1.25 + ((phase - swingDuration) / (1 - swingDuration)) * .12;
         }
 
         const forward = pair < 2 ? 1 : -1;
         const hipX = anchors[pair];
-        const hipY = side * 1.25;
-
-        // The coxa points diagonally away from the body; the femur makes
-        // a pronounced outward knee; the tibia folds back toward the silk.
-        const coxaX = hipX + forward * (2.2 + pairReach[pair] * .6);
-        const coxaY = side * 4.0;
-        const kneeX = hipX + forward * (4.0 + pairReach[pair] * 1.1) + stride * .18;
-        const kneeY = side * (8.1 + lift * .12);
-        const ankleX = hipX + forward * (7.2 + pairReach[pair] * 1.4) + stride * .42;
-        const ankleY = side * (6.0 + lift * .2);
-        const footX = hipX + forward * (8.0 + pairReach[pair] * 1.8) + stride;
+        const hipY = side * 1.15;
+        const kneeX = hipX + forward * (4.0 + reach[pair] * 1.2) + stride * .12;
+        const kneeY = side * (7.2 + lift * .12);
+        const footX = hipX + forward * (8.2 + reach[pair] * 1.5) + stride;
         const footY = -side * lift;
 
         ctx.strokeStyle = legColor;
-        ctx.lineWidth = 1.05;
+        ctx.lineWidth = .78;
         ctx.beginPath();
         ctx.moveTo(hipX, hipY);
-        ctx.lineTo(coxaX, coxaY);
         ctx.lineTo(kneeX, kneeY);
-        ctx.lineTo(ankleX, ankleY);
         ctx.lineTo(footX, footY);
         ctx.stroke();
 
-        // Small articulated joints echo the distinct SVG hinges in the reference.
-        for (const [jointX, jointY, radius] of [
-          [coxaX, coxaY, .55],
-          [kneeX, kneeY, .82],
-          [ankleX, ankleY, .62]
-        ]) {
-          ctx.beginPath();
-          ctx.arc(jointX, jointY, radius, 0, Math.PI * 2);
-          ctx.fillStyle = jointColor;
-          ctx.fill();
-        }
+        // One subtle knee hinge; omitting extra ankle dots avoids a doubled,
+        // cluttered silhouette when the legs overlap in projection.
         ctx.beginPath();
-        ctx.arc(footX, footY, .58, 0, Math.PI * 2);
-        ctx.fillStyle = legColor;
+        ctx.arc(kneeX, kneeY, .58, 0, Math.PI * 2);
+        ctx.fillStyle = jointColor;
         ctx.fill();
+
+        legIndex += 1;
       }
     }
 
-    // Two clearly separated body segments and a compact head with paired eyes.
+    // Compact single body with a small cephalothorax and abdomen.
     ctx.fillStyle = bodyColor;
     ctx.beginPath();
-    ctx.ellipse(-1.7, 0, 3.7, 2.55, 0, 0, Math.PI * 2);
+    ctx.ellipse(-1.9, 0, 3.45, 2.35, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.ellipse(3.25, 0, 2.35, 2.0, 0, 0, Math.PI * 2);
+    ctx.ellipse(3.0, 0, 2.2, 1.85, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = neural ? "#00f0ff" : "#8a9abe";
     ctx.beginPath();
-    ctx.arc(4.05, -.82, .62 + pulse * .1, 0, Math.PI * 2);
-    ctx.arc(4.05, .82, .62 + pulse * .1, 0, Math.PI * 2);
+    ctx.arc(4.0, -.72, .48, 0, Math.PI * 2);
+    ctx.arc(4.0, .72, .48, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }

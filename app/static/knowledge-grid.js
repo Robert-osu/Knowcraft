@@ -307,40 +307,39 @@
         const phase = ((gaitPhase + phases[pair][String(side)]) % 1 + 1) % 1;
         const stanceDuration = .76;
         const forward = pair < 2 ? 1 : -1;
-        const segmentLength = 8;
         const hipX = hips[pair];
         const hipY = side * .9;
+        let kneeX;
+        let kneeY;
         let footX;
         let footY;
 
-        if (phase < stanceDuration) {
-          // Keep the foot planted on the thread. As the body advances,
-          // the foot moves backward through local space at the body's pace.
-          const stance = phase / stanceDuration;
-          const stanceTravel = 26 * stanceDuration;
-          footX = hipX + forward * (stanceTravel * (.5 - stance));
-          footY = 0;
+        if (pair === 0) {
+          // Prototype the translating bend on the front pair only.
+          // The knee travels backward along the thread while the foot stays
+          // at the end of the lower segment; the bend itself visibly travels
+          // from in front of the body to behind it.
+          if (phase < stanceDuration) {
+            const stance = phase / stanceDuration;
+            kneeX = hipX + forward * (9 - 18 * stance);
+            kneeY = side * 7.5;
+            footX = kneeX + forward * 8;
+            footY = 0;
+          } else {
+            const swing = (phase - stanceDuration) / (1 - stanceDuration);
+            const eased = swing * swing * (3 - 2 * swing);
+            kneeX = hipX + forward * (-9 + 18 * eased);
+            kneeY = side * (7.5 - Math.sin(swing * Math.PI) * 2.2);
+            footX = kneeX + forward * (8 - Math.sin(swing * Math.PI) * 2.5);
+            footY = -side * Math.sin(swing * Math.PI) * 5.5;
+          }
         } else {
-          // Lift the foot only for the return stroke, then plant it ahead.
-          const swing = (phase - stanceDuration) / (1 - stanceDuration);
-          const eased = swing * swing * (3 - 2 * swing);
-          const stanceTravel = 26 * stanceDuration;
-          footX = hipX + forward * (-stanceTravel * .5 + stanceTravel * eased);
-          footY = -side * Math.sin(swing * Math.PI) * 5.5;
+          // Keep the remaining six legs in a calm resting pose for this test.
+          kneeX = hipX + forward * 1.5;
+          kneeY = side * 7.5;
+          footX = kneeX + forward * 8;
+          footY = 0;
         }
-
-        // Two-link inverse kinematics: both leg segments keep a stable length.
-        // The outward knee branch is chosen consistently for each side so it
-        // travels smoothly as the planted foot passes from ahead to behind.
-        const dx = footX - hipX;
-        const dy = footY - hipY;
-        const distance = Math.max(.001, Math.hypot(dx, dy));
-        const reach = Math.min(segmentLength * 2 - .001, Math.max(.001, distance));
-        const along = reach * .5;
-        const perpendicular = Math.sqrt(Math.max(0, segmentLength * segmentLength - along * along));
-        const direction = side * (dx < 0 ? -1 : 1);
-        const kneeX = hipX + dx / distance * along - dy / distance * perpendicular * direction;
-        const kneeY = hipY + dy / distance * along + dx / distance * perpendicular * direction;
 
         ctx.strokeStyle = legColor;
         ctx.globalAlpha = side < 0 ? .78 : 1;

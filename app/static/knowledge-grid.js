@@ -295,7 +295,10 @@
     // time; the other six feet stay planted on the web and support the body.
     // Group 0: front-left + rear-right; group 1: front-right + rear-left.
     // The two middle legs on each side form groups 2 and 3 in the same way.
-    const hips = [2.15, .65, -.85, -2.25];
+    // Attach all four leg pairs along the thorax, not at the head/abdomen ends.
+    // Slightly tighter spacing gives the spider a compact, naturally fanned stance.
+    const hips = [1.55, .55, -.45, -1.35];
+    const kneeFan = [1.8, .8, -.45, -1.35];
 
     function steppingGroup(pair, side) {
       if (pair === 0) return side < 0 ? 0 : 1;
@@ -310,7 +313,7 @@
         const phase = ((gaitPhase + group * .25) % 1 + 1) % 1;
         const swingDuration = .25;
         const hipX = hips[pair];
-        const hipY = side * .9;
+        const hipY = side * 1.45;
         let kneeX;
         let kneeY;
         let footX;
@@ -323,16 +326,16 @@
           const stance = (phase - swingDuration) / (1 - swingDuration);
           footX = hipX + 13 - 30 * stance;
           footY = 0;
-          kneeX = hipX + (footX - hipX) * .48;
-          kneeY = hipY + side * 7.2;
+          kneeX = hipX + kneeFan[pair] + (footX - hipX) * .22;
+          kneeY = side * 7.4;
         } else {
           // The active pair lifts from behind, swings forward, and plants again.
           const swing = phase / swingDuration;
           const eased = swing * swing * (3 - 2 * swing);
           footX = hipX - 17 + 30 * eased;
           footY = -side * Math.sin(swing * Math.PI) * 5.5;
-          kneeX = hipX + (footX - hipX) * .48;
-          kneeY = hipY + side * (7.2 - Math.sin(swing * Math.PI) * 2.0);
+          kneeX = hipX + kneeFan[pair] + (footX - hipX) * .22;
+          kneeY = side * (7.4 - Math.sin(swing * Math.PI) * 1.8);
         }
 
         ctx.strokeStyle = legColor;

@@ -339,14 +339,10 @@
           footX = hipX - 17 + 30 * alongThread;
           footY = -side * lift;
 
-          // Keep the hip end attached to the body and articulate the knee
-          // between the hip and the moving tip; do not swing the whole leg.
-          const legDX = footX - hipX;
-          const legDY = footY - hipY;
-          const legLength = Math.hypot(legDX, legDY) || 1;
-          const bend = -legLength * .28 * (side < 0 ? -1 : 1);
-          kneeX = hipX + legDX * .5 + (legDY / legLength) * bend;
-          kneeY = hipY + legDY * .5 - (legDX / legLength) * bend;
+          // Mirror the planted-foot knee path: same fan and same knee offset,
+          // but follow the foot as it travels forward instead of backward.
+          kneeX = hipX + kneeFan[pair] + (footX - hipX) * .22;
+          kneeY = side * 7.4;
         }
 
         ctx.strokeStyle = legColor;

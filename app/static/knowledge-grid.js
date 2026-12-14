@@ -291,25 +291,31 @@
     const jointColor = neural ? "#54f5ff" : "#647493";
     const bodyColor = neural ? "#071827" : "#263149";
     const bodyEdge = neural ? "rgba(0,224,245,.8)" : "rgba(107,126,163,.85)";
-    // Positive X is the direction of travel. Opposite legs in each pair
-    // share one phase; the four pairs take turns.
+    // Diagonal gait: front-left moves with rear-right, and vice versa.
+    // The two middle pairs follow the same crossed pattern.
     const hips = [2.15, .65, -.85, -2.25];
     const reach = [1.0, .9, .94, 1.08];
-    const phases = [0, .25, .5, .75];
+    const phases = [
+      { "-1": 0,   "1": .5  }, // front pair
+      { "-1": .25, "1": .75 }, // front-middle pair
+      { "-1": .75, "1": .25 }, // rear-middle pair
+      { "-1": .5,  "1": 0   }  // rear pair
+    ];
 
     for (let pair = 0; pair < 4; pair += 1) {
-      const phase = ((gaitTime * .00062 + phases[pair]) % 1 + 1) % 1;
       const swingDuration = .2;
-      let stride = 0;
-      let lift = 0;
-      if (phase < swingDuration) {
-        const swing = phase / swingDuration;
-        const eased = swing * swing * (3 - 2 * swing);
-        stride = (1 - eased * 2) * 3.1;
-        lift = Math.sin(swing * Math.PI) * 3.8;
-      }
 
       for (const side of [-1, 1]) {
+        const phase = ((gaitTime * .00062 + phases[pair][String(side)]) % 1 + 1) % 1;
+        let stride = 0;
+        let lift = 0;
+        if (phase < swingDuration) {
+          const swing = phase / swingDuration;
+          const eased = swing * swing * (3 - 2 * swing);
+          stride = (1 - eased * 2) * 3.1;
+          lift = Math.sin(swing * Math.PI) * 3.8;
+        }
+
         const variation = (pair === 0 ? .45 : pair === 3 ? -.35 : .12) * side;
         const hipX = hips[pair];
         const hipY = side * 1.05;

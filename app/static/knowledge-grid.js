@@ -298,7 +298,7 @@
 
     for (let pair = 0; pair < 4; pair += 1) {
       for (const side of [-1, 1]) {
-        const phase = ((gaitTime * .00072 + legIndex * .125) % 1 + 1) % 1;
+        const phase = ((gaitTime * .00072 + pair * .25) % 1 + 1) % 1;
         const swingDuration = .16;
         let stride = 0;
         let lift = 0;

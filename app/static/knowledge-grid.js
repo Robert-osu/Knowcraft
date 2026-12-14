@@ -26,6 +26,52 @@
   // Keep transient elements separately so animation never scans the full graph.
   const dynamicNodes = new Set();
   const dynamicLinks = new Set();
+
+  // Uniform spatial hash: cursor and spider proximity checks visit only cells
+  // intersecting the requested radius instead of scanning every graph node.
+  const SPATIAL_CELL_SIZE = 175;
+  let spatialBuckets = new Map();
+  function spatialKey(column, row) { return column + "," + row; }
+  function indexSpatialNode(node) {
+    const column = Math.floor(node.x / SPATIAL_CELL_SIZE);
+    const row = Math.floor(node.y / SPATIAL_CELL_SIZE);
+    const key = spatialKey(column, row);
+    let bucket = spatialBuckets.get(key);
+    if (!bucket) spatialBuckets.set(key, bucket = new Set());
+    bucket.add(node);
+    node.spatialKey = key;
+  }
+  function removeSpatialNode(node) {
+    const bucket = node.spatialKey && spatialBuckets.get(node.spatialKey);
+    if (bucket) {
+      bucket.delete(node);
+      if (!bucket.size) spatialBuckets.delete(node.spatialKey);
+    }
+    node.spatialKey = null;
+  }
+  function rebuildSpatialIndex() {
+    spatialBuckets = new Map();
+    for (const node of nodes) indexSpatialNode(node);
+  }
+  function querySpatialNodes(point, radius) {
+    const minColumn = Math.floor((point.x - radius) / SPATIAL_CELL_SIZE);
+    const maxColumn = Math.floor((point.x + radius) / SPATIAL_CELL_SIZE);
+    const minRow = Math.floor((point.y - radius) / SPATIAL_CELL_SIZE);
+    const maxRow = Math.floor((point.y + radius) / SPATIAL_CELL_SIZE);
+    const found = [];
+    const radiusSquared = radius * radius;
+    for (let row = minRow; row <= maxRow; row += 1) {
+      for (let column = minColumn; column <= maxColumn; column += 1) {
+        const bucket = spatialBuckets.get(spatialKey(column, row));
+        if (!bucket) continue;
+        for (const node of bucket) {
+          const dx = node.x - point.x, dy = node.y - point.y;
+          if (dx * dx + dy * dy <= radiusSquared) found.push(node);
+        }
+      }
+    }
+    return found;
+  }
   let positionX = new Float32Array(0), positionY = new Float32Array(0);
   let palette = null;
   let previousMask = null;
@@ -58,6 +104,7 @@
   function buildGraph() {
     nodes = [];
     links = [];
+    spatialBuckets = new Map();
     nextNodeId = 0;
     const spacing = width < 600 ? 92 : 116;
     const columns = Math.ceil(width / spacing) + 2;
@@ -99,9 +146,11 @@
       }
     }
 
+    rebuildSpatialIndex();
     for (const node of nodes) {
       if (noise(node.id, 0, 31) > .965) {
-        const nearby = nodes.filter(other => other !== node && distance(other, node) < spacing * 1.75)
+        const nearby = querySpatialNodes(node, spacing * 1.75)
+          .filter(other => other !== node)
           .sort((a, b) => distance(a, node) - distance(b, node)).slice(0, 3);
         nearby.forEach(target => addLink(node, target, "spoke"));
         node.weight = 2;
@@ -196,6 +245,7 @@
 
     nodes = restored;
     links = restoredLinks;
+    rebuildSpatialIndex();
     nextNodeId = Math.max(
       Number.isInteger(snapshot.nextNodeId) ? snapshot.nextNodeId : 0,
       ...nodes.map(node => node.id + 1)
@@ -336,13 +386,14 @@
       const y = origin.y + Math.sin(angle) * length;
       // New growth must remain fully inside the visible viewport.
       if (x < 24 || x > width - 24 || y < 24 || y > height - 24) continue;
-      if (nodes.some(node => distance(node, { x, y }) < 42)) continue;
+      if (querySpatialNodes({ x, y }, 42).length) continue;
       const node = {
         x, y, weight: .85, id: nextNodeId++, index: nodes.length,
         seed: noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now(),
         pendingAnchor: anchor || null
       };
       nodes.push(node);
+      indexSpatialNode(node);
       dynamicNodes.add(node);
       positionX = Float32Array.from(nodes, item => item.x);
       positionY = Float32Array.from(nodes, item => item.y);
@@ -350,6 +401,7 @@
       const travelLink = addLink(current, node, "thread", 0);
       if (!travelLink) {
         nodes.pop();
+        removeSpatialNode(node);
         dynamicNodes.delete(node);
         positionX = Float32Array.from(nodes, item => item.x);
         positionY = Float32Array.from(nodes, item => item.y);
@@ -433,14 +485,16 @@
   }
 
   function nearbyNodes(point, radius) {
-    return nodes.filter(node => node !== point && node.alpha > .8 && distance(node, point) < radius)
+    return querySpatialNodes(point, radius)
+      .filter(node => node !== point && node.alpha > .8)
       .sort((a, b) => distance(a, point) - distance(b, point));
   }
 
   function buildAtSpider() {
     if (!spider || nodes.length > 2200) return;
     const point = { x: spider.x, y: spider.y };
-    const nearby = nodes.filter(node => node.alpha > .8 && distance(node, point) > 24 && distance(node, point) < 145)
+    const nearby = querySpatialNodes(point, 145)
+      .filter(node => node.alpha > .8 && distance(node, point) > 24)
       .sort((a, b) => distance(a, point) - distance(b, point)).slice(0, 5);
     if (nearby.length < 2) return;
     const first = nearby[0], second = nearby.find(node => !links.some(link =>
@@ -457,6 +511,7 @@
       seed: noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now()
     };
     nodes.push(node);
+    indexSpatialNode(node);
     dynamicNodes.add(node);
     if (nodes.length > positionX.length) {
       positionX = Float32Array.from(nodes, item => item.x);
@@ -750,11 +805,8 @@
       const influenceRadius = 175;
       const redrawRadius = influenceRadius + 18;
       const affected = new Map();
-      for (const node of nodes) {
-        const dx = node.x - pointer.x, dy = node.y - pointer.y;
-        if (dx * dx + dy * dy < redrawRadius * redrawRadius) {
-          affected.set(node, moved(node));
-        }
+      for (const node of querySpatialNodes(pointer, redrawRadius)) {
+        affected.set(node, moved(node));
       }
 
       ctx.save();

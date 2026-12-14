@@ -330,16 +330,17 @@
           kneeX = hipX + kneeFan[pair] + (footX - hipX) * .22;
           kneeY = side * 7.4;
         } else {
-          // The active pair lifts from behind, swings forward, and plants again.
+          // Only the distal tip leaves the silk. It travels forward along the
+          // thread axis (local X); the small normal offset lifts it clear of
+          // the line, then returns it to y=0 for magnetic contact.
           const swing = phase / swingDuration;
-          const eased = swing * swing * (3 - 2 * swing);
-          footX = hipX - 17 + 30 * eased;
-          // Lift the foot clear of the silk during the forward transfer.
-          // It returns to the thread only when the swing reaches its end.
-          footY = side * Math.sin(swing * Math.PI) * 17;
-          // Fold the leg at an obtuse knee angle while reaching forward.
-          // Place the knee near the hip-foot midpoint, with a small outward
-          // bend; this keeps the joint angle above 90 degrees through the lift.
+          const alongThread = swing * swing * (3 - 2 * swing);
+          const lift = Math.sin(swing * Math.PI) * 8;
+          footX = hipX - 17 + 30 * alongThread;
+          footY = side * lift;
+
+          // Keep the hip end attached to the body and articulate the knee
+          // between the hip and the moving tip; do not swing the whole leg.
           const legDX = footX - hipX;
           const legDY = footY - hipY;
           const legLength = Math.hypot(legDX, legDY) || 1;

@@ -545,6 +545,55 @@
       .map(link => link.a === current ? link.b : link.a)
       .filter(node => node !== previous && node.alpha > .8);
 
+    // Before growing a brand-new node, look for a nearby lightly-connected
+    // node that is not already linked to this junction. The spider travels
+    // there first; the connecting thread is committed only on arrival.
+    const linkedNodes = new Set((current.links || []).map(link =>
+      link.a === current ? link.b : link.a
+    ));
+    const nearbyTargets = querySpatialNodes(current, 140)
+      .filter(node => node !== current && node !== previous &&
+        !linkedNodes.has(node) && !node.retracting && node.alpha > .8 &&
+        node.x > 24 && node.x < width - 24 &&
+        node.y > 24 && node.y < height - 24)
+      .map(node => ({
+        node,
+        degree: (node.links || []).filter(link => !link.fading).length
+      }))
+      .filter(candidate => candidate.degree <= 3);
+
+    if (nearbyTargets.length) {
+      const weightedTargets = nearbyTargets.map(candidate => ({
+        ...candidate,
+        weight: 1 / Math.pow(1 + candidate.degree, 2)
+      }));
+      const totalTargetWeight = weightedTargets.reduce((sum, candidate) => sum + candidate.weight, 0);
+      let targetRoll = Math.random() * totalTargetWeight;
+      let target = weightedTargets[weightedTargets.length - 1].node;
+      for (const candidate of weightedTargets) {
+        targetRoll -= candidate.weight;
+        if (targetRoll <= 0) {
+          target = candidate.node;
+          break;
+        }
+      }
+      spider.pendingConnection = { from: current, to: target };
+      spider.from = current;
+      spider.to = target;
+      spider.link = {
+        a: current, b: target, bend: .105,
+        side: noise(current.id, target.id, 37) > .5 ? 1 : -1,
+        dynamic: false
+      };
+      spider.progress = 0;
+      spider.weaving = true;
+      spider.fallActive = true;
+      spider.fallStarted = performance.now();
+      spider.fallDuration = 920;
+      spider.fallPose = 1;
+      return;
+    }
+
     // Growth becomes less likely as the current junction gains connections.
     // At a dead end it is attempted unconditionally.
     const degree = (current.links || []).filter(link => !link.fading).length;

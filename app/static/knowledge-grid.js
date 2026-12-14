@@ -153,7 +153,7 @@
     link ||= candidates[Math.floor(Math.random() * candidates.length)];
     from ||= link.a;
     const to = link.a === from ? link.b : link.a;
-    spider = { link, from, to, progress, direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0 };
+    spider = { link, from, to, progress, direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0, progressScale: 1 };
     nextWorkAt = performance.now() + 1800;
     updateSpiderPosition();
     saveSpiderPosition();
@@ -183,6 +183,7 @@
     let tangentX = 2 * inverse * (control.x - a.x) + 2 * t * (b.x - control.x);
     let tangentY = 2 * inverse * (control.y - a.y) + 2 * t * (b.y - control.y);
     if (spider.from !== link.a) { tangentX *= -1; tangentY *= -1; }
+    spider.progressScale = Math.max(1, Math.hypot(tangentX, tangentY));
     spider.angle = Math.atan2(tangentY, tangentX);
   }
 
@@ -554,11 +555,15 @@
       const previousX = spider.x;
       const previousY = spider.y;
       if (!pointerNearSpider) {
-        const speed = width < 600 ? .00022 : .00019;
-        spider.progress += dt * speed;
+        // Move by a fixed number of screen pixels per second, not a fixed
+        // fraction of each link. progressScale is the curve's local derivative.
+        updateSpiderPosition();
+        const speed = width < 600 ? .022 : .019;
+        spider.progress += dt * speed / spider.progressScale;
         while (spider.progress >= 1) {
           spider.progress -= 1;
           chooseNextLink();
+          updateSpiderPosition();
         }
         // Keep the background web topology stable while the spider walks.
         // Dynamic weaving/pruning caused the visible network to keep changing.

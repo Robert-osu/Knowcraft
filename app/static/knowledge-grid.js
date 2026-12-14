@@ -433,32 +433,6 @@
     const current = spider.to;
     const previous = spider.from;
 
-    // Prefer connecting to a real nearby junction over extending another
-    // strand. Search the existing spatial hash; never scan the whole graph.
-    const nearbyTarget = querySpatialNodes(current, 145)
-      .filter(node =>
-        node !== current &&
-        node !== previous &&
-        node.alpha > .8 &&
-        node.x > 18 && node.x < width - 18 &&
-        node.y > 18 && node.y < height - 18 &&
-        !getLink(current, node))
-      .sort((a, b) => distance(a, current) - distance(b, current))[0];
-
-    if (nearbyTarget) {
-      const connectingLink = addLink(current, nearbyTarget, "cross", 0);
-      if (connectingLink) {
-        spider.from = current;
-        spider.to = nearbyTarget;
-        spider.link = connectingLink;
-        spider.progress = 0;
-        spider.weaving = true;
-        staticCacheDirty = true;
-        saveGraph();
-        return;
-      }
-    }
-
     // The spider has just reached this endpoint: only now weave the deferred
     // cross-thread to the least-connected neighboring junction, if one was chosen.
     if (current.pendingAnchor) {

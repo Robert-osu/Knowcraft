@@ -279,49 +279,45 @@
   function drawSpider(now) {
     if (!spider) return;
     const pulse = Math.sin(now * .012) * .7;
-    const x = spider.x, y = spider.y;
     const neural = document.documentElement.dataset.theme === "neural";
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(spider.x, spider.y);
     ctx.rotate(spider.angle);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.lineWidth = 1.05;
-    ctx.strokeStyle = neural ? "rgba(0,238,255,.95)" : "rgba(45,55,82,.86)";
+    ctx.strokeStyle = neural ? "rgba(0,238,255,.95)" : "rgba(45,55,82,.9)";
 
-    // Eight legs grip the silk strand. Each elbow is constructed as a
-    // right angle; alternating feet step along the thread in a slow gait.
-    const anchors = [-3.0, -1.0, 1.0, 3.0];
+    // A recognizably spider-like stance: four leg pairs fan out from the
+    // sides of the body, then fold forward/back toward the silk underneath.
+    const anchors = [-3.1, -1.15, 1.15, 3.1];
+    const reach = [8.2, 6.2, 6.2, 8.2];
     const gaitTime = spider.gaitTime || 0;
     for (let pair = 0; pair < anchors.length; pair += 1) {
       for (const side of [-1, 1]) {
-        const phase = ((gaitTime * .00125 + pair * .5 + (side < 0 ? .25 : 0)) % 1 + 1) % 1;
-        const stance = .68;
-        let stride;
+        const phase = ((gaitTime * .00115 + pair * .5 + (side < 0 ? .25 : 0)) % 1 + 1) % 1;
+        const stance = .66;
+        let stride = 0;
         let lift = 0;
         if (phase < stance) {
-          stride = 2.8 - phase / stance * 5.6;
+          stride = 2.1 - phase / stance * 4.2;
         } else {
           const swing = (phase - stance) / (1 - stance);
-          stride = -2.8 + swing * 5.6;
-          lift = Math.sin(swing * Math.PI) * 2.1;
+          stride = -2.1 + swing * 4.2;
+          lift = Math.sin(swing * Math.PI) * 2.5;
         }
 
         const hipX = anchors[pair];
-        const hipY = side * 1.45;
-        // Feet alternate between forward and rearward contact points on the strand.
+        const hipY = side * 1.55;
         const foreAft = pair < 2 ? 1 : -1;
-        const footX = hipX + foreAft * 6.2 + stride;
-        const footY = -lift * .45;
-        const dx = footX - hipX;
-        const dy = footY - hipY;
-        const length = Math.hypot(dx, dy) || 1;
-        const ux = dx / length, uy = dy / length;
-        // The knee is offset from the hip-foot midpoint along the perpendicular.
-        // This makes the two leg segments meet at approximately exactly 90 degrees.
-        const outward = side * Math.sign(dx || 1);
-        const kneeX = (hipX + footX) * .5 - uy * length * .5 * outward;
-        const kneeY = (hipY + footY) * .5 + ux * length * .5 * outward;
+        const footX = hipX + foreAft * reach[pair] + stride;
+        const footY = -side * lift;
+
+        // The knee is deliberately placed well outside the body silhouette.
+        // This creates the characteristic angular, splayed spider-leg shape
+        // instead of the narrow, human-like climbing pose.
+        const kneeX = hipX + foreAft * (reach[pair] * .42 + stride * .18);
+        const kneeY = side * (7.8 + lift * .12);
 
         ctx.beginPath();
         ctx.moveTo(hipX, hipY);
@@ -329,10 +325,13 @@
         ctx.lineTo(footX, footY);
         ctx.stroke();
 
-        // Tiny contact point makes the feet visibly land on the silk.
+        // Visible knee joint and a fine foot contact on the strand.
         ctx.beginPath();
-        ctx.arc(footX, footY, .7, 0, Math.PI * 2);
+        ctx.arc(kneeX, kneeY, .62, 0, Math.PI * 2);
         ctx.fillStyle = ctx.strokeStyle;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(footX, footY, .68, 0, Math.PI * 2);
         ctx.fill();
       }
     }

@@ -92,11 +92,26 @@
 
   function updateSpiderPosition() {
     if (!spider) return;
-    const t = spider.progress;
-    const a = spider.from, b = spider.to;
-    spider.x = a.x + (b.x - a.x) * t;
-    spider.y = a.y + (b.y - a.y) * t;
-    spider.angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const link = spider.link;
+    const a = moved(link.a), b = moved(link.b);
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const bend = link.type === "thread" ? .018 : link.type === "anchor" ? .055 : .105;
+    const side = noise(link.a.id, link.b.id, 37) > .5 ? 1 : -1;
+    const control = {
+      x: (a.x + b.x) * .5 - dy * bend * side,
+      y: (a.y + b.y) * .5 + dx * bend * side
+    };
+
+    // The spider follows the exact same quadratic curve that is painted for its thread.
+    const t = spider.from === link.a ? spider.progress : 1 - spider.progress;
+    const inverse = 1 - t;
+    spider.x = inverse * inverse * a.x + 2 * inverse * t * control.x + t * t * b.x;
+    spider.y = inverse * inverse * a.y + 2 * inverse * t * control.y + t * t * b.y;
+
+    let tangentX = 2 * inverse * (control.x - a.x) + 2 * t * (b.x - control.x);
+    let tangentY = 2 * inverse * (control.y - a.y) + 2 * t * (b.y - control.y);
+    if (spider.from !== link.a) { tangentX *= -1; tangentY *= -1; }
+    spider.angle = Math.atan2(tangentY, tangentX);
   }
 
   function chooseNextLink() {

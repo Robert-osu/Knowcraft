@@ -706,7 +706,6 @@
       baseCtx.drawImage(staticCanvas, 0, 0, width, height);
     }
     ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(staticCanvas, 0, 0, width, height);
 
     // Only the few threads and junctions being woven or removed are redrawn.
     ctx.beginPath();

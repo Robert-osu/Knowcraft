@@ -3,86 +3,86 @@
   if (!canvas) return;
   const ctx = canvas.getContext("2d", { alpha: true });
   if (!ctx) return;
-
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointer = { x: -10000, y: -10000, active: false };
   let width = 0, height = 0, dpr = 1, frame = 0;
-  let strands = [], joints = [];
+  let nodes = [], links = [];
 
-  function noise(value, salt = 0) {
-    const n = Math.sin(value * 127.1 + salt * 311.7) * 43758.5453;
-    return n - Math.floor(n);
+  function noise(a, b, salt = 0) {
+    const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
+    return value - Math.floor(value);
   }
 
-  // One continuous web, anchored near the center and spanning beyond all four edges.
-  function buildWeb() {
-    strands = [];
-    joints = [];
-    const cx = width * .52;
-    const cy = height * .49;
-    const radius = Math.hypot(width, height) * .76;
-    const spokeCount = Math.max(26, Math.min(38, Math.round(width / 42)));
-    const ringCount = 17;
-    const rotation = -.12;
-    const rays = [];
+  // The original irregular graph remains the foundation; web-like curves are a light treatment.
+  function buildGraph() {
+    nodes = [];
+    links = [];
+    const spacing = width < 600 ? 92 : 116;
+    const columns = Math.ceil(width / spacing) + 2;
+    const rows = Math.ceil(height / spacing) + 2;
+    const grid = [];
 
-    for (let i = 0; i < spokeCount; i += 1) {
-      const angle = rotation + i / spokeCount * Math.PI * 2;
-      const irregularity = .91 + noise(i, 1) * .17;
-      const reach = radius * irregularity;
-      const bend = (noise(i, 2) - .5) * 38;
-      const points = [
-        { x: cx, y: cy, weight: 1.8 },
-        { x: cx + Math.cos(angle) * reach * .48 + Math.cos(angle + Math.PI / 2) * bend * .55,
-          y: cy + Math.sin(angle) * reach * .48 + Math.sin(angle + Math.PI / 2) * bend * .55 },
-        { x: cx + Math.cos(angle) * reach + Math.cos(angle + Math.PI / 2) * bend,
-          y: cy + Math.sin(angle) * reach + Math.sin(angle + Math.PI / 2) * bend, weight: .8 }
-      ];
-      rays.push({ angle, reach, bend });
-      strands.push(points);
-      joints.push(points[0], points[2]);
+    for (let row = -1; row < rows; row += 1) {
+      const line = [];
+      for (let column = -1; column < columns; column += 1) {
+        const node = {
+          x: column * spacing + (noise(column, row, 1) - .5) * spacing * .72,
+          y: row * spacing + (noise(column, row, 2) - .5) * spacing * .72,
+          weight: noise(column, row, 3) > .91 ? 1.65 : .6,
+          id: nodes.length
+        };
+        nodes.push(node);
+        line.push(node);
+      }
+      grid.push(line);
     }
 
-    // Each cross-thread is a single uneven loop connecting every radial strand.
-    for (let ring = 1; ring <= ringCount; ring += 1) {
-      const fraction = Math.pow(ring / ringCount, .92);
-      const points = [];
-      for (let i = 0; i < spokeCount; i += 1) {
-        const ray = rays[i];
-        const wobble = (noise(i + ring * 19, 3) - .5) * radius * .022 * fraction;
-        const r = ray.reach * fraction + wobble;
-        const angle = ray.angle;
-        points.push({
-          x: cx + Math.cos(angle) * r + Math.cos(angle + Math.PI / 2) * ray.bend * fraction,
-          y: cy + Math.sin(angle) * r + Math.sin(angle + Math.PI / 2) * ray.bend * fraction,
-          weight: ring === ringCount ? .55 : .35
+    for (let r = 0; r < grid.length; r += 1) {
+      for (let c = 0; c < grid[r].length; c += 1) {
+        const node = grid[r][c];
+        const candidates = [
+          grid[r][c + 1],
+          grid[r + 1]?.[c],
+          grid[r + 1]?.[c + 1],
+          grid[r + 1]?.[c - 1]
+        ];
+        candidates.forEach((target, index) => {
+          if (!target) return;
+          const chance = [0.82, 0.78, 0.34, 0.24][index];
+          if (noise(node.id, target.id, 4 + index) < chance) {
+            links.push({ a: node, b: target, type: index < 2 ? "thread" : "cross" });
+          }
         });
       }
-      strands.push([...points, points[0]]);
-      if (ring % 2 === 0) joints.push(...points);
     }
 
-    // A few deliberate gaps and short diagonal ties give the web a hand-woven feel.
-    for (let i = 0; i < spokeCount; i += 3) {
-      const a = rays[i];
-      const b = rays[(i + 1) % spokeCount];
-      const r = radius * (.28 + noise(i, 4) * .25);
-      const midAngle = (a.angle + b.angle) * .5;
-      const p1 = { x: cx + Math.cos(a.angle) * r, y: cy + Math.sin(a.angle) * r };
-      const p2 = { x: cx + Math.cos(midAngle) * r * 1.08, y: cy + Math.sin(midAngle) * r * 1.08 };
-      const p3 = { x: cx + Math.cos(b.angle) * r, y: cy + Math.sin(b.angle) * r };
-      strands.push([p1, p2, p3]);
+    // A few longer, irregular anchor threads connect distant parts of the same network.
+    for (let r = 0; r < grid.length; r += 2) {
+      for (let c = 0; c < grid[r].length; c += 3) {
+        const target = grid[r + 1]?.[c + 2];
+        if (target && noise(r, c, 29) > .38) links.push({ a: grid[r][c], b: target, type: "anchor" });
+      }
     }
-    joints.push({ x: cx, y: cy, weight: 2.2 });
+
+    // Scattered local hubs create subtle radial clusters without a single focal point.
+    for (const node of nodes) {
+      if (noise(node.id, 0, 31) > .965) {
+        const nearby = nodes
+          .filter(other => other !== node && Math.hypot(other.x - node.x, other.y - node.y) < spacing * 1.75)
+          .sort((a, b) => Math.hypot(a.x - node.x, a.y - node.y) - Math.hypot(b.x - node.x, b.y - node.y))
+          .slice(0, 3);
+        for (const target of nearby) links.push({ a: node, b: target, type: "spoke" });
+        node.weight = 2;
+      }
+    }
   }
 
-  function moved(point) {
-    let x = point.x, y = point.y;
+  function moved(node) {
+    let x = node.x, y = node.y;
     if (pointer.active && !reducedMotion.matches) {
-      const dx = x - pointer.x, dy = y - pointer.y;
-      const distance = Math.hypot(dx, dy);
-      if (distance < 190 && distance > .1) {
-        const force = Math.pow(1 - distance / 190, 2) * 11;
+      const dx = x - pointer.x, dy = y - pointer.y, distance = Math.hypot(dx, dy);
+      if (distance < 175 && distance > .1) {
+        const force = Math.pow(1 - distance / 175, 2) * 13;
         x += dx / distance * force;
         y += dy / distance * force;
       }
@@ -90,17 +90,15 @@
     return { x, y };
   }
 
-  function drawCurve(points, positions) {
-    if (points.length < 2) return;
-    const first = positions.get(points[0]);
-    ctx.moveTo(first.x, first.y);
-    for (let i = 1; i < points.length - 1; i += 1) {
-      const p = positions.get(points[i]);
-      const next = positions.get(points[i + 1]);
-      ctx.quadraticCurveTo(p.x, p.y, (p.x + next.x) / 2, (p.y + next.y) / 2);
-    }
-    const last = positions.get(points[points.length - 1]);
-    ctx.lineTo(last.x, last.y);
+  function drawLink(link, positions) {
+    const a = positions.get(link.a), b = positions.get(link.b);
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const bend = link.type === "thread" ? .018 : link.type === "anchor" ? .055 : .105;
+    const side = noise(link.a.id, link.b.id, 37) > .5 ? 1 : -1;
+    const mx = (a.x + b.x) * .5 - dy * bend * side;
+    const my = (a.y + b.y) * .5 + dx * bend * side;
+    ctx.moveTo(a.x, a.y);
+    ctx.quadraticCurveTo(mx, my, b.x, b.y);
   }
 
   function draw() {
@@ -108,29 +106,30 @@
     ctx.clearRect(0, 0, width, height);
     const palette = getComputedStyle(document.documentElement);
     const neural = document.documentElement.dataset.theme === "neural";
-    const positions = new Map();
-    for (const strand of strands) for (const p of strand) if (!positions.has(p)) positions.set(p, moved(p));
-    for (const p of joints) if (!positions.has(p)) positions.set(p, moved(p));
+    const positions = new Map(nodes.map(node => [node, moved(node)]));
 
     ctx.beginPath();
-    for (const strand of strands) drawCurve(strand, positions);
-    ctx.lineWidth = neural ? 1.15 : .85;
+    for (const link of links) drawLink(link, positions);
+    ctx.lineWidth = neural ? 1.05 : .85;
     ctx.strokeStyle = palette.getPropertyValue("--grid-line").trim() || "rgba(77,94,153,.12)";
-    ctx.shadowBlur = neural ? 6 : 0;
+    ctx.shadowBlur = neural ? 5 : 0;
     ctx.shadowColor = "#00eaff";
     ctx.stroke();
     ctx.shadowBlur = 0;
 
-    for (const p of joints) {
-      const q = positions.get(p);
-      const distance = pointer.active ? Math.hypot(q.x - pointer.x, q.y - pointer.y) : Infinity;
-      const near = distance < 190;
+    for (const node of nodes) {
+      const p = positions.get(node);
+      const distance = pointer.active ? Math.hypot(p.x - pointer.x, p.y - pointer.y) : Infinity;
+      const near = distance < 175;
+      const seed = noise(node.id, 0, 41);
       ctx.beginPath();
-      ctx.arc(q.x, q.y, near ? 1.1 + (1 - distance / 190) * 1.5 : (p.weight || .35), 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, near ? 1.1 + (1 - distance / 175) * 1.5 : node.weight, 0, Math.PI * 2);
       ctx.fillStyle = near
         ? (palette.getPropertyValue("--grid-dot-gold").trim() || "rgba(190,151,89,.38)")
-        : (palette.getPropertyValue("--grid-dot").trim() || "rgba(88,111,174,.3)");
-      ctx.shadowBlur = neural && (near || p.weight > 1) ? 9 : 0;
+        : seed > .72
+          ? (palette.getPropertyValue("--grid-dot-violet").trim() || "rgba(126,111,202,.36)")
+          : (palette.getPropertyValue("--grid-dot").trim() || "rgba(88,111,174,.3)");
+      ctx.shadowBlur = neural && (near || node.weight > 1) ? (near ? 12 : 7) : 0;
       ctx.shadowColor = "#00eaff";
       ctx.fill();
     }
@@ -144,7 +143,7 @@
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    buildWeb();
+    buildGraph();
     draw();
   }
 

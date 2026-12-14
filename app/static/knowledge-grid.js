@@ -225,9 +225,11 @@
     const positions = new Map(nodes.map(node => [node, moved(node)]));
 
     ctx.beginPath();
+    // A slow, seamless brightness cycle keeps the web alive without a hard reset.
+    const threadGlow = .76 + .24 * (0.5 - 0.5 * Math.cos(now * Math.PI * 2 / 9000));
     for (const link of links) {
       if (link.alpha <= .01) continue;
-      ctx.globalAlpha = link.alpha;
+      ctx.globalAlpha = link.alpha * threadGlow;
       drawLink(link, positions);
     }
     ctx.lineWidth = neural ? 1.05 : .85;

@@ -817,6 +817,7 @@
     if (pointer.active && !reducedMotion.matches) {
       const influenceRadius = 175;
       const redrawRadius = influenceRadius + 18;
+      const isNeuralTheme = document.documentElement.dataset.theme === "neural";
       const affected = new Map();
       for (const node of querySpatialNodes(pointer, redrawRadius)) {
         affected.set(node, moved(node));
@@ -869,7 +870,7 @@
 
         // Brighten the existing node color instead of replacing it with a
         // generic hover color. The white overlay preserves its original hue.
-        ctx.globalAlpha = proximity * (neural ? .24 : .3);
+        ctx.globalAlpha = proximity * (isNeuralTheme ? .24 : .3);
         ctx.beginPath();
         ctx.arc(point.x, point.y, node.weight, 0, Math.PI * 2);
         ctx.fillStyle = "#fff";

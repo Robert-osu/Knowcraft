@@ -403,7 +403,8 @@
       const node = {
         x, y, weight: .85, id: nextNodeId++, index: nodes.length,
         seed: noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now(),
-        pendingAnchor: anchor || null
+        pendingAnchor: anchor || null,
+        freshGrowth: true
       };
       nodes.push(node);
       indexSpatialNode(node);
@@ -427,10 +428,35 @@
     return null;
   }
 
+  function retractCrowdedNodes() {
+    const protectedNodes = new Set([spider?.from, spider?.to]);
+    for (const node of nodes) {
+      if (protectedNodes.has(node) || node.retracting) continue;
+      const incident = (node.links || []).filter(link => !link.fading);
+      if (incident.length < 5 || incident.includes(spider?.link)) continue;
+      node.retracting = true;
+      node.retractProgress = 0;
+      node.retractStartedWeight = node.weight;
+      node.dynamic = true;
+      dynamicNodes.add(node);
+      for (const link of incident) {
+        link.retractFrom = node;
+        link.dynamic = true;
+        dynamicLinks.add(link);
+      }
+    }
+    staticCacheDirty = true;
+  }
+
   function chooseNextLink() {
     if (!spider) return;
     const current = spider.to;
     const previous = spider.from;
+
+    if (current.freshGrowth) {
+      current.freshGrowth = false;
+      retractCrowdedNodes();
+    }
 
     // The spider has reached the original graph. Only now create the deferred
     // connection, then let the new thread finish fading in beneath its feet.
@@ -545,9 +571,35 @@
     const ax = xs[link.a.index], ay = ys[link.a.index];
     const bx = xs[link.b.index], by = ys[link.b.index];
     const dx = bx - ax, dy = by - ay;
-    targetCtx.moveTo(ax, ay);
-    targetCtx.quadraticCurveTo((ax + bx) * .5 - dy * link.bend * link.side,
-      (ay + by) * .5 + dx * link.bend * link.side, bx, by);
+    const control = {
+      x: (ax + bx) * .5 - dy * link.bend * link.side,
+      y: (ay + by) * .5 + dx * link.bend * link.side
+    };
+    const progress = link.retractFrom
+      ? Math.max(0, Math.min(1, link.retractFrom.retractProgress || 0)) : 0;
+    const t0 = link.retractFrom === link.a ? progress : 0;
+    const t1 = link.retractFrom === link.b ? 1 - progress : 1;
+    const inv = 1 - t0;
+    const start = {
+      x: inv * inv * ax + 2 * inv * t0 * control.x + t0 * t0 * bx,
+      y: inv * inv * ay + 2 * inv * t0 * control.y + t0 * t0 * by
+    };
+    const endInv = 1 - t1;
+    const end = {
+      x: endInv * endInv * ax + 2 * endInv * t1 * control.x + t1 * t1 * bx,
+      y: endInv * endInv * ay + 2 * endInv * t1 * control.y + t1 * t1 * by
+    };
+    const derivative = {
+      x: 2 * (inv * (control.x - ax) + t0 * (bx - control.x)),
+      y: 2 * (inv * (control.y - ay) + t0 * (by - control.y))
+    };
+    const span = t1 - t0;
+    targetCtx.moveTo(start.x, start.y);
+    targetCtx.quadraticCurveTo(
+      start.x + derivative.x * span * .5,
+      start.y + derivative.y * span * .5,
+      end.x, end.y
+    );
   }
 
   function drawSpider(now) {
@@ -931,6 +983,39 @@
       if (!threadTouchesCursorRegion && travelled > 0) {
         spider.gaitPhase = ((spider.gaitPhase || 0) + travelled / 40) % 1;
       }
+    }
+
+    const completedRetractions = [];
+    for (const node of dynamicNodes) {
+      if (!node.retracting) continue;
+      node.retractProgress = Math.min(1, node.retractProgress + dt / 1050);
+      node.weight = Math.max(.01, node.retractStartedWeight * (1 - node.retractProgress));
+      node.alpha = 1 - node.retractProgress;
+      if (node.retractProgress >= 1) completedRetractions.push(node);
+    }
+    if (completedRetractions.length) {
+      const removedNodes = new Set(completedRetractions);
+      const removedLinks = new Set();
+      for (const node of completedRetractions) {
+        for (const link of node.links || []) removedLinks.add(link);
+        dynamicNodes.delete(node);
+        removeSpatialNode(node);
+      }
+      for (const link of removedLinks) {
+        dynamicLinks.delete(link);
+        const key = linkKey(link.a, link.b);
+        if (linkByKey.get(key) === link) linkByKey.delete(key);
+        link.a.links = (link.a.links || []).filter(item => item !== link);
+        link.b.links = (link.b.links || []).filter(item => item !== link);
+      }
+      links = links.filter(link => !removedLinks.has(link));
+      nodes = nodes.filter(node => !removedNodes.has(node));
+      nodes.forEach((node, index) => { node.index = index; });
+      positionX = Float32Array.from(nodes, node => node.x);
+      positionY = Float32Array.from(nodes, node => node.y);
+      rebuildSpatialIndex();
+      staticCacheDirty = true;
+      saveGraph();
     }
 
     // Fade newly woven threads in and removed threads out without rebuilding the canvas graph.

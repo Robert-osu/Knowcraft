@@ -394,8 +394,10 @@
   }
 
   function rebuildStaticCache() {
-    staticCanvas.width = canvas.width;
-    staticCanvas.height = canvas.height;
+    // Resizing a canvas clears its backing store. Only resize when the actual
+    // pixel dimensions changed; ordinary cache refreshes must not reset it.
+    if (staticCanvas.width !== canvas.width) staticCanvas.width = canvas.width;
+    if (staticCanvas.height !== canvas.height) staticCanvas.height = canvas.height;
     staticCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     staticCtx.clearRect(0, 0, width, height);
     staticCtx.beginPath();
@@ -579,14 +581,27 @@
   }
 
   function resize() {
-    width = Math.max(1, window.innerWidth);
-    height = Math.max(1, window.innerHeight);
+    const nextWidth = Math.max(1, window.innerWidth);
+    const nextHeight = Math.max(1, window.innerHeight);
+    const dimensionsChanged = nextWidth !== width || nextHeight !== height;
+    width = nextWidth;
+    height = nextHeight;
     refreshCanvasTheme();
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    buildGraph();
-    scheduleDraw();
+
+    const pixelWidth = Math.round(width * dpr);
+    const pixelHeight = Math.round(height * dpr);
+    const backingStoreChanged = canvas.width !== pixelWidth || canvas.height !== pixelHeight;
+    if (backingStoreChanged) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      staticCacheDirty = true;
+    }
+
+    // Browser resize events can repeat with identical dimensions. Do not
+    // regenerate the random graph unless the viewport really changed.
+    if (dimensionsChanged) buildGraph();
+    if (dimensionsChanged || backingStoreChanged || staticCacheDirty) scheduleDraw();
   }
 
   window.addEventListener("pointermove", event => {

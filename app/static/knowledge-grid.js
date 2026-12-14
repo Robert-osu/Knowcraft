@@ -283,6 +283,11 @@
         spider.link = grown.link;
         spider.progress = 0;
         spider.weaving = true;
+        spider.fallActive = true;
+        spider.fallStarted = performance.now();
+        spider.fallDuration = 920;
+        spider.fallPose = 1;
+        grown.node.waitingForSpider = true;
         return;
       }
     }
@@ -432,7 +437,8 @@
         const phase = ((gaitPhase + group / 3) % 1 + 1) % 1;
         const swingDuration = 1 / 3;
         const hipX = hips[pair];
-        const hipY = side * 1.45;
+        const splay = Math.max(0, Math.min(1, spider.fallPose || 0));
+        const hipY = side * (1.45 + splay * .35);
         const stride = strideByPair[pair];
         const strideStart = stride * .43;
         let kneeX;
@@ -448,7 +454,9 @@
           footX = hipX + strideStart - stride * stance;
           footY = 0;
           kneeX = hipX + kneeFan[pair] + (footX - hipX) * .22;
-          kneeY = side * 7.4;
+          kneeY = side * (7.4 + splay * 4.2);
+          footX += (pair - 1) * splay * 5;
+          footY = side * splay * 8;
         } else {
           // Only the distal tip leaves the silk. It travels forward along the
           // thread axis (local X); the small normal offset lifts it clear of
@@ -456,14 +464,16 @@
           const swing = phase / swingDuration;
           const alongThread = swing * swing * (3 - 2 * swing);
           const lift = Math.sin(swing * Math.PI) * 8;
-          footX = hipX + strideStart - stride + stride * alongThread;
-          // Lift each foot away from the thread on its own side.
-          footY = side * lift;
+          footX = hipX + strideStart - stride + stride * alongThread +
+            (pair - 1) * splay * 5;
+          // During the drop, legs fan outward; the ordinary stepping lift
+          // remains visible underneath that wider pose.
+          footY = side * (lift + splay * 8);
 
           // Keep the same forward/backward knee path, while lifting the knee
           // outward with the foot instead of leaving it pressed against the line.
           kneeX = hipX + kneeFan[pair] + (footX - hipX) * .22;
-          kneeY = side * (7.4 + lift * .7);
+          kneeY = side * (7.4 + lift * .7 + splay * 4.2);
         }
 
         // Clamp the actual contact point to the current thread segment.
@@ -681,17 +691,35 @@
       const previousX = spider.x;
       const previousY = spider.y;
       const waitingForSilk = spider.link.dynamic || spider.to.dynamic;
-      if (!threadTouchesCursorRegion && !waitingForSilk) {
-        // Move by a fixed number of screen pixels per second, not a fixed
-        // fraction of each link. progressScale is the curve's local derivative.
-        updateSpiderPosition();
-        const speed = width < 600 ? .022 : .019;
-        spider.progress += dt * speed / spider.progressScale;
-        while (spider.progress >= 1) {
-          spider.progress -= 1;
-          chooseNextLink();
+      if (!threadTouchesCursorRegion && (!waitingForSilk || spider.fallActive)) {
+        if (spider.fallActive) {
+          // The spider drops along the freshly emitted silk, legs spread first,
+          // then folds them beneath its body before the endpoint is formed.
+          const fallProgress = Math.min(1,
+            (now - spider.fallStarted) / Math.max(1, spider.fallDuration));
+          spider.progress = fallProgress;
+          const tuck = Math.max(0, Math.min(1, (fallProgress - .58) / .42));
+          spider.fallPose = 1 - tuck * tuck * (3 - 2 * tuck);
           updateSpiderPosition();
-          if (spider.link.dynamic || spider.to.dynamic) break;
+          if (fallProgress >= 1) {
+            spider.fallActive = false;
+            spider.fallPose = 0;
+            spider.to.waitingForSpider = false;
+            chooseNextLink();
+            updateSpiderPosition();
+          }
+        } else {
+          // Move by a fixed number of screen pixels per second, not a fixed
+          // fraction of each link. progressScale is the curve's local derivative.
+          updateSpiderPosition();
+          const speed = width < 600 ? .022 : .019;
+          spider.progress += dt * speed / spider.progressScale;
+          while (spider.progress >= 1) {
+            spider.progress -= 1;
+            chooseNextLink();
+            updateSpiderPosition();
+            if (spider.link.dynamic || spider.to.dynamic) break;
+          }
         }
       }
       // Advance the leg cycle by the distance the body actually travelled,
@@ -720,6 +748,7 @@
       }
     }
     for (const node of nodes) {
+      if (node.waitingForSpider) continue;
       if (node.dynamic && node.alpha < 1) {
         node.alpha += (1 - node.alpha) * .045;
         if (node.alpha > .985) { node.alpha = 1; node.dynamic = false; staticCacheDirty = true; }

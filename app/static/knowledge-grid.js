@@ -468,7 +468,13 @@
           dynamic: false
         };
         spider.progress = 0;
-        spider.weaving = false;
+        // Use the same silk-building drop/leg-spread animation as when
+        // the spider creates a fresh node, while traversing this route.
+        spider.weaving = true;
+        spider.fallActive = true;
+        spider.fallStarted = performance.now();
+        spider.fallDuration = 920;
+        spider.fallPose = 1;
         return;
       }
     }

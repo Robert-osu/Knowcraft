@@ -3,12 +3,19 @@
   if (!canvas) return;
   const baseCtx = canvas.getContext("2d", { alpha: true });
   if (!baseCtx) return;
-  // Keep the cached mesh on the original canvas and draw motion on a
-  // transparent overlay so the static layer is never touched per frame.
+  // Keep the cached mesh untouched. A background-colored mask sits between
+  // the static mesh and the transparent dynamic overlay to cover old thread
+  // positions while the cursor-displaced versions are drawn above it.
+  const maskCanvas = document.createElement("canvas");
+  maskCanvas.id = "knowledge-grid-mask";
+  maskCanvas.setAttribute("aria-hidden", "true");
+  canvas.insertAdjacentElement("afterend", maskCanvas);
+  const maskCtx = maskCanvas.getContext("2d", { alpha: true });
+  if (!maskCtx) return;
   const overlayCanvas = document.createElement("canvas");
   overlayCanvas.id = "knowledge-grid-dynamic";
   overlayCanvas.setAttribute("aria-hidden", "true");
-  canvas.insertAdjacentElement("afterend", overlayCanvas);
+  maskCanvas.insertAdjacentElement("afterend", overlayCanvas);
   const ctx = overlayCanvas.getContext("2d", { alpha: true });
   if (!ctx) return;
 
@@ -21,6 +28,7 @@
   const dynamicLinks = new Set();
   let positionX = new Float32Array(0), positionY = new Float32Array(0);
   let palette = null;
+  let previousMask = null;
   const staticCanvas = document.createElement("canvas");
   const staticCtx = staticCanvas.getContext("2d", { alpha: true });
   let staticCacheDirty = true;
@@ -705,6 +713,23 @@
       baseCtx.clearRect(0, 0, width, height);
       baseCtx.drawImage(staticCanvas, 0, 0, width, height);
     }
+    // Erase only the previous mask footprint, then place an opaque patch
+    // beneath the dynamic canvas. The original static canvas is never modified.
+    if (previousMask) {
+      maskCtx.clearRect(previousMask.x - previousMask.radius,
+        previousMask.y - previousMask.radius,
+        previousMask.radius * 2, previousMask.radius * 2);
+      previousMask = null;
+    }
+    if (pointer.active && !reducedMotion.matches) {
+      const maskRadius = 175 + 18;
+      maskCtx.fillStyle = palette?.background || "#f5f6f8";
+      maskCtx.beginPath();
+      maskCtx.arc(pointer.x, pointer.y, maskRadius, 0, Math.PI * 2);
+      maskCtx.fill();
+      previousMask = { x: pointer.x, y: pointer.y, radius: maskRadius };
+    }
+
     ctx.clearRect(0, 0, width, height);
 
     // Only the few threads and junctions being woven or removed are redrawn.
@@ -915,6 +940,7 @@
     const styles = getComputedStyle(document.documentElement);
     staticCacheDirty = true;
     palette = {
+      background: styles.getPropertyValue("--bg").trim() || "#f5f6f8",
       line: styles.getPropertyValue("--grid-line").trim(),
       dot: styles.getPropertyValue("--grid-dot").trim(),
       violet: styles.getPropertyValue("--grid-dot-violet").trim(),
@@ -925,9 +951,13 @@
       dpr = nextDpr;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
+      maskCanvas.width = canvas.width;
+      maskCanvas.height = canvas.height;
       overlayCanvas.width = canvas.width;
       overlayCanvas.height = canvas.height;
+      previousMask = null;
       baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
   }
@@ -943,14 +973,19 @@
     const pixelWidth = Math.round(width * dpr);
     const pixelHeight = Math.round(height * dpr);
     const backingStoreChanged = canvas.width !== pixelWidth || canvas.height !== pixelHeight ||
+      maskCanvas.width !== pixelWidth || maskCanvas.height !== pixelHeight ||
       overlayCanvas.width !== pixelWidth || overlayCanvas.height !== pixelHeight;
     if (backingStoreChanged) {
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
+      maskCanvas.width = pixelWidth;
+      maskCanvas.height = pixelHeight;
       overlayCanvas.width = pixelWidth;
       overlayCanvas.height = pixelHeight;
       baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      previousMask = null;
       staticCacheDirty = true;
     }
 

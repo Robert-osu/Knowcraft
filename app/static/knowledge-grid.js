@@ -91,9 +91,108 @@
     positionY = Float32Array.from(nodes, node => node.y);
     staticCacheDirty = true;
     startSpider();
+    saveGraph();
   }
 
   const SPIDER_STORAGE_KEY = "knowcraft-graph-spider-position";
+  const GRAPH_STORAGE_KEY = "knowcraft-graph-state";
+
+  function saveGraph() {
+    if (!width || !height || !nodes.length) return;
+    try {
+      const snapshot = {
+        version: 1,
+        width,
+        height,
+        nextNodeId,
+        nodes: nodes.map(node => ({
+          id: node.id,
+          x: node.x / width,
+          y: node.y / height,
+          weight: node.weight,
+          seed: node.seed,
+          pendingAnchorId: node.pendingAnchor?.id ?? null
+        })),
+        links: links.filter(link => !link.fading).map(link => ({
+          a: link.a.id,
+          b: link.b.id,
+          type: link.type,
+          bend: link.bend,
+          side: link.side
+        }))
+      };
+      localStorage.setItem(GRAPH_STORAGE_KEY, JSON.stringify(snapshot));
+    } catch (_) {}
+  }
+
+  function restoreGraph() {
+    let snapshot;
+    try {
+      snapshot = JSON.parse(localStorage.getItem(GRAPH_STORAGE_KEY) || "null");
+    } catch (_) { return false; }
+    if (!snapshot || snapshot.version !== 1 ||
+        !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.links) ||
+        snapshot.nodes.length < 2 || snapshot.nodes.length > 2300 ||
+        snapshot.links.length > 16000) return false;
+
+    const restored = [];
+    const byId = new Map();
+    for (const item of snapshot.nodes) {
+      if (!Number.isInteger(item.id) || !Number.isFinite(item.x) ||
+          !Number.isFinite(item.y) || !Number.isFinite(item.weight) ||
+          !Number.isFinite(item.seed)) return false;
+      const node = {
+        x: item.x * width,
+        y: item.y * height,
+        weight: Math.max(.1, Math.min(4, item.weight)),
+        id: item.id,
+        index: restored.length,
+        seed: item.seed,
+        alpha: 1,
+        born: 0
+      };
+      restored.push(node);
+      byId.set(node.id, node);
+    }
+
+    const restoredLinks = [];
+    for (const item of snapshot.links) {
+      const a = byId.get(item.a), b = byId.get(item.b);
+      if (!a || !b || a === b) continue;
+      const link = {
+        a, b,
+        type: ["thread", "cross", "anchor", "spoke"].includes(item.type) ? item.type : "thread",
+        bend: Number.isFinite(item.bend) ? item.bend : .018,
+        side: item.side === -1 ? -1 : 1,
+        alpha: 1,
+        targetAlpha: 1,
+        dynamic: false
+      };
+      restoredLinks.push(link);
+      (a.links ||= []).push(link);
+      (b.links ||= []).push(link);
+    }
+    if (!restoredLinks.length) return false;
+
+    nodes = restored;
+    links = restoredLinks;
+    nextNodeId = Math.max(
+      Number.isInteger(snapshot.nextNodeId) ? snapshot.nextNodeId : 0,
+      ...nodes.map(node => node.id + 1)
+    );
+    for (let i = 0; i < snapshot.nodes.length; i += 1) {
+      const anchorId = snapshot.nodes[i].pendingAnchorId;
+      if (anchorId !== null && anchorId !== undefined) {
+        nodes[i].pendingAnchor = byId.get(anchorId) || null;
+      }
+    }
+    positionX = Float32Array.from(nodes, node => node.x);
+    positionY = Float32Array.from(nodes, node => node.y);
+    staticCacheDirty = true;
+    startSpider();
+    saveGraph();
+    return true;
+  }
 
   function readSavedSpider() {
     try {
@@ -235,6 +334,7 @@
         return null;
       }
       staticCacheDirty = true;
+      saveGraph();
       return { node, link: travelLink };
     }
     return null;
@@ -253,7 +353,10 @@
         anchor.y > 24 && anchor.y < height - 24;
       if (anchorVisible) {
         const anchorLink = addLink(anchor, current, "cross", 0);
-        if (anchorLink) staticCacheDirty = true;
+        if (anchorLink) {
+          staticCacheDirty = true;
+          saveGraph();
+        }
       }
     }
     const options = (current.links || []).filter(link => {
@@ -338,6 +441,7 @@
     }
     addLink(node, first, "thread", 0);
     addLink(node, second, "cross", 0);
+    saveGraph();
   }
 
   function pruneAtSpider() {
@@ -763,6 +867,7 @@
       }
       links = links.filter(link => !expired.has(link));
       staticCacheDirty = true;
+      saveGraph();
     }
     draw(now);
     frame = requestAnimationFrame(animate);
@@ -817,7 +922,7 @@
 
     // Browser resize events can repeat with identical dimensions. Do not
     // regenerate the random graph unless the viewport really changed.
-    if (dimensionsChanged) buildGraph();
+    if (dimensionsChanged && !restoreGraph()) buildGraph();
     if (dimensionsChanged || backingStoreChanged || staticCacheDirty) scheduleDraw();
   }
 

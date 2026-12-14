@@ -297,20 +297,15 @@
     const positions = new Map(nodes.map(node => [node, moved(node)]));
 
     ctx.beginPath();
-    // A slow, seamless brightness cycle keeps the web alive without a hard reset.
-    const threadGlow = .76 + .24 * (0.5 - 0.5 * Math.cos(now * Math.PI * 2 / 9000));
     for (const link of links) {
       if (link.alpha <= .01) continue;
-      ctx.globalAlpha = link.alpha * threadGlow;
+      ctx.globalAlpha = link.alpha;
       drawLink(link, positions);
     }
     ctx.lineWidth = neural ? 1.05 : .85;
     ctx.strokeStyle = palette.getPropertyValue("--grid-line").trim() || "rgba(77,94,153,.12)";
-    ctx.shadowBlur = neural ? 5 : 0;
-    ctx.shadowColor = "#00eaff";
     ctx.stroke();
     ctx.globalAlpha = 1;
-    ctx.shadowBlur = 0;
 
     for (const node of nodes) {
       if (node.alpha <= .01) continue;
@@ -326,12 +321,9 @@
         : seed > .72
           ? (palette.getPropertyValue("--grid-dot-violet").trim() || "rgba(126,111,202,.36)")
           : (palette.getPropertyValue("--grid-dot").trim() || "rgba(88,111,174,.3)");
-      ctx.shadowBlur = neural && (near || node.weight > 1) ? (near ? 12 : 7) : 0;
-      ctx.shadowColor = "#00eaff";
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    ctx.shadowBlur = 0;
     drawSpider(now);
   }
 

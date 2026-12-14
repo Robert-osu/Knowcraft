@@ -305,6 +305,8 @@
     // kneeFan and all relative knee/foot offsets stay unchanged, so each leg keeps its shape.
     const hips = [1.8, 0, -1.8];
     const kneeFan = [1.35, .15, -1.05];
+    // Front, middle, rear: progressively shorter stride, without scaling the legs.
+    const strideByPair = [34, 27, 20];
 
     function steppingGroup(pair, side) {
       return (pair + (side > 0 ? 1 : 0)) % 3;
@@ -317,6 +319,8 @@
         const swingDuration = 1 / 3;
         const hipX = hips[pair];
         const hipY = side * 1.45;
+        const stride = strideByPair[pair];
+        const strideStart = stride * .43;
         let kneeX;
         let kneeY;
         let footX;
@@ -327,7 +331,7 @@
         // remain planted while only the active diagonal pair is lifted.
         if (phase >= swingDuration) {
           const stance = (phase - swingDuration) / (1 - swingDuration);
-          footX = hipX + 13 - 30 * stance;
+          footX = hipX + strideStart - stride * stance;
           footY = 0;
           kneeX = hipX + kneeFan[pair] + (footX - hipX) * .22;
           kneeY = side * 7.4;
@@ -338,7 +342,7 @@
           const swing = phase / swingDuration;
           const alongThread = swing * swing * (3 - 2 * swing);
           const lift = Math.sin(swing * Math.PI) * 8;
-          footX = hipX - 17 + 30 * alongThread;
+          footX = hipX + strideStart - stride + stride * alongThread;
           // Lift each foot away from the thread on its own side.
           footY = side * lift;
 

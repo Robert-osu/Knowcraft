@@ -354,19 +354,59 @@
     ctx.globalAlpha = 1;
     for (const node of nodes) if (node.dynamic) drawNode(ctx, node, node.alpha);
 
-    // Cursor response is a lightweight highlight overlay; the underlying graph stays stable.
-    if (pointer.active) {
+    // Locally redraw the cached mesh with cursor displacement, leaving the rest untouched.
+    if (pointer.active && !reducedMotion.matches) {
+      const influenceRadius = 175;
+      const redrawRadius = influenceRadius + 18;
+      const affected = new Map();
       for (const node of nodes) {
         const dx = node.x - pointer.x, dy = node.y - pointer.y;
-        const distanceSquared = dx * dx + dy * dy;
-        if (distanceSquared >= 175 * 175) continue;
-        const distanceToPointer = Math.sqrt(distanceSquared);
-        ctx.globalAlpha = 1 - distanceToPointer / 175;
+        if (dx * dx + dy * dy < redrawRadius * redrawRadius) {
+          affected.set(node, moved(node));
+        }
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, redrawRadius, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.clearRect(pointer.x - redrawRadius, pointer.y - redrawRadius,
+        redrawRadius * 2, redrawRadius * 2);
+
+      ctx.beginPath();
+      for (const link of links) {
+        if (link.dynamic || link.fading || (!affected.has(link.a) && !affected.has(link.b))) continue;
+        const a = affected.get(link.a) || link.a;
+        const b = affected.get(link.b) || link.b;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        ctx.moveTo(a.x, a.y);
+        ctx.quadraticCurveTo((a.x + b.x) * .5 - dy * link.bend * link.side,
+          (a.y + b.y) * .5 + dx * link.bend * link.side, b.x, b.y);
+      }
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
+      ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
+      ctx.stroke();
+
+      for (const [node, point] of affected) {
+        if (node.dynamic) continue;
+        const distanceToPointer = Math.hypot(node.x - pointer.x, node.y - pointer.y);
+        if (distanceToPointer >= influenceRadius) continue;
+        ctx.globalAlpha = 1;
         ctx.beginPath();
-        ctx.arc(node.x, node.y, 1.1 + (1 - distanceToPointer / 175) * 1.5, 0, Math.PI * 2);
+        ctx.arc(point.x, point.y, node.weight, 0, Math.PI * 2);
+        ctx.fillStyle = node.seed > .72
+          ? (palette?.violet || "rgba(126,111,202,.36)")
+          : (palette?.dot || "rgba(88,111,174,.3)");
+        ctx.fill();
+        ctx.globalAlpha = 1 - distanceToPointer / influenceRadius;
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 1.1 + (1 - distanceToPointer / influenceRadius) * 1.5,
+          0, Math.PI * 2);
         ctx.fillStyle = palette?.gold || "rgba(190,151,89,.38)";
         ctx.fill();
       }
+      ctx.restore();
       ctx.globalAlpha = 1;
     }
     drawSpider(now);

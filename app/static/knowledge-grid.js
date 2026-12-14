@@ -548,7 +548,7 @@
     // Growth becomes less likely as the current junction gains connections.
     // At a dead end it is attempted unconditionally.
     const degree = (current.links || []).filter(link => !link.fading).length;
-    const buildChance = Math.min(.42, .42 / (1 + Math.max(0, degree - 1) * .7));
+    const buildChance = Math.min(.42, .42 / (1 + Math.max(0, degree - 2) * .7));
     const shouldBuild = nodes.length < 2200 &&
       (options.length === 0 || Math.random() < buildChance);
 

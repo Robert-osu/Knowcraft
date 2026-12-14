@@ -90,8 +90,9 @@
       for (const point of line) positions.set(point, movedPoint(point));
     }
 
+    const palette = getComputedStyle(document.documentElement);
     ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(77, 94, 153, .12)";
+    ctx.strokeStyle = palette.getPropertyValue("--grid-line").trim() || "rgba(77, 94, 153, .12)";
     ctx.beginPath();
     for (const [a, b] of links) {
       const pa = positions.get(a);
@@ -113,12 +114,12 @@
         ctx.beginPath();
         ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
         ctx.fillStyle = nearCursor
-          ? "rgba(105, 112, 218, " + (0.22 + (1 - distance / 190) * .5) + ")"
+          ? (palette.getPropertyValue("--grid-glow").trim() || "rgba(111, 119, 220, .075)")
           : isGold
-            ? "rgba(190, 151, 89, .38)"
+            ? (palette.getPropertyValue("--grid-dot-gold").trim() || "rgba(190, 151, 89, .38)")
             : isViolet
-              ? "rgba(126, 111, 202, .36)"
-              : "rgba(88, 111, 174, .3)";
+              ? (palette.getPropertyValue("--grid-dot-violet").trim() || "rgba(126, 111, 202, .36)")
+              : (palette.getPropertyValue("--grid-dot").trim() || "rgba(88, 111, 174, .3)");
         ctx.fill();
       }
     }
@@ -165,6 +166,7 @@
   }, { passive: true });
 
   window.addEventListener("resize", resize, { passive: true });
+  window.addEventListener("knowcraft:theme-change", scheduleDraw);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) scheduleDraw();
   });

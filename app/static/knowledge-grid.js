@@ -314,34 +314,23 @@
         let footX;
         let footY;
 
-        if (pair === 0) {
-          // The foot is the web-anchored end of the leg. During stance it
-          // stays on the thread while the spider moves past it, so its local
-          // position travels from ahead of the body to clearly behind it.
-          if (phase < stanceDuration) {
-            const stance = phase / stanceDuration;
-            footX = hipX + forward * (13 - 30 * stance);
-            footY = 0;
-            // The knee is the bend between the spider-anchored and web-anchored
-            // ends; it follows the planted foot instead of rotating in place.
-            kneeX = hipX + (footX - hipX) * .48;
-            kneeY = hipY + side * 7.2;
-          } else {
-            // Only after the web contact reaches behind the spider does it lift
-            // and swing forward to establish the next anchor point.
-            const swing = (phase - stanceDuration) / (1 - stanceDuration);
-            const eased = swing * swing * (3 - 2 * swing);
-            footX = hipX + forward * (-17 + 30 * eased);
-            footY = -side * Math.sin(swing * Math.PI) * 5.5;
-            kneeX = hipX + (footX - hipX) * .48;
-            kneeY = hipY + side * (7.2 - Math.sin(swing * Math.PI) * 2.0);
-          }
-        } else {
-          // Keep the other six legs still while this anchor motion is tested.
-          kneeX = hipX + forward * 1.5;
-          kneeY = side * 7.2;
-          footX = kneeX + forward * 8;
+        // The web end is planted during stance. As the body advances, that
+        // anchor travels from ahead of the spider to behind it in local space.
+        if (phase < stanceDuration) {
+          const stance = phase / stanceDuration;
+          footX = hipX + forward * (13 - 30 * stance);
           footY = 0;
+          // The knee follows the anchored end while remaining visibly bent.
+          kneeX = hipX + (footX - hipX) * .48;
+          kneeY = hipY + side * 7.2;
+        } else {
+          // Once the anchor has passed behind the body, lift and swing it forward.
+          const swing = (phase - stanceDuration) / (1 - stanceDuration);
+          const eased = swing * swing * (3 - 2 * swing);
+          footX = hipX + forward * (-17 + 30 * eased);
+          footY = -side * Math.sin(swing * Math.PI) * 5.5;
+          kneeX = hipX + (footX - hipX) * .48;
+          kneeY = hipY + side * (7.2 - Math.sin(swing * Math.PI) * 2.0);
         }
 
         ctx.strokeStyle = legColor;

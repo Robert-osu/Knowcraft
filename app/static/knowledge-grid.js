@@ -304,53 +304,52 @@
 
     for (let pair = 0; pair < 4; pair += 1) {
       const swingDuration = .24;
+      const forward = pair < 2 ? 1 : -1;
 
       for (const side of [-1, 1]) {
         const phase = ((gaitPhase + phases[pair][String(side)]) % 1 + 1) % 1;
         let stride;
         let lift = 0;
         if (phase < swingDuration) {
-          // Lift the foot, reach ahead, then plant it.
           const swing = phase / swingDuration;
           const eased = swing * swing * (3 - 2 * swing);
-          stride = 5.8 - eased * 11.6;
-          lift = Math.sin(swing * Math.PI) * 4.8;
+          stride = 5.2 - eased * 10.4;
+          lift = Math.sin(swing * Math.PI) * 4.2;
         } else {
-          // Stance: planted foot travels backward relative to the body.
           const stance = (phase - swingDuration) / (1 - swingDuration);
-          stride = -5.8 + stance * 11.6;
+          stride = -5.2 + stance * 10.4;
         }
 
         const hipX = hips[pair];
-        const hipY = side * 1.0;
-        // Each leg projects laterally away from the thread/body. Near and far
-        // legs overlap slightly, but remain visible as separate articulated limbs.
-        const shoulderX = hipX + (pair < 2 ? .25 : -.25);
-        const shoulderY = side * 3.1;
-        const kneeX = hipX + stride * .34 + (pair < 2 ? .35 : -.35);
-        const kneeY = side * (6.5 - lift * .28);
-        const footX = hipX + stride;
-        const footY = side * (10.2 - lift);
+        const hipY = side * .9;
+
+        // Upper segment reaches forward/back along the thread. The lower
+        // segment turns outward at the knee, making a clearly visible ~90° bend.
+        const kneeX = hipX + forward * 4.1 + stride * .12;
+        const kneeY = side * 2.0;
+        const footX = kneeX + stride * .48;
+        const footY = side * (8.2 - lift);
 
         ctx.strokeStyle = legColor;
-        ctx.globalAlpha = side < 0 ? .72 : 1;
-        ctx.lineWidth = side < 0 ? 1.0 : 1.35;
+        ctx.globalAlpha = side < 0 ? .78 : 1;
+        ctx.lineWidth = side < 0 ? 1.05 : 1.4;
         ctx.beginPath();
         ctx.moveTo(hipX, hipY);
-        ctx.quadraticCurveTo(shoulderX, side * 2.0, shoulderX, shoulderY);
-        ctx.quadraticCurveTo(kneeX - stride * .08, side * 5.0, kneeX, kneeY);
-        ctx.quadraticCurveTo(footX - stride * .12, footY - side * .8, footX, footY);
+        ctx.lineTo(kneeX, kneeY);
+        ctx.lineTo(footX, footY);
         ctx.stroke();
 
+        // Rounded knee joint emphasizes the articulation instead of a straight line.
         ctx.fillStyle = jointColor;
         ctx.beginPath();
-        ctx.arc(kneeX, kneeY, .58, 0, Math.PI * 2);
+        ctx.arc(kneeX, kneeY, .72, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.lineWidth = .9;
+        // Small hooked foot: it lifts during the forward swing and plants during stance.
+        ctx.lineWidth = .95;
         ctx.beginPath();
         ctx.moveTo(footX, footY);
-        ctx.lineTo(footX + (pair < 2 ? .9 : -.9), footY + side * .75);
+        ctx.lineTo(footX + forward * .9, footY + side * .9);
         ctx.stroke();
         ctx.globalAlpha = 1;
       }

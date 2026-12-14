@@ -8,6 +8,8 @@
   const pointer = { x: -10000, y: -10000, active: false };
   let width = 0, height = 0, dpr = 1, frame = 0, lastFrame = 0;
   let nodes = [], links = [], nextNodeId = 0;
+  let positionX = new Float32Array(0), positionY = new Float32Array(0);
+  let palette = null;
   let spider = null, nextWorkAt = 0, lastSpiderSaveAt = 0;
 
   function noise(a, b, salt = 0) {
@@ -20,7 +22,9 @@
   function addLink(a, b, type = "thread", alpha = 1) {
     if (!a || !b || a === b || links.some(link =>
       (link.a === a && link.b === b) || (link.a === b && link.b === a))) return null;
-    const link = { a, b, type, alpha, targetAlpha: 1 };
+    const bend = type === "thread" ? .018 : type === "anchor" ? .055 : .105;
+    const side = noise(a.id, b.id, 37) > .5 ? 1 : -1;
+    const link = { a, b, type, bend, side, alpha, targetAlpha: 1 };
     links.push(link);
     return link;
   }
@@ -41,7 +45,7 @@
           x: column * spacing + (noise(column, row, 1) - .5) * spacing * .72,
           y: row * spacing + (noise(column, row, 2) - .5) * spacing * .72,
           weight: noise(column, row, 3) > .91 ? 1.65 : .6,
-          id: nextNodeId++, alpha: 1, born: 0
+          id: nextNodeId++, index: nodes.length, seed: noise(nextNodeId, 0, 41), alpha: 1, born: 0
         };
         nodes.push(node);
         line.push(node);
@@ -77,6 +81,8 @@
         node.weight = 2;
       }
     }
+    positionX = new Float32Array(nodes.length);
+    positionY = new Float32Array(nodes.length);
     startSpider();
   }
 
@@ -152,8 +158,8 @@
     const link = spider.link;
     const a = moved(link.a), b = moved(link.b);
     const dx = b.x - a.x, dy = b.y - a.y;
-    const bend = link.type === "thread" ? .018 : link.type === "anchor" ? .055 : .105;
-    const side = noise(link.a.id, link.b.id, 37) > .5 ? 1 : -1;
+    const bend = link.bend;
+    const side = link.side;
     const control = {
       x: (a.x + b.x) * .5 - dy * bend * side,
       y: (a.y + b.y) * .5 + dx * bend * side
@@ -247,14 +253,13 @@
     return { x, y };
   }
 
-  function drawLink(link, positions) {
-    const a = positions.get(link.a), b = positions.get(link.b);
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const bend = link.type === "thread" ? .018 : link.type === "anchor" ? .055 : .105;
-    const side = noise(link.a.id, link.b.id, 37) > .5 ? 1 : -1;
-    ctx.moveTo(a.x, a.y);
-    ctx.quadraticCurveTo((a.x + b.x) * .5 - dy * bend * side,
-      (a.y + b.y) * .5 + dx * bend * side, b.x, b.y);
+  function drawLink(link, xs, ys) {
+    const ax = xs[link.a.index], ay = ys[link.a.index];
+    const bx = xs[link.b.index], by = ys[link.b.index];
+    const dx = bx - ax, dy = by - ay;
+    ctx.moveTo(ax, ay);
+    ctx.quadraticCurveTo((ax + bx) * .5 - dy * link.bend * link.side,
+      (ay + by) * .5 + dx * link.bend * link.side, bx, by);
   }
 
   function drawSpider(now) {
@@ -292,35 +297,51 @@
   function draw(now = performance.now()) {
     if (document.hidden) return;
     ctx.clearRect(0, 0, width, height);
-    const palette = getComputedStyle(document.documentElement);
     const neural = document.documentElement.dataset.theme === "neural";
-    const positions = new Map(nodes.map(node => [node, moved(node)]));
+    const xs = positionX, ys = positionY;
+    for (const node of nodes) {
+      const i = node.index;
+      let x = node.x, y = node.y;
+      if (pointer.active && !reducedMotion.matches) {
+        const dx = x - pointer.x, dy = y - pointer.y;
+        const distanceSquared = dx * dx + dy * dy;
+        if (distanceSquared < 175 * 175 && distanceSquared > .01) {
+          const distanceToPointer = Math.sqrt(distanceSquared);
+          const force = Math.pow(1 - distanceToPointer / 175, 2) * 13;
+          x += dx / distanceToPointer * force;
+          y += dy / distanceToPointer * force;
+        }
+      }
+      xs[i] = x; ys[i] = y;
+    }
 
     ctx.beginPath();
     for (const link of links) {
       if (link.alpha <= .01) continue;
       ctx.globalAlpha = link.alpha;
-      drawLink(link, positions);
+      drawLink(link, xs, ys);
     }
     ctx.lineWidth = neural ? 1.05 : .85;
-    ctx.strokeStyle = palette.getPropertyValue("--grid-line").trim() || "rgba(77,94,153,.12)";
+    ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
     ctx.stroke();
     ctx.globalAlpha = 1;
 
     for (const node of nodes) {
       if (node.alpha <= .01) continue;
-      const p = positions.get(node);
-      const distanceToPointer = pointer.active ? Math.hypot(p.x - pointer.x, p.y - pointer.y) : Infinity;
-      const near = distanceToPointer < 175;
-      const seed = noise(node.id, 0, 41);
+      const x = xs[node.index], y = ys[node.index];
+      const dx = x - pointer.x, dy = y - pointer.y;
+      const distanceSquared = pointer.active ? dx * dx + dy * dy : Infinity;
+      const near = distanceSquared < 175 * 175;
+      const distanceToPointer = near ? Math.sqrt(distanceSquared) : Infinity;
+      const seed = node.seed;
       ctx.globalAlpha = node.alpha;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, near ? 1.1 + (1 - distanceToPointer / 175) * 1.5 : node.weight, 0, Math.PI * 2);
+      ctx.arc(x, y, near ? 1.1 + (1 - distanceToPointer / 175) * 1.5 : node.weight, 0, Math.PI * 2);
       ctx.fillStyle = near
-        ? (palette.getPropertyValue("--grid-dot-gold").trim() || "rgba(190,151,89,.38)")
+        ? (palette?.gold || "rgba(190,151,89,.38)")
         : seed > .72
-          ? (palette.getPropertyValue("--grid-dot-violet").trim() || "rgba(126,111,202,.36)")
-          : (palette.getPropertyValue("--grid-dot").trim() || "rgba(88,111,174,.3)");
+          ? (palette?.violet || "rgba(126,111,202,.36)")
+          : (palette?.dot || "rgba(88,111,174,.3)");
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -388,6 +409,13 @@
     height = Math.max(1, window.innerHeight);
     const neural = document.documentElement.dataset.theme === "neural";
     dpr = Math.min(window.devicePixelRatio || 1, neural ? 1 : 1.5);
+    const styles = getComputedStyle(document.documentElement);
+    palette = {
+      line: styles.getPropertyValue("--grid-line").trim(),
+      dot: styles.getPropertyValue("--grid-dot").trim(),
+      violet: styles.getPropertyValue("--grid-dot-violet").trim(),
+      gold: styles.getPropertyValue("--grid-dot-gold").trim()
+    };
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

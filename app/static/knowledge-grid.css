@@ -16,7 +16,7 @@
   z-index: 0;
   opacity: .78;
 }
-body > :not(#knowledge-grid-background) {
+body > :not(#knowledge-grid-background):not(#knowledge-grid-dynamic) {
   z-index: 1;
 }
 @media (max-width: 560px) {

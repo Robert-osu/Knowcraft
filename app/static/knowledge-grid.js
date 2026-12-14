@@ -20,7 +20,7 @@
   function addLink(a, b, type = "thread", alpha = 1) {
     if (!a || !b || a === b || links.some(link =>
       (link.a === a && link.b === b) || (link.a === b && link.b === a))) return null;
-    const link = { a, b, type, alpha, targetAlpha: alpha };
+    const link = { a, b, type, alpha, targetAlpha: 1 };
     links.push(link);
     return link;
   }

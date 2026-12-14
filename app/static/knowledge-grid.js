@@ -114,8 +114,10 @@
   }
 
   function startSpider() {
-    const candidates = links.filter(link => link.a.x > -30 && link.a.x < width + 30 &&
-      link.a.y > -30 && link.a.y < height + 30);
+    const candidates = links.filter(link =>
+      [link.a, link.b].every(node =>
+        node.x > 18 && node.x < width - 18 &&
+        node.y > 18 && node.y < height - 18));
     if (!candidates.length) return;
     const saved = readSavedSpider();
     let link = null, from = null, progress = 0;
@@ -187,7 +189,12 @@
   function chooseNextLink() {
     if (!spider) return;
     const current = spider.to;
-    const options = links.filter(link => link.alpha > .85 && (link.a === current || link.b === current));
+    const options = links.filter(link => {
+      if (link.alpha <= .85 || (link.a !== current && link.b !== current)) return false;
+      const nextNode = link.a === current ? link.b : link.a;
+      return nextNode.x > 18 && nextNode.x < width - 18 &&
+        nextNode.y > 18 && nextNode.y < height - 18;
+    });
     if (!options.length) { startSpider(); return; }
     const previous = spider.from;
     const forward = options.filter(link => (link.a === current ? link.b : link.a) !== previous);

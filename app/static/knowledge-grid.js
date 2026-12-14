@@ -3,20 +3,32 @@
   if (!canvas) return;
   const ctx = canvas.getContext("2d", { alpha: true });
   if (!ctx) return;
+
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointer = { x: -10000, y: -10000, active: false };
-  let width = 0, height = 0, dpr = 1, frame = 0;
-  let nodes = [], links = [];
+  let width = 0, height = 0, dpr = 1, frame = 0, lastFrame = 0;
+  let nodes = [], links = [], nextNodeId = 0;
+  let spider = null, nextWorkAt = 0;
 
   function noise(a, b, salt = 0) {
     const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
     return value - Math.floor(value);
   }
 
-  // The original irregular graph remains the foundation; web-like curves are a light treatment.
+  function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+  function addLink(a, b, type = "thread", alpha = 1) {
+    if (!a || !b || a === b || links.some(link =>
+      (link.a === a && link.b === b) || (link.a === b && link.b === a))) return null;
+    const link = { a, b, type, alpha, targetAlpha: alpha };
+    links.push(link);
+    return link;
+  }
+
   function buildGraph() {
     nodes = [];
     links = [];
+    nextNodeId = 0;
     const spacing = width < 600 ? 92 : 116;
     const columns = Math.ceil(width / spacing) + 2;
     const rows = Math.ceil(height / spacing) + 2;
@@ -29,7 +41,7 @@
           x: column * spacing + (noise(column, row, 1) - .5) * spacing * .72,
           y: row * spacing + (noise(column, row, 2) - .5) * spacing * .72,
           weight: noise(column, row, 3) > .91 ? 1.65 : .6,
-          id: nodes.length
+          id: nextNodeId++, alpha: 1, born: 0
         };
         nodes.push(node);
         line.push(node);
@@ -40,51 +52,124 @@
     for (let r = 0; r < grid.length; r += 1) {
       for (let c = 0; c < grid[r].length; c += 1) {
         const node = grid[r][c];
-        const candidates = [
-          grid[r][c + 1],
-          grid[r + 1]?.[c],
-          grid[r + 1]?.[c + 1],
-          grid[r + 1]?.[c - 1]
-        ];
+        const candidates = [grid[r][c + 1], grid[r + 1]?.[c], grid[r + 1]?.[c + 1], grid[r + 1]?.[c - 1]];
         candidates.forEach((target, index) => {
           if (!target) return;
-          const chance = [0.82, 0.78, 0.34, 0.24][index];
-          if (noise(node.id, target.id, 4 + index) < chance) {
-            links.push({ a: node, b: target, type: index < 2 ? "thread" : "cross" });
+          if (noise(node.id, target.id, 4 + index) < [0.82, 0.78, 0.34, 0.24][index]) {
+            addLink(node, target, index < 2 ? "thread" : "cross");
           }
         });
       }
     }
 
-    // A few longer, irregular anchor threads connect distant parts of the same network.
     for (let r = 0; r < grid.length; r += 2) {
       for (let c = 0; c < grid[r].length; c += 3) {
         const target = grid[r + 1]?.[c + 2];
-        if (target && noise(r, c, 29) > .38) links.push({ a: grid[r][c], b: target, type: "anchor" });
+        if (target && noise(r, c, 29) > .38) addLink(grid[r][c], target, "anchor");
       }
     }
 
-    // Scattered local hubs create subtle radial clusters without a single focal point.
     for (const node of nodes) {
       if (noise(node.id, 0, 31) > .965) {
-        const nearby = nodes
-          .filter(other => other !== node && Math.hypot(other.x - node.x, other.y - node.y) < spacing * 1.75)
-          .sort((a, b) => Math.hypot(a.x - node.x, a.y - node.y) - Math.hypot(b.x - node.x, b.y - node.y))
-          .slice(0, 3);
-        for (const target of nearby) links.push({ a: node, b: target, type: "spoke" });
+        const nearby = nodes.filter(other => other !== node && distance(other, node) < spacing * 1.75)
+          .sort((a, b) => distance(a, node) - distance(b, node)).slice(0, 3);
+        nearby.forEach(target => addLink(node, target, "spoke"));
         node.weight = 2;
       }
     }
+    startSpider();
+  }
+
+  function startSpider() {
+    const candidates = links.filter(link => link.a.x > -30 && link.a.x < width + 30 &&
+      link.a.y > -30 && link.a.y < height + 30);
+    const link = candidates[Math.floor(Math.random() * candidates.length)] || links[0];
+    if (!link) return;
+    spider = { link, from: link.a, to: link.b, progress: Math.random(), direction: 1, x: 0, y: 0, angle: 0 };
+    nextWorkAt = performance.now() + 1800;
+    updateSpiderPosition();
+  }
+
+  function updateSpiderPosition() {
+    if (!spider) return;
+    const t = spider.progress;
+    const a = spider.from, b = spider.to;
+    spider.x = a.x + (b.x - a.x) * t;
+    spider.y = a.y + (b.y - a.y) * t;
+    spider.angle = Math.atan2(b.y - a.y, b.x - a.x);
+  }
+
+  function chooseNextLink() {
+    if (!spider) return;
+    const current = spider.to;
+    const options = links.filter(link => link.alpha > .85 && (link.a === current || link.b === current));
+    if (!options.length) { startSpider(); return; }
+    const previous = spider.from;
+    const forward = options.filter(link => (link.a === current ? link.b : link.a) !== previous);
+    const pool = forward.length ? forward : options;
+    const next = pool[Math.floor(Math.random() * pool.length)];
+    spider.from = current;
+    spider.to = next.a === current ? next.b : next.a;
+    spider.link = next;
+    spider.progress = 0;
+  }
+
+  function nearbyNodes(point, radius) {
+    return nodes.filter(node => node !== point && node.alpha > .8 && distance(node, point) < radius)
+      .sort((a, b) => distance(a, point) - distance(b, point));
+  }
+
+  function buildAtSpider() {
+    if (!spider || nodes.length > 2200) return;
+    const point = { x: spider.x, y: spider.y };
+    const nearby = nodes.filter(node => node.alpha > .8 && distance(node, point) > 24 && distance(node, point) < 145)
+      .sort((a, b) => distance(a, point) - distance(b, point)).slice(0, 5);
+    if (nearby.length < 2) return;
+    const first = nearby[0], second = nearby.find(node => !links.some(link =>
+      (link.a === first && link.b === node) || (link.b === first && link.a === node)));
+    if (!second) return;
+
+    // Add a small organic junction close to the spider, then weave it into two nearby threads.
+    const angle = Math.atan2(first.y - point.y, first.x - point.x) +
+      (Math.random() - .5) * 1.25;
+    const node = {
+      x: point.x + Math.cos(angle) * 24,
+      y: point.y + Math.sin(angle) * 24,
+      weight: .85, id: nextNodeId++, alpha: 0, born: performance.now()
+    };
+    nodes.push(node);
+    addLink(node, first, "thread", 0);
+    addLink(node, second, "cross", 0);
+  }
+
+  function pruneAtSpider() {
+    if (!spider) return;
+    // Only trim secondary cross-threads; the main structural mesh stays connected.
+    const candidates = links.filter(link =>
+      (link.type === "cross" || link.type === "anchor" || link.type === "spoke") &&
+      link !== spider.link && link.a !== spider.from && link.b !== spider.from &&
+      link.a !== spider.to && link.b !== spider.to && link.alpha > .95);
+    if (!candidates.length) return;
+    const link = candidates[Math.floor(Math.random() * candidates.length)];
+    link.targetAlpha = 0;
+    link.fading = true;
+  }
+
+  function doWebWork(now) {
+    if (now < nextWorkAt || !spider) return;
+    if (Math.random() < .66) buildAtSpider();
+    else pruneAtSpider();
+    nextWorkAt = now + 2600 + Math.random() * 2600;
   }
 
   function moved(node) {
     let x = node.x, y = node.y;
     if (pointer.active && !reducedMotion.matches) {
-      const dx = x - pointer.x, dy = y - pointer.y, distance = Math.hypot(dx, dy);
-      if (distance < 175 && distance > .1) {
-        const force = Math.pow(1 - distance / 175, 2) * 13;
-        x += dx / distance * force;
-        y += dy / distance * force;
+      const dx = x - pointer.x, dy = y - pointer.y, distanceToPointer = Math.hypot(dx, dy);
+      if (distanceToPointer < 175 && distanceToPointer > .1) {
+        const force = Math.pow(1 - distanceToPointer / 175, 2) * 13;
+        x += dx / distanceToPointer * force;
+        y += dy / distanceToPointer * force;
       }
     }
     return { x, y };
@@ -95,13 +180,44 @@
     const dx = b.x - a.x, dy = b.y - a.y;
     const bend = link.type === "thread" ? .018 : link.type === "anchor" ? .055 : .105;
     const side = noise(link.a.id, link.b.id, 37) > .5 ? 1 : -1;
-    const mx = (a.x + b.x) * .5 - dy * bend * side;
-    const my = (a.y + b.y) * .5 + dx * bend * side;
     ctx.moveTo(a.x, a.y);
-    ctx.quadraticCurveTo(mx, my, b.x, b.y);
+    ctx.quadraticCurveTo((a.x + b.x) * .5 - dy * bend * side,
+      (a.y + b.y) * .5 + dx * bend * side, b.x, b.y);
   }
 
-  function draw() {
+  function drawSpider(now) {
+    if (!spider) return;
+    const pulse = Math.sin(now * .012) * .7;
+    const x = spider.x, y = spider.y;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(spider.angle);
+    ctx.lineCap = "round";
+    ctx.lineWidth = 1.15;
+    ctx.strokeStyle = document.documentElement.dataset.theme === "neural"
+      ? "rgba(0,238,255,.95)" : "rgba(45,55,82,.82)";
+    for (let i = 0; i < 4; i += 1) {
+      const side = i < 2 ? -1 : 1;
+      const row = i % 2 === 0 ? -1 : 1;
+      const swing = Math.sin(now * .018 + i * 1.7) * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-1, row * 1.1);
+      ctx.quadraticCurveTo(-4 + swing, row * (5 + i * .35), -7 + swing, side * (7 + i * .55));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(1, row * 1.1);
+      ctx.quadraticCurveTo(4 - swing, row * (5 + i * .35), 7 - swing, side * (7 + i * .55));
+      ctx.stroke();
+    }
+    ctx.fillStyle = document.documentElement.dataset.theme === "neural" ? "#071b2b" : "#263047";
+    ctx.beginPath(); ctx.ellipse(0, 0, 4.1, 3.1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(4.2, 0, 2.25, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = document.documentElement.dataset.theme === "neural" ? "#00f0ff" : "#6c7da8";
+    ctx.beginPath(); ctx.arc(4.8, -.7, .65 + pulse * .12, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function draw(now = performance.now()) {
     if (document.hidden) return;
     ctx.clearRect(0, 0, width, height);
     const palette = getComputedStyle(document.documentElement);
@@ -109,21 +225,28 @@
     const positions = new Map(nodes.map(node => [node, moved(node)]));
 
     ctx.beginPath();
-    for (const link of links) drawLink(link, positions);
+    for (const link of links) {
+      if (link.alpha <= .01) continue;
+      ctx.globalAlpha = link.alpha;
+      drawLink(link, positions);
+    }
     ctx.lineWidth = neural ? 1.05 : .85;
     ctx.strokeStyle = palette.getPropertyValue("--grid-line").trim() || "rgba(77,94,153,.12)";
     ctx.shadowBlur = neural ? 5 : 0;
     ctx.shadowColor = "#00eaff";
     ctx.stroke();
+    ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
 
     for (const node of nodes) {
+      if (node.alpha <= .01) continue;
       const p = positions.get(node);
-      const distance = pointer.active ? Math.hypot(p.x - pointer.x, p.y - pointer.y) : Infinity;
-      const near = distance < 175;
+      const distanceToPointer = pointer.active ? Math.hypot(p.x - pointer.x, p.y - pointer.y) : Infinity;
+      const near = distanceToPointer < 175;
       const seed = noise(node.id, 0, 41);
+      ctx.globalAlpha = node.alpha;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, near ? 1.1 + (1 - distance / 175) * 1.5 : node.weight, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, near ? 1.1 + (1 - distanceToPointer / 175) * 1.5 : node.weight, 0, Math.PI * 2);
       ctx.fillStyle = near
         ? (palette.getPropertyValue("--grid-dot-gold").trim() || "rgba(190,151,89,.38)")
         : seed > .72
@@ -133,7 +256,46 @@
       ctx.shadowColor = "#00eaff";
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
+    drawSpider(now);
+  }
+
+  function animate(now) {
+    frame = 0;
+    if (document.hidden || reducedMotion.matches) return;
+    const dt = Math.min(40, now - (lastFrame || now));
+    lastFrame = now;
+
+    if (spider) {
+      const speed = width < 600 ? .00022 : .00019;
+      spider.progress += dt * speed;
+      while (spider.progress >= 1) {
+        spider.progress -= 1;
+        chooseNextLink();
+      }
+      updateSpiderPosition();
+      doWebWork(now);
+    }
+
+    // Fade newly woven threads in and removed threads out without rebuilding the canvas graph.
+    for (const link of links) link.alpha += ((link.targetAlpha ?? 1) - link.alpha) * .055;
+    for (const node of nodes) {
+      if (node.alpha < 1) node.alpha += (1 - node.alpha) * .045;
+    }
+    links = links.filter(link => !(link.fading && link.alpha < .035));
+    draw(now);
+    frame = requestAnimationFrame(animate);
+  }
+
+  function scheduleDraw() {
+    if (frame) return;
+    if (!reducedMotion.matches && !document.hidden) {
+      lastFrame = 0;
+      frame = requestAnimationFrame(animate);
+    } else {
+      frame = requestAnimationFrame(() => { frame = 0; draw(); });
+    }
   }
 
   function resize() {
@@ -144,12 +306,7 @@
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     buildGraph();
-    draw();
-  }
-
-  function scheduleDraw() {
-    if (frame) return;
-    frame = requestAnimationFrame(() => { frame = 0; draw(); });
+    scheduleDraw();
   }
 
   window.addEventListener("pointermove", event => {
@@ -160,7 +317,14 @@
   window.addEventListener("pointerleave", () => { pointer.active = false; scheduleDraw(); }, { passive: true });
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("knowcraft:theme-change", scheduleDraw);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) scheduleDraw(); });
-  reducedMotion.addEventListener?.("change", () => { pointer.active = false; scheduleDraw(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { if (frame) cancelAnimationFrame(frame); frame = 0; }
+    else scheduleDraw();
+  });
+  reducedMotion.addEventListener?.("change", () => {
+    pointer.active = false;
+    if (reducedMotion.matches) { if (frame) cancelAnimationFrame(frame); frame = 0; draw(); }
+    else scheduleDraw();
+  });
   resize();
 })();

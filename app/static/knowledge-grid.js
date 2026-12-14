@@ -287,83 +287,97 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    const legColor = neural ? "rgba(0,238,255,.9)" : "rgba(45,55,82,.88)";
-    const jointColor = neural ? "#00dff0" : "#536487";
-    const bodyColor = neural ? "#071b2b" : "#263047";
-    const anchors = [-2.35, -.85, .75, 2.15];
-    // The two front pairs reach forward; the rear pairs trail behind.
-    const directions = [-1, -1, 1, 1];
-    const lengths = [1.08, .91, .96, 1.12];
-    let legIndex = 0;
+    const legColor = neural ? "rgba(0,238,255,.92)" : "rgba(39,49,72,.94)";
+    const jointColor = neural ? "#54f5ff" : "#647493";
+    const bodyColor = neural ? "#071827" : "#263149";
+    const bodyEdge = neural ? "rgba(0,224,245,.8)" : "rgba(107,126,163,.85)";
+    // Positive X is the direction of travel. Opposite legs in each pair
+    // share one phase; the four pairs take turns.
+    const hips = [2.15, .65, -.85, -2.25];
+    const reach = [1.0, .9, .94, 1.08];
+    const phases = [0, .25, .5, .75];
 
     for (let pair = 0; pair < 4; pair += 1) {
+      const phase = ((gaitTime * .00062 + phases[pair]) % 1 + 1) % 1;
+      const swingDuration = .2;
+      let stride = 0;
+      let lift = 0;
+      if (phase < swingDuration) {
+        const swing = phase / swingDuration;
+        const eased = swing * swing * (3 - 2 * swing);
+        stride = (1 - eased * 2) * 3.1;
+        lift = Math.sin(swing * Math.PI) * 3.8;
+      }
+
       for (const side of [-1, 1]) {
-        const phase = ((gaitTime * .00072 + pair * .25) % 1 + 1) % 1;
-        const swingDuration = .16;
-        let stride = 0;
-        let lift = 0;
-
-        if (phase < swingDuration) {
-          const swing = phase / swingDuration;
-          stride = Math.cos(swing * Math.PI) * 3.0;
-          lift = Math.sin(swing * Math.PI) * 5.0;
-        }
-
-        const direction = directions[pair];
-        const irregular = (pair % 2 ? -.35 : .28) * (side < 0 ? 1 : -.7);
-        const hipX = anchors[pair];
+        const variation = (pair === 0 ? .45 : pair === 3 ? -.35 : .12) * side;
+        const hipX = hips[pair];
         const hipY = side * 1.05;
-
-        // Three naturally bent sections instead of repeated straight V-shapes.
-        const coxaX = hipX + direction * (1.45 + irregular * .25);
-        const coxaY = side * 3.0;
-        const kneeX = hipX + direction * (4.0 * lengths[pair] + irregular) + stride * .22;
-        const kneeY = side * (7.8 * lengths[pair]) - side * lift * .12;
-        const ankleX = hipX + direction * (6.2 * lengths[pair]) + stride * .62;
-        const ankleY = side * (3.8 + lift * .42);
-        const footX = hipX + direction * (7.0 * lengths[pair]) + stride * 1.25;
-        const footY = -side * lift;
+        const coxaX = hipX + (pair < 2 ? .9 : -.65) + variation * .25;
+        const coxaY = side * 2.6;
+        const femurX = hipX + (pair < 2 ? 2.2 : -2.0) * reach[pair] + variation + stride * .18;
+        const femurY = side * 6.2;
+        const tibiaX = hipX + (pair < 2 ? 4.8 : -4.4) * reach[pair] + stride * .72;
+        const tibiaY = side * (8.4 - lift * .28);
+        const footX = hipX + (pair < 2 ? 6.2 : -5.8) * reach[pair] + stride;
+        const footY = side * (9.1 - lift * .42);
 
         ctx.strokeStyle = legColor;
-        ctx.lineWidth = .92;
+        ctx.lineWidth = 1.12;
         ctx.beginPath();
         ctx.moveTo(hipX, hipY);
-        ctx.quadraticCurveTo(coxaX - direction * .3, coxaY * .72, coxaX, coxaY);
-        ctx.quadraticCurveTo(kneeX - direction * .7, kneeY * .88, kneeX, kneeY);
-        ctx.quadraticCurveTo(ankleX + direction * .35, ankleY * .8, ankleX, ankleY);
-        ctx.quadraticCurveTo(footX - direction * .35, footY + side * .5, footX, footY);
+        ctx.quadraticCurveTo(coxaX - .25, coxaY * .72, coxaX, coxaY);
+        ctx.quadraticCurveTo(femurX - (pair < 2 ? .7 : -.7), femurY * .82, femurX, femurY);
+        ctx.quadraticCurveTo(tibiaX + (pair < 2 ? -.35 : .35), tibiaY - side * .5, tibiaX, tibiaY);
+        ctx.quadraticCurveTo(footX - (pair < 2 ? .45 : -.45), footY, footX, footY);
         ctx.stroke();
 
-        // Small, restrained knee joint and a hooked tip gripping the silk.
         ctx.fillStyle = jointColor;
         ctx.beginPath();
-        ctx.arc(kneeX, kneeY, .48, 0, Math.PI * 2);
+        ctx.arc(femurX, femurY, .55, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.lineWidth = .72;
+        ctx.lineWidth = .78;
         ctx.beginPath();
-        ctx.moveTo(footX - direction * .55, footY + side * .45);
-        ctx.quadraticCurveTo(footX, footY + side * .9, footX + direction * .48, footY);
+        ctx.moveTo(footX - .45, footY);
+        ctx.quadraticCurveTo(footX + .15, footY + side * .65, footX + .72, footY + side * .28);
         ctx.stroke();
-
-        legIndex += 1;
       }
     }
 
-    // A recognisable spider silhouette: rounded abdomen behind, compact
-    // cephalothorax in front, with the eyes at the leading edge.
+    // A heavier abdomen and a separate head give the spider a readable body.
     ctx.fillStyle = bodyColor;
+    ctx.strokeStyle = bodyEdge;
+    ctx.lineWidth = neural ? .72 : .58;
     ctx.beginPath();
-    ctx.ellipse(-3.15, 0, 3.45, 2.25, -.08, 0, Math.PI * 2);
+    ctx.ellipse(-3.0, 0, 4.25, 2.85, -.12, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
+
     ctx.beginPath();
-    ctx.ellipse(1.45, 0, 2.25, 1.7, .04, 0, Math.PI * 2);
+    ctx.ellipse(2.0, 0, 2.65, 2.05, .04, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Forward-facing eyes and short chelicerae make the head unmistakable.
+    ctx.fillStyle = neural ? "#8dfaff" : "#b6c4df";
+    ctx.beginPath();
+    ctx.arc(3.55, -.78, .48, 0, Math.PI * 2);
+    ctx.arc(3.55, .78, .48, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = neural ? "#00f0ff" : "#8a9abe";
+    ctx.strokeStyle = legColor;
+    ctx.lineWidth = .85;
     ctx.beginPath();
-    ctx.arc(3.0, -.62, .43, 0, Math.PI * 2);
-    ctx.arc(3.0, .62, .43, 0, Math.PI * 2);
+    ctx.moveTo(3.45, -.95);
+    ctx.quadraticCurveTo(4.8, -1.8, 5.0, -1.25);
+    ctx.moveTo(3.45, .95);
+    ctx.quadraticCurveTo(4.8, 1.8, 5.0, 1.25);
+    ctx.stroke();
+
+    ctx.fillStyle = neural ? "rgba(0,220,240,.22)" : "rgba(153,171,205,.28)";
+    ctx.beginPath();
+    ctx.ellipse(-3.45, 0, 2.15, 1.05, -.12, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }

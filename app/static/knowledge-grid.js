@@ -337,12 +337,13 @@
           const alongThread = swing * swing * (3 - 2 * swing);
           const lift = Math.sin(swing * Math.PI) * 8;
           footX = hipX - 17 + 30 * alongThread;
-          footY = -side * lift;
+          // Lift each foot away from the thread on its own side.
+          footY = side * lift;
 
-          // Mirror the planted-foot knee path: same fan and same knee offset,
-          // but follow the foot as it travels forward instead of backward.
+          // Keep the same forward/backward knee path, while lifting the knee
+          // outward with the foot instead of leaving it pressed against the line.
           kneeX = hipX + kneeFan[pair] + (footX - hipX) * .22;
-          kneeY = side * 7.4;
+          kneeY = side * (7.4 + lift * .7);
         }
 
         ctx.strokeStyle = legColor;

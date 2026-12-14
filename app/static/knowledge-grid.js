@@ -303,39 +303,43 @@
     ];
 
     for (let pair = 0; pair < 4; pair += 1) {
-      const swingDuration = .2;
+      const swingDuration = .22;
 
       for (const side of [-1, 1]) {
         const phase = ((gaitPhase + phases[pair][String(side)]) % 1 + 1) % 1;
-        let stride = 0;
+        let stride;
         let lift = 0;
         if (phase < swingDuration) {
           const swing = phase / swingDuration;
           const eased = swing * swing * (3 - 2 * swing);
-          stride = (1 - eased * 2) * 3.1;
-          lift = Math.sin(swing * Math.PI) * 3.8;
+          stride = -3.8 + eased * 7.6;
+          lift = Math.sin(swing * Math.PI) * 4.2;
+        } else {
+          const stance = (phase - swingDuration) / (1 - swingDuration);
+          stride = 3.8 - stance * 7.6;
         }
 
-        const variation = (pair === 0 ? .45 : pair === 3 ? -.35 : .12) * side;
+        // Legs project sideways from the thread; only the foot's small
+        // fore/aft offset changes during the lift-and-place step.
         const hipX = hips[pair];
         const hipY = side * 1.05;
-        const coxaX = hipX + (pair < 2 ? .9 : -.65) + variation * .25;
-        const coxaY = side * 2.6;
-        const femurX = hipX + (pair < 2 ? 2.2 : -2.0) * reach[pair] + variation + stride * .18;
-        const femurY = side * 6.2;
-        const tibiaX = hipX + (pair < 2 ? 4.8 : -4.4) * reach[pair] + stride * .72;
-        const tibiaY = side * (8.4 - lift * .28);
-        const footX = hipX + (pair < 2 ? 6.2 : -5.8) * reach[pair] + stride;
-        const footY = side * (9.1 - lift * .42);
+        const coxaX = hipX + stride * .12;
+        const coxaY = side * 3.4;
+        const femurX = hipX + stride * .28;
+        const femurY = side * 7.2;
+        const tibiaX = hipX + stride * .72;
+        const tibiaY = side * (11.0 - lift * .35);
+        const footX = hipX + stride;
+        const footY = side * (14.2 - lift);
 
         ctx.strokeStyle = legColor;
         ctx.lineWidth = 1.12;
         ctx.beginPath();
         ctx.moveTo(hipX, hipY);
-        ctx.quadraticCurveTo(coxaX - .25, coxaY * .72, coxaX, coxaY);
-        ctx.quadraticCurveTo(femurX - (pair < 2 ? .7 : -.7), femurY * .82, femurX, femurY);
-        ctx.quadraticCurveTo(tibiaX + (pair < 2 ? -.35 : .35), tibiaY - side * .5, tibiaX, tibiaY);
-        ctx.quadraticCurveTo(footX - (pair < 2 ? .45 : -.45), footY, footX, footY);
+        ctx.quadraticCurveTo(coxaX, side * 2.4, coxaX, coxaY);
+        ctx.quadraticCurveTo(femurX - stride * .08, side * 5.4, femurX, femurY);
+        ctx.quadraticCurveTo(tibiaX, side * 9.0, tibiaX, tibiaY);
+        ctx.quadraticCurveTo(footX, footY - side * .7, footX, footY);
         ctx.stroke();
 
         ctx.fillStyle = jointColor;
@@ -345,12 +349,11 @@
 
         ctx.lineWidth = .78;
         ctx.beginPath();
-        ctx.moveTo(footX - .45, footY);
-        ctx.quadraticCurveTo(footX + .15, footY + side * .65, footX + .72, footY + side * .28);
+        ctx.moveTo(footX, footY);
+        ctx.lineTo(footX + stride * .08, footY + side * .85);
         ctx.stroke();
       }
     }
-
     // A heavier abdomen and a separate head give the spider a readable body.
     ctx.fillStyle = bodyColor;
     ctx.strokeStyle = bodyEdge;

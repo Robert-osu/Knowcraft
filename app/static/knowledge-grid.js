@@ -330,8 +330,15 @@
           // Lift the foot clear of the silk during the forward transfer.
           // It returns to the thread only when the swing reaches its end.
           footY = side * Math.sin(swing * Math.PI) * 8;
-          kneeX = hipX + kneeFan[pair] + (footX - hipX) * .22;
-          kneeY = side * (7.4 + Math.sin(swing * Math.PI) * 1.4);
+          // Fold the leg at an obtuse knee angle while reaching forward.
+          // Place the knee near the hip-foot midpoint, with a small outward
+          // bend; this keeps the joint angle above 90 degrees through the lift.
+          const legDX = footX - hipX;
+          const legDY = footY - hipY;
+          const legLength = Math.hypot(legDX, legDY) || 1;
+          const bend = legLength * .28;
+          kneeX = hipX + legDX * .5 + (legDY / legLength) * bend;
+          kneeY = hipY + legDY * .5 - (legDX / legLength) * bend;
         }
 
         ctx.strokeStyle = legColor;

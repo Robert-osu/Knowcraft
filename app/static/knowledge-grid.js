@@ -800,19 +800,6 @@
 
     ctx.clearRect(0, 0, width, height);
 
-    // Only the few threads and junctions being woven or removed are redrawn.
-    ctx.beginPath();
-    for (const link of dynamicLinks) {
-      if (link.alpha <= .01) continue;
-      ctx.globalAlpha = link.alpha;
-      drawLink(link, positionX, positionY);
-    }
-    ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
-    ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    for (const node of dynamicNodes) drawNode(ctx, node, node.alpha);
-
     // Locally redraw the cached mesh with cursor displacement, leaving the rest untouched.
     if (pointer.active && !reducedMotion.matches) {
       const influenceRadius = 175;
@@ -879,6 +866,21 @@
       ctx.restore();
       ctx.globalAlpha = 1;
     }
+
+    // Draw transient growth/removal elements after the cursor's clipped redraw.
+    // Otherwise clearRect() erases them wherever the pointer influence overlaps.
+    ctx.beginPath();
+    for (const link of dynamicLinks) {
+      if (link.alpha <= .01) continue;
+      ctx.globalAlpha = link.alpha;
+      drawLink(link, positionX, positionY);
+    }
+    ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
+    ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    for (const node of dynamicNodes) drawNode(ctx, node, node.alpha);
+
     drawSpider(now);
   }
 

@@ -28,6 +28,8 @@
   const dynamicLinks = new Set();
   // O(1) lookup for an undirected edge, keyed by its endpoint IDs.
   let linkByKey = new Map();
+  // Nodes with 5+ active connections are indexed incrementally.
+  const crowdedNodeCandidates = new Set();
   function linkKey(a, b) {
     const low = Math.min(a.id, b.id);
     const high = Math.max(a.id, b.id);
@@ -35,6 +37,16 @@
   }
   function getLink(a, b) {
     return linkByKey.get(linkKey(a, b)) || null;
+  }
+
+  function refreshCrowdedCandidate(node) {
+    if (!node || node.retracting) {
+      if (node) crowdedNodeCandidates.delete(node);
+      return;
+    }
+    const degree = (node.links || []).reduce((count, link) => count + (!link.fading ? 1 : 0), 0);
+    if (degree >= 5) crowdedNodeCandidates.add(node);
+    else crowdedNodeCandidates.delete(node);
   }
 
   // Uniform spatial hash: cursor and spider proximity checks visit only cells
@@ -110,6 +122,8 @@
     // Keep per-node adjacency so local cursor redraws only inspect nearby links.
     (a.links ||= []).push(link);
     (b.links ||= []).push(link);
+    refreshCrowdedCandidate(a);
+    refreshCrowdedCandidate(b);
     return link;
   }
 
@@ -254,6 +268,8 @@
       linkByKey.set(linkKey(a, b), link);
       (a.links ||= []).push(link);
       (b.links ||= []).push(link);
+      refreshCrowdedCandidate(a);
+      refreshCrowdedCandidate(b);
     }
     if (!restoredLinks.length) return false;
 
@@ -430,10 +446,19 @@
 
   function retractCrowdedNodes() {
     const protectedNodes = new Set([spider?.from, spider?.to]);
-    for (const node of nodes) {
-      if (protectedNodes.has(node) || node.retracting) continue;
+    for (const node of crowdedNodeCandidates) {
+      if (!node || node.retracting || !nodes.includes(node)) {
+        crowdedNodeCandidates.delete(node);
+        continue;
+      }
+      if (protectedNodes.has(node)) continue;
       const incident = (node.links || []).filter(link => !link.fading);
-      if (incident.length < 5 || incident.includes(spider?.link)) continue;
+      if (incident.length < 5) {
+        crowdedNodeCandidates.delete(node);
+        continue;
+      }
+      if (incident.includes(spider?.link)) continue;
+      crowdedNodeCandidates.delete(node);
       node.retracting = true;
       node.retractProgress = 0;
       node.retractStartedWeight = node.weight;
@@ -996,8 +1021,13 @@
     if (completedRetractions.length) {
       const removedNodes = new Set(completedRetractions);
       const removedLinks = new Set();
+      const affectedNodes = new Set();
       for (const node of completedRetractions) {
-        for (const link of node.links || []) removedLinks.add(link);
+        crowdedNodeCandidates.delete(node);
+        for (const link of node.links || []) {
+          removedLinks.add(link);
+          affectedNodes.add(link.a === node ? link.b : link.a);
+        }
         dynamicNodes.delete(node);
         removeSpatialNode(node);
       }
@@ -1007,6 +1037,9 @@
         if (linkByKey.get(key) === link) linkByKey.delete(key);
         link.a.links = (link.a.links || []).filter(item => item !== link);
         link.b.links = (link.b.links || []).filter(item => item !== link);
+      }
+      for (const node of affectedNodes) {
+        if (!removedNodes.has(node)) refreshCrowdedCandidate(node);
       }
       links = links.filter(link => !removedLinks.has(link));
       nodes = nodes.filter(node => !removedNodes.has(node));

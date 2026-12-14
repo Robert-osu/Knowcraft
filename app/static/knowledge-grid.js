@@ -298,15 +298,15 @@
 
     for (let pair = 0; pair < 4; pair += 1) {
       for (const side of [-1, 1]) {
-        const phase = ((gaitTime * .0011 + legIndex * .125) % 1 + 1) % 1;
-        const swingDuration = .105;
+        const phase = ((gaitTime * .00072 + legIndex * .125) % 1 + 1) % 1;
+        const swingDuration = .16;
         let stride = 0;
         let lift = 0;
 
         if (phase < swingDuration) {
           const swing = phase / swingDuration;
-          stride = Math.cos(swing * Math.PI) * 1.65;
-          lift = Math.sin(swing * Math.PI) * 3.0;
+          stride = Math.cos(swing * Math.PI) * 3.0;
+          lift = Math.sin(swing * Math.PI) * 5.0;
         }
 
         const direction = directions[pair];
@@ -317,11 +317,11 @@
         // Three naturally bent sections instead of repeated straight V-shapes.
         const coxaX = hipX + direction * (1.45 + irregular * .25);
         const coxaY = side * 3.0;
-        const kneeX = hipX + direction * (4.0 * lengths[pair] + irregular);
-        const kneeY = side * (7.8 * lengths[pair]);
-        const ankleX = hipX + direction * (6.2 * lengths[pair]) + stride * .35;
-        const ankleY = side * (3.8 + lift * .28);
-        const footX = hipX + direction * (7.0 * lengths[pair]) + stride;
+        const kneeX = hipX + direction * (4.0 * lengths[pair] + irregular) + stride * .22;
+        const kneeY = side * (7.8 * lengths[pair]) - side * lift * .12;
+        const ankleX = hipX + direction * (6.2 * lengths[pair]) + stride * .62;
+        const ankleY = side * (3.8 + lift * .42);
+        const footX = hipX + direction * (7.0 * lengths[pair]) + stride * 1.25;
         const footY = -side * lift;
 
         ctx.strokeStyle = legColor;

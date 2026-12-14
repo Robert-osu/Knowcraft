@@ -327,9 +327,11 @@
           const swing = phase / swingDuration;
           const eased = swing * swing * (3 - 2 * swing);
           footX = hipX - 17 + 30 * eased;
-          footY = -side * Math.sin(swing * Math.PI) * 5.5;
+          // Lift the foot clear of the silk during the forward transfer.
+          // It returns to the thread only when the swing reaches its end.
+          footY = side * Math.sin(swing * Math.PI) * 8;
           kneeX = hipX + kneeFan[pair] + (footX - hipX) * .22;
-          kneeY = side * (7.4 - Math.sin(swing * Math.PI) * 1.8);
+          kneeY = side * (7.4 + Math.sin(swing * Math.PI) * 1.4);
         }
 
         ctx.strokeStyle = legColor;
@@ -347,12 +349,15 @@
         ctx.arc(kneeX, kneeY, .72, 0, Math.PI * 2);
         ctx.fill();
 
-        // Small hooked foot: it lifts during the forward swing and plants during stance.
-        ctx.lineWidth = .95;
-        ctx.beginPath();
-        ctx.moveTo(footX, footY);
-        ctx.lineTo(footX + .9, footY);
-        ctx.stroke();
+        // Show the hooked contact only while the foot is planted on the web.
+        // During swing the tip is visibly lifted and has no silk contact.
+        if (phase >= swingDuration) {
+          ctx.lineWidth = .95;
+          ctx.beginPath();
+          ctx.moveTo(footX, footY);
+          ctx.lineTo(footX + .9, footY);
+          ctx.stroke();
+        }
         ctx.globalAlpha = 1;
       }
     }

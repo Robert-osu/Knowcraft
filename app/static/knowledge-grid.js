@@ -300,7 +300,7 @@
 
     for (let pair = 0; pair < 4; pair += 1) {
       for (const side of [-1, 1]) {
-        const phase = ((gaitTime * .00105 + pair * .5 + (side < 0 ? .5 : 0)) % 1 + 1) % 1;
+        const phase = ((gaitTime * .00105 + pair * .25 + (side < 0 ? .5 : 0)) % 1 + 1) % 1;
         const stance = .62;
         let stride, lift = 0;
         if (phase < stance) {

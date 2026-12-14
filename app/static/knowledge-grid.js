@@ -303,32 +303,35 @@
     ];
 
     for (let pair = 0; pair < 4; pair += 1) {
-      const swingDuration = .24;
-      const forward = pair < 2 ? 1 : -1;
-
       for (const side of [-1, 1]) {
         const phase = ((gaitPhase + phases[pair][String(side)]) % 1 + 1) % 1;
-        let stride;
+        const stanceDuration = .76;
+        const upperLength = 6.4;
+        const lowerLength = 13.6;
+        const stepDirection = 1;
+        let kneeAngle;
         let lift = 0;
-        if (phase < swingDuration) {
-          const swing = phase / swingDuration;
-          const eased = swing * swing * (3 - 2 * swing);
-          stride = 5.2 - eased * 10.4;
-          lift = Math.sin(swing * Math.PI) * 4.2;
+
+        if (phase < stanceDuration) {
+          // The planted foot trails behind the body, closing the knee angle.
+          // At the front of the step the visible interior angle is exactly 90°.
+          const stance = phase / stanceDuration;
+          kneeAngle = 45 + stance * 90;
         } else {
-          const stance = (phase - swingDuration) / (1 - swingDuration);
-          stride = -5.2 + stance * 10.4;
+          // At the rear the foot lifts, swings forward, and the knee opens again.
+          const swing = (phase - stanceDuration) / (1 - stanceDuration);
+          const eased = swing * swing * (3 - 2 * swing);
+          kneeAngle = 135 - eased * 90;
+          lift = Math.sin(swing * Math.PI) * 5.5;
         }
 
         const hipX = hips[pair];
         const hipY = side * .9;
-
-        // Upper segment reaches forward/back along the thread. The lower
-        // segment turns outward at the knee, making a clearly visible ~90° bend.
-        const kneeX = hipX + forward * 4.1 + stride * .12;
-        const kneeY = side * 2.0;
-        const footX = kneeX + stride * .48;
-        const footY = side * (8.2 - lift);
+        const kneeX = hipX + forward * upperLength * .707;
+        const kneeY = hipY + side * upperLength * .707;
+        const lowerRadians = kneeAngle * Math.PI / 180;
+        const footX = kneeX + stepDirection * lowerLength * Math.cos(lowerRadians);
+        const footY = kneeY - side * lowerLength * Math.sin(lowerRadians) - lift;
 
         ctx.strokeStyle = legColor;
         ctx.globalAlpha = side < 0 ? .78 : 1;

@@ -303,53 +303,56 @@
     ];
 
     for (let pair = 0; pair < 4; pair += 1) {
-      const swingDuration = .22;
+      const swingDuration = .24;
 
       for (const side of [-1, 1]) {
         const phase = ((gaitPhase + phases[pair][String(side)]) % 1 + 1) % 1;
         let stride;
         let lift = 0;
         if (phase < swingDuration) {
+          // Lift the foot, reach ahead, then plant it.
           const swing = phase / swingDuration;
           const eased = swing * swing * (3 - 2 * swing);
-          stride = -2.2 + eased * 4.4;
-          lift = Math.sin(swing * Math.PI) * 2.8;
+          stride = 5.8 - eased * 11.6;
+          lift = Math.sin(swing * Math.PI) * 4.8;
         } else {
+          // Stance: planted foot travels backward relative to the body.
           const stance = (phase - swingDuration) / (1 - swingDuration);
-          stride = 2.2 - stance * 4.4;
+          stride = -5.8 + stance * 11.6;
         }
 
-        // Legs point into/out of the screen (Z axis), so their screen-space
-        // projection is deliberately short rather than splayed sideways.
-        // The tiny lateral offset and overlap suggest depth and near/far legs.
         const hipX = hips[pair];
-        const hipY = side * .72;
-        const depth = side * (1.65 + lift * .12);
-        const kneeX = hipX + stride * .22;
-        const kneeY = side * (1.35 + lift * .32);
+        const hipY = side * 1.0;
+        // Each leg projects laterally away from the thread/body. Near and far
+        // legs overlap slightly, but remain visible as separate articulated limbs.
+        const shoulderX = hipX + (pair < 2 ? .25 : -.25);
+        const shoulderY = side * 3.1;
+        const kneeX = hipX + stride * .34 + (pair < 2 ? .35 : -.35);
+        const kneeY = side * (6.5 - lift * .28);
         const footX = hipX + stride;
-        const footY = side * (2.05 + lift);
+        const footY = side * (10.2 - lift);
 
         ctx.strokeStyle = legColor;
-        ctx.lineWidth = side < 0 ? .9 : 1.18;
+        ctx.globalAlpha = side < 0 ? .72 : 1;
+        ctx.lineWidth = side < 0 ? 1.0 : 1.35;
         ctx.beginPath();
         ctx.moveTo(hipX, hipY);
-        ctx.quadraticCurveTo(hipX + stride * .08, depth * .55, kneeX, kneeY);
-        ctx.quadraticCurveTo(footX - stride * .12, footY * .82, footX, footY);
+        ctx.quadraticCurveTo(shoulderX, side * 2.0, shoulderX, shoulderY);
+        ctx.quadraticCurveTo(kneeX - stride * .08, side * 5.0, kneeX, kneeY);
+        ctx.quadraticCurveTo(footX - stride * .12, footY - side * .8, footX, footY);
         ctx.stroke();
 
         ctx.fillStyle = jointColor;
         ctx.beginPath();
-        ctx.arc(kneeX, kneeY, .42, 0, Math.PI * 2);
+        ctx.arc(kneeX, kneeY, .58, 0, Math.PI * 2);
         ctx.fill();
 
-        // A small hooked tip gives the foot a readable contact point.
-        ctx.lineWidth = .72;
+        ctx.lineWidth = .9;
         ctx.beginPath();
         ctx.moveTo(footX, footY);
-        ctx.quadraticCurveTo(footX + stride * .08, footY + side * .35,
-          footX + stride * .12, footY + side * .18);
+        ctx.lineTo(footX + (pair < 2 ? .9 : -.9), footY + side * .75);
         ctx.stroke();
+        ctx.globalAlpha = 1;
       }
     }
     // A heavier abdomen and a separate head give the spider a readable body.

@@ -2459,3 +2459,54 @@ body.app-modal-open{overflow:hidden}
 .theme-preview-neural i { background: #081629; border: 1px solid #087f9b; }
 .theme-preview-neural i:nth-child(2) { background: #00dff4; }
 .theme-preview-neural i:nth-child(3) { background: #0b3447; }
+
+
+/* Floating control for temporarily clearing the workspace. */
+.interface-visibility-toggle {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid rgba(120, 135, 165, .28);
+  border-radius: 12px;
+  color: var(--ink, #1c2430);
+  background: color-mix(in srgb, var(--panel, #fff) 88%, transparent);
+  box-shadow: 0 5px 18px rgba(15, 25, 45, .12);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.interface-visibility-toggle:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent, #5369dc);
+}
+.interface-visibility-toggle svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-theme="neural"] .interface-visibility-toggle {
+  color: #00eaff;
+  background: rgba(5, 22, 40, .88);
+  border-color: rgba(0, 223, 244, .38);
+  box-shadow: 0 5px 18px rgba(0, 10, 24, .3);
+}
+body.interface-hidden > :not(#knowledge-grid-background):not(#interface-visibility-toggle) {
+  display: none !important;
+}
+body.interface-hidden #interface-visibility-toggle {
+  top: 14px;
+  right: 16px;
+}
+@media (max-width: 560px) {
+  .interface-visibility-toggle { top: 10px; right: 10px; }
+}

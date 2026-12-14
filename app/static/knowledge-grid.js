@@ -28,7 +28,7 @@
   const dynamicLinks = new Set();
   // O(1) lookup for an undirected edge, keyed by its endpoint IDs.
   let linkByKey = new Map();
-  // Nodes with 5+ active connections are indexed incrementally.
+  // Nodes with 8+ active connections are indexed incrementally.
   const crowdedNodeCandidates = new Set();
   let retractingCrowdedNode = null;
   function linkKey(a, b) {
@@ -46,7 +46,7 @@
       return;
     }
     const degree = (node.links || []).reduce((count, link) => count + (!link.fading ? 1 : 0), 0);
-    if (degree >= 5) crowdedNodeCandidates.add(node);
+    if (degree >= 8) crowdedNodeCandidates.add(node);
     else crowdedNodeCandidates.delete(node);
   }
 
@@ -456,7 +456,7 @@
       }
       if (protectedNodes.has(node)) continue;
       const incident = (node.links || []).filter(link => !link.fading);
-      if (incident.length < 5) {
+      if (incident.length < 8) {
         crowdedNodeCandidates.delete(node);
         continue;
       }

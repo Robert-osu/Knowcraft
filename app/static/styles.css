@@ -2500,7 +2500,7 @@ body.app-modal-open{overflow:hidden}
   border-color: rgba(0, 223, 244, .38);
   box-shadow: 0 5px 18px rgba(0, 10, 24, .3);
 }
-body.interface-hidden > :not(#knowledge-grid-background):not(#interface-visibility-toggle) {
+body.interface-hidden > :not(#knowledge-grid-background):not(#knowledge-grid-dynamic):not(#interface-visibility-toggle) {
   display: none !important;
 }
 body.interface-hidden #interface-visibility-toggle {

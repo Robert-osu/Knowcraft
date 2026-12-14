@@ -213,9 +213,14 @@
     const node = {
       x: point.x + Math.cos(angle) * 24,
       y: point.y + Math.sin(angle) * 24,
-      weight: .85, id: nextNodeId++, alpha: 0, born: performance.now()
+      weight: .85, id: nextNodeId++, index: nodes.length,
+      seed: noise(nextNodeId, 0, 41), alpha: 0, born: performance.now()
     };
     nodes.push(node);
+    if (nodes.length > positionX.length) {
+      positionX = new Float32Array(nodes.length);
+      positionY = new Float32Array(nodes.length);
+    }
     addLink(node, first, "thread", 0);
     addLink(node, second, "cross", 0);
   }
@@ -404,11 +409,8 @@
     }
   }
 
-  function resize() {
-    width = Math.max(1, window.innerWidth);
-    height = Math.max(1, window.innerHeight);
+  function refreshCanvasTheme() {
     const neural = document.documentElement.dataset.theme === "neural";
-    dpr = Math.min(window.devicePixelRatio || 1, neural ? 1 : 1.5);
     const styles = getComputedStyle(document.documentElement);
     palette = {
       line: styles.getPropertyValue("--grid-line").trim(),
@@ -416,6 +418,19 @@
       violet: styles.getPropertyValue("--grid-dot-violet").trim(),
       gold: styles.getPropertyValue("--grid-dot-gold").trim()
     };
+    const nextDpr = Math.min(window.devicePixelRatio || 1, neural ? 1 : 1.5);
+    if (nextDpr !== dpr) {
+      dpr = nextDpr;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  }
+
+  function resize() {
+    width = Math.max(1, window.innerWidth);
+    height = Math.max(1, window.innerHeight);
+    refreshCanvasTheme();
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -432,7 +447,10 @@
   window.addEventListener("pagehide", saveSpiderPosition);
   window.addEventListener("beforeunload", saveSpiderPosition);
   window.addEventListener("resize", resize, { passive: true });
-  window.addEventListener("knowcraft:theme-change", scheduleDraw);
+  window.addEventListener("knowcraft:theme-change", () => {
+    refreshCanvasTheme();
+    scheduleDraw();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { if (frame) cancelAnimationFrame(frame); frame = 0; }
     else scheduleDraw();

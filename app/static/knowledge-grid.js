@@ -184,7 +184,12 @@
     let tangentY = 2 * inverse * (control.y - a.y) + 2 * t * (b.y - control.y);
     if (spider.from !== link.a) { tangentX *= -1; tangentY *= -1; }
     spider.progressScale = Math.max(1, Math.hypot(tangentX, tangentY));
-    spider.angle = Math.atan2(tangentY, tangentX);
+    const targetAngle = Math.atan2(tangentY, tangentX);
+    if (!spider.angleInitialized) {
+      spider.angle = targetAngle;
+      spider.angleInitialized = true;
+    }
+    spider.targetAngle = targetAngle;
   }
 
   function chooseNextLink() {
@@ -572,6 +577,14 @@
       // not by elapsed time. This keeps the feet in step with the spider and
       // naturally freezes the gait whenever the body pauses.
       updateSpiderPosition();
+      // Ease the body orientation through junctions instead of snapping
+      // instantly to the tangent of the newly selected thread.
+      const angleDelta = Math.atan2(
+        Math.sin(spider.targetAngle - spider.angle),
+        Math.cos(spider.targetAngle - spider.angle)
+      );
+      const turnEase = 1 - Math.exp(-dt / 240);
+      spider.angle += angleDelta * turnEase;
       const travelled = Math.hypot(spider.x - previousX, spider.y - previousY);
       if (!pointerNearSpider && travelled > 0) {
         spider.gaitPhase = ((spider.gaitPhase || 0) + travelled / 40) % 1;

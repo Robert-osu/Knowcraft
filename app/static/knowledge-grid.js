@@ -330,6 +330,13 @@
   function animate(now) {
     frame = 0;
     if (document.hidden || reducedMotion.matches) return;
+    const neural = document.documentElement.dataset.theme === "neural";
+    // The neon canvas is decorative; 30 FPS is enough for its motion and halves
+    // the amount of per-frame graph work compared with a 60 FPS loop.
+    if (neural && lastFrame && now - lastFrame < 1000 / 30) {
+      frame = requestAnimationFrame(animate);
+      return;
+    }
     const dt = Math.min(40, now - (lastFrame || now));
     lastFrame = now;
 
@@ -379,7 +386,8 @@
   function resize() {
     width = Math.max(1, window.innerWidth);
     height = Math.max(1, window.innerHeight);
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const neural = document.documentElement.dataset.theme === "neural";
+    dpr = Math.min(window.devicePixelRatio || 1, neural ? 1 : 1.5);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

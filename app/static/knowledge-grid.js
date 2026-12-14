@@ -196,23 +196,26 @@
   }
 
   function growFromJunction(current, previous, neighbors) {
-    if (nodes.length >= 2200 || !neighbors.length) return null;
-    // Attach the new junction to the least-connected eligible neighbor,
-    // excluding the node the spider arrived from.
+    if (nodes.length >= 2200) return null;
+    // Prefer attaching the new junction to the least-connected eligible neighbor.
+    // If none exists, create a free endpoint connected only to the current junction.
     const anchor = neighbors
       .map(node => ({ node, degree: (node.links || []).filter(link => !link.fading).length }))
       .sort((a, b) => a.degree - b.degree)[0]?.node;
-    if (!anchor) return null;
-
-    const dx = anchor.x - current.x;
-    const dy = anchor.y - current.y;
-    const baseAngle = Math.atan2(dy, dx);
     const length = 78;
-    const offsets = [Math.PI * .5, -Math.PI * .5, .9, -.9, 1.25, -1.25, Math.PI];
+    const travelAngle = Math.atan2(current.y - previous.y, current.x - previous.x);
+    const baseAngle = anchor
+      ? Math.atan2(anchor.y - current.y, anchor.x - current.x)
+      : travelAngle;
+    const offsets = anchor
+      ? [Math.PI * .5, -Math.PI * .5, .9, -.9, 1.25, -1.25, Math.PI]
+      : [0, -.55, .55, -1.05, 1.05, -1.57, 1.57, Math.PI];
     for (const offset of offsets) {
       const angle = baseAngle + offset;
-      const x = anchor.x + Math.cos(angle) * length;
-      const y = anchor.y + Math.sin(angle) * length;
+      const origin = anchor || current;
+      const x = origin.x + Math.cos(angle) * length;
+      const y = origin.y + Math.sin(angle) * length;
+      // New growth must remain fully inside the visible viewport.
       if (x < 24 || x > width - 24 || y < 24 || y > height - 24) continue;
       if (nodes.some(node => distance(node, { x, y }) < 42)) continue;
       const node = {
@@ -222,11 +225,9 @@
       nodes.push(node);
       positionX = Float32Array.from(nodes, item => item.x);
       positionY = Float32Array.from(nodes, item => item.y);
-      // The new node is reachable directly from the current junction and is
-      // also tethered to the least-connected neighboring junction.
       const travelLink = addLink(current, node, "thread", 0);
-      const anchorLink = addLink(anchor, node, "cross", 0);
-      if (!travelLink || !anchorLink) {
+      const anchorLink = anchor ? addLink(anchor, node, "cross", 0) : null;
+      if (!travelLink || (anchor && !anchorLink)) {
         if (travelLink) {
           links = links.filter(link => link !== travelLink);
           current.links = (current.links || []).filter(link => link !== travelLink);
@@ -268,7 +269,7 @@
     // At a dead end it is attempted unconditionally.
     const degree = (current.links || []).filter(link => !link.fading).length;
     const buildChance = Math.min(.42, .42 / (1 + Math.max(0, degree - 1) * .7));
-    const shouldBuild = nodes.length < 2200 && eligibleNeighbors.length > 0 &&
+    const shouldBuild = nodes.length < 2200 &&
       (options.length === 0 || Math.random() < buildChance);
 
     if (shouldBuild) {

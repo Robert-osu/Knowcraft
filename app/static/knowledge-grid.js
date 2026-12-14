@@ -10,6 +10,9 @@
   let nodes = [], links = [], nextNodeId = 0;
   let positionX = new Float32Array(0), positionY = new Float32Array(0);
   let palette = null;
+  const staticCanvas = document.createElement("canvas");
+  const staticCtx = staticCanvas.getContext("2d", { alpha: true });
+  let staticCacheDirty = true;
   let spider = null, nextWorkAt = 0, lastSpiderSaveAt = 0;
 
   function noise(a, b, salt = 0) {
@@ -24,7 +27,7 @@
       (link.a === a && link.b === b) || (link.a === b && link.b === a))) return null;
     const bend = type === "thread" ? .018 : type === "anchor" ? .055 : .105;
     const side = noise(a.id, b.id, 37) > .5 ? 1 : -1;
-    const link = { a, b, type, bend, side, alpha, targetAlpha: 1 };
+    const link = { a, b, type, bend, side, alpha, targetAlpha: 1, dynamic: alpha < 1 };
     links.push(link);
     return link;
   }
@@ -83,6 +86,7 @@
     }
     positionX = new Float32Array(nodes.length);
     positionY = new Float32Array(nodes.length);
+    staticCacheDirty = true;
     startSpider();
   }
 
@@ -156,7 +160,7 @@
   function updateSpiderPosition() {
     if (!spider) return;
     const link = spider.link;
-    const a = moved(link.a), b = moved(link.b);
+    const a = { x: link.a.x, y: link.a.y }, b = { x: link.b.x, y: link.b.y };
     const dx = b.x - a.x, dy = b.y - a.y;
     const bend = link.bend;
     const side = link.side;
@@ -214,7 +218,7 @@
       x: point.x + Math.cos(angle) * 24,
       y: point.y + Math.sin(angle) * 24,
       weight: .85, id: nextNodeId++, index: nodes.length,
-      seed: noise(nextNodeId, 0, 41), alpha: 0, born: performance.now()
+      seed: noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now()
     };
     nodes.push(node);
     if (nodes.length > positionX.length) {
@@ -236,6 +240,8 @@
     const link = candidates[Math.floor(Math.random() * candidates.length)];
     link.targetAlpha = 0;
     link.fading = true;
+    link.dynamic = true;
+    staticCacheDirty = true;
   }
 
   function doWebWork(now) {
@@ -258,12 +264,12 @@
     return { x, y };
   }
 
-  function drawLink(link, xs, ys) {
+  function drawLink(link, xs, ys, targetCtx = ctx) {
     const ax = xs[link.a.index], ay = ys[link.a.index];
     const bx = xs[link.b.index], by = ys[link.b.index];
     const dx = bx - ax, dy = by - ay;
-    ctx.moveTo(ax, ay);
-    ctx.quadraticCurveTo((ax + bx) * .5 - dy * link.bend * link.side,
+    targetCtx.moveTo(ax, ay);
+    targetCtx.quadraticCurveTo((ax + bx) * .5 - dy * link.bend * link.side,
       (ay + by) * .5 + dx * link.bend * link.side, bx, by);
   }
 
@@ -299,57 +305,70 @@
     ctx.restore();
   }
 
+  function drawNode(targetCtx, node, alpha = 1) {
+    if (alpha <= .01) return;
+    targetCtx.globalAlpha = alpha;
+    targetCtx.beginPath();
+    targetCtx.arc(node.x, node.y, node.weight, 0, Math.PI * 2);
+    targetCtx.fillStyle = node.seed > .72
+      ? (palette?.violet || "rgba(126,111,202,.36)")
+      : (palette?.dot || "rgba(88,111,174,.3)");
+    targetCtx.fill();
+  }
+
+  function rebuildStaticCache() {
+    staticCanvas.width = canvas.width;
+    staticCanvas.height = canvas.height;
+    staticCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    staticCtx.clearRect(0, 0, width, height);
+    staticCtx.beginPath();
+    for (const link of links) {
+      if (link.dynamic || link.fading || link.alpha <= .01) continue;
+      staticCtx.globalAlpha = link.alpha;
+      drawLink(link, positionX, positionY, staticCtx);
+    }
+    staticCtx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
+    staticCtx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
+    staticCtx.stroke();
+    staticCtx.globalAlpha = 1;
+    for (const node of nodes) if (!node.dynamic) drawNode(staticCtx, node, node.alpha);
+    staticCacheDirty = false;
+  }
+
   function draw(now = performance.now()) {
     if (document.hidden) return;
+    if (staticCacheDirty) rebuildStaticCache();
     ctx.clearRect(0, 0, width, height);
-    const neural = document.documentElement.dataset.theme === "neural";
-    const xs = positionX, ys = positionY;
-    for (const node of nodes) {
-      const i = node.index;
-      let x = node.x, y = node.y;
-      if (pointer.active && !reducedMotion.matches) {
-        const dx = x - pointer.x, dy = y - pointer.y;
-        const distanceSquared = dx * dx + dy * dy;
-        if (distanceSquared < 175 * 175 && distanceSquared > .01) {
-          const distanceToPointer = Math.sqrt(distanceSquared);
-          const force = Math.pow(1 - distanceToPointer / 175, 2) * 13;
-          x += dx / distanceToPointer * force;
-          y += dy / distanceToPointer * force;
-        }
-      }
-      xs[i] = x; ys[i] = y;
-    }
+    ctx.drawImage(staticCanvas, 0, 0, width, height);
 
+    // Only the few threads and junctions being woven or removed are redrawn.
     ctx.beginPath();
     for (const link of links) {
-      if (link.alpha <= .01) continue;
+      if (!link.dynamic || link.alpha <= .01) continue;
       ctx.globalAlpha = link.alpha;
-      drawLink(link, xs, ys);
+      drawLink(link, positionX, positionY);
     }
-    ctx.lineWidth = neural ? 1.05 : .85;
+    ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
     ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
     ctx.stroke();
     ctx.globalAlpha = 1;
+    for (const node of nodes) if (node.dynamic) drawNode(ctx, node, node.alpha);
 
-    for (const node of nodes) {
-      if (node.alpha <= .01) continue;
-      const x = xs[node.index], y = ys[node.index];
-      const dx = x - pointer.x, dy = y - pointer.y;
-      const distanceSquared = pointer.active ? dx * dx + dy * dy : Infinity;
-      const near = distanceSquared < 175 * 175;
-      const distanceToPointer = near ? Math.sqrt(distanceSquared) : Infinity;
-      const seed = node.seed;
-      ctx.globalAlpha = node.alpha;
-      ctx.beginPath();
-      ctx.arc(x, y, near ? 1.1 + (1 - distanceToPointer / 175) * 1.5 : node.weight, 0, Math.PI * 2);
-      ctx.fillStyle = near
-        ? (palette?.gold || "rgba(190,151,89,.38)")
-        : seed > .72
-          ? (palette?.violet || "rgba(126,111,202,.36)")
-          : (palette?.dot || "rgba(88,111,174,.3)");
-      ctx.fill();
+    // Cursor response is a lightweight highlight overlay; the underlying graph stays stable.
+    if (pointer.active) {
+      for (const node of nodes) {
+        const dx = node.x - pointer.x, dy = node.y - pointer.y;
+        const distanceSquared = dx * dx + dy * dy;
+        if (distanceSquared >= 175 * 175) continue;
+        const distanceToPointer = Math.sqrt(distanceSquared);
+        ctx.globalAlpha = 1 - distanceToPointer / 175;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, 1.1 + (1 - distanceToPointer / 175) * 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = palette?.gold || "rgba(190,151,89,.38)";
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 1;
     drawSpider(now);
   }
 
@@ -390,11 +409,21 @@
     }
 
     // Fade newly woven threads in and removed threads out without rebuilding the canvas graph.
-    for (const link of links) link.alpha += ((link.targetAlpha ?? 1) - link.alpha) * .055;
-    for (const node of nodes) {
-      if (node.alpha < 1) node.alpha += (1 - node.alpha) * .045;
+    for (const link of links) {
+      if (link.dynamic) {
+        link.alpha += ((link.targetAlpha ?? 1) - link.alpha) * .055;
+        if (!link.fading && link.alpha > .985) { link.alpha = 1; link.dynamic = false; staticCacheDirty = true; }
+      }
     }
+    for (const node of nodes) {
+      if (node.dynamic && node.alpha < 1) {
+        node.alpha += (1 - node.alpha) * .045;
+        if (node.alpha > .985) { node.alpha = 1; node.dynamic = false; staticCacheDirty = true; }
+      }
+    }
+    const previousLinkCount = links.length;
     links = links.filter(link => !(link.fading && link.alpha < .035));
+    if (links.length !== previousLinkCount) staticCacheDirty = true;
     draw(now);
     frame = requestAnimationFrame(animate);
   }
@@ -412,6 +441,7 @@
   function refreshCanvasTheme() {
     const neural = document.documentElement.dataset.theme === "neural";
     const styles = getComputedStyle(document.documentElement);
+    staticCacheDirty = true;
     palette = {
       line: styles.getPropertyValue("--grid-line").trim(),
       dot: styles.getPropertyValue("--grid-dot").trim(),

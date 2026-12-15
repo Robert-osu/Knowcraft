@@ -389,6 +389,66 @@
 
   }
 
+
+    function advance(deltaTime, now) {
+      const pointer = getPointer();
+      const { width } = getViewport();
+      for (const agent of agents) {
+        if (!agent.link || !agent.from || !agent.to) continue;
+        let threadTouchesCursorRegion = false;
+        if (pointer.active) {
+          const ax = pointer.x - agent.link.a.x, ay = pointer.y - agent.link.a.y;
+          const bx = pointer.x - agent.link.b.x, by = pointer.y - agent.link.b.y;
+          const radiusSquared = 175 * 175;
+          threadTouchesCursorRegion =
+            ax * ax + ay * ay < radiusSquared || bx * bx + by * by < radiusSquared;
+        }
+        agent.paused = threadTouchesCursorRegion;
+        const previousX = agent.x;
+        const previousY = agent.y;
+        const waitingForSilk = agent.link.dynamic || agent.to.dynamic;
+        if (!threadTouchesCursorRegion && (!waitingForSilk || agent.fallActive)) {
+          if (agent.fallActive) {
+            const fallProgress = Math.min(1,
+              (now - agent.fallStarted) / Math.max(1, agent.fallDuration));
+            agent.progress = fallProgress;
+            const tuck = Math.max(0, Math.min(1, (fallProgress - .58) / .42));
+            agent.fallPose = 1 - tuck * tuck * (3 - 2 * tuck);
+            if (fallProgress >= 1) {
+              agent.fallActive = false;
+              agent.fallPose = 0;
+              graphModel.updateNode(agent.to, { waitingForSpider: false });
+              agent.currentNode = agent.to;
+              saveCheckpoints();
+              chooseNextLink(agent);
+            }
+          } else {
+            updatePosition(agent);
+            const speed = width < 600 ? .022 : .019;
+            agent.progress += deltaTime * speed / agent.progressScale;
+            while (agent.progress >= 1) {
+              agent.progress -= 1;
+              agent.currentNode = agent.to;
+              saveCheckpoints();
+              chooseNextLink(agent);
+              if (agent.link.dynamic || agent.to.dynamic) break;
+            }
+          }
+        }
+        updatePosition(agent);
+        const angleDelta = Math.atan2(
+          Math.sin(agent.targetAngle - agent.angle),
+          Math.cos(agent.targetAngle - agent.angle)
+        );
+        const turnEase = 1 - Math.exp(-deltaTime / 240);
+        agent.angle += angleDelta * turnEase;
+        const travelled = Math.hypot(agent.x - previousX, agent.y - previousY);
+        if (!threadTouchesCursorRegion && travelled > 0) {
+          agent.gaitPhase = ((agent.gaitPhase || 0) + travelled / 40) % 1;
+        }
+      }
+      active = agents[0] || null;
+    }
     function completeRetraction(node) {
       if (retractingCrowdedNode === node) retractingCrowdedNode = null;
     }
@@ -400,6 +460,7 @@
       saveCheckpoints,
       updatePosition,
       chooseNextLink,
+      advance,
       completeRetraction,
       get checkpointReady() { return checkpointReady; }
     });

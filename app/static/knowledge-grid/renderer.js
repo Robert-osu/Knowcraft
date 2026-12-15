@@ -7,6 +7,8 @@
       graphModel, spiderRuntime, dynamicNodes, dynamicLinks, reducedMotion,
       getViewport, getDpr, getPointer
     } = dependencies;
+    const nodes = graphModel.nodes;
+    const links = graphModel.links;
     const staticCanvas = document.createElement("canvas");
     const staticCtx = staticCanvas.getContext("2d", { alpha: true });
     let previousMask = null;
@@ -258,9 +260,6 @@
   function draw(now = performance.now()) {
     const { width, height } = getViewport();
     const dpr = getDpr();
-    const positionX = getPositionX();
-    const positionY = getPositionY();
-    const palette = getPalette();
     const pointer = getPointer();
     if (document.hidden) return;
     if (staticCacheDirty) {

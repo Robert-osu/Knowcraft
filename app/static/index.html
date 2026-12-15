@@ -15,6 +15,23 @@
   <link rel="stylesheet" href="/static/island.css?v=island-zoom-2">
   <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-island-preview-2">
   <script>
+    // Accept at most one real user click every 300 ms across the whole interface.
+    // Ignore synthetic clicks used internally (for example, opening a file picker).
+    (() => {
+      let lastAcceptedClickAt = Number.NEGATIVE_INFINITY;
+      document.addEventListener("click", event => {
+        if (!event.isTrusted) return;
+        const now = performance.now();
+        if (now - lastAcceptedClickAt < 300) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
+        lastAcceptedClickAt = now;
+      }, true);
+    })();
+  </script>
+  <script>
     // Register the notification launcher before deferred application scripts start.
     // The header button can become visible while app.js is still initializing.
     document.addEventListener("click", event => {

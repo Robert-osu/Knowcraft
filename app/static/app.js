@@ -1030,6 +1030,9 @@ function renderReviewCard() {
   const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
   const difficulty = card.difficulty || "";
   cardElement.classList.add("review-style-"+(Math.abs(Number(card.id)||0)%5));
+  const launcher = $("flashcard-launcher");
+  launcher.classList.remove("review-style-0","review-style-1","review-style-2","review-style-3","review-style-4");
+  launcher.classList.add("review-style-"+(Math.abs(Number(card.id)||0)%5));
   $("review-symbol").textContent = "◇";
 
   if (difficulty) {

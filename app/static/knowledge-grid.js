@@ -178,23 +178,25 @@
     // Rendering agents must not depend on persistence being available.
     // If a graph exists in memory, spiders can still be placed even when
     // its saved snapshot could not be trusted or restored.
-    if (!nodes.length || !links.length) {
+    if (!nodes.length) {
       spiders = [];
       spider = null;
       spiderPersistenceReady = false;
       return;
     }
 
+    // A restored graph normally has links, but a checkpoint node remains
+    // authoritative even if it is temporarily isolated. The synthetic
+    // zero-length route keeps that spider alive at the exact saved node;
+    // route planning can grow a real edge later.
     const candidates = links.filter(link => !link.fading && link.a && link.b)
       .slice()
       .sort((a, b) => Math.min(a.a.id, a.b.id) - Math.min(b.a.id, b.b.id) ||
         Math.max(a.a.id, a.b.id) - Math.max(b.a.id, b.b.id));
-    if (!candidates.length) {
-      spiders = [];
-      spider = null;
-      spiderPersistenceReady = false;
-      return;
-    }
+    const stationaryRoute = node => ({
+      a: node, b: node, bend: 0, side: 1,
+      alpha: 1, targetAlpha: 1, dynamic: false, stationary: true
+    });
 
     const savedNodes = persistence.readSpiderCheckpoints();
 
@@ -235,10 +237,13 @@
         }
       }
 
-      if (!node || !edge) continue;
+      if (!node) continue;
+      // Never discard an existing checkpoint because it has no incident
+      // edge. Keep the agent on its saved node with a stationary route.
+      if (!edge) edge = stationaryRoute(node);
       const neighbor = edge.a === node ? edge.b : edge.a;
       claimedNodes.add(node.id);
-      claimedLinks.add(edge);
+      if (!edge.stationary) claimedLinks.add(edge);
       restored.push({
         link: edge, from: neighbor, to: node, currentNode: node,
         progress: 1, direction: 1, x: node.x, y: node.y,

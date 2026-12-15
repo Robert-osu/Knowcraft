@@ -1582,10 +1582,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
     saveCurrentScroll();
-    stopMosaicWaveTimer();
     stopFlashcardClock();
   } else {
-    startMosaicWaveTimer();
     startFlashcardClock();
     updateFlashcardClock();
   }

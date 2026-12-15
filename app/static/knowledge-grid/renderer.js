@@ -32,9 +32,11 @@
 
   // [MODULE 05A: RENDERER — graph primitives]
   // Read-only presentation of graph state.
-  function drawLink(link, xs, ys, targetCtx = ctx) {
-    const ax = xs[link.a.index], ay = ys[link.a.index];
-    const bx = xs[link.b.index], by = ys[link.b.index];
+  function drawLink(link, xs, ys, targetCtx = ctx, pointOverrides = null) {
+    const pointA = pointOverrides?.get(link.a) || { x: xs[link.a.index], y: ys[link.a.index] };
+    const pointB = pointOverrides?.get(link.b) || { x: xs[link.b.index], y: ys[link.b.index] };
+    const ax = pointA.x, ay = pointA.y;
+    const bx = pointB.x, by = pointB.y;
     const dx = bx - ax, dy = by - ay;
     const control = {
       x: (ax + bx) * .5 - dy * link.bend * link.side,
@@ -394,7 +396,17 @@
     for (const link of dynamicLinks) {
       if (link.alpha <= .01) continue;
       ctx.globalAlpha = link.alpha;
-      drawLink(link, positionX, positionY);
+      // Dynamic threads share the same cursor-displaced endpoint positions as
+      // cached threads. Otherwise one endpoint can visually detach from a node
+      // while the other connected threads follow its displacement.
+      const pointer = getPointer();
+      const pointOverrides = pointer.active && !reducedMotion.matches
+        ? new Map([
+            [link.a, moved(link.a)],
+            [link.b, moved(link.b)]
+          ])
+        : null;
+      drawLink(link, positionX, positionY, ctx, pointOverrides);
     }
     ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
     ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";

@@ -102,8 +102,9 @@
   const staticCtx = staticCanvas.getContext("2d", { alpha: true });
   let staticCacheDirty = true;
   let spider = null, spiders = [], lastSpiderSaveAt = 0, lastSpiderGrowthAt = -Infinity;
-  // Do not replace a valid saved snapshot with random fallback routes when restoration fails.
-  let spiderPersistenceReady = true;
+  // Spider persistence is locked until graph and all spider routes are initialized.
+  let spiderPersistenceReady = false;
+  let graphInitialized = false;
 
   function noise(a, b, salt = 0) {
     const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
@@ -338,7 +339,8 @@
     positionY = Float32Array.from(nodes, node => node.y);
     staticCacheDirty = true;
     startSpider();
-    saveGraph();
+    // Restoring is read-only. Do not schedule a graph rewrite just because
+    // the page was opened or the viewport changed.
     return true;
   }
 
@@ -352,24 +354,32 @@
   }
 
   function saveSpiderPosition() {
-    if (!spiderPersistenceReady || !spiders.length || !width || !height) return;
+    // Never replace a complete snapshot with a partial or uninitialized state.
+    if (!spiderPersistenceReady || spiders.length !== 3 || !width || !height) return;
     const activeSpider = spider;
     try {
       const positions = spiders.map(agent => {
+        if (!agent?.from || !agent?.to || !agent?.link ||
+            !Number.isFinite(agent.progress)) throw new Error("Invalid spider state");
         // Route changes can happen before the animation loop recalculates x/y.
         // Recompute each agent before serializing route and coordinates together.
         spider = agent;
         updateSpiderPosition();
+        if (!Number.isFinite(agent.x) || !Number.isFinite(agent.y)) {
+          throw new Error("Invalid spider coordinates");
+        }
         return {
           fromId: agent.from.id,
           toId: agent.to.id,
-          progress: agent.progress,
+          progress: Math.max(0, Math.min(1, agent.progress)),
           x: agent.x / width,
           y: agent.y / height
         };
       });
+      // One localStorage write commits all three positions together.
       localStorage.setItem(SPIDER_STORAGE_KEY, JSON.stringify(positions));
     } catch (_) {
+      // Keep the previous complete snapshot if any agent is invalid.
     } finally {
       spider = activeSpider;
     }
@@ -380,9 +390,11 @@
     // whose endpoints are currently outside the viewport.
     const candidates = links.filter(link => !link.fading);
     if (!candidates.length) return;
+    const hasSavedSnapshot = localStorage.getItem(SPIDER_STORAGE_KEY) !== null;
     const savedValue = readSavedSpider();
     const savedList = Array.isArray(savedValue) ? savedValue : [savedValue];
     const usedLinks = new Set();
+    let restorationIncomplete = false;
     spiders = [];
 
     for (let index = 0; index < 3; index += 1) {
@@ -468,7 +480,9 @@
         // projected onto the nearest surviving graph edge below.
       }
 
-      // New or unrecoverable spiders choose a free thread at random.
+      // Random routes are allowed only for a genuinely new installation.
+      // If a saved route cannot be recovered, keep the old snapshot untouched.
+      if (!link && hasSavedSnapshot) restorationIncomplete = true;
       if (!link) {
         const available = candidates.filter(candidate => !usedLinks.has(candidate));
         const pool = available.length ? available : candidates;
@@ -489,11 +503,10 @@
       // Multiple spiders may legitimately share the same thread.
     }
     spider = spiders[0] || null;
-    // The original node is protected by the separate anchor record. Even
-    // when an old edge can no longer be restored and a spider must choose a
-    // replacement route, keep saving its live position instead of freezing
-    // the entire three-spider snapshot at an obsolete location.
-    spiderPersistenceReady = true;
+    // A saved snapshot is writable only if every saved spider was recovered.
+    // Runtime fallback spiders may still animate, but cannot overwrite the
+    // last known-good positions until a complete restoration succeeds.
+    spiderPersistenceReady = !restorationIncomplete;
   }
 
   function updateSpiderPosition() {
@@ -1380,6 +1393,8 @@
   function resize() {
     const nextWidth = Math.max(1, window.innerWidth);
     const nextHeight = Math.max(1, window.innerHeight);
+    const previousWidth = width;
+    const previousHeight = height;
     const dimensionsChanged = nextWidth !== width || nextHeight !== height;
     width = nextWidth;
     height = nextHeight;
@@ -1404,9 +1419,36 @@
       staticCacheDirty = true;
     }
 
-    // Browser resize events can repeat with identical dimensions. Do not
-    // regenerate the random graph unless the viewport really changed.
-    if (dimensionsChanged && !restoreGraph()) buildGraph();
+    // Initialize the graph exactly once. Later resizes scale the live graph
+    // and spider positions; they never reload the snapshot or restart agents.
+    if (!graphInitialized) {
+      const hadSavedSpiderState = localStorage.getItem(SPIDER_STORAGE_KEY) !== null;
+      const restored = restoreGraph();
+      if (!restored) {
+        buildGraph();
+        // A graph recovery failure must not map old spider positions onto a
+        // newly generated random graph and then persist those replacement routes.
+        if (hadSavedSpiderState) spiderPersistenceReady = false;
+      }
+      graphInitialized = true;
+    } else if (dimensionsChanged && previousWidth > 0 && previousHeight > 0) {
+      const scaleX = width / previousWidth;
+      const scaleY = height / previousHeight;
+      for (const node of nodes) {
+        node.x *= scaleX;
+        node.y *= scaleY;
+      }
+      positionX = Float32Array.from(nodes, node => node.x);
+      positionY = Float32Array.from(nodes, node => node.y);
+      rebuildSpatialIndex();
+      for (const agent of spiders) {
+        spider = agent;
+        updateSpiderPosition();
+      }
+      spider = spiders[0] || null;
+      staticCacheDirty = true;
+      // Normalized coordinates are unchanged by a resize; no forced save.
+    }
     if (dimensionsChanged || backingStoreChanged || staticCacheDirty) scheduleDraw();
   }
 

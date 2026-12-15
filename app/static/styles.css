@@ -2727,3 +2727,71 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   background: color-mix(in srgb, var(--card-palette-bg) 16%, #10263a);
   border-color: color-mix(in srgb, var(--card-palette-border) 52%, #123047);
 }
+
+
+/* Collection cards use the exact solid color pair from the floating review-card header.
+   No decorative sun, rings, inset frame, or background pattern. Geometry is unchanged. */
+.collection-card {
+  background: linear-gradient(125deg, var(--review-palette-color), var(--review-palette-deep)) !important;
+  border-color: var(--review-palette-deep) !important;
+  color: #fff !important;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--review-palette-deep) 24%, transparent);
+}
+.collection-card::before,
+.collection-card::after {
+  content: none !important;
+  display: none !important;
+}
+.collection-card.review-style-0 {
+  --review-palette-color: #f17c9b;
+  --review-palette-deep: #bd456b;
+}
+.collection-card.review-style-1 {
+  --review-palette-color: #ffca53;
+  --review-palette-deep: #bd8218;
+}
+.collection-card.review-style-2 {
+  --review-palette-color: #a879e8;
+  --review-palette-deep: #7040ad;
+}
+.collection-card.review-style-3 {
+  --review-palette-color: #54cfc2;
+  --review-palette-deep: #168c86;
+}
+.collection-card.review-style-4 {
+  --review-palette-color: #6599ed;
+  --review-palette-deep: #315db0;
+}
+.collection-card .collection-card-category,
+.collection-card .collection-card-content h3,
+.collection-card .collection-card-content p,
+.collection-card .collection-card-symbol,
+.collection-card .collection-card-question {
+  color: #fff !important;
+  text-shadow: none !important;
+}
+.collection-card .collection-card-content p,
+.collection-card .collection-card-category { opacity: .9; }
+.collection-card .difficulty-badge,
+.collection-card .flashcard-manager-actions button {
+  color: #fff !important;
+  background: rgba(255,255,255,.18) !important;
+  border-color: rgba(255,255,255,.42) !important;
+  box-shadow: none !important;
+}
+.collection-card .flashcard-manager-actions button:hover {
+  background: rgba(255,255,255,.3) !important;
+  border-color: rgba(255,255,255,.72) !important;
+}
+:root[data-theme="neural"] .collection-card {
+  background: linear-gradient(125deg, var(--review-palette-color), var(--review-palette-deep)) !important;
+  border-color: var(--review-palette-deep) !important;
+  color: #fff !important;
+}
+:root[data-theme="neural"] .collection-card .collection-card-category,
+:root[data-theme="neural"] .collection-card .collection-card-content h3,
+:root[data-theme="neural"] .collection-card .collection-card-content p,
+:root[data-theme="neural"] .collection-card .collection-card-symbol,
+:root[data-theme="neural"] .collection-card .collection-card-question {
+  color: #fff !important;
+}

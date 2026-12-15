@@ -907,10 +907,44 @@
     }
     if (pointer.active && !reducedMotion.matches) {
       const maskRadius = 175 + 18;
-      maskCtx.fillStyle = palette?.background || "#f5f6f8";
+      const affectedNodes = querySpatialNodes(pointer, maskRadius);
+      const affectedLinks = new Set();
+      for (const node of affectedNodes) {
+        for (const link of node.links || []) affectedLinks.add(link);
+      }
+
+      // Erase only the original geometry belonging to nearby nodes. The
+      // displaced versions are painted by the transparent dynamic layer.
+      maskCtx.save();
       maskCtx.beginPath();
       maskCtx.arc(pointer.x, pointer.y, maskRadius, 0, Math.PI * 2);
-      maskCtx.fill();
+      maskCtx.clip();
+      maskCtx.strokeStyle = palette?.background || "#f5f6f8";
+      maskCtx.fillStyle = palette?.background || "#f5f6f8";
+      maskCtx.lineWidth = 3.2;
+      maskCtx.lineCap = "round";
+      maskCtx.lineJoin = "round";
+
+      for (const link of affectedLinks) {
+        if (link.dynamic || link.fading || link.alpha <= .01) continue;
+        const a = link.a, b = link.b;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        maskCtx.globalAlpha = link.alpha ?? 1;
+        maskCtx.beginPath();
+        maskCtx.moveTo(a.x, a.y);
+        maskCtx.quadraticCurveTo((a.x + b.x) * .5 - dy * link.bend * link.side,
+          (a.y + b.y) * .5 + dx * link.bend * link.side, b.x, b.y);
+        maskCtx.stroke();
+      }
+
+      maskCtx.globalAlpha = 1;
+      for (const node of affectedNodes) {
+        if (node.dynamic) continue;
+        maskCtx.beginPath();
+        maskCtx.arc(node.x, node.y, node.weight + 1.8, 0, Math.PI * 2);
+        maskCtx.fill();
+      }
+      maskCtx.restore();
       previousMask = { x: pointer.x, y: pointer.y, radius: maskRadius };
     }
 

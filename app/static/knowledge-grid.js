@@ -359,6 +359,9 @@
         spider = agent;
         updateSpiderPosition();
         return {
+          // anchorId is the spider's original starting node and never changes
+          // as it traverses later threads.
+          anchorId: agent.anchorId ?? agent.from.id,
           fromId: agent.from.id,
           toId: agent.to.id,
           progress: agent.progress,
@@ -402,40 +405,28 @@
           progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
         }
 
-        // If the saved destination thread no longer exists, keep the saved
-        // origin node as an anchor. Prefer a surviving thread connected to
-        // that node instead of relocating the spider to an unrelated area.
-        if (!link && savedFrom) {
-          const anchored = candidates.filter(candidate =>
-            candidate.a === savedFrom || candidate.b === savedFrom);
-          if (anchored.length) {
-            const savedProgress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
-            const savedX = Number.isFinite(saved.x) ? saved.x * width : savedFrom.x;
-            const savedY = Number.isFinite(saved.y) ? saved.y * height : savedFrom.y;
-            let bestDistance = Infinity;
-            for (const candidate of anchored) {
-              const other = candidate.a === savedFrom ? candidate.b : candidate.a;
-              const dx = other.x - savedFrom.x;
-              const dy = other.y - savedFrom.y;
-              const bend = (candidate.bend || .018) * (candidate.side || 1);
-              const controlX = (savedFrom.x + other.x) * .5 - dy * bend;
-              const controlY = (savedFrom.y + other.y) * .5 + dx * bend;
-              for (let sample = 0; sample <= 24; sample += 1) {
-                const t = sample / 24;
-                const inverse = 1 - t;
-                const px = inverse * inverse * savedFrom.x + 2 * inverse * t * controlX + t * t * other.x;
-                const py = inverse * inverse * savedFrom.y + 2 * inverse * t * controlY + t * t * other.y;
-                const distanceSquared = (px - savedX) ** 2 + (py - savedY) ** 2;
-                if (distanceSquared < bestDistance) {
-                  bestDistance = distanceSquared;
-                  link = candidate;
-                  from = savedFrom;
-                  progress = t;
+        // If the current route is gone, restore at the spider's original
+        // starting node. Unlike fromId, anchorId does not change as the
+        // spider crosses subsequent nodes.
+        if (!link) {
+          const savedAnchor = nodes.find(node => node.id === saved.anchorId) || savedFrom;
+          if (savedAnchor) {
+            const anchored = candidates.filter(candidate =>
+              candidate.a === savedAnchor || candidate.b === savedAnchor);
+            if (anchored.length) {
+              const savedX = Number.isFinite(saved.x) ? saved.x * width : savedAnchor.x;
+              const savedY = Number.isFinite(saved.y) ? saved.y * height : savedAnchor.y;
+              link = anchored.reduce((best, candidate) => {
+                const other = candidate.a === savedAnchor ? candidate.b : candidate.a;
+                const distanceToSavedPosition = (other.x - savedX) ** 2 + (other.y - savedY) ** 2;
+                if (!best || distanceToSavedPosition < best.distance) {
+                  return { candidate, distance: distanceToSavedPosition };
                 }
-              }
+                return best;
+              }, null)?.candidate || anchored[0];
+              from = savedAnchor;
+              progress = 0;
             }
-            // Never restore a spider behind its saved origin.
-            progress = Math.max(0, Math.min(1, progress || savedProgress));
           }
         }
 
@@ -510,7 +501,12 @@
       }
 
       const to = link.a === from ? link.b : link.a;
-      const agent = { link, from, to, progress, direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0, progressScale: 1 };
+      const savedAnchor = saved && nodes.find(node => node.id === saved.anchorId);
+      const agent = {
+        link, from, to, progress,
+        anchorId: savedAnchor?.id ?? (saved?.fromId === from.id ? saved.fromId : from.id),
+        direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0, progressScale: 1
+      };
       spiders.push(agent);
       spider = agent;
       updateSpiderPosition();

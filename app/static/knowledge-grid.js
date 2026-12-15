@@ -101,7 +101,7 @@
   const staticCanvas = document.createElement("canvas");
   const staticCtx = staticCanvas.getContext("2d", { alpha: true });
   let staticCacheDirty = true;
-  let spider = null, spiders = [], lastSpiderSaveAt = 0;
+  let spider = null, spiders = [], lastSpiderSaveAt = 0, lastSpiderGrowthAt = -Infinity;
 
   function noise(a, b, salt = 0) {
     const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
@@ -576,7 +576,9 @@
       }))
       .filter(candidate => candidate.degree <= 3);
 
-    if (nearbyTargets.length) {
+    const growthAvailable = performance.now() - lastSpiderGrowthAt >= 900;
+    if (nearbyTargets.length && growthAvailable) {
+      lastSpiderGrowthAt = performance.now();
       const weightedTargets = nearbyTargets.map(candidate => ({
         ...candidate,
         weight: 1 / Math.pow(1 + candidate.degree, 2)
@@ -612,12 +614,13 @@
     // At a dead end it is attempted unconditionally.
     const degree = (current.links || []).filter(link => !link.fading).length;
     const buildChance = Math.min(.42, .42 / (1 + Math.max(0, degree - 2) * .7));
-    const shouldBuild = nodes.length < 2200 &&
+    const shouldBuild = growthAvailable && nodes.length < 2200 &&
       (options.length === 0 || Math.random() < buildChance);
 
     if (shouldBuild) {
       const grown = growFromJunction(current, previous, eligibleNeighbors);
       if (grown) {
+        lastSpiderGrowthAt = performance.now();
         spider.from = current;
         spider.to = grown.node;
         spider.link = grown.link;

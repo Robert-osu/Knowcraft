@@ -5,10 +5,11 @@
   function createSpiderRuntime({
     graphModel, persistence, getPointer, reducedMotion,
     getGraphRestored, getGraphReady, flushGraphSave, getViewport,
-    dynamicNodes, dynamicLinks,
     saveGraph, onGraphMutation, onGraphVisualChange, getNow
   }) {
     const agents = [];
+    const dynamicNodes = new Set();
+    const dynamicLinks = new Set();
     const crowdedNodeCandidates = new Set();
     let checkpointReady = false;
 
@@ -467,6 +468,8 @@
       completeRetraction,
       refreshCrowdedCandidate,
       crowdedNodeCandidates,
+      dynamicNodes,
+      dynamicLinks,
       get checkpointReady() { return checkpointReady; }
     });
   }

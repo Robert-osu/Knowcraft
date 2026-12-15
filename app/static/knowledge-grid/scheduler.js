@@ -14,7 +14,7 @@
   function update(deltaTime, now) {
     spiderRuntime.advance(deltaTime, now);
 
-    const completedRetractions = [];
+    let completedRetractions = null;
     for (const node of dynamicNodes) {
       if (!node.retracting) continue;
       const retractProgress = Math.min(1, node.retractProgress + deltaTime / 1050);
@@ -23,9 +23,9 @@
         weight: Math.max(.01, node.retractStartedWeight * (1 - retractProgress)),
         alpha: 1 - retractProgress
       });
-      if (retractProgress >= 1) completedRetractions.push(node);
+      if (retractProgress >= 1) (completedRetractions ||= []).push(node);
     }
-    if (completedRetractions.length) {
+    if (completedRetractions?.length) {
       for (const node of completedRetractions) {
         spiderRuntime.completeRetraction(node);
       }
@@ -60,8 +60,11 @@
         graphModel.updateNode(node, { alpha });
       }
     }
-    const expiredLinks = Array.from(dynamicLinks).filter(link => link.fading && link.alpha < .035);
-    if (expiredLinks.length) {
+    let expiredLinks = null;
+    for (const link of dynamicLinks) {
+      if (link.fading && link.alpha < .035) (expiredLinks ||= []).push(link);
+    }
+    if (expiredLinks?.length) {
       for (const link of expiredLinks) {
         spiderRuntime.refreshCrowdedCandidate(link.a);
         spiderRuntime.refreshCrowdedCandidate(link.b);

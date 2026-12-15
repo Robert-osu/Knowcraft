@@ -9,7 +9,9 @@
     let nextNodeId = 0;
     function notify() {
       if (batchDepth) { batchChanged = true; return; }
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        try { listener(); } catch (_) {}
+      }
     }
     function subscribe(listener) {
       if (typeof listener !== "function") return () => {};

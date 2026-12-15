@@ -1435,7 +1435,7 @@
         // state existed. Never replace an unrecoverable snapshot with a new graph.
         graphPersistenceReady = !hadSavedGraphState && !hadSavedSpiderState;
         buildGraph();
-        if (hadSavedSpiderState) spiderPersistenceReady = false;
+        if (hadSavedGraphState || hadSavedSpiderState) spiderPersistenceReady = false;
       }
       graphInitialized = true;
     } else if (dimensionsChanged && previousWidth > 0 && previousHeight > 0) {

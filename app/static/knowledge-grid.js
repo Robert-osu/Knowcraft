@@ -346,14 +346,13 @@
       }
       if (spiders.some(agent => incident.includes(agent.link))) continue;
       crowdedNodeCandidates.delete(node);
-      node.retracting = true;
-      node.retractProgress = 0;
-      node.retractStartedWeight = node.weight;
-      node.dynamic = true;
+      graphModel.updateNode(node, {
+        retracting: true, retractProgress: 0,
+        retractStartedWeight: node.weight, dynamic: true
+      });
       dynamicNodes.add(node);
       for (const link of incident) {
-        link.retractFrom = node;
-        link.dynamic = true;
+        graphModel.updateLink(link, { retractFrom: node, dynamic: true });
         dynamicLinks.add(link);
       }
       retractingCrowdedNode = node;
@@ -370,7 +369,7 @@
     const previous = spider.from;
 
     if (current.freshGrowth) {
-      current.freshGrowth = false;
+      graphModel.updateNode(current, { freshGrowth: false });
       retractCrowdedNodes();
     }
 
@@ -397,7 +396,7 @@
     // is created only when the spider arrives there.
     if (current.pendingAnchor) {
       const anchor = current.pendingAnchor;
-      current.pendingAnchor = null;
+      graphModel.updateNode(current, { pendingAnchor: null });
       const anchorVisible = anchor.x > 24 && anchor.x < width - 24 &&
         anchor.y > 24 && anchor.y < height - 24;
       if (anchorVisible) {
@@ -505,7 +504,7 @@
         spider.fallStarted = performance.now();
         spider.fallDuration = 920;
         spider.fallPose = 1;
-        grown.node.waitingForSpider = true;
+        graphModel.updateNode(grown.node, { waitingForSpider: true });
 
         return;
       }
@@ -1005,10 +1004,13 @@
     const completedRetractions = [];
     for (const node of dynamicNodes) {
       if (!node.retracting) continue;
-      node.retractProgress = Math.min(1, node.retractProgress + dt / 1050);
-      node.weight = Math.max(.01, node.retractStartedWeight * (1 - node.retractProgress));
-      node.alpha = 1 - node.retractProgress;
-      if (node.retractProgress >= 1) completedRetractions.push(node);
+      const retractProgress = Math.min(1, node.retractProgress + dt / 1050);
+      graphModel.updateNode(node, {
+        retractProgress,
+        weight: Math.max(.01, node.retractStartedWeight * (1 - retractProgress)),
+        alpha: 1 - retractProgress
+      });
+      if (retractProgress >= 1) completedRetractions.push(node);
     }
     if (completedRetractions.length) {
       for (const node of completedRetractions) {
@@ -1027,22 +1029,24 @@
     // Fade newly woven threads in and removed threads out without rebuilding the canvas graph.
     for (const link of dynamicLinks) {
       if (link.retractFrom) continue;
-      link.alpha += ((link.targetAlpha ?? 1) - link.alpha) * .055;
-      if (!link.fading && link.alpha > .985) {
-        link.alpha = 1;
-        link.dynamic = false;
+      const alpha = link.alpha + ((link.targetAlpha ?? 1) - link.alpha) * .055;
+      if (!link.fading && alpha > .985) {
+        graphModel.updateLink(link, { alpha: 1, dynamic: false });
         dynamicLinks.delete(link);
         staticCacheDirty = true;
+      } else {
+        graphModel.updateLink(link, { alpha });
       }
     }
     for (const node of dynamicNodes) {
       if (node.waitingForSpider || node.retracting) continue;
-      node.alpha += (1 - node.alpha) * .045;
-      if (node.alpha > .985) {
-        node.alpha = 1;
-        node.dynamic = false;
+      const alpha = node.alpha + (1 - node.alpha) * .045;
+      if (alpha > .985) {
+        graphModel.updateNode(node, { alpha: 1, dynamic: false });
         dynamicNodes.delete(node);
         staticCacheDirty = true;
+      } else {
+        graphModel.updateNode(node, { alpha });
       }
     }
     const expiredLinks = Array.from(dynamicLinks).filter(link => link.fading && link.alpha < .035);
@@ -1164,10 +1168,7 @@
     } else if (dimensionsChanged && previousWidth > 0 && previousHeight > 0) {
       const scaleX = width / previousWidth;
       const scaleY = height / previousHeight;
-      for (const node of nodes) {
-        node.x *= scaleX;
-        node.y *= scaleY;
-      }
+      graphModel.scaleNodes(scaleX, scaleY);
       positionX = Float32Array.from(nodes, node => node.x);
       positionY = Float32Array.from(nodes, node => node.y);
       graphModel.rebuildSpatialIndex(nodes);

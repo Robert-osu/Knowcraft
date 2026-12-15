@@ -1678,8 +1678,8 @@ body.app-modal-open{overflow:hidden}
 
 /* The outer review-card shell is only a rotation stage; its legacy
    decorative pseudo-elements would otherwise stay fixed while faces flip. */
-#flashcard-panel .forgotten-card-modal-card::before,
-#flashcard-panel .forgotten-card-modal-card::after {
+.forgotten-card-modal .forgotten-card-modal-card::before,
+.forgotten-card-modal .forgotten-card-modal-card::after {
   content: none !important;
   display: none !important;
 }
@@ -1692,7 +1692,7 @@ body.app-modal-open{overflow:hidden}
   flex: 0 0 auto;
   margin: auto;
 }
-#flashcard-panel .forgotten-card-modal-card {
+.forgotten-card-modal .forgotten-card-modal-card {
   position: relative;
   display: block;
   width: 100%;

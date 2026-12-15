@@ -2469,8 +2469,8 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   border-radius:20px;
   background:rgba(250,251,255,.88);
   box-shadow:0 16px 48px rgba(31,43,70,.17),0 2px 7px rgba(31,43,70,.06);
-  -webkit-backdrop-filter:blur(26px) saturate(1.45);
-  backdrop-filter:blur(26px) saturate(1.45);
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
 }
 #flashcard-panel .flashcard-panel-head{
   position:relative;
@@ -2543,8 +2543,8 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   border:0;
   border-radius:17px;
   background:rgba(250,251,255,.88);
-  -webkit-backdrop-filter:blur(26px) saturate(1.45);
-  backdrop-filter:blur(26px) saturate(1.45);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
   color:#344057;
   box-shadow:0 6px 22px rgba(35,45,65,.12);
   font:600 var(--font-md)/1 var(--font-main);

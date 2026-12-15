@@ -47,6 +47,8 @@
         graphModel.updateLink(link, { alpha: 1, dynamic: false });
         dynamicLinks.delete(link);
         markCacheDirty();
+        // Give spiders one more frame to resume after their silk becomes static.
+        graphAnimating = true;
       } else {
         graphModel.updateLink(link, { alpha });
         if (link.fading || Math.abs((link.targetAlpha ?? 1) - alpha) > .015) {
@@ -61,6 +63,8 @@
         graphModel.updateNode(node, { alpha: 1, dynamic: false });
         dynamicNodes.delete(node);
         markCacheDirty();
+        // A waiting spider must get a frame after the endpoint becomes static.
+        graphAnimating = true;
       } else {
         graphModel.updateNode(node, { alpha });
         graphAnimating = true;

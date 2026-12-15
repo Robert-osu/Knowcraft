@@ -150,8 +150,9 @@
     let retractingCrowdedNode = null;
     let lastSpiderGrowthAt = -Infinity;
     function addLink(a, b, type = "thread", alpha = 1) {
-      const link = graphModel.addLink(a, b, type, alpha, { dynamicLinks });
+      const link = graphModel.addLink(a, b, type, alpha);
       if (link) {
+        if (link.dynamic) dynamicLinks.add(link);
         refreshCrowdedCandidate(a);
         refreshCrowdedCandidate(b);
       }

@@ -646,3 +646,10 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 .forgotten-card-modal.review-style-2 .forgotten-card-modal-card { --review-card-color:#a879e8; --review-card-deep:#7040ad; }
 .forgotten-card-modal.review-style-3 .forgotten-card-modal-card { --review-card-color:#54cfc2; --review-card-deep:#168c86; }
 .forgotten-card-modal.review-style-4 .forgotten-card-modal-card { --review-card-color:#6599ed; --review-card-deep:#315db0; }
+
+/* Re-enable the same decorative layers suppressed by the older modal-face layout. */
+.forgotten-card-modal .forgotten-card-modal-card::before,
+.forgotten-card-modal .forgotten-card-modal-card::after {
+  content: "" !important;
+  display: block !important;
+}

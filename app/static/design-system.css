@@ -503,8 +503,11 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   color:var(--review-card-deep);
   border-color:rgba(255,255,255,.5);
 }
-#flashcard-panel .review-card .review-difficulty,
-.forgotten-card-modal .review-card .review-difficulty {margin:0 auto 10px}
+#flashcard-panel .review-card .review-difficulty {margin:0 auto 8px}
+.forgotten-card-modal .review-card .review-difficulty {
+  align-self:center;
+  margin:0 auto 8px;
+}
 
 /* The palette belongs to the card itself, regardless of where it is mounted. */
 .review-card.review-style-0 {--review-card-color:#f17c9b;--review-card-deep:#bd456b}

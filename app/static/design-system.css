@@ -429,3 +429,82 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   background:var(--color-accent-hover);
   border-color:var(--color-accent-hover);
 }
+
+
+/* Floating review card: collectible character-card composition.
+   The palette cycles deterministically by card ID; rarity remains visible in its badge. */
+#flashcard-panel:not(.forgotten-card-modal) .review-card {
+  --review-card-color:#f17c9b;
+  --review-card-deep:#bd456b;
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  border:1px solid color-mix(in srgb,var(--review-card-deep) 34%,transparent);
+  border-radius:20px 20px 24px 24px;
+  padding:82px 16px 16px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--review-card-color) 12%,var(--color-surface)) 0%,var(--color-surface) 56%);
+  box-shadow:0 15px 32px color-mix(in srgb,var(--review-card-deep) 20%,transparent),0 4px 10px rgba(20,28,45,.10);
+  transform:translateY(0) scale(1);
+  transform-origin:bottom right;
+  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;
+}
+#flashcard-panel:not(.forgotten-card-modal) .review-card::before {
+  content:"";
+  position:absolute;
+  z-index:0;
+  top:0;left:0;right:0;
+  height:112px;
+  border:0;
+  border-radius:0;
+  opacity:1;
+  background:linear-gradient(125deg,var(--review-card-color),var(--review-card-deep));
+  clip-path:polygon(0 0,100% 0,100% 70%,0 100%);
+  pointer-events:none;
+}
+#flashcard-panel:not(.forgotten-card-modal) .review-card::after {
+  content:"";
+  position:absolute;
+  z-index:0;
+  width:122px;height:132px;
+  top:-4px;right:5px;
+  border-radius:0;
+  opacity:.78;
+  filter:none;
+  pointer-events:none;
+  background:
+    radial-gradient(circle at 55% 24%,rgba(255,255,255,.96) 0 13px,transparent 14px),
+    radial-gradient(ellipse at 55% 74%,rgba(255,255,255,.88) 0 31px,transparent 32px),
+    radial-gradient(ellipse at 55% 48%,color-mix(in srgb,var(--review-card-deep) 35%,transparent) 0 43px,transparent 44px);
+  transform:rotate(9deg);
+}
+#flashcard-panel:not(.forgotten-card-modal) .review-card>* {position:relative;z-index:1}
+#flashcard-panel:not(.forgotten-card-modal) .review-card-top {margin-bottom:12px}
+#flashcard-panel:not(.forgotten-card-modal) .review-card-category {color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.2)}
+#flashcard-panel:not(.forgotten-card-modal) .review-card-symbol {
+  align-self:flex-start;
+  margin:0 0 8px;
+  color:#fff;
+  font-size:30px;
+  text-shadow:0 2px 8px rgba(0,0,0,.16);
+}
+#flashcard-panel:not(.forgotten-card-modal) .review-card .review-rarity {background:rgba(255,255,255,.88);color:var(--review-card-deep);border-color:rgba(255,255,255,.5)}
+#flashcard-panel:not(.forgotten-card-modal) .review-card .review-difficulty {margin:0 auto 10px}
+#flashcard-panel:not(.forgotten-card-modal) .review-card:hover {
+  transform:translateY(-4px) scale(1.025);
+  box-shadow:0 20px 38px color-mix(in srgb,var(--review-card-deep) 26%,transparent),0 7px 16px rgba(20,28,45,.12);
+}
+#flashcard-panel:not(.forgotten-card-modal) .review-card.review-style-0 {--review-card-color:#f17c9b;--review-card-deep:#bd456b}
+#flashcard-panel:not(.forgotten-card-modal) .review-card.review-style-1 {--review-card-color:#ffca53;--review-card-deep:#bd8218}
+#flashcard-panel:not(.forgotten-card-modal) .review-card.review-style-2 {--review-card-color:#a879e8;--review-card-deep:#7040ad}
+#flashcard-panel:not(.forgotten-card-modal) .review-card.review-style-3 {--review-card-color:#54cfc2;--review-card-deep:#168c86}
+#flashcard-panel:not(.forgotten-card-modal) .review-card.review-style-4 {--review-card-color:#6599ed;--review-card-deep:#315db0}
+#flashcard-panel:not(.forgotten-card-modal) .review-show {
+  border-radius:12px;
+  box-shadow:0 7px 16px color-mix(in srgb,var(--review-card-deep) 22%,transparent);
+  transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease;
+}
+#flashcard-panel:not(.forgotten-card-modal) .review-show:hover {transform:translateY(-2px);box-shadow:0 10px 20px color-mix(in srgb,var(--review-card-deep) 28%,transparent)}
+@media(prefers-reduced-motion:reduce) {
+  #flashcard-panel:not(.forgotten-card-modal) .review-card,
+  #flashcard-panel:not(.forgotten-card-modal) .review-show {transition:none}
+}

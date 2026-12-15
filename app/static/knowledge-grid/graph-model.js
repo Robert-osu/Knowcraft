@@ -42,7 +42,72 @@
       }
       return found;
     }
-    return Object.freeze({keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,rebuildSpatialIndex,querySpatialNodes});
+    function noise(a, b, salt = 0) {
+      const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
+      return value - Math.floor(value);
+    }
+
+    function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+    function buildGraph({ width, height, addLink }) {
+      resetLinks();
+      const nodes = [];
+      let nextNodeId = 0;
+      const spacing = width < 600 ? 92 : 116;
+      const columns = Math.ceil(width / spacing) + 2;
+      const rows = Math.ceil(height / spacing) + 2;
+      const grid = [];
+
+      for (let row = -1; row < rows; row += 1) {
+        const line = [];
+        for (let column = -1; column < columns; column += 1) {
+          const node = {
+            x: column * spacing + (noise(column, row, 1) - .5) * spacing * .72,
+            y: row * spacing + (noise(column, row, 2) - .5) * spacing * .72,
+            weight: noise(column, row, 3) > .91 ? 1.65 : .6,
+            id: nextNodeId++, index: nodes.length, seed: noise(nextNodeId, 0, 41), alpha: 1, born: 0
+          };
+          nodes.push(node);
+          line.push(node);
+        }
+        grid.push(line);
+      }
+
+      for (let row = 0; row < grid.length; row += 1) {
+        for (let column = 0; column < grid[row].length; column += 1) {
+          const node = grid[row][column];
+          const candidates = [grid[row][column + 1], grid[row + 1]?.[column],
+            grid[row + 1]?.[column + 1], grid[row + 1]?.[column - 1]];
+          candidates.forEach((target, index) => {
+            if (!target) return;
+            if (noise(node.id, target.id, 4 + index) < [0.82, 0.78, 0.34, 0.24][index]) {
+              addLink(node, target, index < 2 ? "thread" : "cross");
+            }
+          });
+        }
+      }
+
+      for (let row = 0; row < grid.length; row += 2) {
+        for (let column = 0; column < grid[row].length; column += 3) {
+          const target = grid[row + 1]?.[column + 2];
+          if (target && noise(row, column, 29) > .38) addLink(grid[row][column], target, "anchor");
+        }
+      }
+
+      rebuildSpatialIndex(nodes);
+      for (const node of nodes) {
+        if (noise(node.id, 0, 31) > .965) {
+          const nearby = querySpatialNodes(node, spacing * 1.75)
+            .filter(other => other !== node)
+            .sort((a, b) => distance(a, node) - distance(b, node)).slice(0, 3);
+          nearby.forEach(target => addLink(node, target, "spoke"));
+          node.weight = 2;
+        }
+      }
+      return { nodes, nextNodeId };
+    }
+
+    return Object.freeze({keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,rebuildSpatialIndex,querySpatialNodes,noise,distance,buildGraph});
   }
   window.KnowcraftGridGraphModel=Object.freeze({create:createGraphModel});
 })();

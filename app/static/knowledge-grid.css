@@ -40,9 +40,11 @@ body > :not(#knowledge-grid-background):not(#knowledge-grid-mask):not(#knowledge
 }
 @media (max-width: 560px) {
   #knowledge-grid-background,
+  #knowledge-grid-cursor,
   #knowledge-grid-dynamic { opacity: .58; }
 }
 @media (prefers-reduced-transparency: reduce) {
   #knowledge-grid-background,
+  #knowledge-grid-cursor,
   #knowledge-grid-dynamic { opacity: .42; }
 }

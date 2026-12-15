@@ -114,14 +114,13 @@
       return { nodes, links, nextNodeId };
     }
 
-    function addLink(a, b, type = "thread", alpha = 1, context) {
+    function addLink(a, b, type = "thread", alpha = 1) {
       if (!a || !b || a === b || hasLink(a, b)) return null;
       const bend = type === "thread" ? .018 : type === "anchor" ? .055 : .105;
       const side = noise(a.id, b.id, 37) > .5 ? 1 : -1;
       const link = { a, b, type, bend, side, alpha, targetAlpha: 1, dynamic: alpha < 1 };
       links.push(link);
       registerLink(link);
-      if (link.dynamic) context.dynamicLinks.add(link);
       (a.links ||= []).push(link);
       (b.links ||= []).push(link);
       return link;
@@ -174,7 +173,7 @@
     function buildGraph({ width, height }) {
       resetLinks(); replace(nodes, []); replace(links, []); nextNodeId = 0;
       const builtNodes = [];
-      const addGeneratedLink = (a, b, type) => addLink(a, b, type, 1, { dynamicLinks: new Set() });
+      const addGeneratedLink = (a, b, type) => addLink(a, b, type, 1);
       const spacing = width < 600 ? 92 : 116;
       const columns = Math.ceil(width / spacing) + 2;
       const rows = Math.ceil(height / spacing) + 2;

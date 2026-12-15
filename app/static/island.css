@@ -126,7 +126,10 @@ body.island-zoom-open { overflow: hidden; }
   transform: translateX(calc(-100% + 27px));
 }
 /* Apply the persisted position before the first paint, without a startup slide. */
-html.island-state-restoring .sidebar-island-shell { transition: none !important; }
+html.island-state-restoring .sidebar-island-shell {
+  transform: translateX(calc(-100% + 27px));
+  transition: none !important;
+}
 .sidebar-island {
   width: calc(100% - 27px);
 }

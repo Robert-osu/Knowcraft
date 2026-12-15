@@ -328,8 +328,11 @@ function readThemeSetting() {
 function applyTheme(theme, persist = false) {
   const selectedTheme = theme === "neural" ? "neural" : "light";
   document.documentElement.dataset.theme = selectedTheme;
-  const themeSelect = $("theme-select");
-  if (themeSelect) themeSelect.value = selectedTheme;
+  document.querySelectorAll("[data-theme-option]").forEach(option => {
+    const selected = option.dataset.themeOption === selectedTheme;
+    option.setAttribute("aria-pressed", String(selected));
+    option.classList.toggle("is-selected", selected);
+  });
   const themeColor = document.querySelector('meta[name="theme-color"]');
   if (themeColor) themeColor.content = selectedTheme === "neural" ? "#000814" : "#f5f6f8";
   const themedMark = selectedTheme === "neural"
@@ -352,9 +355,11 @@ function applyTheme(theme, persist = false) {
 }
 let currentTheme = readThemeSetting();
 applyTheme(currentTheme);
-$("theme-select")?.addEventListener("change", event => {
-  currentTheme = event.target.value;
-  applyTheme(currentTheme, true);
+document.querySelectorAll("[data-theme-option]").forEach(option => {
+  option.addEventListener("click", () => {
+    currentTheme = option.dataset.themeOption;
+    applyTheme(currentTheme, true);
+  });
 });
 
 const FONT_SETTINGS_KEY = "devroadmap-font-settings";

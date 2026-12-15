@@ -1282,22 +1282,36 @@ function createForgottenCardModal() {
   modal.setAttribute("aria-modal", "true");
   modal.setAttribute("aria-label", "Карточка после ответа «Забыл»");
 
-  // Reuse the exact rendered review card, including its text markup, spacing,
-  // media, badges and typography. Only remove IDs to avoid collisions with the
-  // original card that remains mounted underneath the modal.
-  const cardShell = source.cloneNode(true);
-  cardShell.removeAttribute("id");
-  cardShell.classList.add("forgotten-card-modal-card");
-  cardShell.querySelectorAll("[id]").forEach(element => {
-    const originalId = element.id;
-    element.id = "forgotten-" + originalId;
-  });
+  // Render both genuine sides using the same renderer as the floating card.
+  // Rendering is synchronous; restore the live review state before the browser paints.
+  const originalAnswerShown = state.answerShown;
+  state.answerShown = false;
+  renderReviewCard();
+  const frontFace = source.cloneNode(true);
+  state.answerShown = true;
+  renderReviewCard();
+  const backFace = source.cloneNode(true);
+  state.answerShown = originalAnswerShown;
+  renderReviewCard();
+
   const sourceRect = source.getBoundingClientRect();
+  const prepareFace = (face, side) => {
+    face.removeAttribute("id");
+    face.classList.add("forgotten-card-modal-card", "forgotten-card-face", "forgotten-card-face-" + side);
+    face.querySelectorAll("[id]").forEach(element => {
+      element.removeAttribute("id");
+    });
+    face.setAttribute("aria-label", side === "front" ? "Вопрос" : "Ответ");
+    face.setAttribute("aria-hidden", side === "front" ? "false" : "true");
+  };
+  prepareFace(frontFace, "front");
+  prepareFace(backFace, "back");
+
   const flip = document.createElement("div");
   flip.className = "forgotten-card-flip";
   const flipInner = document.createElement("div");
   flipInner.className = "forgotten-card-flip-inner";
-  flipInner.appendChild(cardShell);
+  flipInner.append(frontFace, backFace);
   flip.appendChild(flipInner);
 
   const content = document.createElement("div");
@@ -1333,8 +1347,8 @@ function createForgottenCardModal() {
   const flipAnimation = flipInner.animate
     ? flipInner.animate([
         { transform: "rotateY(0deg)", offset: 0, easing: "cubic-bezier(.33,0,.67,.4)" },
-        { transform: "rotateY(1542.857deg)", offset: 6/7, easing: "cubic-bezier(.33,.6,.67,1)" },
-        { transform: "rotateY(1800deg)", offset: 1 }
+        { transform: "rotateY(1697.143deg)", offset: 6/7, easing: "cubic-bezier(.33,.6,.67,1)" },
+        { transform: "rotateY(1980deg)", offset: 1 }
       ], { duration: 7000, fill: "forwards" })
     : null;
   const previousDifficulty = state.currentCard.difficulty || "very_easy";

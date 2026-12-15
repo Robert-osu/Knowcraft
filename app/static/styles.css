@@ -2726,3 +2726,22 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 #flashcard-panel .review-ratings .rating-button.rating-again:hover{background-color:#c83d33 !important}
 #flashcard-panel .review-ratings .rating-button.rating-good:hover{background-color:#2d66c2 !important}
 #flashcard-panel .review-ratings .rating-button.rating-easy:hover{background-color:#20834f !important}
+
+
+/* Keep the local-mode description inside the sliding sidebar footer. */
+.sidebar-bottom{
+  min-width:0;
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+.sidebar-bottom small{
+  max-width:calc(100% - 16px);
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.35;
+}
+.sidebar-bottom .sidebar-github-link{
+  max-width:calc(100% - 14px);
+  white-space:normal;
+  overflow-wrap:anywhere;
+}

@@ -61,6 +61,6 @@ If browser storage is unavailable, Persistence catches storage failures and repo
 
 The source was syntax-checked module by module. Isolated tests exercised graph generation, hydration, node/link addition and removal, spatial-index updates, backup fallback, legacy checkpoint normalization, and storage denial.
 
-A mocked-browser integration run exercised initial startup, the first rendered frame, three-spider initialization, exact checkpoint restoration on a second load, resize stability, 150 simulation frames, graph/link consistency, hidden-tab pause/resume, and startup with unavailable storage.
+A mocked-browser integration run exercised initial startup, the first rendered frame, three-spider initialization, exact checkpoint restoration on a second load, resize stability, 100+ simulation frames, graph/link consistency, hidden-tab pause/resume, and startup with unavailable storage.
 
 These checks are not a substitute for running the actual application in a browser. Final visual and real-browser verification remains to be performed against the local app.

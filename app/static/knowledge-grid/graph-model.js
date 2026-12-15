@@ -258,9 +258,8 @@
 
     return Object.freeze({
       get nodes() { return nodes; }, get links() { return links; }, get nextNodeId() { return nextNodeId; }, subscribe,
-      keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,
-      rebuildSpatialIndex,querySpatialNodes,noise,distance,allocateNodeId,addNode,updateNode,updateLink,scaleNodes,addLink,buildGraph,hydrate,
-      removeLinks,removeNodes,removeNode
+      querySpatialNodes,noise,allocateNodeId,addNode,updateNode,updateLink,scaleNodes,
+      addLink,buildGraph,hydrate,removeLinks,removeNodes,removeNode
     });
   }
   window.KnowcraftGridGraphModel=Object.freeze({create:createGraphModel});

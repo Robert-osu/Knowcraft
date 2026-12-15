@@ -573,64 +573,8 @@
     const dt = Math.min(40, now - (lastFrame || now));
     lastFrame = now;
 
-    // Share one animation loop and one graph between all three agents.
-    // Each agent keeps its own route, gait, cursor pause and silk-building state.
-    for (const agent of spiders) {
-      spider = agent;
-      let threadTouchesCursorRegion = false;
-      if (pointer.active) {
-        const ax = pointer.x - spider.link.a.x, ay = pointer.y - spider.link.a.y;
-        const bx = pointer.x - spider.link.b.x, by = pointer.y - spider.link.b.y;
-        const radiusSquared = 175 * 175;
-        threadTouchesCursorRegion =
-          ax * ax + ay * ay < radiusSquared || bx * bx + by * by < radiusSquared;
-      }
-      spider.paused = threadTouchesCursorRegion;
-
-      const previousX = spider.x;
-      const previousY = spider.y;
-      const waitingForSilk = spider.link.dynamic || spider.to.dynamic;
-      if (!threadTouchesCursorRegion && (!waitingForSilk || spider.fallActive)) {
-        if (spider.fallActive) {
-          const fallProgress = Math.min(1,
-            (now - spider.fallStarted) / Math.max(1, spider.fallDuration));
-          spider.progress = fallProgress;
-          const tuck = Math.max(0, Math.min(1, (fallProgress - .58) / .42));
-          spider.fallPose = 1 - tuck * tuck * (3 - 2 * tuck);
-          if (fallProgress >= 1) {
-            spider.fallActive = false;
-            spider.fallPose = 0;
-            spider.to.waitingForSpider = false;
-            spider.currentNode = spider.to;
-            saveSpiderPosition();
-            chooseNextLink();
-          }
-        } else {
-          updateSpiderPosition();
-          const speed = width < 600 ? .022 : .019;
-          spider.progress += dt * speed / spider.progressScale;
-          while (spider.progress >= 1) {
-            spider.progress -= 1;
-            spider.currentNode = spider.to;
-            saveSpiderPosition();
-            chooseNextLink();
-            if (spider.link.dynamic || spider.to.dynamic) break;
-          }
-        }
-      }
-      updateSpiderPosition();
-      const angleDelta = Math.atan2(
-        Math.sin(spider.targetAngle - spider.angle),
-        Math.cos(spider.targetAngle - spider.angle)
-      );
-      const turnEase = 1 - Math.exp(-dt / 240);
-      spider.angle += angleDelta * turnEase;
-      const travelled = Math.hypot(spider.x - previousX, spider.y - previousY);
-      if (!threadTouchesCursorRegion && travelled > 0) {
-        spider.gaitPhase = ((spider.gaitPhase || 0) + travelled / 40) % 1;
-      }
-    }
-    spider = spiders[0] || null;
+    // Spider Runtime owns each agent's independent movement state.
+    spiderRuntime.advance(dt, now);
 
     const completedRetractions = [];
     for (const node of dynamicNodes) {

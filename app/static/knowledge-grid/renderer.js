@@ -4,7 +4,7 @@
   function createRenderer(dependencies) {
     const {
       document, canvas, baseCtx, maskCtx, ctx,
-      graphModel, spiderRuntime, dynamicNodes, dynamicLinks, reducedMotion,
+      graphModel, getAgents, dynamicNodes, dynamicLinks, reducedMotion,
       getViewport, getDpr, getPointer
     } = dependencies;
     const nodes = graphModel.nodes;
@@ -403,7 +403,7 @@
     for (const node of dynamicNodes) drawNode(ctx, node, node.alpha);
 
     const neural = document.documentElement.dataset.theme === "neural";
-    for (const agent of spiderRuntime.agents) drawSpider(agent, now, neural);
+    for (const agent of getAgents()) drawSpider(agent, now, neural);
   }
 
 
@@ -416,7 +416,8 @@
     function invalidate() { staticCacheDirty = true; }
     function setPalette(value) { palette = value; invalidate(); }
     function isDirty() { return staticCacheDirty; }
-    return Object.freeze({ draw, resetMask, syncGraph, invalidate, setPalette, isDirty });
+    const unsubscribe = graphModel.subscribe(syncGraph);
+    return Object.freeze({ draw, resetMask, syncGraph, invalidate, setPalette, isDirty, dispose: unsubscribe });
   }
   window.KnowcraftGridRenderer = Object.freeze({ create: createRenderer });
 })();

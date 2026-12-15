@@ -288,6 +288,7 @@
       // Persist initial positions for a new graph, including recovery from
       // an unusable saved graph. Existing restored snapshots remain read-only.
       if (allowInitialSpiderPlacement && spiderRuntime.agents.length === 3) spiderRuntime.saveCheckpoints();
+      }
     },
     resizeGraph: (scaleX, scaleY) => {
       graphModel.scaleNodes(scaleX, scaleY);
@@ -320,7 +321,7 @@
   window.addEventListener("beforeunload", flushAllPersistence);
   window.addEventListener("resize", viewport.resize, { passive: true });
   window.addEventListener("knowcraft:theme-change", () => {
-    refreshCanvasTheme();
+    viewport.refreshTheme();
     scheduleDraw();
   });
   document.addEventListener("visibilitychange", () => {

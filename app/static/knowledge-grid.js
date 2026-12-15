@@ -33,8 +33,6 @@
   const pointer = { x: -10000, y: -10000, active: false };
   let width = 0, height = 0, dpr = 1;
     // Keep transient elements separately so animation never scans the full graph.
-  const dynamicNodes = new Set();
-  const dynamicLinks = new Set();
   // [MODULE 02: GRAPH MODEL]
   // Identity and spatial indexes are delegated to graph-model.js.
   const graphModelFactory = window.KnowcraftGridGraphModel;
@@ -65,8 +63,6 @@
     getGraphReady: () => graphPersistence.ready,
     flushGraphSave: () => graphPersistence.flushGraphSave(),
     getViewport: () => ({ width, height }),
-    dynamicNodes,
-    dynamicLinks,
     saveGraph: () => graphPersistence.saveGraph(),
     onGraphMutation: () => renderer?.syncGraph(),
     onGraphVisualChange: () => renderer?.invalidate(),
@@ -77,7 +73,7 @@
   if (!rendererFactory) return;
   renderer = rendererFactory.create({
     document, canvas, baseCtx, maskCtx, ctx,
-    graphModel, spiderRuntime, dynamicNodes, dynamicLinks, reducedMotion,
+    graphModel, spiderRuntime, dynamicNodes: spiderRuntime.dynamicNodes, dynamicLinks: spiderRuntime.dynamicLinks, reducedMotion,
     getViewport: () => ({ width, height }),
     getDpr: () => dpr,
     getPointer: () => pointer
@@ -95,7 +91,7 @@
     isReducedMotion: () => reducedMotion.matches,
     requestFrame: callback => requestAnimationFrame(callback),
     cancelFrame: id => cancelAnimationFrame(id),
-    spiderRuntime, graphModel, dynamicNodes, dynamicLinks,
+    spiderRuntime, graphModel, dynamicNodes: spiderRuntime.dynamicNodes, dynamicLinks: spiderRuntime.dynamicLinks,
     onGraphMutation: () => renderer.syncGraph(),
     markCacheDirty: () => renderer.invalidate(),
     saveGraph: () => graphPersistence.saveGraph()

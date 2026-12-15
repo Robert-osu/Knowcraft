@@ -615,3 +615,10 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   #flashcard-panel .review-show,
   .forgotten-card-modal .forgotten-card-confirm {transition:none}
 }
+
+/* Override the legacy modal rule that hid the card's own decorative pseudo-elements. */
+.forgotten-card-modal .forgotten-card-modal-card::before,
+.forgotten-card-modal .forgotten-card-modal-card::after {
+  content:"" !important;
+  display:block !important;
+}

@@ -1371,13 +1371,6 @@
     // Initialize the graph exactly once. Later resizes scale the live graph
     // and spider positions; they never reload the snapshot or restart agents.
     if (!graphInitialized) {
-      const hadSavedSpiderState = localStorage.getItem(SPIDER_STORAGE_KEY) !== null;
-      const hadSavedGraphState =
-        localStorage.getItem(GRAPH_STORAGE_KEY) !== null ||
-        localStorage.getItem(GRAPH_BACKUP_KEY) !== null;
-      // A saved graph does not imply that spider checkpoints exist.
-      // If spiders have no saved state, persist their initial placement now.
-      allowInitialSpiderPlacement = !hadSavedSpiderState;
       const restored = restoreGraph();
       if (!restored) {
         // If neither the primary nor backup graph snapshot can be restored,
@@ -1387,6 +1380,21 @@
         graphPersistenceReady = true;
         allowInitialSpiderPlacement = true;
       }
+      // A checkpoint is complete only when it contains three distinct node
+      // IDs that actually exist in the graph we are about to use. A stale,
+      // empty, or partial storage entry must not suppress saving fresh starts.
+      let savedSpiderNodes = null;
+      try {
+        savedSpiderNodes = JSON.parse(localStorage.getItem(SPIDER_STORAGE_KEY) || "null");
+      } catch (_) {}
+      if (!Array.isArray(savedSpiderNodes)) savedSpiderNodes = [];
+      const savedSpiderIds = savedSpiderNodes.map(item => item?.nodeId);
+      const hasCompleteSavedSpiderState = savedSpiderIds.length === 3 &&
+        savedSpiderIds.every(Number.isInteger) &&
+        new Set(savedSpiderIds).size === 3 &&
+        savedSpiderIds.every(id => nodes.some(node => node.id === id));
+      allowInitialSpiderPlacement = !hasCompleteSavedSpiderState;
+
       // Spider initialization is a separate phase: run exactly once after
       // either the saved graph has been restored or a new graph has been built.
       startSpider();

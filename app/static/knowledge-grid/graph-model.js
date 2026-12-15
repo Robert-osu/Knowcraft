@@ -4,6 +4,10 @@
   function createGraphModel(cellSize = 175) {
     let linksByKey = new Map(), spatialBuckets = new Map();
     const nodes = [], links = [];
+    // Membership checks happen in animation updates; keep them O(1) without
+    // changing the public arrays or their stable object identities.
+    const nodeSet = new Set();
+    const linkSet = new Set();
     const listeners = new Set();
     let batchDepth = 0, batchChanged = false;
     let nextNodeId = 0;
@@ -21,7 +25,7 @@
     const replace = (target, source) => target.splice(0, target.length, ...source);
     function allocateNodeId() { return nextNodeId++; }
     function updateNode(node, changes) {
-      if (!node || !nodes.includes(node) || !changes || typeof changes !== "object") return false;
+      if (!node || !nodeSet.has(node) || !changes || typeof changes !== "object") return false;
       const moves = Number.isFinite(changes.x) || Number.isFinite(changes.y);
       if (moves) removeSpatialNode(node);
       Object.assign(node, changes);
@@ -30,7 +34,7 @@
       return true;
     }
     function updateLink(link, changes) {
-      if (!link || !links.includes(link) || !changes || typeof changes !== "object") return false;
+      if (!link || !linkSet.has(link) || !changes || typeof changes !== "object") return false;
       Object.assign(link, changes);
       if (Object.prototype.hasOwnProperty.call(changes, "dynamic") ||
           Object.prototype.hasOwnProperty.call(changes, "retractFrom")) notify();
@@ -44,8 +48,8 @@
       return true;
     }
     function addNode(node) {
-      if (!node || !Number.isInteger(node.id) || nodes.some(item => item.id === node.id)) return null;
-      node.index = nodes.length; nodes.push(node); nextNodeId = Math.max(nextNodeId, node.id + 1);
+      if (!node || !Number.isInteger(node.id) || nodeSet.has(node) || nodes.some(item => item.id === node.id)) return null;
+      node.index = nodes.length; nodes.push(node); nodeSet.add(node); nextNodeId = Math.max(nextNodeId, node.id + 1);
       indexSpatialNode(node);
       notify();
       return node;
@@ -55,11 +59,14 @@
     function removeLinks(linksToRemove) {
       const removed = new Set(linksToRemove);
       for (const link of removed) {
+        if (!linkSet.has(link)) continue;
+        linkSet.delete(link);
         unregisterLink(link);
         link.a.links = (link.a.links || []).filter(item => item !== link);
         link.b.links = (link.b.links || []).filter(item => item !== link);
       }
       replace(links, links.filter(link => !removed.has(link)));
+      for (const link of removed) linkSet.delete(link);
       if (removed.size) notify();
       return links;
     }
@@ -128,6 +135,10 @@
       }
       replace(nodes, restoredNodes);
       replace(links, restoredLinks);
+      nodeSet.clear();
+      linkSet.clear();
+      for (const node of restoredNodes) nodeSet.add(node);
+      for (const link of restoredLinks) linkSet.add(link);
       nextNodeId = Math.max(Number.isInteger(snapshot.nextNodeId) ? snapshot.nextNodeId : 0, ...nodes.map(node => node.id + 1));
       resetLinks();
       for (const link of links) registerLink(link);
@@ -142,6 +153,7 @@
       const side = noise(a.id, b.id, 37) > .5 ? 1 : -1;
       const link = { a, b, type, bend, side, alpha, targetAlpha: 1, dynamic: alpha < 1 };
       links.push(link);
+      linkSet.add(link);
       registerLink(link);
       (a.links ||= []).push(link);
       (b.links ||= []).push(link);
@@ -195,7 +207,9 @@
 
     function buildGraph({ width, height }) {
       batchDepth += 1;
-      resetLinks(); replace(nodes, []); replace(links, []); nextNodeId = 0;
+      resetLinks(); replace(nodes, []); replace(links, []);
+      nodeSet.clear(); linkSet.clear();
+      nextNodeId = 0;
       const builtNodes = [];
       const addGeneratedLink = (a, b, type) => addLink(a, b, type, 1);
       const spacing = width < 600 ? 92 : 116;
@@ -240,6 +254,8 @@
       }
 
       replace(nodes, builtNodes);
+      nodeSet.clear();
+      for (const node of builtNodes) nodeSet.add(node);
       rebuildSpatialIndex(nodes);
       for (const node of nodes) {
         if (noise(node.id, 0, 31) > .965) {

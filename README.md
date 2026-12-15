@@ -1,12 +1,16 @@
 # DevRoadmap
 
+<p align="center">
+  <img src="docs/images/2026-12-15_18-56-45.gif" alt="Демонстрация приложения" width="100%">
+</p>
+
 Локальное веб-приложение для развития Backend-компетенций. Roadmap объединяет теорию, задания для закрепления знаний и ссылки на код, подтверждающие практический опыт.
 
 ## Запуск
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate       # Windows: .venv\Scripts\activate
+source .venv/bin/activate       # Windows: .venv\\Scripts\\activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
@@ -55,15 +59,15 @@ The app includes a small spaced-repetition system powered by FSRS.
 
 Install/update dependencies in the project virtual environment:
 
-\`\`\`bash
+```bash
 uv pip install --python .venv/bin/python -r requirements.txt
-\`\`\`
+```
 
 Start the app as usual:
 
-\`\`\`bash
+```bash
 uv run --python .venv/bin/python uvicorn app.main:app --reload
-\`\`\`
+```
 
 Open the floating **Повторение** button in the bottom-right corner to study cards.
 Create cards with a question, answer, example, category, optional roadmap topic,
@@ -71,12 +75,12 @@ stage, and GitHub link. Reviews are scheduled by FSRS; the three review buttons
 map to Again, Good, and Easy.
 
 Flashcard API:
-- \`GET /api/flashcards\` — list cards
-- \`GET /api/flashcards/due\` — cards due now
-- \`GET /api/flashcards/summary\` — counts
-- \`POST /api/flashcards\` — create a card
-- \`PATCH /api/flashcards/{id}\` — edit a card
-- \`DELETE /api/flashcards/{id}\` — delete a card and its review history
-- \`POST /api/flashcards/{id}/review\` — submit \`again\`, \`good\`, or \`easy\`
+- `GET /api/flashcards` — list cards
+- `GET /api/flashcards/due` — cards due now
+- `GET /api/flashcards/summary` — counts
+- `POST /api/flashcards` — create a card
+- `PATCH /api/flashcards/{id}` — edit a card
+- `DELETE /api/flashcards/{id}` — delete a card and its review history
+- `POST /api/flashcards/{id}/review` — submit `again`, `good`, or `easy`
 
 Existing SQLite data is preserved. New tables are created automatically on startup.

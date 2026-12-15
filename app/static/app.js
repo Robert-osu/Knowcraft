@@ -1236,8 +1236,8 @@ function renderReviewCard() {
 
 
 $("flashcard-launcher").addEventListener("click",()=> {
-  // The launcher opens the review panel; it never closes an active session.
   if ($("flashcard-panel").classList.contains("hidden")) openFlashcardPanel();
+  else closeFlashcardPanel();
 });
 $("close-flashcards").addEventListener("click",closeFlashcardPanel);
 $("show-review-answer").addEventListener("click",()=>{

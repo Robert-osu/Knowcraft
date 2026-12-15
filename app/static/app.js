@@ -1288,7 +1288,10 @@ function createForgottenCardModal() {
   const cardShell = source.cloneNode(true);
   cardShell.removeAttribute("id");
   cardShell.classList.add("forgotten-card-modal-card");
-  cardShell.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
+  cardShell.querySelectorAll("[id]").forEach(element => {
+    const originalId = element.id;
+    element.id = "forgotten-" + originalId;
+  });
   const sourceRect = source.getBoundingClientRect();
   const flip = document.createElement("div");
   flip.className = "forgotten-card-flip";

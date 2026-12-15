@@ -16,7 +16,7 @@
       const complete = ids.length === 3 &&
         ids.every(Number.isInteger) &&
         new Set(ids).size === 3 &&
-        ids.every(id => graphModel.nodes.some(node => node.id === id));
+        ids.every(id => graphModel.getNodeById(id) !== null);
 
       spiderRuntime.start();
       if (!complete && spiderRuntime.agents.length === 3) {

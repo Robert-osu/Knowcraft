@@ -367,35 +367,41 @@
       spiderPersistenceReady = false;
       return;
     }
-    const candidates = links.filter(link => !link.fading);
+
+    // Keep all three agents visible even if an old or partial spider snapshot
+    // contains a node that no longer exists in the restored graph.
+    const candidates = links.filter(link => !link.fading)
+      .slice()
+      .sort((a, b) => Math.min(a.a.id, a.b.id) - Math.min(b.a.id, b.b.id) ||
+        Math.max(a.a.id, a.b.id) - Math.max(b.a.id, b.b.id));
+    if (!candidates.length) {
+      spiders = [];
+      spider = null;
+      spiderPersistenceReady = false;
+      return;
+    }
+
     let savedNodes = null;
     try { savedNodes = JSON.parse(localStorage.getItem(SPIDER_STORAGE_KEY) || "null"); }
     catch (_) {}
 
-    if (savedNodes !== null) {
-      // One-time migration from the previous route-based snapshot format.
-      if (!Array.isArray(savedNodes) && savedNodes && typeof savedNodes === "object") {
-        savedNodes = [savedNodes];
-      }
-      if (!Array.isArray(savedNodes) || savedNodes.length !== 3) {
-        spiders = [];
-        spider = null;
-        spiderPersistenceReady = false;
-        return;
-      }
-      const restored = [];
-      for (const saved of savedNodes) {
-        const legacyNodeId = saved?.progress >= 1 && Number.isInteger(saved?.toId)
-          ? saved.toId : saved?.fromId;
-        const nodeId = Number.isInteger(saved?.nodeId) ? saved.nodeId : legacyNodeId;
-        const node = Number.isInteger(nodeId)
-          ? nodes.find(item => item.id === nodeId) : null;
-        if (!node) {
-          spiders = [];
-          spider = null;
-          spiderPersistenceReady = false;
-          return;
-        }
+    if (!Array.isArray(savedNodes) && savedNodes && typeof savedNodes === "object") {
+      savedNodes = [savedNodes];
+    }
+    if (!Array.isArray(savedNodes)) savedNodes = [];
+
+    const restored = [];
+    const usedLinks = new Set();
+    for (let index = 0; index < 3; index += 1) {
+      const saved = savedNodes[index];
+      const legacyNodeId = saved?.progress >= 1 && Number.isInteger(saved?.toId)
+        ? saved.toId : saved?.fromId;
+      const nodeId = Number.isInteger(saved?.nodeId) ? saved.nodeId : legacyNodeId;
+      const node = Number.isInteger(nodeId)
+        ? nodes.find(item => item.id === nodeId) : null;
+      let agent = null;
+
+      if (node) {
         const edge = (node.links || [])
           .filter(link => !link.fading && link.alpha > .85)
           .slice()
@@ -404,55 +410,46 @@
             const bNode = b.a === node ? b.b : b.a;
             return aNode.id - bNode.id;
           })[0];
-        if (!edge) {
-          spiders = [];
-          spider = null;
-          spiderPersistenceReady = false;
-          return;
+        if (edge) {
+          const neighbor = edge.a === node ? edge.b : edge.a;
+          usedLinks.add(edge);
+          agent = {
+            link: edge, from: neighbor, to: node, currentNode: node,
+            progress: 1, direction: 1, x: node.x, y: node.y,
+            angle: 0, gaitPhase: 0, progressScale: 1
+          };
         }
-        const neighbor = edge.a === node ? edge.b : edge.a;
-        restored.push({
-          link: edge, from: neighbor, to: node, currentNode: node,
-          progress: 1, direction: 1, x: node.x, y: node.y,
+      }
+
+      // Missing/invalid entries get a stable graph-based placement, never a
+      // random position. Existing valid spider checkpoints remain untouched.
+      if (!agent) {
+        const link = candidates.find(item => !usedLinks.has(item)) || candidates[index % candidates.length];
+        usedLinks.add(link);
+        agent = {
+          link, from: link.a, to: link.b, currentNode: link.a,
+          progress: 0, direction: 1, x: link.a.x, y: link.a.y,
           angle: 0, gaitPhase: 0, progressScale: 1
-        });
+        };
       }
-      spiders = restored;
-      for (const agent of spiders) {
-        spider = agent;
-        updateSpiderPosition();
-      }
-      spider = spiders[0] || null;
-      spiderPersistenceReady = graphPersistenceReady;
-      return;
+      restored.push(agent);
     }
 
-    if (!allowInitialSpiderPlacement || !candidates.length) {
-      spiders = [];
-      spider = null;
-      spiderPersistenceReady = false;
-      return;
-    }
-    const initial = [];
-    const usedLinks = new Set();
-    for (let index = 0; index < 3; index += 1) {
-      const available = candidates.filter(link => !usedLinks.has(link));
-      const pool = available.length ? available : candidates;
-      const link = pool[Math.floor(Math.random() * pool.length)];
-      usedLinks.add(link);
-      initial.push({
-        link, from: link.a, to: link.b, currentNode: link.a,
-        progress: 0, direction: 1, x: 0, y: 0,
-        angle: 0, gaitPhase: 0, progressScale: 1
-      });
-    }
-    spiders = initial;
+    spiders = restored;
     for (const agent of spiders) {
       spider = agent;
       updateSpiderPosition();
     }
     spider = spiders[0] || null;
     spiderPersistenceReady = graphPersistenceReady;
+
+    // Repair a missing/partial snapshot only after all three agents have
+    // valid nodes in the restored graph.
+    if (savedNodes.length !== 3 || restored.some((agent, index) => {
+      const saved = savedNodes[index];
+      return !Number.isInteger(saved?.nodeId) ||
+        saved.nodeId !== agent.currentNode?.id;
+    })) saveSpiderPosition();
   }
 
   function updateSpiderPosition() {

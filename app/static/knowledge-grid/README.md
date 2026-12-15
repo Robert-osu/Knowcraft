@@ -53,7 +53,7 @@ Existing storage keys and the version-1 graph snapshot format are retained:
 
 Graph coordinates are stored normalized to the saved viewport. A valid primary snapshot is preferred; if it is invalid, Persistence tries the backup. Graph writes are debounced and flushed on page exit/visibility changes.
 
-Spider checkpoints store three `{ nodeId }` entries. If a checkpoint node exists in the restored graph, that exact node is authoritative: viewport visibility and edge alpha do not invalidate it. An isolated checkpoint node receives a stationary temporary route until Runtime can create a usable edge. Random placement is used only when the checkpoint node is absent or there is no checkpoint for that spider.
+Spider checkpoints store three `{ nodeId }` entries. If a checkpoint node exists in the restored graph, that exact node is authoritative: viewport visibility and edge alpha do not invalidate it. An isolated checkpoint node receives a stationary temporary route until Runtime can create a usable edge. Random placement is used only when the checkpoint node is absent or there is no checkpoint for that spider. If a restored graph has fewer than three usable distinct nodes, all three independent agents are still created; agents may share a node rather than disappear.
 
 If browser storage is unavailable, Persistence catches storage failures and reports unsuccessful writes. The graph and spiders can still initialize and run in memory.
 

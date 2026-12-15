@@ -33,19 +33,18 @@
     }
     function keyFor(a,b) { return Math.min(a.id,b.id)+":"+Math.max(a.id,b.id); }
     function getLink(a,b) { return linksByKey.get(keyFor(a,b)) || null; }
-    function removeLinks(linksToRemove, context) {
+    function removeLinks(linksToRemove) {
       const removed = new Set(linksToRemove);
       for (const link of removed) {
         unregisterLink(link);
         link.a.links = (link.a.links || []).filter(item => item !== link);
         link.b.links = (link.b.links || []).filter(item => item !== link);
-        context.dynamicLinks.delete(link);
       }
       replace(links, links.filter(link => !removed.has(link)));
       return links;
     }
 
-    function removeNodes(nodesToRemove, context) {
+    function removeNodes(nodesToRemove) {
       const removedNodes = new Set(nodesToRemove);
       const incidentLinks = new Set();
       const affectedNodes = new Set();
@@ -55,17 +54,16 @@
           affectedNodes.add(link.a === node ? link.b : link.a);
         }
         removeSpatialNode(node);
-        context.dynamicNodes.delete(node);
       }
-      removeLinks(incidentLinks, context);
+      removeLinks(incidentLinks);
       replace(nodes, nodes.filter(node => !removedNodes.has(node)));
       nodes.forEach((node, index) => { node.index = index; });
       rebuildSpatialIndex(nodes);
-      return { nodes, links, affectedNodes };
+      return { nodes, links, affectedNodes, removedLinks: incidentLinks };
     }
 
-    function removeNode(node, context) {
-      const result = removeNodes([node], context);
+    function removeNode(node) {
+      const result = removeNodes([node]);
       return result.nodes;
     }
 

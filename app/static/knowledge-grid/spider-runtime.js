@@ -189,7 +189,8 @@
         onGraphMutation();
         const travelLink = addLink(current, node, "thread", 0);
         if (!travelLink) {
-          graphModel.removeNode(node, { dynamicNodes, dynamicLinks });
+          graphModel.removeNode(node);
+          dynamicNodes.delete(node);
           refreshCrowdedCandidate(current);
           onGraphMutation();
           return null;

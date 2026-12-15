@@ -2517,3 +2517,32 @@ body.interface-hidden #interface-visibility-toggle {
 @media (max-width: 560px) {
   .interface-visibility-toggle { top: 10px; right: 10px; }
 }
+
+
+/* The shared study overview belongs to the main content on Roadmap and Progress only. */
+.hero {
+  position: relative;
+  top: auto;
+  z-index: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0 0 22px;
+  --hero-reserved-height: 0px;
+}
+.hero[hidden] { display: none !important; }
+.hero.is-compact {
+  height: auto;
+  min-height: 0;
+  margin: 0 0 22px;
+  padding: 20px 24px;
+}
+.hero.is-compact .hero-current-copy > p,
+.hero.is-compact .current-subject-control,
+.hero.is-compact .hero-current-progress span,
+.hero.is-compact #current-stage-count {
+  display: initial;
+}
+@media (max-width: 560px) {
+  .hero { margin-bottom: 18px; }
+  .hero.is-compact { min-height: 0; margin-bottom: 18px; padding: 17px 16px; }
+}

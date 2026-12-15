@@ -42,8 +42,6 @@
   const graphModel = graphModelFactory.create(175);
   let spiderRuntime = null;
   let renderer = null;
-  let allowInitialSpiderPlacement = false;
-  let graphInitialized = false;
 
   // [MODULE 03: PERSISTENCE]
   const persistenceAdapter = window.KnowcraftGridPersistence;
@@ -102,6 +100,15 @@
     markCacheDirty: () => renderer.invalidate(),
     saveGraph: () => graphPersistence.saveGraph()
   });
+  const bootstrapFactory = window.KnowcraftGridBootstrap;
+  if (!bootstrapFactory) return;
+  const bootstrap = bootstrapFactory.create({
+    graphModel,
+    graphPersistence,
+    spiderRuntime,
+    renderer,
+    getViewport: () => ({ width, height })
+  });
   // [MODULE 07A: VIEWPORT CONTROLLER — canvas sizing and theme]
   // Browser lifecycle adapter; never decides graph or spider identity.
   // [MODULE 07: VIEWPORT CONTROLLER]
@@ -114,37 +121,7 @@
     setViewportState: (nextWidth, nextHeight, nextDpr) => {
       width = nextWidth; height = nextHeight; dpr = nextDpr;
     },
-    isGraphInitialized: () => graphInitialized,
-    setGraphInitialized: value => { graphInitialized = value; },
-    initializeGraph: () => {
-    if (!graphInitialized) {
-      const restored = graphPersistence.restoreGraph();
-      if (restored) {
-        renderer.syncGraph();
-      } else {
-        // Rebuild only when neither the primary nor backup snapshot is usable.
-        graphModel.buildGraph({ width, height, refreshCrowdedCandidate: spiderRuntime.refreshCrowdedCandidate });
-        renderer.syncGraph();
-        allowInitialSpiderPlacement = graphPersistence.saveInitialGraph();
-      }
-      // Checkpoints are meaningful only for the graph snapshot they belong to.
-      const savedSpiderNodes = graphPersistence.restoredFromStorage
-        ? graphPersistence.readSpiderCheckpoints() : [];
-      const savedSpiderIds = savedSpiderNodes.map(item => item?.nodeId);
-      const hasCompleteSavedSpiderState = savedSpiderIds.length === 3 &&
-        savedSpiderIds.every(Number.isInteger) &&
-        new Set(savedSpiderIds).size === 3 &&
-        savedSpiderIds.every(id => graphModel.nodes.some(node => node.id === id));
-      allowInitialSpiderPlacement = !hasCompleteSavedSpiderState;
-
-      // Spider initialization is a separate phase: run exactly once after
-      // either the saved graph has been restored or a new graph has been built.
-      spiderRuntime.start();
-      // Persist initial positions for a new graph, including recovery from
-      // an unusable saved graph. Existing restored snapshots remain read-only.
-      if (allowInitialSpiderPlacement && spiderRuntime.agents.length === 3) spiderRuntime.saveCheckpoints();
-      }
-    },
+    initializeGraph: bootstrap.initializeGraph,
     resizeGraph: (scaleX, scaleY) => {
       graphModel.scaleNodes(scaleX, scaleY);
       renderer.syncGraph();

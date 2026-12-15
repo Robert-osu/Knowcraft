@@ -154,8 +154,53 @@
     ));
   }
 
+  function createController({ graphModel, getViewport, refreshCrowdedCandidate }) {
+    let ready = false;
+    let restoredFromStorage = false;
+    function getGraphData() {
+      const { width, height } = getViewport();
+      return {
+        nodes: graphModel.nodes,
+        links: graphModel.links,
+        width,
+        height,
+        nextNodeId: graphModel.nextNodeId
+      };
+    }
+    function restoreGraph() {
+      const snapshot = readGraphSnapshot();
+      if (!snapshot) return false;
+      const { width, height } = getViewport();
+      const restored = graphModel.hydrate(snapshot, width, height, refreshCrowdedCandidate);
+      if (!restored) return false;
+      ready = true;
+      restoredFromStorage = true;
+      return true;
+    }
+    function saveGraph() {
+      if (!ready) return false;
+      return scheduleGraphSave(getGraphData);
+    }
+    function flush() { return flushGraphSave(getGraphData); }
+    function saveInitialGraph() {
+      ready = true;
+      return writeGraph(getGraphData());
+    }
+    return Object.freeze({
+      restoreGraph,
+      saveGraph,
+      flushGraphSave: flush,
+      saveInitialGraph,
+      readSpiderCheckpoints,
+      writeSpiderCheckpoints,
+      get ready() { return ready; },
+      get restoredFromStorage() { return restoredFromStorage; }
+    });
+  }
+
   window.KnowcraftGridPersistence = Object.freeze({
     keys: KEYS,
+    createController,
     readGraphSnapshot,
     writeGraphSnapshot,
     writeGraph,

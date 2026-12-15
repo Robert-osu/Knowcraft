@@ -43,11 +43,7 @@
   const nodes = graphModel.nodes;
   const links = graphModel.links;
   const crowdedNodeCandidates = new Set();
-  let positionX = new Float32Array(0), positionY = new Float32Array(0);
-  let palette = null;
-  const staticCanvas = document.createElement("canvas");
-  const staticCtx = staticCanvas.getContext("2d", { alpha: true });
-  let staticCacheDirty = true;
+  let renderer = null;
   let allowInitialSpiderPlacement = false;
   let graphPersistenceReady = false;
   let graphInitialized = false;
@@ -64,9 +60,7 @@
 
   function buildGraph() {
     const built = graphModel.buildGraph({ width, height, refreshCrowdedCandidate });
-    positionX = Float32Array.from(nodes, node => node.x);
-    positionY = Float32Array.from(nodes, node => node.y);
-    staticCacheDirty = true;
+    renderer?.syncGraph();
     saveGraph();
   }
 
@@ -94,9 +88,7 @@
     if (!snapshot) return false;
     const restoredGraph = graphModel.hydrate(snapshot, width, height, refreshCrowdedCandidate);
     if (!restoredGraph) return false;
-    positionX = Float32Array.from(nodes, node => node.x);
-    positionY = Float32Array.from(nodes, node => node.y);
-    staticCacheDirty = true;
+    renderer?.syncGraph();
     graphPersistenceReady = true;
     graphRestoredFromStorage = true;
     // Restoring is read-only. Do not schedule a graph rewrite just because
@@ -122,27 +114,19 @@
     crowdedNodeCandidates,
     refreshCrowdedCandidate,
     saveGraph,
-    onGraphMutation: () => {
-      positionX = Float32Array.from(nodes, node => node.x);
-      positionY = Float32Array.from(nodes, node => node.y);
-    },
-    onGraphVisualChange: () => { staticCacheDirty = true; },
+    onGraphMutation: () => renderer?.syncGraph(),
+    onGraphVisualChange: () => renderer?.invalidate(),
     getNow: () => performance.now()
   });
   // [MODULE 05: RENDERER]
   const rendererFactory = window.KnowcraftGridRenderer;
   if (!rendererFactory) return;
-  const renderer = rendererFactory.create({
-    canvas, baseCtx, maskCtx, ctx, staticCanvas, staticCtx,
+  renderer = rendererFactory.create({
+    document, canvas, baseCtx, maskCtx, ctx,
     graphModel, spiderRuntime, dynamicNodes, dynamicLinks, reducedMotion,
     getViewport: () => ({ width, height }),
     getDpr: () => dpr,
-    getPositionX: () => positionX,
-    getPositionY: () => positionY,
-    getPalette: () => palette,
-    getPointer: () => pointer,
-    isStaticCacheDirty: () => staticCacheDirty,
-    clearStaticCacheDirty: () => { staticCacheDirty = false; }
+    getPointer: () => pointer
   });
   function draw(now) { renderer.draw(now); }
 
@@ -159,11 +143,8 @@
     cancelFrame: id => cancelAnimationFrame(id),
     spiderRuntime, graphModel, dynamicNodes, dynamicLinks, crowdedNodeCandidates,
     refreshCrowdedCandidate,
-    onGraphMutation: () => {
-      positionX = Float32Array.from(nodes, node => node.x);
-      positionY = Float32Array.from(nodes, node => node.y);
-    },
-    markCacheDirty: () => { staticCacheDirty = true; },
+    onGraphMutation: () => renderer.syncGraph(),
+    markCacheDirty: () => renderer.invalidate(),
     saveGraph
   });
   // [MODULE 07A: VIEWPORT CONTROLLER — canvas sizing and theme]
@@ -217,14 +198,13 @@
     },
     resizeGraph: (scaleX, scaleY) => {
       graphModel.scaleNodes(scaleX, scaleY);
-      positionX = Float32Array.from(nodes, node => node.x);
-      positionY = Float32Array.from(nodes, node => node.y);
+      renderer.syncGraph();
       for (const agent of spiderRuntime.agents) spiderRuntime.updatePosition(agent);
-      staticCacheDirty = true;
+      renderer.invalidate();
     },
-    setPalette: value => { palette = value; },
-    markCacheDirty: () => { staticCacheDirty = true; },
-    isCacheDirty: () => staticCacheDirty
+    setPalette: value => renderer.setPalette(value),
+    markCacheDirty: () => renderer.invalidate(),
+    isCacheDirty: () => renderer.isDirty()
   });
 
   // [MODULE 08: EVENT ADAPTERS]

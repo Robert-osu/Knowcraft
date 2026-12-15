@@ -535,6 +535,16 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   height:100%;
   transform-style:preserve-3d;
 }
+.forgotten-card-modal .forgotten-card-face {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+}
+.forgotten-card-modal .forgotten-card-face-front {transform:rotateY(0deg)}
+.forgotten-card-modal .forgotten-card-face-back {transform:rotateY(180deg)}
 .forgotten-card-modal .forgotten-card-modal-card {
   width:100%;
   height:100%;

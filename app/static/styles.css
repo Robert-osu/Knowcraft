@@ -1991,7 +1991,7 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   .sidebar .nav-item{
     position: relative;
     flex: 0 0 auto;
-    width: 176px;
+    width: 192px;
     min-height: 48px;
     padding: 11px 38px 11px 14px;
     border: 1px solid rgba(135,151,190,.22);
@@ -2002,7 +2002,7 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
     text-align: left;
     white-space: nowrap;
     box-shadow: 0 5px 18px rgba(9,14,28,.13);
-    transform: translateX(-138px);
+    transform: translateX(-154px);
     transition: transform .28s cubic-bezier(.2,.75,.25,1),
                 background .18s ease, color .18s ease, box-shadow .18s ease;
   }

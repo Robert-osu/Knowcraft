@@ -4,7 +4,7 @@
   function createScheduler({
     render, isHidden, isReducedMotion, requestFrame, cancelFrame,
     spiderRuntime, graphModel, dynamicNodes, dynamicLinks,
-    onGraphMutation, markCacheDirty, saveGraph
+    markCacheDirty, saveGraph
   }) {
     let frameId = 0;
     let lastFrameAt = 0;
@@ -31,7 +31,6 @@
       for (const node of completedRetractions) dynamicNodes.delete(node);
       for (const link of removed.removedLinks) dynamicLinks.delete(link);
       for (const node of removed.affectedNodes) spiderRuntime.refreshCrowdedCandidate(node);
-      onGraphMutation();
       markCacheDirty();
       saveGraph();
     }

@@ -43,14 +43,13 @@
   const nodes = graphModel.nodes;
   const links = graphModel.links;
   const crowdedNodeCandidates = new Set();
-  let retractingCrowdedNode = null;
   let positionX = new Float32Array(0), positionY = new Float32Array(0);
   let palette = null;
   let previousMask = null;
   const staticCanvas = document.createElement("canvas");
   const staticCtx = staticCanvas.getContext("2d", { alpha: true });
   let staticCacheDirty = true;
-  let spider = null, spiders = [], lastSpiderGrowthAt = -Infinity;
+  let spider = null, spiders = [];
   let allowInitialSpiderPlacement = false;
   // Spider persistence is locked until graph and all spider routes are initialized.
   let graphPersistenceReady = false;
@@ -142,7 +141,17 @@
     getGraphRestored: () => graphRestoredFromStorage,
     getGraphReady: () => graphPersistenceReady,
     flushGraphSave,
-    getViewport: () => ({ width, height })
+    getViewport: () => ({ width, height }),
+    dynamicNodes,
+    dynamicLinks,
+    crowdedNodeCandidates,
+    refreshCrowdedCandidate,
+    saveGraph,
+    onGraphMutation: () => {
+      positionX = Float32Array.from(nodes, node => node.x);
+      positionY = Float32Array.from(nodes, node => node.y);
+    },
+    onGraphVisualChange: () => { staticCacheDirty = true; }
   });
   spiders = spiderRuntime.agents;
 
@@ -636,7 +645,7 @@
     }
     if (completedRetractions.length) {
       for (const node of completedRetractions) {
-        if (retractingCrowdedNode === node) retractingCrowdedNode = null;
+        spiderRuntime.completeRetraction(node);
         crowdedNodeCandidates.delete(node);
       }
       graphModel.removeNodes(completedRetractions, {

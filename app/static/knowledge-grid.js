@@ -32,7 +32,7 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointer = { x: -10000, y: -10000, active: false };
   let width = 0, height = 0, dpr = 1, frame = 0, lastFrame = 0;
-  let nodes = [], links = [], nextNodeId = 0;
+  let nodes = [], links = [];
   // Keep transient elements separately so animation never scans the full graph.
   const dynamicNodes = new Set();
   const dynamicLinks = new Set();
@@ -41,6 +41,8 @@
   const graphModelFactory = window.KnowcraftGridGraphModel;
   if (!graphModelFactory) return;
   const graphModel = graphModelFactory.create(175);
+  nodes = graphModel.nodes;
+  links = graphModel.links;
   const crowdedNodeCandidates = new Set();
   let retractingCrowdedNode = null;
   let positionX = new Float32Array(0), positionY = new Float32Array(0);
@@ -60,21 +62,13 @@
   // Graph construction and deterministic geometry are delegated to graph-model.js.
   function addLink(a, b, type = "thread", alpha = 1) {
     return graphModel.addLink(a, b, type, alpha, {
-      links,
       dynamicLinks,
       refreshCrowdedCandidate
     });
   }
 
   function buildGraph() {
-    links = [];
-    const built = graphModel.buildGraph({
-      width,
-      height,
-      addLink
-    });
-    nodes = built.nodes;
-    nextNodeId = built.nextNodeId;
+    const built = graphModel.buildGraph({ width, height, refreshCrowdedCandidate });
     positionX = Float32Array.from(nodes, node => node.x);
     positionY = Float32Array.from(nodes, node => node.y);
     staticCacheDirty = true;
@@ -145,9 +139,6 @@
     if (!snapshot) return false;
     const restoredGraph = graphModel.hydrate(snapshot, width, height, refreshCrowdedCandidate);
     if (!restoredGraph) return false;
-    nodes = restoredGraph.nodes;
-    links = restoredGraph.links;
-    nextNodeId = restoredGraph.nextNodeId;
     positionX = Float32Array.from(nodes, node => node.x);
     positionY = Float32Array.from(nodes, node => node.y);
     staticCacheDirty = true;
@@ -335,20 +326,19 @@
       if (x < 24 || x > width - 24 || y < 24 || y > height - 24) continue;
       if (graphModel.querySpatialNodes({ x, y }, 42).length) continue;
       const node = {
-        x, y, weight: .85, id: nextNodeId++, index: nodes.length,
+        x, y, weight: .85, id: graphModel.allocateNodeId(), index: nodes.length,
         seed: graphModel.noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now(),
         pendingAnchor: anchor || null,
         freshGrowth: true
       };
-      nodes.push(node);
-      graphModel.indexSpatialNode(node);
+      graphModel.addNode(node);
       dynamicNodes.add(node);
       positionX = Float32Array.from(nodes, item => item.x);
       positionY = Float32Array.from(nodes, item => item.y);
       // At creation time the endpoint is connected only to the current junction.
       const travelLink = addLink(current, node, "thread", 0);
       if (!travelLink) {
-        nodes = graphModel.removeNode(node, { nodes, links, dynamicNodes, dynamicLinks });
+        graphModel.removeNode(node, { dynamicNodes, dynamicLinks, refreshCrowdedCandidate });
         positionX = Float32Array.from(nodes, item => item.x);
         positionY = Float32Array.from(nodes, item => item.y);
         return null;
@@ -1046,11 +1036,9 @@
         if (retractingCrowdedNode === node) retractingCrowdedNode = null;
         crowdedNodeCandidates.delete(node);
       }
-      const removed = graphModel.removeNodes(completedRetractions, {
-        nodes, links, dynamicNodes, dynamicLinks, refreshCrowdedCandidate
+      graphModel.removeNodes(completedRetractions, {
+        dynamicNodes, dynamicLinks, refreshCrowdedCandidate
       });
-      nodes = removed.nodes;
-      links = removed.links;
       positionX = Float32Array.from(nodes, node => node.x);
       positionY = Float32Array.from(nodes, node => node.y);
       staticCacheDirty = true;
@@ -1081,7 +1069,7 @@
     const expiredLinks = Array.from(dynamicLinks).filter(link => link.fading && link.alpha < .035);
     if (expiredLinks.length) {
       const expired = new Set(expiredLinks);
-      links = graphModel.removeLinks(expiredLinks, { links, dynamicLinks });
+      graphModel.removeLinks(expiredLinks, { dynamicLinks });
       staticCacheDirty = true;
       saveGraph();
     }

@@ -1,7 +1,6 @@
 /* Knowcraft knowledge field: a quiet, interactive canvas layer. */
 #knowledge-grid-background,
 #knowledge-grid-mask,
-#knowledge-grid-cursor,
 #knowledge-grid-dynamic {
   filter: none;
   box-shadow: none;
@@ -10,7 +9,6 @@
 }
 #knowledge-grid-background,
 #knowledge-grid-mask,
-#knowledge-grid-cursor,
 #knowledge-grid-dynamic {
   position: fixed;
   inset: 0;
@@ -27,7 +25,6 @@
   z-index: 0;
   opacity: 1;
 }
-#knowledge-grid-cursor {
   z-index: 1;
   opacity: .78;
 }
@@ -35,16 +32,14 @@
   z-index: 1;
   opacity: .78;
 }
-body > :not(#knowledge-grid-background):not(#knowledge-grid-mask):not(#knowledge-grid-cursor):not(#knowledge-grid-dynamic) {
+body > :not(#knowledge-grid-background):not(#knowledge-grid-mask):not(#knowledge-grid-dynamic) {
   z-index: 1;
 }
 @media (max-width: 560px) {
   #knowledge-grid-background,
-  #knowledge-grid-cursor,
   #knowledge-grid-dynamic { opacity: .58; }
 }
 @media (prefers-reduced-transparency: reduce) {
   #knowledge-grid-background,
-  #knowledge-grid-cursor,
   #knowledge-grid-dynamic { opacity: .42; }
 }

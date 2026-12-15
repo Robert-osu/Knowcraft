@@ -5,6 +5,55 @@
     let linksByKey = new Map(), spatialBuckets = new Map();
     function keyFor(a,b) { return Math.min(a.id,b.id)+":"+Math.max(a.id,b.id); }
     function getLink(a,b) { return linksByKey.get(keyFor(a,b)) || null; }
+    function hydrate(snapshot, width, height, refreshCrowdedCandidate) {
+      if (!snapshot || !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.links)) return null;
+      const nodes = [], byId = new Map();
+      for (const item of snapshot.nodes) {
+        if (!Number.isInteger(item.id) || !Number.isFinite(item.x) ||
+            !Number.isFinite(item.y) || !Number.isFinite(item.weight) ||
+            !Number.isFinite(item.seed) || byId.has(item.id)) return null;
+        const node = {
+          x: item.x * width, y: item.y * height,
+          weight: Math.max(.1, Math.min(4, item.weight)),
+          id: item.id, index: nodes.length, seed: item.seed,
+          alpha: 1, born: 0
+        };
+        nodes.push(node);
+        byId.set(node.id, node);
+      }
+      const links = [];
+      for (const item of snapshot.links) {
+        const a = byId.get(item.a), b = byId.get(item.b);
+        if (!a || !b || a === b) continue;
+        const link = {
+          a, b,
+          type: ["thread", "cross", "anchor", "spoke"].includes(item.type) ? item.type : "thread",
+          bend: Number.isFinite(item.bend) ? item.bend : .018,
+          side: item.side === -1 ? -1 : 1,
+          alpha: 1, targetAlpha: 1, dynamic: false
+        };
+        links.push(link);
+        (a.links ||= []).push(link);
+        (b.links ||= []).push(link);
+      }
+      if (nodes.length < 2 || !links.length) return null;
+      for (let i = 0; i < snapshot.nodes.length; i += 1) {
+        const anchorId = snapshot.nodes[i].pendingAnchorId;
+        if (anchorId !== null && anchorId !== undefined) {
+          nodes[i].pendingAnchor = byId.get(anchorId) || null;
+        }
+      }
+      resetLinks();
+      for (const link of links) registerLink(link);
+      rebuildSpatialIndex(nodes);
+      for (const node of nodes) refreshCrowdedCandidate(node);
+      const nextNodeId = Math.max(
+        Number.isInteger(snapshot.nextNodeId) ? snapshot.nextNodeId : 0,
+        ...nodes.map(node => node.id + 1)
+      );
+      return { nodes, links, nextNodeId };
+    }
+
     function addLink(a, b, type = "thread", alpha = 1, context) {
       if (!a || !b || a === b || hasLink(a, b)) return null;
       const bend = type === "thread" ? .018 : type === "anchor" ? .055 : .105;
@@ -122,7 +171,7 @@
       return { nodes, nextNodeId };
     }
 
-    return Object.freeze({keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,rebuildSpatialIndex,querySpatialNodes,noise,distance,addLink,buildGraph});
+    return Object.freeze({keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,rebuildSpatialIndex,querySpatialNodes,noise,distance,addLink,buildGraph,hydrate});
   }
   window.KnowcraftGridGraphModel=Object.freeze({create:createGraphModel});
 })();

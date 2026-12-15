@@ -32,8 +32,7 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointer = { x: -10000, y: -10000, active: false };
   let width = 0, height = 0, dpr = 1, frame = 0, lastFrame = 0;
-  let nodes = [], links = [];
-  // Keep transient elements separately so animation never scans the full graph.
+    // Keep transient elements separately so animation never scans the full graph.
   const dynamicNodes = new Set();
   const dynamicLinks = new Set();
   // [MODULE 02: GRAPH MODEL]
@@ -41,8 +40,8 @@
   const graphModelFactory = window.KnowcraftGridGraphModel;
   if (!graphModelFactory) return;
   const graphModel = graphModelFactory.create(175);
-  nodes = graphModel.nodes;
-  links = graphModel.links;
+  const nodes = graphModel.nodes;
+  const links = graphModel.links;
   const crowdedNodeCandidates = new Set();
   let retractingCrowdedNode = null;
   let positionX = new Float32Array(0), positionY = new Float32Array(0);
@@ -180,10 +179,6 @@
     // authoritative even if it is temporarily isolated. The synthetic
     // zero-length route keeps that spider alive at the exact saved node;
     // route planning can grow a real edge later.
-    const candidates = links.filter(link => !link.fading && link.a && link.b)
-      .slice()
-      .sort((a, b) => Math.min(a.a.id, a.b.id) - Math.min(b.a.id, b.b.id) ||
-        Math.max(a.a.id, a.b.id) - Math.max(b.a.id, b.b.id));
     const stationaryRoute = node => ({
       a: node, b: node, bend: 0, side: 1,
       alpha: 1, targetAlpha: 1, dynamic: false, stationary: true

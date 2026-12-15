@@ -1375,7 +1375,9 @@
       const hadSavedGraphState =
         localStorage.getItem(GRAPH_STORAGE_KEY) !== null ||
         localStorage.getItem(GRAPH_BACKUP_KEY) !== null;
-      allowInitialSpiderPlacement = !hadSavedSpiderState && !hadSavedGraphState;
+      // A saved graph does not imply that spider checkpoints exist.
+      // If spiders have no saved state, persist their initial placement now.
+      allowInitialSpiderPlacement = !hadSavedSpiderState;
       const restored = restoreGraph();
       if (!restored) {
         // If neither the primary nor backup graph snapshot can be restored,

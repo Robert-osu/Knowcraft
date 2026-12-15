@@ -368,9 +368,7 @@
       return;
     }
 
-    // Keep all three agents visible even if an old or partial spider snapshot
-    // contains a node that no longer exists in the restored graph.
-    const candidates = links.filter(link => !link.fading)
+    const candidates = links.filter(link => !link.fading && link.a && link.b)
       .slice()
       .sort((a, b) => Math.min(a.a.id, a.b.id) - Math.min(b.a.id, b.b.id) ||
         Math.max(a.a.id, a.b.id) - Math.max(b.a.id, b.b.id));
@@ -384,55 +382,65 @@
     let savedNodes = null;
     try { savedNodes = JSON.parse(localStorage.getItem(SPIDER_STORAGE_KEY) || "null"); }
     catch (_) {}
-
     if (!Array.isArray(savedNodes) && savedNodes && typeof savedNodes === "object") {
       savedNodes = [savedNodes];
     }
     if (!Array.isArray(savedNodes)) savedNodes = [];
 
     const restored = [];
-    const usedLinks = new Set();
+    const claimedNodes = new Set();
+    const claimedLinks = new Set();
+
     for (let index = 0; index < 3; index += 1) {
       const saved = savedNodes[index];
       const legacyNodeId = saved?.progress >= 1 && Number.isInteger(saved?.toId)
         ? saved.toId : saved?.fromId;
       const nodeId = Number.isInteger(saved?.nodeId) ? saved.nodeId : legacyNodeId;
-      const node = Number.isInteger(nodeId)
+      let node = Number.isInteger(nodeId)
         ? nodes.find(item => item.id === nodeId) : null;
-      let agent = null;
+      let edge = node
+        ? (node.links || []).filter(link => !link.fading && link.alpha > .85)
+            .slice().sort((a, b) => {
+              const an = a.a === node ? a.b : a.a;
+              const bn = b.a === node ? b.b : b.a;
+              return an.id - bn.id;
+            }).find(link => !claimedLinks.has(link))
+        : null;
 
-      if (node) {
-        const edge = (node.links || [])
-          .filter(link => !link.fading && link.alpha > .85)
-          .slice()
-          .sort((a, b) => {
-            const aNode = a.a === node ? a.b : a.a;
-            const bNode = b.a === node ? b.b : b.a;
-            return aNode.id - bNode.id;
-          })[0];
-        if (edge) {
-          const neighbor = edge.a === node ? edge.b : edge.a;
-          usedLinks.add(edge);
-          agent = {
-            link: edge, from: neighbor, to: node, currentNode: node,
-            progress: 1, direction: 1, x: node.x, y: node.y,
-            angle: 0, gaitPhase: 0, progressScale: 1
-          };
+      // Duplicate checkpoints would stack spiders on the same pixel. Keep
+      // the first valid checkpoint and place later duplicates on distinct,
+      // deterministic nodes of the restored graph.
+      if (!node || claimedNodes.has(node.id) || !edge) {
+        const alternative = candidates
+          .filter(link => !claimedLinks.has(link))
+          .map(link => ({
+            link,
+            node: !claimedNodes.has(link.a.id) ? link.a :
+              (!claimedNodes.has(link.b.id) ? link.b : null)
+          }))
+          .find(item => item.node);
+        if (alternative) {
+          node = alternative.node;
+          edge = alternative.link;
+        } else {
+          const alternativeNode = nodes.find(item => !claimedNodes.has(item.id) &&
+            (item.links || []).some(link => !link.fading));
+          if (alternativeNode) {
+            node = alternativeNode;
+            edge = (node.links || []).find(link => !link.fading);
+          }
         }
       }
 
-      // Missing/invalid entries get a stable graph-based placement, never a
-      // random position. Existing valid spider checkpoints remain untouched.
-      if (!agent) {
-        const link = candidates.find(item => !usedLinks.has(item)) || candidates[index % candidates.length];
-        usedLinks.add(link);
-        agent = {
-          link, from: link.a, to: link.b, currentNode: link.a,
-          progress: 0, direction: 1, x: link.a.x, y: link.a.y,
-          angle: 0, gaitPhase: 0, progressScale: 1
-        };
-      }
-      restored.push(agent);
+      if (!node || !edge) continue;
+      const neighbor = edge.a === node ? edge.b : edge.a;
+      claimedNodes.add(node.id);
+      claimedLinks.add(edge);
+      restored.push({
+        link: edge, from: neighbor, to: node, currentNode: node,
+        progress: 1, direction: 1, x: node.x, y: node.y,
+        angle: 0, gaitPhase: 0, progressScale: 1
+      });
     }
 
     spiders = restored;
@@ -443,13 +451,12 @@
     spider = spiders[0] || null;
     spiderPersistenceReady = graphPersistenceReady;
 
-    // Repair a missing/partial snapshot only after all three agents have
-    // valid nodes in the restored graph.
-    if (savedNodes.length !== 3 || restored.some((agent, index) => {
-      const saved = savedNodes[index];
-      return !Number.isInteger(saved?.nodeId) ||
-        saved.nodeId !== agent.currentNode?.id;
-    })) saveSpiderPosition();
+    // Persist the repaired, distinct node checkpoints only when all agents
+    // were successfully restored.
+    if (spiders.length === 3 && (savedNodes.length !== 3 ||
+        restored.some((agent, index) => savedNodes[index]?.nodeId !== agent.currentNode.id))) {
+      saveSpiderPosition();
+    }
   }
 
   function updateSpiderPosition() {

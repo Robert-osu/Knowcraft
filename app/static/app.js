@@ -1277,7 +1277,7 @@ function createForgottenCardModal() {
   modal.className = "forgotten-card-modal";
   const reviewStyle = [...source.classList].find((name) => /^review-style-[0-4]$/.test(name));
   if (reviewStyle) modal.classList.add(reviewStyle);
-  modal.id = "flashcard-panel";
+  modal.id = "forgotten-card-modal";
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
   modal.setAttribute("aria-label", "Карточка после ответа «Забыл»");
@@ -1290,7 +1290,7 @@ function createForgottenCardModal() {
   const flipInner = document.createElement("div");
   flipInner.className = "forgotten-card-flip-inner";
 
-  const makeFace = (value, isHtml, textId, scaleType, isBack = false) => {
+  const makeFace = (value, isHtml, scaleType, isBack = false) => {
     const face = document.createElement("div");
     face.className = "forgotten-card-face" + (isBack ? " forgotten-card-face-back" : "");
     const header = source.querySelector(".review-card-top")?.cloneNode(true);
@@ -1304,7 +1304,7 @@ function createForgottenCardModal() {
     const inner = document.createElement("div");
     inner.className = "review-side-content-inner";
     const text = document.createElement("div");
-    text.id = textId;
+    text.className = "forgotten-card-text";
     text.innerHTML = isHtml ? value : esc(value || "");
     applyReviewTextScale(text, scaleType);
     inner.appendChild(text);
@@ -1313,8 +1313,8 @@ function createForgottenCardModal() {
     return face;
   };
 
-  const front = makeFace(state.currentCard.question, state.currentCard.question_is_html, "review-question", "question");
-  const back = makeFace(state.currentCard.answer, state.currentCard.answer_is_html, "review-answer-text", "answer", true);
+  const front = makeFace(state.currentCard.question, state.currentCard.question_is_html, "question");
+  const back = makeFace(state.currentCard.answer, state.currentCard.answer_is_html, "answer", true);
   flipInner.append(front, back);
   flip.appendChild(flipInner);
   cardShell.appendChild(flip);

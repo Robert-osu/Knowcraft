@@ -2797,81 +2797,85 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 }
 
 
-/* Dark study dock — a distinct floating control surface. */
+
+
+/* macOS-inspired floating study controls: quiet glass, clear hierarchy. */
 .flashcard-launcher{
   right:24px;
   bottom:22px;
+  display:flex;
+  align-items:center;
   gap:0;
-  min-height:64px;
-  padding:8px 13px 8px 10px;
-  border:1px solid rgba(143,160,197,.24);
+  min-height:62px;
+  padding:7px 10px 7px 8px;
+  border:1px solid rgba(255,255,255,.9);
   border-radius:18px;
-  background:linear-gradient(145deg,#202b43 0%,#111a2c 100%);
-  color:#f4f6ff;
-  box-shadow:0 12px 34px rgba(13,22,42,.28),inset 0 1px 0 rgba(255,255,255,.09);
+  background:rgba(250,251,255,.84);
+  color:#293247;
+  box-shadow:0 8px 30px rgba(31,43,70,.13),0 1px 3px rgba(31,43,70,.06);
+  -webkit-backdrop-filter:blur(24px) saturate(1.5);
+  backdrop-filter:blur(24px) saturate(1.5);
+  transition:transform .18s ease,box-shadow .18s ease,background .18s ease;
 }
 .flashcard-launcher:hover{
-  transform:translateY(-3px);
-  box-shadow:0 16px 38px rgba(13,22,42,.34),inset 0 1px 0 rgba(255,255,255,.1);
+  transform:translateY(-2px);
+  background:rgba(255,255,255,.94);
+  box-shadow:0 12px 34px rgba(31,43,70,.16),0 1px 3px rgba(31,43,70,.06);
 }
 .launcher-icon{
   display:grid;
   place-items:center;
   width:38px;
   height:38px;
-  margin-right:10px;
-  border:1px solid rgba(166,184,255,.24);
+  margin-right:7px;
   border-radius:12px;
-  background:linear-gradient(145deg,#788cf2,#5267d2);
+  background:linear-gradient(145deg,#7187ec,#5369d7);
   color:#fff;
-  font-size:21px;
-  box-shadow:0 4px 13px rgba(83,105,220,.35);
+  font-size:20px;
+  box-shadow:0 3px 8px rgba(83,105,220,.2);
 }
 .flashcard-launcher .launcher-stat{
+  position:relative;
   display:flex;
   flex-direction:column;
+  align-items:center;
   justify-content:center;
-  min-width:58px;
-  padding:2px 10px;
-  border-left:1px solid rgba(190,202,231,.15);
+  min-width:65px;
+  padding:2px 9px;
+  border-left:1px solid rgba(74,88,119,.11);
 }
 .flashcard-launcher .launcher-stat b{
-  color:#fff;
+  color:#30394c;
+  font-family:var(--font-main);
   font-size:17px;
-  line-height:1.1;
+  font-weight:700;
+  line-height:1.05;
   font-variant-numeric:tabular-nums;
 }
 .flashcard-launcher .launcher-stat small{
-  margin-top:4px;
-  color:#aab6d0;
+  margin-top:5px;
+  color:#858da0;
   font-size:10px;
+  font-weight:600;
   line-height:1;
   white-space:nowrap;
 }
-.flashcard-launcher .launcher-stat-current b{color:#a9b9ff}
-.flashcard-launcher .launcher-stat-mastered b{color:#75d7b0}
+.flashcard-launcher .launcher-stat-current b{color:#5369d7}
+.flashcard-launcher .launcher-stat-mastered b{color:#26966c}
 .flashcard-launcher>b{display:none}
 
 #flashcard-panel{
   right:24px;
-  bottom:100px;
-  width:min(326px,calc(100vw - 28px));
-  gap:9px;
-  padding:10px;
-  border:1px solid rgba(151,169,207,.22);
-  border-radius:22px;
-  background:linear-gradient(155deg,#202b43 0%,#121b2d 78%);
-  box-shadow:0 20px 55px rgba(9,17,34,.36),inset 0 1px 0 rgba(255,255,255,.08);
-  isolation:isolate;
-}
-#flashcard-panel::before{
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  border-radius:inherit;
-  background:radial-gradient(ellipse at 12% 0%,rgba(112,133,224,.19),transparent 48%);
-  pointer-events:none;
+  bottom:96px;
+  width:min(318px,calc(100vw - 28px));
+  gap:10px;
+  padding:12px;
+  border:1px solid rgba(255,255,255,.92);
+  border-radius:20px;
+  background:rgba(250,251,255,.88);
+  box-shadow:0 16px 48px rgba(31,43,70,.17),0 2px 7px rgba(31,43,70,.06);
+  -webkit-backdrop-filter:blur(26px) saturate(1.45);
+  backdrop-filter:blur(26px) saturate(1.45);
 }
 #flashcard-panel .flashcard-panel-head{
   position:relative;
@@ -2880,8 +2884,8 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   display:flex;
   align-items:center;
   justify-content:space-between;
-  min-height:37px;
-  padding:1px 2px 7px;
+  min-height:34px;
+  padding:0 1px 2px;
   border:0;
   background:transparent;
 }
@@ -2889,59 +2893,50 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   display:flex;
   flex-direction:column;
   gap:2px;
-  min-width:0;
 }
 #flashcard-panel .flashcard-panel-kicker{
-  color:#93a4ce;
+  color:#9aa2b3;
   font-size:9px;
-  font-weight:800;
-  letter-spacing:1.7px;
+  font-weight:700;
+  letter-spacing:1.2px;
 }
 #flashcard-panel .flashcard-panel-title strong{
-  color:#f5f7ff;
+  color:#30394c;
   font-family:var(--font-headings);
   font-size:15px;
-  letter-spacing:.15px;
+  font-weight:700;
 }
 #flashcard-panel .flashcard-panel-head .icon-button{
-  width:27px;
-  height:27px;
-  border:1px solid rgba(190,202,231,.16);
-  border-radius:9px;
-  background:rgba(255,255,255,.07);
-  color:#c4cee4;
-  font-size:19px;
-  transition:background .15s,border-color .15s,color .15s;
+  width:25px;
+  height:25px;
+  border:1px solid rgba(75,88,117,.09);
+  border-radius:50%;
+  background:rgba(231,234,242,.75);
+  color:#737d91;
+  font-size:18px;
 }
 #flashcard-panel .flashcard-panel-head .icon-button:hover{
-  border-color:rgba(190,202,231,.32);
-  background:rgba(255,255,255,.14);
-  color:#fff;
+  background:#e1e5ef;
+  color:#354057;
 }
 #flashcard-panel .review-card{
-  border-radius:15px;
-  box-shadow:0 7px 18px rgba(4,10,24,.2);
+  border-radius:14px;
+  box-shadow:0 4px 13px rgba(34,45,68,.1);
 }
 #flashcard-panel .review-show{
   width:100%;
-  min-height:42px;
-  border:1px solid rgba(171,188,255,.25);
-  border-radius:12px;
-  background:linear-gradient(110deg,#687fe9,#5369d7);
-  box-shadow:0 5px 14px rgba(66,86,190,.26);
-  letter-spacing:.2px;
-}
-#flashcard-panel .review-ratings{gap:7px}
-#flashcard-panel .rating-button{
+  min-height:40px;
   border-radius:11px;
-  border-color:rgba(255,255,255,.4);
-  box-shadow:0 3px 9px rgba(5,12,28,.1);
+  box-shadow:0 3px 9px rgba(83,105,220,.16);
 }
-#flashcard-panel .rating-button b{font-size:12px}
+#flashcard-panel .rating-button{
+  border-radius:10px;
+  box-shadow:0 2px 5px rgba(34,45,68,.04);
+}
 @media(max-width:560px){
-  .flashcard-launcher{right:12px;bottom:12px;min-height:58px;padding:7px 8px}
-  .flashcard-launcher .launcher-icon{width:34px;height:34px;margin-right:5px}
-  .flashcard-launcher .launcher-stat{min-width:49px;padding:2px 7px}
+  .flashcard-launcher{right:12px;bottom:12px;min-height:58px;padding:6px 7px}
+  .flashcard-launcher .launcher-icon{width:34px;height:34px;margin-right:4px}
+  .flashcard-launcher .launcher-stat{min-width:52px;padding:2px 6px}
   .flashcard-launcher .launcher-stat small{font-size:9px}
-  #flashcard-panel{right:12px;bottom:82px;width:min(326px,calc(100vw - 24px))}
+  #flashcard-panel{right:12px;bottom:82px;width:min(318px,calc(100vw - 24px))}
 }

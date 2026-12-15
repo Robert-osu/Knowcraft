@@ -4,7 +4,18 @@
   function createGraphModel(cellSize = 175) {
     let linksByKey = new Map(), spatialBuckets = new Map();
     const nodes = [], links = [];
+    const listeners = new Set();
+    let batchDepth = 0, batchChanged = false;
     let nextNodeId = 0;
+    function notify() {
+      if (batchDepth) { batchChanged = true; return; }
+      for (const listener of listeners) listener();
+    }
+    function subscribe(listener) {
+      if (typeof listener !== "function") return () => {};
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    }
     const replace = (target, source) => target.splice(0, target.length, ...source);
     function allocateNodeId() { return nextNodeId++; }
     function updateNode(node, changes) {
@@ -13,17 +24,21 @@
       if (moves) removeSpatialNode(node);
       Object.assign(node, changes);
       if (moves) indexSpatialNode(node);
+      if (moves || Object.prototype.hasOwnProperty.call(changes, "dynamic")) notify();
       return true;
     }
     function updateLink(link, changes) {
       if (!link || !links.includes(link) || !changes || typeof changes !== "object") return false;
       Object.assign(link, changes);
+      if (Object.prototype.hasOwnProperty.call(changes, "dynamic") ||
+          Object.prototype.hasOwnProperty.call(changes, "retractFrom")) notify();
       return true;
     }
     function scaleNodes(scaleX, scaleY) {
       if (!Number.isFinite(scaleX) || !Number.isFinite(scaleY)) return false;
       for (const node of nodes) { node.x *= scaleX; node.y *= scaleY; }
       rebuildSpatialIndex(nodes);
+      notify();
       return true;
     }
     function addNode(node) {
@@ -41,6 +56,7 @@
         link.b.links = (link.b.links || []).filter(item => item !== link);
       }
       replace(links, links.filter(link => !removed.has(link)));
+      if (removed.size) notify();
       return links;
     }
 
@@ -59,6 +75,7 @@
       replace(nodes, nodes.filter(node => !removedNodes.has(node)));
       nodes.forEach((node, index) => { node.index = index; });
       rebuildSpatialIndex(nodes);
+      notify();
       return { nodes, links, affectedNodes, removedLinks: incidentLinks };
     }
 
@@ -111,6 +128,7 @@
       resetLinks();
       for (const link of links) registerLink(link);
       rebuildSpatialIndex(nodes);
+      notify();
       return { nodes, links, nextNodeId };
     }
 
@@ -171,6 +189,7 @@
     function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
     function buildGraph({ width, height }) {
+      batchDepth += 1;
       resetLinks(); replace(nodes, []); replace(links, []); nextNodeId = 0;
       const builtNodes = [];
       const addGeneratedLink = (a, b, type) => addLink(a, b, type, 1);
@@ -226,11 +245,14 @@
           node.weight = 2;
         }
       }
+      batchDepth -= 1;
+      if (batchChanged) { batchChanged = false; notify(); }
+      else notify();
       return { nodes, links, nextNodeId };
     }
 
     return Object.freeze({
-      get nodes() { return nodes; }, get links() { return links; }, get nextNodeId() { return nextNodeId; },
+      get nodes() { return nodes; }, get links() { return links; }, get nextNodeId() { return nextNodeId; }, subscribe,
       keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,
       rebuildSpatialIndex,querySpatialNodes,noise,distance,allocateNodeId,addNode,updateNode,updateLink,scaleNodes,addLink,buildGraph,hydrate,
       removeLinks,removeNodes,removeNode

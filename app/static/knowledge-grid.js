@@ -355,202 +355,128 @@
   }
 
   function saveSpiderPosition() {
-    // Commit graph changes first so every node referenced by the spider
-    // snapshot already exists in the durable graph snapshot.
-    if (!spiderPersistenceReady || spiders.length !== 3 || !width || !height) return;
+    // Persist the graph before its node IDs are referenced by spider checkpoints.
+    if (!spiderPersistenceReady || !graphPersistenceReady || spiders.length !== 3) return;
     if (!flushGraphSave()) return;
-    const activeSpider = spider;
     try {
-      const positions = spiders.map(agent => {
-        if (!agent?.from || !agent?.to || !agent?.link ||
-            !Number.isFinite(agent.progress)) throw new Error("Invalid spider state");
-        // Route changes can happen before the animation loop recalculates x/y.
-        // Recompute each agent before serializing route and coordinates together.
-        spider = agent;
-        updateSpiderPosition();
-        if (!Number.isFinite(agent.x) || !Number.isFinite(agent.y)) {
-          throw new Error("Invalid spider coordinates");
+      const checkpoints = spiders.map(agent => {
+        // The last reached node is the stable checkpoint. While travelling,
+        // agent.from remains that node; it changes only after arrival.
+        if (!agent?.from || !nodes.includes(agent.from) || !Number.isInteger(agent.from.id)) {
+          throw new Error("Invalid spider checkpoint");
         }
-        const isTemporaryRoute = linkByKey.get(linkKey(agent.link.a, agent.link.b)) !== agent.link;
-        return {
-          fromId: agent.from.id,
-          toId: agent.to.id,
-          progress: Math.max(0, Math.min(1, agent.progress)),
-          x: agent.x / width,
-          y: agent.y / height,
-          temporaryRoute: isTemporaryRoute ? {
-            aId: agent.link.a.id,
-            bId: agent.link.b.id,
-            bend: Number.isFinite(agent.link.bend) ? agent.link.bend : .018,
-            side: agent.link.side === -1 ? -1 : 1
-          } : null,
-          pendingConnection: agent.pendingConnection ? {
-            fromId: agent.pendingConnection.from.id,
-            toId: agent.pendingConnection.to.id
-          } : null
-        };
+        return { nodeId: agent.from.id };
       });
-      // One localStorage write commits all three positions together.
-      localStorage.setItem(SPIDER_STORAGE_KEY, JSON.stringify(positions));
+      localStorage.setItem(SPIDER_STORAGE_KEY, JSON.stringify(checkpoints));
     } catch (_) {
-      // Keep the previous complete snapshot if any agent is invalid.
-    } finally {
-      spider = activeSpider;
+      // Preserve the previous complete set of checkpoints.
     }
   }
 
   function startSpider() {
-    // Restoration must consider every surviving graph edge, including edges
-    // whose endpoints are currently outside the viewport.
     const candidates = links.filter(link => !link.fading);
-    if (!candidates.length) return;
     const hasSavedSnapshot = localStorage.getItem(SPIDER_STORAGE_KEY) !== null;
     const savedValue = readSavedSpider();
-    const savedList = Array.isArray(savedValue) ? savedValue : [savedValue];
+    const savedList = Array.isArray(savedValue) ? savedValue : [];
+
+    // Restore all three spiders from their exact last-reached node IDs.
+    // Never project coordinates, substitute another node, or create random
+    // routes when a saved checkpoint exists.
+    if (hasSavedSnapshot) {
+      if (savedList.length !== 3) {
+        spiders = [];
+        spider = null;
+        spiderPersistenceReady = false;
+        return;
+      }
+      const restoredAgents = [];
+      for (const saved of savedList) {
+        const nodeId = Number.isInteger(saved?.nodeId) ? saved.nodeId :
+          Number.isInteger(saved?.fromId) ? saved.fromId : null;
+        const checkpoint = nodeId === null ? null : nodes.find(node => node.id === nodeId);
+        if (!checkpoint) {
+          spiders = [];
+          spider = null;
+          spiderPersistenceReady = false;
+          return;
+        }
+        const edge = (checkpoint.links || [])
+          .filter(link => !link.fading && link.alpha > .85)
+          .slice()
+          .sort((a, b) => {
+            const aOther = a.a === checkpoint ? a.b : a.a;
+            const bOther = b.a === checkpoint ? b.b : b.a;
+            return aOther.id - bOther.id;
+          })[0];
+        if (!edge) {
+          spiders = [];
+          spider = null;
+          spiderPersistenceReady = false;
+          return;
+        }
+        const neighbor = edge.a === checkpoint ? edge.b : edge.a;
+        const agent = {
+          link: edge,
+          from: neighbor,
+          to: checkpoint,
+          progress: 1,
+          direction: 1,
+          x: checkpoint.x,
+          y: checkpoint.y,
+          angle: 0,
+          gaitPhase: 0,
+          progressScale: 1
+        };
+        restoredAgents.push(agent);
+      }
+      spiders = restoredAgents;
+      spider = spiders[0] || null;
+      for (const agent of spiders) {
+        spider = agent;
+        updateSpiderPosition();
+      }
+      spider = spiders[0] || null;
+      spiderPersistenceReady = graphPersistenceReady;
+      return;
+    }
+
+    // Only a genuinely new installation needs an initial placement. Once
+    // written, every later load is restored exclusively from node checkpoints.
+    if (!candidates.length) {
+      spiders = [];
+      spider = null;
+      spiderPersistenceReady = false;
+      return;
+    }
+    const initialAgents = [];
     const usedLinks = new Set();
-    let restorationIncomplete = false;
-    spiders = [];
-
     for (let index = 0; index < 3; index += 1) {
-      const saved = savedList[index];
-      let link = null, from = null, progress = 0;
-
-      if (saved) {
-        const savedFrom = nodes.find(node => node.id === saved.fromId);
-        const savedTo = nodes.find(node => node.id === saved.toId);
-        const savedLink = candidates.find(item =>
-          (item.a === savedFrom && item.b === savedTo) ||
-          (item.a === savedTo && item.b === savedFrom)) || null;
-
-        // Temporary construction routes are persisted explicitly. They are
-        // not graph edges yet, so reconstruct their exact curve instead of
-        // projecting the spider onto an unrelated nearby thread.
-        if (saved.temporaryRoute && Number.isInteger(saved.temporaryRoute.aId) &&
-            Number.isInteger(saved.temporaryRoute.bId)) {
-          const routeA = nodes.find(node => node.id === saved.temporaryRoute.aId);
-          const routeB = nodes.find(node => node.id === saved.temporaryRoute.bId);
-          if (routeA && routeB && routeA !== routeB && savedFrom && savedTo) {
-            link = {
-              a: routeA,
-              b: routeB,
-              bend: Number.isFinite(saved.temporaryRoute.bend) ? saved.temporaryRoute.bend : .105,
-              side: saved.temporaryRoute.side === -1 ? -1 : 1,
-              dynamic: false,
-              temporary: true
-            };
-            from = savedFrom;
-            progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
-          }
-        }
-
-        // Otherwise restore the exact saved graph edge whenever it exists.
-        if (!link && savedLink) {
-          link = savedLink;
-          from = savedFrom;
-          progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
-        }
-
-        // A spider can be travelling along a temporary curved route that is
-        // intentionally not part of the graph yet. Restore from its last
-        // saved coordinates by projecting onto the actual quadratic thread
-        // curves, not onto straight endpoint-to-endpoint segments.
-        if (!link && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
-          const targetX = saved.x * width;
-          const targetY = saved.y * height;
-          let bestDistance = Infinity;
-          for (const candidate of candidates) {
-            if (candidate.fading) continue;
-            const ax = candidate.a.x, ay = candidate.a.y;
-            const bx = candidate.b.x, by = candidate.b.y;
-            const dx = bx - ax, dy = by - ay;
-            const bend = (candidate.bend || .018) * (candidate.side || 1);
-            const controlX = (ax + bx) * .5 - dy * bend;
-            const controlY = (ay + by) * .5 + dx * bend;
-
-            // Coarse sampling finds the right part of the curve; ternary
-            // refinement then gives a stable sub-pixel position.
-            let bestT = 0;
-            for (let sample = 0; sample <= 32; sample += 1) {
-              const t = sample / 32, inverse = 1 - t;
-              const px = inverse * inverse * ax + 2 * inverse * t * controlX + t * t * bx;
-              const py = inverse * inverse * ay + 2 * inverse * t * controlY + t * t * by;
-              const distanceSquared = (px - targetX) ** 2 + (py - targetY) ** 2;
-              if (distanceSquared < bestDistance) {
-                bestDistance = distanceSquared;
-                bestT = t;
-                link = candidate;
-              }
-            }
-            if (link === candidate) {
-              let low = Math.max(0, bestT - 1 / 32);
-              let high = Math.min(1, bestT + 1 / 32);
-              for (let iteration = 0; iteration < 10; iteration += 1) {
-                const left = low + (high - low) / 3;
-                const right = high - (high - low) / 3;
-                const pointDistance = t => {
-                  const inverse = 1 - t;
-                  const px = inverse * inverse * ax + 2 * inverse * t * controlX + t * t * bx;
-                  const py = inverse * inverse * ay + 2 * inverse * t * controlY + t * t * by;
-                  return (px - targetX) ** 2 + (py - targetY) ** 2;
-                };
-                if (pointDistance(left) < pointDistance(right)) high = right;
-                else low = left;
-              }
-              const t = (low + high) * .5;
-              const inverse = 1 - t;
-              const px = inverse * inverse * ax + 2 * inverse * t * controlX + t * t * bx;
-              const py = inverse * inverse * ay + 2 * inverse * t * controlY + t * t * by;
-              const refinedDistance = (px - targetX) ** 2 + (py - targetY) ** 2;
-              // The coarse sample selected this edge. Keep its endpoint and
-              // refined progress even if ternary refinement is microscopically
-              // worse than the sampled distance; otherwise link is set while
-              // from remains null and drawSpider crashes on the next frame.
-              bestDistance = Math.min(bestDistance, refinedDistance);
-              from = candidate.a;
-              progress = t;
-            }
-          }
-        }
-        // If the saved edge no longer exists, the saved coordinates are
-        // projected onto the nearest surviving graph edge below.
-      }
-
-      // Random routes are allowed only for a genuinely new installation.
-      // If a saved route cannot be recovered, keep the old snapshot untouched.
-      if (!link && hasSavedSnapshot) restorationIncomplete = true;
-      if (!link) {
-        const available = candidates.filter(candidate => !usedLinks.has(candidate));
-        const pool = available.length ? available : candidates;
-        link = pool[Math.floor(Math.random() * pool.length)];
-        from = link.a;
-        progress = 0;
-      }
-
-      const to = link.a === from ? link.b : link.a;
-      const agent = {
-        link, from, to, progress,
-        direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0, progressScale: 1
-      };
-      if (saved?.pendingConnection) {
-        const pendingFrom = nodes.find(node => node.id === saved.pendingConnection.fromId);
-        const pendingTo = nodes.find(node => node.id === saved.pendingConnection.toId);
-        if (pendingFrom && pendingTo && pendingFrom !== pendingTo) {
-          agent.pendingConnection = { from: pendingFrom, to: pendingTo };
-        } else if (hasSavedSnapshot) {
-          restorationIncomplete = true;
-        }
-      }
-      spiders.push(agent);
+      const available = candidates.filter(link => !usedLinks.has(link));
+      const pool = available.length ? available : candidates;
+      const link = pool[Math.floor(Math.random() * pool.length)];
+      usedLinks.add(link);
+      initialAgents.push({
+        link,
+        from: link.a,
+        to: link.b,
+        progress: 0,
+        direction: 1,
+        x: 0,
+        y: 0,
+        angle: 0,
+        gaitPhase: 0,
+        progressScale: 1
+      });
+    }
+    spiders = initialAgents;
+    spider = spiders[0] || null;
+    for (const agent of spiders) {
       spider = agent;
       updateSpiderPosition();
-
-      // Multiple spiders may legitimately share the same thread.
     }
     spider = spiders[0] || null;
-    // A saved snapshot is writable only if every saved spider was recovered.
-    // Runtime fallback spiders may still animate, but cannot overwrite the
-    // last known-good positions until a complete restoration succeeds.
-    spiderPersistenceReady = !restorationIncomplete;
+    spiderPersistenceReady = graphPersistenceReady;
+    if (spiderPersistenceReady) saveSpiderPosition();
   }
 
   function updateSpiderPosition() {

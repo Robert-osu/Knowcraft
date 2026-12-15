@@ -49,7 +49,6 @@
   const staticCanvas = document.createElement("canvas");
   const staticCtx = staticCanvas.getContext("2d", { alpha: true });
   let staticCacheDirty = true;
-  let spider = null, spiders = [];
   let allowInitialSpiderPlacement = false;
   // Spider persistence is locked until graph and all spider routes are initialized.
   let graphPersistenceReady = false;
@@ -154,24 +153,8 @@
     onGraphVisualChange: () => { staticCacheDirty = true; },
     getNow: () => performance.now()
   });
-  spiders = spiderRuntime.agents;
-
   function saveSpiderPosition() {
     spiderRuntime.saveCheckpoints();
-  }
-
-  function startSpider() {
-    spiders = spiderRuntime.start();
-    spider = spiderRuntime.active;
-  }
-
-  function updateSpiderPosition() {
-    spiderRuntime.setActive(spider);
-    spiderRuntime.updatePosition(spider);
-  }
-
-  function chooseNextLink() {
-    spiderRuntime.chooseNextLink(spider);
   }
 
   function moved(node) {
@@ -230,14 +213,14 @@
 
   // [MODULE 05B: RENDERER — spider presentation]
   // Draws an agent; must not advance its route or persist state.
-  function drawSpider(now, neural) {
+  function drawSpider(agent, now, neural) {
     // A malformed/legacy snapshot must never take down the entire canvas.
-    if (!spider || !spider.from || !spider.to || !spider.link) return;
-    const gaitPhase = spider.gaitPhase || 0;
+    if (!agent || !agent.from || !agent.to || !agent.link) return;
+    const gaitPhase = agent.gaitPhase || 0;
 
     ctx.save();
-    ctx.translate(spider.x, spider.y);
-    ctx.rotate(spider.angle);
+    ctx.translate(agent.x, agent.y);
+    ctx.rotate(agent.angle);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
@@ -253,12 +236,12 @@
     // Project both ends of the current thread into the spider's local frame.
     // Feet are kept between these limits so a stride cannot overshoot a junction
     // and visibly step into empty space at the end of a short thread.
-    const cos = Math.cos(spider.angle);
-    const sin = Math.sin(spider.angle);
-    const fromDx = spider.from.x - spider.x;
-    const fromDy = spider.from.y - spider.y;
-    const toDx = spider.to.x - spider.x;
-    const toDy = spider.to.y - spider.y;
+    const cos = Math.cos(agent.angle);
+    const sin = Math.sin(agent.angle);
+    const fromDx = agent.from.x - agent.x;
+    const fromDy = agent.from.y - agent.y;
+    const toDx = agent.to.x - agent.x;
+    const toDy = agent.to.y - agent.y;
     const threadStartX = fromDx * cos + fromDy * sin;
     const threadEndX = toDx * cos + toDy * sin;
     const footMinX = Math.min(threadStartX, threadEndX, 0);
@@ -270,7 +253,7 @@
         const phase = ((gaitPhase + group / 3) % 1 + 1) % 1;
         const swingDuration = 1 / 3;
         const hipX = SPIDER_HIPS[pair];
-        const splay = Math.max(0, Math.min(1, spider.fallPose || 0));
+        const splay = Math.max(0, Math.min(1, agent.fallPose || 0));
         const hipY = side * (1.45 + splay * .35);
         const stride = SPIDER_STRIDE[pair];
         const strideStart = stride * .43;
@@ -555,8 +538,7 @@
     for (const node of dynamicNodes) drawNode(ctx, node, node.alpha);
 
     const neural = document.documentElement.dataset.theme === "neural";
-    for (const agent of spiders) { spider = agent; drawSpider(now, neural); }
-    spider = spiders[0] || null;
+    for (const agent of spiderRuntime.agents) drawSpider(agent, now, neural);
   }
 
   // [MODULE 06: SCHEDULER / SIMULATION LOOP]
@@ -736,10 +718,10 @@
 
       // Spider initialization is a separate phase: run exactly once after
       // either the saved graph has been restored or a new graph has been built.
-      startSpider();
+      spiderRuntime.start();
       // Persist initial positions for a new graph, including recovery from
       // an unusable saved graph. Existing restored snapshots remain read-only.
-      if (allowInitialSpiderPlacement && spiders.length === 3) saveSpiderPosition();
+      if (allowInitialSpiderPlacement && spiderRuntime.agents.length === 3) saveSpiderPosition();
       graphInitialized = true;
     } else if (dimensionsChanged && previousWidth > 0 && previousHeight > 0) {
       const scaleX = width / previousWidth;
@@ -748,11 +730,7 @@
       positionX = Float32Array.from(nodes, node => node.x);
       positionY = Float32Array.from(nodes, node => node.y);
       graphModel.rebuildSpatialIndex(nodes);
-      for (const agent of spiders) {
-        spider = agent;
-        updateSpiderPosition();
-      }
-      spider = spiders[0] || null;
+      for (const agent of spiderRuntime.agents) spiderRuntime.updatePosition(agent);
       staticCacheDirty = true;
       // Normalized coordinates are unchanged by a resize; no forced save.
     }

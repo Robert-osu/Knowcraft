@@ -1351,6 +1351,15 @@ function createForgottenCardModal() {
         { transform: "rotateY(1980deg)", offset: 1 }
       ], { duration: 7000, fill: "forwards" })
     : null;
+  if (flipAnimation) {
+    flipAnimation.onfinish = () => {
+      frontFace.setAttribute("aria-hidden", "true");
+      backFace.setAttribute("aria-hidden", "false");
+    };
+  } else {
+    frontFace.setAttribute("aria-hidden", "true");
+    backFace.setAttribute("aria-hidden", "false");
+  }
   const previousDifficulty = state.currentCard.difficulty || "very_easy";
   const previousRarity = state.currentCard.rarity || "common";
 

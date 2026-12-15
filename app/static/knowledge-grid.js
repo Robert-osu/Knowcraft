@@ -194,8 +194,12 @@
   const SPIDER_STORAGE_KEY = "knowcraft-graph-spider-position";
   const GRAPH_STORAGE_KEY = "knowcraft-graph-state";
 
-  function saveGraph() {
-    if (!width || !height || !nodes.length) return;
+  const GRAPH_BACKUP_KEY = GRAPH_STORAGE_KEY + "-backup";
+  let graphSaveTimer = 0;
+  let graphDirty = false;
+
+  function writeGraphSnapshot() {
+    if (!width || !height || !nodes.length) return false;
     try {
       const snapshot = {
         version: 1,
@@ -218,15 +222,56 @@
           side: link.side
         }))
       };
-      localStorage.setItem(GRAPH_STORAGE_KEY, JSON.stringify(snapshot));
-    } catch (_) {}
+      const serialized = JSON.stringify(snapshot);
+      const previous = localStorage.getItem(GRAPH_STORAGE_KEY);
+      if (previous) {
+        try {
+          const parsed = JSON.parse(previous);
+          if (parsed?.version === 1 && Array.isArray(parsed.nodes) &&
+              parsed.nodes.length >= 2 && Array.isArray(parsed.links)) {
+            localStorage.setItem(GRAPH_BACKUP_KEY, previous);
+          }
+        } catch (_) {}
+      }
+      localStorage.setItem(GRAPH_STORAGE_KEY, serialized);
+      graphDirty = false;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function saveGraph() {
+    graphDirty = true;
+    if (graphSaveTimer) return;
+    graphSaveTimer = window.setTimeout(() => {
+      graphSaveTimer = 0;
+      if (graphDirty) writeGraphSnapshot();
+    }, 3000);
+  }
+
+  function flushGraphSave() {
+    if (graphSaveTimer) {
+      clearTimeout(graphSaveTimer);
+      graphSaveTimer = 0;
+    }
+    if (graphDirty) writeGraphSnapshot();
   }
 
   function restoreGraph() {
     let snapshot;
     try {
       snapshot = JSON.parse(localStorage.getItem(GRAPH_STORAGE_KEY) || "null");
-    } catch (_) { return false; }
+      if (!snapshot || snapshot.version !== 1 ||
+          !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.links) ||
+          snapshot.nodes.length < 2 || snapshot.nodes.length > 2300 ||
+          snapshot.links.length > 16000) {
+        snapshot = JSON.parse(localStorage.getItem(GRAPH_BACKUP_KEY) || "null");
+      }
+    } catch (_) {
+      try { snapshot = JSON.parse(localStorage.getItem(GRAPH_BACKUP_KEY) || "null"); }
+      catch (_) { return false; }
+    }
     if (!snapshot || snapshot.version !== 1 ||
         !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.links) ||
         snapshot.nodes.length < 2 || snapshot.nodes.length > 2300 ||
@@ -1071,7 +1116,7 @@
     const dt = Math.min(40, now - (lastFrame || now));
     lastFrame = now;
 
-    if (spiders.length && now - lastSpiderSaveAt >= 1000) {
+    if (spiders.length && now - lastSpiderSaveAt >= 5000) {
       saveSpiderPosition();
       lastSpiderSaveAt = now;
     }
@@ -1288,15 +1333,23 @@
     scheduleDraw();
   }, { passive: true });
   window.addEventListener("pointerleave", () => { pointer.active = false; scheduleDraw(); }, { passive: true });
-  window.addEventListener("pagehide", saveSpiderPosition);
-  window.addEventListener("beforeunload", saveSpiderPosition);
+  function flushAllPersistence() {
+    flushGraphSave();
+    saveSpiderPosition();
+  }
+  window.addEventListener("pagehide", flushAllPersistence);
+  window.addEventListener("beforeunload", flushAllPersistence);
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("knowcraft:theme-change", () => {
     refreshCanvasTheme();
     scheduleDraw();
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { if (frame) cancelAnimationFrame(frame); frame = 0; }
+    if (document.hidden) {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      flushAllPersistence();
+    }
     else scheduleDraw();
   });
   reducedMotion.addEventListener?.("change", () => {

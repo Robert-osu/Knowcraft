@@ -2669,3 +2669,29 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   box-shadow:none;
   transition:margin .24s ease,color .18s ease;
 }
+
+
+/* Distinct semantic colors for flashcard self-rating actions. */
+#flashcard-panel .rating-button.rating-again{
+  background:#fff0ed;
+  border-color:#efb4a9;
+  color:#a9362b;
+}
+#flashcard-panel .rating-button.rating-good{
+  background:#edf3ff;
+  border-color:#a9c2f2;
+  color:#2856a5;
+}
+#flashcard-panel .rating-button.rating-easy{
+  background:#eaf8ef;
+  border-color:#a5d8b5;
+  color:#176b3a;
+}
+#flashcard-panel .rating-button.rating-again b,
+#flashcard-panel .rating-button.rating-good b,
+#flashcard-panel .rating-button.rating-easy b{
+  color:inherit;
+}
+#flashcard-panel .rating-button.rating-again:hover{background:#ffe3dd;border-color:#e89b8e}
+#flashcard-panel .rating-button.rating-good:hover{background:#dfeaff;border-color:#8eafea}
+#flashcard-panel .rating-button.rating-easy:hover{background:#d9f1e2;border-color:#87c99e}

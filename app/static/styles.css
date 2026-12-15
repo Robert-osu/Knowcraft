@@ -2573,3 +2573,81 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 :root[data-theme="neural"] .flashcard-launcher .launcher-stat small {
   color: #b9d2df;
 }
+
+
+/* Launcher counters echo the currently displayed large review card. */
+.flashcard-launcher {
+  --launcher-card-color: #f17c9b;
+  --launcher-card-deep: #bd456b;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--launcher-card-color) 12%, #fff) 0%, #fff 62%);
+  border-color: color-mix(in srgb, var(--launcher-card-deep) 34%, transparent);
+  color: var(--launcher-card-deep);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--launcher-card-deep) 15%, transparent), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.flashcard-launcher .launcher-stat,
+.flashcard-launcher .launcher-stat-current,
+.flashcard-launcher .launcher-stat-total,
+.flashcard-launcher .launcher-stat-mastered {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--launcher-card-deep) 25%, transparent);
+  border-radius: 9px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--launcher-card-color) 13%, #fff) 0%, #fff 72%);
+  color: var(--launcher-card-deep);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 2px 6px color-mix(in srgb, var(--launcher-card-deep) 9%, transparent);
+}
+.flashcard-launcher .launcher-stat::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--launcher-card-color), var(--launcher-card-deep));
+}
+.flashcard-launcher .launcher-stat::after {
+  content: "";
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  right: -20px;
+  top: 0;
+  border-radius: 50%;
+  background: var(--launcher-card-color);
+  opacity: .15;
+  pointer-events: none;
+}
+.flashcard-launcher .launcher-stat b {
+  color: var(--launcher-card-deep);
+  font-size: 16px;
+  text-shadow: none;
+}
+.flashcard-launcher .launcher-stat small {
+  color: color-mix(in srgb, var(--launcher-card-deep) 72%, #667085);
+}
+.flashcard-launcher .launcher-icon { color: var(--launcher-card-deep); }
+.flashcard-launcher.review-style-0 { --launcher-card-color:#f17c9b; --launcher-card-deep:#bd456b; }
+.flashcard-launcher.review-style-1 { --launcher-card-color:#ffca53; --launcher-card-deep:#bd8218; }
+.flashcard-launcher.review-style-2 { --launcher-card-color:#a879e8; --launcher-card-deep:#7040ad; }
+.flashcard-launcher.review-style-3 { --launcher-card-color:#54cfc2; --launcher-card-deep:#168c86; }
+.flashcard-launcher.review-style-4 { --launcher-card-color:#6599ed; --launcher-card-deep:#315db0; }
+.flashcard-launcher:hover,
+.flashcard-launcher:focus-visible,
+.flashcard-launcher.is-expanded {
+  border-color: color-mix(in srgb, var(--launcher-card-deep) 52%, transparent);
+  box-shadow: 0 11px 28px color-mix(in srgb, var(--launcher-card-deep) 20%, transparent), inset 0 1px 0 rgba(255,255,255,.95);
+}
+:root[data-theme="neural"] .flashcard-launcher {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--launcher-card-color) 19%, #10263a) 0%, #10263a 72%);
+  border-color: color-mix(in srgb, var(--launcher-card-color) 48%, #123047);
+  color: #e8f7ff;
+}
+:root[data-theme="neural"] .flashcard-launcher .launcher-stat,
+:root[data-theme="neural"] .flashcard-launcher .launcher-stat-current,
+:root[data-theme="neural"] .flashcard-launcher .launcher-stat-total,
+:root[data-theme="neural"] .flashcard-launcher .launcher-stat-mastered {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--launcher-card-color) 22%, #10263a), #10263a 78%);
+  border-color: color-mix(in srgb, var(--launcher-card-color) 48%, #123047);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 2px 8px rgba(0,0,0,.18);
+}
+:root[data-theme="neural"] .flashcard-launcher .launcher-stat b { color: color-mix(in srgb, var(--launcher-card-color) 30%, #fff); }
+:root[data-theme="neural"] .flashcard-launcher .launcher-stat small { color: #b9d2df; }
+:root[data-theme="neural"] .flashcard-launcher .launcher-icon { color: var(--launcher-card-color); }

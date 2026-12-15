@@ -10,7 +10,7 @@
     let lastFrameAt = 0;
 
   function update(deltaTime, now) {
-    spiderRuntime.advance(dt, now);
+    spiderRuntime.advance(deltaTime, now);
 
     const completedRetractions = [];
     for (const node of dynamicNodes) {
@@ -61,7 +61,6 @@
     }
     const expiredLinks = Array.from(dynamicLinks).filter(link => link.fading && link.alpha < .035);
     if (expiredLinks.length) {
-      const expired = new Set(expiredLinks);
       graphModel.removeLinks(expiredLinks, { dynamicLinks });
       markCacheDirty();
       saveGraph();

@@ -5,7 +5,7 @@
   function createSpiderRuntime({
     graphModel, persistence, getPointer, reducedMotion,
     getGraphRestored, getGraphReady, flushGraphSave, getViewport,
-    saveGraph, onGraphMutation, onGraphVisualChange, getNow
+    saveGraph, getNow
   }) {
     const agents = [];
     const dynamicNodes = new Set();
@@ -187,16 +187,13 @@
         };
         graphModel.addNode(node);
         dynamicNodes.add(node);
-        onGraphMutation();
         const travelLink = addLink(current, node, "thread", 0);
         if (!travelLink) {
           graphModel.removeNode(node);
           dynamicNodes.delete(node);
           refreshCrowdedCandidate(current);
-          onGraphMutation();
-          return null;
+            return null;
         }
-        onGraphVisualChange();
         saveGraph();
         return { node, link: travelLink };
       }
@@ -225,7 +222,6 @@
           dynamicLinks.add(link);
         }
         retractingCrowdedNode = node;
-        onGraphVisualChange();
         return;
       }
     }
@@ -251,7 +247,6 @@
         agent.to = to;
         agent.link = anchorLink;
         agent.progress = 1;
-        onGraphVisualChange();
 
         saveGraph();
       }

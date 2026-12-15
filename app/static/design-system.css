@@ -205,3 +205,24 @@ dialog::backdrop { background:var(--color-overlay); }
 :root[data-theme="neural"] .status.learning { background:rgba(230,183,94,.14); color:var(--color-warning); }
 :root[data-theme="neural"] .status.practice { background:rgba(125,184,244,.14); color:var(--color-info); }
 :root[data-theme="neural"] .status.verified { background:rgba(67,201,154,.14); color:var(--color-success); }
+
+/* Node editor: neutral structure is theme-driven; node-type hues remain semantic. */
+.programmer-selection-box { border-color:var(--color-accent); background:var(--color-accent-soft); }
+.program-node.is-selected { border-color:var(--color-accent); box-shadow:0 0 0 2px var(--color-focus),var(--shadow-card); }
+.program-node.is-selected .program-node-header { background:var(--color-accent-soft); }
+.program-node-port { border-color:var(--color-surface); background:var(--color-text-subtle); box-shadow:0 0 0 1px var(--color-border-strong); }
+.program-node-port-output { background:var(--color-accent); box-shadow:0 0 0 1px var(--color-border-strong); }
+.programmer-connections path { stroke:var(--color-accent); }
+.programmer-minimap-viewport { fill:var(--color-accent-soft); stroke:var(--color-accent); }
+:root[data-theme="neural"] .program-node-action .program-node-header { background:rgba(67,201,154,.12); }
+:root[data-theme="neural"] .program-node-action .program-node-icon { background:rgba(67,201,154,.18); color:var(--color-success); }
+:root[data-theme="neural"] .program-node-turn .program-node-icon { background:rgba(230,183,94,.14); color:var(--color-warning); }
+:root[data-theme="neural"] .program-node-port { border-color:var(--color-surface); }
+:root[data-theme="neural"] .programmer-fullscreen-button:hover,
+:root[data-theme="neural"] .programmer-pie-option:hover { background:var(--color-surface-hover); border-color:var(--color-border-strong); }
+
+/* Consistent borders and surfaces for native form controls and scrollable areas. */
+:root[data-theme="neural"] input[type="range"] { accent-color:var(--color-accent); }
+:root[data-theme="neural"] select option { color:var(--color-control-text); background:var(--color-control); }
+:root[data-theme="neural"] ::selection { color:var(--color-accent-contrast); background:var(--color-accent); }
+:root[data-theme="neural"] .font-preview { color:var(--color-text); background:var(--color-surface-muted); border-color:var(--color-border); }

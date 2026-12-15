@@ -382,7 +382,6 @@
     const savedValue = readSavedSpider();
     const savedList = Array.isArray(savedValue) ? savedValue : [savedValue];
     const usedLinks = new Set();
-    const restoredPositions = [];
     spiders = [];
 
     for (let index = 0; index < 3; index += 1) {
@@ -397,7 +396,7 @@
           (item.a === savedTo && item.b === savedFrom)) || null;
 
         // Keep the exact saved route whenever it is not already occupied.
-        if (savedLink && !usedLinks.has(savedLink)) {
+        if (savedLink) {
           link = savedLink;
           from = savedFrom;
           progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
@@ -444,65 +443,7 @@
       spider = agent;
       updateSpiderPosition();
 
-      // Different threads can share a junction, so unique links alone do not
-      // guarantee that restored spiders occupy different physical positions.
-      const minimumSeparation = 64;
-      const overlapsPrevious = () => restoredPositions.some(point =>
-        (agent.x - point.x) ** 2 + (agent.y - point.y) ** 2 <
-          minimumSeparation * minimumSeparation
-      );
-      if (overlapsPrevious()) {
-        const targetX = Number.isFinite(saved?.x) ? saved.x * width : agent.x;
-        const targetY = Number.isFinite(saved?.y) ? saved.y * height : agent.y;
-        let best = null;
-        let bestDistance = Infinity;
-        let fallback = null;
-        let fallbackSeparation = -Infinity;
-
-        for (const candidate of candidates) {
-          if (usedLinks.has(candidate)) continue;
-          const dx = candidate.b.x - candidate.a.x;
-          const dy = candidate.b.y - candidate.a.y;
-          const controlX = (candidate.a.x + candidate.b.x) * .5 - dy * candidate.bend * candidate.side;
-          const controlY = (candidate.a.y + candidate.b.y) * .5 + dx * candidate.bend * candidate.side;
-
-          for (let sample = 0; sample <= 24; sample += 1) {
-            const t = sample / 24;
-            const inverse = 1 - t;
-            const x = inverse * inverse * candidate.a.x +
-              2 * inverse * t * controlX + t * t * candidate.b.x;
-            const y = inverse * inverse * candidate.a.y +
-              2 * inverse * t * controlY + t * t * candidate.b.y;
-            let nearestSeparation = Infinity;
-            for (const point of restoredPositions) {
-              const distanceSquared = (x - point.x) ** 2 + (y - point.y) ** 2;
-              nearestSeparation = Math.min(nearestSeparation, distanceSquared);
-            }
-            if (nearestSeparation > fallbackSeparation) {
-              fallbackSeparation = nearestSeparation;
-              fallback = { link: candidate, progress: t };
-            }
-            if (nearestSeparation < minimumSeparation * minimumSeparation) continue;
-            const targetDistance = (x - targetX) ** 2 + (y - targetY) ** 2;
-            if (targetDistance < bestDistance) {
-              bestDistance = targetDistance;
-              best = { link: candidate, progress: t };
-            }
-          }
-        }
-
-        const alternative = best || fallback;
-        if (alternative) {
-          agent.link = alternative.link;
-          agent.from = alternative.link.a;
-          agent.to = alternative.link.b;
-          agent.progress = alternative.progress;
-          updateSpiderPosition();
-        }
-      }
-
       usedLinks.add(agent.link);
-      restoredPositions.push({ x: agent.x, y: agent.y });
     }
     spider = spiders[0] || null;
     saveSpiderPosition();

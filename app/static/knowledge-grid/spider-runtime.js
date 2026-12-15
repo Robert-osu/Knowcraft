@@ -6,7 +6,7 @@
     graphModel, persistence, getPointer, reducedMotion,
     getGraphRestored, getGraphReady, flushGraphSave, getViewport,
     dynamicNodes, dynamicLinks, crowdedNodeCandidates, refreshCrowdedCandidate,
-    saveGraph, onGraphMutation, onGraphVisualChange
+    saveGraph, onGraphMutation, onGraphVisualChange, getNow
   }) {
     const agents = [];
     let active = null;
@@ -165,7 +165,7 @@
         const node = {
           x, y, weight: .85, id: nodeId, index: graphModel.nodes.length,
           seed: graphModel.noise(nodeId + 1, 0, 41), alpha: 0, dynamic: true,
-          born: performance.now(), pendingAnchor: anchor || null, freshGrowth: true
+          born: getNow(), pendingAnchor: anchor || null, freshGrowth: true
         };
         graphModel.addNode(node);
         dynamicNodes.add(node);
@@ -260,7 +260,7 @@
         // the spider creates a fresh node, while traversing this route.
         agent.weaving = true;
         agent.fallActive = true;
-        agent.fallStarted = performance.now();
+        agent.fallStarted = getNow();
         agent.fallDuration = 920;
         agent.fallPose = 1;
 
@@ -296,9 +296,9 @@
       }))
       .filter(candidate => candidate.degree <= 3);
 
-    const growthAvailable = performance.now() - lastSpiderGrowthAt >= 900;
+    const growthAvailable = getNow() - lastSpiderGrowthAt >= 900;
     if (nearbyTargets.length && growthAvailable) {
-      lastSpiderGrowthAt = performance.now();
+      lastSpiderGrowthAt = getNow();
       const weightedTargets = nearbyTargets.map(candidate => ({
         ...candidate,
         weight: 1 / Math.pow(1 + candidate.degree, 2)
@@ -324,7 +324,7 @@
       agent.progress = 0;
       agent.weaving = true;
       agent.fallActive = true;
-      agent.fallStarted = performance.now();
+      agent.fallStarted = getNow();
       agent.fallDuration = 920;
       agent.fallPose = 1;
 
@@ -341,14 +341,14 @@
     if (shouldBuild) {
       const grown = growFromJunction(current, previous, eligibleNeighbors);
       if (grown) {
-        lastSpiderGrowthAt = performance.now();
+        lastSpiderGrowthAt = getNow();
         agent.from = current;
         agent.to = grown.node;
         agent.link = grown.link;
         agent.progress = 0;
         agent.weaving = true;
         agent.fallActive = true;
-        agent.fallStarted = performance.now();
+        agent.fallStarted = getNow();
         agent.fallDuration = 920;
         agent.fallPose = 1;
         graphModel.updateNode(grown.node, { waitingForSpider: true });

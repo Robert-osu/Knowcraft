@@ -673,3 +673,51 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   color: var(--color-text);
 }
 
+/* Theme picker: clickable previews are the actual theme controls. */
+.theme-settings-group .theme-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.theme-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 132px;
+  padding: 10px;
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: var(--transition-ui), transform .16s ease;
+}
+.theme-choice:hover {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-strong);
+  transform: translateY(-1px);
+}
+.theme-choice:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.theme-choice.is-selected,
+.theme-choice[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-soft);
+}
+.theme-choice-label {
+  color: var(--color-text);
+  font-size: var(--font-sm);
+  font-weight: 700;
+}
+.theme-choice .theme-preview {
+  box-sizing: border-box;
+  width: 100%;
+  height: 46px;
+  pointer-events: none;
+}

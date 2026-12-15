@@ -1573,25 +1573,29 @@ body.app-modal-open{overflow:hidden}
   color: #27805a;
 }
 .flashcard-launcher:hover,
-.flashcard-launcher:focus-visible {
+.flashcard-launcher:focus-visible,
+.flashcard-launcher.is-expanded {
   gap: 7px;
   padding: 7px 10px;
 }
 .flashcard-launcher:hover .launcher-stat,
-.flashcard-launcher:focus-visible .launcher-stat {
+.flashcard-launcher:focus-visible .launcher-stat,
+.flashcard-launcher.is-expanded .launcher-stat {
   min-width: 48px;
   padding: 5px 7px;
   gap: 1px;
 }
 .flashcard-launcher:hover .launcher-stat small,
-.flashcard-launcher:focus-visible .launcher-stat small {
+.flashcard-launcher:focus-visible .launcher-stat small,
+.flashcard-launcher.is-expanded .launcher-stat small {
   display: block;
 }
 @media(max-width:560px) {
   .flashcard-launcher { gap: 4px; padding: 5px 6px; }
   .flashcard-launcher .launcher-stat { min-width: 28px; padding: 4px 5px; }
   .flashcard-launcher:hover .launcher-stat,
-  .flashcard-launcher:focus-visible .launcher-stat { min-width: 43px; padding: 5px; }
+  .flashcard-launcher:focus-visible .launcher-stat,
+  .flashcard-launcher.is-expanded .launcher-stat { min-width: 43px; padding: 5px; }
   .flashcard-launcher .launcher-stat small { font-size: 9px; }
 }
 

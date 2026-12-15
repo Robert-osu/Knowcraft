@@ -454,11 +454,13 @@
               const px = inverse * inverse * ax + 2 * inverse * t * controlX + t * t * bx;
               const py = inverse * inverse * ay + 2 * inverse * t * controlY + t * t * by;
               const refinedDistance = (px - targetX) ** 2 + (py - targetY) ** 2;
-              if (refinedDistance <= bestDistance) {
-                bestDistance = refinedDistance;
-                from = candidate.a;
-                progress = t;
-              }
+              // The coarse sample selected this edge. Keep its endpoint and
+              // refined progress even if ternary refinement is microscopically
+              // worse than the sampled distance; otherwise link is set while
+              // from remains null and drawSpider crashes on the next frame.
+              bestDistance = Math.min(bestDistance, refinedDistance);
+              from = candidate.a;
+              progress = t;
             }
           }
         }
@@ -858,7 +860,8 @@
   const SPIDER_STRIDE = [34, 27, 20];
 
   function drawSpider(now, neural) {
-    if (!spider) return;
+    // A malformed/legacy snapshot must never take down the entire canvas.
+    if (!spider || !spider.from || !spider.to || !spider.link) return;
     const gaitPhase = spider.gaitPhase || 0;
 
     ctx.save();

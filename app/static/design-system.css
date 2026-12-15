@@ -431,24 +431,29 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 }
 
 
-/* Floating review card: collectible character-card composition.
-   The palette cycles deterministically by card ID; rarity remains visible in its badge. */
-#flashcard-panel:not(.forgotten-card-modal) .review-card {
+/* One canonical collectible-card skin shared by the floating card and its animated modal clone.
+   The modal rotates the complete .review-card surface, so its decorations stay attached to it. */
+#flashcard-panel .review-card,
+.forgotten-card-modal .review-card {
   --review-card-color:#f17c9b;
   --review-card-deep:#bd456b;
   position:relative;
+  display:flex;
+  flex:0 0 auto;
+  flex-direction:column;
+  width:100%;
+  height:min(500px,max(220px,calc(100dvh - 170px)));
+  min-height:0;
+  padding:82px 16px 16px;
   overflow:hidden;
   isolation:isolate;
   border:1px solid color-mix(in srgb,var(--review-card-deep) 34%,transparent);
   border-radius:20px 20px 24px 24px;
-  padding:82px 16px 16px;
   background:linear-gradient(160deg,color-mix(in srgb,var(--review-card-color) 12%,var(--color-surface)) 0%,var(--color-surface) 56%);
   box-shadow:0 15px 32px color-mix(in srgb,var(--review-card-deep) 20%,transparent),0 4px 10px rgba(20,28,45,.10);
-  transform:translateY(0) scale(1);
-  transform-origin:bottom right;
-  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;
 }
-#flashcard-panel:not(.forgotten-card-modal) .review-card::before {
+#flashcard-panel .review-card::before,
+.forgotten-card-modal .review-card::before {
   content:"";
   position:absolute;
   z-index:0;
@@ -461,7 +466,8 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   clip-path:polygon(0 0,100% 0,100% 70%,0 100%);
   pointer-events:none;
 }
-#flashcard-panel:not(.forgotten-card-modal) .review-card::after {
+#flashcard-panel .review-card::after,
+.forgotten-card-modal .review-card::after {
   content:"";
   position:absolute;
   z-index:0;
@@ -477,96 +483,105 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
     radial-gradient(ellipse at 55% 48%,color-mix(in srgb,var(--review-card-deep) 35%,transparent) 0 43px,transparent 44px);
   transform:rotate(9deg);
 }
-#flashcard-panel:not(.forgotten-card-modal) .review-card>* {position:relative;z-index:1}
-#flashcard-panel:not(.forgotten-card-modal) .review-card-top {margin-bottom:12px}
-#flashcard-panel:not(.forgotten-card-modal) .review-card-category {color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.2)}
-#flashcard-panel:not(.forgotten-card-modal) .review-card-symbol {
+#flashcard-panel .review-card>*,
+.forgotten-card-modal .review-card>* {position:relative;z-index:1}
+#flashcard-panel .review-card-top,
+.forgotten-card-modal .review-card-top {margin-bottom:12px}
+#flashcard-panel .review-card-category,
+.forgotten-card-modal .review-card-category {color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.2)}
+#flashcard-panel .review-card-symbol,
+.forgotten-card-modal .review-card-symbol {
   align-self:flex-start;
   margin:0 0 8px;
   color:#fff;
   font-size:30px;
   text-shadow:0 2px 8px rgba(0,0,0,.16);
 }
-#flashcard-panel:not(.forgotten-card-modal) .review-card .review-rarity {background:rgba(255,255,255,.88);color:var(--review-card-deep);border-color:rgba(255,255,255,.5)}
-#flashcard-panel:not(.forgotten-card-modal) .review-card .review-difficulty {margin:0 auto 10px}
-#flashcard-panel:not(.forgotten-card-modal) .review-card:hover {
-  transform:translateY(-4px) scale(1.025);
-  box-shadow:0 20px 38px color-mix(in srgb,var(--review-card-deep) 26%,transparent),0 7px 16px rgba(20,28,45,.12);
-}
-#flashcard-panel:not(.forgotten-card-modal) .review-card.review-style-0 {--review-card-color:#f17c9b;--review-card-deep:#bd456b}
-#flashcard-panel:not(.forgotten-card-modal) .review-card.review-style-1 {--review-card-color:#ffca53;--review-card-deep:#bd8218}
-#flashcard-panel:not(.forgotten-card-modal) .review-card.review-style-2 {--review-card-color:#a879e8;--review-card-deep:#7040ad}
-#flashcard-panel:not(.forgotten-card-modal) .review-card.review-style-3 {--review-card-color:#54cfc2;--review-card-deep:#168c86}
-#flashcard-panel:not(.forgotten-card-modal) .review-card.review-style-4 {--review-card-color:#6599ed;--review-card-deep:#315db0}
-#flashcard-panel:not(.forgotten-card-modal) .review-show {
-  border-radius:12px;
-  box-shadow:0 7px 16px color-mix(in srgb,var(--review-card-deep) 22%,transparent);
-  transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease;
-}
-#flashcard-panel:not(.forgotten-card-modal) .review-show:hover {transform:translateY(-2px);box-shadow:0 10px 20px color-mix(in srgb,var(--review-card-deep) 28%,transparent)}
-@media(prefers-reduced-motion:reduce) {
-  #flashcard-panel:not(.forgotten-card-modal) .review-card,
-  #flashcard-panel:not(.forgotten-card-modal) .review-show {transition:none}
-}
-
-
-/* Match the flip-back modal to the same five collectible card palettes.
-   Each rotating face owns its own header decoration so the 3D flip stays coherent. */
-.forgotten-card-modal .forgotten-card-face {
-  --review-card-color:#f17c9b;
-  --review-card-deep:#bd456b;
-  padding:82px 16px 16px;
-  border:1px solid color-mix(in srgb,var(--review-card-deep) 34%,transparent);
-  border-radius:20px 20px 24px 24px;
-  background:linear-gradient(160deg,color-mix(in srgb,var(--review-card-color) 12%,var(--color-surface)) 0%,var(--color-surface) 56%);
-  box-shadow:0 15px 32px color-mix(in srgb,var(--review-card-deep) 20%,transparent),0 4px 10px rgba(20,28,45,.10);
-}
-.forgotten-card-modal .forgotten-card-face::before {
-  content:"";
-  position:absolute;
-  z-index:0;
-  top:0;left:0;right:0;
-  height:112px;
-  background:linear-gradient(125deg,var(--review-card-color),var(--review-card-deep));
-  clip-path:polygon(0 0,100% 0,100% 70%,0 100%);
-  pointer-events:none;
-}
-.forgotten-card-modal .forgotten-card-face::after {
-  content:"";
-  position:absolute;
-  z-index:0;
-  width:122px;height:132px;
-  top:-4px;right:5px;
-  opacity:.78;
-  pointer-events:none;
-  background:
-    radial-gradient(circle at 55% 24%,rgba(255,255,255,.96) 0 13px,transparent 14px),
-    radial-gradient(ellipse at 55% 74%,rgba(255,255,255,.88) 0 31px,transparent 32px),
-    radial-gradient(ellipse at 55% 48%,color-mix(in srgb,var(--review-card-deep) 35%,transparent) 0 43px,transparent 44px);
-  transform:rotate(9deg);
-}
-.forgotten-card-modal .forgotten-card-face>* {position:relative;z-index:1}
-.forgotten-card-modal .forgotten-card-face .review-card-top {margin-bottom:12px}
-.forgotten-card-modal .forgotten-card-face .review-card-category {color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.2)}
-.forgotten-card-modal .forgotten-card-face .review-card-symbol {
-  align-self:flex-start;
-  margin:0 0 8px;
-  color:#fff;
-  font-size:30px;
-  text-shadow:0 2px 8px rgba(0,0,0,.16);
-}
-.forgotten-card-modal .forgotten-card-face .rarity-badge {
+#flashcard-panel .review-card .review-rarity,
+.forgotten-card-modal .review-card .review-rarity {
   background:rgba(255,255,255,.88);
   color:var(--review-card-deep);
   border-color:rgba(255,255,255,.5);
 }
-.forgotten-card-modal.review-style-0 .forgotten-card-face {--review-card-color:#f17c9b;--review-card-deep:#bd456b}
-.forgotten-card-modal.review-style-1 .forgotten-card-face {--review-card-color:#ffca53;--review-card-deep:#bd8218}
-.forgotten-card-modal.review-style-2 .forgotten-card-face {--review-card-color:#a879e8;--review-card-deep:#7040ad}
-.forgotten-card-modal.review-style-3 .forgotten-card-face {--review-card-color:#54cfc2;--review-card-deep:#168c86}
-.forgotten-card-modal.review-style-4 .forgotten-card-face {--review-card-color:#6599ed;--review-card-deep:#315db0}
-.forgotten-card-modal .forgotten-card-modal-note {color:var(--color-text);text-shadow:none}
+#flashcard-panel .review-card .review-difficulty,
+.forgotten-card-modal .review-card .review-difficulty {margin:0 auto 10px}
+
+/* The palette belongs to the card itself, regardless of where it is mounted. */
+.review-card.review-style-0 {--review-card-color:#f17c9b;--review-card-deep:#bd456b}
+.review-card.review-style-1 {--review-card-color:#ffca53;--review-card-deep:#bd8218}
+.review-card.review-style-2 {--review-card-color:#a879e8;--review-card-deep:#7040ad}
+.review-card.review-style-3 {--review-card-color:#54cfc2;--review-card-deep:#168c86}
+.review-card.review-style-4 {--review-card-color:#6599ed;--review-card-deep:#315db0}
+
+/* Keep the modal as a separate stage; only the cloned card surface rotates. */
+.forgotten-card-modal .forgotten-card-modal-content {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:12px;
+  max-width:calc(100vw - 24px);
+  max-height:calc(100dvh - 32px);
+}
+.forgotten-card-modal .forgotten-card-flip {
+  position:relative;
+  width:100%;
+  height:min(500px,max(220px,calc(100dvh - 170px)));
+  flex:0 0 auto;
+  perspective:1200px;
+}
+.forgotten-card-modal .forgotten-card-flip-inner {
+  position:relative;
+  width:100%;
+  height:100%;
+  transform-style:preserve-3d;
+}
+.forgotten-card-modal .forgotten-card-modal-card {
+  width:100%;
+  height:100%;
+  min-height:0;
+  max-height:none;
+  padding:82px 16px 16px;
+  overflow:hidden;
+  flex:0 0 auto;
+  display:flex;
+  flex-direction:column;
+  border:1px solid color-mix(in srgb,var(--review-card-deep) 34%,transparent);
+  border-radius:20px 20px 24px 24px;
+  box-shadow:0 15px 32px color-mix(in srgb,var(--review-card-deep) 20%,transparent),0 4px 10px rgba(20,28,45,.10);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--review-card-color) 12%,var(--color-surface)) 0%,var(--color-surface) 56%);
+}
+.forgotten-card-modal .forgotten-card-modal-card .review-side-content {
+  display:flex;
+  flex:1 1 auto;
+  min-height:0;
+  width:100%;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.forgotten-card-modal .forgotten-card-modal-card .review-side-content-inner {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  width:100%;
+  min-height:100%;
+}
+.forgotten-card-modal .forgotten-card-modal-card .review-ratings,
+.forgotten-card-modal .forgotten-card-modal-card #forgotten-show-review-answer {
+  pointer-events:none;
+}
+.forgotten-card-modal .forgotten-card-modal-note {
+  margin:0;
+  color:var(--color-text);
+  text-align:center;
+  font-size:var(--font-md);
+  line-height:1.35;
+  white-space:pre-line;
+  text-shadow:none;
+}
 .forgotten-card-modal .forgotten-card-confirm {
+  align-self:center;
+  min-width:180px;
   border-radius:12px;
   box-shadow:0 7px 16px rgba(20,28,45,.16);
   transition:transform .18s ease,box-shadow .18s ease;
@@ -575,81 +590,28 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   transform:translateY(-2px);
   box-shadow:0 10px 20px rgba(20,28,45,.2);
 }
+#flashcard-panel .review-card:hover {
+  transform:translateY(-4px) scale(1.025);
+  box-shadow:0 20px 38px color-mix(in srgb,var(--review-card-deep) 26%,transparent),0 7px 16px rgba(20,28,45,.12);
+}
+#flashcard-panel .review-show {
+  border-radius:12px;
+  box-shadow:0 7px 16px color-mix(in srgb,var(--review-card-deep) 22%,transparent);
+  transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease;
+}
+#flashcard-panel .review-show:hover {transform:translateY(-2px);box-shadow:0 10px 20px color-mix(in srgb,var(--review-card-deep) 28%,transparent)}
+@media(max-height:620px) {
+  .forgotten-card-modal {align-items:flex-start;overflow-y:auto}
+  .forgotten-card-modal .forgotten-card-modal-content {margin:auto}
+  .forgotten-card-modal .forgotten-card-flip {height:min(58dvh,420px)}
+  .forgotten-card-modal .forgotten-card-modal-card {height:100%}
+}
+@media(max-width:420px) {
+  .forgotten-card-modal {padding:12px}
+  .forgotten-card-modal .forgotten-card-modal-content {max-width:100%}
+}
 @media(prefers-reduced-motion:reduce) {
+  #flashcard-panel .review-card,
+  #flashcard-panel .review-show,
   .forgotten-card-modal .forgotten-card-confirm {transition:none}
-}
-
-
-/* The forgotten-card modal uses the same review-card shell as the floating card.
-   Keep the original collectible surface intact; only the surrounding dialog differs. */
-.forgotten-card-modal .forgotten-card-flip {
-  height: min(500px, max(220px, calc(100dvh - 170px)));
-  flex: 0 0 auto;
-}
-.forgotten-card-modal .forgotten-card-modal-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  padding: 82px 16px 16px;
-  overflow: hidden;
-  isolation: isolate;
-  border: 1px solid color-mix(in srgb,var(--review-card-deep) 34%,transparent);
-  border-radius: 20px 20px 24px 24px;
-  background: linear-gradient(160deg,color-mix(in srgb,var(--review-card-color) 12%,var(--color-surface)) 0%,var(--color-surface) 56%);
-  box-shadow: 0 15px 32px color-mix(in srgb,var(--review-card-deep) 20%,transparent),0 4px 10px rgba(20,28,45,.10);
-}
-.forgotten-card-modal .forgotten-card-modal-card::before {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  top: 0; left: 0; right: 0;
-  height: 112px;
-  background: linear-gradient(125deg,var(--review-card-color),var(--review-card-deep));
-  clip-path: polygon(0 0,100% 0,100% 70%,0 100%);
-  pointer-events: none;
-}
-.forgotten-card-modal .forgotten-card-modal-card::after {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  width: 122px; height: 132px;
-  top: -4px; right: 5px;
-  opacity: .78;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 55% 24%,rgba(255,255,255,.96) 0 13px,transparent 14px),
-    radial-gradient(ellipse at 55% 74%,rgba(255,255,255,.88) 0 31px,transparent 32px),
-    radial-gradient(ellipse at 55% 48%,color-mix(in srgb,var(--review-card-deep) 35%,transparent) 0 43px,transparent 44px);
-  transform: rotate(9deg);
-}
-.forgotten-card-modal .forgotten-card-modal-card > * { position: relative; z-index: 1; }
-.forgotten-card-modal .forgotten-card-modal-card .review-card-top { margin-bottom: 12px; }
-.forgotten-card-modal .forgotten-card-modal-card .review-card-category { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.2); }
-.forgotten-card-modal .forgotten-card-modal-card .review-card-symbol {
-  align-self: flex-start;
-  margin: 0 0 8px;
-  color: #fff;
-  font-size: 30px;
-  text-shadow: 0 2px 8px rgba(0,0,0,.16);
-}
-.forgotten-card-modal .forgotten-card-modal-card .review-rarity {
-  background: rgba(255,255,255,.88);
-  color: var(--review-card-deep);
-  border-color: rgba(255,255,255,.5);
-}
-.forgotten-card-modal .forgotten-card-modal-card .review-difficulty { margin: 0 auto 10px; }
-.forgotten-card-modal.review-style-0 .forgotten-card-modal-card { --review-card-color:#f17c9b; --review-card-deep:#bd456b; }
-.forgotten-card-modal.review-style-1 .forgotten-card-modal-card { --review-card-color:#ffca53; --review-card-deep:#bd8218; }
-.forgotten-card-modal.review-style-2 .forgotten-card-modal-card { --review-card-color:#a879e8; --review-card-deep:#7040ad; }
-.forgotten-card-modal.review-style-3 .forgotten-card-modal-card { --review-card-color:#54cfc2; --review-card-deep:#168c86; }
-.forgotten-card-modal.review-style-4 .forgotten-card-modal-card { --review-card-color:#6599ed; --review-card-deep:#315db0; }
-
-/* Re-enable the same decorative layers suppressed by the older modal-face layout. */
-.forgotten-card-modal .forgotten-card-modal-card::before,
-.forgotten-card-modal .forgotten-card-modal-card::after {
-  content: "" !important;
-  display: block !important;
 }

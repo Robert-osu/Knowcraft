@@ -4,10 +4,12 @@
   function createViewportController({
     window, document, canvas, maskCanvas, overlayCanvas, baseCtx, maskCtx, ctx,
     renderer, scheduler, getViewportState, setViewportState,
-    isGraphInitialized, setGraphInitialized, initializeGraph, resizeGraph,
+    initializeGraph, resizeGraph,
     setPalette, markCacheDirty, isCacheDirty
   }) {
-    function refreshTheme() {
+    let graphInitialized = false;
+
+  function refreshTheme() {
       const neural = document.documentElement.dataset.theme === "neural";
       const styles = window.getComputedStyle(document.documentElement);
       const palette = {
@@ -59,9 +61,9 @@
         renderer.resetMask();
         markCacheDirty();
       }
-      if (!isGraphInitialized()) {
+      if (!graphInitialized) {
         initializeGraph();
-        setGraphInitialized(true);
+        graphInitialized = true;
       } else if (dimensionsChanged && previous.width > 0 && previous.height > 0) {
         resizeGraph(width / previous.width, height / previous.height);
       }

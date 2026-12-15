@@ -2,10 +2,12 @@
 (() => {
   "use strict";
   function createScheduler({
-    render, isHidden, isReducedMotion, requestFrame, cancelFrame,
+    render, isHidden, isReducedMotion,
     spiderRuntime, graphModel, dynamicNodes, dynamicLinks,
     markCacheDirty, saveGraph
   }) {
+    const requestFrame = callback => window.requestAnimationFrame(callback);
+    const cancelFrame = id => window.cancelAnimationFrame(id);
     let frameId = 0;
     let lastFrameAt = 0;
 

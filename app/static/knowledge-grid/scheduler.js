@@ -3,8 +3,8 @@
   "use strict";
   function createScheduler({
     render, isHidden, isReducedMotion, requestFrame, cancelFrame,
-    spiderRuntime, graphModel, dynamicNodes, dynamicLinks, crowdedNodeCandidates,
-    refreshCrowdedCandidate, onGraphMutation, markCacheDirty, saveGraph
+    spiderRuntime, graphModel, dynamicNodes, dynamicLinks,
+    onGraphMutation, markCacheDirty, saveGraph
   }) {
     let frameId = 0;
     let lastFrameAt = 0;
@@ -26,10 +26,9 @@
     if (completedRetractions.length) {
       for (const node of completedRetractions) {
         spiderRuntime.completeRetraction(node);
-        crowdedNodeCandidates.delete(node);
       }
       graphModel.removeNodes(completedRetractions, {
-        dynamicNodes, dynamicLinks, refreshCrowdedCandidate
+        dynamicNodes, dynamicLinks, refreshCrowdedCandidate: spiderRuntime.refreshCrowdedCandidate
       });
       onGraphMutation();
       markCacheDirty();

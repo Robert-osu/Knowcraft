@@ -211,10 +211,12 @@
 
   // [MODULE 03: PERSISTENCE]
   // Sole owner of serialized graph/checkpoint formats and storage I/O.
-  const SPIDER_STORAGE_KEY = "knowcraft-graph-spider-position";
-  const GRAPH_STORAGE_KEY = "knowcraft-graph-state";
-
-  const GRAPH_BACKUP_KEY = GRAPH_STORAGE_KEY + "-backup";
+  // [MODULE 03: PERSISTENCE]
+  // All storage I/O is delegated to the isolated persistence adapter.
+  const persistence = window.KnowcraftGridPersistence;
+  if (!persistence) return;
+  const { spiders: SPIDER_STORAGE_KEY, graph: GRAPH_STORAGE_KEY,
+    graphBackup: GRAPH_BACKUP_KEY } = persistence.keys;
   let graphSaveTimer = 0;
   let graphDirty = false;
 
@@ -243,17 +245,17 @@
         }))
       };
       const serialized = JSON.stringify(snapshot);
-      const previous = localStorage.getItem(GRAPH_STORAGE_KEY);
+      const previous = persistence.read(GRAPH_STORAGE_KEY);
       if (previous) {
         try {
           const parsed = JSON.parse(previous);
           if (parsed?.version === 1 && Array.isArray(parsed.nodes) &&
               parsed.nodes.length >= 2 && Array.isArray(parsed.links)) {
-            localStorage.setItem(GRAPH_BACKUP_KEY, previous);
+            persistence.write(GRAPH_BACKUP_KEY, previous);
           }
         } catch (_) {}
       }
-      localStorage.setItem(GRAPH_STORAGE_KEY, serialized);
+      persistence.write(GRAPH_STORAGE_KEY, serialized);
       graphDirty = false;
       return true;
     } catch (_) {
@@ -282,15 +284,15 @@
   function restoreGraph() {
     let snapshot;
     try {
-      snapshot = JSON.parse(localStorage.getItem(GRAPH_STORAGE_KEY) || "null");
+      snapshot = JSON.parse(persistence.read(GRAPH_STORAGE_KEY) || "null");
       if (!snapshot || snapshot.version !== 1 ||
           !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.links) ||
           snapshot.nodes.length < 2 || snapshot.nodes.length > 2300 ||
           snapshot.links.length > 16000) {
-        snapshot = JSON.parse(localStorage.getItem(GRAPH_BACKUP_KEY) || "null");
+        snapshot = JSON.parse(persistence.read(GRAPH_BACKUP_KEY) || "null");
       }
     } catch (_) {
-      try { snapshot = JSON.parse(localStorage.getItem(GRAPH_BACKUP_KEY) || "null"); }
+      try { snapshot = JSON.parse(persistence.read(GRAPH_BACKUP_KEY) || "null"); }
       catch (_) { return false; }
     }
     if (!snapshot || snapshot.version !== 1 ||
@@ -375,7 +377,7 @@
         }
         return { nodeId: agent.currentNode.id };
       });
-      localStorage.setItem(SPIDER_STORAGE_KEY, JSON.stringify(savedNodes));
+      persistence.write(SPIDER_STORAGE_KEY, JSON.stringify(savedNodes));
     } catch (_) {}
   }
 
@@ -402,7 +404,7 @@
     }
 
     let savedNodes = null;
-    try { savedNodes = JSON.parse(localStorage.getItem(SPIDER_STORAGE_KEY) || "null"); }
+    try { savedNodes = JSON.parse(persistence.read(SPIDER_STORAGE_KEY) || "null"); }
     catch (_) {}
     if (!Array.isArray(savedNodes) && savedNodes && typeof savedNodes === "object") {
       savedNodes = [savedNodes];
@@ -1425,7 +1427,7 @@
       // empty, or partial storage entry must not suppress saving fresh starts.
       let savedSpiderNodes = null;
       try {
-        savedSpiderNodes = JSON.parse(localStorage.getItem(SPIDER_STORAGE_KEY) || "null");
+        savedSpiderNodes = JSON.parse(persistence.read(SPIDER_STORAGE_KEY) || "null");
       } catch (_) {}
       if (!Array.isArray(savedSpiderNodes)) savedSpiderNodes = [];
       const savedSpiderIds = savedSpiderNodes.map(item => item?.nodeId);

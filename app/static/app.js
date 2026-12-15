@@ -897,6 +897,7 @@ $("flashcard-manager-list").addEventListener("click", async event => {
 
 function openFlashcardPanel() {
   $("flashcard-panel").classList.remove("hidden");
+  $("flashcard-launcher").classList.add("is-expanded");
   ensureFlashcardsLoaded().catch(() => {});
 }
 function handleFlashcardLoadError(error) {
@@ -921,6 +922,7 @@ function ensureFlashcardsLoaded() {
 }
 function closeFlashcardPanel() {
   $("flashcard-panel").classList.add("hidden");
+  $("flashcard-launcher").classList.remove("is-expanded");
 }
 
 function renderFlashcardLauncherStats(summary = state.cardSummary) {
@@ -1234,8 +1236,8 @@ function renderReviewCard() {
 
 
 $("flashcard-launcher").addEventListener("click",()=> {
+  // The launcher opens the review panel; it never closes an active session.
   if ($("flashcard-panel").classList.contains("hidden")) openFlashcardPanel();
-  else closeFlashcardPanel();
 });
 $("close-flashcards").addEventListener("click",closeFlashcardPanel);
 $("show-review-answer").addEventListener("click",()=>{

@@ -56,6 +56,7 @@
   let spiderPersistenceReady = false;
   let graphPersistenceReady = false;
   let graphInitialized = false;
+  let graphRestoredFromStorage = false;
 
   // [MODULE 02B: GRAPH MODEL — topology generation]
   // Graph construction and deterministic geometry are delegated to graph-model.js.
@@ -123,6 +124,7 @@
     positionY = Float32Array.from(nodes, node => node.y);
     staticCacheDirty = true;
     graphPersistenceReady = true;
+    graphRestoredFromStorage = true;
     // Restoring is read-only. Do not schedule a graph rewrite just because
     // the page was opened or the viewport changed.
     return true;
@@ -165,7 +167,8 @@
       alpha: 1, targetAlpha: 1, dynamic: false, stationary: true
     });
 
-    const savedNodes = persistence.readSpiderCheckpoints();
+    const savedNodes = graphRestoredFromStorage
+      ? persistence.readSpiderCheckpoints() : [];
 
     const restored = [];
     const claimedNodes = new Set();

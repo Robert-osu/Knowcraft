@@ -189,16 +189,16 @@
       results.length=0;
       const minColumn=Math.floor((point.x-radius)/cellSize), maxColumn=Math.floor((point.x+radius)/cellSize);
       const minRow=Math.floor((point.y-radius)/cellSize), maxRow=Math.floor((point.y+radius)/cellSize);
-      const found=[], radiusSquared=radius*radius;
+      const radiusSquared=radius*radius;
       for(let row=minRow;row<=maxRow;row+=1) for(let column=minColumn;column<=maxColumn;column+=1) {
         const bucket=spatialBuckets.get(cellKey(column,row));
         if(!bucket) continue;
         for(const node of bucket) {
           const dx=node.x-point.x, dy=node.y-point.y;
-          if(dx*dx+dy*dy<=radiusSquared) found.push(node);
+          if(dx*dx+dy*dy<=radiusSquared) results.push(node);
         }
       }
-      return found;
+      return results;
     }
     function noise(a, b, salt = 0) {
       const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;

@@ -5,6 +5,45 @@
     let linksByKey = new Map(), spatialBuckets = new Map();
     function keyFor(a,b) { return Math.min(a.id,b.id)+":"+Math.max(a.id,b.id); }
     function getLink(a,b) { return linksByKey.get(keyFor(a,b)) || null; }
+    function removeLinks(linksToRemove, context) {
+      const removed = new Set(linksToRemove);
+      for (const link of removed) {
+        unregisterLink(link);
+        link.a.links = (link.a.links || []).filter(item => item !== link);
+        link.b.links = (link.b.links || []).filter(item => item !== link);
+        context.dynamicLinks.delete(link);
+      }
+      context.links = context.links.filter(link => !removed.has(link));
+      return removed;
+    }
+
+    function removeNodes(nodesToRemove, context) {
+      const removedNodes = new Set(nodesToRemove);
+      const incidentLinks = new Set();
+      const affectedNodes = new Set();
+      for (const node of removedNodes) {
+        for (const link of node.links || []) {
+          incidentLinks.add(link);
+          affectedNodes.add(link.a === node ? link.b : link.a);
+        }
+        removeSpatialNode(node);
+        context.dynamicNodes.delete(node);
+      }
+      removeLinks(incidentLinks, context);
+      context.nodes = context.nodes.filter(node => !removedNodes.has(node));
+      context.nodes.forEach((node, index) => { node.index = index; });
+      rebuildSpatialIndex(context.nodes);
+      for (const node of affectedNodes) {
+        if (!removedNodes.has(node)) context.refreshCrowdedCandidate(node);
+      }
+      return { nodes: context.nodes, links: context.links, affectedNodes };
+    }
+
+    function removeNode(node, context) {
+      const result = removeNodes([node], context);
+      return result.nodes;
+    }
+
     function hydrate(snapshot, width, height, refreshCrowdedCandidate) {
       if (!snapshot || !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.links)) return null;
       const nodes = [], byId = new Map();
@@ -171,7 +210,7 @@
       return { nodes, nextNodeId };
     }
 
-    return Object.freeze({keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,rebuildSpatialIndex,querySpatialNodes,noise,distance,addLink,buildGraph,hydrate});
+    return Object.freeze({keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,rebuildSpatialIndex,querySpatialNodes,noise,distance,addLink,buildGraph,hydrate,removeLinks,removeNodes,removeNode});
   }
   window.KnowcraftGridGraphModel=Object.freeze({create:createGraphModel});
 })();

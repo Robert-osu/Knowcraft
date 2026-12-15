@@ -408,3 +408,24 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   background:linear-gradient(145deg,var(--color-surface-muted),var(--color-surface) 78%);
   border-color:var(--color-border);
 }
+
+
+/* The floating review card is a standalone rarity-colored card.
+   Keep its surrounding shell and answer-action area transparent. */
+#flashcard-panel,
+#flashcard-panel .flashcard-pane,
+#flashcard-panel .flashcard-panel-footer {
+  background:transparent;
+  background-color:transparent;
+  border-color:transparent;
+  box-shadow:none;
+}
+#flashcard-panel .review-show {
+  color:var(--color-accent-contrast);
+  background:var(--color-accent);
+  border-color:var(--color-accent);
+}
+#flashcard-panel .review-show:hover {
+  background:var(--color-accent-hover);
+  border-color:var(--color-accent-hover);
+}

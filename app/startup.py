@@ -21,13 +21,6 @@ def initialize_database() -> None:
                     "VARCHAR(20) NOT NULL DEFAULT 'medium'"
                 )
             )
-        if "rarity" not in flashcard_columns:
-            connection.execute(
-                text(
-                    "ALTER TABLE flashcards ADD COLUMN rarity "
-                    "VARCHAR(20) NOT NULL DEFAULT 'common'"
-                )
-            )
         if "external_id" not in flashcard_columns:
             connection.execute(
                 text("ALTER TABLE flashcards ADD COLUMN external_id VARCHAR(36)")

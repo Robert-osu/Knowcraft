@@ -86,28 +86,9 @@
   function writeGraphSnapshot() {
     if (!graphPersistenceReady || !width || !height || !nodes.length) return false;
     try {
-      const snapshot = {
-        version: 1,
-        width,
-        height,
-        nextNodeId,
-        nodes: nodes.map(node => ({
-          id: node.id,
-          x: node.x / width,
-          y: node.y / height,
-          weight: node.weight,
-          seed: node.seed,
-          pendingAnchorId: node.pendingAnchor?.id ?? null
-        })),
-        links: links.filter(link => !link.fading).map(link => ({
-          a: link.a.id,
-          b: link.b.id,
-          type: link.type,
-          bend: link.bend,
-          side: link.side
-        }))
-      };
-      if (!persistence.writeGraphSnapshot(snapshot)) return false;
+      if (!persistence.writeGraph({
+        nodes, links, width, height, nextNodeId: graphModel.nextNodeId
+      })) return false;
       graphDirty = false;
       return true;
     } catch (_) {

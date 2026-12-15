@@ -73,3 +73,80 @@ dialog::backdrop { background:var(--color-overlay); }
 :root[data-theme="neural"] .sidebar-island-toggle { background:var(--color-surface-raised); color:var(--color-accent); border-color:var(--color-border-strong); }
 :root[data-theme="neural"] .sidebar-island-expand { background:rgba(8,22,41,.92); color:var(--color-text); border-color:var(--color-border); }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition-duration:.01ms!important; animation-duration:.01ms!important; } }
+
+/* Higher-specificity neural overrides replace legacy per-theme literals. */
+:root[data-theme="neural"] .nav-item.active,
+:root[data-theme="neural"] .flashcard-tab.active,
+:root[data-theme="neural"] .view-switch-button.active {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+}
+:root[data-theme="neural"] .nav-item:hover,
+:root[data-theme="neural"] .flashcard-tab:hover,
+:root[data-theme="neural"] .view-switch-button:hover {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+}
+:root[data-theme="neural"] .github-link,
+:root[data-theme="neural"] .full-input,
+:root[data-theme="neural"] .section-heading select,
+:root[data-theme="neural"] .rating-button,
+:root[data-theme="neural"] .view-switch,
+:root[data-theme="neural"] .flashcard-tabs,
+:root[data-theme="neural"] .flashcard-summary,
+:root[data-theme="neural"] .font-preview,
+:root[data-theme="neural"] .secondary-button,
+:root[data-theme="neural"] .icon-button,
+:root[data-theme="neural"] .flashcard-manager-actions button,
+:root[data-theme="neural"] .flashcard-list-actions button {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border-color: var(--color-border);
+}
+:root[data-theme="neural"] .primary-button,
+:root[data-theme="neural"] #add-flashcard {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+:root[data-theme="neural"] .primary-button:hover,
+:root[data-theme="neural"] #add-flashcard:hover {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+:root[data-theme="neural"] .programmer-workspace-shell,
+:root[data-theme="neural"] .programmer-workspace {
+  background-color: var(--color-surface-muted);
+  border-color: var(--color-border);
+}
+:root[data-theme="neural"] .program-node {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+:root[data-theme="neural"] .program-node-header {
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+}
+:root[data-theme="neural"] .program-node.is-selected .program-node-header {
+  background: var(--color-accent-soft);
+}
+:root[data-theme="neural"] .program-node-body strong { color: var(--color-text); }
+:root[data-theme="neural"] .program-node-body small,
+:root[data-theme="neural"] .program-node-setting { color: var(--color-text-muted); }
+:root[data-theme="neural"] .program-node-number {
+  color: var(--color-control-text);
+  background: var(--color-control);
+  border-color: var(--color-control-border);
+}
+:root[data-theme="neural"] .programmer-fullscreen-button,
+:root[data-theme="neural"] .programmer-pie-option,
+:root[data-theme="neural"] .programmer-zoom-control,
+:root[data-theme="neural"] .programmer-status,
+:root[data-theme="neural"] .programmer-minimap {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border-color: var(--color-border);
+}

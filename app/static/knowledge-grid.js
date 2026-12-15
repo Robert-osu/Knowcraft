@@ -191,7 +191,6 @@
     positionX = Float32Array.from(nodes, node => node.x);
     positionY = Float32Array.from(nodes, node => node.y);
     staticCacheDirty = true;
-    startSpider();
     saveGraph();
   }
 
@@ -341,7 +340,6 @@
     positionY = Float32Array.from(nodes, node => node.y);
     staticCacheDirty = true;
     graphPersistenceReady = true;
-    startSpider();
     // Restoring is read-only. Do not schedule a graph rewrite just because
     // the page was opened or the viewport changed.
     return true;
@@ -1437,6 +1435,9 @@
         buildGraph();
         if (hadSavedGraphState || hadSavedSpiderState) spiderPersistenceReady = false;
       }
+      // Spider initialization is a separate phase: run exactly once after
+      // either the saved graph has been restored or a new graph has been built.
+      startSpider();
       graphInitialized = true;
     } else if (dimensionsChanged && previousWidth > 0 && previousHeight > 0) {
       const scaleX = width / previousWidth;

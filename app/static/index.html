@@ -15,6 +15,21 @@
   <link rel="stylesheet" href="/static/island.css?v=island-zoom-2">
   <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-island-preview-2">
   <script>
+    // Apply one global cooldown to every click, regardless of its target.
+    (() => {
+      let lastAcceptedClickAt = -Infinity;
+      document.addEventListener("click", event => {
+        const now = performance.now();
+        if (now - lastAcceptedClickAt < 300) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
+        lastAcceptedClickAt = now;
+      }, true);
+    })();
+  </script>
+  <script>
     // Register the notification launcher before deferred application scripts start.
     // The header button can become visible while app.js is still initializing.
     document.addEventListener("click", event => {

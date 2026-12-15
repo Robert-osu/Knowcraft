@@ -27,7 +27,9 @@
       for (const node of completedRetractions) {
         spiderRuntime.completeRetraction(node);
       }
-      const removed = graphModel.removeNodes(completedRetractions, { dynamicNodes, dynamicLinks });
+      const removed = graphModel.removeNodes(completedRetractions);
+      for (const node of completedRetractions) dynamicNodes.delete(node);
+      for (const link of removed.removedLinks) dynamicLinks.delete(link);
       for (const node of removed.affectedNodes) spiderRuntime.refreshCrowdedCandidate(node);
       onGraphMutation();
       markCacheDirty();
@@ -63,7 +65,8 @@
         spiderRuntime.refreshCrowdedCandidate(link.a);
         spiderRuntime.refreshCrowdedCandidate(link.b);
       }
-      graphModel.removeLinks(expiredLinks, { dynamicLinks });
+      graphModel.removeLinks(expiredLinks);
+      for (const link of expiredLinks) dynamicLinks.delete(link);
       markCacheDirty();
       saveGraph();
     }

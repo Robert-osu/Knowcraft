@@ -725,7 +725,7 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 
 /* Study overview: clean white surface in the Neural theme. */
 :root[data-theme="neural"] #study-overview{
-  background:#fff;
+  background:rgba(255,255,255,.86);
   color:#202938;
   border:1px solid rgba(24,36,58,.08);
   border-radius:16px;

@@ -551,9 +551,11 @@
     // Persist origin IDs separately from the frequently rewritten position
     // snapshot. A valid origin is never replaced while that node still exists.
     saveSpiderAnchors(stableAnchors);
-    // Keep the previous position snapshot untouched until every saved spider
-    // has been restored successfully.
-    spiderPersistenceReady = allSavedSpidersRestored;
+    // The original node is protected by the separate anchor record. Even
+    // when an old edge can no longer be restored and a spider must choose a
+    // replacement route, keep saving its live position instead of freezing
+    // the entire three-spider snapshot at an obsolete location.
+    spiderPersistenceReady = true;
   }
 
   function updateSpiderPosition() {

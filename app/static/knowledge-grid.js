@@ -259,7 +259,7 @@
       clearTimeout(graphSaveTimer);
       graphSaveTimer = 0;
     }
-    if (graphDirty) writeGraphSnapshot();
+    return !graphDirty || writeGraphSnapshot();
   }
 
   function restoreGraph() {
@@ -355,8 +355,10 @@
   }
 
   function saveSpiderPosition() {
-    // Never replace a complete snapshot with a partial or uninitialized state.
+    // Commit graph changes first so every node referenced by the spider
+    // snapshot already exists in the durable graph snapshot.
     if (!spiderPersistenceReady || spiders.length !== 3 || !width || !height) return;
+    if (!flushGraphSave()) return;
     const activeSpider = spider;
     try {
       const positions = spiders.map(agent => {
@@ -369,12 +371,23 @@
         if (!Number.isFinite(agent.x) || !Number.isFinite(agent.y)) {
           throw new Error("Invalid spider coordinates");
         }
+        const isTemporaryRoute = linkByKey.get(linkKey(agent.link.a, agent.link.b)) !== agent.link;
         return {
           fromId: agent.from.id,
           toId: agent.to.id,
           progress: Math.max(0, Math.min(1, agent.progress)),
           x: agent.x / width,
-          y: agent.y / height
+          y: agent.y / height,
+          temporaryRoute: isTemporaryRoute ? {
+            aId: agent.link.a.id,
+            bId: agent.link.b.id,
+            bend: Number.isFinite(agent.link.bend) ? agent.link.bend : .018,
+            side: agent.link.side === -1 ? -1 : 1
+          } : null,
+          pendingConnection: agent.pendingConnection ? {
+            fromId: agent.pendingConnection.from.id,
+            toId: agent.pendingConnection.to.id
+          } : null
         };
       });
       // One localStorage write commits all three positions together.
@@ -409,8 +422,29 @@
           (item.a === savedFrom && item.b === savedTo) ||
           (item.a === savedTo && item.b === savedFrom)) || null;
 
-        // Restore the exact saved route whenever it still exists.
-        if (savedLink) {
+        // Temporary construction routes are persisted explicitly. They are
+        // not graph edges yet, so reconstruct their exact curve instead of
+        // projecting the spider onto an unrelated nearby thread.
+        if (saved.temporaryRoute && Number.isInteger(saved.temporaryRoute.aId) &&
+            Number.isInteger(saved.temporaryRoute.bId)) {
+          const routeA = nodes.find(node => node.id === saved.temporaryRoute.aId);
+          const routeB = nodes.find(node => node.id === saved.temporaryRoute.bId);
+          if (routeA && routeB && routeA !== routeB && savedFrom && savedTo) {
+            link = {
+              a: routeA,
+              b: routeB,
+              bend: Number.isFinite(saved.temporaryRoute.bend) ? saved.temporaryRoute.bend : .105,
+              side: saved.temporaryRoute.side === -1 ? -1 : 1,
+              dynamic: false,
+              temporary: true
+            };
+            from = savedFrom;
+            progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
+          }
+        }
+
+        // Otherwise restore the exact saved graph edge whenever it exists.
+        if (!link && savedLink) {
           link = savedLink;
           from = savedFrom;
           progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
@@ -497,6 +531,16 @@
         link, from, to, progress,
         direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0, progressScale: 1
       };
+      const saved = savedList[index];
+      if (saved?.pendingConnection) {
+        const pendingFrom = nodes.find(node => node.id === saved.pendingConnection.fromId);
+        const pendingTo = nodes.find(node => node.id === saved.pendingConnection.toId);
+        if (pendingFrom && pendingTo && pendingFrom !== pendingTo) {
+          agent.pendingConnection = { from: pendingFrom, to: pendingTo };
+        } else if (hasSavedSnapshot) {
+          restorationIncomplete = true;
+        }
+      }
       spiders.push(agent);
       spider = agent;
       updateSpiderPosition();

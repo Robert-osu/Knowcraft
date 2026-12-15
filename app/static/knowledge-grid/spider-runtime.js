@@ -114,7 +114,7 @@
         // A checkpoint is authoritative whenever its node still exists.
         // Random placement is only the fallback for a missing checkpoint node.
         if (!node) {
-          const availableNodes = nodes
+          let availableNodes = nodes
             .filter(item => !claimedNodes.has(item.id))
             .map(item => ({
               node: item,
@@ -122,6 +122,15 @@
                 link.a && link.b && !claimedLinks.has(link))
             }))
             .filter(item => item.edges.length);
+          // Keep all three agents alive even in a very small restored graph.
+          // If every usable node is already claimed, allow independent agents
+          // to share a node rather than silently dropping one.
+          if (!availableNodes.length) {
+            availableNodes = nodes.map(item => ({
+              node: item,
+              edges: (item.links || []).filter(link => link.a && link.b)
+            })).filter(item => item.edges.length);
+          }
           if (availableNodes.length) {
             const selected = availableNodes[Math.floor(Math.random() * availableNodes.length)];
             node = selected.node;

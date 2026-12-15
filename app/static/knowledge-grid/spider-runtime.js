@@ -472,7 +472,6 @@
       start,
       saveCheckpoints,
       updatePosition,
-      chooseNextLink,
       advance,
       completeRetraction,
       refreshCrowdedCandidate,

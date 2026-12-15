@@ -12,10 +12,18 @@
   canvas.insertAdjacentElement("afterend", maskCanvas);
   const maskCtx = maskCanvas.getContext("2d", { alpha: true });
   if (!maskCtx) return;
+  // Cursor displacement is rendered only when the pointer or graph changes.
+  // Spider motion stays on its own canvas and keeps the existing animation loop.
+  const cursorCanvas = document.createElement("canvas");
+  cursorCanvas.id = "knowledge-grid-cursor";
+  cursorCanvas.setAttribute("aria-hidden", "true");
+  maskCanvas.insertAdjacentElement("afterend", cursorCanvas);
+  const cursorCtx = cursorCanvas.getContext("2d", { alpha: true });
+  if (!cursorCtx) return;
   const overlayCanvas = document.createElement("canvas");
   overlayCanvas.id = "knowledge-grid-dynamic";
   overlayCanvas.setAttribute("aria-hidden", "true");
-  maskCanvas.insertAdjacentElement("afterend", overlayCanvas);
+  cursorCanvas.insertAdjacentElement("afterend", overlayCanvas);
   const ctx = overlayCanvas.getContext("2d", { alpha: true });
   if (!ctx) return;
 
@@ -98,6 +106,7 @@
   let positionX = new Float32Array(0), positionY = new Float32Array(0);
   let palette = null;
   let previousMask = null;
+  let cursorLayerDirty = true;
   const staticCanvas = document.createElement("canvas");
   const staticCtx = staticCanvas.getContext("2d", { alpha: true });
   let staticCacheDirty = true;
@@ -973,151 +982,123 @@
     staticCacheDirty = false;
   }
 
-  function draw(now = performance.now()) {
-    if (document.hidden) return;
-    if (staticCacheDirty) {
-      rebuildStaticCache();
-      baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      baseCtx.clearRect(0, 0, width, height);
-      baseCtx.drawImage(staticCanvas, 0, 0, width, height);
-    }
-    // Erase only the previous mask footprint, then place an opaque patch
-    // beneath the dynamic canvas. The original static canvas is never modified.
+  function drawCursorLayer() {
+    if (!cursorLayerDirty || document.hidden) return;
+    cursorLayerDirty = false;
     if (previousMask) {
-      maskCtx.clearRect(previousMask.x - previousMask.radius,
-        previousMask.y - previousMask.radius,
-        previousMask.radius * 2, previousMask.radius * 2);
+      const old = previousMask;
+      maskCtx.clearRect(old.x - old.radius, old.y - old.radius, old.radius * 2, old.radius * 2);
+      cursorCtx.clearRect(old.x - old.radius, old.y - old.radius, old.radius * 2, old.radius * 2);
       previousMask = null;
     }
-    if (pointer.active && !reducedMotion.matches) {
-      const maskRadius = 175 + 18;
-      const affectedNodes = querySpatialNodes(pointer, maskRadius);
-      const affectedLinks = new Set();
-      for (const node of affectedNodes) {
-        for (const link of node.links || []) affectedLinks.add(link);
-      }
+    if (!pointer.active || reducedMotion.matches) return;
 
-      // Erase only the original geometry belonging to nearby nodes. The
-      // displaced versions are painted by the transparent dynamic layer.
-      maskCtx.save();
+    const maskRadius = 193;
+    const affectedNodes = querySpatialNodes(pointer, maskRadius);
+    const affectedLinks = new Set();
+    for (const node of affectedNodes) for (const link of node.links || []) affectedLinks.add(link);
+
+    maskCtx.save();
+    maskCtx.beginPath();
+    maskCtx.arc(pointer.x, pointer.y, maskRadius, 0, Math.PI * 2);
+    maskCtx.clip();
+    maskCtx.strokeStyle = palette?.background || "#f5f6f8";
+    maskCtx.fillStyle = palette?.background || "#f5f6f8";
+    maskCtx.lineWidth = 3.2;
+    maskCtx.lineCap = "round";
+    maskCtx.lineJoin = "round";
+    for (const link of affectedLinks) {
+      if (link.dynamic || link.fading || link.alpha <= .01) continue;
+      const a=link.a,b=link.b,dx=b.x-a.x,dy=b.y-a.y;
+      maskCtx.globalAlpha=link.alpha??1;
       maskCtx.beginPath();
-      maskCtx.arc(pointer.x, pointer.y, maskRadius, 0, Math.PI * 2);
-      maskCtx.clip();
-      maskCtx.strokeStyle = palette?.background || "#f5f6f8";
-      maskCtx.fillStyle = palette?.background || "#f5f6f8";
-      maskCtx.lineWidth = 3.2;
-      maskCtx.lineCap = "round";
-      maskCtx.lineJoin = "round";
-
-      for (const link of affectedLinks) {
-        if (link.dynamic || link.fading || link.alpha <= .01) continue;
-        const a = link.a, b = link.b;
-        const dx = b.x - a.x, dy = b.y - a.y;
-        maskCtx.globalAlpha = link.alpha ?? 1;
-        maskCtx.beginPath();
-        maskCtx.moveTo(a.x, a.y);
-        maskCtx.quadraticCurveTo((a.x + b.x) * .5 - dy * link.bend * link.side,
-          (a.y + b.y) * .5 + dx * link.bend * link.side, b.x, b.y);
-        maskCtx.stroke();
-      }
-
-      maskCtx.globalAlpha = 1;
-      for (const node of affectedNodes) {
-        if (node.dynamic) continue;
-        maskCtx.beginPath();
-        maskCtx.arc(node.x, node.y, node.weight + 1.8, 0, Math.PI * 2);
-        maskCtx.fill();
-      }
-      maskCtx.restore();
-      previousMask = { x: pointer.x, y: pointer.y, radius: maskRadius };
+      maskCtx.moveTo(a.x,a.y);
+      maskCtx.quadraticCurveTo((a.x+b.x)*.5-dy*link.bend*link.side,(a.y+b.y)*.5+dx*link.bend*link.side,b.x,b.y);
+      maskCtx.stroke();
     }
-
-    ctx.clearRect(0, 0, width, height);
-
-    // Locally redraw the cached mesh with cursor displacement, leaving the rest untouched.
-    if (pointer.active && !reducedMotion.matches) {
-      const influenceRadius = 175;
-      const redrawRadius = influenceRadius + 18;
-      const isNeuralTheme = document.documentElement.dataset.theme === "neural";
-      const affected = new Map();
-      for (const node of querySpatialNodes(pointer, redrawRadius)) {
-        affected.set(node, moved(node));
-      }
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(pointer.x, pointer.y, redrawRadius, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.clearRect(pointer.x - redrawRadius, pointer.y - redrawRadius,
-        redrawRadius * 2, redrawRadius * 2);
-
-      // Gather connections from the nearby nodes instead of scanning the
-      // entire graph's link array on every cursor frame.
-      const affectedLinks = new Set();
-      for (const node of affected.keys()) {
-        for (const link of node.links || []) affectedLinks.add(link);
-      }
-
-      // Redraw displaced threads with their original palette and opacity.
-      // Hover emphasis is reserved for nodes; threads receive no highlight.
-      ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
-      ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
-      for (const link of affectedLinks) {
-        if (link.dynamic || link.fading) continue;
-        const a = affected.get(link.a) || link.a;
-        const b = affected.get(link.b) || link.b;
-        const dx = b.x - a.x, dy = b.y - a.y;
-        ctx.globalAlpha = link.alpha ?? 1;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.quadraticCurveTo((a.x + b.x) * .5 - dy * link.bend * link.side,
-          (a.y + b.y) * .5 + dx * link.bend * link.side, b.x, b.y);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-
-      for (const [node, point] of affected) {
-        if (node.dynamic) continue;
-        const distanceToPointer = Math.hypot(node.x - pointer.x, node.y - pointer.y);
-        if (distanceToPointer >= influenceRadius) continue;
-        const proximity = 1 - distanceToPointer / influenceRadius;
-        ctx.globalAlpha = 1;
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, node.weight, 0, Math.PI * 2);
-        ctx.fillStyle = node.seed > .72
-          ? (palette?.violet || "rgba(126,111,202,.36)")
-          : (palette?.dot || "rgba(88,111,174,.3)");
-        ctx.fill();
-
-        // Brighten the existing node color instead of replacing it with a
-        // generic hover color. The white overlay preserves its original hue.
-        ctx.globalAlpha = proximity * (isNeuralTheme ? .24 : .3);
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, node.weight, 0, Math.PI * 2);
-        ctx.fillStyle = "#fff";
-        ctx.fill();
-      }
-      ctx.restore();
-      ctx.globalAlpha = 1;
+    maskCtx.globalAlpha=1;
+    for (const node of affectedNodes) {
+      if(node.dynamic) continue;
+      maskCtx.beginPath();
+      maskCtx.arc(node.x,node.y,node.weight+1.8,0,Math.PI*2);
+      maskCtx.fill();
     }
+    maskCtx.restore();
 
-    // Draw transient growth/removal elements after the cursor's clipped redraw.
-    // Otherwise clearRect() erases them wherever the pointer influence overlaps.
+    const influenceRadius=175, redrawRadius=193;
+    const isNeuralTheme=document.documentElement.dataset.theme==="neural";
+    const affected=new Map();
+    for(const node of affectedNodes) {
+      const dx=node.x-pointer.x,dy=node.y-pointer.y;
+      if(dx*dx+dy*dy<=redrawRadius*redrawRadius) affected.set(node,moved(node));
+    }
+    cursorCtx.save();
+    cursorCtx.beginPath();
+    cursorCtx.arc(pointer.x,pointer.y,redrawRadius,0,Math.PI*2);
+    cursorCtx.clip();
+    cursorCtx.clearRect(pointer.x-redrawRadius,pointer.y-redrawRadius,redrawRadius*2,redrawRadius*2);
+    const displacedLinks=new Set();
+    for(const node of affected.keys()) for(const link of node.links||[]) displacedLinks.add(link);
+    cursorCtx.lineWidth=isNeuralTheme?1.05:.85;
+    cursorCtx.strokeStyle=palette?.line||"rgba(77,94,153,.12)";
+    for(const link of displacedLinks) {
+      if(link.dynamic||link.fading) continue;
+      const a=affected.get(link.a)||link.a,b=affected.get(link.b)||link.b;
+      const dx=b.x-a.x,dy=b.y-a.y;
+      cursorCtx.globalAlpha=link.alpha??1;
+      cursorCtx.beginPath();
+      cursorCtx.moveTo(a.x,a.y);
+      cursorCtx.quadraticCurveTo((a.x+b.x)*.5-dy*link.bend*link.side,(a.y+b.y)*.5+dx*link.bend*link.side,b.x,b.y);
+      cursorCtx.stroke();
+    }
+    cursorCtx.globalAlpha=1;
+    for(const [node,point] of affected) {
+      if(node.dynamic) continue;
+      const dx=node.x-pointer.x,dy=node.y-pointer.y;
+      const distanceSquared=dx*dx+dy*dy;
+      if(distanceSquared>=influenceRadius*influenceRadius) continue;
+      const proximity=1-Math.sqrt(distanceSquared)/influenceRadius;
+      cursorCtx.beginPath();
+      cursorCtx.arc(point.x,point.y,node.weight,0,Math.PI*2);
+      cursorCtx.fillStyle=node.seed>.72?(palette?.violet||"rgba(126,111,202,.36)"):(palette?.dot||"rgba(88,111,174,.3)");
+      cursorCtx.fill();
+      cursorCtx.globalAlpha=proximity*(isNeuralTheme?.24:.3);
+      cursorCtx.beginPath();
+      cursorCtx.arc(point.x,point.y,node.weight,0,Math.PI*2);
+      cursorCtx.fillStyle="#fff";
+      cursorCtx.fill();
+      cursorCtx.globalAlpha=1;
+    }
+    cursorCtx.restore();
+    cursorCtx.globalAlpha=1;
+    previousMask={x:pointer.x,y:pointer.y,radius:maskRadius};
+  }
+
+  function draw(now = performance.now()) {
+    if(document.hidden) return;
+    if(staticCacheDirty) {
+      rebuildStaticCache();
+      baseCtx.setTransform(dpr,0,0,dpr,0,0);
+      baseCtx.clearRect(0,0,width,height);
+      baseCtx.drawImage(staticCanvas,0,0,width,height);
+      cursorLayerDirty=true;
+    }
+    drawCursorLayer();
+    ctx.clearRect(0,0,width,height);
     ctx.beginPath();
-    for (const link of dynamicLinks) {
-      if (link.alpha <= .01) continue;
-      ctx.globalAlpha = link.alpha;
-      drawLink(link, positionX, positionY);
+    for(const link of dynamicLinks) {
+      if(link.alpha<=.01) continue;
+      ctx.globalAlpha=link.alpha;
+      drawLink(link,positionX,positionY);
     }
-    ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
-    ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
+    ctx.lineWidth=document.documentElement.dataset.theme==="neural"?1.05:.85;
+    ctx.strokeStyle=palette?.line||"rgba(77,94,153,.12)";
     ctx.stroke();
-    ctx.globalAlpha = 1;
-    for (const node of dynamicNodes) drawNode(ctx, node, node.alpha);
-
-    const neural = document.documentElement.dataset.theme === "neural";
-    for (const agent of spiders) { spider = agent; drawSpider(now, neural); }
-    spider = spiders[0] || null;
+    ctx.globalAlpha=1;
+    for(const node of dynamicNodes) drawNode(ctx,node,node.alpha);
+    const neural=document.documentElement.dataset.theme==="neural";
+    for(const agent of spiders) { spider=agent; drawSpider(now,neural); }
+    spider=spiders[0]||null;
   }
 
   function animate(now) {
@@ -1288,6 +1269,7 @@
     const neural = document.documentElement.dataset.theme === "neural";
     const styles = getComputedStyle(document.documentElement);
     staticCacheDirty = true;
+    cursorLayerDirty = true;
     palette = {
       background: styles.getPropertyValue("--bg").trim() || "#f5f6f8",
       line: styles.getPropertyValue("--grid-line").trim(),
@@ -1302,11 +1284,15 @@
       canvas.height = Math.round(height * dpr);
       maskCanvas.width = canvas.width;
       maskCanvas.height = canvas.height;
+      cursorCanvas.width = canvas.width;
+      cursorCanvas.height = canvas.height;
       overlayCanvas.width = canvas.width;
       overlayCanvas.height = canvas.height;
       previousMask = null;
+      cursorLayerDirty = true;
       baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cursorCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
   }
@@ -1323,18 +1309,23 @@
     const pixelHeight = Math.round(height * dpr);
     const backingStoreChanged = canvas.width !== pixelWidth || canvas.height !== pixelHeight ||
       maskCanvas.width !== pixelWidth || maskCanvas.height !== pixelHeight ||
+      cursorCanvas.width !== pixelWidth || cursorCanvas.height !== pixelHeight ||
       overlayCanvas.width !== pixelWidth || overlayCanvas.height !== pixelHeight;
     if (backingStoreChanged) {
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
       maskCanvas.width = pixelWidth;
       maskCanvas.height = pixelHeight;
+      cursorCanvas.width = pixelWidth;
+      cursorCanvas.height = pixelHeight;
       overlayCanvas.width = pixelWidth;
       overlayCanvas.height = pixelHeight;
       baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cursorCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       previousMask = null;
+      cursorLayerDirty = true;
       staticCacheDirty = true;
     }
 
@@ -1347,9 +1338,14 @@
   window.addEventListener("pointermove", event => {
     if (event.pointerType === "touch" || reducedMotion.matches) return;
     pointer.x = event.clientX; pointer.y = event.clientY; pointer.active = true;
+    cursorLayerDirty = true;
     scheduleDraw();
   }, { passive: true });
-  window.addEventListener("pointerleave", () => { pointer.active = false; scheduleDraw(); }, { passive: true });
+  window.addEventListener("pointerleave", () => {
+    pointer.active = false;
+    cursorLayerDirty = true;
+    scheduleDraw();
+  }, { passive: true });
   function flushAllPersistence() {
     flushGraphSave();
     saveSpiderPosition();
@@ -1371,6 +1367,7 @@
   });
   reducedMotion.addEventListener?.("change", () => {
     pointer.active = false;
+    cursorLayerDirty = true;
     if (reducedMotion.matches) { if (frame) cancelAnimationFrame(frame); frame = 0; draw(); }
     else scheduleDraw();
   });

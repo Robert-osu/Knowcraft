@@ -115,7 +115,7 @@ body.island-zoom-open { overflow: hidden; }
 .sidebar-island-expand:hover { background: #fff; transform: scale(1.06); }
 
 
-/* Slide the compact island out of view while keeping its vertical handle attached. */
+/* The island and its handle are siblings: the handle remains outside the card. */
 .sidebar-island {
   transform: translateX(0);
   transition: transform .38s cubic-bezier(.2,.75,.25,1);
@@ -128,7 +128,7 @@ body.island-zoom-open { overflow: hidden; }
   position: absolute;
   top: 50%;
   right: -27px;
-  z-index: 5;
+  z-index: 6;
   display: grid;
   place-items: center;
   width: 27px;
@@ -143,7 +143,6 @@ body.island-zoom-open { overflow: hidden; }
   font-size: 23px;
   line-height: 1;
   cursor: pointer;
-  writing-mode: vertical-rl;
   transform: translateY(-50%);
   transition: background .16s ease, color .16s ease;
 }

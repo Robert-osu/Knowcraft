@@ -11,12 +11,17 @@
     const links = graphModel.links;
     const staticCanvas = document.createElement("canvas");
     const staticCtx = staticCanvas.getContext("2d", { alpha: true });
-    let previousMask = null;
+    const previousMask = { x: 0, y: 0, radius: 0 };
+    let hasPreviousMask = false;
+    const cursorNodes = [];
+    const cursorLinks = new Set();
+    const cursorDisplacements = new Map();
+    const displacementPointCache = new WeakMap();
     let positionX = Float32Array.from(graphModel.nodes, node => node.x);
     let positionY = Float32Array.from(graphModel.nodes, node => node.y);
     let palette = null;
     let staticCacheDirty = true;
-  function moved(node) {
+  function moved(node, point) {
     const pointer = getPointer();
     let x = node.x, y = node.y;
     if (pointer.active && !reducedMotion.matches) {
@@ -27,16 +32,20 @@
         y += dy / distanceToPointer * force;
       }
     }
-    return { x, y };
+    point.x = x;
+    point.y = y;
+    return point;
   }
 
   // [MODULE 05A: RENDERER — graph primitives]
   // Read-only presentation of graph state.
   function drawLink(link, xs, ys, targetCtx = ctx, pointOverrides = null) {
-    const pointA = pointOverrides?.get(link.a) || { x: xs[link.a.index], y: ys[link.a.index] };
-    const pointB = pointOverrides?.get(link.b) || { x: xs[link.b.index], y: ys[link.b.index] };
-    const ax = pointA.x, ay = pointA.y;
-    const bx = pointB.x, by = pointB.y;
+    const pointA = pointOverrides?.get(link.a);
+    const pointB = pointOverrides?.get(link.b);
+    const ax = pointA ? pointA.x : xs[link.a.index];
+    const ay = pointA ? pointA.y : ys[link.a.index];
+    const bx = pointB ? pointB.x : xs[link.b.index];
+    const by = pointB ? pointB.y : ys[link.b.index];
     const dx = bx - ax, dy = by - ay;
     const control = {
       x: (ax + bx) * .5 - dy * link.bend * link.side,
@@ -270,29 +279,31 @@
       baseCtx.clearRect(0, 0, width, height);
       baseCtx.drawImage(staticCanvas, 0, 0, width, height);
     }
-    // Resolve the cursor neighborhood once per frame and share it between
-    // masking, displaced-thread redraw and dynamic-thread endpoint placement.
+    // Reuse scratch collections and displacement points between frames.
     const pointerInfluenceActive = pointer.active && !reducedMotion.matches;
-    let displacedNodes = null;
-    let affectedNodes = null;
-    let affectedLinks = null;
+    cursorNodes.length = 0;
+    cursorLinks.clear();
+    cursorDisplacements.clear();
     if (pointerInfluenceActive) {
-      affectedNodes = graphModel.querySpatialNodes(pointer, 193);
-      affectedLinks = new Set();
-      displacedNodes = new Map();
-      for (const node of affectedNodes) {
-        displacedNodes.set(node, moved(node));
-        for (const link of node.links || []) affectedLinks.add(link);
+      graphModel.querySpatialNodes(pointer, 193, cursorNodes);
+      for (const node of cursorNodes) {
+        let point = displacementPointCache.get(node);
+        if (!point) {
+          point = { x: 0, y: 0 };
+          displacementPointCache.set(node, point);
+        }
+        cursorDisplacements.set(node, moved(node, point));
+        for (const link of node.links || []) cursorLinks.add(link);
       }
     }
 
     // Erase only the previous mask footprint, then place an opaque patch
     // beneath the dynamic canvas. The original static canvas is never modified.
-    if (previousMask) {
+    if (hasPreviousMask) {
       maskCtx.clearRect(previousMask.x - previousMask.radius,
         previousMask.y - previousMask.radius,
         previousMask.radius * 2, previousMask.radius * 2);
-      previousMask = null;
+      hasPreviousMask = false;
     }
     if (pointerInfluenceActive) {
       const maskRadius = 193;
@@ -309,7 +320,7 @@
       maskCtx.lineCap = "round";
       maskCtx.lineJoin = "round";
 
-      for (const link of affectedLinks) {
+      for (const link of cursorLinks) {
         if (link.dynamic || link.fading || link.alpha <= .01) continue;
         const a = link.a, b = link.b;
         const dx = b.x - a.x, dy = b.y - a.y;
@@ -322,14 +333,17 @@
       }
 
       maskCtx.globalAlpha = 1;
-      for (const node of affectedNodes) {
+      for (const node of cursorNodes) {
         if (node.dynamic) continue;
         maskCtx.beginPath();
         maskCtx.arc(node.x, node.y, node.weight + 1.8, 0, Math.PI * 2);
         maskCtx.fill();
       }
       maskCtx.restore();
-      previousMask = { x: pointer.x, y: pointer.y, radius: maskRadius };
+      previousMask.x = pointer.x;
+      previousMask.y = pointer.y;
+      previousMask.radius = maskRadius;
+      hasPreviousMask = true;
     }
 
     ctx.clearRect(0, 0, width, height);
@@ -352,10 +366,10 @@
       // Hover emphasis is reserved for nodes; threads receive no highlight.
       ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
       ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
-      for (const link of affectedLinks) {
+      for (const link of cursorLinks) {
         if (link.dynamic || link.fading) continue;
-        const a = displacedNodes.get(link.a) || link.a;
-        const b = displacedNodes.get(link.b) || link.b;
+        const a = cursorDisplacements.get(link.a) || link.a;
+        const b = cursorDisplacements.get(link.b) || link.b;
         const dx = b.x - a.x, dy = b.y - a.y;
         ctx.globalAlpha = link.alpha ?? 1;
         ctx.beginPath();
@@ -366,7 +380,7 @@
       }
       ctx.globalAlpha = 1;
 
-      for (const [node, point] of displacedNodes) {
+      for (const [node, point] of cursorDisplacements) {
         if (node.dynamic) continue;
         const distanceToPointer = Math.hypot(node.x - pointer.x, node.y - pointer.y);
         if (distanceToPointer >= influenceRadius) continue;
@@ -400,7 +414,7 @@
       // Dynamic threads share the same cursor-displaced endpoint positions as
       // cached threads. Otherwise one endpoint can visually detach from a node
       // while the other connected threads follow its displacement.
-      drawLink(link, positionX, positionY, ctx, displacedNodes);
+      drawLink(link, positionX, positionY, ctx, cursorDisplacements);
     }
     ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
     ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
@@ -413,7 +427,7 @@
   }
 
 
-    function resetMask() { previousMask = null; }
+    function resetMask() { hasPreviousMask = false; }
     function syncGraph() {
       positionX = Float32Array.from(graphModel.nodes, node => node.x);
       positionY = Float32Array.from(graphModel.nodes, node => node.y);

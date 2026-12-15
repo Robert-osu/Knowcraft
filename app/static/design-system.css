@@ -333,3 +333,28 @@ dialog::backdrop { background:var(--color-overlay); }
   border-color:var(--color-accent-hover);
 }
 .island-zoom-step:focus-visible { outline-color:var(--color-focus); }
+
+
+/* Native controls and browser chrome use the same semantic palette. */
+input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent-color:var(--color-accent); }
+::selection { color:var(--color-accent-contrast); background:var(--color-accent); }
+:root { scrollbar-color:var(--color-border-strong) var(--color-bg); }
+:root[data-theme="neural"] select option,
+:root[data-theme="neural"] input,
+:root[data-theme="neural"] textarea {
+  color-scheme:dark;
+}
+:root[data-theme="neural"] input:-webkit-autofill,
+:root[data-theme="neural"] textarea:-webkit-autofill,
+:root[data-theme="neural"] select:-webkit-autofill {
+  -webkit-text-fill-color:var(--color-control-text);
+  box-shadow:0 0 0 1000px var(--color-control) inset;
+  border-color:var(--color-control-border);
+}
+:root[data-theme="light"] input:-webkit-autofill,
+:root[data-theme="light"] textarea:-webkit-autofill,
+:root[data-theme="light"] select:-webkit-autofill {
+  -webkit-text-fill-color:var(--color-control-text);
+  box-shadow:0 0 0 1000px var(--color-control) inset;
+  border-color:var(--color-control-border);
+}

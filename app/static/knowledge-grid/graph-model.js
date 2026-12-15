@@ -7,6 +7,25 @@
     let nextNodeId = 0;
     const replace = (target, source) => target.splice(0, target.length, ...source);
     function allocateNodeId() { return nextNodeId++; }
+    function updateNode(node, changes) {
+      if (!node || !nodes.includes(node) || !changes || typeof changes !== "object") return false;
+      const moves = Number.isFinite(changes.x) || Number.isFinite(changes.y);
+      if (moves) removeSpatialNode(node);
+      Object.assign(node, changes);
+      if (moves) indexSpatialNode(node);
+      return true;
+    }
+    function updateLink(link, changes) {
+      if (!link || !links.includes(link) || !changes || typeof changes !== "object") return false;
+      Object.assign(link, changes);
+      return true;
+    }
+    function scaleNodes(scaleX, scaleY) {
+      if (!Number.isFinite(scaleX) || !Number.isFinite(scaleY)) return false;
+      for (const node of nodes) { node.x *= scaleX; node.y *= scaleY; }
+      rebuildSpatialIndex(nodes);
+      return true;
+    }
     function addNode(node) {
       if (!node || !Number.isInteger(node.id) || nodes.some(item => item.id === node.id)) return null;
       node.index = nodes.length; nodes.push(node); nextNodeId = Math.max(nextNodeId, node.id + 1);
@@ -222,7 +241,7 @@
     return Object.freeze({
       get nodes() { return nodes; }, get links() { return links; }, get nextNodeId() { return nextNodeId; },
       keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,
-      rebuildSpatialIndex,querySpatialNodes,noise,distance,allocateNodeId,addNode,addLink,buildGraph,hydrate,
+      rebuildSpatialIndex,querySpatialNodes,noise,distance,allocateNodeId,addNode,updateNode,updateLink,scaleNodes,addLink,buildGraph,hydrate,
       removeLinks,removeNodes,removeNode
     });
   }

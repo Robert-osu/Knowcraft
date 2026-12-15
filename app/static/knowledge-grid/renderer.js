@@ -253,8 +253,16 @@
     staticCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     staticCtx.clearRect(0, 0, width, height);
     staticCtx.beginPath();
+    // Curved links can bow beyond their endpoints; keep a conservative margin
+    // so partially visible curves are retained while fully offscreen links skip.
+    const edgePadding = 32;
     for (const link of links) {
       if (link.dynamic || link.fading || link.alpha <= .01) continue;
+      const a = link.a, b = link.b;
+      if (Math.max(a.x, b.x) + edgePadding < 0 ||
+          Math.min(a.x, b.x) - edgePadding > width ||
+          Math.max(a.y, b.y) + edgePadding < 0 ||
+          Math.min(a.y, b.y) - edgePadding > height) continue;
       staticCtx.globalAlpha = link.alpha;
       drawLink(link, positionX, positionY, staticCtx);
     }
@@ -262,7 +270,11 @@
     staticCtx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
     staticCtx.stroke();
     staticCtx.globalAlpha = 1;
-    for (const node of nodes) if (!node.dynamic) drawNode(staticCtx, node, node.alpha);
+    for (const node of nodes) {
+      if (node.dynamic || node.x + node.weight < 0 || node.x - node.weight > width ||
+          node.y + node.weight < 0 || node.y - node.weight > height) continue;
+      drawNode(staticCtx, node, node.alpha);
+    }
     staticCacheDirty = false;
   }
 

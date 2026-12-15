@@ -53,7 +53,6 @@
   let spider = null, spiders = [], lastSpiderGrowthAt = -Infinity;
   let allowInitialSpiderPlacement = false;
   // Spider persistence is locked until graph and all spider routes are initialized.
-  let spiderPersistenceReady = false;
   let graphPersistenceReady = false;
   let graphInitialized = false;
   let graphRestoredFromStorage = false;
@@ -133,152 +132,32 @@
   // [MODULE 04A: SPIDER RUNTIME — lifecycle and checkpoint hydration]
   // Builds agents from graph nodes; persistence calls will be routed through
   // the persistence module during the physical split.
+  const spiderRuntimeFactory = window.KnowcraftGridSpiderRuntime;
+  if (!spiderRuntimeFactory) return;
+  const spiderRuntime = spiderRuntimeFactory.create({
+    graphModel,
+    persistence,
+    getPointer: () => pointer,
+    reducedMotion,
+    getGraphRestored: () => graphRestoredFromStorage,
+    getGraphReady: () => graphPersistenceReady,
+    flushGraphSave,
+    getViewport: () => ({ width, height })
+  });
+  spiders = spiderRuntime.agents;
+
   function saveSpiderPosition() {
-    if (!spiderPersistenceReady || !graphPersistenceReady || spiders.length !== 3) return;
-    if (!flushGraphSave()) return;
-    try {
-      const checkpoints = spiders.map(agent => {
-        if (!agent.currentNode || !nodes.includes(agent.currentNode)) {
-          throw new Error("Invalid current node");
-        }
-        return { nodeId: agent.currentNode.id };
-      });
-      persistence.writeSpiderCheckpoints(checkpoints);
-    } catch (_) {}
+    spiderRuntime.saveCheckpoints();
   }
 
   function startSpider() {
-    // Rendering agents must not depend on persistence being available.
-    // If a graph exists in memory, spiders can still be placed even when
-    // its saved snapshot could not be trusted or restored.
-    if (!nodes.length) {
-      spiders = [];
-      spider = null;
-      spiderPersistenceReady = false;
-      return;
-    }
-
-    // A restored graph normally has links, but a checkpoint node remains
-    // authoritative even if it is temporarily isolated. The synthetic
-    // zero-length route keeps that spider alive at the exact saved node;
-    // route planning can grow a real edge later.
-    const stationaryRoute = node => ({
-      a: node, b: node, bend: 0, side: 1,
-      alpha: 1, targetAlpha: 1, dynamic: false, stationary: true
-    });
-
-    const savedNodes = graphRestoredFromStorage
-      ? persistence.readSpiderCheckpoints() : [];
-
-    const restored = [];
-    const claimedNodes = new Set();
-    const claimedLinks = new Set();
-
-    for (let index = 0; index < 3; index += 1) {
-      const nodeId = savedNodes[index]?.nodeId;
-      // An existing checkpoint node is authoritative: viewport position and
-      // edge alpha must never cause it to be replaced with a random location.
-      let node = Number.isInteger(nodeId)
-        ? nodes.find(item => item.id === nodeId) : null;
-      let edge = node
-        ? (node.links || []).filter(link => link.a && link.b)
-            .slice().sort((a, b) => {
-              const an = a.a === node ? a.b : a.a;
-              const bn = b.a === node ? b.b : b.a;
-              return an.id - bn.id;
-            })[0] || null
-        : null;
-
-      // Random placement is permitted only when the saved node ID is absent
-      // from the restored graph. Even duplicate valid IDs remain authoritative.
-      if (!node) {
-        const availableNodes = nodes
-          .filter(item => !claimedNodes.has(item.id))
-          .map(item => ({
-            node: item,
-            edges: (item.links || []).filter(link =>
-              link.a && link.b && !claimedLinks.has(link))
-          }))
-          .filter(item => item.edges.length);
-        if (availableNodes.length) {
-          const selected = availableNodes[Math.floor(Math.random() * availableNodes.length)];
-          node = selected.node;
-          edge = selected.edges[Math.floor(Math.random() * selected.edges.length)];
-        }
-      }
-
-      if (!node) continue;
-      // Never discard an existing checkpoint because it has no incident
-      // edge. Keep the agent on its saved node with a stationary route.
-      if (!edge) edge = stationaryRoute(node);
-      const neighbor = edge.a === node ? edge.b : edge.a;
-      claimedNodes.add(node.id);
-      if (!edge.stationary) claimedLinks.add(edge);
-      restored.push({
-        link: edge, from: neighbor, to: node, currentNode: node,
-        progress: 1, direction: 1, x: node.x, y: node.y,
-        angle: 0, gaitPhase: 0, progressScale: 1
-      });
-    }
-
-    spiders = restored;
-    for (const agent of spiders) {
-      spider = agent;
-      updateSpiderPosition();
-    }
-    spider = spiders[0] || null;
-    spiderPersistenceReady = graphPersistenceReady;
-
+    spiders = spiderRuntime.start();
+    spider = spiderRuntime.active;
   }
 
-  // [MODULE 04B: SPIDER RUNTIME — movement geometry]
-  // Computes agent pose from its current route; no storage or canvas drawing.
   function updateSpiderPosition() {
-    if (!spider) return;
-    const link = spider.link;
-    // Calculate displaced endpoints as scalars to avoid allocating temporary
-    // point/control objects on every animation frame.
-    let ax = link.a.x, ay = link.a.y;
-    let bx = link.b.x, by = link.b.y;
-    if (pointer.active && !reducedMotion.matches) {
-      let dx = ax - pointer.x, dy = ay - pointer.y;
-      let distanceSquared = dx * dx + dy * dy;
-      if (distanceSquared < 175 * 175 && distanceSquared > .01) {
-        const distance = Math.sqrt(distanceSquared);
-        const force = Math.pow(1 - distance / 175, 2) * 13;
-        ax += dx / distance * force;
-        ay += dy / distance * force;
-      }
-      dx = bx - pointer.x; dy = by - pointer.y;
-      distanceSquared = dx * dx + dy * dy;
-      if (distanceSquared < 175 * 175 && distanceSquared > .01) {
-        const distance = Math.sqrt(distanceSquared);
-        const force = Math.pow(1 - distance / 175, 2) * 13;
-        bx += dx / distance * force;
-        by += dy / distance * force;
-      }
-    }
-    const dx = bx - ax, dy = by - ay;
-    const bend = link.bend * link.side;
-    const controlX = (ax + bx) * .5 - dy * bend;
-    const controlY = (ay + by) * .5 + dx * bend;
-
-    // The spider follows the exact same quadratic curve that is painted for its thread.
-    const t = spider.from === link.a ? spider.progress : 1 - spider.progress;
-    const inverse = 1 - t;
-    spider.x = inverse * inverse * ax + 2 * inverse * t * controlX + t * t * bx;
-    spider.y = inverse * inverse * ay + 2 * inverse * t * controlY + t * t * by;
-
-    let tangentX = 2 * inverse * (controlX - ax) + 2 * t * (bx - controlX);
-    let tangentY = 2 * inverse * (controlY - ay) + 2 * t * (by - controlY);
-    if (spider.from !== link.a) { tangentX *= -1; tangentY *= -1; }
-    spider.progressScale = Math.max(1, Math.sqrt(tangentX * tangentX + tangentY * tangentY));
-    const targetAngle = Math.atan2(tangentY, tangentX);
-    if (!spider.angleInitialized) {
-      spider.angle = targetAngle;
-      spider.angleInitialized = true;
-    }
-    spider.targetAngle = targetAngle;
+    spiderRuntime.setActive(spider);
+    spiderRuntime.updatePosition(spider);
   }
 
   function growFromJunction(current, previous, neighbors) {

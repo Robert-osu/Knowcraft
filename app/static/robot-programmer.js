@@ -541,6 +541,14 @@
   const minZoom = 0.4;
   const maxZoom = 1.5;
 
+  function workspacePointFromClient(clientX, clientY) {
+    const area = workspace.getBoundingClientRect();
+    return {
+      x: (clientX - area.left) / workspaceZoom,
+      y: (clientY - area.top) / workspaceZoom
+    };
+  }
+
   function pointFor(element) {
     const area = workspace.getBoundingClientRect();
     const rect = element.getBoundingClientRect();
@@ -663,6 +671,16 @@
   }
 
   function draw(pointer) {
+    // Resolve each port once per frame. Every edge leaving the same node then
+    // shares the exact same SVG anchor instead of independently rounding its
+    // screen-to-workspace coordinates.
+    const portPoints = new Map();
+    const getPortPoint = (node, type) => {
+      const element = port(node, type);
+      if (!element) return null;
+      if (!portPoints.has(element)) portPoints.set(element, pointFor(element));
+      return portPoints.get(element);
+    };
     while (edgePaths.length < edges.length) {
       const path = document.createElementNS(svgNS, "path");
       visiblePath.parentNode.insertBefore(path, previewPath);
@@ -683,7 +701,13 @@
       }
       const from = nodes.find(node => node.id === edge.from);
       const to = nodes.find(node => node.id === edge.to);
-      path.setAttribute("d", from && to ? curve(pointFor(port(from, "output")), pointFor(port(to, "input")), from, to, port(from, "output"), port(to, "input")) : "");
+      const sourcePort = from && port(from, "output");
+      const targetPort = to && port(to, "input");
+      const sourcePoint = from && getPortPoint(from, "output");
+      const targetPoint = to && getPortPoint(to, "input");
+      path.setAttribute("d", sourcePoint && targetPoint
+        ? curve(sourcePoint, targetPoint, from, to, sourcePort, targetPort)
+        : "");
     });
     if (hitPath) hitPath.setAttribute("d", edges[0] ? edgePaths[0].getAttribute("d") : "");
 
@@ -692,7 +716,8 @@
       const from = nodes.find(node => node.id === wireState.from);
       if (!from) return;
       const cursor = pointer || wireState.pointer;
-      previewPath.setAttribute("d", curve(pointFor(port(from, "output")), cursor, from, null, port(from, "output"), null));
+      const sourcePort = port(from, "output");
+      previewPath.setAttribute("d", curve(getPortPoint(from, "output"), cursor, from, null, sourcePort, null));
     } else {
       previewPath.setAttribute("d", "");
     }
@@ -1366,8 +1391,7 @@
       dragState = {
         node,
         pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
+        startPointer: workspacePointFromClient(event.clientX, event.clientY),
         startPositions
       };
       // Keep pointer capture on the stationary workspace. Capturing the
@@ -1388,8 +1412,9 @@
 
   document.addEventListener("pointermove", event => {
     if (dragState && dragState.pointerId === event.pointerId) {
-      const dx = (event.clientX - dragState.startX) / workspaceZoom;
-      const dy = (event.clientY - dragState.startY) / workspaceZoom;
+      const currentPointer = workspacePointFromClient(event.clientX, event.clientY);
+      const dx = currentPointer.x - dragState.startPointer.x;
+      const dy = currentPointer.y - dragState.startPointer.y;
       dragState.startPositions.forEach((position, selected) => {
         const left = Math.max(0, Math.min(workspace.clientWidth - selected.offsetWidth, position.left + dx));
         const top = Math.max(0, Math.min(workspace.clientHeight - selected.offsetHeight, position.top + dy));

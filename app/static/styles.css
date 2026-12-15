@@ -2262,7 +2262,7 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
     width: 220px;
     margin: 0;
     padding: 8px 8px 12px;
-    transform: translateX(-138px);
+    transform: translateX(-220px);
     transition: transform .28s cubic-bezier(.2,.75,.25,1);
     z-index: 2;
   }

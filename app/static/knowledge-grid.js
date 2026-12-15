@@ -1,3 +1,11 @@
+// KNOWLEDGE GRID — module boundaries (staged modularization)
+// 01 bootstrap: DOM/canvas setup and dependency wiring
+// 02 graph-model: graph entities, adjacency, spatial index, generation and mutation
+// 03 persistence: graph snapshots and spider checkpoints (to be separated physically)
+// 04 spider-runtime: agent lifecycle, route selection, movement and growth
+// 05 renderer: static mesh, dynamic mesh and spider drawing
+// 06 scheduler: animation frame coordination
+// 07 viewport-controller: resize, theme, visibility and page lifecycle
 (() => {
   const canvas = document.getElementById("knowledge-grid-background");
   if (!canvas) return;
@@ -19,6 +27,8 @@
   const ctx = overlayCanvas.getContext("2d", { alpha: true });
   if (!ctx) return;
 
+  // [MODULE 01: RUNTIME / CANVAS ADAPTER]
+  // Owns browser primitives only; domain logic must not be added here.
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointer = { x: -10000, y: -10000, active: false };
   let width = 0, height = 0, dpr = 1, frame = 0, lastFrame = 0;
@@ -31,6 +41,8 @@
   // Nodes with 8+ active connections are indexed incrementally.
   const crowdedNodeCandidates = new Set();
   let retractingCrowdedNode = null;
+  // [MODULE 02A: GRAPH MODEL — identity and adjacency]
+  // Node/link identity, adjacency indexes and spatial lookup only.
   function linkKey(a, b) {
     const low = Math.min(a.id, b.id);
     const high = Math.max(a.id, b.id);
@@ -108,6 +120,8 @@
   let graphPersistenceReady = false;
   let graphInitialized = false;
 
+  // [MODULE 02B: GRAPH MODEL — deterministic primitives and topology]
+  // Creates and mutates graph data; does not own persistence or drawing.
   function noise(a, b, salt = 0) {
     const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
     return value - Math.floor(value);
@@ -195,6 +209,8 @@
     saveGraph();
   }
 
+  // [MODULE 03: PERSISTENCE]
+  // Sole owner of serialized graph/checkpoint formats and storage I/O.
   const SPIDER_STORAGE_KEY = "knowcraft-graph-spider-position";
   const GRAPH_STORAGE_KEY = "knowcraft-graph-state";
 
@@ -346,6 +362,9 @@
     return true;
   }
 
+  // [MODULE 04A: SPIDER RUNTIME — lifecycle and checkpoint hydration]
+  // Builds agents from graph nodes; persistence calls will be routed through
+  // the persistence module during the physical split.
   function saveSpiderPosition() {
     if (!spiderPersistenceReady || !graphPersistenceReady || spiders.length !== 3) return;
     if (!flushGraphSave()) return;
@@ -459,6 +478,8 @@
 
   }
 
+  // [MODULE 04B: SPIDER RUNTIME — movement geometry]
+  // Computes agent pose from its current route; no storage or canvas drawing.
   function updateSpiderPosition() {
     if (!spider) return;
     const link = spider.link;
@@ -591,6 +612,8 @@
     }
   }
 
+  // [MODULE 04C: SPIDER RUNTIME — route planning and network growth]
+  // Chooses the next edge and requests graph mutations through graph helpers.
   function chooseNextLink() {
     if (!spider) return;
     const current = spider.to;
@@ -783,6 +806,8 @@
     return { x, y };
   }
 
+  // [MODULE 05A: RENDERER — graph primitives]
+  // Read-only presentation of graph state.
   function drawLink(link, xs, ys, targetCtx = ctx) {
     const ax = xs[link.a.index], ay = ys[link.a.index];
     const bx = xs[link.b.index], by = ys[link.b.index];
@@ -822,6 +847,8 @@
   const SPIDER_KNEE_FAN = [1.35, .15, -1.05];
   const SPIDER_STRIDE = [34, 27, 20];
 
+  // [MODULE 05B: RENDERER — spider presentation]
+  // Draws an agent; must not advance its route or persist state.
   function drawSpider(now, neural) {
     // A malformed/legacy snapshot must never take down the entire canvas.
     if (!spider || !spider.from || !spider.to || !spider.link) return;
@@ -1002,6 +1029,8 @@
     staticCacheDirty = false;
   }
 
+  // [MODULE 05C: RENDERER — frame composition and canvas caches]
+  // Composes the visible frame from already-computed model state.
   function draw(now = performance.now()) {
     if (document.hidden) return;
     if (staticCacheDirty) {
@@ -1149,6 +1178,8 @@
     spider = spiders[0] || null;
   }
 
+  // [MODULE 06: SCHEDULER / SIMULATION LOOP]
+  // Advances runtime state, then asks the renderer to present it.
   function animate(now) {
     frame = 0;
     if (document.hidden || reducedMotion.matches) return;
@@ -1312,6 +1343,8 @@
     }
   }
 
+  // [MODULE 07A: VIEWPORT CONTROLLER — canvas sizing and theme]
+  // Browser lifecycle adapter; never decides graph or spider identity.
   function refreshCanvasTheme() {
     const neural = document.documentElement.dataset.theme === "neural";
     const styles = getComputedStyle(document.documentElement);
@@ -1339,6 +1372,9 @@
     }
   }
 
+  // [MODULE 07B: BOOTSTRAP + VIEWPORT CONTROLLER]
+  // One-time initialization is currently here; move to BootstrapController
+  // when modules are extracted. Later resize events only scale the live model.
   function resize() {
     const nextWidth = Math.max(1, window.innerWidth);
     const nextHeight = Math.max(1, window.innerHeight);
@@ -1427,6 +1463,8 @@
     if (dimensionsChanged || backingStoreChanged || staticCacheDirty) scheduleDraw();
   }
 
+  // [MODULE 07C: EVENT ADAPTERS]
+  // Converts browser events into runtime requests; no domain rules here.
   window.addEventListener("pointermove", event => {
     if (event.pointerType === "touch" || reducedMotion.matches) return;
     pointer.x = event.clientX; pointer.y = event.clientY; pointer.active = true;

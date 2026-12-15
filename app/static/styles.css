@@ -2567,18 +2567,19 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 .flashcard-launcher .launcher-icon{
   display:grid;
   place-items:center;
-  flex:0 0 36px;
-  width:36px;
-  height:36px;
+  flex:0 0 20px;
+  width:20px;
+  height:20px;
   margin:0;
   padding:0;
-  border:1px solid rgba(116,132,177,.14);
-  border-radius:11px;
-  background:#dce2f0;
-  color:#65749e;
-  font-size:18px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:#77839f;
+  font-size:16px;
+  line-height:1;
   box-shadow:none;
-  transition:margin .24s ease,background .18s ease;
+  transition:margin .24s ease,color .18s ease;
 }
 .flashcard-launcher:hover .launcher-icon,
 .flashcard-launcher:focus-visible .launcher-icon,
@@ -2652,16 +2653,17 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   .flashcard-launcher .launcher-icon{
   display:grid;
   place-items:center;
-  flex:0 0 27px;
-  width:27px;
-  height:27px;
+  flex:0 0 20px;
+  width:20px;
+  height:20px;
   margin:0;
   padding:0;
   border:0;
   border-radius:0;
   background:transparent;
   color:#77839f;
-  font-size:21px;
+  font-size:16px;
+  line-height:1;
   box-shadow:none;
   transition:margin .24s ease,color .18s ease;
 }

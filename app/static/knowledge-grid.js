@@ -101,7 +101,7 @@
   const staticCanvas = document.createElement("canvas");
   const staticCtx = staticCanvas.getContext("2d", { alpha: true });
   let staticCacheDirty = true;
-  let spider = null, lastSpiderSaveAt = 0;
+  let spider = null, spiders = [], lastSpiderSaveAt = 0;
 
   function noise(a, b, salt = 0) {
     const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
@@ -298,21 +298,22 @@
   function readSavedSpider() {
     try {
       const value = JSON.parse(localStorage.getItem(SPIDER_STORAGE_KEY) || "null");
+      if (Array.isArray(value)) return value;
       if (!value || !Number.isFinite(value.x) || !Number.isFinite(value.y)) return null;
       return value;
     } catch (_) { return null; }
   }
 
   function saveSpiderPosition() {
-    if (!spider || !width || !height) return;
+    if (!spiders.length || !width || !height) return;
     try {
-      localStorage.setItem(SPIDER_STORAGE_KEY, JSON.stringify({
-        fromId: spider.from.id,
-        toId: spider.to.id,
-        progress: spider.progress,
-        x: spider.x / width,
-        y: spider.y / height
-      }));
+      localStorage.setItem(SPIDER_STORAGE_KEY, JSON.stringify(spiders.map(agent => ({
+        fromId: agent.from.id,
+        toId: agent.to.id,
+        progress: agent.progress,
+        x: agent.x / width,
+        y: agent.y / height
+      }))));
     } catch (_) {}
   }
 
@@ -322,42 +323,55 @@
         node.x > 18 && node.x < width - 18 &&
         node.y > 18 && node.y < height - 18));
     if (!candidates.length) return;
-    const saved = readSavedSpider();
-    let link = null, from = null, progress = 0;
+    const savedValue = readSavedSpider();
+    const savedList = Array.isArray(savedValue) ? savedValue : [savedValue];
+    const usedLinks = new Set();
+    spiders = [];
 
-    if (saved) {
-      const savedFrom = nodes.find(node => node.id === saved.fromId);
-      const savedTo = nodes.find(node => node.id === saved.toId);
-      link = candidates.find(item =>
-        (item.a === savedFrom && item.b === savedTo) ||
-        (item.a === savedTo && item.b === savedFrom)) || null;
-      if (link) {
-        from = savedFrom;
-        progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
-      } else {
-        // If the viewport changed, resume on the closest available thread.
-        const target = { x: saved.x * width, y: saved.y * height };
-        let bestDistance = Infinity;
-        for (const candidate of candidates) {
-          const mx = (candidate.a.x + candidate.b.x) * .5;
-          const my = (candidate.a.y + candidate.b.y) * .5;
-          const d = Math.hypot(mx - target.x, my - target.y);
-          if (d < bestDistance) { bestDistance = d; link = candidate; }
-        }
+    for (let index = 0; index < 3; index += 1) {
+      const saved = savedList[index];
+      let link = null, from = null, progress = 0;
+      if (saved) {
+        const savedFrom = nodes.find(node => node.id === saved.fromId);
+        const savedTo = nodes.find(node => node.id === saved.toId);
+        link = candidates.find(item =>
+          (item.a === savedFrom && item.b === savedTo) ||
+          (item.a === savedTo && item.b === savedFrom)) || null;
         if (link) {
-          const dx = link.b.x - link.a.x, dy = link.b.y - link.a.y;
-          progress = Math.max(0, Math.min(1,
-            ((target.x - link.a.x) * dx + (target.y - link.a.y) * dy) / (dx * dx + dy * dy || 1)));
-          from = link.a;
+          from = savedFrom;
+          progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
+        } else if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+          const target = { x: saved.x * width, y: saved.y * height };
+          let bestDistance = Infinity;
+          for (const candidate of candidates) {
+            const mx = (candidate.a.x + candidate.b.x) * .5;
+            const my = (candidate.a.y + candidate.b.y) * .5;
+            const d = Math.hypot(mx - target.x, my - target.y);
+            if (d < bestDistance) { bestDistance = d; link = candidate; }
+          }
+          if (link) {
+            const dx = link.b.x - link.a.x, dy = link.b.y - link.a.y;
+            progress = Math.max(0, Math.min(1,
+              ((target.x - link.a.x) * dx + (target.y - link.a.y) * dy) / (dx * dx + dy * dy || 1)));
+            from = link.a;
+          }
         }
       }
+      if (!link) {
+        const available = candidates.filter(candidate => !usedLinks.has(candidate));
+        const pool = available.length ? available : candidates;
+        link = pool[Math.floor(Math.random() * pool.length)];
+        from = link.a;
+        progress = 0;
+      }
+      usedLinks.add(link);
+      const to = link.a === from ? link.b : link.a;
+      const agent = { link, from, to, progress, direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0, progressScale: 1 };
+      spiders.push(agent);
+      spider = agent;
+      updateSpiderPosition();
     }
-
-    link ||= candidates[Math.floor(Math.random() * candidates.length)];
-    from ||= link.a;
-    const to = link.a === from ? link.b : link.a;
-    spider = { link, from, to, progress, direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0, progressScale: 1 };
-    updateSpiderPosition();
+    spider = spiders[0] || null;
     saveSpiderPosition();
   }
 
@@ -448,7 +462,7 @@
   function retractCrowdedNodes() {
     // Allow only one crowded node to retract at a time.
     if (retractingCrowdedNode) return;
-    const protectedNodes = new Set([spider?.from, spider?.to]);
+    const protectedNodes = new Set(spiders.flatMap(agent => [agent.from, agent.to]));
     for (const node of crowdedNodeCandidates) {
       if (!node || node.retracting || !nodes.includes(node)) {
         crowdedNodeCandidates.delete(node);
@@ -460,7 +474,7 @@
         crowdedNodeCandidates.delete(node);
         continue;
       }
-      if (incident.includes(spider?.link)) continue;
+      if (spiders.some(agent => incident.includes(agent.link))) continue;
       crowdedNodeCandidates.delete(node);
       node.retracting = true;
       node.retractProgress = 0;
@@ -1031,7 +1045,8 @@
     ctx.globalAlpha = 1;
     for (const node of dynamicNodes) drawNode(ctx, node, node.alpha);
 
-    drawSpider(now);
+    for (const agent of spiders) { spider = agent; drawSpider(now); }
+    spider = spiders[0] || null;
   }
 
   function animate(now) {
@@ -1047,15 +1062,15 @@
     const dt = Math.min(40, now - (lastFrame || now));
     lastFrame = now;
 
-    if (spider && now - lastSpiderSaveAt >= 1000) {
+    if (spiders.length && now - lastSpiderSaveAt >= 1000) {
       saveSpiderPosition();
       lastSpiderSaveAt = now;
     }
 
-    if (spider) {
-      // Pause the spider when its current thread is attached to a node
-      // inside the cursor's deformation radius. The body still follows the
-      // displaced curve in updateSpiderPosition(), but progress and gait freeze.
+    // Share one animation loop and one graph between all three agents.
+    // Each agent keeps its own route, gait, cursor pause and silk-building state.
+    for (const agent of spiders) {
+      spider = agent;
       const threadTouchesCursorRegion = pointer.active && !reducedMotion.matches &&
         [spider.link.a, spider.link.b].some(node =>
           Math.hypot(pointer.x - node.x, pointer.y - node.y) < 175);
@@ -1066,8 +1081,6 @@
       const waitingForSilk = spider.link.dynamic || spider.to.dynamic;
       if (!threadTouchesCursorRegion && (!waitingForSilk || spider.fallActive)) {
         if (spider.fallActive) {
-          // The spider drops along the freshly emitted silk, legs spread first,
-          // then folds them beneath its body before the endpoint is formed.
           const fallProgress = Math.min(1,
             (now - spider.fallStarted) / Math.max(1, spider.fallDuration));
           spider.progress = fallProgress;
@@ -1082,8 +1095,6 @@
             updateSpiderPosition();
           }
         } else {
-          // Move by a fixed number of screen pixels per second, not a fixed
-          // fraction of each link. progressScale is the curve's local derivative.
           updateSpiderPosition();
           const speed = width < 600 ? .022 : .019;
           spider.progress += dt * speed / spider.progressScale;
@@ -1095,12 +1106,7 @@
           }
         }
       }
-      // Advance the leg cycle by the distance the body actually travelled,
-      // not by elapsed time. This keeps the feet in step with the spider and
-      // naturally freezes the gait whenever the body pauses.
       updateSpiderPosition();
-      // Ease the body orientation through junctions instead of snapping
-      // instantly to the tangent of the newly selected thread.
       const angleDelta = Math.atan2(
         Math.sin(spider.targetAngle - spider.angle),
         Math.cos(spider.targetAngle - spider.angle)
@@ -1112,6 +1118,7 @@
         spider.gaitPhase = ((spider.gaitPhase || 0) + travelled / 40) % 1;
       }
     }
+    spider = spiders[0] || null;
 
     const completedRetractions = [];
     for (const node of dynamicNodes) {

@@ -76,6 +76,7 @@
       const incidentLinks = new Set();
       const affectedNodes = new Set();
       for (const node of removedNodes) {
+        nodeSet.delete(node);
         for (const link of node.links || []) {
           incidentLinks.add(link);
           affectedNodes.add(link.a === node ? link.b : link.a);

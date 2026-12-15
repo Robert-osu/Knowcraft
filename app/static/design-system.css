@@ -512,3 +512,26 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   #flashcard-panel .review-card,
   #flashcard-panel .review-show {transition:none}
 }
+
+/* Keep review action colors intact after the design-system theme overrides. */
+#flashcard-panel .review-ratings .rating-button.rating-again,
+:root[data-theme="neural"] #flashcard-panel .review-ratings .rating-button.rating-again{
+  color:#fff !important;background:#d94b40 !important;background-image:none !important;border-color:#bd382f !important;opacity:1 !important;
+}
+#flashcard-panel .review-ratings .rating-button.rating-good,
+:root[data-theme="neural"] #flashcard-panel .review-ratings .rating-button.rating-good{
+  color:#fff !important;background:#3976d5 !important;background-image:none !important;border-color:#285fb8 !important;opacity:1 !important;
+}
+#flashcard-panel .review-ratings .rating-button.rating-easy,
+:root[data-theme="neural"] #flashcard-panel .review-ratings .rating-button.rating-easy{
+  color:#fff !important;background:#27945b !important;background-image:none !important;border-color:#197746 !important;opacity:1 !important;
+}
+#flashcard-panel .review-ratings .rating-button.rating-again b,
+#flashcard-panel .review-ratings .rating-button.rating-good b,
+#flashcard-panel .review-ratings .rating-button.rating-easy b{
+  color:#fff !important;
+}
+#flashcard-panel .review-ratings .rating-button.rating-again:hover{background:#c83d33 !important}
+#flashcard-panel .review-ratings .rating-button.rating-good:hover{background:#2d66c2 !important}
+#flashcard-panel .review-ratings .rating-button.rating-easy:hover{background:#20834f !important}
+

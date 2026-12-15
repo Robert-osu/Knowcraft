@@ -354,8 +354,8 @@
       ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
       for (const link of affectedLinks) {
         if (link.dynamic || link.fading) continue;
-        const a = affected.get(link.a) || link.a;
-        const b = affected.get(link.b) || link.b;
+        const a = displacedNodes.get(link.a) || link.a;
+        const b = displacedNodes.get(link.b) || link.b;
         const dx = b.x - a.x, dy = b.y - a.y;
         ctx.globalAlpha = link.alpha ?? 1;
         ctx.beginPath();

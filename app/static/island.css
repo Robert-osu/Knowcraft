@@ -115,19 +115,23 @@ body.island-zoom-open { overflow: hidden; }
 .sidebar-island-expand:hover { background: #fff; transform: scale(1.06); }
 
 
-/* The island and its handle are siblings: the handle remains outside the card. */
-.sidebar-island {
+/* The card and its handle move as one unit. In the collapsed state,
+   the handle docks at the sidebar's left edge and remains available. */
+.sidebar-island-shell {
   transform: translateX(0);
   transition: transform .38s cubic-bezier(.2,.75,.25,1);
   will-change: transform;
 }
-.sidebar-island.is-collapsed {
-  transform: translateX(-100%);
+.sidebar-island-shell.is-collapsed {
+  transform: translateX(calc(-100% + 27px));
+}
+.sidebar-island {
+  width: calc(100% - 27px);
 }
 .sidebar-island-toggle {
   position: absolute;
   top: 50%;
-  right: -27px;
+  right: 0;
   z-index: 6;
   display: grid;
   place-items: center;
@@ -164,5 +168,5 @@ body.island-zoom-open { overflow: hidden; }
   .sidebar-island-toggle { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-island { transition: none; }
+  .sidebar-island-shell { transition: none; }
 }

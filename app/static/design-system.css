@@ -512,7 +512,7 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 
 /* Match the flip-back modal to the same five collectible card palettes.
    Each rotating face owns its own header decoration so the 3D flip stays coherent. */
-#flashcard-panel.forgotten-card-modal .forgotten-card-face {
+.forgotten-card-modal .forgotten-card-face {
   --review-card-color:#f17c9b;
   --review-card-deep:#bd456b;
   padding:82px 16px 16px;
@@ -521,7 +521,7 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   background:linear-gradient(160deg,color-mix(in srgb,var(--review-card-color) 12%,var(--color-surface)) 0%,var(--color-surface) 56%);
   box-shadow:0 15px 32px color-mix(in srgb,var(--review-card-deep) 20%,transparent),0 4px 10px rgba(20,28,45,.10);
 }
-#flashcard-panel.forgotten-card-modal .forgotten-card-face::before {
+.forgotten-card-modal .forgotten-card-face::before {
   content:"";
   position:absolute;
   z-index:0;
@@ -531,7 +531,7 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   clip-path:polygon(0 0,100% 0,100% 70%,0 100%);
   pointer-events:none;
 }
-#flashcard-panel.forgotten-card-modal .forgotten-card-face::after {
+.forgotten-card-modal .forgotten-card-face::after {
   content:"";
   position:absolute;
   z-index:0;
@@ -545,36 +545,36 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
     radial-gradient(ellipse at 55% 48%,color-mix(in srgb,var(--review-card-deep) 35%,transparent) 0 43px,transparent 44px);
   transform:rotate(9deg);
 }
-#flashcard-panel.forgotten-card-modal .forgotten-card-face>* {position:relative;z-index:1}
-#flashcard-panel.forgotten-card-modal .forgotten-card-face .review-card-top {margin-bottom:12px}
-#flashcard-panel.forgotten-card-modal .forgotten-card-face .review-card-category {color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.2)}
-#flashcard-panel.forgotten-card-modal .forgotten-card-face .review-card-symbol {
+.forgotten-card-modal .forgotten-card-face>* {position:relative;z-index:1}
+.forgotten-card-modal .forgotten-card-face .review-card-top {margin-bottom:12px}
+.forgotten-card-modal .forgotten-card-face .review-card-category {color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.2)}
+.forgotten-card-modal .forgotten-card-face .review-card-symbol {
   align-self:flex-start;
   margin:0 0 8px;
   color:#fff;
   font-size:30px;
   text-shadow:0 2px 8px rgba(0,0,0,.16);
 }
-#flashcard-panel.forgotten-card-modal .forgotten-card-face .rarity-badge {
+.forgotten-card-modal .forgotten-card-face .rarity-badge {
   background:rgba(255,255,255,.88);
   color:var(--review-card-deep);
   border-color:rgba(255,255,255,.5);
 }
-#flashcard-panel.forgotten-card-modal.review-style-0 .forgotten-card-face {--review-card-color:#f17c9b;--review-card-deep:#bd456b}
-#flashcard-panel.forgotten-card-modal.review-style-1 .forgotten-card-face {--review-card-color:#ffca53;--review-card-deep:#bd8218}
-#flashcard-panel.forgotten-card-modal.review-style-2 .forgotten-card-face {--review-card-color:#a879e8;--review-card-deep:#7040ad}
-#flashcard-panel.forgotten-card-modal.review-style-3 .forgotten-card-face {--review-card-color:#54cfc2;--review-card-deep:#168c86}
-#flashcard-panel.forgotten-card-modal.review-style-4 .forgotten-card-face {--review-card-color:#6599ed;--review-card-deep:#315db0}
-#flashcard-panel.forgotten-card-modal .forgotten-card-modal-note {color:var(--color-text);text-shadow:none}
-#flashcard-panel.forgotten-card-modal .forgotten-card-confirm {
+.forgotten-card-modal.review-style-0 .forgotten-card-face {--review-card-color:#f17c9b;--review-card-deep:#bd456b}
+.forgotten-card-modal.review-style-1 .forgotten-card-face {--review-card-color:#ffca53;--review-card-deep:#bd8218}
+.forgotten-card-modal.review-style-2 .forgotten-card-face {--review-card-color:#a879e8;--review-card-deep:#7040ad}
+.forgotten-card-modal.review-style-3 .forgotten-card-face {--review-card-color:#54cfc2;--review-card-deep:#168c86}
+.forgotten-card-modal.review-style-4 .forgotten-card-face {--review-card-color:#6599ed;--review-card-deep:#315db0}
+.forgotten-card-modal .forgotten-card-modal-note {color:var(--color-text);text-shadow:none}
+.forgotten-card-modal .forgotten-card-confirm {
   border-radius:12px;
   box-shadow:0 7px 16px rgba(20,28,45,.16);
   transition:transform .18s ease,box-shadow .18s ease;
 }
-#flashcard-panel.forgotten-card-modal .forgotten-card-confirm:hover {
+.forgotten-card-modal .forgotten-card-confirm:hover {
   transform:translateY(-2px);
   box-shadow:0 10px 20px rgba(20,28,45,.2);
 }
 @media(prefers-reduced-motion:reduce) {
-  #flashcard-panel.forgotten-card-modal .forgotten-card-confirm {transition:none}
+  .forgotten-card-modal .forgotten-card-confirm {transition:none}
 }

@@ -1979,7 +1979,7 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 
   .sidebar nav{
     position: absolute;
-    top: 150px;
+    top: 166px;
     left: 0;
     width: 100%;
     display: flex;

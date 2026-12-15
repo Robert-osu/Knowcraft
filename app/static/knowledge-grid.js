@@ -361,6 +361,12 @@
   }
 
   function startSpider() {
+    if (!graphPersistenceReady) {
+      spiders = [];
+      spider = null;
+      spiderPersistenceReady = false;
+      return;
+    }
     const candidates = links.filter(link => !link.fading);
     let savedNodes = null;
     try { savedNodes = JSON.parse(localStorage.getItem(SPIDER_STORAGE_KEY) || "null"); }

@@ -9,26 +9,11 @@
   <link rel="apple-touch-icon" href="/static/icon.png?v=app-icon-1">
   <script>try { document.documentElement.dataset.theme = localStorage.getItem("knowcraft-theme") === "neural" ? "neural" : "light"; } catch (_) { document.documentElement.dataset.theme = "light"; }</script>
   <link rel="stylesheet" href="/static/settings.css?v=font-scale-3">
-  <link rel="stylesheet" href="/static/styles.css?v=header-actions-unified-1">
+  <link rel="stylesheet" href="/static/styles.css?v=sidebar-utility-actions-1">
   <link rel="stylesheet" href="/static/knowledge-grid.css?v=spider-restore-unique-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
   <link rel="stylesheet" href="/static/island.css?v=island-zoom-2">
   <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-island-preview-2">
-  <script>
-    // Apply one global cooldown to every click, regardless of its target.
-    (() => {
-      let lastAcceptedClickAt = -Infinity;
-      document.addEventListener("click", event => {
-        const now = performance.now();
-        if (now - lastAcceptedClickAt < 300) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          return;
-        }
-        lastAcceptedClickAt = now;
-      }, true);
-    })();
-  </script>
   <script>
     // Register the notification launcher before deferred application scripts start.
     // The header button can become visible while app.js is still initializing.
@@ -75,49 +60,48 @@
       <button class="nav-item" data-view="programmer">Программатор</button>
       <button class="nav-item" data-view="settings">Настройки</button>
     </nav>
+    <div class="sidebar-utility-actions" aria-label="Дополнительные действия">
+      <button class="sidebar-utility-button notifications-button" id="notifications-button" type="button" aria-label="Открыть уведомления" title="Уведомления">
+        <span class="notifications-badge" id="notifications-badge" hidden aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 6.5A2.5 2.5 0 0 1 6 4h12a2.5 2.5 0 0 1 2.5 2.5v11A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5z"/><path d="m4.5 6 7.5 6 7.5-6"/></svg>
+      </button>
+      <button class="sidebar-utility-button interface-visibility-toggle" id="interface-visibility-toggle" type="button"
+        aria-label="Скрыть интерфейс" aria-pressed="false" title="Скрыть интерфейс">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/>
+          <circle cx="12" cy="12" r="2.7"/>
+        </svg>
+      </button>
+    </div>
+    <script>
+      (() => {
+        const button = document.getElementById("interface-visibility-toggle");
+        if (!button) return;
+        const apply = hidden => {
+          document.body.classList.toggle("interface-hidden", hidden);
+          button.setAttribute("aria-pressed", String(hidden));
+          button.setAttribute("aria-label", hidden ? "Показать интерфейс" : "Скрыть интерфейс");
+          button.title = hidden ? "Показать интерфейс" : "Скрыть интерфейс";
+          button.innerHTML = hidden
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 3 18 18M10.6 6.2A10.8 10.8 0 0 1 12 6c6.1 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.6M6.2 6.3C3.8 8 2.5 12 2.5 12s3.4 6 9.5 6c1 0 1.9-.2 2.7-.5"/></svg>';
+        };
+        let hidden = false;
+        try { hidden = localStorage.getItem("knowcraft-interface-hidden") === "1"; } catch (_) {}
+        apply(hidden);
+        button.addEventListener("click", () => {
+          hidden = !document.body.classList.contains("interface-hidden");
+          try { localStorage.setItem("knowcraft-interface-hidden", hidden ? "1" : "0"); } catch (_) {}
+          apply(hidden);
+        });
+      })();
+    </script>
     <section class="sidebar-island" aria-label="Декоративный трёхмерный остров">
       <canvas id="sidebar-island-canvas" aria-hidden="true"></canvas>
       <button class="sidebar-island-expand" type="button" aria-label="Увеличить остров" title="Увеличить остров">⛶</button>
     </section>
-    <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small></div>
+    <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small><a class="github-link sidebar-github-link" href="https://github.com/Robert-osu/Mine3d" target="_blank" rel="noreferrer">↗ Mine3d на GitHub</a></div>
   </aside>
-  <div class="header-fixed-actions">
-  <button class="interface-visibility-toggle" id="interface-visibility-toggle" type="button"
-    aria-label="Скрыть интерфейс" aria-pressed="false" title="Скрыть интерфейс">
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/>
-      <circle cx="12" cy="12" r="2.7"/>
-    </svg>
-  </button>
-  <script>
-    (() => {
-      const button = document.getElementById("interface-visibility-toggle");
-      if (!button) return;
-      const apply = hidden => {
-        document.body.classList.toggle("interface-hidden", hidden);
-        button.setAttribute("aria-pressed", String(hidden));
-        button.setAttribute("aria-label", hidden ? "Показать интерфейс" : "Скрыть интерфейс");
-        button.title = hidden ? "Показать интерфейс" : "Скрыть интерфейс";
-        button.innerHTML = hidden
-          ? '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>'
-          : '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 3 18 18M10.6 6.2A10.8 10.8 0 0 1 12 6c6.1 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.6M6.2 6.3C3.8 8 2.5 12 2.5 12s3.4 6 9.5 6c1 0 1.9-.2 2.7-.5"/></svg>';
-      };
-      let hidden = false;
-      try { hidden = localStorage.getItem("knowcraft-interface-hidden") === "1"; } catch (_) {}
-      apply(hidden);
-      button.addEventListener("click", () => {
-        hidden = !document.body.classList.contains("interface-hidden");
-        try { localStorage.setItem("knowcraft-interface-hidden", hidden ? "1" : "0"); } catch (_) {}
-        apply(hidden);
-      });
-    })();
-  </script>
-    <button class="notifications-button" id="notifications-button" type="button" aria-label="Открыть уведомления" title="Уведомления">
-      <span class="notifications-badge" id="notifications-badge" hidden aria-hidden="true"></span>
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 6.5A2.5 2.5 0 0 1 6 4h12a2.5 2.5 0 0 1 2.5 2.5v11A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5z"/><path d="m4.5 6 7.5 6 7.5-6"/></svg>
-    </button>
-    <a class="github-link github-link--fixed" href="https://github.com/Robert-osu/Mine3d" target="_blank" rel="noreferrer">↗ Mine3d на GitHub</a>
-  </div>
   <main class="main">
     <section class="hero" id="study-overview" aria-label="Текущий предмет и учебный прогресс">
       <div class="hero-current">

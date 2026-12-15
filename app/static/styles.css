@@ -1371,7 +1371,7 @@ html { overflow-anchor: none; }
   height: clamp(132px, 22vh, 190px);
   min-height: 132px;
   margin-top: auto;
-  margin-bottom: 28px;
+  margin-bottom: -28px;
   margin-left: -18px;
 }
 .sidebar-island {
@@ -1422,7 +1422,7 @@ html { overflow-anchor: none; }
   .sidebar-island canvas { cursor: default; }
 }
 
-.sidebar-bottom { margin-top: 0; }
+.sidebar-bottom { margin-top: 0; flex: 0 0 auto; }
 
 /* Compact sticky header: keep its original flow space, but shrink its actual
    hit area so it cannot cover the page content below it. */

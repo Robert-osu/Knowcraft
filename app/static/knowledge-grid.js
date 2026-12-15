@@ -76,38 +76,17 @@
   // All storage I/O is delegated to the isolated persistence adapter.
   const persistence = window.KnowcraftGridPersistence;
   if (!persistence) return;
-  let graphSaveTimer = 0;
-  let graphDirty = false;
-
-  function writeGraphSnapshot() {
-    if (!graphPersistenceReady || !width || !height || !nodes.length) return false;
-    try {
-      if (!persistence.writeGraph({
-        nodes, links, width, height, nextNodeId: graphModel.nextNodeId
-      })) return false;
-      graphDirty = false;
-      return true;
-    } catch (_) {
-      return false;
-    }
+  function getGraphData() {
+    return { nodes, links, width, height, nextNodeId: graphModel.nextNodeId };
   }
 
   function saveGraph() {
     if (!graphPersistenceReady) return;
-    graphDirty = true;
-    if (graphSaveTimer) return;
-    graphSaveTimer = window.setTimeout(() => {
-      graphSaveTimer = 0;
-      if (graphDirty) writeGraphSnapshot();
-    }, 3000);
+    persistence.scheduleGraphSave(getGraphData);
   }
 
   function flushGraphSave() {
-    if (graphSaveTimer) {
-      clearTimeout(graphSaveTimer);
-      graphSaveTimer = 0;
-    }
-    return !graphDirty || writeGraphSnapshot();
+    return persistence.flushGraphSave(getGraphData);
   }
 
   function restoreGraph() {
@@ -266,7 +245,7 @@
         // buildGraph() runs before persistence is enabled, so its saveGraph()
         // call is intentionally ignored. Commit this graph before storing
         // spider node IDs that refer to it.
-        const initialGraphSaved = writeGraphSnapshot();
+        const initialGraphSaved = persistence.writeGraph(getGraphData());
         allowInitialSpiderPlacement = initialGraphSaved;
       }
       // A checkpoint is complete only when it contains three distinct node

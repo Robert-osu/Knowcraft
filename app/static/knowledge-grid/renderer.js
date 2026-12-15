@@ -323,6 +323,9 @@
 
     ctx.clearRect(0, 0, width, height);
 
+    // Share one displacement map across cached and dynamic threads so every
+    // connection touching the same node uses identical endpoint coordinates.
+    let displacedNodes = null;
     // Locally redraw the cached mesh with cursor displacement, leaving the rest untouched.
     if (pointer.active && !reducedMotion.matches) {
       const influenceRadius = 175;
@@ -332,6 +335,7 @@
       for (const node of graphModel.querySpatialNodes(pointer, redrawRadius)) {
         affected.set(node, moved(node));
       }
+      displacedNodes = affected;
 
       ctx.save();
       ctx.beginPath();
@@ -399,14 +403,7 @@
       // Dynamic threads share the same cursor-displaced endpoint positions as
       // cached threads. Otherwise one endpoint can visually detach from a node
       // while the other connected threads follow its displacement.
-      const pointer = getPointer();
-      const pointOverrides = pointer.active && !reducedMotion.matches
-        ? new Map([
-            [link.a, moved(link.a)],
-            [link.b, moved(link.b)]
-          ])
-        : null;
-      drawLink(link, positionX, positionY, ctx, pointOverrides);
+      drawLink(link, positionX, positionY, ctx, displacedNodes);
     }
     ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
     ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";

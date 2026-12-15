@@ -255,7 +255,7 @@
           }
         } catch (_) {}
       }
-      persistence.write(GRAPH_STORAGE_KEY, serialized);
+      if (!persistence.write(GRAPH_STORAGE_KEY, serialized)) return false;
       graphDirty = false;
       return true;
     } catch (_) {

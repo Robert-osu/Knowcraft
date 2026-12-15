@@ -31,7 +31,7 @@
   // Owns browser primitives only; domain logic must not be added here.
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointer = { x: -10000, y: -10000, active: false };
-  let width = 0, height = 0, dpr = 1, frame = 0, lastFrame = 0;
+  let width = 0, height = 0, dpr = 1;
     // Keep transient elements separately so animation never scans the full graph.
   const dynamicNodes = new Set();
   const dynamicLinks = new Set();
@@ -169,20 +169,7 @@
 
   // [MODULE 06: SCHEDULER / SIMULATION LOOP]
   // Advances runtime state, then asks the renderer to present it.
-  function animate(now) {
-    frame = 0;
-    if (document.hidden || reducedMotion.matches) return;
-    const neural = document.documentElement.dataset.theme === "neural";
-    // The neon canvas is decorative; 30 FPS is enough for its motion and halves
-    // the amount of per-frame graph work compared with a 60 FPS loop.
-    if (lastFrame && now - lastFrame < 1000 / 30) {
-      frame = requestAnimationFrame(animate);
-      return;
-    }
-    const dt = Math.min(40, now - (lastFrame || now));
-    lastFrame = now;
-
-    // Spider Runtime owns each agent's independent movement state.
+  function updateSimulation(dt, now) {
     spiderRuntime.advance(dt, now);
 
     const completedRetractions = [];
@@ -240,19 +227,19 @@
       staticCacheDirty = true;
       saveGraph();
     }
-    draw(now);
-    frame = requestAnimationFrame(animate);
   }
 
-  function scheduleDraw() {
-    if (frame) return;
-    if (!reducedMotion.matches && !document.hidden) {
-      lastFrame = 0;
-      frame = requestAnimationFrame(animate);
-    } else {
-      frame = requestAnimationFrame(() => { frame = 0; draw(); });
-    }
-  }
+  // [MODULE 06: SCHEDULER]
+  const schedulerFactory = window.KnowcraftGridScheduler;
+  if (!schedulerFactory) return;
+  const scheduler = schedulerFactory.create({
+    update: updateSimulation,
+    render: draw,
+    isPaused: () => document.hidden || reducedMotion.matches,
+    requestFrame: callback => requestAnimationFrame(callback),
+    cancelFrame: id => cancelAnimationFrame(id)
+  });
+  function scheduleDraw() { scheduler.request(); }
 
   // [MODULE 07A: VIEWPORT CONTROLLER — canvas sizing and theme]
   // Browser lifecycle adapter; never decides graph or spider identity.
@@ -387,15 +374,14 @@
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
+      scheduler.pause();
       flushAllPersistence();
     }
     else scheduleDraw();
   });
   reducedMotion.addEventListener?.("change", () => {
     pointer.active = false;
-    if (reducedMotion.matches) { if (frame) cancelAnimationFrame(frame); frame = 0; draw(); }
+    if (reducedMotion.matches) scheduler.renderOnce();
     else scheduleDraw();
   });
   resize();

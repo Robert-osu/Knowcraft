@@ -535,3 +535,29 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 #flashcard-panel .review-ratings .rating-button.rating-good:hover{background:#2d66c2 !important}
 #flashcard-panel .review-ratings .rating-button.rating-easy:hover{background:#20834f !important}
 
+/* Flashcard statistics follow the active interface theme. Keep status colors semantic. */
+#flashcard-stats.flashcard-stats {
+  color:var(--color-text);
+  background:linear-gradient(120deg,var(--color-surface) 0%,var(--color-surface-muted) 100%);
+  border-color:var(--color-border);
+  box-shadow:var(--shadow-card);
+}
+#flashcard-stats.flashcard-stats::after {
+  background:var(--color-accent-soft);
+}
+#flashcard-stats .flashcard-stats-total { color:var(--color-text); }
+#flashcard-stats .flashcard-stats-total span,
+#flashcard-stats .flashcard-stats-percent span,
+#flashcard-stats .flashcard-stat span:not(.stat-dot),
+#flashcard-stats .flashcard-stats-loading {
+  color:var(--color-text-muted);
+}
+#flashcard-stats .flashcard-stats-percent b { color:var(--color-accent); }
+#flashcard-stats .flashcard-stats-track { background:var(--color-surface-muted); }
+#flashcard-stats .flashcard-stat b { color:var(--color-text); }
+#flashcard-stats .flashcard-stats-foot {
+  border-top-color:var(--color-border);
+  color:var(--color-text-muted);
+}
+#flashcard-stats .flashcard-stats-foot b { color:var(--color-text); }
+#flashcard-stats.loading-shell .skeleton-block { background-color:var(--color-surface-muted); }

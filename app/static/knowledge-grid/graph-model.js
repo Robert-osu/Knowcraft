@@ -5,6 +5,21 @@
     let linksByKey = new Map(), spatialBuckets = new Map();
     function keyFor(a,b) { return Math.min(a.id,b.id)+":"+Math.max(a.id,b.id); }
     function getLink(a,b) { return linksByKey.get(keyFor(a,b)) || null; }
+    function addLink(a, b, type = "thread", alpha = 1, context) {
+      if (!a || !b || a === b || hasLink(a, b)) return null;
+      const bend = type === "thread" ? .018 : type === "anchor" ? .055 : .105;
+      const side = noise(a.id, b.id, 37) > .5 ? 1 : -1;
+      const link = { a, b, type, bend, side, alpha, targetAlpha: 1, dynamic: alpha < 1 };
+      context.links.push(link);
+      registerLink(link);
+      if (link.dynamic) context.dynamicLinks.add(link);
+      (a.links ||= []).push(link);
+      (b.links ||= []).push(link);
+      context.refreshCrowdedCandidate(a);
+      context.refreshCrowdedCandidate(b);
+      return link;
+    }
+
     function hasLink(a,b) { return linksByKey.has(keyFor(a,b)); }
     function registerLink(link) { linksByKey.set(keyFor(link.a,link.b),link); }
     function unregisterLink(link) {
@@ -107,7 +122,7 @@
       return { nodes, nextNodeId };
     }
 
-    return Object.freeze({keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,rebuildSpatialIndex,querySpatialNodes,noise,distance,buildGraph});
+    return Object.freeze({keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,rebuildSpatialIndex,querySpatialNodes,noise,distance,addLink,buildGraph});
   }
   window.KnowcraftGridGraphModel=Object.freeze({create:createGraphModel});
 })();

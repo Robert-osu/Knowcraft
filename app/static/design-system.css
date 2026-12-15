@@ -510,11 +510,16 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 }
 
 /* The palette belongs to the card itself, regardless of where it is mounted. */
-.review-card.review-style-0 {--review-card-color:#f17c9b;--review-card-deep:#bd456b}
-.review-card.review-style-1 {--review-card-color:#ffca53;--review-card-deep:#bd8218}
-.review-card.review-style-2 {--review-card-color:#a879e8;--review-card-deep:#7040ad}
-.review-card.review-style-3 {--review-card-color:#54cfc2;--review-card-deep:#168c86}
-.review-card.review-style-4 {--review-card-color:#6599ed;--review-card-deep:#315db0}
+#flashcard-panel .review-card.review-style-0,
+.forgotten-card-modal .review-card.review-style-0 {--review-card-color:#f17c9b;--review-card-deep:#bd456b}
+#flashcard-panel .review-card.review-style-1,
+.forgotten-card-modal .review-card.review-style-1 {--review-card-color:#ffca53;--review-card-deep:#bd8218}
+#flashcard-panel .review-card.review-style-2,
+.forgotten-card-modal .review-card.review-style-2 {--review-card-color:#a879e8;--review-card-deep:#7040ad}
+#flashcard-panel .review-card.review-style-3,
+.forgotten-card-modal .review-card.review-style-3 {--review-card-color:#54cfc2;--review-card-deep:#168c86}
+#flashcard-panel .review-card.review-style-4,
+.forgotten-card-modal .review-card.review-style-4 {--review-card-color:#6599ed;--review-card-deep:#315db0}
 
 /* Keep the modal as a separate stage; only the cloned card surface rotates. */
 .forgotten-card-modal .forgotten-card-modal-content {

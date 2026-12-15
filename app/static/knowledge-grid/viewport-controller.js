@@ -18,6 +18,7 @@
         gold: styles.getPropertyValue("--grid-dot-gold").trim()
       };
       setPalette(palette);
+      markCacheDirty();
       const state = getViewportState();
       const nextDpr = Math.min(window.devicePixelRatio || 1, neural ? 1 : 1.5);
       if (nextDpr !== state.dpr) {

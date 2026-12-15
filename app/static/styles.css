@@ -1863,22 +1863,19 @@ body.app-modal-open{overflow:hidden}
 }
 
 
-/* Sidebar utility actions sit in one horizontal row below the main navigation. */
+/* Keep utility controls in the sidebar flow, directly below navigation. */
 .sidebar-utility-actions {
-  position: absolute;
-  top: 455px;
-  left: 0;
+  position: relative;
+  top: auto;
+  left: auto;
   display: flex;
   align-items: center;
   gap: 9px;
   width: 176px;
-  transform: translateX(-138px);
-  transition: transform .28s cubic-bezier(.2,.75,.25,1);
+  margin-top: 8px;
+  transform: none;
+  transition: none;
   z-index: 2;
-}
-.sidebar:hover .sidebar-utility-actions,
-.sidebar:has(.nav-item:focus-visible) .sidebar-utility-actions {
-  transform: translateX(0);
 }
 .sidebar-utility-button {
   position: relative;
@@ -2660,17 +2657,14 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 }
 @media (min-width: 851px) {
   .sidebar-bottom {
-    position: absolute;
-    left: 0;
-    bottom: 18px;
-    width: 220px;
-    padding: 12px 8px;
-    transform: translateX(-138px);
-    transition: transform .28s cubic-bezier(.2,.75,.25,1);
-  }
-  .sidebar:hover .sidebar-bottom,
-  .sidebar:has(.nav-item:focus-visible) .sidebar-bottom {
-    transform: translateX(0);
+    position: relative;
+    left: auto;
+    bottom: auto;
+    width: auto;
+    margin-top: 8px;
+    padding: 8px 8px 12px;
+    transform: none;
+    transition: none;
   }
 }
 :root[data-theme="neural"] .sidebar-utility-button {

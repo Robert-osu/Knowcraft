@@ -1339,6 +1339,11 @@
     else startLoop();
   };
   applySidebarCollapsed(sidebarCollapsed);
+  if (document.documentElement.classList.contains("island-state-restoring")) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.documentElement.classList.remove("island-state-restoring");
+    }));
+  }
   if (collapseButton) collapseButton.addEventListener("click", () => {
     applySidebarCollapsed(!sidebarCollapsed);
   });

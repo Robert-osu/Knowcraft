@@ -235,7 +235,8 @@
   const scheduler = schedulerFactory.create({
     update: updateSimulation,
     render: draw,
-    isPaused: () => document.hidden || reducedMotion.matches,
+    isHidden: () => document.hidden,
+    isReducedMotion: () => reducedMotion.matches,
     requestFrame: callback => requestAnimationFrame(callback),
     cancelFrame: id => cancelAnimationFrame(id)
   });

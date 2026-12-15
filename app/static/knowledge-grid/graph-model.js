@@ -44,7 +44,9 @@
     function addNode(node) {
       if (!node || !Number.isInteger(node.id) || nodes.some(item => item.id === node.id)) return null;
       node.index = nodes.length; nodes.push(node); nextNodeId = Math.max(nextNodeId, node.id + 1);
-      indexSpatialNode(node); return node;
+      indexSpatialNode(node);
+      notify();
+      return node;
     }
     function keyFor(a,b) { return Math.min(a.id,b.id)+":"+Math.max(a.id,b.id); }
     function getLink(a,b) { return linksByKey.get(keyFor(a,b)) || null; }
@@ -141,6 +143,7 @@
       registerLink(link);
       (a.links ||= []).push(link);
       (b.links ||= []).push(link);
+      notify();
       return link;
     }
 

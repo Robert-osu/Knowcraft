@@ -399,8 +399,14 @@
       const legacyNodeId = saved?.progress >= 1 && Number.isInteger(saved?.toId)
         ? saved.toId : saved?.fromId;
       const nodeId = Number.isInteger(saved?.nodeId) ? saved.nodeId : legacyNodeId;
+      // A checkpoint is usable only while its node is inside the current
+      // viewport. Graph boundary nodes are intentionally stored off-screen,
+      // but spiders must never be restored onto them.
+      const isVisibleNode = item => item &&
+        item.x > 28 && item.x < width - 28 &&
+        item.y > 28 && item.y < height - 28;
       let node = Number.isInteger(nodeId)
-        ? nodes.find(item => item.id === nodeId) : null;
+        ? nodes.find(item => item.id === nodeId && isVisibleNode(item)) : null;
       let edge = node
         ? (node.links || []).filter(link => !link.fading && link.alpha > .85)
             .slice().sort((a, b) => {
@@ -417,7 +423,8 @@
         // A missing, invalid, or duplicate checkpoint gets a fresh random
         // starting node. Pick only nodes with a usable, unclaimed connection
         // so every spider can immediately begin moving along the graph.
-        const availableNodes = nodes.filter(item => !claimedNodes.has(item.id))
+        const availableNodes = nodes.filter(item =>
+          !claimedNodes.has(item.id) && isVisibleNode(item))
           .map(item => ({
             node: item,
             edges: (item.links || []).filter(link =>

@@ -1397,9 +1397,12 @@ function createForgottenCardModal() {
       }
       const difficultyBadge = face.querySelector(".review-difficulty");
       if (difficultyBadge && card.difficulty) {
-        // Update only an existing difficulty label. Its visibility is inherited
-        // from renderReviewCard(), just like on the floating card.
-        difficultyBadge.className = "review-difficulty difficulty-" + card.difficulty;
+        // Change only the difficulty color class. Do not overwrite "hidden":
+        // className assignment would reveal the badge during the flip.
+        [...difficultyBadge.classList].forEach(className => {
+          if (className.startsWith("difficulty-")) difficultyBadge.classList.remove(className);
+        });
+        difficultyBadge.classList.add("difficulty-" + card.difficulty);
         difficultyBadge.textContent = difficultyLabels[card.difficulty] || difficultyLabels.very_easy;
       }
       const symbol = face.querySelector(".review-card-symbol");

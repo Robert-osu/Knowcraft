@@ -395,11 +395,48 @@
           (item.a === savedFrom && item.b === savedTo) ||
           (item.a === savedTo && item.b === savedFrom)) || null;
 
-        // Prefer the exact route, but never assign one thread to two spiders.
+        // Restore the exact saved route whenever it still exists.
         if (savedLink) {
           link = savedLink;
           from = savedFrom;
           progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
+        }
+
+        // If the saved destination thread no longer exists, keep the saved
+        // origin node as an anchor. Prefer a surviving thread connected to
+        // that node instead of relocating the spider to an unrelated area.
+        if (!link && savedFrom) {
+          const anchored = candidates.filter(candidate =>
+            candidate.a === savedFrom || candidate.b === savedFrom);
+          if (anchored.length) {
+            const savedProgress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
+            const savedX = Number.isFinite(saved.x) ? saved.x * width : savedFrom.x;
+            const savedY = Number.isFinite(saved.y) ? saved.y * height : savedFrom.y;
+            let bestDistance = Infinity;
+            for (const candidate of anchored) {
+              const other = candidate.a === savedFrom ? candidate.b : candidate.a;
+              const dx = other.x - savedFrom.x;
+              const dy = other.y - savedFrom.y;
+              const bend = (candidate.bend || .018) * (candidate.side || 1);
+              const controlX = (savedFrom.x + other.x) * .5 - dy * bend;
+              const controlY = (savedFrom.y + other.y) * .5 + dx * bend;
+              for (let sample = 0; sample <= 24; sample += 1) {
+                const t = sample / 24;
+                const inverse = 1 - t;
+                const px = inverse * inverse * savedFrom.x + 2 * inverse * t * controlX + t * t * other.x;
+                const py = inverse * inverse * savedFrom.y + 2 * inverse * t * controlY + t * t * other.y;
+                const distanceSquared = (px - savedX) ** 2 + (py - savedY) ** 2;
+                if (distanceSquared < bestDistance) {
+                  bestDistance = distanceSquared;
+                  link = candidate;
+                  from = savedFrom;
+                  progress = t;
+                }
+              }
+            }
+            // Never restore a spider behind its saved origin.
+            progress = Math.max(0, Math.min(1, progress || savedProgress));
+          }
         }
 
         // A spider can be travelling along a temporary curved route that is

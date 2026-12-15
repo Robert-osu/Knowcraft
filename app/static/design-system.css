@@ -806,6 +806,14 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 }
 
 
+/* Keep the roadmap description directly below the current level readable. */
+:root[data-theme="neural"] #study-overview .hero-current-copy > p{
+  color:#273449;
+  font-weight:500;
+  opacity:1;
+  text-shadow:none;
+}
+
 /* Keep the small roadmap eyebrow clearly readable on the white overview. */
 :root[data-theme="neural"] #study-overview .hero-topline .eyebrow.light{
   color:#34466b;

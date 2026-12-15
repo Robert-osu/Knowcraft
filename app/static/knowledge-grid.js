@@ -392,9 +392,8 @@
         const savedFrom = nodes.find(node => node.id === saved.fromId);
         const savedTo = nodes.find(node => node.id === saved.toId);
         const savedLink = candidates.find(item =>
-          !usedLinks.has(item) &&
-          ((item.a === savedFrom && item.b === savedTo) ||
-           (item.a === savedTo && item.b === savedFrom))) || null;
+          (item.a === savedFrom && item.b === savedTo) ||
+          (item.a === savedTo && item.b === savedFrom)) || null;
 
         // Prefer the exact route, but never assign one thread to two spiders.
         if (savedLink) {
@@ -412,7 +411,7 @@
           const targetY = saved.y * height;
           let bestDistance = Infinity;
           for (const candidate of candidates) {
-            if (usedLinks.has(candidate) || candidate.fading) continue;
+            if (candidate.fading) continue;
             const ax = candidate.a.x, ay = candidate.a.y;
             const bx = candidate.b.x, by = candidate.b.y;
             const dx = bx - ax, dy = by - ay;
@@ -479,7 +478,7 @@
       spider = agent;
       updateSpiderPosition();
 
-      usedLinks.add(agent.link);
+      // Multiple spiders may legitimately share the same thread.
     }
     spider = spiders[0] || null;
     saveSpiderPosition();

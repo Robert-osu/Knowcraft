@@ -1321,7 +1321,7 @@
   const expandButton = holder.querySelector(".sidebar-island-expand");
   if (expandButton) expandButton.addEventListener("click", openZoom);
 
-  const collapseButton = holder.querySelector(".sidebar-island-toggle");
+  const collapseButton = holder.parentElement?.querySelector(".sidebar-island-toggle");
   const applySidebarCollapsed = (collapsed) => {
     sidebarCollapsed = Boolean(collapsed);
     holder.classList.toggle("is-collapsed", sidebarCollapsed);

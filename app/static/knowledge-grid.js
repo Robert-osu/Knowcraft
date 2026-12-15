@@ -36,77 +36,13 @@
   // Keep transient elements separately so animation never scans the full graph.
   const dynamicNodes = new Set();
   const dynamicLinks = new Set();
-  // O(1) lookup for an undirected edge, keyed by its endpoint IDs.
-  let linkByKey = new Map();
-  // Nodes with 8+ active connections are indexed incrementally.
+  // [MODULE 02: GRAPH MODEL]
+  // Identity and spatial indexes are delegated to graph-model.js.
+  const graphModelFactory = window.KnowcraftGridGraphModel;
+  if (!graphModelFactory) return;
+  const graphModel = graphModelFactory.create(175);
   const crowdedNodeCandidates = new Set();
   let retractingCrowdedNode = null;
-  // [MODULE 02A: GRAPH MODEL — identity and adjacency]
-  // Node/link identity, adjacency indexes and spatial lookup only.
-  function linkKey(a, b) {
-    const low = Math.min(a.id, b.id);
-    const high = Math.max(a.id, b.id);
-    return low + ":" + high;
-  }
-  function getLink(a, b) {
-    return linkByKey.get(linkKey(a, b)) || null;
-  }
-
-  function refreshCrowdedCandidate(node) {
-    if (!node || node.retracting) {
-      if (node) crowdedNodeCandidates.delete(node);
-      return;
-    }
-    const degree = (node.links || []).reduce((count, link) => count + (!link.fading ? 1 : 0), 0);
-    if (degree >= 8) crowdedNodeCandidates.add(node);
-    else crowdedNodeCandidates.delete(node);
-  }
-
-  // Uniform spatial hash: cursor and spider proximity checks visit only cells
-  // intersecting the requested radius instead of scanning every graph node.
-  const SPATIAL_CELL_SIZE = 175;
-  let spatialBuckets = new Map();
-  function spatialKey(column, row) { return column + "," + row; }
-  function indexSpatialNode(node) {
-    const column = Math.floor(node.x / SPATIAL_CELL_SIZE);
-    const row = Math.floor(node.y / SPATIAL_CELL_SIZE);
-    const key = spatialKey(column, row);
-    let bucket = spatialBuckets.get(key);
-    if (!bucket) spatialBuckets.set(key, bucket = new Set());
-    bucket.add(node);
-    node.spatialKey = key;
-  }
-  function removeSpatialNode(node) {
-    const bucket = node.spatialKey && spatialBuckets.get(node.spatialKey);
-    if (bucket) {
-      bucket.delete(node);
-      if (!bucket.size) spatialBuckets.delete(node.spatialKey);
-    }
-    node.spatialKey = null;
-  }
-  function rebuildSpatialIndex() {
-    spatialBuckets = new Map();
-    for (const node of nodes) indexSpatialNode(node);
-  }
-  function querySpatialNodes(point, radius) {
-    const minColumn = Math.floor((point.x - radius) / SPATIAL_CELL_SIZE);
-    const maxColumn = Math.floor((point.x + radius) / SPATIAL_CELL_SIZE);
-    const minRow = Math.floor((point.y - radius) / SPATIAL_CELL_SIZE);
-    const maxRow = Math.floor((point.y + radius) / SPATIAL_CELL_SIZE);
-    const found = [];
-    const radiusSquared = radius * radius;
-    for (let row = minRow; row <= maxRow; row += 1) {
-      for (let column = minColumn; column <= maxColumn; column += 1) {
-        const bucket = spatialBuckets.get(spatialKey(column, row));
-        if (!bucket) continue;
-        for (const node of bucket) {
-          const dx = node.x - point.x, dy = node.y - point.y;
-          if (dx * dx + dy * dy <= radiusSquared) found.push(node);
-        }
-      }
-    }
-    return found;
-  }
   let positionX = new Float32Array(0), positionY = new Float32Array(0);
   let palette = null;
   let previousMask = null;
@@ -131,13 +67,13 @@
 
   function addLink(a, b, type = "thread", alpha = 1) {
     if (!a || !b || a === b) return null;
-    const key = linkKey(a, b);
-    if (linkByKey.has(key)) return null;
+    const key = graphModel.keyFor(a, b);
+    if (graphModel.hasLink(a, b)) return null;
     const bend = type === "thread" ? .018 : type === "anchor" ? .055 : .105;
     const side = noise(a.id, b.id, 37) > .5 ? 1 : -1;
     const link = { a, b, type, bend, side, alpha, targetAlpha: 1, dynamic: alpha < 1 };
     links.push(link);
-    linkByKey.set(key, link);
+    graphModel.registerLink(link);
     if (link.dynamic) dynamicLinks.add(link);
     // Keep per-node adjacency so local cursor redraws only inspect nearby links.
     (a.links ||= []).push(link);
@@ -150,8 +86,8 @@
   function buildGraph() {
     nodes = [];
     links = [];
-    linkByKey = new Map();
-    spatialBuckets = new Map();
+    graphModel.resetLinks();
+
     nextNodeId = 0;
     const spacing = width < 600 ? 92 : 116;
     const columns = Math.ceil(width / spacing) + 2;
@@ -193,10 +129,10 @@
       }
     }
 
-    rebuildSpatialIndex();
+    graphModel.rebuildSpatialIndex(nodes);
     for (const node of nodes) {
       if (noise(node.id, 0, 31) > .965) {
-        const nearby = querySpatialNodes(node, spacing * 1.75)
+        const nearby = graphModel.querySpatialNodes(node, spacing * 1.75)
           .filter(other => other !== node)
           .sort((a, b) => distance(a, node) - distance(b, node)).slice(0, 3);
         nearby.forEach(target => addLink(node, target, "spoke"));
@@ -334,7 +270,7 @@
         dynamic: false
       };
       restoredLinks.push(link);
-      linkByKey.set(linkKey(a, b), link);
+      graphModel.registerLink(link);
       (a.links ||= []).push(link);
       (b.links ||= []).push(link);
       refreshCrowdedCandidate(a);
@@ -344,7 +280,7 @@
 
     nodes = restored;
     links = restoredLinks;
-    rebuildSpatialIndex();
+    graphModel.rebuildSpatialIndex(nodes);
     nextNodeId = Math.max(
       Number.isInteger(snapshot.nextNodeId) ? snapshot.nextNodeId : 0,
       ...nodes.map(node => node.id + 1)
@@ -552,7 +488,7 @@
       const y = origin.y + Math.sin(angle) * length;
       // New growth must remain fully inside the visible viewport.
       if (x < 24 || x > width - 24 || y < 24 || y > height - 24) continue;
-      if (querySpatialNodes({ x, y }, 42).length) continue;
+      if (graphModel.querySpatialNodes({ x, y }, 42).length) continue;
       const node = {
         x, y, weight: .85, id: nextNodeId++, index: nodes.length,
         seed: noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now(),
@@ -560,7 +496,7 @@
         freshGrowth: true
       };
       nodes.push(node);
-      indexSpatialNode(node);
+      graphModel.indexSpatialNode(node);
       dynamicNodes.add(node);
       positionX = Float32Array.from(nodes, item => item.x);
       positionY = Float32Array.from(nodes, item => item.y);
@@ -568,7 +504,7 @@
       const travelLink = addLink(current, node, "thread", 0);
       if (!travelLink) {
         nodes.pop();
-        removeSpatialNode(node);
+        graphModel.removeSpatialNode(node);
         dynamicNodes.delete(node);
         positionX = Float32Array.from(nodes, item => item.x);
         positionY = Float32Array.from(nodes, item => item.y);
@@ -691,7 +627,7 @@
     const linkedNodes = new Set((current.links || []).map(link =>
       link.a === current ? link.b : link.a
     ));
-    const nearbyTargets = querySpatialNodes(current, 140)
+    const nearbyTargets = graphModel.querySpatialNodes(current, 140)
       .filter(node => node !== current && node !== previous &&
         !linkedNodes.has(node) && !node.retracting && node.alpha > .8 &&
         node.x > 24 && node.x < width - 24 &&
@@ -1051,7 +987,7 @@
     }
     if (pointer.active && !reducedMotion.matches) {
       const maskRadius = 175 + 18;
-      const affectedNodes = querySpatialNodes(pointer, maskRadius);
+      const affectedNodes = graphModel.querySpatialNodes(pointer, maskRadius);
       const affectedLinks = new Set();
       for (const node of affectedNodes) {
         for (const link of node.links || []) affectedLinks.add(link);
@@ -1100,7 +1036,7 @@
       const redrawRadius = influenceRadius + 18;
       const isNeuralTheme = document.documentElement.dataset.theme === "neural";
       const affected = new Map();
-      for (const node of querySpatialNodes(pointer, redrawRadius)) {
+      for (const node of graphModel.querySpatialNodes(pointer, redrawRadius)) {
         affected.set(node, moved(node));
       }
 
@@ -1274,12 +1210,12 @@
           affectedNodes.add(link.a === node ? link.b : link.a);
         }
         dynamicNodes.delete(node);
-        removeSpatialNode(node);
+        graphModel.removeSpatialNode(node);
       }
       for (const link of removedLinks) {
         dynamicLinks.delete(link);
-        const key = linkKey(link.a, link.b);
-        if (linkByKey.get(key) === link) linkByKey.delete(key);
+        const key = graphModel.keyFor(link.a, link.b);
+        if (graphModel.unregisterLink(link);
         link.a.links = (link.a.links || []).filter(item => item !== link);
         link.b.links = (link.b.links || []).filter(item => item !== link);
       }
@@ -1291,7 +1227,7 @@
       nodes.forEach((node, index) => { node.index = index; });
       positionX = Float32Array.from(nodes, node => node.x);
       positionY = Float32Array.from(nodes, node => node.y);
-      rebuildSpatialIndex();
+      graphModel.rebuildSpatialIndex(nodes);
       staticCacheDirty = true;
       saveGraph();
     }
@@ -1322,8 +1258,8 @@
       const expired = new Set(expiredLinks);
       for (const link of expiredLinks) {
         dynamicLinks.delete(link);
-        const key = linkKey(link.a, link.b);
-        if (linkByKey.get(key) === link) linkByKey.delete(key);
+        const key = graphModel.keyFor(link.a, link.b);
+        if (graphModel.unregisterLink(link);
         link.a.links = (link.a.links || []).filter(item => !expired.has(item));
         link.b.links = (link.b.links || []).filter(item => !expired.has(item));
       }
@@ -1453,7 +1389,7 @@
       }
       positionX = Float32Array.from(nodes, node => node.x);
       positionY = Float32Array.from(nodes, node => node.y);
-      rebuildSpatialIndex();
+      graphModel.rebuildSpatialIndex(nodes);
       for (const agent of spiders) {
         spider = agent;
         updateSpiderPosition();

@@ -561,3 +561,18 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 }
 #flashcard-stats .flashcard-stats-foot b { color:var(--color-text); }
 #flashcard-stats.loading-shell .skeleton-block { background-color:var(--color-surface-muted); }
+
+
+/* Keep the destructive clear-all action readable on hover in both themes. */
+#clear-flashcards:hover,
+#clear-flashcards:focus-visible {
+  color: #fff;
+  background: var(--color-danger-hover);
+  border-color: var(--color-danger-hover);
+}
+:root[data-theme="neural"] #clear-flashcards:hover,
+:root[data-theme="neural"] #clear-flashcards:focus-visible {
+  color: #fff;
+  background: #c63f50;
+  border-color: #c63f50;
+}

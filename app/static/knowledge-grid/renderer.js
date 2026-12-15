@@ -417,7 +417,7 @@
     function setPalette(value) { palette = value; invalidate(); }
     function isDirty() { return staticCacheDirty; }
     const unsubscribe = graphModel.subscribe(syncGraph);
-    return Object.freeze({ draw, resetMask, syncGraph, invalidate, setPalette, isDirty, dispose: unsubscribe });
+    return Object.freeze({ draw, resetMask, invalidate, setPalette, isDirty, dispose: unsubscribe });
   }
   window.KnowcraftGridRenderer = Object.freeze({ create: createRenderer });
 })();

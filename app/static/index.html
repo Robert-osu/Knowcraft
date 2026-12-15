@@ -121,6 +121,15 @@
         <button class="sidebar-island-expand" type="button" aria-label="Увеличить остров" title="Увеличить остров">⛶</button>
       </section>
       <button class="sidebar-island-toggle" type="button" aria-label="Скрыть остров" aria-expanded="true" title="Скрыть остров">‹</button>
+      <script>
+        if (document.documentElement.classList.contains("island-state-restoring")) {
+          const toggle = document.currentScript.previousElementSibling;
+          toggle.textContent = "›";
+          toggle.setAttribute("aria-expanded", "false");
+          toggle.setAttribute("aria-label", "Показать остров");
+          toggle.title = "Показать остров";
+        }
+      </script>
     </div>
   </aside>
   <main class="main">

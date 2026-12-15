@@ -40,15 +40,7 @@
   const graphModelFactory = window.KnowcraftGridGraphModel;
   if (!graphModelFactory) return;
   const graphModel = graphModelFactory.create(175);
-  const nodes = graphModel.nodes;
-  const links = graphModel.links;
-  const crowdedNodeCandidates = new Set();
-  function refreshCrowdedCandidate(node) {
-    if (!node) return;
-    const degree = (node.links || []).filter(link => !link.fading).length;
-    if (degree >= 8) crowdedNodeCandidates.add(node);
-    else crowdedNodeCandidates.delete(node);
-  }
+  let spiderRuntime = null;
   let renderer = null;
   let allowInitialSpiderPlacement = false;
   let graphInitialized = false;
@@ -59,14 +51,14 @@
   const graphPersistence = persistenceAdapter.createController({
     graphModel,
     getViewport: () => ({ width, height }),
-    refreshCrowdedCandidate
+    refreshCrowdedCandidate: node => spiderRuntime?.refreshCrowdedCandidate(node)
   });
 
   // [MODULE 04: SPIDER RUNTIME]
   // The runtime owns agent state, route planning, movement and checkpoints.
   const spiderRuntimeFactory = window.KnowcraftGridSpiderRuntime;
   if (!spiderRuntimeFactory) return;
-  const spiderRuntime = spiderRuntimeFactory.create({
+  spiderRuntime = spiderRuntimeFactory.create({
     graphModel,
     persistence: graphPersistence,
     getPointer: () => pointer,
@@ -77,8 +69,6 @@
     getViewport: () => ({ width, height }),
     dynamicNodes,
     dynamicLinks,
-    crowdedNodeCandidates,
-    refreshCrowdedCandidate,
     saveGraph: () => graphPersistence.saveGraph(),
     onGraphMutation: () => renderer?.syncGraph(),
     onGraphVisualChange: () => renderer?.invalidate(),
@@ -107,8 +97,7 @@
     isReducedMotion: () => reducedMotion.matches,
     requestFrame: callback => requestAnimationFrame(callback),
     cancelFrame: id => cancelAnimationFrame(id),
-    spiderRuntime, graphModel, dynamicNodes, dynamicLinks, crowdedNodeCandidates,
-    refreshCrowdedCandidate,
+    spiderRuntime, graphModel, dynamicNodes, dynamicLinks,
     onGraphMutation: () => renderer.syncGraph(),
     markCacheDirty: () => renderer.invalidate(),
     saveGraph: () => graphPersistence.saveGraph()
@@ -134,7 +123,7 @@
         renderer.syncGraph();
       } else {
         // Rebuild only when neither the primary nor backup snapshot is usable.
-        graphModel.buildGraph({ width, height, refreshCrowdedCandidate });
+        graphModel.buildGraph({ width, height, refreshCrowdedCandidate: spiderRuntime.refreshCrowdedCandidate });
         renderer.syncGraph();
         allowInitialSpiderPlacement = graphPersistence.saveInitialGraph();
       }

@@ -111,7 +111,7 @@
     refreshCrowdedCandidate,
     onGraphMutation: () => renderer.syncGraph(),
     markCacheDirty: () => renderer.invalidate(),
-    saveGraph
+    saveGraph: () => graphPersistence.saveGraph()
   });
   // [MODULE 07A: VIEWPORT CONTROLLER — canvas sizing and theme]
   // Browser lifecycle adapter; never decides graph or spider identity.

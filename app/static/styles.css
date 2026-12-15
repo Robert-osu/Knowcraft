@@ -2746,27 +2746,4 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 }
 
 
-/* Sidebar wordmark */
-.brand > div{position:relative}
-.brand b{
-  display:inline-block;
-  font-family:var(--font-headings),system-ui,sans-serif;
-  font-size:clamp(25px,2vw,29px);
-  font-weight:850;
-  letter-spacing:-1.15px;
-  line-height:1;
-  color:transparent;
-  background:linear-gradient(115deg,#263b8f 5%,#5369dc 48%,#8c6ce8 92%);
-  -webkit-background-clip:text;
-  background-clip:text;
-  text-shadow:0 5px 18px rgba(83,105,220,.13);
-}
-:root[data-theme="neural"] .brand b{
-  background:linear-gradient(110deg,#e8fbff 0%,#00dff4 48%,#a58bff 100%);
-  -webkit-background-clip:text;
-  background-clip:text;
-  text-shadow:0 0 18px rgba(0,223,244,.24);
-}
-@media(max-width:850px){
-  .brand b{font-size:24px;letter-spacing:-.8px}
-}
+

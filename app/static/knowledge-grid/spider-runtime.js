@@ -9,7 +9,6 @@
     saveGraph, onGraphMutation, onGraphVisualChange, getNow
   }) {
     const agents = [];
-    let active = null;
     let checkpointReady = false;
 
     function saveCheckpoints() {
@@ -72,7 +71,6 @@
       const nodes = graphModel.nodes;
       if (!nodes.length) {
         agents.splice(0, agents.length);
-        active = null;
         checkpointReady = false;
         return agents;
       }
@@ -128,7 +126,6 @@
       }
 
       agents.splice(0, agents.length, ...restored);
-      active = agents[0] || null;
       checkpointReady = getGraphReady();
       for (const agent of agents) updatePosition(agent);
       return agents;
@@ -454,8 +451,6 @@
     }
     return Object.freeze({
       agents,
-      get active() { return active; },
-      setActive(agent) { active = agent || null; },
       start,
       saveCheckpoints,
       updatePosition,

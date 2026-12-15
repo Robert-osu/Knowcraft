@@ -25,15 +25,6 @@
     }
   }
 
-  function removeRaw(key) {
-    try {
-      window.localStorage.removeItem(key);
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
   function parseJson(raw) {
     if (typeof raw !== "string" || !raw) return null;
     try { return JSON.parse(raw); }

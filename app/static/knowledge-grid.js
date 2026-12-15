@@ -244,67 +244,19 @@
 
   // [MODULE 07A: VIEWPORT CONTROLLER — canvas sizing and theme]
   // Browser lifecycle adapter; never decides graph or spider identity.
-  function refreshCanvasTheme() {
-    const neural = document.documentElement.dataset.theme === "neural";
-    const styles = getComputedStyle(document.documentElement);
-    staticCacheDirty = true;
-    palette = {
-      background: styles.getPropertyValue("--bg").trim() || "#f5f6f8",
-      line: styles.getPropertyValue("--grid-line").trim(),
-      dot: styles.getPropertyValue("--grid-dot").trim(),
-      violet: styles.getPropertyValue("--grid-dot-violet").trim(),
-      gold: styles.getPropertyValue("--grid-dot-gold").trim()
-    };
-    const nextDpr = Math.min(window.devicePixelRatio || 1, neural ? 1 : 1.5);
-    if (nextDpr !== dpr) {
-      dpr = nextDpr;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      maskCanvas.width = canvas.width;
-      maskCanvas.height = canvas.height;
-      overlayCanvas.width = canvas.width;
-      overlayCanvas.height = canvas.height;
-      renderer.resetMask();
-      baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-  }
-
-  // [MODULE 07B: BOOTSTRAP + VIEWPORT CONTROLLER]
-  // One-time initialization is currently here; move to BootstrapController
-  // when modules are extracted. Later resize events only scale the live model.
-  function resize() {
-    const nextWidth = Math.max(1, window.innerWidth);
-    const nextHeight = Math.max(1, window.innerHeight);
-    const previousWidth = width;
-    const previousHeight = height;
-    const dimensionsChanged = nextWidth !== width || nextHeight !== height;
-    width = nextWidth;
-    height = nextHeight;
-    refreshCanvasTheme();
-
-    const pixelWidth = Math.round(width * dpr);
-    const pixelHeight = Math.round(height * dpr);
-    const backingStoreChanged = canvas.width !== pixelWidth || canvas.height !== pixelHeight ||
-      maskCanvas.width !== pixelWidth || maskCanvas.height !== pixelHeight ||
-      overlayCanvas.width !== pixelWidth || overlayCanvas.height !== pixelHeight;
-    if (backingStoreChanged) {
-      canvas.width = pixelWidth;
-      canvas.height = pixelHeight;
-      maskCanvas.width = pixelWidth;
-      maskCanvas.height = pixelHeight;
-      overlayCanvas.width = pixelWidth;
-      overlayCanvas.height = pixelHeight;
-      baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      renderer.resetMask();
-      staticCacheDirty = true;
-    }
-
-    // Initialize the graph exactly once. Later resizes scale the live graph
-    // and spider positions; they never reload the snapshot or restart agents.
+  // [MODULE 07: VIEWPORT CONTROLLER]
+  const viewportFactory = window.KnowcraftGridViewportController;
+  if (!viewportFactory) return;
+  const viewport = viewportFactory.create({
+    window, document, canvas, maskCanvas, overlayCanvas, baseCtx, maskCtx, ctx,
+    renderer, scheduler,
+    getViewportState: () => ({ width, height, dpr }),
+    setViewportState: (nextWidth, nextHeight, nextDpr) => {
+      width = nextWidth; height = nextHeight; dpr = nextDpr;
+    },
+    isGraphInitialized: () => graphInitialized,
+    setGraphInitialized: value => { graphInitialized = value; },
+    initializeGraph: () => {
     if (!graphInitialized) {
       const restored = restoreGraph();
       if (!restored) {
@@ -336,20 +288,18 @@
       // Persist initial positions for a new graph, including recovery from
       // an unusable saved graph. Existing restored snapshots remain read-only.
       if (allowInitialSpiderPlacement && spiderRuntime.agents.length === 3) spiderRuntime.saveCheckpoints();
-      graphInitialized = true;
-    } else if (dimensionsChanged && previousWidth > 0 && previousHeight > 0) {
-      const scaleX = width / previousWidth;
-      const scaleY = height / previousHeight;
+    },
+    resizeGraph: (scaleX, scaleY) => {
       graphModel.scaleNodes(scaleX, scaleY);
       positionX = Float32Array.from(nodes, node => node.x);
       positionY = Float32Array.from(nodes, node => node.y);
-      graphModel.rebuildSpatialIndex(nodes);
       for (const agent of spiderRuntime.agents) spiderRuntime.updatePosition(agent);
       staticCacheDirty = true;
-      // Normalized coordinates are unchanged by a resize; no forced save.
-    }
-    if (dimensionsChanged || backingStoreChanged || staticCacheDirty) scheduleDraw();
-  }
+    },
+    setPalette: value => { palette = value; },
+    markCacheDirty: () => { staticCacheDirty = true; },
+    isCacheDirty: () => staticCacheDirty
+  });
 
   // [MODULE 07C: EVENT ADAPTERS]
   // Converts browser events into runtime requests; no domain rules here.
@@ -368,7 +318,7 @@
   }
   window.addEventListener("pagehide", flushAllPersistence);
   window.addEventListener("beforeunload", flushAllPersistence);
-  window.addEventListener("resize", resize, { passive: true });
+  window.addEventListener("resize", viewport.resize, { passive: true });
   window.addEventListener("knowcraft:theme-change", () => {
     refreshCanvasTheme();
     scheduleDraw();
@@ -385,5 +335,5 @@
     if (reducedMotion.matches) scheduler.renderOnce();
     else scheduleDraw();
   });
-  resize();
+  viewport.resize();
 })();

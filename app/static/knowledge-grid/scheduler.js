@@ -12,7 +12,8 @@
     let lastFrameAt = 0;
 
   function update(deltaTime, now) {
-    spiderRuntime.advance(deltaTime, now);
+    const spidersAnimating = spiderRuntime.advance(deltaTime, now);
+    let graphAnimating = false;
 
     let completedRetractions = null;
     for (const node of dynamicNodes) {
@@ -24,6 +25,7 @@
         alpha: 1 - retractProgress
       });
       if (retractProgress >= 1) (completedRetractions ||= []).push(node);
+      else graphAnimating = true;
     }
     if (completedRetractions?.length) {
       for (const node of completedRetractions) {
@@ -47,6 +49,9 @@
         markCacheDirty();
       } else {
         graphModel.updateLink(link, { alpha });
+        if (link.fading || Math.abs((link.targetAlpha ?? 1) - alpha) > .015) {
+          graphAnimating = true;
+        }
       }
     }
     for (const node of dynamicNodes) {
@@ -58,6 +63,7 @@
         markCacheDirty();
       } else {
         graphModel.updateNode(node, { alpha });
+        graphAnimating = true;
       }
     }
     let expiredLinks = null;
@@ -74,6 +80,7 @@
       markCacheDirty();
       saveGraph();
     }
+    return spidersAnimating || graphAnimating;
   }
 
     function tick(now) {
@@ -85,9 +92,14 @@
       }
       const deltaTime = Math.min(40, now - (lastFrameAt || now));
       lastFrameAt = now;
-      update(deltaTime, now);
+      const needsAnotherFrame = update(deltaTime, now);
       render(now);
-      frameId = requestFrame(tick);
+      if (needsAnotherFrame) {
+        frameId = requestFrame(tick);
+      } else {
+        frameId = 0;
+        lastFrameAt = 0;
+      }
     }
 
     function request() {

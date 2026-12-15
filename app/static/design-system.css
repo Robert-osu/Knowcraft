@@ -43,7 +43,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   color:var(--color-text); background:var(--color-surface-raised); border-color:var(--color-border); transition:var(--transition-ui);
 }
 .secondary-button:hover,.github-link:hover,.icon-button:hover,.flashcard-manager-actions button:hover,.flashcard-list-actions button:hover,.programmer-fullscreen-button:hover,.programmer-pie-option:hover {
-  background:var(--color-surface-hover); border-color:var(--color-border-strong);
+  color:var(--color-text);
+  background:var(--color-surface-hover);
+  border-color:var(--color-border-strong);
 }
 button:disabled,input:disabled,select:disabled,textarea:disabled { opacity:.55; cursor:not-allowed; }
 .danger-button,.button-danger,[data-variant="danger"] { color:#fff; background:var(--color-danger); border-color:var(--color-danger); }

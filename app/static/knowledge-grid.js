@@ -378,28 +378,43 @@
   function updateSpiderPosition() {
     if (!spider) return;
     const link = spider.link;
-    // When the spider pauses near the pointer, use the same displaced endpoints
-    // as the visible mesh so its body stays seated on the bending thread.
-    const a = pointer.active && !reducedMotion.matches ? moved(link.a) : { x: link.a.x, y: link.a.y };
-    const b = pointer.active && !reducedMotion.matches ? moved(link.b) : { x: link.b.x, y: link.b.y };
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const bend = link.bend;
-    const side = link.side;
-    const control = {
-      x: (a.x + b.x) * .5 - dy * bend * side,
-      y: (a.y + b.y) * .5 + dx * bend * side
-    };
+    // Calculate displaced endpoints as scalars to avoid allocating temporary
+    // point/control objects on every animation frame.
+    let ax = link.a.x, ay = link.a.y;
+    let bx = link.b.x, by = link.b.y;
+    if (pointer.active && !reducedMotion.matches) {
+      let dx = ax - pointer.x, dy = ay - pointer.y;
+      let distanceSquared = dx * dx + dy * dy;
+      if (distanceSquared < 175 * 175 && distanceSquared > .01) {
+        const distance = Math.sqrt(distanceSquared);
+        const force = Math.pow(1 - distance / 175, 2) * 13;
+        ax += dx / distance * force;
+        ay += dy / distance * force;
+      }
+      dx = bx - pointer.x; dy = by - pointer.y;
+      distanceSquared = dx * dx + dy * dy;
+      if (distanceSquared < 175 * 175 && distanceSquared > .01) {
+        const distance = Math.sqrt(distanceSquared);
+        const force = Math.pow(1 - distance / 175, 2) * 13;
+        bx += dx / distance * force;
+        by += dy / distance * force;
+      }
+    }
+    const dx = bx - ax, dy = by - ay;
+    const bend = link.bend * link.side;
+    const controlX = (ax + bx) * .5 - dy * bend;
+    const controlY = (ay + by) * .5 + dx * bend;
 
     // The spider follows the exact same quadratic curve that is painted for its thread.
     const t = spider.from === link.a ? spider.progress : 1 - spider.progress;
     const inverse = 1 - t;
-    spider.x = inverse * inverse * a.x + 2 * inverse * t * control.x + t * t * b.x;
-    spider.y = inverse * inverse * a.y + 2 * inverse * t * control.y + t * t * b.y;
+    spider.x = inverse * inverse * ax + 2 * inverse * t * controlX + t * t * bx;
+    spider.y = inverse * inverse * ay + 2 * inverse * t * controlY + t * t * by;
 
-    let tangentX = 2 * inverse * (control.x - a.x) + 2 * t * (b.x - control.x);
-    let tangentY = 2 * inverse * (control.y - a.y) + 2 * t * (b.y - control.y);
+    let tangentX = 2 * inverse * (controlX - ax) + 2 * t * (bx - controlX);
+    let tangentY = 2 * inverse * (controlY - ay) + 2 * t * (by - controlY);
     if (spider.from !== link.a) { tangentX *= -1; tangentY *= -1; }
-    spider.progressScale = Math.max(1, Math.hypot(tangentX, tangentY));
+    spider.progressScale = Math.max(1, Math.sqrt(tangentX * tangentX + tangentY * tangentY));
     const targetAngle = Math.atan2(tangentY, tangentX);
     if (!spider.angleInitialized) {
       spider.angle = targetAngle;
@@ -713,9 +728,12 @@
     );
   }
 
-  function drawSpider(now) {
+  const SPIDER_HIPS = [1.8, 0, -1.8];
+  const SPIDER_KNEE_FAN = [1.35, .15, -1.05];
+  const SPIDER_STRIDE = [34, 27, 20];
+
+  function drawSpider(now, neural) {
     if (!spider) return;
-    const neural = document.documentElement.dataset.theme === "neural";
     const gaitPhase = spider.gaitPhase || 0;
 
     ctx.save();
@@ -733,11 +751,6 @@
     // Attach the legs along the thorax with a compact, naturally fanned stance.
     // Spread the attachment points along the thorax without changing leg proportions.
     // kneeFan and all relative knee/foot offsets stay unchanged, so each leg keeps its shape.
-    const hips = [1.8, 0, -1.8];
-    const kneeFan = [1.35, .15, -1.05];
-    // Front, middle, rear: progressively shorter stride, without scaling the legs.
-    const strideByPair = [34, 27, 20];
-
     // Project both ends of the current thread into the spider's local frame.
     // Feet are kept between these limits so a stride cannot overshoot a junction
     // and visibly step into empty space at the end of a short thread.
@@ -752,23 +765,15 @@
     const footMinX = Math.min(threadStartX, threadEndX, 0);
     const footMaxX = Math.max(threadStartX, threadEndX, 0);
 
-    function clampToThread(x) {
-      return Math.max(footMinX, Math.min(footMaxX, x));
-    }
-
-    function steppingGroup(pair, side) {
-      return (pair + (side > 0 ? 1 : 0)) % 3;
-    }
-
     for (let pair = 0; pair < 3; pair += 1) {
       for (const side of [-1, 1]) {
-        const group = steppingGroup(pair, side);
+        const group = (pair + (side > 0 ? 1 : 0)) % 3;
         const phase = ((gaitPhase + group / 3) % 1 + 1) % 1;
         const swingDuration = 1 / 3;
-        const hipX = hips[pair];
+        const hipX = SPIDER_HIPS[pair];
         const splay = Math.max(0, Math.min(1, spider.fallPose || 0));
         const hipY = side * (1.45 + splay * .35);
-        const stride = strideByPair[pair];
+        const stride = SPIDER_STRIDE[pair];
         const strideStart = stride * .43;
         let kneeX;
         let kneeY;
@@ -782,7 +787,7 @@
           const stance = (phase - swingDuration) / (1 - swingDuration);
           footX = hipX + strideStart - stride * stance;
           footY = 0;
-          kneeX = hipX + kneeFan[pair] + (footX - hipX) * .22;
+          kneeX = hipX + SPIDER_KNEE_FAN[pair] + (footX - hipX) * .22;
           kneeY = side * (7.4 + splay * 4.2);
           footX += (pair - 1) * splay * 5;
           footY = side * splay * 8;
@@ -801,13 +806,13 @@
 
           // Keep the same forward/backward knee path, while lifting the knee
           // outward with the foot instead of leaving it pressed against the line.
-          kneeX = hipX + kneeFan[pair] + (footX - hipX) * .22;
+          kneeX = hipX + SPIDER_KNEE_FAN[pair] + (footX - hipX) * .22;
           kneeY = side * (7.4 + lift * .7 + splay * 4.2);
         }
 
         // Clamp the actual contact point to the current thread segment.
         // This matters most when the spider reaches a short link's endpoint.
-        footX = clampToThread(footX);
+        footX = Math.max(footMinX, Math.min(footMaxX, footX));
 
         ctx.strokeStyle = legColor;
         // Both sides use identical opacity and thickness; neither side is dimmed.
@@ -831,7 +836,7 @@
           ctx.lineWidth = .95;
           ctx.beginPath();
           ctx.moveTo(footX, footY);
-          ctx.lineTo(clampToThread(footX + .9), footY);
+          ctx.lineTo(Math.max(footMinX, Math.min(footMaxX, footX + .9)), footY);
           ctx.stroke();
         }
         ctx.globalAlpha = 1;
@@ -1048,7 +1053,8 @@
     ctx.globalAlpha = 1;
     for (const node of dynamicNodes) drawNode(ctx, node, node.alpha);
 
-    for (const agent of spiders) { spider = agent; drawSpider(now); }
+    const neural = document.documentElement.dataset.theme === "neural";
+    for (const agent of spiders) { spider = agent; drawSpider(now, neural); }
     spider = spiders[0] || null;
   }
 
@@ -1074,9 +1080,14 @@
     // Each agent keeps its own route, gait, cursor pause and silk-building state.
     for (const agent of spiders) {
       spider = agent;
-      const threadTouchesCursorRegion = pointer.active && !reducedMotion.matches &&
-        [spider.link.a, spider.link.b].some(node =>
-          Math.hypot(pointer.x - node.x, pointer.y - node.y) < 175);
+      let threadTouchesCursorRegion = false;
+      if (pointer.active) {
+        const ax = pointer.x - spider.link.a.x, ay = pointer.y - spider.link.a.y;
+        const bx = pointer.x - spider.link.b.x, by = pointer.y - spider.link.b.y;
+        const radiusSquared = 175 * 175;
+        threadTouchesCursorRegion =
+          ax * ax + ay * ay < radiusSquared || bx * bx + by * by < radiusSquared;
+      }
       spider.paused = threadTouchesCursorRegion;
 
       const previousX = spider.x;

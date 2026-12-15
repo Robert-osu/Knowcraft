@@ -5,7 +5,12 @@ const collectionCardColorById = new Map();
 function getCollectionCardColor(cardId) {
   const key = String(cardId);
   if (!collectionCardColorById.has(key)) {
-    collectionCardColorById.set(key, Math.floor(Math.random() * 5));
+    // Золотой цвет (1) выпадает примерно в 5% случаев;
+    // остальные четыре цвета делят оставшиеся 95% поровну.
+    const color = Math.random() < 0.05
+      ? 1
+      : [0, 2, 3, 4][Math.floor(Math.random() * 4)];
+    collectionCardColorById.set(key, color);
   }
   return collectionCardColorById.get(key);
 }

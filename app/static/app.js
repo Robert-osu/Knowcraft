@@ -1510,6 +1510,8 @@ function scheduleDailyReportCheck() {
 }
 
 scheduleDailyReportCheck();
+// Check immediately on app startup so reports for completed days appear on the first visit.
+syncDailyLearningReports();
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) syncDailyLearningReports();
 });

@@ -79,8 +79,6 @@
     render: draw,
     isHidden: () => document.hidden,
     isReducedMotion: () => reducedMotion.matches,
-    requestFrame: callback => requestAnimationFrame(callback),
-    cancelFrame: id => cancelAnimationFrame(id),
     spiderRuntime, graphModel, dynamicNodes: spiderRuntime.dynamicNodes, dynamicLinks: spiderRuntime.dynamicLinks,
     markCacheDirty: () => renderer.invalidate(),
     saveGraph: () => graphPersistence.saveGraph()

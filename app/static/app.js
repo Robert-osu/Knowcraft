@@ -332,6 +332,10 @@ function applyTheme(theme, persist = false) {
   if (themeSelect) themeSelect.value = selectedTheme;
   const themeColor = document.querySelector('meta[name="theme-color"]');
   if (themeColor) themeColor.content = selectedTheme === "neural" ? "#000814" : "#f5f6f8";
+  const favicon = document.querySelector('link[rel="icon"]');
+  if (favicon) favicon.href = selectedTheme === "neural"
+    ? "/static/knowcraft-mark-neural.svg?v=white-neural-1"
+    : "/static/knowcraft-mark.svg?v=1";
   if (persist) {
     try {
       localStorage.setItem(THEME_SETTINGS_KEY, selectedTheme);

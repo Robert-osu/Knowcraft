@@ -600,6 +600,7 @@
         spider.link = anchorLink;
         spider.progress = 1;
         staticCacheDirty = true;
+        saveSpiderPosition();
         saveGraph();
       }
       return;
@@ -630,6 +631,7 @@
         spider.fallStarted = performance.now();
         spider.fallDuration = 920;
         spider.fallPose = 1;
+        saveSpiderPosition();
         return;
       }
     }
@@ -693,6 +695,7 @@
       spider.fallStarted = performance.now();
       spider.fallDuration = 920;
       spider.fallPose = 1;
+      saveSpiderPosition();
       return;
     }
 
@@ -717,6 +720,7 @@
         spider.fallDuration = 920;
         spider.fallPose = 1;
         grown.node.waitingForSpider = true;
+        saveSpiderPosition();
         return;
       }
     }
@@ -726,6 +730,7 @@
       spider.from = current;
       spider.to = previous;
       spider.progress = 0;
+      saveSpiderPosition();
       return;
     }
     // Prefer less-connected destinations, while keeping the route choice random.
@@ -749,6 +754,7 @@
     spider.link = next;
     spider.progress = 0;
     spider.weaving = false;
+    saveSpiderPosition();
   }
 
   function moved(node) {
@@ -1114,7 +1120,7 @@
     const dt = Math.min(40, now - (lastFrame || now));
     lastFrame = now;
 
-    if (spiders.length && now - lastSpiderSaveAt >= 5000) {
+    if (spiders.length && now - lastSpiderSaveAt >= 1000) {
       saveSpiderPosition();
       lastSpiderSaveAt = now;
     }

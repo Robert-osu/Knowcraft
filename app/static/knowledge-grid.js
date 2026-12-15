@@ -59,20 +59,11 @@
   // [MODULE 02B: GRAPH MODEL — topology generation]
   // Graph construction and deterministic geometry are delegated to graph-model.js.
   function addLink(a, b, type = "thread", alpha = 1) {
-    if (!a || !b || a === b) return null;
-    if (graphModel.hasLink(a, b)) return null;
-    const bend = type === "thread" ? .018 : type === "anchor" ? .055 : .105;
-    const side = graphModel.noise(a.id, b.id, 37) > .5 ? 1 : -1;
-    const link = { a, b, type, bend, side, alpha, targetAlpha: 1, dynamic: alpha < 1 };
-    links.push(link);
-    graphModel.registerLink(link);
-    if (link.dynamic) dynamicLinks.add(link);
-    // Keep per-node adjacency so local cursor redraws only inspect nearby links.
-    (a.links ||= []).push(link);
-    (b.links ||= []).push(link);
-    refreshCrowdedCandidate(a);
-    refreshCrowdedCandidate(b);
-    return link;
+    return graphModel.addLink(a, b, type, alpha, {
+      links,
+      dynamicLinks,
+      refreshCrowdedCandidate
+    });
   }
 
   function buildGraph() {

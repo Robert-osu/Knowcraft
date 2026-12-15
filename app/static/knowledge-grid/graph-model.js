@@ -185,7 +185,8 @@
       spatialBuckets=new Map();
       for(const node of nodes) indexSpatialNode(node);
     }
-    function querySpatialNodes(point,radius) {
+    function querySpatialNodes(point,radius,results=[]) {
+      results.length=0;
       const minColumn=Math.floor((point.x-radius)/cellSize), maxColumn=Math.floor((point.x+radius)/cellSize);
       const minRow=Math.floor((point.y-radius)/cellSize), maxRow=Math.floor((point.y+radius)/cellSize);
       const found=[], radiusSquared=radius*radius;

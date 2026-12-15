@@ -46,8 +46,7 @@
   if (!persistenceAdapter) return;
   const graphPersistence = persistenceAdapter.createController({
     graphModel,
-    getViewport: () => ({ width, height }),
-    refreshCrowdedCandidate: node => spiderRuntime?.refreshCrowdedCandidate(node)
+    getViewport: () => ({ width, height })
   });
 
   // [MODULE 04: SPIDER RUNTIME]

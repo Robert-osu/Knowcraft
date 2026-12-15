@@ -151,7 +151,8 @@
       positionX = Float32Array.from(nodes, node => node.x);
       positionY = Float32Array.from(nodes, node => node.y);
     },
-    onGraphVisualChange: () => { staticCacheDirty = true; }
+    onGraphVisualChange: () => { staticCacheDirty = true; },
+    getNow: () => performance.now()
   });
   spiders = spiderRuntime.agents;
 

@@ -389,9 +389,7 @@
       // At creation time the endpoint is connected only to the current junction.
       const travelLink = addLink(current, node, "thread", 0);
       if (!travelLink) {
-        nodes.pop();
-        graphModel.removeSpatialNode(node);
-        dynamicNodes.delete(node);
+        nodes = graphModel.removeNode(node, { nodes, links, dynamicNodes, dynamicLinks });
         positionX = Float32Array.from(nodes, item => item.x);
         positionY = Float32Array.from(nodes, item => item.y);
         return null;

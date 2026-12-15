@@ -409,13 +409,11 @@
       return null;
     });
     const usedLinks = new Set();
-    let allSavedSpidersRestored = true;
     spiders = [];
 
     for (let index = 0; index < 3; index += 1) {
       const saved = savedList[index];
       let link = null, from = null, progress = 0;
-      let restoredSavedPosition = false;
 
       if (saved) {
         const savedFrom = nodes.find(node => node.id === saved.fromId);
@@ -515,8 +513,8 @@
             }
           }
         }
-        restoredSavedPosition = Boolean(link);
-        if (!restoredSavedPosition) allSavedSpidersRestored = false;
+        // If the old route no longer exists, the stable anchor is retained
+        // while a replacement route is selected below.
       }
 
       // New or unrecoverable spiders choose a free thread at random.

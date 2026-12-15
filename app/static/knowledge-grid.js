@@ -51,56 +51,16 @@
   }
   let renderer = null;
   let allowInitialSpiderPlacement = false;
-  let graphPersistenceReady = false;
   let graphInitialized = false;
-  let graphRestoredFromStorage = false;
-
-  // [MODULE 02B: GRAPH MODEL — topology generation]
-  // Graph construction and deterministic geometry are delegated to graph-model.js.
-  function addLink(a, b, type = "thread", alpha = 1) {
-    return graphModel.addLink(a, b, type, alpha, {
-      dynamicLinks,
-      refreshCrowdedCandidate
-    });
-  }
-
-  function buildGraph() {
-    const built = graphModel.buildGraph({ width, height, refreshCrowdedCandidate });
-    renderer?.syncGraph();
-    saveGraph();
-  }
 
   // [MODULE 03: PERSISTENCE]
-  // Sole owner of serialized graph/checkpoint formats and storage I/O.
-  // [MODULE 03: PERSISTENCE]
-  // All storage I/O is delegated to the isolated persistence adapter.
-  const persistence = window.KnowcraftGridPersistence;
-  if (!persistence) return;
-  function getGraphData() {
-    return { nodes, links, width, height, nextNodeId: graphModel.nextNodeId };
-  }
-
-  function saveGraph() {
-    if (!graphPersistenceReady) return;
-    persistence.scheduleGraphSave(getGraphData);
-  }
-
-  function flushGraphSave() {
-    return persistence.flushGraphSave(getGraphData);
-  }
-
-  function restoreGraph() {
-    const snapshot = persistence.readGraphSnapshot();
-    if (!snapshot) return false;
-    const restoredGraph = graphModel.hydrate(snapshot, width, height, refreshCrowdedCandidate);
-    if (!restoredGraph) return false;
-    renderer?.syncGraph();
-    graphPersistenceReady = true;
-    graphRestoredFromStorage = true;
-    // Restoring is read-only. Do not schedule a graph rewrite just because
-    // the page was opened or the viewport changed.
-    return true;
-  }
+  const persistenceAdapter = window.KnowcraftGridPersistence;
+  if (!persistenceAdapter) return;
+  const graphPersistence = persistenceAdapter.createController({
+    graphModel,
+    getViewport: () => ({ width, height }),
+    refreshCrowdedCandidate
+  });
 
   // [MODULE 04: SPIDER RUNTIME]
   // The runtime owns agent state, route planning, movement and checkpoints.
@@ -108,18 +68,18 @@
   if (!spiderRuntimeFactory) return;
   const spiderRuntime = spiderRuntimeFactory.create({
     graphModel,
-    persistence,
+    persistence: graphPersistence,
     getPointer: () => pointer,
     reducedMotion,
-    getGraphRestored: () => graphRestoredFromStorage,
-    getGraphReady: () => graphPersistenceReady,
-    flushGraphSave,
+    getGraphRestored: () => graphPersistence.restoredFromStorage,
+    getGraphReady: () => graphPersistence.ready,
+    flushGraphSave: () => graphPersistence.flushGraphSave(),
     getViewport: () => ({ width, height }),
     dynamicNodes,
     dynamicLinks,
     crowdedNodeCandidates,
     refreshCrowdedCandidate,
-    saveGraph,
+    saveGraph: () => graphPersistence.saveGraph(),
     onGraphMutation: () => renderer?.syncGraph(),
     onGraphVisualChange: () => renderer?.invalidate(),
     getNow: () => performance.now()
@@ -169,29 +129,23 @@
     setGraphInitialized: value => { graphInitialized = value; },
     initializeGraph: () => {
     if (!graphInitialized) {
-      const restored = restoreGraph();
-      if (!restored) {
-        // If neither the primary nor backup graph snapshot can be restored,
-        // the saved graph is unusable. Build a fresh, internally consistent
-        // graph and allow it to be persisted with its initial spider positions.
-        buildGraph();
-        graphPersistenceReady = true;
-        // buildGraph() runs before persistence is enabled, so its saveGraph()
-        // call is intentionally ignored. Commit this graph before storing
-        // spider node IDs that refer to it.
-        const initialGraphSaved = persistence.writeGraph(getGraphData());
-        allowInitialSpiderPlacement = initialGraphSaved;
+      const restored = graphPersistence.restoreGraph();
+      if (restored) {
+        renderer.syncGraph();
+      } else {
+        // Rebuild only when neither the primary nor backup snapshot is usable.
+        graphModel.buildGraph({ width, height, refreshCrowdedCandidate });
+        renderer.syncGraph();
+        allowInitialSpiderPlacement = graphPersistence.saveInitialGraph();
       }
-      // A checkpoint is complete only when it contains three distinct node
-      // IDs that actually exist in the graph we are about to use. A stale,
-      // empty, or partial storage entry must not suppress saving fresh starts.
-      const savedSpiderNodes = graphRestoredFromStorage
-        ? persistence.readSpiderCheckpoints() : [];
+      // Checkpoints are meaningful only for the graph snapshot they belong to.
+      const savedSpiderNodes = graphPersistence.restoredFromStorage
+        ? graphPersistence.readSpiderCheckpoints() : [];
       const savedSpiderIds = savedSpiderNodes.map(item => item?.nodeId);
       const hasCompleteSavedSpiderState = savedSpiderIds.length === 3 &&
         savedSpiderIds.every(Number.isInteger) &&
         new Set(savedSpiderIds).size === 3 &&
-        savedSpiderIds.every(id => nodes.some(node => node.id === id));
+        savedSpiderIds.every(id => graphModel.nodes.some(node => node.id === id));
       allowInitialSpiderPlacement = !hasCompleteSavedSpiderState;
 
       // Spider initialization is a separate phase: run exactly once after
@@ -219,7 +173,7 @@
   const eventAdapters = eventAdaptersFactory.create({
     window, document, pointer, reducedMotion, scheduler, viewport,
     flushPersistence: () => {
-      flushGraphSave();
+      graphPersistence.flushGraphSave();
       spiderRuntime.saveCheckpoints();
     }
   });

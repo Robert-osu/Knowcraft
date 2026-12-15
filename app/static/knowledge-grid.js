@@ -153,10 +153,6 @@
     onGraphVisualChange: () => { staticCacheDirty = true; },
     getNow: () => performance.now()
   });
-  function saveSpiderPosition() {
-    spiderRuntime.saveCheckpoints();
-  }
-
   function moved(node) {
     let x = node.x, y = node.y;
     if (pointer.active && !reducedMotion.matches) {
@@ -721,7 +717,7 @@
       spiderRuntime.start();
       // Persist initial positions for a new graph, including recovery from
       // an unusable saved graph. Existing restored snapshots remain read-only.
-      if (allowInitialSpiderPlacement && spiderRuntime.agents.length === 3) saveSpiderPosition();
+      if (allowInitialSpiderPlacement && spiderRuntime.agents.length === 3) spiderRuntime.saveCheckpoints();
       graphInitialized = true;
     } else if (dimensionsChanged && previousWidth > 0 && previousHeight > 0) {
       const scaleX = width / previousWidth;
@@ -750,7 +746,7 @@
   }, { passive: true });
   function flushAllPersistence() {
     flushGraphSave();
-    saveSpiderPosition();
+    spiderRuntime.saveCheckpoints();
   }
   window.addEventListener("pagehide", flushAllPersistence);
   window.addEventListener("beforeunload", flushAllPersistence);

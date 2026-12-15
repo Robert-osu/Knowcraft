@@ -410,7 +410,7 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 }
 
 
-/* The floating review card is a standalone rarity-colored card.
+/* The floating review card is a standalone collectible card.
    Keep its surrounding shell and answer-action area transparent. */
 #flashcard-panel,
 #flashcard-panel .flashcard-pane,
@@ -496,12 +496,6 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   color:#fff;
   font-size:30px;
   text-shadow:0 2px 8px rgba(0,0,0,.16);
-}
-#flashcard-panel .review-card .review-rarity,
-.forgotten-card-modal .review-card .review-rarity {
-  background:rgba(255,255,255,.88);
-  color:var(--review-card-deep);
-  border-color:rgba(255,255,255,.5);
 }
 #flashcard-panel .review-card .review-difficulty {margin:0 auto 8px}
 .forgotten-card-modal .review-card .review-difficulty {

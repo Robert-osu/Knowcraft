@@ -2438,3 +2438,11 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   background: rgba(0, 234, 255, .14);
   color: #e8fbff;
 }
+
+
+/* Keep the sidebar shell transparent; only its individual controls have surfaces. */
+.sidebar {
+  background: transparent !important;
+  border-right: 0 !important;
+  box-shadow: none !important;
+}

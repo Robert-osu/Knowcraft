@@ -69,6 +69,34 @@
     return writeRaw(KEYS.graph, serialized);
   }
 
+  function writeGraph({ nodes, links, width, height, nextNodeId }) {
+    if (!Array.isArray(nodes) || !Array.isArray(links) ||
+        !Number.isFinite(width) || width <= 0 ||
+        !Number.isFinite(height) || height <= 0) return false;
+    const snapshot = {
+      version: 1,
+      width,
+      height,
+      nextNodeId,
+      nodes: nodes.map(node => ({
+        id: node.id,
+        x: node.x / width,
+        y: node.y / height,
+        weight: node.weight,
+        seed: node.seed,
+        pendingAnchorId: node.pendingAnchor?.id ?? null
+      })),
+      links: links.filter(link => !link.fading).map(link => ({
+        a: link.a.id,
+        b: link.b.id,
+        type: link.type,
+        bend: link.bend,
+        side: link.side
+      }))
+    };
+    return writeGraphSnapshot(snapshot);
+  }
+
   function normalizeSpiderCheckpoints(value) {
     if (value && !Array.isArray(value) && typeof value === "object") value = [value];
     if (!Array.isArray(value)) return [];
@@ -100,6 +128,7 @@
     keys: KEYS,
     readGraphSnapshot,
     writeGraphSnapshot,
+    writeGraph,
     readSpiderCheckpoints,
     writeSpiderCheckpoints,
     removeGraph: () => removeRaw(KEYS.graph),

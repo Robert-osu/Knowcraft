@@ -431,8 +431,7 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 }
 
 
-/* One canonical collectible-card skin shared by the floating card and its animated modal clone.
-   The modal rotates the complete .review-card surface, so its decorations stay attached to it. */
+/* Canonical visual skin for the floating review card. */
 #flashcard-panel .review-card {
   --review-card-color:#f17c9b;
   --review-card-deep:#bd456b;
@@ -509,16 +508,6 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease;
 }
 #flashcard-panel .review-show:hover {transform:translateY(-2px);box-shadow:0 10px 20px color-mix(in srgb,var(--review-card-deep) 28%,transparent)}
-@media(max-height:620px) {
-  .forgotten-card-modal {align-items:flex-start;overflow-y:auto}
-  .forgotten-card-modal .forgotten-card-modal-content {margin:auto}
-  .forgotten-card-modal .forgotten-card-flip {height:min(58dvh,420px)}
-  .forgotten-card-modal .forgotten-card-modal-card {height:100%}
-}
-@media(max-width:420px) {
-  .forgotten-card-modal {padding:12px}
-  .forgotten-card-modal .forgotten-card-modal-content {max-width:100%}
-}
 @media(prefers-reduced-motion:reduce) {
   #flashcard-panel .review-card,
   #flashcard-panel .review-show {transition:none}

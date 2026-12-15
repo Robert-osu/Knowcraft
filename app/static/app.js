@@ -1298,8 +1298,10 @@ function createForgottenCardModal() {
   const prepareFace = (face, side) => {
     face.removeAttribute("id");
     face.classList.add("forgotten-card-modal-card", "forgotten-card-face", "forgotten-card-face-" + side);
+    // Keep ID-based typography/content selectors working in the clone without
+    // creating duplicate IDs alongside the live floating card.
     face.querySelectorAll("[id]").forEach(element => {
-      element.removeAttribute("id");
+      element.id = "forgotten-" + element.id;
     });
     face.setAttribute("aria-label", side === "front" ? "Вопрос" : "Ответ");
     face.setAttribute("aria-hidden", side === "front" ? "false" : "true");

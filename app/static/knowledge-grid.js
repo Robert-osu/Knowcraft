@@ -351,15 +351,26 @@
 
   function saveSpiderPosition() {
     if (!spiders.length || !width || !height) return;
+    const activeSpider = spider;
     try {
-      localStorage.setItem(SPIDER_STORAGE_KEY, JSON.stringify(spiders.map(agent => ({
-        fromId: agent.from.id,
-        toId: agent.to.id,
-        progress: agent.progress,
-        x: agent.x / width,
-        y: agent.y / height
-      }))));
-    } catch (_) {}
+      const positions = spiders.map(agent => {
+        // Route changes can happen before the animation loop recalculates x/y.
+        // Recompute each agent before serializing route and coordinates together.
+        spider = agent;
+        updateSpiderPosition();
+        return {
+          fromId: agent.from.id,
+          toId: agent.to.id,
+          progress: agent.progress,
+          x: agent.x / width,
+          y: agent.y / height
+        };
+      });
+      localStorage.setItem(SPIDER_STORAGE_KEY, JSON.stringify(positions));
+    } catch (_) {
+    } finally {
+      spider = activeSpider;
+    }
   }
 
   function startSpider() {
@@ -371,6 +382,7 @@
     const savedValue = readSavedSpider();
     const savedList = Array.isArray(savedValue) ? savedValue : [savedValue];
     const usedLinks = new Set();
+    const restoredPositions = [];
     spiders = [];
 
     for (let index = 0; index < 3; index += 1) {
@@ -426,12 +438,71 @@
         progress = 0;
       }
 
-      usedLinks.add(link);
       const to = link.a === from ? link.b : link.a;
       const agent = { link, from, to, progress, direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0, progressScale: 1 };
       spiders.push(agent);
       spider = agent;
       updateSpiderPosition();
+
+      // Different threads can share a junction, so unique links alone do not
+      // guarantee that restored spiders occupy different physical positions.
+      const minimumSeparation = 64;
+      const overlapsPrevious = () => restoredPositions.some(point =>
+        (agent.x - point.x) ** 2 + (agent.y - point.y) ** 2 <
+          minimumSeparation * minimumSeparation
+      );
+      if (overlapsPrevious()) {
+        const targetX = Number.isFinite(saved?.x) ? saved.x * width : agent.x;
+        const targetY = Number.isFinite(saved?.y) ? saved.y * height : agent.y;
+        let best = null;
+        let bestDistance = Infinity;
+        let fallback = null;
+        let fallbackSeparation = -Infinity;
+
+        for (const candidate of candidates) {
+          if (usedLinks.has(candidate)) continue;
+          const dx = candidate.b.x - candidate.a.x;
+          const dy = candidate.b.y - candidate.a.y;
+          const controlX = (candidate.a.x + candidate.b.x) * .5 - dy * candidate.bend * candidate.side;
+          const controlY = (candidate.a.y + candidate.b.y) * .5 + dx * candidate.bend * candidate.side;
+
+          for (let sample = 0; sample <= 24; sample += 1) {
+            const t = sample / 24;
+            const inverse = 1 - t;
+            const x = inverse * inverse * candidate.a.x +
+              2 * inverse * t * controlX + t * t * candidate.b.x;
+            const y = inverse * inverse * candidate.a.y +
+              2 * inverse * t * controlY + t * t * candidate.b.y;
+            let nearestSeparation = Infinity;
+            for (const point of restoredPositions) {
+              const distanceSquared = (x - point.x) ** 2 + (y - point.y) ** 2;
+              nearestSeparation = Math.min(nearestSeparation, distanceSquared);
+            }
+            if (nearestSeparation > fallbackSeparation) {
+              fallbackSeparation = nearestSeparation;
+              fallback = { link: candidate, progress: t };
+            }
+            if (nearestSeparation < minimumSeparation * minimumSeparation) continue;
+            const targetDistance = (x - targetX) ** 2 + (y - targetY) ** 2;
+            if (targetDistance < bestDistance) {
+              bestDistance = targetDistance;
+              best = { link: candidate, progress: t };
+            }
+          }
+        }
+
+        const alternative = best || fallback;
+        if (alternative) {
+          agent.link = alternative.link;
+          agent.from = alternative.link.a;
+          agent.to = alternative.link.b;
+          agent.progress = alternative.progress;
+          updateSpiderPosition();
+        }
+      }
+
+      usedLinks.add(agent.link);
+      restoredPositions.push({ x: agent.x, y: agent.y });
     }
     spider = spiders[0] || null;
     saveSpiderPosition();

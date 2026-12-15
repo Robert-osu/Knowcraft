@@ -1,16 +1,16 @@
-# Knowcraft
-
-Локальное веб-приложение для развития Backend-компетенций. Roadmap объединяет теорию, задания для закрепления знаний и ссылки на код, подтверждающие практический опыт.
+# DevRoadmap
 
 <p align="center">
   <img src="docs/images/2026-12-15_18-56-45.gif" alt="Демонстрация приложения" width="100%">
 </p>
 
+Локальное веб-приложение для развития Backend-компетенций. Roadmap объединяет теорию, задания для закрепления знаний и ссылки на код, подтверждающие практический опыт.
+
 ## Запуск
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate       # Windows: .venv\\Scripts\\activate
+source .venv/bin/activate       # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```

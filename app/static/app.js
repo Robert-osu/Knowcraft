@@ -1275,6 +1275,8 @@ function createForgottenCardModal() {
   const previousScrollY = window.scrollY;
   const modal = document.createElement("div");
   modal.className = "forgotten-card-modal";
+  const reviewStyle = [...source.classList].find((name) => /^review-style-[0-4]$/.test(name));
+  if (reviewStyle) modal.classList.add(reviewStyle);
   modal.id = "flashcard-panel";
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");

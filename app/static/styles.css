@@ -2411,13 +2411,12 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 }
 
 
-/* Collection cards use the exact solid color pair from the floating review-card header.
-   No decorative sun, rings, inset frame, or background pattern. Geometry is unchanged. */
+/* Collection cards use the solid review palette and one theme-aware inset frame. */
 .collection-card{
   background: linear-gradient(125deg, var(--review-palette-color), var(--review-palette-deep)) !important;
   border-color: var(--review-palette-deep) !important;
   color: #fff !important;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--review-palette-deep) 24%, transparent);
+  box-shadow: inset 0 0 0 20px var(--color-text), 0 4px 12px color-mix(in srgb, var(--review-palette-deep) 24%, transparent);
 }
 .collection-card::before, .collection-card::after{
   content: none !important;
@@ -2746,7 +2745,3 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   overflow-wrap:anywhere;
 }
 
-/* Theme-aware 20px inset frame for collection cards; outer dimensions stay unchanged. */
-.collection-card{
-  box-shadow:inset 0 0 0 20px var(--color-text, var(--ink)), 0 4px 12px color-mix(in srgb, var(--review-palette-deep) 24%, transparent) !important;
-}

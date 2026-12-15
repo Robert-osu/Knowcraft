@@ -615,6 +615,28 @@
   padding: 10px 12px;
   font-size: var(--font-base);
 }
+
+/* Opaque primary action, matching the saturated rating buttons. */
+#flashcard-panel .review-show{
+  background-color:#3976d5 !important;
+  background-image:none !important;
+  border:1px solid #285fb8 !important;
+  color:#fff !important;
+  opacity:1 !important;
+  border-radius:10px;
+  font-weight:700;
+  box-shadow:0 2px 7px rgba(42,91,169,.2);
+  transition:background-color .18s,border-color .18s,box-shadow .18s;
+}
+#flashcard-panel .review-show:hover{
+  background-color:#2d66c2 !important;
+  border-color:#2456a8 !important;
+  box-shadow:0 3px 9px rgba(42,91,169,.26);
+}
+#flashcard-panel .review-show:focus-visible{
+  outline:3px solid rgba(57,118,213,.3);
+  outline-offset:2px;
+}
 #flashcard-panel .review-ratings{
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

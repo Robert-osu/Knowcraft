@@ -226,3 +226,33 @@ dialog::backdrop { background:var(--color-overlay); }
 :root[data-theme="neural"] select option { color:var(--color-control-text); background:var(--color-control); }
 :root[data-theme="neural"] ::selection { color:var(--color-accent-contrast); background:var(--color-accent); }
 :root[data-theme="neural"] .font-preview { color:var(--color-text); background:var(--color-surface-muted); border-color:var(--color-border); }
+
+/* Island controls share the same button hierarchy as the rest of the app. */
+.sidebar-island-toggle,.sidebar-island-expand,.island-zoom-close {
+  color:var(--color-text);
+  background:var(--color-surface-raised);
+  border-color:var(--color-border);
+}
+.sidebar-island-toggle:hover,.sidebar-island-expand:hover,.island-zoom-close:hover {
+  color:var(--color-accent);
+  background:var(--color-surface-hover);
+  border-color:var(--color-border-strong);
+}
+.island-zoom-action {
+  color:var(--color-accent-contrast);
+  background:var(--color-accent);
+  border-color:var(--color-accent);
+}
+.island-zoom-action:hover { background:var(--color-accent-hover); border-color:var(--color-accent-hover); }
+:root[data-theme="neural"] .sidebar-island-toggle,
+:root[data-theme="neural"] .sidebar-island-expand,
+:root[data-theme="neural"] .island-zoom-close {
+  color:var(--color-text);
+  background:var(--color-surface-raised);
+  border-color:var(--color-border);
+}
+:root[data-theme="neural"] .island-zoom-action {
+  color:var(--color-accent-contrast);
+  background:var(--color-accent);
+  border-color:var(--color-accent);
+}

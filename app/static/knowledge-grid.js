@@ -395,8 +395,10 @@
       }
       const restoredAgents = [];
       for (const saved of savedList) {
+        const legacyNodeId = saved?.progress >= 1 && Number.isInteger(saved?.toId)
+          ? saved.toId : saved?.fromId;
         const nodeId = Number.isInteger(saved?.nodeId) ? saved.nodeId :
-          Number.isInteger(saved?.fromId) ? saved.fromId : null;
+          Number.isInteger(legacyNodeId) ? legacyNodeId : null;
         const checkpoint = nodeId === null ? null : nodes.find(node => node.id === nodeId);
         if (!checkpoint) {
           spiders = [];

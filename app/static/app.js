@@ -1396,11 +1396,11 @@ function createForgottenCardModal() {
         badge.textContent = rarityLabels[rarity] || rarityLabels.common;
       }
       const difficultyBadge = face.querySelector(".review-difficulty");
-      if (difficultyBadge) {
-        const difficulty = card.difficulty || "very_easy";
-        difficultyBadge.className = "review-difficulty difficulty-" + difficulty;
-        difficultyBadge.textContent = difficultyLabels[difficulty] || difficultyLabels.very_easy;
-        difficultyBadge.classList.remove("hidden");
+      if (difficultyBadge && card.difficulty) {
+        // Update only an existing difficulty label. Its visibility is inherited
+        // from renderReviewCard(), just like on the floating card.
+        difficultyBadge.className = "review-difficulty difficulty-" + card.difficulty;
+        difficultyBadge.textContent = difficultyLabels[card.difficulty] || difficultyLabels.very_easy;
       }
       const symbol = face.querySelector(".review-card-symbol");
       if (symbol) symbol.textContent = ({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"})[rarity] || "◇";

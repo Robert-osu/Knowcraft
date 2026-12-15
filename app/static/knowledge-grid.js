@@ -67,7 +67,6 @@
 
   function addLink(a, b, type = "thread", alpha = 1) {
     if (!a || !b || a === b) return null;
-    const key = graphModel.keyFor(a, b);
     if (graphModel.hasLink(a, b)) return null;
     const bend = type === "thread" ? .018 : type === "anchor" ? .055 : .105;
     const side = noise(a.id, b.id, 37) > .5 ? 1 : -1;
@@ -1214,8 +1213,7 @@
       }
       for (const link of removedLinks) {
         dynamicLinks.delete(link);
-        const key = graphModel.keyFor(link.a, link.b);
-        if (graphModel.unregisterLink(link);
+        graphModel.unregisterLink(link);
         link.a.links = (link.a.links || []).filter(item => item !== link);
         link.b.links = (link.b.links || []).filter(item => item !== link);
       }
@@ -1258,8 +1256,7 @@
       const expired = new Set(expiredLinks);
       for (const link of expiredLinks) {
         dynamicLinks.delete(link);
-        const key = graphModel.keyFor(link.a, link.b);
-        if (graphModel.unregisterLink(link);
+        graphModel.unregisterLink(link);
         link.a.links = (link.a.links || []).filter(item => !expired.has(item));
         link.b.links = (link.b.links || []).filter(item => !expired.has(item));
       }

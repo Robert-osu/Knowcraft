@@ -56,20 +56,13 @@
   let graphPersistenceReady = false;
   let graphInitialized = false;
 
-  // [MODULE 02B: GRAPH MODEL — deterministic primitives and topology]
-  // Creates and mutates graph data; does not own persistence or drawing.
-  function noise(a, b, salt = 0) {
-    const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
-    return value - Math.floor(value);
-  }
-
-  function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
-
+  // [MODULE 02B: GRAPH MODEL — topology generation]
+  // Graph construction and deterministic geometry are delegated to graph-model.js.
   function addLink(a, b, type = "thread", alpha = 1) {
     if (!a || !b || a === b) return null;
     if (graphModel.hasLink(a, b)) return null;
     const bend = type === "thread" ? .018 : type === "anchor" ? .055 : .105;
-    const side = noise(a.id, b.id, 37) > .5 ? 1 : -1;
+    const side = graphModel.noise(a.id, b.id, 37) > .5 ? 1 : -1;
     const link = { a, b, type, bend, side, alpha, targetAlpha: 1, dynamic: alpha < 1 };
     links.push(link);
     graphModel.registerLink(link);
@@ -83,61 +76,14 @@
   }
 
   function buildGraph() {
-    nodes = [];
     links = [];
-    graphModel.resetLinks();
-
-    nextNodeId = 0;
-    const spacing = width < 600 ? 92 : 116;
-    const columns = Math.ceil(width / spacing) + 2;
-    const rows = Math.ceil(height / spacing) + 2;
-    const grid = [];
-
-    for (let row = -1; row < rows; row += 1) {
-      const line = [];
-      for (let column = -1; column < columns; column += 1) {
-        const node = {
-          x: column * spacing + (noise(column, row, 1) - .5) * spacing * .72,
-          y: row * spacing + (noise(column, row, 2) - .5) * spacing * .72,
-          weight: noise(column, row, 3) > .91 ? 1.65 : .6,
-          id: nextNodeId++, index: nodes.length, seed: noise(nextNodeId, 0, 41), alpha: 1, born: 0
-        };
-        nodes.push(node);
-        line.push(node);
-      }
-      grid.push(line);
-    }
-
-    for (let r = 0; r < grid.length; r += 1) {
-      for (let c = 0; c < grid[r].length; c += 1) {
-        const node = grid[r][c];
-        const candidates = [grid[r][c + 1], grid[r + 1]?.[c], grid[r + 1]?.[c + 1], grid[r + 1]?.[c - 1]];
-        candidates.forEach((target, index) => {
-          if (!target) return;
-          if (noise(node.id, target.id, 4 + index) < [0.82, 0.78, 0.34, 0.24][index]) {
-            addLink(node, target, index < 2 ? "thread" : "cross");
-          }
-        });
-      }
-    }
-
-    for (let r = 0; r < grid.length; r += 2) {
-      for (let c = 0; c < grid[r].length; c += 3) {
-        const target = grid[r + 1]?.[c + 2];
-        if (target && noise(r, c, 29) > .38) addLink(grid[r][c], target, "anchor");
-      }
-    }
-
-    graphModel.rebuildSpatialIndex(nodes);
-    for (const node of nodes) {
-      if (noise(node.id, 0, 31) > .965) {
-        const nearby = graphModel.querySpatialNodes(node, spacing * 1.75)
-          .filter(other => other !== node)
-          .sort((a, b) => distance(a, node) - distance(b, node)).slice(0, 3);
-        nearby.forEach(target => addLink(node, target, "spoke"));
-        node.weight = 2;
-      }
-    }
+    const built = graphModel.buildGraph({
+      width,
+      height,
+      addLink
+    });
+    nodes = built.nodes;
+    nextNodeId = built.nextNodeId;
     positionX = Float32Array.from(nodes, node => node.x);
     positionY = Float32Array.from(nodes, node => node.y);
     staticCacheDirty = true;
@@ -490,7 +436,7 @@
       if (graphModel.querySpatialNodes({ x, y }, 42).length) continue;
       const node = {
         x, y, weight: .85, id: nextNodeId++, index: nodes.length,
-        seed: noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now(),
+        seed: graphModel.noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now(),
         pendingAnchor: anchor || null,
         freshGrowth: true
       };
@@ -593,7 +539,7 @@
         spider.to = anchor;
         spider.link = {
           a: current, b: anchor, bend: .105,
-          side: noise(current.id, anchor.id, 37) > .5 ? 1 : -1,
+          side: graphModel.noise(current.id, anchor.id, 37) > .5 ? 1 : -1,
           dynamic: false
         };
         spider.progress = 0;
@@ -659,7 +605,7 @@
       spider.to = target;
       spider.link = {
         a: current, b: target, bend: .105,
-        side: noise(current.id, target.id, 37) > .5 ? 1 : -1,
+        side: graphModel.noise(current.id, target.id, 37) > .5 ? 1 : -1,
         dynamic: false
       };
       spider.progress = 0;

@@ -194,9 +194,6 @@
   }
 
   const SPIDER_STORAGE_KEY = "knowcraft-graph-spider-position";
-  // Keep each spider's original node in a separate, durable record. Position
-  // snapshots are rewritten frequently; this identity record is not.
-  const SPIDER_ANCHORS_STORAGE_KEY = "knowcraft-graph-spider-anchors";
   const GRAPH_STORAGE_KEY = "knowcraft-graph-state";
 
   const GRAPH_BACKUP_KEY = GRAPH_STORAGE_KEY + "-backup";
@@ -354,19 +351,6 @@
     } catch (_) { return null; }
   }
 
-  function readSavedSpiderAnchors() {
-    try {
-      const value = JSON.parse(localStorage.getItem(SPIDER_ANCHORS_STORAGE_KEY) || "null");
-      return Array.isArray(value) ? value : [];
-    } catch (_) { return []; }
-  }
-
-  function saveSpiderAnchors(anchors) {
-    try {
-      localStorage.setItem(SPIDER_ANCHORS_STORAGE_KEY, JSON.stringify(anchors));
-    } catch (_) {}
-  }
-
   function saveSpiderPosition() {
     if (!spiderPersistenceReady || !spiders.length || !width || !height) return;
     const activeSpider = spider;
@@ -377,7 +361,6 @@
         spider = agent;
         updateSpiderPosition();
         return {
-          anchorId: agent.anchorId,
           fromId: agent.from.id,
           toId: agent.to.id,
           progress: agent.progress,
@@ -393,21 +376,12 @@
   }
 
   function startSpider() {
-    const candidates = links.filter(link =>
-      [link.a, link.b].every(node =>
-        node.x > 18 && node.x < width - 18 &&
-        node.y > 18 && node.y < height - 18));
+    // Restoration must consider every surviving graph edge, including edges
+    // whose endpoints are currently outside the viewport.
+    const candidates = links.filter(link => !link.fading);
     if (!candidates.length) return;
     const savedValue = readSavedSpider();
     const savedList = Array.isArray(savedValue) ? savedValue : [savedValue];
-    const savedAnchors = readSavedSpiderAnchors();
-    const stableAnchors = [0, 1, 2].map(index => {
-      const storedId = savedAnchors[index];
-      if (Number.isInteger(storedId) && nodes.some(node => node.id === storedId)) return storedId;
-      const legacyId = savedList[index]?.anchorId;
-      if (Number.isInteger(legacyId) && nodes.some(node => node.id === legacyId)) return legacyId;
-      return null;
-    });
     const usedLinks = new Set();
     spiders = [];
 
@@ -427,32 +401,6 @@
           link = savedLink;
           from = savedFrom;
           progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
-        }
-
-        // If the current route is gone, restore at the spider's original
-        // starting node. Unlike fromId, anchorId does not change as the
-        // spider crosses subsequent nodes.
-        if (!link) {
-          const savedAnchorId = stableAnchors[index] ?? saved.anchorId;
-          const savedAnchor = nodes.find(node => node.id === savedAnchorId) || savedFrom;
-          if (savedAnchor) {
-            const anchored = candidates.filter(candidate =>
-              candidate.a === savedAnchor || candidate.b === savedAnchor);
-            if (anchored.length) {
-              const savedX = Number.isFinite(saved.x) ? saved.x * width : savedAnchor.x;
-              const savedY = Number.isFinite(saved.y) ? saved.y * height : savedAnchor.y;
-              link = anchored.reduce((best, candidate) => {
-                const other = candidate.a === savedAnchor ? candidate.b : candidate.a;
-                const distanceToSavedPosition = (other.x - savedX) ** 2 + (other.y - savedY) ** 2;
-                if (!best || distanceToSavedPosition < best.distance) {
-                  return { candidate, distance: distanceToSavedPosition };
-                }
-                return best;
-              }, null)?.candidate || anchored[0];
-              from = savedAnchor;
-              progress = 0;
-            }
-          }
         }
 
         // A spider can be travelling along a temporary curved route that is
@@ -514,8 +462,8 @@
             }
           }
         }
-        // If the old route no longer exists, the stable anchor is retained
-        // while a replacement route is selected below.
+        // If the saved edge no longer exists, the saved coordinates are
+        // projected onto the nearest surviving graph edge below.
       }
 
       // New or unrecoverable spiders choose a free thread at random.
@@ -528,16 +476,8 @@
       }
 
       const to = link.a === from ? link.b : link.a;
-      const savedAnchor = saved && nodes.find(node => node.id === saved.anchorId);
-      // A previously recorded origin wins over the moving route's fromId.
-      // Only assign a new origin when the old node no longer exists.
-      const anchorId = stableAnchors[index] ??
-        savedAnchor?.id ??
-        (saved?.fromId === from.id ? saved.fromId : from.id);
-      stableAnchors[index] = anchorId;
       const agent = {
         link, from, to, progress,
-        anchorId,
         direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0, progressScale: 1
       };
       spiders.push(agent);
@@ -547,9 +487,6 @@
       // Multiple spiders may legitimately share the same thread.
     }
     spider = spiders[0] || null;
-    // Persist origin IDs separately from the frequently rewritten position
-    // snapshot. A valid origin is never replaced while that node still exists.
-    saveSpiderAnchors(stableAnchors);
     // The original node is protected by the separate anchor record. Even
     // when an old edge can no longer be restored and a spider must choose a
     // replacement route, keep saving its live position instead of freezing

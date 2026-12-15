@@ -635,3 +635,10 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   content:"" !important;
   display:block !important;
 }
+
+/* Keep modal difficulty placement identical to the floating card.
+   This follows the legacy modal rules in styles.css and intentionally wins. */
+.forgotten-card-modal .review-card.forgotten-card-face .review-difficulty {
+  align-self:center;
+  margin:0 auto 8px;
+}

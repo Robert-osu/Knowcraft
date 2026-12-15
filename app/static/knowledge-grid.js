@@ -172,61 +172,11 @@
         snapshot.nodes.length < 2 || snapshot.nodes.length > 2300 ||
         snapshot.links.length > 16000) return false;
 
-    const restored = [];
-    const byId = new Map();
-    for (const item of snapshot.nodes) {
-      if (!Number.isInteger(item.id) || !Number.isFinite(item.x) ||
-          !Number.isFinite(item.y) || !Number.isFinite(item.weight) ||
-          !Number.isFinite(item.seed)) return false;
-      const node = {
-        x: item.x * width,
-        y: item.y * height,
-        weight: Math.max(.1, Math.min(4, item.weight)),
-        id: item.id,
-        index: restored.length,
-        seed: item.seed,
-        alpha: 1,
-        born: 0
-      };
-      restored.push(node);
-      byId.set(node.id, node);
-    }
-
-    const restoredLinks = [];
-    for (const item of snapshot.links) {
-      const a = byId.get(item.a), b = byId.get(item.b);
-      if (!a || !b || a === b) continue;
-      const link = {
-        a, b,
-        type: ["thread", "cross", "anchor", "spoke"].includes(item.type) ? item.type : "thread",
-        bend: Number.isFinite(item.bend) ? item.bend : .018,
-        side: item.side === -1 ? -1 : 1,
-        alpha: 1,
-        targetAlpha: 1,
-        dynamic: false
-      };
-      restoredLinks.push(link);
-      graphModel.registerLink(link);
-      (a.links ||= []).push(link);
-      (b.links ||= []).push(link);
-      refreshCrowdedCandidate(a);
-      refreshCrowdedCandidate(b);
-    }
-    if (!restoredLinks.length) return false;
-
-    nodes = restored;
-    links = restoredLinks;
-    graphModel.rebuildSpatialIndex(nodes);
-    nextNodeId = Math.max(
-      Number.isInteger(snapshot.nextNodeId) ? snapshot.nextNodeId : 0,
-      ...nodes.map(node => node.id + 1)
-    );
-    for (let i = 0; i < snapshot.nodes.length; i += 1) {
-      const anchorId = snapshot.nodes[i].pendingAnchorId;
-      if (anchorId !== null && anchorId !== undefined) {
-        nodes[i].pendingAnchor = byId.get(anchorId) || null;
-      }
-    }
+    const restoredGraph = graphModel.hydrate(snapshot, width, height, refreshCrowdedCandidate);
+    if (!restoredGraph) return false;
+    nodes = restoredGraph.nodes;
+    links = restoredGraph.links;
+    nextNodeId = restoredGraph.nextNodeId;
     positionX = Float32Array.from(nodes, node => node.x);
     positionY = Float32Array.from(nodes, node => node.y);
     staticCacheDirty = true;

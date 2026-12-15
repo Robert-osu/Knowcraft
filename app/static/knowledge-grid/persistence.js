@@ -97,6 +97,36 @@
     return writeGraphSnapshot(snapshot);
   }
 
+  let graphSaveTimer = 0;
+  let graphDirty = false;
+
+  function scheduleGraphSave(getGraphData, delay = 3000) {
+    if (typeof getGraphData !== "function") return false;
+    graphDirty = true;
+    if (graphSaveTimer) return true;
+    graphSaveTimer = window.setTimeout(() => {
+      graphSaveTimer = 0;
+      if (graphDirty) flushGraphSave(getGraphData);
+    }, delay);
+    return true;
+  }
+
+  function flushGraphSave(getGraphData) {
+    if (graphSaveTimer) {
+      window.clearTimeout(graphSaveTimer);
+      graphSaveTimer = 0;
+    }
+    if (!graphDirty) return true;
+    if (typeof getGraphData !== "function") return false;
+    try {
+      if (!writeGraph(getGraphData())) return false;
+      graphDirty = false;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function normalizeSpiderCheckpoints(value) {
     if (value && !Array.isArray(value) && typeof value === "object") value = [value];
     if (!Array.isArray(value)) return [];
@@ -129,6 +159,8 @@
     readGraphSnapshot,
     writeGraphSnapshot,
     writeGraph,
+    scheduleGraphSave,
+    flushGraphSave,
     readSpiderCheckpoints,
     writeSpiderCheckpoints,
     removeGraph: () => removeRaw(KEYS.graph),

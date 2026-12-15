@@ -774,3 +774,33 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 :root[data-theme="neural"] #study-overview .hero-current-progress{
   border-left-color:rgba(32,41,56,.16);
 }
+
+
+/* Improve secondary-text contrast on the white Neural study overview. */
+:root[data-theme="neural"] #study-overview .eyebrow.light{
+  color:#53627a;
+}
+:root[data-theme="neural"] #study-overview .hero-level-row span,
+:root[data-theme="neural"] #study-overview .hero p,
+:root[data-theme="neural"] #study-overview .hero-current-progress span,
+:root[data-theme="neural"] #study-overview .current-subject-control,
+:root[data-theme="neural"] #study-overview .current-subject-control > span{
+  color:#46546b;
+}
+:root[data-theme="neural"] #study-overview .hero h2,
+:root[data-theme="neural"] #study-overview .hero-current-progress strong{
+  color:#172235;
+}
+:root[data-theme="neural"] #study-overview .current-subject-control select{
+  color:#202b3d;
+  background:#f7f8fc;
+  border-color:#cbd3e1;
+}
+:root[data-theme="neural"] #study-overview .current-subject-control select:focus-visible{
+  outline:2px solid #5369dc;
+  outline-offset:2px;
+}
+:root[data-theme="neural"] #study-overview .current-subject-control select option{
+  color:#202b3d;
+  background:#fff;
+}

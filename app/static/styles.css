@@ -2446,3 +2446,56 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   border-right: 0 !important;
   box-shadow: none !important;
 }
+
+
+/* Match the floating launcher to the collectible flashcard palette. */
+.flashcard-launcher {
+  background: linear-gradient(135deg, #fff0f4 0%, #fff8e8 38%, #f6f0ff 72%, #edfbf9 100%);
+  border-color: #c6a9ed;
+  color: #463653;
+  box-shadow: 0 5px 18px rgba(112, 64, 173, .13), inset 0 1px 0 rgba(255,255,255,.85);
+}
+.flashcard-launcher:hover,
+.flashcard-launcher:focus-visible,
+.flashcard-launcher.is-expanded {
+  border-color: #a879e8;
+  box-shadow: 0 8px 24px rgba(112, 64, 173, .2), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.flashcard-launcher .launcher-icon { color: #7040ad; }
+.flashcard-launcher .launcher-stat-current {
+  background: #fff0f4;
+  color: #bd456b;
+}
+.flashcard-launcher .launcher-stat-total {
+  background: #fff8e8;
+  color: #bd8218;
+}
+.flashcard-launcher .launcher-stat-mastered {
+  background: #edfbf9;
+  color: #168c86;
+}
+:root[data-theme="neural"] .flashcard-launcher {
+  background: linear-gradient(135deg, #10263a 0%, #172b43 45%, #123047 100%);
+  border-color: rgba(0, 234, 255, .35);
+  color: #d8f5ff;
+  box-shadow: 0 5px 20px rgba(0, 190, 220, .13);
+}
+:root[data-theme="neural"] .flashcard-launcher:hover,
+:root[data-theme="neural"] .flashcard-launcher:focus-visible,
+:root[data-theme="neural"] .flashcard-launcher.is-expanded {
+  border-color: rgba(0, 234, 255, .62);
+  box-shadow: 0 8px 25px rgba(0, 190, 220, .2);
+}
+:root[data-theme="neural"] .flashcard-launcher .launcher-icon { color: #00eaff; }
+:root[data-theme="neural"] .flashcard-launcher .launcher-stat-current {
+  background: rgba(241, 124, 155, .16);
+  color: #ffb6c9;
+}
+:root[data-theme="neural"] .flashcard-launcher .launcher-stat-total {
+  background: rgba(255, 202, 83, .15);
+  color: #ffdc91;
+}
+:root[data-theme="neural"] .flashcard-launcher .launcher-stat-mastered {
+  background: rgba(84, 207, 194, .15);
+  color: #8ce9df;
+}

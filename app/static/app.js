@@ -1015,6 +1015,7 @@ function renderReviewCard() {
   $("review-difficulty").classList.toggle("hidden", !card || !card.difficulty);
 
   cardElement.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+  cardElement.classList.remove("review-style-0","review-style-1","review-style-2","review-style-3","review-style-4");
   const panel = $("flashcard-panel");
   panel.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
   sideContent.querySelectorAll("audio").forEach(audio => {
@@ -1039,6 +1040,7 @@ function renderReviewCard() {
   const difficulty = card.difficulty || "";
   const rarity = card.rarity || "common";
   cardElement.classList.add("rarity-surface-"+rarity);
+  cardElement.classList.add("review-style-"+(Math.abs(Number(card.id)||0)%5));
   panel.classList.add("rarity-surface-"+rarity);
   $("review-rarity").className = "rarity-badge rarity-"+rarity;
   $("review-rarity").textContent = rarityLabels[rarity];

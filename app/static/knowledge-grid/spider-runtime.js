@@ -4,7 +4,9 @@
 
   function createSpiderRuntime({
     graphModel, persistence, getPointer, reducedMotion,
-    getGraphRestored, getGraphReady, flushGraphSave, getViewport
+    getGraphRestored, getGraphReady, flushGraphSave, getViewport,
+    dynamicNodes, dynamicLinks, crowdedNodeCandidates, refreshCrowdedCandidate,
+    saveGraph, onGraphMutation, onGraphVisualChange
   }) {
     const agents = [];
     let active = null;
@@ -132,6 +134,264 @@
       return agents;
     }
 
+
+    let retractingCrowdedNode = null;
+    let lastSpiderGrowthAt = -Infinity;
+    function addLink(a, b, type = "thread", alpha = 1) {
+      return graphModel.addLink(a, b, type, alpha, { dynamicLinks, refreshCrowdedCandidate });
+    }
+    function growFromJunction(current, previous, neighbors) {
+      if (graphModel.nodes.length >= 2200) return null;
+      const { width, height } = getViewport();
+      const anchor = neighbors
+        .map(node => ({ node, degree: (node.links || []).filter(link => !link.fading).length }))
+        .sort((a, b) => a.degree - b.degree)[0]?.node;
+      const length = 78;
+      const travelAngle = Math.atan2(current.y - previous.y, current.x - previous.x);
+      const baseAngle = anchor
+        ? Math.atan2(anchor.y - current.y, anchor.x - current.x)
+        : travelAngle;
+      const offsets = anchor
+        ? [Math.PI * .5, -Math.PI * .5, .9, -.9, 1.25, -1.25, Math.PI]
+        : [0, -.55, .55, -1.05, 1.05, -1.57, 1.57, Math.PI];
+      for (const offset of offsets) {
+        const angle = baseAngle + offset;
+        const origin = anchor || current;
+        const x = origin.x + Math.cos(angle) * length;
+        const y = origin.y + Math.sin(angle) * length;
+        if (x < 24 || x > width - 24 || y < 24 || y > height - 24) continue;
+        if (graphModel.querySpatialNodes({ x, y }, 42).length) continue;
+        const nodeId = graphModel.allocateNodeId();
+        const node = {
+          x, y, weight: .85, id: nodeId, index: graphModel.nodes.length,
+          seed: graphModel.noise(nodeId + 1, 0, 41), alpha: 0, dynamic: true,
+          born: performance.now(), pendingAnchor: anchor || null, freshGrowth: true
+        };
+        graphModel.addNode(node);
+        dynamicNodes.add(node);
+        onGraphMutation();
+        const travelLink = addLink(current, node, "thread", 0);
+        if (!travelLink) {
+          graphModel.removeNode(node, { dynamicNodes, dynamicLinks, refreshCrowdedCandidate });
+          onGraphMutation();
+          return null;
+        }
+        onGraphVisualChange();
+        saveGraph();
+        return { node, link: travelLink };
+      }
+      return null;
+    }
+    function retractCrowdedNodes() {
+      if (retractingCrowdedNode) return;
+      const protectedNodes = new Set(agents.flatMap(agent => [agent.from, agent.to]));
+      for (const node of crowdedNodeCandidates) {
+        if (!node || node.retracting || !graphModel.nodes.includes(node)) {
+          crowdedNodeCandidates.delete(node);
+          continue;
+        }
+        if (protectedNodes.has(node)) continue;
+        const incident = (node.links || []).filter(link => !link.fading);
+        if (incident.length < 8) { crowdedNodeCandidates.delete(node); continue; }
+        if (agents.some(agent => incident.includes(agent.link))) continue;
+        crowdedNodeCandidates.delete(node);
+        graphModel.updateNode(node, {
+          retracting: true, retractProgress: 0,
+          retractStartedWeight: node.weight, dynamic: true
+        });
+        dynamicNodes.add(node);
+        for (const link of incident) {
+          graphModel.updateLink(link, { retractFrom: node, dynamic: true });
+          dynamicLinks.add(link);
+        }
+        retractingCrowdedNode = node;
+        onGraphVisualChange();
+        return;
+      }
+    }
+  function chooseNextLink(agent) {
+    if (!agent) return;
+    const { width, height } = getViewport();
+    const current = agent.to;
+    const previous = agent.from;
+
+    if (current.freshGrowth) {
+      graphModel.updateNode(current, { freshGrowth: false });
+      retractCrowdedNodes();
+    }
+
+    // The spider has reached the original graph. Only now create the deferred
+    // connection, then let the new thread finish fading in beneath its feet.
+    if (agent.pendingConnection) {
+      const { from, to } = agent.pendingConnection;
+      agent.pendingConnection = null;
+      const anchorLink = addLink(from, to, "cross", 0);
+      if (anchorLink) {
+        agent.from = from;
+        agent.to = to;
+        agent.link = anchorLink;
+        agent.progress = 1;
+        onGraphVisualChange();
+
+        saveGraph();
+      }
+      return;
+    }
+
+    // After reaching the freshly grown endpoint, run back to the selected
+    // original junction along the still-invisible route. The actual thread
+    // is created only when the spider arrives there.
+    if (current.pendingAnchor) {
+      const anchor = current.pendingAnchor;
+      graphModel.updateNode(current, { pendingAnchor: null });
+      const anchorVisible = anchor.x > 24 && anchor.x < width - 24 &&
+        anchor.y > 24 && anchor.y < height - 24;
+      if (anchorVisible) {
+        agent.pendingConnection = { from: current, to: anchor };
+        agent.from = current;
+        agent.to = anchor;
+        agent.link = {
+          a: current, b: anchor, bend: .105,
+          side: graphModel.noise(current.id, anchor.id, 37) > .5 ? 1 : -1,
+          dynamic: false
+        };
+        agent.progress = 0;
+        // Use the same silk-building drop/leg-spread animation as when
+        // the spider creates a fresh node, while traversing this route.
+        agent.weaving = true;
+        agent.fallActive = true;
+        agent.fallStarted = performance.now();
+        agent.fallDuration = 920;
+        agent.fallPose = 1;
+
+        return;
+      }
+    }
+    const options = (current.links || []).filter(link => {
+      if (link.alpha <= .85 || link.fading) return false;
+      const nextNode = link.a === current ? link.b : link.a;
+      return nextNode !== previous &&
+        nextNode.x > 18 && nextNode.x < width - 18 &&
+        nextNode.y > 18 && nextNode.y < height - 18;
+    });
+    const eligibleNeighbors = (current.links || [])
+      .filter(link => !link.fading)
+      .map(link => link.a === current ? link.b : link.a)
+      .filter(node => node !== previous && node.alpha > .8);
+
+    // Before growing a brand-new node, look for a nearby lightly-connected
+    // node that is not already linked to this junction. The spider travels
+    // there first; the connecting thread is committed only on arrival.
+    const linkedNodes = new Set((current.links || []).map(link =>
+      link.a === current ? link.b : link.a
+    ));
+    const nearbyTargets = graphModel.querySpatialNodes(current, 140)
+      .filter(node => node !== current && node !== previous &&
+        !linkedNodes.has(node) && !node.retracting && node.alpha > .8 &&
+        node.x > 24 && node.x < width - 24 &&
+        node.y > 24 && node.y < height - 24)
+      .map(node => ({
+        node,
+        degree: (node.links || []).filter(link => !link.fading).length
+      }))
+      .filter(candidate => candidate.degree <= 3);
+
+    const growthAvailable = performance.now() - lastSpiderGrowthAt >= 900;
+    if (nearbyTargets.length && growthAvailable) {
+      lastSpiderGrowthAt = performance.now();
+      const weightedTargets = nearbyTargets.map(candidate => ({
+        ...candidate,
+        weight: 1 / Math.pow(1 + candidate.degree, 2)
+      }));
+      const totalTargetWeight = weightedTargets.reduce((sum, candidate) => sum + candidate.weight, 0);
+      let targetRoll = Math.random() * totalTargetWeight;
+      let target = weightedTargets[weightedTargets.length - 1].node;
+      for (const candidate of weightedTargets) {
+        targetRoll -= candidate.weight;
+        if (targetRoll <= 0) {
+          target = candidate.node;
+          break;
+        }
+      }
+      agent.pendingConnection = { from: current, to: target };
+      agent.from = current;
+      agent.to = target;
+      agent.link = {
+        a: current, b: target, bend: .105,
+        side: graphModel.noise(current.id, target.id, 37) > .5 ? 1 : -1,
+        dynamic: false
+      };
+      agent.progress = 0;
+      agent.weaving = true;
+      agent.fallActive = true;
+      agent.fallStarted = performance.now();
+      agent.fallDuration = 920;
+      agent.fallPose = 1;
+
+      return;
+    }
+
+    // Growth becomes less likely as the current junction gains connections.
+    // At a dead end it is attempted unconditionally.
+    const degree = (current.links || []).filter(link => !link.fading).length;
+    const buildChance = Math.min(.42, .42 / (1 + Math.max(0, degree - 2) * .7));
+    const shouldBuild = growthAvailable && nodes.length < 2200 &&
+      (options.length === 0 || Math.random() < buildChance);
+
+    if (shouldBuild) {
+      const grown = growFromJunction(current, previous, eligibleNeighbors);
+      if (grown) {
+        lastSpiderGrowthAt = performance.now();
+        agent.from = current;
+        agent.to = grown.node;
+        agent.link = grown.link;
+        agent.progress = 0;
+        agent.weaving = true;
+        agent.fallActive = true;
+        agent.fallStarted = performance.now();
+        agent.fallDuration = 920;
+        agent.fallPose = 1;
+        graphModel.updateNode(grown.node, { waitingForSpider: true });
+
+        return;
+      }
+    }
+
+    if (!options.length) {
+      // No safe growth location: reverse along the arrival thread.
+      agent.from = current;
+      agent.to = previous;
+      agent.progress = 0;
+
+      return;
+    }
+    // Prefer less-connected destinations, while keeping the route choice random.
+    const weightedOptions = options.map(link => {
+      const target = link.a === current ? link.b : link.a;
+      const targetDegree = (target.links || []).filter(candidate => !candidate.fading).length;
+      return { link, weight: 1 / Math.pow(1 + targetDegree, 2) };
+    });
+    const totalWeight = weightedOptions.reduce((sum, option) => sum + option.weight, 0);
+    let roll = Math.random() * totalWeight;
+    let next = weightedOptions[weightedOptions.length - 1].link;
+    for (const option of weightedOptions) {
+      roll -= option.weight;
+      if (roll <= 0) {
+        next = option.link;
+        break;
+      }
+    }
+    agent.from = current;
+    agent.to = next.a === current ? next.b : next.a;
+    agent.link = next;
+    agent.progress = 0;
+    agent.weaving = false;
+
+  }
+
+    function completeRetraction(node) {
+      if (retractingCrowdedNode === node) retractingCrowdedNode = null;
+    }
     return Object.freeze({
       agents,
       get active() { return active; },
@@ -139,6 +399,8 @@
       start,
       saveCheckpoints,
       updatePosition,
+      chooseNextLink,
+      completeRetraction,
       get checkpointReady() { return checkpointReady; }
     });
   }

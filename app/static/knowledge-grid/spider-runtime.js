@@ -444,7 +444,6 @@
           agent.gaitPhase = ((agent.gaitPhase || 0) + travelled / 40) % 1;
         }
       }
-      active = agents[0] || null;
     }
     function completeRetraction(node) {
       if (retractingCrowdedNode === node) retractingCrowdedNode = null;

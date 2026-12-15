@@ -531,7 +531,6 @@
         link, from, to, progress,
         direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0, progressScale: 1
       };
-      const saved = savedList[index];
       if (saved?.pendingConnection) {
         const pendingFrom = nodes.find(node => node.id === saved.pendingConnection.fromId);
         const pendingTo = nodes.find(node => node.id === saved.pendingConnection.toId);

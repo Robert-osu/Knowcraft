@@ -2540,11 +2540,13 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   min-height:54px;
   padding:7px;
   overflow:hidden;
-  border:1px solid #dfe3eb;
+  border:1px solid rgba(255,255,255,.58);
   border-radius:17px;
-  background:#f0f2f6;
+  background:rgba(239,243,250,.58);
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  backdrop-filter:blur(18px) saturate(145%);
   color:#344057;
-  box-shadow:0 5px 18px rgba(35,45,65,.12),inset 0 1px 0 rgba(255,255,255,.78);
+  box-shadow:0 6px 22px rgba(35,45,65,.12),inset 0 1px 0 rgba(255,255,255,.78),inset 0 -1px 0 rgba(255,255,255,.22);
   font:600 var(--font-md)/1 var(--font-main);
   cursor:pointer;
   white-space:nowrap;
@@ -2556,8 +2558,8 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   width:252px;
   min-width:252px;
   height:58px;
-  background:#f5f6f9;
-  box-shadow:0 8px 24px rgba(35,45,65,.15),inset 0 1px 0 rgba(255,255,255,.9);
+  background:rgba(247,249,253,.72);
+  box-shadow:0 8px 26px rgba(35,45,65,.15),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.3);
 }
 .flashcard-launcher:focus-visible{
   outline:2px solid rgba(105,122,177,.4);

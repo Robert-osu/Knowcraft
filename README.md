@@ -1,4 +1,4 @@
-# DevRoadmap
+# Knowcraft
 
 <p align="center">
   <img src="docs/images/2026-12-15_18-56-45.gif" alt="Демонстрация приложения" width="100%">

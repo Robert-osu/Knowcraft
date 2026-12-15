@@ -721,3 +721,56 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   height: 46px;
   pointer-events: none;
 }
+
+
+/* Study overview: clean white surface in the Neural theme. */
+:root[data-theme="neural"] #study-overview{
+  background:#fff;
+  color:#202938;
+  border:1px solid rgba(24,36,58,.08);
+  border-radius:16px;
+  box-shadow:0 8px 28px rgba(8,18,38,.12);
+}
+:root[data-theme="neural"] #study-overview .hero-mosaic{
+  background:transparent;
+}
+:root[data-theme="neural"] #study-overview .hero-mosaic .mosaic-cell{
+  background:rgba(36,52,78,.075);
+  opacity:var(--fill-opacity,.55);
+}
+:root[data-theme="neural"] #study-overview .hero-mosaic .mosaic-cell.is-filled{
+  background:linear-gradient(135deg,#5369dc,#7185e8);
+  opacity:var(--fill-opacity,.9);
+}
+:root[data-theme="neural"] #study-overview .hero-mosaic .mosaic-cell.wave-1{
+  background:#a5b4fc;
+  box-shadow:0 0 9px rgba(83,105,220,.28);
+}
+:root[data-theme="neural"] #study-overview .hero-mosaic .mosaic-cell.wave-2{
+  background:#c0cafb;
+  box-shadow:0 0 6px rgba(83,105,220,.2);
+}
+:root[data-theme="neural"] #study-overview .hero-mosaic .mosaic-cell.wave-3{
+  background:#d8defd;
+  box-shadow:0 0 4px rgba(83,105,220,.14);
+}
+:root[data-theme="neural"] #study-overview .hero-mosaic .mosaic-cell.wave-4{
+  background:rgba(83,105,220,.1);
+}
+:root[data-theme="neural"] #study-overview .hero-current-copy,
+:root[data-theme="neural"] #study-overview .hero-current-progress{
+  text-shadow:none;
+}
+:root[data-theme="neural"] #study-overview .eyebrow.light{
+  color:#68758b;
+}
+:root[data-theme="neural"] #study-overview .hero h2,
+:root[data-theme="neural"] #study-overview .hero-level-row span,
+:root[data-theme="neural"] #study-overview .hero p,
+:root[data-theme="neural"] #study-overview .hero-current-progress strong,
+:root[data-theme="neural"] #study-overview .hero-current-progress span{
+  color:#202938;
+}
+:root[data-theme="neural"] #study-overview .hero-current-progress{
+  border-left-color:rgba(32,41,56,.16);
+}

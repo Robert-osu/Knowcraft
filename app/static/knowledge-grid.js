@@ -104,6 +104,7 @@
   let spider = null, spiders = [], lastSpiderSaveAt = 0, lastSpiderGrowthAt = -Infinity;
   // Spider persistence is locked until graph and all spider routes are initialized.
   let spiderPersistenceReady = false;
+  let graphPersistenceReady = false;
   let graphInitialized = false;
 
   function noise(a, b, salt = 0) {
@@ -202,7 +203,7 @@
   let graphDirty = false;
 
   function writeGraphSnapshot() {
-    if (!width || !height || !nodes.length) return false;
+    if (!graphPersistenceReady || !width || !height || !nodes.length) return false;
     try {
       const snapshot = {
         version: 1,
@@ -245,6 +246,7 @@
   }
 
   function saveGraph() {
+    if (!graphPersistenceReady) return;
     graphDirty = true;
     if (graphSaveTimer) return;
     graphSaveTimer = window.setTimeout(() => {
@@ -338,6 +340,7 @@
     positionX = Float32Array.from(nodes, node => node.x);
     positionY = Float32Array.from(nodes, node => node.y);
     staticCacheDirty = true;
+    graphPersistenceReady = true;
     startSpider();
     // Restoring is read-only. Do not schedule a graph rewrite just because
     // the page was opened or the viewport changed.
@@ -1423,11 +1426,15 @@
     // and spider positions; they never reload the snapshot or restart agents.
     if (!graphInitialized) {
       const hadSavedSpiderState = localStorage.getItem(SPIDER_STORAGE_KEY) !== null;
+      const hadSavedGraphState =
+        localStorage.getItem(GRAPH_STORAGE_KEY) !== null ||
+        localStorage.getItem(GRAPH_BACKUP_KEY) !== null;
       const restored = restoreGraph();
       if (!restored) {
+        // A generated fallback is runtime-only if any previous persisted
+        // state existed. Never replace an unrecoverable snapshot with a new graph.
+        graphPersistenceReady = !hadSavedGraphState && !hadSavedSpiderState;
         buildGraph();
-        // A graph recovery failure must not map old spider positions onto a
-        // newly generated random graph and then persist those replacement routes.
         if (hadSavedSpiderState) spiderPersistenceReady = false;
       }
       graphInitialized = true;

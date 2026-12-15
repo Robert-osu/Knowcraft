@@ -1371,7 +1371,7 @@ html { overflow-anchor: none; }
   min-height: 132px;
   margin-top: auto;
   margin-bottom: 118px;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 16px;
   background:
     radial-gradient(ellipse at 50% 57%, rgba(255,255,255,.9), transparent 67%),
@@ -1380,6 +1380,7 @@ html { overflow-anchor: none; }
 }
 .sidebar-island canvas {
   display: block;
+  border-radius: 16px;
   width: 100%;
   height: calc(100% - 17px);
   touch-action: none;

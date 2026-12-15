@@ -35,7 +35,7 @@
   z-index: 1;
   opacity: .78;
 }
-body > :not(#knowledge-grid-background):not(#knowledge-grid-mask):not(#knowledge-grid-dynamic) {
+body > :not(#knowledge-grid-background):not(#knowledge-grid-mask):not(#knowledge-grid-cursor):not(#knowledge-grid-dynamic) {
   z-index: 1;
 }
 @media (max-width: 560px) {

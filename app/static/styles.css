@@ -2687,3 +2687,81 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   background: rgba(0, 234, 255, .14);
   color: #e8fbff;
 }
+
+
+/* Isolated modal layout: never reuse the floating panel's ID or geometry. */
+.forgotten-card-modal .forgotten-card-modal-content {
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  gap: 10px;
+}
+.forgotten-card-modal .forgotten-card-modal-card {
+  width: 100%;
+  height: clamp(260px, 68dvh, 500px);
+  min-height: 0;
+  max-height: calc(100dvh - 120px);
+  overflow: visible;
+  flex: 0 1 auto;
+}
+.forgotten-card-modal .forgotten-card-flip,
+.forgotten-card-modal .forgotten-card-flip-inner {
+  width: 100%;
+  height: 100%;
+}
+.forgotten-card-modal .forgotten-card-face {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: 5px;
+}
+.forgotten-card-modal .forgotten-card-face .review-card-top,
+.forgotten-card-modal .forgotten-card-face .review-card-symbol,
+.forgotten-card-modal .forgotten-card-face .review-difficulty {
+  position: relative;
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+.forgotten-card-modal .forgotten-card-face .review-side-content {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  overflow: auto;
+}
+.forgotten-card-modal .forgotten-card-face .review-side-content-inner {
+  min-height: 100%;
+  width: 100%;
+  justify-content: center;
+}
+.forgotten-card-modal .forgotten-card-text {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.forgotten-card-modal .forgotten-card-text *,
+.forgotten-card-modal .forgotten-card-text img,
+.forgotten-card-modal .forgotten-card-text video,
+.forgotten-card-modal .forgotten-card-text iframe {
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+.forgotten-card-modal .forgotten-card-modal-note {
+  line-height: 1.35;
+  text-shadow: none;
+}
+@media (max-height: 620px) {
+  .forgotten-card-modal { align-items: flex-start; overflow-y: auto; }
+  .forgotten-card-modal .forgotten-card-modal-content { margin: auto; }
+  .forgotten-card-modal .forgotten-card-modal-card { height: 58dvh; min-height: 230px; }
+}
+@media (max-width: 420px) {
+  .forgotten-card-modal { padding: 12px; }
+  .forgotten-card-modal .forgotten-card-modal-content { width: 100%; }
+  .forgotten-card-modal .forgotten-card-modal-card { height: min(66dvh, 470px); }
+}

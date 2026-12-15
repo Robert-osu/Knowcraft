@@ -102,6 +102,8 @@
   const staticCtx = staticCanvas.getContext("2d", { alpha: true });
   let staticCacheDirty = true;
   let spider = null, spiders = [], lastSpiderSaveAt = 0, lastSpiderGrowthAt = -Infinity;
+  // Do not replace a valid saved snapshot with random fallback routes when restoration fails.
+  let spiderPersistenceReady = true;
 
   function noise(a, b, salt = 0) {
     const value = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
@@ -350,7 +352,7 @@
   }
 
   function saveSpiderPosition() {
-    if (!spiders.length || !width || !height) return;
+    if (!spiderPersistenceReady || !spiders.length || !width || !height) return;
     const activeSpider = spider;
     try {
       const positions = spiders.map(agent => {
@@ -385,11 +387,13 @@
     const savedValue = readSavedSpider();
     const savedList = Array.isArray(savedValue) ? savedValue : [savedValue];
     const usedLinks = new Set();
+    let allSavedSpidersRestored = true;
     spiders = [];
 
     for (let index = 0; index < 3; index += 1) {
       const saved = savedList[index];
       let link = null, from = null, progress = 0;
+      let restoredSavedPosition = false;
 
       if (saved) {
         const savedFrom = nodes.find(node => node.id === saved.fromId);
@@ -489,6 +493,8 @@
             }
           }
         }
+        restoredSavedPosition = Boolean(link);
+        if (!restoredSavedPosition) allSavedSpidersRestored = false;
       }
 
       // New or unrecoverable spiders choose a free thread at random.
@@ -514,7 +520,9 @@
       // Multiple spiders may legitimately share the same thread.
     }
     spider = spiders[0] || null;
-    saveSpiderPosition();
+    // Keep the previous snapshot untouched until every saved spider has been
+    // restored. In particular, never replace a valid anchorId with a random one.
+    spiderPersistenceReady = allSavedSpidersRestored;
   }
 
   function updateSpiderPosition() {

@@ -256,3 +256,80 @@ dialog::backdrop { background:var(--color-overlay); }
   background:var(--color-accent);
   border-color:var(--color-accent);
 }
+
+
+/* Fullscreen programmer split view and secondary controls. */
+:root {
+  --color-island-preview:linear-gradient(180deg,#edf4ff 0%,#f5f7fc 68%,#eef2fa 100%);
+  --color-island-glow:radial-gradient(ellipse at 50% 55%,rgba(255,255,255,.96),transparent 68%);
+}
+:root[data-theme="neural"] {
+  --color-island-preview:linear-gradient(180deg,#10283c 0%,#081629 68%,#000814 100%);
+  --color-island-glow:radial-gradient(ellipse at 50% 55%,rgba(0,223,244,.10),transparent 68%);
+}
+.programmer-workspace-shell:fullscreen { background:var(--color-surface); }
+.programmer-workspace-shell:fullscreen .programmer-island-splitter {
+  background:var(--color-surface-muted);
+  border-color:var(--color-border);
+}
+.programmer-workspace-shell:fullscreen .programmer-island-splitter:hover,
+.programmer-workspace-shell:fullscreen .programmer-island-splitter:focus-visible {
+  background:var(--color-accent-soft);
+}
+.programmer-workspace-shell:fullscreen .programmer-island-pane {
+  color:var(--color-text);
+  background:var(--color-surface);
+  border-left:1px solid var(--color-border);
+}
+.programmer-island-pane-heading {
+  color:var(--color-text);
+  background:var(--color-surface-muted);
+  border-bottom-color:var(--color-border);
+}
+.programmer-island-canvas-host {
+  background:var(--color-island-glow),var(--color-island-preview);
+}
+.programmer-zoom-control input { accent-color:var(--color-accent); }
+.programmer-zoom-control output { color:var(--color-accent); }
+.programmer-play-button.is-active {
+  color:var(--color-danger);
+  background:var(--color-danger-soft);
+  border-color:var(--color-danger);
+}
+.program-node-empty { background:var(--color-surface-muted); }
+.program-node-empty .program-node-icon { color:var(--color-text-muted); }
+.programmer-pie-option.is-empty .programmer-pie-icon,
+.programmer-pie-option.is-test .programmer-pie-icon {
+  color:var(--color-text-muted);
+  background:var(--color-surface-muted);
+}
+.program-node-test .program-node-header { background:var(--color-surface-muted); }
+.program-node-test .program-node-icon { color:var(--color-text-muted); background:var(--color-surface-hover); }
+.program-node-test .program-node-body strong { color:var(--color-text-muted); }
+.programmer-minimap-edge { stroke:var(--color-text-subtle); }
+.programmer-minimap-node.is-start { fill:var(--color-success); stroke:var(--color-success); }
+.programmer-viewport { scrollbar-color:var(--color-border-strong) transparent; }
+
+/* Expanded island overlay follows the active interface theme. */
+.island-zoom-overlay { background:var(--color-overlay); }
+.island-zoom-overlay canvas {
+  background:var(--color-island-glow),var(--color-island-preview);
+  box-shadow:var(--shadow-popover);
+}
+.island-zoom-close {
+  color:var(--color-text);
+  background:var(--color-surface-raised);
+  border-color:var(--color-border);
+}
+.island-zoom-close:hover { background:var(--color-surface-hover); }
+.island-zoom-step {
+  color:var(--color-accent-contrast);
+  background:var(--color-accent);
+  border-color:var(--color-accent);
+  box-shadow:var(--shadow-popover);
+}
+.island-zoom-step:hover:not(:disabled) {
+  background:var(--color-accent-hover);
+  border-color:var(--color-accent-hover);
+}
+.island-zoom-step:focus-visible { outline-color:var(--color-focus); }

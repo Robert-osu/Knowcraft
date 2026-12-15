@@ -433,7 +433,8 @@
         // starting node. Unlike fromId, anchorId does not change as the
         // spider crosses subsequent nodes.
         if (!link) {
-          const savedAnchor = nodes.find(node => node.id === saved.anchorId) || savedFrom;
+          const savedAnchorId = stableAnchors[index] ?? saved.anchorId;
+          const savedAnchor = nodes.find(node => node.id === savedAnchorId) || savedFrom;
           if (savedAnchor) {
             const anchored = candidates.filter(candidate =>
               candidate.a === savedAnchor || candidate.b === savedAnchor);

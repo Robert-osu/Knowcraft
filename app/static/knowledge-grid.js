@@ -148,76 +148,23 @@
 
   // [MODULE 06: SCHEDULER / SIMULATION LOOP]
   // Advances runtime state, then asks the renderer to present it.
-  function updateSimulation(dt, now) {
-    spiderRuntime.advance(dt, now);
-
-    const completedRetractions = [];
-    for (const node of dynamicNodes) {
-      if (!node.retracting) continue;
-      const retractProgress = Math.min(1, node.retractProgress + dt / 1050);
-      graphModel.updateNode(node, {
-        retractProgress,
-        weight: Math.max(.01, node.retractStartedWeight * (1 - retractProgress)),
-        alpha: 1 - retractProgress
-      });
-      if (retractProgress >= 1) completedRetractions.push(node);
-    }
-    if (completedRetractions.length) {
-      for (const node of completedRetractions) {
-        spiderRuntime.completeRetraction(node);
-        crowdedNodeCandidates.delete(node);
-      }
-      graphModel.removeNodes(completedRetractions, {
-        dynamicNodes, dynamicLinks, refreshCrowdedCandidate
-      });
-      positionX = Float32Array.from(nodes, node => node.x);
-      positionY = Float32Array.from(nodes, node => node.y);
-      staticCacheDirty = true;
-      saveGraph();
-    }
-
-    // Fade newly woven threads in and removed threads out without rebuilding the canvas graph.
-    for (const link of dynamicLinks) {
-      if (link.retractFrom) continue;
-      const alpha = link.alpha + ((link.targetAlpha ?? 1) - link.alpha) * .055;
-      if (!link.fading && alpha > .985) {
-        graphModel.updateLink(link, { alpha: 1, dynamic: false });
-        dynamicLinks.delete(link);
-        staticCacheDirty = true;
-      } else {
-        graphModel.updateLink(link, { alpha });
-      }
-    }
-    for (const node of dynamicNodes) {
-      if (node.waitingForSpider || node.retracting) continue;
-      const alpha = node.alpha + (1 - node.alpha) * .045;
-      if (alpha > .985) {
-        graphModel.updateNode(node, { alpha: 1, dynamic: false });
-        dynamicNodes.delete(node);
-        staticCacheDirty = true;
-      } else {
-        graphModel.updateNode(node, { alpha });
-      }
-    }
-    const expiredLinks = Array.from(dynamicLinks).filter(link => link.fading && link.alpha < .035);
-    if (expiredLinks.length) {
-      const expired = new Set(expiredLinks);
-      graphModel.removeLinks(expiredLinks, { dynamicLinks });
-      staticCacheDirty = true;
-      saveGraph();
-    }
-  }
-
   // [MODULE 06: SCHEDULER]
   const schedulerFactory = window.KnowcraftGridScheduler;
   if (!schedulerFactory) return;
   const scheduler = schedulerFactory.create({
-    update: updateSimulation,
     render: draw,
     isHidden: () => document.hidden,
     isReducedMotion: () => reducedMotion.matches,
     requestFrame: callback => requestAnimationFrame(callback),
-    cancelFrame: id => cancelAnimationFrame(id)
+    cancelFrame: id => cancelAnimationFrame(id),
+    spiderRuntime, graphModel, dynamicNodes, dynamicLinks, crowdedNodeCandidates,
+    refreshCrowdedCandidate,
+    onGraphMutation: () => {
+      positionX = Float32Array.from(nodes, node => node.x);
+      positionY = Float32Array.from(nodes, node => node.y);
+    },
+    markCacheDirty: () => { staticCacheDirty = true; },
+    saveGraph
   });
   // [MODULE 07A: VIEWPORT CONTROLLER — canvas sizing and theme]
   // Browser lifecycle adapter; never decides graph or spider identity.

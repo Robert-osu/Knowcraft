@@ -1370,6 +1370,7 @@ html { overflow-anchor: none; }
   height: clamp(132px, 22vh, 190px);
   min-height: 132px;
   margin-top: auto;
+  margin-bottom: 24px;
   overflow: hidden;
   border-radius: 16px;
   background:

@@ -424,8 +424,6 @@
       }
       spider = spiders[0] || null;
       spiderPersistenceReady = graphPersistenceReady;
-      // Rewrite legacy route records once as the single-field node checkpoint.
-      if (savedNodes.some(saved => !Number.isInteger(saved?.nodeId))) saveSpiderPosition();
       return;
     }
 
@@ -455,7 +453,6 @@
     }
     spider = spiders[0] || null;
     spiderPersistenceReady = graphPersistenceReady;
-    saveSpiderPosition();
   }
 
   function updateSpiderPosition() {

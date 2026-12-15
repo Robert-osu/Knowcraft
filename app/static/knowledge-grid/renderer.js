@@ -3,12 +3,17 @@
   "use strict";
   function createRenderer(dependencies) {
     const {
-      canvas, baseCtx, maskCtx, ctx, staticCanvas, staticCtx,
+      document, canvas, baseCtx, maskCtx, ctx,
       graphModel, spiderRuntime, dynamicNodes, dynamicLinks, reducedMotion,
-      getViewport, getDpr, getPositionX, getPositionY, getPalette, getPointer,
-      isStaticCacheDirty, clearStaticCacheDirty
+      getViewport, getDpr, getPointer
     } = dependencies;
+    const staticCanvas = document.createElement("canvas");
+    const staticCtx = staticCanvas.getContext("2d", { alpha: true });
     let previousMask = null;
+    let positionX = Float32Array.from(graphModel.nodes, node => node.x);
+    let positionY = Float32Array.from(graphModel.nodes, node => node.y);
+    let palette = null;
+    let staticCacheDirty = true;
   function moved(node) {
     const pointer = getPointer();
     let x = node.x, y = node.y;
@@ -215,7 +220,6 @@
   }
 
   function drawNode(targetCtx, node, alpha = 1) {
-    const palette = getPalette();
     if (alpha <= .01) return;
     targetCtx.globalAlpha = alpha;
     targetCtx.beginPath();
@@ -229,9 +233,6 @@
   function rebuildStaticCache() {
     const { width, height } = getViewport();
     const dpr = getDpr();
-    const positionX = getPositionX();
-    const positionY = getPositionY();
-    const palette = getPalette();
     // Resizing a canvas clears its backing store. Only resize when the actual
     // pixel dimensions changed; ordinary cache refreshes must not reset it.
     if (staticCanvas.width !== canvas.width) staticCanvas.width = canvas.width;
@@ -249,7 +250,7 @@
     staticCtx.stroke();
     staticCtx.globalAlpha = 1;
     for (const node of nodes) if (!node.dynamic) drawNode(staticCtx, node, node.alpha);
-    clearStaticCacheDirty();
+    staticCacheDirty = false;
   }
 
   // [MODULE 05C: RENDERER — frame composition and canvas caches]
@@ -262,7 +263,7 @@
     const palette = getPalette();
     const pointer = getPointer();
     if (document.hidden) return;
-    if (isStaticCacheDirty()) {
+    if (staticCacheDirty) {
       rebuildStaticCache();
       baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       baseCtx.clearRect(0, 0, width, height);
@@ -408,7 +409,15 @@
 
 
     function resetMask() { previousMask = null; }
-    return Object.freeze({ draw, resetMask });
+    function syncGraph() {
+      positionX = Float32Array.from(graphModel.nodes, node => node.x);
+      positionY = Float32Array.from(graphModel.nodes, node => node.y);
+      staticCacheDirty = true;
+    }
+    function invalidate() { staticCacheDirty = true; }
+    function setPalette(value) { palette = value; invalidate(); }
+    function isDirty() { return staticCacheDirty; }
+    return Object.freeze({ draw, resetMask, syncGraph, invalidate, setPalette, isDirty });
   }
   window.KnowcraftGridRenderer = Object.freeze({ create: createRenderer });
 })();

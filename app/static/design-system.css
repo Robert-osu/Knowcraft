@@ -586,3 +586,31 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   background:var(--color-surface-hover);
   border-color:var(--color-border-strong);
 }
+
+
+/* Canonical Knowcraft wordmark. Keep this in the final-loaded design layer. */
+.sidebar .brand > div > b {
+  display:inline-block;
+  font-family:var(--font-headings),system-ui,sans-serif;
+  font-size:clamp(28px,2.2vw,32px);
+  font-weight:850;
+  letter-spacing:-1.2px;
+  line-height:1;
+  color:#5369dc;
+  background:linear-gradient(115deg,#263b8f 5%,#5369dc 48%,#8c6ce8 92%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  text-shadow:0 5px 18px rgba(83,105,220,.13);
+}
+:root[data-theme="neural"] .sidebar .brand > div > b {
+  color:#00dff4;
+  background:linear-gradient(110deg,#e8fbff 0%,#00dff4 48%,#a58bff 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  text-shadow:0 0 18px rgba(0,223,244,.24);
+}
+@media(max-width:850px) {
+  .sidebar .brand > div > b {font-size:24px;letter-spacing:-.8px}
+}

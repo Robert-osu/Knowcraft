@@ -376,32 +376,48 @@
     for (let index = 0; index < 3; index += 1) {
       const saved = savedList[index];
       let link = null, from = null, progress = 0;
+
       if (saved) {
         const savedFrom = nodes.find(node => node.id === saved.fromId);
         const savedTo = nodes.find(node => node.id === saved.toId);
-        link = candidates.find(item =>
+        const savedLink = candidates.find(item =>
           (item.a === savedFrom && item.b === savedTo) ||
           (item.a === savedTo && item.b === savedFrom)) || null;
-        if (link) {
+
+        // Keep the exact saved route whenever it is not already occupied.
+        if (savedLink && !usedLinks.has(savedLink)) {
+          link = savedLink;
           from = savedFrom;
           progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
-        } else if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
-          const target = { x: saved.x * width, y: saved.y * height };
+        }
+
+        // If that route disappeared or another spider already claimed it,
+        // project the saved point onto the nearest still-free thread.
+        if (!link && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+          const targetX = saved.x * width;
+          const targetY = saved.y * height;
           let bestDistance = Infinity;
           for (const candidate of candidates) {
-            const mx = (candidate.a.x + candidate.b.x) * .5;
-            const my = (candidate.a.y + candidate.b.y) * .5;
-            const d = Math.hypot(mx - target.x, my - target.y);
-            if (d < bestDistance) { bestDistance = d; link = candidate; }
-          }
-          if (link) {
-            const dx = link.b.x - link.a.x, dy = link.b.y - link.a.y;
-            progress = Math.max(0, Math.min(1,
-              ((target.x - link.a.x) * dx + (target.y - link.a.y) * dy) / (dx * dx + dy * dy || 1)));
-            from = link.a;
+            if (usedLinks.has(candidate)) continue;
+            const dx = candidate.b.x - candidate.a.x;
+            const dy = candidate.b.y - candidate.a.y;
+            const lengthSquared = dx * dx + dy * dy || 1;
+            const t = Math.max(0, Math.min(1,
+              ((targetX - candidate.a.x) * dx + (targetY - candidate.a.y) * dy) / lengthSquared));
+            const px = candidate.a.x + dx * t;
+            const py = candidate.a.y + dy * t;
+            const distanceSquared = (px - targetX) ** 2 + (py - targetY) ** 2;
+            if (distanceSquared < bestDistance) {
+              bestDistance = distanceSquared;
+              link = candidate;
+              from = candidate.a;
+              progress = t;
+            }
           }
         }
       }
+
+      // New or unrecoverable spiders choose a free thread at random.
       if (!link) {
         const available = candidates.filter(candidate => !usedLinks.has(candidate));
         const pool = available.length ? available : candidates;
@@ -409,6 +425,7 @@
         from = link.a;
         progress = 0;
       }
+
       usedLinks.add(link);
       const to = link.a === from ? link.b : link.a;
       const agent = { link, from, to, progress, direction: 1, x: 0, y: 0, angle: 0, gaitPhase: 0, progressScale: 1 };

@@ -2919,20 +2919,6 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   background:#e1e5ef;
   color:#354057;
 }
-#flashcard-panel .review-card{
-  border-radius:14px;
-  box-shadow:0 4px 13px rgba(34,45,68,.1);
-}
-#flashcard-panel .review-show{
-  width:100%;
-  min-height:40px;
-  border-radius:11px;
-  box-shadow:0 3px 9px rgba(83,105,220,.16);
-}
-#flashcard-panel .rating-button{
-  border-radius:10px;
-  box-shadow:0 2px 5px rgba(34,45,68,.04);
-}
 @media(max-width:560px){
   .flashcard-launcher{right:12px;bottom:12px;min-height:58px;padding:6px 7px}
   .flashcard-launcher .launcher-icon{width:34px;height:34px;margin-right:4px}

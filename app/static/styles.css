@@ -1371,7 +1371,7 @@ html { overflow-anchor: none; }
   height: clamp(132px, 22vh, 190px);
   min-height: 132px;
   margin-top: auto;
-  margin-bottom: 12px;
+  margin-bottom: 28px;
   margin-left: -18px;
 }
 .sidebar-island {
@@ -1389,7 +1389,7 @@ html { overflow-anchor: none; }
   display: block;
   border-radius: 16px;
   width: 100%;
-  height: calc(100% - 17px);
+  height: 100%;
   touch-action: none;
   cursor: grab;
 }

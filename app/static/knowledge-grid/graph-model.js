@@ -7,6 +7,7 @@
     // Membership checks happen in animation updates; keep them O(1) without
     // changing the public arrays or their stable object identities.
     const nodeSet = new Set();
+    const nodeById = new Map();
     const linkSet = new Set();
     const listeners = new Set();
     let batchDepth = 0, batchChanged = false;
@@ -48,8 +49,9 @@
       return true;
     }
     function addNode(node) {
-      if (!node || !Number.isInteger(node.id) || nodeSet.has(node) || nodes.some(item => item.id === node.id)) return null;
-      node.index = nodes.length; nodes.push(node); nodeSet.add(node); nextNodeId = Math.max(nextNodeId, node.id + 1);
+      if (!node || !Number.isInteger(node.id) || nodeById.has(node.id)) return null;
+      node.index = nodes.length; nodes.push(node); nodeSet.add(node); nodeById.set(node.id, node);
+      nextNodeId = Math.max(nextNodeId, node.id + 1);
       indexSpatialNode(node);
       notify();
       return node;
@@ -77,6 +79,7 @@
       const affectedNodes = new Set();
       for (const node of removedNodes) {
         nodeSet.delete(node);
+        if (nodeById.get(node.id) === node) nodeById.delete(node.id);
         for (const link of node.links || []) {
           incidentLinks.add(link);
           affectedNodes.add(link.a === node ? link.b : link.a);
@@ -137,8 +140,9 @@
       replace(nodes, restoredNodes);
       replace(links, restoredLinks);
       nodeSet.clear();
+      nodeById.clear();
       linkSet.clear();
-      for (const node of restoredNodes) nodeSet.add(node);
+      for (const node of restoredNodes) { nodeSet.add(node); nodeById.set(node.id, node); }
       for (const link of restoredLinks) linkSet.add(link);
       nextNodeId = Math.max(Number.isInteger(snapshot.nextNodeId) ? snapshot.nextNodeId : 0, ...nodes.map(node => node.id + 1));
       resetLinks();
@@ -210,7 +214,7 @@
     function buildGraph({ width, height }) {
       batchDepth += 1;
       resetLinks(); replace(nodes, []); replace(links, []);
-      nodeSet.clear(); linkSet.clear();
+      nodeSet.clear(); nodeById.clear(); linkSet.clear();
       nextNodeId = 0;
       const builtNodes = [];
       const addGeneratedLink = (a, b, type) => addLink(a, b, type, 1);
@@ -257,7 +261,8 @@
 
       replace(nodes, builtNodes);
       nodeSet.clear();
-      for (const node of builtNodes) nodeSet.add(node);
+      nodeById.clear();
+      for (const node of builtNodes) { nodeSet.add(node); nodeById.set(node.id, node); }
       rebuildSpatialIndex(nodes);
       for (const node of nodes) {
         if (noise(node.id, 0, 31) > .965) {
@@ -275,7 +280,8 @@
     }
 
     return Object.freeze({
-      get nodes() { return nodes; }, get links() { return links; }, get nextNodeId() { return nextNodeId; }, subscribe,
+      get nodes() { return nodes; }, get links() { return links; }, get nextNodeId() { return nextNodeId; },
+      getNodeById(id) { return nodeById.get(id) || null; }, subscribe,
       querySpatialNodes,noise,allocateNodeId,addNode,updateNode,updateLink,scaleNodes,
       addLink,buildGraph,hydrate,removeLinks,removeNodes,removeNode
     });

@@ -240,8 +240,6 @@
     requestFrame: callback => requestAnimationFrame(callback),
     cancelFrame: id => cancelAnimationFrame(id)
   });
-  function scheduleDraw() { scheduler.request(); }
-
   // [MODULE 07A: VIEWPORT CONTROLLER — canvas sizing and theme]
   // Browser lifecycle adapter; never decides graph or spider identity.
   // [MODULE 07: VIEWPORT CONTROLLER]
@@ -303,39 +301,17 @@
     isCacheDirty: () => staticCacheDirty
   });
 
-  // [MODULE 07C: EVENT ADAPTERS]
-  // Converts browser events into runtime requests; no domain rules here.
-  window.addEventListener("pointermove", event => {
-    if (event.pointerType === "touch" || reducedMotion.matches) return;
-    pointer.x = event.clientX; pointer.y = event.clientY; pointer.active = true;
-    scheduleDraw();
-  }, { passive: true });
-  window.addEventListener("pointerleave", () => {
-    pointer.active = false;
-    scheduleDraw();
-  }, { passive: true });
-  function flushAllPersistence() {
-    flushGraphSave();
-    spiderRuntime.saveCheckpoints();
-  }
-  window.addEventListener("pagehide", flushAllPersistence);
-  window.addEventListener("beforeunload", flushAllPersistence);
-  window.addEventListener("resize", viewport.resize, { passive: true });
-  window.addEventListener("knowcraft:theme-change", () => {
-    viewport.refreshTheme();
-    scheduleDraw();
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      scheduler.pause();
-      flushAllPersistence();
+  // [MODULE 08: EVENT ADAPTERS]
+  const eventAdaptersFactory = window.KnowcraftGridEventAdapters;
+  if (!eventAdaptersFactory) return;
+  const eventAdapters = eventAdaptersFactory.create({
+    window, document, pointer, reducedMotion, scheduler, viewport,
+    flushPersistence: () => {
+      flushGraphSave();
+      spiderRuntime.saveCheckpoints();
     }
-    else scheduleDraw();
   });
-  reducedMotion.addEventListener?.("change", () => {
-    pointer.active = false;
-    if (reducedMotion.matches) scheduler.renderOnce();
-    else scheduleDraw();
-  });
+  eventAdapters.attach();
   viewport.resize();
+
 })();

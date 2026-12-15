@@ -804,3 +804,12 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   color:#202b3d;
   background:#fff;
 }
+
+
+/* Keep the small roadmap eyebrow clearly readable on the white overview. */
+:root[data-theme="neural"] #study-overview .hero-topline .eyebrow.light{
+  color:#34466b;
+  font-weight:800;
+  opacity:1;
+  text-shadow:none;
+}

@@ -270,6 +270,22 @@
       baseCtx.clearRect(0, 0, width, height);
       baseCtx.drawImage(staticCanvas, 0, 0, width, height);
     }
+    // Resolve the cursor neighborhood once per frame and share it between
+    // masking, displaced-thread redraw and dynamic-thread endpoint placement.
+    const pointerInfluenceActive = pointer.active && !reducedMotion.matches;
+    let displacedNodes = null;
+    let affectedNodes = null;
+    let affectedLinks = null;
+    if (pointerInfluenceActive) {
+      affectedNodes = graphModel.querySpatialNodes(pointer, 193);
+      affectedLinks = new Set();
+      displacedNodes = new Map();
+      for (const node of affectedNodes) {
+        displacedNodes.set(node, moved(node));
+        for (const link of node.links || []) affectedLinks.add(link);
+      }
+    }
+
     // Erase only the previous mask footprint, then place an opaque patch
     // beneath the dynamic canvas. The original static canvas is never modified.
     if (previousMask) {
@@ -278,13 +294,8 @@
         previousMask.radius * 2, previousMask.radius * 2);
       previousMask = null;
     }
-    if (pointer.active && !reducedMotion.matches) {
-      const maskRadius = 175 + 18;
-      const affectedNodes = graphModel.querySpatialNodes(pointer, maskRadius);
-      const affectedLinks = new Set();
-      for (const node of affectedNodes) {
-        for (const link of node.links || []) affectedLinks.add(link);
-      }
+    if (pointerInfluenceActive) {
+      const maskRadius = 193;
 
       // Erase only the original geometry belonging to nearby nodes. The
       // displaced versions are painted by the transparent dynamic layer.
@@ -323,19 +334,12 @@
 
     ctx.clearRect(0, 0, width, height);
 
-    // Share one displacement map across cached and dynamic threads so every
-    // connection touching the same node uses identical endpoint coordinates.
-    let displacedNodes = null;
-    // Locally redraw the cached mesh with cursor displacement, leaving the rest untouched.
-    if (pointer.active && !reducedMotion.matches) {
+    // Share the cursor neighborhood across cached and dynamic threads so each
+    // node's displaced coordinates and incident links are computed only once.
+    if (pointerInfluenceActive) {
       const influenceRadius = 175;
-      const redrawRadius = influenceRadius + 18;
+      const redrawRadius = 193;
       const isNeuralTheme = document.documentElement.dataset.theme === "neural";
-      const affected = new Map();
-      for (const node of graphModel.querySpatialNodes(pointer, redrawRadius)) {
-        affected.set(node, moved(node));
-      }
-      displacedNodes = affected;
 
       ctx.save();
       ctx.beginPath();
@@ -343,13 +347,6 @@
       ctx.clip();
       ctx.clearRect(pointer.x - redrawRadius, pointer.y - redrawRadius,
         redrawRadius * 2, redrawRadius * 2);
-
-      // Gather connections from the nearby nodes instead of scanning the
-      // entire graph's link array on every cursor frame.
-      const affectedLinks = new Set();
-      for (const node of affected.keys()) {
-        for (const link of node.links || []) affectedLinks.add(link);
-      }
 
       // Redraw displaced threads with their original palette and opacity.
       // Hover emphasis is reserved for nodes; threads receive no highlight.
@@ -369,7 +366,7 @@
       }
       ctx.globalAlpha = 1;
 
-      for (const [node, point] of affected) {
+      for (const [node, point] of displacedNodes) {
         if (node.dynamic) continue;
         const distanceToPointer = Math.hypot(node.x - pointer.x, node.y - pointer.y);
         if (distanceToPointer >= influenceRadius) continue;

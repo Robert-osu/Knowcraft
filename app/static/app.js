@@ -1092,7 +1092,7 @@ function renderReviewCard() {
         const progress = Number.isFinite(total) && total > 0 ? audio.currentTime / total : 0;
         timeline.value = String(Math.round(progress * 1000));
         const percent = (progress * 100).toFixed(2) + "%";
-        timeline.style.background = `linear-gradient(to right,var(--rarity-ink,#586bd6) 0%,var(--rarity-ink,#586bd6) ${percent},var(--color-border) ${percent},var(--color-border) 100%)`;
+        timeline.style.background = `linear-gradient(to right,var(--card-palette-ink,#586bd6) 0%,var(--card-palette-ink,#586bd6) ${percent},var(--color-border) ${percent},var(--color-border) 100%)`;
         currentTime.textContent = formatAudioTime(audio.currentTime);
         duration.textContent = formatAudioTime(total);
       };

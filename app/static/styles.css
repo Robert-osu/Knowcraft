@@ -2584,7 +2584,7 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 .flashcard-launcher:focus-visible .launcher-icon,
 .flashcard-launcher.is-expanded .launcher-icon{
   margin-right:7px;
-  background:#d7deed;
+  color:#65749e;
 }
 .flashcard-launcher .launcher-stat{
   display:flex;
@@ -2649,10 +2649,19 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   .flashcard-launcher:hover,
   .flashcard-launcher:focus-visible,
   .flashcard-launcher.is-expanded{width:226px;min-width:226px;height:54px}
-  .flashcard-launcher .launcher-icon{flex-basis:34px;width:34px;height:34px}
-  .flashcard-launcher:hover .launcher-stat,
-  .flashcard-launcher:focus-visible .launcher-stat,
-  .flashcard-launcher.is-expanded .launcher-stat{flex-basis:56px;width:56px;max-width:56px;padding:1px 3px}
-  .flashcard-launcher .launcher-stat b{font-size:15px}
-  .flashcard-launcher .launcher-stat small{font-size:8px}
+  .flashcard-launcher .launcher-icon{
+  display:grid;
+  place-items:center;
+  flex:0 0 27px;
+  width:27px;
+  height:27px;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:#77839f;
+  font-size:21px;
+  box-shadow:none;
+  transition:margin .24s ease,color .18s ease;
 }

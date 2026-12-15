@@ -3,6 +3,15 @@
   "use strict";
   function createGraphModel(cellSize = 175) {
     let linksByKey = new Map(), spatialBuckets = new Map();
+    const nodes = [], links = [];
+    let nextNodeId = 0;
+    const replace = (target, source) => target.splice(0, target.length, ...source);
+    function allocateNodeId() { return nextNodeId++; }
+    function addNode(node) {
+      if (!node || !Number.isInteger(node.id) || nodes.some(item => item.id === node.id)) return null;
+      node.index = nodes.length; nodes.push(node); nextNodeId = Math.max(nextNodeId, node.id + 1);
+      indexSpatialNode(node); return node;
+    }
     function keyFor(a,b) { return Math.min(a.id,b.id)+":"+Math.max(a.id,b.id); }
     function getLink(a,b) { return linksByKey.get(keyFor(a,b)) || null; }
     function removeLinks(linksToRemove, context) {
@@ -13,8 +22,8 @@
         link.b.links = (link.b.links || []).filter(item => item !== link);
         context.dynamicLinks.delete(link);
       }
-      context.links = context.links.filter(link => !removed.has(link));
-      return context.links;
+      replace(links, links.filter(link => !removed.has(link)));
+      return links;
     }
 
     function removeNodes(nodesToRemove, context) {
@@ -30,13 +39,13 @@
         context.dynamicNodes.delete(node);
       }
       removeLinks(incidentLinks, context);
-      context.nodes = context.nodes.filter(node => !removedNodes.has(node));
-      context.nodes.forEach((node, index) => { node.index = index; });
-      rebuildSpatialIndex(context.nodes);
+      replace(nodes, nodes.filter(node => !removedNodes.has(node)));
+      nodes.forEach((node, index) => { node.index = index; });
+      rebuildSpatialIndex(nodes);
       for (const node of affectedNodes) {
         if (!removedNodes.has(node)) context.refreshCrowdedCandidate(node);
       }
-      return { nodes: context.nodes, links: context.links, affectedNodes };
+      return { nodes, links, affectedNodes };
     }
 
     function removeNode(node, context) {
@@ -46,7 +55,7 @@
 
     function hydrate(snapshot, width, height, refreshCrowdedCandidate) {
       if (!snapshot || !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.links)) return null;
-      const nodes = [], byId = new Map();
+      const restoredNodes = [], byId = new Map();
       for (const item of snapshot.nodes) {
         if (!Number.isInteger(item.id) || !Number.isFinite(item.x) ||
             !Number.isFinite(item.y) || !Number.isFinite(item.weight) ||
@@ -54,13 +63,13 @@
         const node = {
           x: item.x * width, y: item.y * height,
           weight: Math.max(.1, Math.min(4, item.weight)),
-          id: item.id, index: nodes.length, seed: item.seed,
+          id: item.id, index: restoredNodes.length, seed: item.seed,
           alpha: 1, born: 0
         };
-        nodes.push(node);
+        restoredNodes.push(node);
         byId.set(node.id, node);
       }
-      const links = [];
+      const restoredLinks = [];
       for (const item of snapshot.links) {
         const a = byId.get(item.a), b = byId.get(item.b);
         if (!a || !b || a === b) continue;
@@ -71,25 +80,24 @@
           side: item.side === -1 ? -1 : 1,
           alpha: 1, targetAlpha: 1, dynamic: false
         };
-        links.push(link);
+        restoredLinks.push(link);
         (a.links ||= []).push(link);
         (b.links ||= []).push(link);
       }
-      if (nodes.length < 2 || !links.length) return null;
+      if (restoredNodes.length < 2 || !restoredLinks.length) return null;
       for (let i = 0; i < snapshot.nodes.length; i += 1) {
         const anchorId = snapshot.nodes[i].pendingAnchorId;
         if (anchorId !== null && anchorId !== undefined) {
-          nodes[i].pendingAnchor = byId.get(anchorId) || null;
+          restoredNodes[i].pendingAnchor = byId.get(anchorId) || null;
         }
       }
+      replace(nodes, restoredNodes);
+      replace(links, restoredLinks);
+      nextNodeId = Math.max(Number.isInteger(snapshot.nextNodeId) ? snapshot.nextNodeId : 0, ...nodes.map(node => node.id + 1));
       resetLinks();
       for (const link of links) registerLink(link);
       rebuildSpatialIndex(nodes);
       for (const node of nodes) refreshCrowdedCandidate(node);
-      const nextNodeId = Math.max(
-        Number.isInteger(snapshot.nextNodeId) ? snapshot.nextNodeId : 0,
-        ...nodes.map(node => node.id + 1)
-      );
       return { nodes, links, nextNodeId };
     }
 
@@ -98,7 +106,7 @@
       const bend = type === "thread" ? .018 : type === "anchor" ? .055 : .105;
       const side = noise(a.id, b.id, 37) > .5 ? 1 : -1;
       const link = { a, b, type, bend, side, alpha, targetAlpha: 1, dynamic: alpha < 1 };
-      context.links.push(link);
+      links.push(link);
       registerLink(link);
       if (link.dynamic) context.dynamicLinks.add(link);
       (a.links ||= []).push(link);
@@ -152,10 +160,10 @@
 
     function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
-    function buildGraph({ width, height, addLink }) {
-      resetLinks();
-      const nodes = [];
-      let nextNodeId = 0;
+    function buildGraph({ width, height, refreshCrowdedCandidate }) {
+      resetLinks(); replace(nodes, []); replace(links, []); nextNodeId = 0;
+      const builtNodes = [];
+      const addGeneratedLink = (a, b, type) => addLink(a, b, type, 1, { dynamicLinks: new Set(), refreshCrowdedCandidate });
       const spacing = width < 600 ? 92 : 116;
       const columns = Math.ceil(width / spacing) + 2;
       const rows = Math.ceil(height / spacing) + 2;
@@ -168,9 +176,9 @@
             x: column * spacing + (noise(column, row, 1) - .5) * spacing * .72,
             y: row * spacing + (noise(column, row, 2) - .5) * spacing * .72,
             weight: noise(column, row, 3) > .91 ? 1.65 : .6,
-            id: nextNodeId++, index: nodes.length, seed: noise(nextNodeId, 0, 41), alpha: 1, born: 0
+            id: nextNodeId++, index: builtNodes.length, seed: noise(nextNodeId, 0, 41), alpha: 1, born: 0
           };
-          nodes.push(node);
+          builtNodes.push(node);
           line.push(node);
         }
         grid.push(line);
@@ -184,7 +192,7 @@
           candidates.forEach((target, index) => {
             if (!target) return;
             if (noise(node.id, target.id, 4 + index) < [0.82, 0.78, 0.34, 0.24][index]) {
-              addLink(node, target, index < 2 ? "thread" : "cross");
+              addGeneratedLink(node, target, index < 2 ? "thread" : "cross");
             }
           });
         }
@@ -193,24 +201,30 @@
       for (let row = 0; row < grid.length; row += 2) {
         for (let column = 0; column < grid[row].length; column += 3) {
           const target = grid[row + 1]?.[column + 2];
-          if (target && noise(row, column, 29) > .38) addLink(grid[row][column], target, "anchor");
+          if (target && noise(row, column, 29) > .38) addGeneratedLink(grid[row][column], target, "anchor");
         }
       }
 
+      replace(nodes, builtNodes);
       rebuildSpatialIndex(nodes);
       for (const node of nodes) {
         if (noise(node.id, 0, 31) > .965) {
           const nearby = querySpatialNodes(node, spacing * 1.75)
             .filter(other => other !== node)
             .sort((a, b) => distance(a, node) - distance(b, node)).slice(0, 3);
-          nearby.forEach(target => addLink(node, target, "spoke"));
+          nearby.forEach(target => addGeneratedLink(node, target, "spoke"));
           node.weight = 2;
         }
       }
-      return { nodes, nextNodeId };
+      return { nodes, links, nextNodeId };
     }
 
-    return Object.freeze({keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,rebuildSpatialIndex,querySpatialNodes,noise,distance,addLink,buildGraph,hydrate,removeLinks,removeNodes,removeNode});
+    return Object.freeze({
+      get nodes() { return nodes; }, get links() { return links; }, get nextNodeId() { return nextNodeId; },
+      keyFor,getLink,hasLink,registerLink,unregisterLink,resetLinks,indexSpatialNode,removeSpatialNode,
+      rebuildSpatialIndex,querySpatialNodes,noise,distance,allocateNodeId,addNode,addLink,buildGraph,hydrate,
+      removeLinks,removeNodes,removeNode
+    });
   }
   window.KnowcraftGridGraphModel=Object.freeze({create:createGraphModel});
 })();

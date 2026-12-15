@@ -1383,6 +1383,9 @@
       // Spider initialization is a separate phase: run exactly once after
       // either the saved graph has been restored or a new graph has been built.
       startSpider();
+      // Persist the first placement only for a genuinely new graph. This is
+      // outside startSpider so restoring an existing snapshot stays read-only.
+      if (allowInitialSpiderPlacement && spiders.length === 3) saveSpiderPosition();
       graphInitialized = true;
     } else if (dimensionsChanged && previousWidth > 0 && previousHeight > 0) {
       const scaleX = width / previousWidth;

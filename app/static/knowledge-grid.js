@@ -209,8 +209,7 @@
       let node = Number.isInteger(nodeId)
         ? nodes.find(item => item.id === nodeId) : null;
       let edge = node
-        ? (node.links || []).filter(link =>
-            link.a && link.b && !claimedLinks.has(link))
+        ? (node.links || []).filter(link => link.a && link.b)
             .slice().sort((a, b) => {
               const an = a.a === node ? a.b : a.a;
               const bn = b.a === node ? b.b : b.a;

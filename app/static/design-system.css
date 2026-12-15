@@ -150,3 +150,58 @@ dialog::backdrop { background:var(--color-overlay); }
   background: var(--color-surface-raised);
   border-color: var(--color-border);
 }
+
+/* Flashcard controls, statistics and collection chrome. */
+.flashcard-launcher { color:var(--color-text); background:var(--color-surface-raised); border-color:var(--color-border); box-shadow:var(--shadow-card); }
+.flashcard-launcher>b { color:var(--color-accent-contrast); background:var(--color-accent-soft); }
+.flashcard-summary { color:var(--color-text-muted); background:var(--color-surface-muted); }
+.flashcard-tab { color:var(--color-text-muted); }
+.flashcard-tab.active { color:var(--color-accent-contrast); background:var(--color-accent); }
+.view-switch { background:var(--color-surface-muted); }
+.view-switch-button.active { color:var(--color-accent-contrast); background:var(--color-accent); }
+.rating-button { color:var(--color-text); background:var(--color-surface-raised); border-color:var(--color-border); }
+.flashcard-hint,.flashcard-summary,.flashcard-stat span:not(.stat-dot),.flashcard-stats-total span,.flashcard-stats-percent span { color:var(--color-text-muted); }
+.flashcard-stats-total,.flashcard-stat b { color:var(--color-text); }
+.flashcard-stats-percent b { color:var(--color-accent); }
+.flashcard-list-item,.flashcard-manager-item { background:var(--color-surface); border-color:var(--color-border); }
+:root[data-theme="neural"] .flashcard-launcher>b { color:var(--color-accent-contrast); background:var(--color-accent); }
+:root[data-theme="neural"] .rating-button { color:var(--color-text); background:var(--color-surface-raised); border-color:var(--color-border); }
+:root[data-theme="neural"] .rating-again { background:rgba(255,115,125,.10); border-color:rgba(255,115,125,.28); }
+:root[data-theme="neural"] .rating-good { background:rgba(125,184,244,.10); border-color:rgba(125,184,244,.28); }
+:root[data-theme="neural"] .rating-easy { background:rgba(67,201,154,.10); border-color:rgba(67,201,154,.28); }
+
+/* Utility controls and island chrome. */
+.interface-visibility-toggle,.sidebar-utility-button {
+  color:var(--color-text-muted);
+  background:var(--color-surface-raised);
+  border-color:var(--color-border);
+}
+.interface-visibility-toggle:hover,.sidebar-utility-button:hover {
+  color:var(--color-accent);
+  border-color:var(--color-border-strong);
+  background:var(--color-surface-hover);
+}
+:root[data-theme="neural"] .interface-visibility-toggle,
+:root[data-theme="neural"] .sidebar-utility-button {
+  color:var(--color-text-muted);
+  background:var(--color-surface-raised);
+  border-color:var(--color-border-strong);
+  box-shadow:var(--shadow-card);
+}
+:root[data-theme="neural"] .interface-visibility-toggle:hover,
+:root[data-theme="neural"] .sidebar-utility-button:hover {
+  color:var(--color-accent);
+  background:var(--color-surface-hover);
+}
+:root[data-theme="neural"] .sidebar-island-toggle { color:var(--color-accent); background:var(--color-surface-raised); border-color:var(--color-border-strong); }
+:root[data-theme="neural"] .sidebar-island-expand { color:var(--color-text); background:var(--color-surface-raised); border-color:var(--color-border); }
+
+/* Keep the semantic meaning of progress and result badges in both themes. */
+.status.not_started { background:var(--color-surface-muted); color:var(--color-text-muted); }
+.status.learning { background:rgba(230,183,94,.16); color:var(--color-warning); }
+.status.practice { background:rgba(66,104,174,.12); color:var(--color-info); }
+.status.verified { background:rgba(33,134,91,.12); color:var(--color-success); }
+:root[data-theme="neural"] .status.not_started { background:rgba(140,160,180,.14); color:#a8bdcc; }
+:root[data-theme="neural"] .status.learning { background:rgba(230,183,94,.14); color:var(--color-warning); }
+:root[data-theme="neural"] .status.practice { background:rgba(125,184,244,.14); color:var(--color-info); }
+:root[data-theme="neural"] .status.verified { background:rgba(67,201,154,.14); color:var(--color-success); }

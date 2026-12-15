@@ -78,6 +78,20 @@
       <button class="nav-item" data-view="programmer">Программатор</button>
       <button class="nav-item" data-view="settings">Настройки</button>
     </nav>
+    <script>
+      (() => {
+        const validViews = ["roadmap", "progress", "cards", "programmer", "settings"];
+        try {
+          const saved = JSON.parse(localStorage.getItem("devroadmap-ui-state") || "{}");
+          const view = validViews.includes(saved.view) ? saved.view : "roadmap";
+          document.querySelectorAll(".nav-item[data-view]").forEach(button => {
+            const active = button.dataset.view === view;
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-pressed", String(active));
+          });
+        } catch (_) {}
+      })();
+    </script>
     <div class="sidebar-utility-actions" aria-label="Дополнительные действия">
       <button class="sidebar-utility-button notifications-button" id="notifications-button" type="button" aria-label="Открыть уведомления" title="Уведомления">
         <span class="notifications-badge" id="notifications-badge" hidden aria-hidden="true"></span>

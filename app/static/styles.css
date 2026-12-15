@@ -1367,11 +1367,12 @@ html { overflow-anchor: none; }
 .sidebar-island-shell {
   position: relative;
   flex: 0 0 auto;
-  width: 100%;
+  width: calc(100% + 18px);
   height: clamp(132px, 22vh, 190px);
   min-height: 132px;
   margin-top: auto;
   margin-bottom: 12px;
+  margin-left: -18px;
 }
 .sidebar-island {
   position: relative;

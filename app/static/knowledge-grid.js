@@ -31,8 +31,7 @@
   const graphModelFactory = window.KnowcraftGridGraphModel;
   if (!graphModelFactory) return;
   const graphModel = graphModelFactory.create(175);
-  let spiderRuntime = null;
-  let renderer = null;
+  
 
   // [MODULE 03: PERSISTENCE]
   const persistenceAdapter = window.KnowcraftGridPersistence;
@@ -46,7 +45,7 @@
   // The runtime owns agent state, route planning, movement and checkpoints.
   const spiderRuntimeFactory = window.KnowcraftGridSpiderRuntime;
   if (!spiderRuntimeFactory) return;
-  spiderRuntime = spiderRuntimeFactory.create({
+  const spiderRuntime = spiderRuntimeFactory.create({
     graphModel,
     persistence: graphPersistence,
     getPointer: () => pointer,
@@ -61,7 +60,7 @@
   // [MODULE 05: RENDERER]
   const rendererFactory = window.KnowcraftGridRenderer;
   if (!rendererFactory) return;
-  renderer = rendererFactory.create({
+  const renderer = rendererFactory.create({
     document, canvas, baseCtx, maskCtx, ctx,
     graphModel, getAgents: () => spiderRuntime.agents, dynamicNodes: spiderRuntime.dynamicNodes, dynamicLinks: spiderRuntime.dynamicLinks, reducedMotion,
     getViewport: () => ({ width, height }),
@@ -70,9 +69,8 @@
   });
   function draw(now) { renderer.draw(now); }
 
-  // [MODULE 06: SCHEDULER / SIMULATION LOOP]
-  // Advances runtime state, then asks the renderer to present it.
   // [MODULE 06: SCHEDULER]
+  // Advances runtime state, then asks the renderer to present it.
   const schedulerFactory = window.KnowcraftGridScheduler;
   if (!schedulerFactory) return;
   const scheduler = schedulerFactory.create({
@@ -91,9 +89,8 @@
     spiderRuntime,
     getViewport: () => ({ width, height })
   });
-  // [MODULE 07A: VIEWPORT CONTROLLER — canvas sizing and theme]
-  // Browser lifecycle adapter; never decides graph or spider identity.
   // [MODULE 07: VIEWPORT CONTROLLER]
+  // Browser lifecycle adapter; never decides graph or spider identity.
   const viewportFactory = window.KnowcraftGridViewportController;
   if (!viewportFactory) return;
   const viewport = viewportFactory.create({

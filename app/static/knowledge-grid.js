@@ -217,9 +217,9 @@
             })[0] || null
         : null;
 
-      // Random placement is permitted only when no usable saved node exists,
-      // or when the checkpoint duplicates another spider's occupied node.
-      if (!node || claimedNodes.has(node.id)) {
+      // Random placement is permitted only when the saved node ID is absent
+      // from the restored graph. Even duplicate valid IDs remain authoritative.
+      if (!node) {
         const availableNodes = nodes
           .filter(item => !claimedNodes.has(item.id))
           .map(item => ({

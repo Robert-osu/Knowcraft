@@ -2542,9 +2542,9 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   overflow:hidden;
   border:0;
   border-radius:17px;
-  background:rgba(239,243,250,.58);
-  -webkit-backdrop-filter:blur(18px) saturate(145%);
-  backdrop-filter:blur(18px) saturate(145%);
+  background:rgba(250,251,255,.88);
+  -webkit-backdrop-filter:blur(26px) saturate(1.45);
+  backdrop-filter:blur(26px) saturate(1.45);
   color:#344057;
   box-shadow:0 6px 22px rgba(35,45,65,.12);
   font:600 var(--font-md)/1 var(--font-main);
@@ -2559,7 +2559,7 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   width:252px;
   min-width:252px;
   height:58px;
-  background:rgba(247,249,253,.72);
+  background:rgba(250,251,255,.88);
   box-shadow:0 8px 26px rgba(35,45,65,.15);
 }
 .flashcard-launcher:focus-visible{

@@ -274,7 +274,8 @@
       // A checkpoint is complete only when it contains three distinct node
       // IDs that actually exist in the graph we are about to use. A stale,
       // empty, or partial storage entry must not suppress saving fresh starts.
-      const savedSpiderNodes = persistence.readSpiderCheckpoints();
+      const savedSpiderNodes = graphRestoredFromStorage
+        ? persistence.readSpiderCheckpoints() : [];
       const savedSpiderIds = savedSpiderNodes.map(item => item?.nodeId);
       const hasCompleteSavedSpiderState = savedSpiderIds.length === 3 &&
         savedSpiderIds.every(Number.isInteger) &&

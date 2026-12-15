@@ -1393,9 +1393,7 @@ function createForgottenCardModal() {
 
   return {
     async revealUpdate(card) {
-      const revealAt = 5000;
-      const remaining = Math.max(0, revealAt - (performance.now() - animationStartedAt));
-      if (remaining) await new Promise(resolve => window.setTimeout(resolve, remaining));
+      // Update the result immediately; decorative animation must never delay review state.
       update(card);
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         const cardRect = cardShell.getBoundingClientRect();
@@ -1420,11 +1418,9 @@ function createForgottenCardModal() {
         ? "Редкость: " + rarityText + " (не снижена)."
         : "Редкость: " + previousRarityText + " → " + rarityText + ".";
       note.textContent = difficultyLine + "\n" + rarityLine;
-      if (flipAnimation) await flipAnimation.finished.catch(() => {});
+      // Keep the flip/explosion purely decorative and non-blocking.
     },
     async waitForConfirmation() {
-      if (entrance) await entrance.finished.catch(() => {});
-      if (flipAnimation) await flipAnimation.finished.catch(() => {});
       confirm.focus();
       await confirmed;
     },

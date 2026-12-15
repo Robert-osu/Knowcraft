@@ -1355,11 +1355,16 @@ function createForgottenCardModal() {
   const previousRarity = state.currentCard.rarity || "common";
 
   let settled = false;
+  let revealTimer = null;
   let resolveConfirmation;
   const confirmed = new Promise(resolve => { resolveConfirmation = resolve; });
   const close = () => {
     if (settled) return;
     settled = true;
+    if (revealTimer !== null) {
+      window.clearTimeout(revealTimer);
+      revealTimer = null;
+    }
     modal.remove();
     source.style.visibility = "";
     document.body.style.overflow = previousOverflow;
@@ -1393,32 +1398,40 @@ function createForgottenCardModal() {
 
   return {
     async revealUpdate(card) {
-      // Update the result immediately; decorative animation must never delay review state.
-      update(card);
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const cardRect = cardShell.getBoundingClientRect();
-        explosion.style.setProperty("--explosion-x", (cardRect.left + cardRect.width / 2) + "px");
-        explosion.style.setProperty("--explosion-y", (cardRect.top + cardRect.height / 2) + "px");
-        const cornerRadius = Math.ceil(Math.hypot(cardRect.width / 2, cardRect.height / 2) + 24);
-        explosion.style.setProperty("--explosion-radius", cornerRadius + "px");
-        explosion.classList.remove("is-active");
-        void explosion.offsetWidth;
-        explosion.classList.add("is-active");
-      }
-      const difficulty = card.difficulty || "very_easy";
-      const rarity = card.rarity || "common";
-      const difficultyText = difficultyLabels[difficulty] || difficultyLabels.very_easy;
-      const previousDifficultyText = difficultyLabels[previousDifficulty] || difficultyLabels.very_easy;
-      const rarityText = rarityLabels[rarity] || rarityLabels.common;
-      const previousRarityText = rarityLabels[previousRarity] || rarityLabels.common;
-      const difficultyLine = previousDifficulty === difficulty
-        ? "Сложность: " + difficultyText + " (без изменений)."
-        : "Сложность: " + previousDifficultyText + " → " + difficultyText + ".";
-      const rarityLine = previousRarity === rarity
-        ? "Редкость: " + rarityText + " (не снижена)."
-        : "Редкость: " + previousRarityText + " → " + rarityText + ".";
-      note.textContent = difficultyLine + "\n" + rarityLine;
-      // Keep the flip/explosion purely decorative and non-blocking.
+      // Preserve the original reveal moment (5 seconds after modal creation),
+      // independently from the user's confirmation flow.
+      const revealAt = 5000;
+      const remaining = Math.max(0, revealAt - (performance.now() - animationStartedAt));
+      const showReveal = () => {
+        revealTimer = null;
+        if (settled || !modal.isConnected) return;
+        update(card);
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          const cardRect = cardShell.getBoundingClientRect();
+          explosion.style.setProperty("--explosion-x", (cardRect.left + cardRect.width / 2) + "px");
+          explosion.style.setProperty("--explosion-y", (cardRect.top + cardRect.height / 2) + "px");
+          const cornerRadius = Math.ceil(Math.hypot(cardRect.width / 2, cardRect.height / 2) + 24);
+          explosion.style.setProperty("--explosion-radius", cornerRadius + "px");
+          explosion.classList.remove("is-active");
+          void explosion.offsetWidth;
+          explosion.classList.add("is-active");
+        }
+        const difficulty = card.difficulty || "very_easy";
+        const rarity = card.rarity || "common";
+        const difficultyText = difficultyLabels[difficulty] || difficultyLabels.very_easy;
+        const previousDifficultyText = difficultyLabels[previousDifficulty] || difficultyLabels.very_easy;
+        const rarityText = rarityLabels[rarity] || rarityLabels.common;
+        const previousRarityText = rarityLabels[previousRarity] || rarityLabels.common;
+        const difficultyLine = previousDifficulty === difficulty
+          ? "Сложность: " + difficultyText + " (без изменений)."
+          : "Сложность: " + previousDifficultyText + " → " + difficultyText + ".";
+        const rarityLine = previousRarity === rarity
+          ? "Редкость: " + rarityText + " (не снижена)."
+          : "Редкость: " + previousRarityText + " → " + rarityText + ".";
+        note.textContent = difficultyLine + "\\n" + rarityLine;
+      };
+      if (remaining > 0) revealTimer = window.setTimeout(showReveal, remaining);
+      else showReveal();
     },
     async waitForConfirmation() {
       confirm.focus();

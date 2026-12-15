@@ -14,7 +14,7 @@
         context.dynamicLinks.delete(link);
       }
       context.links = context.links.filter(link => !removed.has(link));
-      return removed;
+      return context.links;
     }
 
     function removeNodes(nodesToRemove, context) {

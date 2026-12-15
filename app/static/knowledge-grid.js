@@ -365,7 +365,11 @@
         if (!agent?.from || !nodes.includes(agent.from) || !Number.isInteger(agent.from.id)) {
           throw new Error("Invalid spider checkpoint");
         }
-        return { nodeId: agent.from.id };
+        const checkpoint = agent.progress >= 1 ? agent.to : agent.from;
+        if (!checkpoint || !nodes.includes(checkpoint) || !Number.isInteger(checkpoint.id)) {
+          throw new Error("Invalid reached-node checkpoint");
+        }
+        return { nodeId: checkpoint.id };
       });
       localStorage.setItem(SPIDER_STORAGE_KEY, JSON.stringify(checkpoints));
     } catch (_) {

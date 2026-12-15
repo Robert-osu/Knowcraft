@@ -2671,27 +2671,36 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 }
 
 
-/* Distinct semantic colors for flashcard self-rating actions. */
-#flashcard-panel .rating-button.rating-again{
-  background:#fff0ed;
-  border-color:#efb4a9;
-  color:#a9362b;
+/* Strong, opaque semantic colors for flashcard self-rating actions. */
+#flashcard-panel .review-ratings .rating-button.rating-again{
+  background-color:#d94b40 !important;
+  background-image:none !important;
+  border:1px solid #bd382f !important;
+  color:#fff !important;
+  opacity:1 !important;
+  box-shadow:0 2px 7px rgba(160,45,38,.2);
 }
-#flashcard-panel .rating-button.rating-good{
-  background:#edf3ff;
-  border-color:#a9c2f2;
-  color:#2856a5;
+#flashcard-panel .review-ratings .rating-button.rating-good{
+  background-color:#3976d5 !important;
+  background-image:none !important;
+  border:1px solid #285fb8 !important;
+  color:#fff !important;
+  opacity:1 !important;
+  box-shadow:0 2px 7px rgba(42,91,169,.2);
 }
-#flashcard-panel .rating-button.rating-easy{
-  background:#eaf8ef;
-  border-color:#a5d8b5;
-  color:#176b3a;
+#flashcard-panel .review-ratings .rating-button.rating-easy{
+  background-color:#27945b !important;
+  background-image:none !important;
+  border:1px solid #197746 !important;
+  color:#fff !important;
+  opacity:1 !important;
+  box-shadow:0 2px 7px rgba(27,117,68,.2);
 }
-#flashcard-panel .rating-button.rating-again b,
-#flashcard-panel .rating-button.rating-good b,
-#flashcard-panel .rating-button.rating-easy b{
-  color:inherit;
+#flashcard-panel .review-ratings .rating-button.rating-again b,
+#flashcard-panel .review-ratings .rating-button.rating-good b,
+#flashcard-panel .review-ratings .rating-button.rating-easy b{
+  color:#fff !important;
 }
-#flashcard-panel .rating-button.rating-again:hover{background:#ffe3dd;border-color:#e89b8e}
-#flashcard-panel .rating-button.rating-good:hover{background:#dfeaff;border-color:#8eafea}
-#flashcard-panel .rating-button.rating-easy:hover{background:#d9f1e2;border-color:#87c99e}
+#flashcard-panel .review-ratings .rating-button.rating-again:hover{background-color:#c83d33 !important}
+#flashcard-panel .review-ratings .rating-button.rating-good:hover{background-color:#2d66c2 !important}
+#flashcard-panel .review-ratings .rating-button.rating-easy:hover{background-color:#20834f !important}

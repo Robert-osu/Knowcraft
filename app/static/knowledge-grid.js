@@ -361,7 +361,10 @@
   }
 
   function startSpider() {
-    if (!graphPersistenceReady) {
+    // Rendering agents must not depend on persistence being available.
+    // If a graph exists in memory, spiders can still be placed even when
+    // its saved snapshot could not be trusted or restored.
+    if (!nodes.length || !links.length) {
       spiders = [];
       spider = null;
       spiderPersistenceReady = false;
@@ -411,24 +414,20 @@
       // the first valid checkpoint and place later duplicates on distinct,
       // deterministic nodes of the restored graph.
       if (!node || claimedNodes.has(node.id) || !edge) {
-        const alternative = candidates
-          .filter(link => !claimedLinks.has(link))
-          .map(link => ({
-            link,
-            node: !claimedNodes.has(link.a.id) ? link.a :
-              (!claimedNodes.has(link.b.id) ? link.b : null)
+        // A missing, invalid, or duplicate checkpoint gets a fresh random
+        // starting node. Pick only nodes with a usable, unclaimed connection
+        // so every spider can immediately begin moving along the graph.
+        const availableNodes = nodes.filter(item => !claimedNodes.has(item.id))
+          .map(item => ({
+            node: item,
+            edges: (item.links || []).filter(link =>
+              !link.fading && link.a && link.b && !claimedLinks.has(link))
           }))
-          .find(item => item.node);
-        if (alternative) {
-          node = alternative.node;
-          edge = alternative.link;
-        } else {
-          const alternativeNode = nodes.find(item => !claimedNodes.has(item.id) &&
-            (item.links || []).some(link => !link.fading));
-          if (alternativeNode) {
-            node = alternativeNode;
-            edge = (node.links || []).find(link => !link.fading);
-          }
+          .filter(item => item.edges.length);
+        if (availableNodes.length) {
+          const selected = availableNodes[Math.floor(Math.random() * availableNodes.length)];
+          node = selected.node;
+          edge = selected.edges[Math.floor(Math.random() * selected.edges.length)];
         }
       }
 

@@ -373,6 +373,10 @@
     catch (_) {}
 
     if (savedNodes !== null) {
+      // One-time migration from the previous route-based snapshot format.
+      if (!Array.isArray(savedNodes) && savedNodes && typeof savedNodes === "object") {
+        savedNodes = [savedNodes];
+      }
       if (!Array.isArray(savedNodes) || savedNodes.length !== 3) {
         spiders = [];
         spider = null;
@@ -381,8 +385,11 @@
       }
       const restored = [];
       for (const saved of savedNodes) {
-        const node = Number.isInteger(saved?.nodeId)
-          ? nodes.find(item => item.id === saved.nodeId) : null;
+        const legacyNodeId = saved?.progress >= 1 && Number.isInteger(saved?.toId)
+          ? saved.toId : saved?.fromId;
+        const nodeId = Number.isInteger(saved?.nodeId) ? saved.nodeId : legacyNodeId;
+        const node = Number.isInteger(nodeId)
+          ? nodes.find(item => item.id === nodeId) : null;
         if (!node) {
           spiders = [];
           spider = null;
@@ -417,6 +424,8 @@
       }
       spider = spiders[0] || null;
       spiderPersistenceReady = graphPersistenceReady;
+      // Rewrite legacy route records once as the single-field node checkpoint.
+      if (savedNodes.some(saved => !Number.isInteger(saved?.nodeId))) saveSpiderPosition();
       return;
     }
 

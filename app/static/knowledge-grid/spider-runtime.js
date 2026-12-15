@@ -417,6 +417,7 @@
     function advance(deltaTime, now) {
       const pointer = getPointer();
       const { width } = getViewport();
+      let needsAnotherFrame = false;
       for (const agent of agents) {
         if (!agent.link || !agent.from || !agent.to) continue;
         let threadTouchesCursorRegion = false;
@@ -432,6 +433,7 @@
         const previousY = agent.y;
         const waitingForSilk = agent.link.dynamic || agent.to.dynamic;
         if (!threadTouchesCursorRegion && (!waitingForSilk || agent.fallActive)) {
+          needsAnotherFrame = true;
           if (agent.fallActive) {
             const fallProgress = Math.min(1,
               (now - agent.fallStarted) / Math.max(1, agent.fallDuration));
@@ -464,13 +466,16 @@
           Math.sin(agent.targetAngle - agent.angle),
           Math.cos(agent.targetAngle - agent.angle)
         );
+        if (Math.abs(angleDelta) > .001) needsAnotherFrame = true;
         const turnEase = 1 - Math.exp(-deltaTime / 240);
         agent.angle += angleDelta * turnEase;
         const travelled = Math.hypot(agent.x - previousX, agent.y - previousY);
         if (!threadTouchesCursorRegion && travelled > 0) {
           agent.gaitPhase = ((agent.gaitPhase || 0) + travelled / 40) % 1;
+          needsAnotherFrame = true;
         }
       }
+      return needsAnotherFrame;
     }
     function completeRetraction(node) {
       if (retractingCrowdedNode === node) retractingCrowdedNode = null;

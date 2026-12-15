@@ -61,9 +61,6 @@
       replace(nodes, nodes.filter(node => !removedNodes.has(node)));
       nodes.forEach((node, index) => { node.index = index; });
       rebuildSpatialIndex(nodes);
-      for (const node of affectedNodes) {
-        if (!removedNodes.has(node)) context.refreshCrowdedCandidate(node);
-      }
       return { nodes, links, affectedNodes };
     }
 
@@ -72,7 +69,7 @@
       return result.nodes;
     }
 
-    function hydrate(snapshot, width, height, refreshCrowdedCandidate) {
+    function hydrate(snapshot, width, height) {
       if (!snapshot || !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.links)) return null;
       const restoredNodes = [], byId = new Map();
       for (const item of snapshot.nodes) {
@@ -116,7 +113,6 @@
       resetLinks();
       for (const link of links) registerLink(link);
       rebuildSpatialIndex(nodes);
-      for (const node of nodes) refreshCrowdedCandidate(node);
       return { nodes, links, nextNodeId };
     }
 
@@ -130,8 +126,6 @@
       if (link.dynamic) context.dynamicLinks.add(link);
       (a.links ||= []).push(link);
       (b.links ||= []).push(link);
-      context.refreshCrowdedCandidate(a);
-      context.refreshCrowdedCandidate(b);
       return link;
     }
 
@@ -179,10 +173,10 @@
 
     function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
-    function buildGraph({ width, height, refreshCrowdedCandidate }) {
+    function buildGraph({ width, height }) {
       resetLinks(); replace(nodes, []); replace(links, []); nextNodeId = 0;
       const builtNodes = [];
-      const addGeneratedLink = (a, b, type) => addLink(a, b, type, 1, { dynamicLinks: new Set(), refreshCrowdedCandidate });
+      const addGeneratedLink = (a, b, type) => addLink(a, b, type, 1, { dynamicLinks: new Set() });
       const spacing = width < 600 ? 92 : 116;
       const columns = Math.ceil(width / spacing) + 2;
       const rows = Math.ceil(height / spacing) + 2;

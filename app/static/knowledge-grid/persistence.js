@@ -200,16 +200,6 @@
 
   window.KnowcraftGridPersistence = Object.freeze({
     keys: KEYS,
-    createController,
-    readGraphSnapshot,
-    writeGraphSnapshot,
-    writeGraph,
-    scheduleGraphSave,
-    flushGraphSave,
-    readSpiderCheckpoints,
-    writeSpiderCheckpoints,
-    removeGraph: () => removeRaw(KEYS.graph),
-    removeGraphBackup: () => removeRaw(KEYS.graphBackup),
-    removeSpiderCheckpoints: () => removeRaw(KEYS.spiders)
+    createController
   });
 })();

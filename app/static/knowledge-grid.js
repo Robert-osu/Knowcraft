@@ -63,8 +63,6 @@
     flushGraphSave: () => graphPersistence.flushGraphSave(),
     getViewport: () => ({ width, height }),
     saveGraph: () => graphPersistence.saveGraph(),
-    onGraphMutation: () => renderer?.syncGraph(),
-    onGraphVisualChange: () => renderer?.invalidate(),
     getNow: () => performance.now()
   });
   // [MODULE 05: RENDERER]
@@ -72,7 +70,7 @@
   if (!rendererFactory) return;
   renderer = rendererFactory.create({
     document, canvas, baseCtx, maskCtx, ctx,
-    graphModel, spiderRuntime, dynamicNodes: spiderRuntime.dynamicNodes, dynamicLinks: spiderRuntime.dynamicLinks, reducedMotion,
+    graphModel, getAgents: () => spiderRuntime.agents, dynamicNodes: spiderRuntime.dynamicNodes, dynamicLinks: spiderRuntime.dynamicLinks, reducedMotion,
     getViewport: () => ({ width, height }),
     getDpr: () => dpr,
     getPointer: () => pointer
@@ -91,7 +89,6 @@
     requestFrame: callback => requestAnimationFrame(callback),
     cancelFrame: id => cancelAnimationFrame(id),
     spiderRuntime, graphModel, dynamicNodes: spiderRuntime.dynamicNodes, dynamicLinks: spiderRuntime.dynamicLinks,
-    onGraphMutation: () => renderer.syncGraph(),
     markCacheDirty: () => renderer.invalidate(),
     saveGraph: () => graphPersistence.saveGraph()
   });
@@ -101,7 +98,6 @@
     graphModel,
     graphPersistence,
     spiderRuntime,
-    renderer,
     getViewport: () => ({ width, height })
   });
   // [MODULE 07A: VIEWPORT CONTROLLER — canvas sizing and theme]
@@ -119,7 +115,6 @@
     initializeGraph: bootstrap.initializeGraph,
     resizeGraph: (scaleX, scaleY) => {
       graphModel.scaleNodes(scaleX, scaleY);
-      renderer.syncGraph();
       for (const agent of spiderRuntime.agents) spiderRuntime.updatePosition(agent);
       renderer.invalidate();
     },

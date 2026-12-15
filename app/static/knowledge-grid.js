@@ -1085,34 +1085,17 @@
       if (node.retractProgress >= 1) completedRetractions.push(node);
     }
     if (completedRetractions.length) {
-      const removedNodes = new Set(completedRetractions);
-      const removedLinks = new Set();
-      const affectedNodes = new Set();
       for (const node of completedRetractions) {
         if (retractingCrowdedNode === node) retractingCrowdedNode = null;
         crowdedNodeCandidates.delete(node);
-        for (const link of node.links || []) {
-          removedLinks.add(link);
-          affectedNodes.add(link.a === node ? link.b : link.a);
-        }
-        dynamicNodes.delete(node);
-        graphModel.removeSpatialNode(node);
       }
-      for (const link of removedLinks) {
-        dynamicLinks.delete(link);
-        graphModel.unregisterLink(link);
-        link.a.links = (link.a.links || []).filter(item => item !== link);
-        link.b.links = (link.b.links || []).filter(item => item !== link);
-      }
-      for (const node of affectedNodes) {
-        if (!removedNodes.has(node)) refreshCrowdedCandidate(node);
-      }
-      links = links.filter(link => !removedLinks.has(link));
-      nodes = nodes.filter(node => !removedNodes.has(node));
-      nodes.forEach((node, index) => { node.index = index; });
+      const removed = graphModel.removeNodes(completedRetractions, {
+        nodes, links, dynamicNodes, dynamicLinks, refreshCrowdedCandidate
+      });
+      nodes = removed.nodes;
+      links = removed.links;
       positionX = Float32Array.from(nodes, node => node.x);
       positionY = Float32Array.from(nodes, node => node.y);
-      graphModel.rebuildSpatialIndex(nodes);
       staticCacheDirty = true;
       saveGraph();
     }
@@ -1141,13 +1124,7 @@
     const expiredLinks = Array.from(dynamicLinks).filter(link => link.fading && link.alpha < .035);
     if (expiredLinks.length) {
       const expired = new Set(expiredLinks);
-      for (const link of expiredLinks) {
-        dynamicLinks.delete(link);
-        graphModel.unregisterLink(link);
-        link.a.links = (link.a.links || []).filter(item => !expired.has(item));
-        link.b.links = (link.b.links || []).filter(item => !expired.has(item));
-      }
-      links = links.filter(link => !expired.has(link));
+      links = graphModel.removeLinks(expiredLinks, { links, dynamicLinks });
       staticCacheDirty = true;
       saveGraph();
     }

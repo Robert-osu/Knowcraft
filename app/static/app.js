@@ -110,6 +110,7 @@ function restoreViewScroll(view = activeView) {
 function activateView(view, restoreScroll = true) {
   if (!validViews.includes(view)) view = "roadmap";
   activeView = view;
+  if (heroElement) heroElement.hidden = view !== "roadmap" && view !== "progress";
   updateHeroCompactState();
   document.querySelectorAll(".nav-item[data-view]").forEach(button => {
     const active = button.dataset.view === view;
@@ -1541,8 +1542,9 @@ loadSubjects().then(async () => {
 });
 // Карточки загружаются только при первом открытии их раздела или панели повторения.
 const heroElement = document.querySelector(".hero");
-function updateHeroCompactState(scrollPosition = window.scrollY) {
-  if (heroElement) heroElement.classList.toggle("is-compact", scrollPosition > 90);
+function updateHeroCompactState() {
+  // The study overview is regular page content, not a sticky/compacting header.
+  if (heroElement) heroElement.classList.remove("is-compact");
 }
 window.addEventListener("scroll", () => {
   if (!restoringScroll) updateHeroCompactState();

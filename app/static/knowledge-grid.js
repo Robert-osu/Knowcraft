@@ -392,37 +392,73 @@
         const savedFrom = nodes.find(node => node.id === saved.fromId);
         const savedTo = nodes.find(node => node.id === saved.toId);
         const savedLink = candidates.find(item =>
-          (item.a === savedFrom && item.b === savedTo) ||
-          (item.a === savedTo && item.b === savedFrom)) || null;
+          !usedLinks.has(item) &&
+          ((item.a === savedFrom && item.b === savedTo) ||
+           (item.a === savedTo && item.b === savedFrom))) || null;
 
-        // Keep the exact saved route whenever it is not already occupied.
+        // Prefer the exact route, but never assign one thread to two spiders.
         if (savedLink) {
           link = savedLink;
           from = savedFrom;
           progress = Math.max(0, Math.min(1, Number(saved.progress) || 0));
         }
 
-        // If that route disappeared or another spider already claimed it,
-        // project the saved point onto the nearest still-free thread.
+        // A spider can be travelling along a temporary curved route that is
+        // intentionally not part of the graph yet. Restore from its last
+        // saved coordinates by projecting onto the actual quadratic thread
+        // curves, not onto straight endpoint-to-endpoint segments.
         if (!link && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
           const targetX = saved.x * width;
           const targetY = saved.y * height;
           let bestDistance = Infinity;
           for (const candidate of candidates) {
-            if (usedLinks.has(candidate)) continue;
-            const dx = candidate.b.x - candidate.a.x;
-            const dy = candidate.b.y - candidate.a.y;
-            const lengthSquared = dx * dx + dy * dy || 1;
-            const t = Math.max(0, Math.min(1,
-              ((targetX - candidate.a.x) * dx + (targetY - candidate.a.y) * dy) / lengthSquared));
-            const px = candidate.a.x + dx * t;
-            const py = candidate.a.y + dy * t;
-            const distanceSquared = (px - targetX) ** 2 + (py - targetY) ** 2;
-            if (distanceSquared < bestDistance) {
-              bestDistance = distanceSquared;
-              link = candidate;
-              from = candidate.a;
-              progress = t;
+            if (usedLinks.has(candidate) || candidate.fading) continue;
+            const ax = candidate.a.x, ay = candidate.a.y;
+            const bx = candidate.b.x, by = candidate.b.y;
+            const dx = bx - ax, dy = by - ay;
+            const bend = (candidate.bend || .018) * (candidate.side || 1);
+            const controlX = (ax + bx) * .5 - dy * bend;
+            const controlY = (ay + by) * .5 + dx * bend;
+
+            // Coarse sampling finds the right part of the curve; ternary
+            // refinement then gives a stable sub-pixel position.
+            let bestT = 0;
+            for (let sample = 0; sample <= 32; sample += 1) {
+              const t = sample / 32, inverse = 1 - t;
+              const px = inverse * inverse * ax + 2 * inverse * t * controlX + t * t * bx;
+              const py = inverse * inverse * ay + 2 * inverse * t * controlY + t * t * by;
+              const distanceSquared = (px - targetX) ** 2 + (py - targetY) ** 2;
+              if (distanceSquared < bestDistance) {
+                bestDistance = distanceSquared;
+                bestT = t;
+                link = candidate;
+              }
+            }
+            if (link === candidate) {
+              let low = Math.max(0, bestT - 1 / 32);
+              let high = Math.min(1, bestT + 1 / 32);
+              for (let iteration = 0; iteration < 10; iteration += 1) {
+                const left = low + (high - low) / 3;
+                const right = high - (high - low) / 3;
+                const pointDistance = t => {
+                  const inverse = 1 - t;
+                  const px = inverse * inverse * ax + 2 * inverse * t * controlX + t * t * bx;
+                  const py = inverse * inverse * ay + 2 * inverse * t * controlY + t * t * by;
+                  return (px - targetX) ** 2 + (py - targetY) ** 2;
+                };
+                if (pointDistance(left) < pointDistance(right)) high = right;
+                else low = left;
+              }
+              const t = (low + high) * .5;
+              const inverse = 1 - t;
+              const px = inverse * inverse * ax + 2 * inverse * t * controlX + t * t * bx;
+              const py = inverse * inverse * ay + 2 * inverse * t * controlY + t * t * by;
+              const refinedDistance = (px - targetX) ** 2 + (py - targetY) ** 2;
+              if (refinedDistance <= bestDistance) {
+                bestDistance = refinedDistance;
+                from = candidate.a;
+                progress = t;
+              }
             }
           }
         }
@@ -1151,7 +1187,7 @@
     const dt = Math.min(40, now - (lastFrame || now));
     lastFrame = now;
 
-    if (spiders.length && now - lastSpiderSaveAt >= 1000) {
+    if (spiders.length && now - lastSpiderSaveAt >= 250) {
       saveSpiderPosition();
       lastSpiderSaveAt = now;
     }

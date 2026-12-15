@@ -360,7 +360,7 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 }
 
 
-/* Remaining roadmap and learning surfaces; rarity/status colors stay semantic. */
+/* Remaining roadmap and learning surfaces; status colors stay semantic. */
 .topic-card:hover,.flashcard-manager-actions button:hover {
   border-color:var(--color-border-strong);
   box-shadow:var(--shadow-card);

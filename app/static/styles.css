@@ -2746,14 +2746,3 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 }
 
 
-
-/* Collection cards flip in place to reveal their answers. */
-.collection-card{cursor:pointer;perspective:1000px}
-.collection-card-inner{position:relative;flex:1;min-height:236px;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.2,.7,.2,1)}
-.collection-card.is-flipped .collection-card-inner{transform:rotateY(180deg)}
-.collection-card-face{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.collection-card-back{transform:rotateY(180deg)}
-.collection-card-answer{width:100%;overflow-wrap:anywhere;text-align:center;font-family:var(--font-card-list);font-size:var(--font-lg);line-height:1.5}
-.collection-card-answer-label{font-size:var(--font-xs);font-weight:800;letter-spacing:1px;opacity:.72}
-.collection-card-back-hint{font-size:var(--font-xs);opacity:.7}
-@media(prefers-reduced-motion:reduce){.collection-card-inner{transition:none}}

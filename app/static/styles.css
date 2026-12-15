@@ -2816,3 +2816,60 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
     min-height: 210px;
   }
 }
+
+
+/* Match the floating card's typography exactly inside its modal clone. */
+.forgotten-card-modal .forgotten-card-modal-card,
+.forgotten-card-modal .forgotten-card-modal-card * {
+  font-family: var(--font-review-card) !important;
+}
+.forgotten-card-modal #forgotten-review-question,
+.forgotten-card-modal #forgotten-review-answer-text {
+  font-style: normal !important;
+  font-weight: 400 !important;
+}
+.forgotten-card-modal #forgotten-review-question.review-text-large { font-size: var(--review-question-large); line-height: 1.35; }
+.forgotten-card-modal #forgotten-review-question.review-text-medium { font-size: var(--review-question-medium); line-height: 1.38; }
+.forgotten-card-modal #forgotten-review-question.review-text-small { font-size: var(--review-question-small); line-height: 1.4; }
+.forgotten-card-modal #forgotten-review-answer-text.review-text-large { font-size: var(--review-answer-large); line-height: 1.6; }
+.forgotten-card-modal #forgotten-review-answer-text.review-text-medium { font-size: var(--review-answer-medium); line-height: 1.58; }
+.forgotten-card-modal #forgotten-review-answer-text.review-text-small { font-size: var(--review-answer-small); line-height: 1.55; }
+.forgotten-card-modal #forgotten-review-question *,
+.forgotten-card-modal #forgotten-review-answer-text * {
+  font-style: normal !important;
+  font-weight: inherit !important;
+}
+.forgotten-card-modal #forgotten-review-question :is(b,strong),
+.forgotten-card-modal #forgotten-review-answer-text :is(b,strong) { font-weight: 700 !important; }
+.forgotten-card-modal #forgotten-review-question :is(i,em),
+.forgotten-card-modal #forgotten-review-answer-text :is(i,em) { font-style: italic !important; }
+.forgotten-card-modal #forgotten-review-question,
+.forgotten-card-modal #forgotten-review-answer-text {
+  width: 100%;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0 0 10px;
+}
+.forgotten-card-modal #forgotten-review-question :is(p,blockquote,pre),
+.forgotten-card-modal #forgotten-review-answer-text :is(p,blockquote,pre) { margin-block: .42em !important; }
+.forgotten-card-modal #forgotten-review-question :is(h1,h2,h3,h4,h5,h6),
+.forgotten-card-modal #forgotten-review-answer-text :is(h1,h2,h3,h4,h5,h6) {
+  margin-block: .55em .3em !important;
+  line-height: 1.3 !important;
+}
+.forgotten-card-modal #forgotten-review-question :is(ul,ol),
+.forgotten-card-modal #forgotten-review-answer-text :is(ul,ol) {
+  margin-block: .45em !important;
+  padding-inline-start: 1.35em !important;
+}
+.forgotten-card-modal #forgotten-review-question li,
+.forgotten-card-modal #forgotten-review-answer-text li { margin-block: .16em !important; }
+.forgotten-card-modal #forgotten-review-question table,
+.forgotten-card-modal #forgotten-review-answer-text table {
+  margin-block: .5em !important;
+  border-collapse: collapse;
+  max-width: 100%;
+}
+.forgotten-card-modal #forgotten-review-question :is(td,th),
+.forgotten-card-modal #forgotten-review-answer-text :is(td,th) { padding: 3px 5px !important; }

@@ -1,0 +1,30 @@
+/* Knowcraft background grid — startup orchestration. */
+(() => {
+  "use strict";
+  function createBootstrap({ graphModel, graphPersistence, spiderRuntime, getViewport }) {
+    function initializeGraph() {
+      const { width, height } = getViewport();
+      const restored = graphPersistence.restoreGraph();
+      if (!restored) {
+        graphModel.buildGraph({ width, height });
+        graphPersistence.saveInitialGraph();
+      }
+
+      const saved = graphPersistence.restoredFromStorage
+        ? graphPersistence.readSpiderCheckpoints() : [];
+      const ids = saved.map(item => item?.nodeId);
+      const complete = ids.length === 3 &&
+        ids.every(Number.isInteger) &&
+        new Set(ids).size === 3 &&
+        ids.every(id => graphModel.getNodeById(id) !== null);
+
+      spiderRuntime.start();
+      if (!complete && spiderRuntime.agents.length === 3) {
+        spiderRuntime.saveCheckpoints();
+      }
+    }
+
+    return Object.freeze({ initializeGraph });
+  }
+  window.KnowcraftGridBootstrap = Object.freeze({ create: createBootstrap });
+})();

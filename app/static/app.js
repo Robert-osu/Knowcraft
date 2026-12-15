@@ -1,6 +1,20 @@
 // Scroll position is restored by the application after its data has rendered.
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
+const collectionCardColorById = new Map();
+function getCollectionCardColor(cardId) {
+  const key = String(cardId);
+  if (!collectionCardColorById.has(key)) {
+    // Золотой цвет (1) выпадает примерно в 5% случаев;
+    // остальные четыре цвета делят оставшиеся 95% поровну.
+    const color = Math.random() < 0.05
+      ? 1
+      : [0, 2, 3, 4][Math.floor(Math.random() * 4)];
+    collectionCardColorById.set(key, color);
+  }
+  return collectionCardColorById.get(key);
+}
+
 const state = {
   topics: [], subjects: [], currentSubject: null, subjectId: "english", selected: null, flashcards: [], dueCards: [], cardSummary: null,
   currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection", flashcardsLoaded: false, sessionNextDue: null, sessionExpiresAt: null
@@ -110,6 +124,7 @@ function restoreViewScroll(view = activeView) {
 function activateView(view, restoreScroll = true) {
   if (!validViews.includes(view)) view = "roadmap";
   activeView = view;
+  if (heroElement) heroElement.hidden = view !== "roadmap" && view !== "progress";
   updateHeroCompactState();
   document.querySelectorAll(".nav-item[data-view]").forEach(button => {
     const active = button.dataset.view === view;
@@ -302,6 +317,51 @@ async function loadSubjects() {
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
   updateStageFilterLabels();
 }
+const THEME_SETTINGS_KEY = "knowcraft-theme";
+function readThemeSetting() {
+  try {
+    return localStorage.getItem(THEME_SETTINGS_KEY) === "neural" ? "neural" : "light";
+  } catch (_) {
+    return "light";
+  }
+}
+function applyTheme(theme, persist = false) {
+  const selectedTheme = theme === "neural" ? "neural" : "light";
+  document.documentElement.dataset.theme = selectedTheme;
+  document.querySelectorAll("[data-theme-option]").forEach(option => {
+    const selected = option.dataset.themeOption === selectedTheme;
+    option.setAttribute("aria-pressed", String(selected));
+    option.classList.toggle("is-selected", selected);
+  });
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) themeColor.content = selectedTheme === "neural" ? "#000814" : "#f5f6f8";
+  const themedMark = selectedTheme === "neural"
+    ? "/static/knowcraft-mark-neural.svg?v=white-neural-1"
+    : "/static/knowcraft-mark.svg?v=1";
+  const favicon = document.querySelector('link[rel="icon"]');
+  if (favicon) favicon.href = themedMark;
+  document.querySelectorAll(".brand-mark").forEach(mark => {
+    mark.src = themedMark;
+  });
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_SETTINGS_KEY, selectedTheme);
+      $("font-settings-status").textContent = "Тема сохранена на этом устройстве.";
+    } catch (_) {
+      $("font-settings-status").textContent = "Браузер не разрешил сохранить тему.";
+    }
+  }
+  window.dispatchEvent(new Event("knowcraft:theme-change"));
+}
+let currentTheme = readThemeSetting();
+applyTheme(currentTheme);
+document.querySelectorAll("[data-theme-option]").forEach(option => {
+  option.addEventListener("click", () => {
+    currentTheme = option.dataset.themeOption;
+    applyTheme(currentTheme, true);
+  });
+});
+
 const FONT_SETTINGS_KEY = "devroadmap-font-settings";
 const FONT_STACKS = {
   mixed: '"Comic Cards", monospace',
@@ -404,16 +464,14 @@ function renderFlashcardManager() {
     list.innerHTML = '<div class="empty">Пока нет карточек. Создай первую — она появится в повторении.</div>';
   } else {
     const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
-    const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
     list.innerHTML = state.flashcards.map(card => {
       const details = [card.category, card.stage, card.topic_title].filter(Boolean).map(esc).join(" · ");
       const difficulty = card.difficulty || "";
-      const rarity = card.rarity || "common";
-      const badges = (difficulty ? '<span class="difficulty-badge difficulty-'+difficulty+'">'+difficultyLabels[difficulty]+'</span>' : '') + '<span class="rarity-badge rarity-'+rarity+'">'+rarityLabels[rarity]+'</span>';
+      const badges = difficulty ? '<span class="difficulty-badge difficulty-'+difficulty+'">'+difficultyLabels[difficulty]+'</span>' : '';
       const actions = '<div class="flashcard-manager-actions"><button type="button" data-zoom-card="'+card.id+'" aria-label="Увеличить карточку" title="Увеличить карточку">⤢</button><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать" title="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить" title="Удалить">×</button></div>';
       const questionMarkup = card.question_is_html ? card.question : esc(card.question);
       if (state.cardView === "collection") {
-        return '<article class="collection-card rarity-surface-'+rarity+'" data-open-card="'+card.id+'" tabindex="0" role="button" aria-label="Открыть карточку"><div class="collection-card-top"><span class="collection-card-category">'+esc(card.category || "Общее")+'</span><span class="collection-card-rarity">'+rarityLabels[rarity]+'</span></div><div class="collection-card-content"><div class="collection-card-symbol">'+({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"}[rarity])+'</div><div class="collection-card-question">'+questionMarkup+'</div><p>'+esc(details || "Без категории")+'</p></div><div class="collection-card-bottom"><div class="collection-card-badges">'+badges+'</div>'+actions+'</div></article>';
+        return '<article class="collection-card review-style-'+(getCollectionCardColor(card.id))+'" data-open-card="'+card.id+'" tabindex="0" role="button" aria-label="Открыть карточку"><div class="collection-card-top"><span class="collection-card-category">'+esc(card.category || "Общее")+'</span></div><div class="collection-card-content"><div class="collection-card-symbol">◇</div><div class="collection-card-question">'+questionMarkup+'</div><p>'+esc(details || "Без категории")+'</p></div><div class="collection-card-bottom"><div class="collection-card-badges">'+badges+'</div>'+actions+'</div></article>';
       }
       return '<article class="flashcard-manager-item" data-open-card="'+card.id+'"><div class="flashcard-manager-copy"><b>'+questionMarkup+'</b></div>'+actions+'</article>';
     }).join("");
@@ -643,8 +701,6 @@ function openFlashcardEditor(card = null) {
   $("flashcard-example").value = card?.example || "";
   $("flashcard-category").value = card?.category || "Общее";
   $("flashcard-difficulty").value = card?.difficulty || "";
-  $("flashcard-rarity").value = card?.rarity || "";
-  $("flashcard-rarity-field").hidden = !card;
   const stageSelect = $("flashcard-stage");
   stageSelect.replaceChildren(new Option("Не указан", ""));
   [...(state.currentSubject?.stages || [])]
@@ -725,7 +781,7 @@ window.addEventListener("paste", async event => {
   const insertedIds = [];
   try {
     for (const card of cards) {
-      const createdCard = await api("/api/flashcards", { method: "POST", body: JSON.stringify({ question: card.question, answer: card.answer, example: "", category: "Общее", difficulty: null, rarity: null, stage: null, topic_id: null }) });
+      const createdCard = await api("/api/flashcards", { method: "POST", body: JSON.stringify({ question: card.question, answer: card.answer, example: "", category: "Общее", difficulty: null, stage: null, topic_id: null }) });
       if (createdCard?.id != null) insertedIds.push(Number(createdCard.id));
       added++;
     }
@@ -756,7 +812,6 @@ $("save-flashcard").addEventListener("click", async () => {
     example: $("flashcard-example").value.trim(),
     category: $("flashcard-category").value.trim() || "Общее",
     difficulty: $("flashcard-difficulty").value || null,
-    rarity: $("flashcard-rarity").value || null,
     stage: $("flashcard-stage").value || null,
     topic_id: $("flashcard-topic").value ? Number($("flashcard-topic").value) : null
   };
@@ -869,6 +924,7 @@ $("flashcard-manager-list").addEventListener("click", async event => {
 
 function openFlashcardPanel() {
   $("flashcard-panel").classList.remove("hidden");
+  $("flashcard-launcher").classList.add("is-expanded");
   ensureFlashcardsLoaded().catch(() => {});
 }
 function handleFlashcardLoadError(error) {
@@ -893,6 +949,7 @@ function ensureFlashcardsLoaded() {
 }
 function closeFlashcardPanel() {
   $("flashcard-panel").classList.add("hidden");
+  $("flashcard-launcher").classList.remove("is-expanded");
 }
 
 function renderFlashcardLauncherStats(summary = state.cardSummary) {
@@ -976,14 +1033,11 @@ function renderReviewCard() {
   $("show-review-answer").classList.toggle("hidden", !card || state.answerShown);
   $("review-ratings").classList.toggle("hidden", !card || !state.answerShown);
   $("review-category").textContent = card?.category || "Общее";
-  $("review-rarity").textContent = "";
   cardElement.querySelector(".review-card-top").classList.toggle("hidden", !card);
   $("review-symbol").classList.toggle("hidden", !card);
   $("review-difficulty").classList.toggle("hidden", !card || !card.difficulty);
 
-  cardElement.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
-  const panel = $("flashcard-panel");
-  panel.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+  cardElement.classList.remove("review-style-0","review-style-1","review-style-2","review-style-3","review-style-4");
   sideContent.querySelectorAll("audio").forEach(audio => {
     audio.pause();
     audio.removeAttribute("src");
@@ -992,8 +1046,7 @@ function renderReviewCard() {
   sideContent.replaceChildren();
 
   if (!card) {
-    $("review-rarity").textContent = "";
-    $("review-symbol").textContent = "◇";
+      $("review-symbol").textContent = "◇";
     const placeholder = document.createElement("div");
     placeholder.id = "review-question";
     placeholder.textContent = state.flashcards.length ? formatTimeUntilNextCard() : "Пока нет карточек";
@@ -1002,14 +1055,9 @@ function renderReviewCard() {
   }
 
   const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
-  const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
   const difficulty = card.difficulty || "";
-  const rarity = card.rarity || "common";
-  cardElement.classList.add("rarity-surface-"+rarity);
-  panel.classList.add("rarity-surface-"+rarity);
-  $("review-rarity").className = "rarity-badge rarity-"+rarity;
-  $("review-rarity").textContent = rarityLabels[rarity];
-  $("review-symbol").textContent = ({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"})[rarity];
+  cardElement.classList.add("review-style-"+(Math.abs(Number(card.id)||0)%5));
+  $("review-symbol").textContent = "◇";
 
   if (difficulty) {
     $("review-difficulty").className = "review-difficulty difficulty-"+difficulty;
@@ -1073,7 +1121,7 @@ function renderReviewCard() {
         const progress = Number.isFinite(total) && total > 0 ? audio.currentTime / total : 0;
         timeline.value = String(Math.round(progress * 1000));
         const percent = (progress * 100).toFixed(2) + "%";
-        timeline.style.background = `linear-gradient(to right,var(--rarity-ink,#586bd6) 0%,var(--rarity-ink,#586bd6) ${percent},#dfe3ec ${percent},#dfe3ec 100%)`;
+        timeline.style.background = `linear-gradient(to right,var(--card-palette-ink,#586bd6) 0%,var(--card-palette-ink,#586bd6) ${percent},var(--color-border) ${percent},var(--color-border) 100%)`;
         currentTime.textContent = formatAudioTime(audio.currentTime);
         duration.textContent = formatAudioTime(total);
       };
@@ -1232,173 +1280,6 @@ $("show-review-answer").addEventListener("click",()=>{
     ratingButtons.forEach(button => button.disabled = false);
   }, 700);
 });
-function createForgottenCardModal() {
-  const source = $("review-card");
-  if (!source || !state.currentCard) return null;
-
-  const previousOverflow = document.body.style.overflow;
-  const previousScrollY = window.scrollY;
-  const modal = document.createElement("div");
-  modal.className = "forgotten-card-modal";
-  modal.id = "flashcard-panel";
-  modal.setAttribute("role", "dialog");
-  modal.setAttribute("aria-modal", "true");
-  modal.setAttribute("aria-label", "Карточка после ответа «Забыл»");
-
-  // One shared card shell: border, background, shadow and dimensions never split.
-  const cardShell = document.createElement("div");
-  cardShell.className = "review-card forgotten-card-modal-card";
-  const flip = document.createElement("div");
-  flip.className = "forgotten-card-flip";
-  const flipInner = document.createElement("div");
-  flipInner.className = "forgotten-card-flip-inner";
-
-  const makeFace = (value, isHtml, textId, scaleType, isBack = false) => {
-    const face = document.createElement("div");
-    face.className = "forgotten-card-face" + (isBack ? " forgotten-card-face-back" : "");
-    const header = source.querySelector(".review-card-top")?.cloneNode(true);
-    const symbol = source.querySelector(".review-card-symbol")?.cloneNode(true);
-    const difficulty = source.querySelector(".review-difficulty")?.cloneNode(true);
-    if (header) face.appendChild(header);
-    if (symbol) face.appendChild(symbol);
-    if (difficulty) face.appendChild(difficulty);
-    const body = document.createElement("div");
-    body.className = "review-side-content";
-    const inner = document.createElement("div");
-    inner.className = "review-side-content-inner";
-    const text = document.createElement("div");
-    text.id = textId;
-    text.innerHTML = isHtml ? value : esc(value || "");
-    applyReviewTextScale(text, scaleType);
-    inner.appendChild(text);
-    body.appendChild(inner);
-    face.appendChild(body);
-    return face;
-  };
-
-  const front = makeFace(state.currentCard.question, state.currentCard.question_is_html, "review-question", "question");
-  const back = makeFace(state.currentCard.answer, state.currentCard.answer_is_html, "review-answer-text", "answer", true);
-  flipInner.append(front, back);
-  flip.appendChild(flipInner);
-  cardShell.appendChild(flip);
-
-  const content = document.createElement("div");
-  content.className = "forgotten-card-modal-content";
-  const note = document.createElement("p");
-  note.className = "forgotten-card-modal-note";
-  note.textContent = "Сложность и редкость карточки обновлены.";
-  const confirm = document.createElement("button");
-  confirm.type = "button";
-  confirm.className = "primary-button forgotten-card-confirm";
-  confirm.textContent = "Подтвердить";
-  content.append(cardShell, note, confirm);
-  modal.appendChild(content);
-
-  const explosion = document.createElement("div");
-  explosion.className = "forgotten-card-explosion";
-  explosion.setAttribute("aria-hidden", "true");
-  explosion.innerHTML = '<span class="forgotten-card-explosion-rays"></span><span class="forgotten-card-explosion-core"></span><span class="forgotten-card-explosion-flash"></span>';
-  modal.appendChild(explosion);
-  document.body.appendChild(modal);
-
-  source.style.visibility = "hidden";
-  document.body.style.overflow = "hidden";
-  window.scrollTo(0, previousScrollY);
-
-  const entrance = content.animate
-    ? content.animate([{ transform: "scale(.96)", opacity: .8 }, { transform: "scale(1)", opacity: 1 }],
-        { duration: 240, easing: "ease-out", fill: "both" })
-    : null;
-
-  const animationStartedAt = performance.now();
-  const flipAnimation = flipInner.animate
-    ? flipInner.animate([
-        { transform: "rotateY(0deg)", offset: 0, easing: "cubic-bezier(.33,0,.67,.4)" },
-        { transform: "rotateY(1542.857deg)", offset: 6/7, easing: "cubic-bezier(.33,.6,.67,1)" },
-        { transform: "rotateY(1800deg)", offset: 1 }
-      ], { duration: 7000, fill: "forwards" })
-    : null;
-  const previousDifficulty = state.currentCard.difficulty || "very_easy";
-  const previousRarity = state.currentCard.rarity || "common";
-
-  let settled = false;
-  let resolveConfirmation;
-  const confirmed = new Promise(resolve => { resolveConfirmation = resolve; });
-  const close = () => {
-    if (settled) return;
-    settled = true;
-    modal.remove();
-    source.style.visibility = "";
-    document.body.style.overflow = previousOverflow;
-    resolveConfirmation();
-  };
-  confirm.addEventListener("click", close);
-
-  const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
-  const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
-  const update = card => {
-    const rarity = card.rarity || "common";
-    cardShell.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
-    cardShell.classList.add("rarity-surface-" + rarity);
-    [front, back].forEach(face => {
-      const badge = face.querySelector(".rarity-badge");
-      if (badge) {
-        badge.className = "rarity-badge rarity-" + rarity;
-        badge.textContent = rarityLabels[rarity] || rarityLabels.common;
-      }
-      const difficultyBadge = face.querySelector(".review-difficulty");
-      if (difficultyBadge) {
-        const difficulty = card.difficulty || "very_easy";
-        difficultyBadge.className = "review-difficulty difficulty-" + difficulty;
-        difficultyBadge.textContent = difficultyLabels[difficulty] || difficultyLabels.very_easy;
-        difficultyBadge.classList.remove("hidden");
-      }
-      const symbol = face.querySelector(".review-card-symbol");
-      if (symbol) symbol.textContent = ({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"})[rarity] || "◇";
-    });
-  };
-
-  return {
-    async revealUpdate(card) {
-      const revealAt = 5000;
-      const remaining = Math.max(0, revealAt - (performance.now() - animationStartedAt));
-      if (remaining) await new Promise(resolve => window.setTimeout(resolve, remaining));
-      update(card);
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const cardRect = cardShell.getBoundingClientRect();
-        explosion.style.setProperty("--explosion-x", (cardRect.left + cardRect.width / 2) + "px");
-        explosion.style.setProperty("--explosion-y", (cardRect.top + cardRect.height / 2) + "px");
-        const cornerRadius = Math.ceil(Math.hypot(cardRect.width / 2, cardRect.height / 2) + 24);
-        explosion.style.setProperty("--explosion-radius", cornerRadius + "px");
-        explosion.classList.remove("is-active");
-        void explosion.offsetWidth;
-        explosion.classList.add("is-active");
-      }
-      const difficulty = card.difficulty || "very_easy";
-      const rarity = card.rarity || "common";
-      const difficultyText = difficultyLabels[difficulty] || difficultyLabels.very_easy;
-      const previousDifficultyText = difficultyLabels[previousDifficulty] || difficultyLabels.very_easy;
-      const rarityText = rarityLabels[rarity] || rarityLabels.common;
-      const previousRarityText = rarityLabels[previousRarity] || rarityLabels.common;
-      const difficultyLine = previousDifficulty === difficulty
-        ? "Сложность: " + difficultyText + " (без изменений)."
-        : "Сложность: " + previousDifficultyText + " → " + difficultyText + ".";
-      const rarityLine = previousRarity === rarity
-        ? "Редкость: " + rarityText + " (не снижена)."
-        : "Редкость: " + previousRarityText + " → " + rarityText + ".";
-      note.textContent = difficultyLine + "\n" + rarityLine;
-      if (flipAnimation) await flipAnimation.finished.catch(() => {});
-    },
-    async waitForConfirmation() {
-      if (entrance) await entrance.finished.catch(() => {});
-      if (flipAnimation) await flipAnimation.finished.catch(() => {});
-      confirm.focus();
-      await confirmed;
-    },
-    close
-  };
-}
-
 $("review-ratings").addEventListener("click",async event=>{
   const button = event.target.closest("[data-rating]");
   if (!button || button.disabled || !state.currentCard || Date.now() < state.ratingLockedUntil) return;
@@ -1409,21 +1290,10 @@ $("review-ratings").addEventListener("click",async event=>{
   ratingButtons.forEach(item => item.disabled = true);
 
   try {
-    const forgottenModal = rating === "again" ? createForgottenCardModal() : null;
-    let reviewedCard;
-    try {
-      reviewedCard = await api("/api/flashcards/"+cardId+"/review", {
-        method:"POST",
-        body:JSON.stringify({rating})
-      });
-      if (forgottenModal) {
-        await forgottenModal.revealUpdate(reviewedCard);
-        await forgottenModal.waitForConfirmation();
-      }
-    } catch (reviewError) {
-      forgottenModal?.close();
-      throw reviewError;
-    }
+    const reviewedCard = await api("/api/flashcards/"+cardId+"/review", {
+      method:"POST",
+      body:JSON.stringify({rating})
+    });
     const existingCard = state.flashcards.find(card => card.id === reviewedCard.id);
     if (existingCard) Object.assign(existingCard, reviewedCard);
     if (state.currentCard?.id === reviewedCard.id) Object.assign(state.currentCard, reviewedCard);
@@ -1509,8 +1379,9 @@ loadSubjects().then(async () => {
 });
 // Карточки загружаются только при первом открытии их раздела или панели повторения.
 const heroElement = document.querySelector(".hero");
-function updateHeroCompactState(scrollPosition = window.scrollY) {
-  if (heroElement) heroElement.classList.toggle("is-compact", scrollPosition > 90);
+function updateHeroCompactState() {
+  // The study overview is regular page content, not a sticky/compacting header.
+  if (heroElement) heroElement.classList.remove("is-compact");
 }
 window.addEventListener("scroll", () => {
   if (!restoringScroll) updateHeroCompactState();
@@ -1550,10 +1421,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
     saveCurrentScroll();
-    stopMosaicWaveTimer();
     stopFlashcardClock();
   } else {
-    startMosaicWaveTimer();
     startFlashcardClock();
     updateFlashcardClock();
   }
@@ -1654,6 +1523,8 @@ function scheduleDailyReportCheck() {
 }
 
 scheduleDailyReportCheck();
+// Check immediately on app startup so reports for completed days appear on the first visit.
+syncDailyLearningReports();
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) syncDailyLearningReports();
 });

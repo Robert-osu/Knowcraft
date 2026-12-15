@@ -36,6 +36,8 @@
   let pollen = [];
   let rafId = 0;
   let visible = true;
+  let sidebarCollapsed = false;
+  try { sidebarCollapsed = localStorage.getItem("devroadmap:sidebar-island-collapsed:v1") === "1"; } catch (_) {}
   let modalPaused = false;
   let lastFrame = 0;
   let yaw = -0.35;
@@ -255,7 +257,7 @@
   }
 
   function startLoop() {
-    if (disposed || rafId || document.hidden || !visible || modalPaused) return;
+    if (disposed || rafId || document.hidden || !visible || modalPaused || (sidebarCollapsed && !zoomed)) return;
     lastFrame = 0;
     if (reducedMotion.matches) {
       render(performance.now() * 0.001);
@@ -289,7 +291,7 @@
 
   function frame(timestamp) {
     rafId = 0;
-    if (disposed || document.hidden || !visible) return;
+    if (disposed || document.hidden || !visible || (sidebarCollapsed && !zoomed)) return;
     // Render at the display refresh rate up to 60 FPS. A 32 ms gate
     // forced 30 FPS on common 60 Hz screens and made motion visibly stutter.
     if (lastFrame && timestamp - lastFrame < 16.5) {
@@ -1319,6 +1321,33 @@
   const expandButton = holder.querySelector(".sidebar-island-expand");
   if (expandButton) expandButton.addEventListener("click", openZoom);
 
+  const islandShell = holder.parentElement;
+  const collapseButton = islandShell?.querySelector(".sidebar-island-toggle");
+  const applySidebarCollapsed = (collapsed) => {
+    sidebarCollapsed = Boolean(collapsed);
+    islandShell?.classList.toggle("is-collapsed", sidebarCollapsed);
+    if (collapseButton) {
+      collapseButton.setAttribute("aria-expanded", String(!sidebarCollapsed));
+      collapseButton.setAttribute("aria-label", sidebarCollapsed ? "Показать остров" : "Скрыть остров");
+      collapseButton.title = sidebarCollapsed ? "Показать остров" : "Скрыть остров";
+      collapseButton.textContent = sidebarCollapsed ? "›" : "‹";
+    }
+    try {
+      localStorage.setItem("devroadmap:sidebar-island-collapsed:v1", sidebarCollapsed ? "1" : "0");
+    } catch (_) {}
+    if (sidebarCollapsed && !zoomed) stopLoop();
+    else startLoop();
+  };
+  applySidebarCollapsed(sidebarCollapsed);
+  if (document.documentElement.classList.contains("island-state-restoring")) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.documentElement.classList.remove("island-state-restoring");
+    }));
+  }
+  if (collapseButton) collapseButton.addEventListener("click", () => {
+    applySidebarCollapsed(!sidebarCollapsed);
+  });
+
   // Both mouse buttons orbit the island camera; suppress the browser context menu.
   canvas.addEventListener("contextmenu", (event) => {
     event.preventDefault();
@@ -1365,7 +1394,7 @@
   });
   reducedMotion.addEventListener("change", () => {
     stopLoop();
-    render(performance.now() * 0.001);
+    if (!sidebarCollapsed || zoomed) render(performance.now() * 0.001);
     startLoop();
   });
   let canvasResizeObserver = null;

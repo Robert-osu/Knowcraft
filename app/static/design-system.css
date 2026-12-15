@@ -112,7 +112,9 @@ dialog::backdrop { background:var(--color-overlay); }
   border-color: var(--color-accent);
 }
 :root[data-theme="neural"] .primary-button:hover,
-:root[data-theme="neural"] #add-flashcard:hover {
+:root[data-theme="neural"] .primary-button:focus-visible,
+:root[data-theme="neural"] #add-flashcard:hover,
+:root[data-theme="neural"] #add-flashcard:focus-visible {
   color: var(--color-accent-contrast);
   background: var(--color-accent-hover);
   border-color: var(--color-accent-hover);

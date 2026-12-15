@@ -335,7 +335,7 @@
     // At a dead end it is attempted unconditionally.
     const degree = (current.links || []).filter(link => !link.fading).length;
     const buildChance = Math.min(.42, .42 / (1 + Math.max(0, degree - 2) * .7));
-    const shouldBuild = growthAvailable && nodes.length < 2200 &&
+    const shouldBuild = growthAvailable && graphModel.nodes.length < 2200 &&
       (options.length === 0 || Math.random() < buildChance);
 
     if (shouldBuild) {

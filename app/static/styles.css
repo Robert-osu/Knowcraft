@@ -1943,9 +1943,9 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
     position: absolute;
     top: 24px;
     left: 0;
-    width: 146px;
+    width: 162px;
     padding: 0;
-    transform: translateX(-86px);
+    transform: translateX(-102px);
     opacity: 1;
     pointer-events: none;
     transition: transform .42s cubic-bezier(.2,.75,.25,1), opacity .22s ease;

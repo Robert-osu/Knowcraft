@@ -1854,18 +1854,26 @@ body.app-modal-open{overflow:hidden}
 }
 
 
-/* Fixed header actions: notifications sit immediately before the project link. */
+/* One fixed action cluster keeps the eye, notifications and project link aligned. */
 .header-fixed-actions {
   position: fixed;
-  top: 0;
+  top: 14px;
   right: 18px;
-  z-index: 100;
+  z-index: 10000;
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.header-fixed-actions .github-link--fixed {
+.header-fixed-actions .github-link--fixed { position: static; }
+.header-fixed-actions .interface-visibility-toggle {
   position: static;
+  flex: 0 0 42px;
+}
+body.interface-hidden > :not(#knowledge-grid-background):not(#knowledge-grid-mask):not(#knowledge-grid-dynamic):not(.header-fixed-actions) {
+  display: none !important;
+}
+body.interface-hidden .header-fixed-actions > :not(#interface-visibility-toggle) {
+  display: none !important;
 }
 .notifications-button {
   display: grid;
@@ -2013,7 +2021,14 @@ body.app-modal-open{overflow:hidden}
   line-height: 1.5;
 }
 @media(max-width:560px) {
-  .header-fixed-actions { top: 0; right: 10px; gap: 6px; }
+  .header-fixed-actions { top: 10px; right: 10px; gap: 6px; }
+  .header-fixed-actions .interface-visibility-toggle {
+    flex-basis: 36px;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .header-fixed-actions .interface-visibility-toggle svg { width: 19px; height: 19px; }
   .header-fixed-actions .github-link--fixed { font-size: var(--font-sm); padding: 7px 9px; }
   .notifications-button { width: 34px; height: 34px; padding: 7px; }
   .notifications-button svg { width: 18px; height: 18px; transform: scaleX(1.2); }
@@ -2468,12 +2483,9 @@ body.app-modal-open{overflow:hidden}
 .theme-preview-neural i:nth-child(3) { background: #0b3447; }
 
 
-/* Floating control for temporarily clearing the workspace. */
+/* Eye control: part of the shared fixed action cluster. */
 .interface-visibility-toggle {
-  position: fixed;
-  top: 14px;
-  right: 16px;
-  z-index: 10000;
+  position: static;
   display: grid;
   place-items: center;
   width: 42px;
@@ -2506,16 +2518,6 @@ body.app-modal-open{overflow:hidden}
   background: rgba(5, 22, 40, .88);
   border-color: rgba(0, 223, 244, .38);
   box-shadow: 0 5px 18px rgba(0, 10, 24, .3);
-}
-body.interface-hidden > :not(#knowledge-grid-background):not(#knowledge-grid-mask):not(#knowledge-grid-dynamic):not(#interface-visibility-toggle) {
-  display: none !important;
-}
-body.interface-hidden #interface-visibility-toggle {
-  top: 14px;
-  right: 16px;
-}
-@media (max-width: 560px) {
-  .interface-visibility-toggle { top: 10px; right: 10px; }
 }
 
 

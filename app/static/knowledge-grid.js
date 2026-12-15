@@ -45,7 +45,6 @@
   const crowdedNodeCandidates = new Set();
   let positionX = new Float32Array(0), positionY = new Float32Array(0);
   let palette = null;
-  let previousMask = null;
   const staticCanvas = document.createElement("canvas");
   const staticCtx = staticCanvas.getContext("2d", { alpha: true });
   let staticCacheDirty = true;
@@ -151,389 +150,22 @@
     onGraphVisualChange: () => { staticCacheDirty = true; },
     getNow: () => performance.now()
   });
-  function moved(node) {
-    let x = node.x, y = node.y;
-    if (pointer.active && !reducedMotion.matches) {
-      const dx = x - pointer.x, dy = y - pointer.y, distanceToPointer = Math.hypot(dx, dy);
-      if (distanceToPointer < 175 && distanceToPointer > .1) {
-        const force = Math.pow(1 - distanceToPointer / 175, 2) * 13;
-        x += dx / distanceToPointer * force;
-        y += dy / distanceToPointer * force;
-      }
-    }
-    return { x, y };
-  }
-
-  // [MODULE 05A: RENDERER — graph primitives]
-  // Read-only presentation of graph state.
-  function drawLink(link, xs, ys, targetCtx = ctx) {
-    const ax = xs[link.a.index], ay = ys[link.a.index];
-    const bx = xs[link.b.index], by = ys[link.b.index];
-    const dx = bx - ax, dy = by - ay;
-    const control = {
-      x: (ax + bx) * .5 - dy * link.bend * link.side,
-      y: (ay + by) * .5 + dx * link.bend * link.side
-    };
-    const progress = link.retractFrom
-      ? Math.max(0, Math.min(1, link.retractFrom.retractProgress || 0)) : 0;
-    const t0 = link.retractFrom === link.a ? progress : 0;
-    const t1 = link.retractFrom === link.b ? 1 - progress : 1;
-    const inv = 1 - t0;
-    const start = {
-      x: inv * inv * ax + 2 * inv * t0 * control.x + t0 * t0 * bx,
-      y: inv * inv * ay + 2 * inv * t0 * control.y + t0 * t0 * by
-    };
-    const endInv = 1 - t1;
-    const end = {
-      x: endInv * endInv * ax + 2 * endInv * t1 * control.x + t1 * t1 * bx,
-      y: endInv * endInv * ay + 2 * endInv * t1 * control.y + t1 * t1 * by
-    };
-    const derivative = {
-      x: 2 * (inv * (control.x - ax) + t0 * (bx - control.x)),
-      y: 2 * (inv * (control.y - ay) + t0 * (by - control.y))
-    };
-    const span = t1 - t0;
-    targetCtx.moveTo(start.x, start.y);
-    targetCtx.quadraticCurveTo(
-      start.x + derivative.x * span * .5,
-      start.y + derivative.y * span * .5,
-      end.x, end.y
-    );
-  }
-
-  const SPIDER_HIPS = [1.8, 0, -1.8];
-  const SPIDER_KNEE_FAN = [1.35, .15, -1.05];
-  const SPIDER_STRIDE = [34, 27, 20];
-
-  // [MODULE 05B: RENDERER — spider presentation]
-  // Draws an agent; must not advance its route or persist state.
-  function drawSpider(agent, now, neural) {
-    // A malformed/legacy snapshot must never take down the entire canvas.
-    if (!agent || !agent.from || !agent.to || !agent.link) return;
-    const gaitPhase = agent.gaitPhase || 0;
-
-    ctx.save();
-    ctx.translate(agent.x, agent.y);
-    ctx.rotate(agent.angle);
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    const legColor = neural ? "rgba(0,238,255,.92)" : "rgba(39,49,72,.94)";
-    const jointColor = neural ? "#54f5ff" : "#647493";
-    const bodyColor = neural ? "#071827" : "#263149";
-    const bodyEdge = neural ? "rgba(0,224,245,.8)" : "rgba(107,126,163,.85)";
-    // Three leg pairs per side (six legs total), moving in three
-    // alternating diagonal pairs. The other four feet remain in stance.
-    // Attach the legs along the thorax with a compact, naturally fanned stance.
-    // Spread the attachment points along the thorax without changing leg proportions.
-    // kneeFan and all relative knee/foot offsets stay unchanged, so each leg keeps its shape.
-    // Project both ends of the current thread into the spider's local frame.
-    // Feet are kept between these limits so a stride cannot overshoot a junction
-    // and visibly step into empty space at the end of a short thread.
-    const cos = Math.cos(agent.angle);
-    const sin = Math.sin(agent.angle);
-    const fromDx = agent.from.x - agent.x;
-    const fromDy = agent.from.y - agent.y;
-    const toDx = agent.to.x - agent.x;
-    const toDy = agent.to.y - agent.y;
-    const threadStartX = fromDx * cos + fromDy * sin;
-    const threadEndX = toDx * cos + toDy * sin;
-    const footMinX = Math.min(threadStartX, threadEndX, 0);
-    const footMaxX = Math.max(threadStartX, threadEndX, 0);
-
-    for (let pair = 0; pair < 3; pair += 1) {
-      for (const side of [-1, 1]) {
-        const group = (pair + (side > 0 ? 1 : 0)) % 3;
-        const phase = ((gaitPhase + group / 3) % 1 + 1) % 1;
-        const swingDuration = 1 / 3;
-        const hipX = SPIDER_HIPS[pair];
-        const splay = Math.max(0, Math.min(1, agent.fallPose || 0));
-        const hipY = side * (1.45 + splay * .35);
-        const stride = SPIDER_STRIDE[pair];
-        const strideStart = stride * .43;
-        let kneeX;
-        let kneeY;
-        let footX;
-        let footY;
-
-        // During stance the foot is fixed to the web. Relative to the moving
-        // body it travels smoothly from ahead to behind; all six support feet
-        // remain planted while only the active diagonal pair is lifted.
-        if (phase >= swingDuration) {
-          const stance = (phase - swingDuration) / (1 - swingDuration);
-          footX = hipX + strideStart - stride * stance;
-          footY = 0;
-          kneeX = hipX + SPIDER_KNEE_FAN[pair] + (footX - hipX) * .22;
-          kneeY = side * (7.4 + splay * 4.2);
-          footX += (pair - 1) * splay * 5;
-          footY = side * splay * 8;
-        } else {
-          // Only the distal tip leaves the silk. It travels forward along the
-          // thread axis (local X); the small normal offset lifts it clear of
-          // the line, then returns it to y=0 for magnetic contact.
-          const swing = phase / swingDuration;
-          const alongThread = swing * swing * (3 - 2 * swing);
-          const lift = Math.sin(swing * Math.PI) * 8;
-          footX = hipX + strideStart - stride + stride * alongThread +
-            (pair - 1) * splay * 5;
-          // During the drop, legs fan outward; the ordinary stepping lift
-          // remains visible underneath that wider pose.
-          footY = side * (lift + splay * 8);
-
-          // Keep the same forward/backward knee path, while lifting the knee
-          // outward with the foot instead of leaving it pressed against the line.
-          kneeX = hipX + SPIDER_KNEE_FAN[pair] + (footX - hipX) * .22;
-          kneeY = side * (7.4 + lift * .7 + splay * 4.2);
-        }
-
-        // Clamp the actual contact point to the current thread segment.
-        // This matters most when the spider reaches a short link's endpoint.
-        footX = Math.max(footMinX, Math.min(footMaxX, footX));
-
-        ctx.strokeStyle = legColor;
-        // Both sides use identical opacity and thickness; neither side is dimmed.
-        ctx.globalAlpha = 1;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(hipX, hipY);
-        ctx.lineTo(kneeX, kneeY);
-        ctx.lineTo(footX, footY);
-        ctx.stroke();
-
-        // Rounded knee joint emphasizes the articulation instead of a straight line.
-        ctx.fillStyle = jointColor;
-        ctx.beginPath();
-        ctx.arc(kneeX, kneeY, .72, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Show the hooked contact only while the foot is planted on the web.
-        // During swing the tip is visibly lifted and has no silk contact.
-        if (phase >= swingDuration) {
-          ctx.lineWidth = .95;
-          ctx.beginPath();
-          ctx.moveTo(footX, footY);
-          ctx.lineTo(Math.max(footMinX, Math.min(footMaxX, footX + .9)), footY);
-          ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-      }
-    }
-    // A heavier abdomen and a separate head give the spider a readable body.
-    ctx.fillStyle = bodyColor;
-    ctx.strokeStyle = bodyEdge;
-    ctx.lineWidth = neural ? .72 : .58;
-    ctx.beginPath();
-    ctx.ellipse(-3.0, 0, 4.25, 2.85, -.12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.ellipse(2.0, 0, 2.65, 2.05, .04, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Forward-facing eyes and short chelicerae make the head unmistakable.
-    ctx.fillStyle = neural ? "#8dfaff" : "#b6c4df";
-    ctx.beginPath();
-    ctx.arc(3.55, -.78, .48, 0, Math.PI * 2);
-    ctx.arc(3.55, .78, .48, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = legColor;
-    ctx.lineWidth = .85;
-    ctx.beginPath();
-    ctx.moveTo(3.45, -.95);
-    ctx.quadraticCurveTo(4.8, -1.8, 5.0, -1.25);
-    ctx.moveTo(3.45, .95);
-    ctx.quadraticCurveTo(4.8, 1.8, 5.0, 1.25);
-    ctx.stroke();
-
-    ctx.fillStyle = neural ? "rgba(0,220,240,.22)" : "rgba(153,171,205,.28)";
-    ctx.beginPath();
-    ctx.ellipse(-3.45, 0, 2.15, 1.05, -.12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawNode(targetCtx, node, alpha = 1) {
-    if (alpha <= .01) return;
-    targetCtx.globalAlpha = alpha;
-    targetCtx.beginPath();
-    targetCtx.arc(node.x, node.y, node.weight, 0, Math.PI * 2);
-    targetCtx.fillStyle = node.seed > .72
-      ? (palette?.violet || "rgba(126,111,202,.36)")
-      : (palette?.dot || "rgba(88,111,174,.3)");
-    targetCtx.fill();
-  }
-
-  function rebuildStaticCache() {
-    // Resizing a canvas clears its backing store. Only resize when the actual
-    // pixel dimensions changed; ordinary cache refreshes must not reset it.
-    if (staticCanvas.width !== canvas.width) staticCanvas.width = canvas.width;
-    if (staticCanvas.height !== canvas.height) staticCanvas.height = canvas.height;
-    staticCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    staticCtx.clearRect(0, 0, width, height);
-    staticCtx.beginPath();
-    for (const link of links) {
-      if (link.dynamic || link.fading || link.alpha <= .01) continue;
-      staticCtx.globalAlpha = link.alpha;
-      drawLink(link, positionX, positionY, staticCtx);
-    }
-    staticCtx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
-    staticCtx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
-    staticCtx.stroke();
-    staticCtx.globalAlpha = 1;
-    for (const node of nodes) if (!node.dynamic) drawNode(staticCtx, node, node.alpha);
-    staticCacheDirty = false;
-  }
-
-  // [MODULE 05C: RENDERER — frame composition and canvas caches]
-  // Composes the visible frame from already-computed model state.
-  function draw(now = performance.now()) {
-    if (document.hidden) return;
-    if (staticCacheDirty) {
-      rebuildStaticCache();
-      baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      baseCtx.clearRect(0, 0, width, height);
-      baseCtx.drawImage(staticCanvas, 0, 0, width, height);
-    }
-    // Erase only the previous mask footprint, then place an opaque patch
-    // beneath the dynamic canvas. The original static canvas is never modified.
-    if (previousMask) {
-      maskCtx.clearRect(previousMask.x - previousMask.radius,
-        previousMask.y - previousMask.radius,
-        previousMask.radius * 2, previousMask.radius * 2);
-      previousMask = null;
-    }
-    if (pointer.active && !reducedMotion.matches) {
-      const maskRadius = 175 + 18;
-      const affectedNodes = graphModel.querySpatialNodes(pointer, maskRadius);
-      const affectedLinks = new Set();
-      for (const node of affectedNodes) {
-        for (const link of node.links || []) affectedLinks.add(link);
-      }
-
-      // Erase only the original geometry belonging to nearby nodes. The
-      // displaced versions are painted by the transparent dynamic layer.
-      maskCtx.save();
-      maskCtx.beginPath();
-      maskCtx.arc(pointer.x, pointer.y, maskRadius, 0, Math.PI * 2);
-      maskCtx.clip();
-      maskCtx.strokeStyle = palette?.background || "#f5f6f8";
-      maskCtx.fillStyle = palette?.background || "#f5f6f8";
-      maskCtx.lineWidth = 3.2;
-      maskCtx.lineCap = "round";
-      maskCtx.lineJoin = "round";
-
-      for (const link of affectedLinks) {
-        if (link.dynamic || link.fading || link.alpha <= .01) continue;
-        const a = link.a, b = link.b;
-        const dx = b.x - a.x, dy = b.y - a.y;
-        maskCtx.globalAlpha = link.alpha ?? 1;
-        maskCtx.beginPath();
-        maskCtx.moveTo(a.x, a.y);
-        maskCtx.quadraticCurveTo((a.x + b.x) * .5 - dy * link.bend * link.side,
-          (a.y + b.y) * .5 + dx * link.bend * link.side, b.x, b.y);
-        maskCtx.stroke();
-      }
-
-      maskCtx.globalAlpha = 1;
-      for (const node of affectedNodes) {
-        if (node.dynamic) continue;
-        maskCtx.beginPath();
-        maskCtx.arc(node.x, node.y, node.weight + 1.8, 0, Math.PI * 2);
-        maskCtx.fill();
-      }
-      maskCtx.restore();
-      previousMask = { x: pointer.x, y: pointer.y, radius: maskRadius };
-    }
-
-    ctx.clearRect(0, 0, width, height);
-
-    // Locally redraw the cached mesh with cursor displacement, leaving the rest untouched.
-    if (pointer.active && !reducedMotion.matches) {
-      const influenceRadius = 175;
-      const redrawRadius = influenceRadius + 18;
-      const isNeuralTheme = document.documentElement.dataset.theme === "neural";
-      const affected = new Map();
-      for (const node of graphModel.querySpatialNodes(pointer, redrawRadius)) {
-        affected.set(node, moved(node));
-      }
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(pointer.x, pointer.y, redrawRadius, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.clearRect(pointer.x - redrawRadius, pointer.y - redrawRadius,
-        redrawRadius * 2, redrawRadius * 2);
-
-      // Gather connections from the nearby nodes instead of scanning the
-      // entire graph's link array on every cursor frame.
-      const affectedLinks = new Set();
-      for (const node of affected.keys()) {
-        for (const link of node.links || []) affectedLinks.add(link);
-      }
-
-      // Redraw displaced threads with their original palette and opacity.
-      // Hover emphasis is reserved for nodes; threads receive no highlight.
-      ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
-      ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
-      for (const link of affectedLinks) {
-        if (link.dynamic || link.fading) continue;
-        const a = affected.get(link.a) || link.a;
-        const b = affected.get(link.b) || link.b;
-        const dx = b.x - a.x, dy = b.y - a.y;
-        ctx.globalAlpha = link.alpha ?? 1;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.quadraticCurveTo((a.x + b.x) * .5 - dy * link.bend * link.side,
-          (a.y + b.y) * .5 + dx * link.bend * link.side, b.x, b.y);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-
-      for (const [node, point] of affected) {
-        if (node.dynamic) continue;
-        const distanceToPointer = Math.hypot(node.x - pointer.x, node.y - pointer.y);
-        if (distanceToPointer >= influenceRadius) continue;
-        const proximity = 1 - distanceToPointer / influenceRadius;
-        ctx.globalAlpha = 1;
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, node.weight, 0, Math.PI * 2);
-        ctx.fillStyle = node.seed > .72
-          ? (palette?.violet || "rgba(126,111,202,.36)")
-          : (palette?.dot || "rgba(88,111,174,.3)");
-        ctx.fill();
-
-        // Brighten the existing node color instead of replacing it with a
-        // generic hover color. The white overlay preserves its original hue.
-        ctx.globalAlpha = proximity * (isNeuralTheme ? .24 : .3);
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, node.weight, 0, Math.PI * 2);
-        ctx.fillStyle = "#fff";
-        ctx.fill();
-      }
-      ctx.restore();
-      ctx.globalAlpha = 1;
-    }
-
-    // Draw transient growth/removal elements after the cursor's clipped redraw.
-    // Otherwise clearRect() erases them wherever the pointer influence overlaps.
-    ctx.beginPath();
-    for (const link of dynamicLinks) {
-      if (link.alpha <= .01) continue;
-      ctx.globalAlpha = link.alpha;
-      drawLink(link, positionX, positionY);
-    }
-    ctx.lineWidth = document.documentElement.dataset.theme === "neural" ? 1.05 : .85;
-    ctx.strokeStyle = palette?.line || "rgba(77,94,153,.12)";
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    for (const node of dynamicNodes) drawNode(ctx, node, node.alpha);
-
-    const neural = document.documentElement.dataset.theme === "neural";
-    for (const agent of spiderRuntime.agents) drawSpider(agent, now, neural);
-  }
+  // [MODULE 05: RENDERER]
+  const rendererFactory = window.KnowcraftGridRenderer;
+  if (!rendererFactory) return;
+  const renderer = rendererFactory.create({
+    canvas, baseCtx, maskCtx, ctx, staticCanvas, staticCtx,
+    graphModel, spiderRuntime, dynamicNodes, dynamicLinks, reducedMotion,
+    getViewport: () => ({ width, height }),
+    getDpr: () => dpr,
+    getPositionX: () => positionX,
+    getPositionY: () => positionY,
+    getPalette: () => palette,
+    getPointer: () => pointer,
+    isStaticCacheDirty: () => staticCacheDirty,
+    clearStaticCacheDirty: () => { staticCacheDirty = false; }
+  });
+  function draw(now) { renderer.draw(now); }
 
   // [MODULE 06: SCHEDULER / SIMULATION LOOP]
   // Advances runtime state, then asks the renderer to present it.
@@ -644,7 +276,7 @@
       maskCanvas.height = canvas.height;
       overlayCanvas.width = canvas.width;
       overlayCanvas.height = canvas.height;
-      previousMask = null;
+      renderer.resetMask();
       baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -679,7 +311,7 @@
       baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      previousMask = null;
+      renderer.resetMask();
       staticCacheDirty = true;
     }
 

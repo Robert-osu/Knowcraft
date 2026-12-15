@@ -154,7 +154,7 @@
     ));
   }
 
-  function createController({ graphModel, getViewport, refreshCrowdedCandidate }) {
+  function createController({ graphModel, getViewport }) {
     let ready = false;
     let restoredFromStorage = false;
     function getGraphData() {
@@ -171,7 +171,7 @@
       const snapshot = readGraphSnapshot();
       if (!snapshot) return false;
       const { width, height } = getViewport();
-      const restored = graphModel.hydrate(snapshot, width, height, refreshCrowdedCandidate);
+      const restored = graphModel.hydrate(snapshot, width, height);
       if (!restored) return false;
       ready = true;
       restoredFromStorage = true;

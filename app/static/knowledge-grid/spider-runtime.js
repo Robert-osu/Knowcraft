@@ -76,7 +76,13 @@
       agent.targetAngle = targetAngle;
     }
 
+    function rebuildCrowdedCandidates() {
+      crowdedNodeCandidates.clear();
+      for (const node of graphModel.nodes) refreshCrowdedCandidate(node);
+    }
+
     function start() {
+      rebuildCrowdedCandidates();
       const nodes = graphModel.nodes;
       if (!nodes.length) {
         agents.splice(0, agents.length);
@@ -144,7 +150,12 @@
     let retractingCrowdedNode = null;
     let lastSpiderGrowthAt = -Infinity;
     function addLink(a, b, type = "thread", alpha = 1) {
-      return graphModel.addLink(a, b, type, alpha, { dynamicLinks, refreshCrowdedCandidate });
+      const link = graphModel.addLink(a, b, type, alpha, { dynamicLinks });
+      if (link) {
+        refreshCrowdedCandidate(a);
+        refreshCrowdedCandidate(b);
+      }
+      return link;
     }
     function growFromJunction(current, previous, neighbors) {
       if (graphModel.nodes.length >= 2200) return null;
@@ -178,7 +189,8 @@
         onGraphMutation();
         const travelLink = addLink(current, node, "thread", 0);
         if (!travelLink) {
-          graphModel.removeNode(node, { dynamicNodes, dynamicLinks, refreshCrowdedCandidate });
+          graphModel.removeNode(node, { dynamicNodes, dynamicLinks });
+          refreshCrowdedCandidate(current);
           onGraphMutation();
           return null;
         }
@@ -467,6 +479,7 @@
       advance,
       completeRetraction,
       refreshCrowdedCandidate,
+      rebuildCrowdedCandidates,
       crowdedNodeCandidates,
       dynamicNodes,
       dynamicLinks,

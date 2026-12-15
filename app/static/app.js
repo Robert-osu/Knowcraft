@@ -1282,42 +1282,20 @@ function createForgottenCardModal() {
   modal.setAttribute("aria-modal", "true");
   modal.setAttribute("aria-label", "Карточка после ответа «Забыл»");
 
-  // One shared card shell: border, background, shadow and dimensions never split.
-  const cardShell = document.createElement("div");
-  cardShell.className = "review-card forgotten-card-modal-card";
+  // Reuse the exact rendered review card, including its text markup, spacing,
+  // media, badges and typography. Only remove IDs to avoid collisions with the
+  // original card that remains mounted underneath the modal.
+  const cardShell = source.cloneNode(true);
+  cardShell.removeAttribute("id");
+  cardShell.classList.add("forgotten-card-modal-card");
+  cardShell.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
+  const sourceRect = source.getBoundingClientRect();
   const flip = document.createElement("div");
   flip.className = "forgotten-card-flip";
   const flipInner = document.createElement("div");
   flipInner.className = "forgotten-card-flip-inner";
-
-  const makeFace = (value, isHtml, scaleType, isBack = false) => {
-    const face = document.createElement("div");
-    face.className = "forgotten-card-face" + (isBack ? " forgotten-card-face-back" : "");
-    const header = source.querySelector(".review-card-top")?.cloneNode(true);
-    const symbol = source.querySelector(".review-card-symbol")?.cloneNode(true);
-    const difficulty = source.querySelector(".review-difficulty")?.cloneNode(true);
-    if (header) face.appendChild(header);
-    if (symbol) face.appendChild(symbol);
-    if (difficulty) face.appendChild(difficulty);
-    const body = document.createElement("div");
-    body.className = "review-side-content";
-    const inner = document.createElement("div");
-    inner.className = "review-side-content-inner";
-    const text = document.createElement("div");
-    text.className = "forgotten-card-text";
-    text.innerHTML = isHtml ? value : esc(value || "");
-    applyReviewTextScale(text, scaleType);
-    inner.appendChild(text);
-    body.appendChild(inner);
-    face.appendChild(body);
-    return face;
-  };
-
-  const front = makeFace(state.currentCard.question, state.currentCard.question_is_html, "question");
-  const back = makeFace(state.currentCard.answer, state.currentCard.answer_is_html, "answer", true);
-  flipInner.append(front, back);
+  flipInner.appendChild(cardShell);
   flip.appendChild(flipInner);
-  cardShell.appendChild(flip);
 
   const content = document.createElement("div");
   content.className = "forgotten-card-modal-content";
@@ -1328,7 +1306,8 @@ function createForgottenCardModal() {
   confirm.type = "button";
   confirm.className = "primary-button forgotten-card-confirm";
   confirm.textContent = "Подтвердить";
-  content.append(cardShell, note, confirm);
+  content.style.width = Math.max(220, Math.round(sourceRect.width)) + "px";
+  content.append(flip, note, confirm);
   modal.appendChild(content);
 
   const explosion = document.createElement("div");
@@ -1382,7 +1361,7 @@ function createForgottenCardModal() {
     const rarity = card.rarity || "common";
     cardShell.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
     cardShell.classList.add("rarity-surface-" + rarity);
-    [front, back].forEach(face => {
+    [cardShell].forEach(face => {
       const badge = face.querySelector(".rarity-badge");
       if (badge) {
         badge.className = "rarity-badge rarity-" + rarity;

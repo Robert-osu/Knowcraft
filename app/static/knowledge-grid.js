@@ -304,9 +304,10 @@
       // New growth must remain fully inside the visible viewport.
       if (x < 24 || x > width - 24 || y < 24 || y > height - 24) continue;
       if (graphModel.querySpatialNodes({ x, y }, 42).length) continue;
+      const nodeId = graphModel.allocateNodeId();
       const node = {
-        x, y, weight: .85, id: graphModel.allocateNodeId(), index: nodes.length,
-        seed: graphModel.noise(nextNodeId, 0, 41), alpha: 0, dynamic: true, born: performance.now(),
+        x, y, weight: .85, id: nodeId, index: nodes.length,
+        seed: graphModel.noise(nodeId + 1, 0, 41), alpha: 0, dynamic: true, born: performance.now(),
         pendingAnchor: anchor || null,
         freshGrowth: true
       };

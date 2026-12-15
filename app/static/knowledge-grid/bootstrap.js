@@ -5,12 +5,8 @@
     function initializeGraph() {
       const { width, height } = getViewport();
       const restored = graphPersistence.restoreGraph();
-      if (restored) {
-      } else {
-        graphModel.buildGraph({
-          width,
-          height
-        });
+      if (!restored) {
+        graphModel.buildGraph({ width, height });
         graphPersistence.saveInitialGraph();
       }
 

@@ -1321,10 +1321,11 @@
   const expandButton = holder.querySelector(".sidebar-island-expand");
   if (expandButton) expandButton.addEventListener("click", openZoom);
 
-  const collapseButton = holder.parentElement?.querySelector(".sidebar-island-toggle");
+  const islandShell = holder.parentElement;
+  const collapseButton = islandShell?.querySelector(".sidebar-island-toggle");
   const applySidebarCollapsed = (collapsed) => {
     sidebarCollapsed = Boolean(collapsed);
-    holder.classList.toggle("is-collapsed", sidebarCollapsed);
+    islandShell?.classList.toggle("is-collapsed", sidebarCollapsed);
     if (collapseButton) {
       collapseButton.setAttribute("aria-expanded", String(!sidebarCollapsed));
       collapseButton.setAttribute("aria-label", sidebarCollapsed ? "Показать остров" : "Скрыть остров");

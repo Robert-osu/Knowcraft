@@ -1250,7 +1250,11 @@
     const barWidth = 54;
     const barHeight = 5;
     const x = clamp(body.x - barWidth / 2, 6, width - barWidth - 6);
-    const y = Math.max(10, body.y - 34);
+    // Keep the single rage meter attached to the spider while it is dragged.
+    // If there is no room above the body, place it just below instead of
+    // pinning it to the viewport edge and making it look like a second meter.
+    const preferredY = body.y - 34;
+    const y = preferredY >= 10 ? preferredY : Math.min(height - barHeight - 6, body.y + 22);
     const tier = Math.min(3, Math.floor(spiderHeat / 25));
     const colors = ["#8bcf9b", "#e5cf72", "#ed985c", "#ef5d67"];
     ctx.save();

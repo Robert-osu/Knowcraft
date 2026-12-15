@@ -476,11 +476,8 @@
       advance,
       completeRetraction,
       refreshCrowdedCandidate,
-      rebuildCrowdedCandidates,
-      crowdedNodeCandidates,
       dynamicNodes,
       dynamicLinks,
-      get checkpointReady() { return checkpointReady; }
     });
   }
 

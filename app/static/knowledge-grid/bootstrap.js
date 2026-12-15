@@ -1,18 +1,16 @@
 /* Knowcraft background grid — startup orchestration. */
 (() => {
   "use strict";
-  function createBootstrap({ graphModel, graphPersistence, spiderRuntime, renderer, getViewport }) {
+  function createBootstrap({ graphModel, graphPersistence, spiderRuntime, getViewport }) {
     function initializeGraph() {
       const { width, height } = getViewport();
       const restored = graphPersistence.restoreGraph();
       if (restored) {
-        renderer.syncGraph();
       } else {
         graphModel.buildGraph({
           width,
           height
         });
-        renderer.syncGraph();
         graphPersistence.saveInitialGraph();
       }
 

@@ -1,6 +1,7 @@
 /* Knowcraft knowledge field: a quiet, interactive canvas layer. */
 #knowledge-grid-background,
 #knowledge-grid-mask,
+#knowledge-grid-cursor,
 #knowledge-grid-dynamic {
   filter: none;
   box-shadow: none;
@@ -9,6 +10,7 @@
 }
 #knowledge-grid-background,
 #knowledge-grid-mask,
+#knowledge-grid-cursor,
 #knowledge-grid-dynamic {
   position: fixed;
   inset: 0;
@@ -24,6 +26,10 @@
 #knowledge-grid-mask {
   z-index: 0;
   opacity: 1;
+}
+#knowledge-grid-cursor {
+  z-index: 1;
+  opacity: .78;
 }
 #knowledge-grid-dynamic {
   z-index: 1;

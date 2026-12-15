@@ -37,8 +37,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,text
 input::placeholder,textarea::placeholder { color:var(--color-text-subtle); }
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,[role="button"]:focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
 .full-input:focus,.program-node-number:focus { outline:2px solid var(--color-focus); border-color:var(--color-accent); }
-.primary-button,#add-flashcard { color:var(--color-accent-contrast); background:var(--color-accent); border-color:var(--color-accent); transition:var(--transition-ui),transform .16s ease; }
-.primary-button:hover,#add-flashcard:hover { color:var(--color-accent-contrast); background:var(--color-accent-hover); border-color:var(--color-accent-hover); }
+.primary-button { color:var(--color-accent-contrast); background:var(--color-accent); border-color:var(--color-accent); transition:var(--transition-ui),transform .16s ease; }
+.primary-button:hover { color:var(--color-accent-contrast); background:var(--color-accent-hover); border-color:var(--color-accent-hover); }
 .secondary-button,.github-link,.icon-button,.flashcard-manager-actions button,.flashcard-list-actions button,.programmer-fullscreen-button,.programmer-pie-option,.programmer-zoom-control {
   color:var(--color-text); background:var(--color-surface-raised); border-color:var(--color-border); transition:var(--transition-ui);
 }
@@ -105,16 +105,13 @@ dialog::backdrop { background:var(--color-overlay); }
   background: var(--color-surface-raised);
   border-color: var(--color-border);
 }
-:root[data-theme="neural"] .primary-button,
-:root[data-theme="neural"] #add-flashcard {
+:root[data-theme="neural"] .primary-button {
   color: var(--color-accent-contrast);
   background: var(--color-accent);
   border-color: var(--color-accent);
 }
 :root[data-theme="neural"] .primary-button:hover,
-:root[data-theme="neural"] .primary-button:focus-visible,
-:root[data-theme="neural"] #add-flashcard:hover,
-:root[data-theme="neural"] #add-flashcard:focus-visible {
+:root[data-theme="neural"] .primary-button:focus-visible {
   color: var(--color-accent-contrast);
   background: var(--color-accent-hover);
   border-color: var(--color-accent-hover);
@@ -567,18 +564,18 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 #flashcard-stats.loading-shell .skeleton-block { background-color:var(--color-surface-muted); }
 
 
-/* Keep the destructive clear-all action readable on hover in both themes. */
-#clear-flashcards:hover,
-#clear-flashcards:focus-visible {
-  color: #fff;
-  background: var(--color-danger-hover);
-  border-color: var(--color-danger-hover);
+/* The danger-button base and hover tokens cover the default theme.
+   Neural needs an explicit rule because its secondary-button surface is more specific. */
+:root[data-theme="neural"] #clear-flashcards {
+  color:#fff;
+  background:var(--color-danger);
+  border-color:var(--color-danger);
 }
 :root[data-theme="neural"] #clear-flashcards:hover,
 :root[data-theme="neural"] #clear-flashcards:focus-visible {
-  color: #fff;
-  background: #c63f50;
-  border-color: #c63f50;
+  color:#fff;
+  background:#c63f50;
+  border-color:#c63f50;
 }
 
 

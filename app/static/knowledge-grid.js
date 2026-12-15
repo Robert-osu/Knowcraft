@@ -1378,7 +1378,11 @@
         // graph and allow it to be persisted with its initial spider positions.
         buildGraph();
         graphPersistenceReady = true;
-        allowInitialSpiderPlacement = true;
+        // buildGraph() runs before persistence is enabled, so its saveGraph()
+        // call is intentionally ignored. Commit this graph before storing
+        // spider node IDs that refer to it.
+        const initialGraphSaved = writeGraphSnapshot();
+        allowInitialSpiderPlacement = initialGraphSaved;
       }
       // A checkpoint is complete only when it contains three distinct node
       // IDs that actually exist in the graph we are about to use. A stale,

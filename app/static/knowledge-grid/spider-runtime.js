@@ -5,11 +5,19 @@
   function createSpiderRuntime({
     graphModel, persistence, getPointer, reducedMotion,
     getGraphRestored, getGraphReady, flushGraphSave, getViewport,
-    dynamicNodes, dynamicLinks, crowdedNodeCandidates, refreshCrowdedCandidate,
+    dynamicNodes, dynamicLinks,
     saveGraph, onGraphMutation, onGraphVisualChange, getNow
   }) {
     const agents = [];
+    const crowdedNodeCandidates = new Set();
     let checkpointReady = false;
+
+    function refreshCrowdedCandidate(node) {
+      if (!node) return;
+      const degree = (node.links || []).filter(link => !link.fading).length;
+      if (degree >= 8) crowdedNodeCandidates.add(node);
+      else crowdedNodeCandidates.delete(node);
+    }
 
     function saveCheckpoints() {
       if (!checkpointReady || !getGraphReady() || agents.length !== 3) return false;
@@ -447,6 +455,7 @@
     }
     function completeRetraction(node) {
       if (retractingCrowdedNode === node) retractingCrowdedNode = null;
+      crowdedNodeCandidates.delete(node);
     }
     return Object.freeze({
       agents,
@@ -456,6 +465,8 @@
       chooseNextLink,
       advance,
       completeRetraction,
+      refreshCrowdedCandidate,
+      crowdedNodeCandidates,
       get checkpointReady() { return checkpointReady; }
     });
   }

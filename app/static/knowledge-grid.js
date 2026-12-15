@@ -1,11 +1,5 @@
-// KNOWLEDGE GRID — module boundaries (staged modularization)
-// 01 bootstrap: DOM/canvas setup and dependency wiring
-// 02 graph-model: graph entities, adjacency, spatial index, generation and mutation
-// 03 persistence: graph snapshots and spider checkpoints (to be separated physically)
-// 04 spider-runtime: agent lifecycle, route selection, movement and growth
-// 05 renderer: static mesh, dynamic mesh and spider drawing
-// 06 scheduler: animation frame coordination
-// 07 viewport-controller: resize, theme, visibility and page lifecycle
+// KNOWLEDGE GRID ENTRYPOINT — DOM setup, module creation and dependency wiring.
+// Domain logic, persistence, rendering, simulation and browser events live in modules.
 (() => {
   const canvas = document.getElementById("knowledge-grid-background");
   if (!canvas) return;
@@ -32,7 +26,6 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointer = { x: -10000, y: -10000, active: false };
   let width = 0, height = 0, dpr = 1;
-    // Keep transient elements separately so animation never scans the full graph.
   // [MODULE 02: GRAPH MODEL]
   // Identity and spatial indexes are delegated to graph-model.js.
   const graphModelFactory = window.KnowcraftGridGraphModel;

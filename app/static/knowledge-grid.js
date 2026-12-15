@@ -50,7 +50,6 @@
   const staticCtx = staticCanvas.getContext("2d", { alpha: true });
   let staticCacheDirty = true;
   let allowInitialSpiderPlacement = false;
-  // Spider persistence is locked until graph and all spider routes are initialized.
   let graphPersistenceReady = false;
   let graphInitialized = false;
   let graphRestoredFromStorage = false;
@@ -127,9 +126,8 @@
     return true;
   }
 
-  // [MODULE 04A: SPIDER RUNTIME — lifecycle and checkpoint hydration]
-  // Builds agents from graph nodes; persistence calls will be routed through
-  // the persistence module during the physical split.
+  // [MODULE 04: SPIDER RUNTIME]
+  // The runtime owns agent state, route planning, movement and checkpoints.
   const spiderRuntimeFactory = window.KnowcraftGridSpiderRuntime;
   if (!spiderRuntimeFactory) return;
   const spiderRuntime = spiderRuntimeFactory.create({

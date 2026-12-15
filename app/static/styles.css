@@ -2746,7 +2746,7 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   overflow-wrap:anywhere;
 }
 
-/* Inset black frame for collection cards; does not change their outer dimensions. */
+/* Theme-aware 20px inset frame for collection cards; outer dimensions stay unchanged. */
 .collection-card{
-  box-shadow:inset 0 0 0 2px #000, 0 4px 12px color-mix(in srgb, var(--review-palette-deep) 24%, transparent) !important;
+  box-shadow:inset 0 0 0 20px var(--color-text, var(--ink)), 0 4px 12px color-mix(in srgb, var(--review-palette-deep) 24%, transparent) !important;
 }

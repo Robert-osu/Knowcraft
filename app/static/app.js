@@ -458,8 +458,7 @@ function renderFlashcardManager() {
       const actions = '<div class="flashcard-manager-actions"><button type="button" data-zoom-card="'+card.id+'" aria-label="Увеличить карточку" title="Увеличить карточку">⤢</button><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать" title="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить" title="Удалить">×</button></div>';
       const questionMarkup = card.question_is_html ? card.question : esc(card.question);
       if (state.cardView === "collection") {
-        const answerMarkup = card.answer_is_html ? card.answer : esc(card.answer || "Ответ не заполнен");
-        return '<article class="collection-card review-style-'+(getCollectionCardColor(card.id))+'" data-open-card="'+card.id+'" tabindex="0" role="button" aria-label="Показать ответ" aria-pressed="false"><div class="collection-card-inner"><div class="collection-card-face collection-card-front"><div class="collection-card-top"><span class="collection-card-category">'+esc(card.category || "Общее")+'</span></div><div class="collection-card-content"><div class="collection-card-symbol">◇</div><div class="collection-card-question">'+questionMarkup+'</div><p>'+esc(details || "Без категории")+'</p></div><div class="collection-card-bottom"><div class="collection-card-badges">'+badges+'</div>'+actions+'</div></div><div class="collection-card-face collection-card-back"><div class="collection-card-top"><span class="collection-card-category">'+esc(card.category || "Общее")+'</span><span class="collection-card-answer-label">ОТВЕТ</span></div><div class="collection-card-content"><div class="collection-card-answer">'+answerMarkup+'</div></div><div class="collection-card-bottom"><span class="collection-card-back-hint">Нажми, чтобы вернуться к вопросу</span></div></div></div></article>';
+        return '<article class="collection-card review-style-'+(getCollectionCardColor(card.id))+'" data-open-card="'+card.id+'" tabindex="0" role="button" aria-label="Открыть карточку"><div class="collection-card-top"><span class="collection-card-category">'+esc(card.category || "Общее")+'</span></div><div class="collection-card-content"><div class="collection-card-symbol">◇</div><div class="collection-card-question">'+questionMarkup+'</div><p>'+esc(details || "Без категории")+'</p></div><div class="collection-card-bottom"><div class="collection-card-badges">'+badges+'</div>'+actions+'</div></article>';
       }
       return '<article class="flashcard-manager-item" data-open-card="'+card.id+'"><div class="flashcard-manager-copy"><b>'+questionMarkup+'</b></div>'+actions+'</article>';
     }).join("");
@@ -871,13 +870,6 @@ document.addEventListener("click", event => {
   }
 });
 $("flashcard-manager-list").addEventListener("keydown", event => {
-  if ((event.key === "Enter" || event.key === " ") && event.target.matches(".collection-card[data-open-card]")) {
-    event.preventDefault();
-    const flipped = event.target.classList.toggle("is-flipped");
-    event.target.setAttribute("aria-pressed", String(flipped));
-    event.target.setAttribute("aria-label", flipped ? "Показать вопрос" : "Показать ответ");
-    return;
-  }
   if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-open-card]")) {
     event.preventDefault();
     const card = state.flashcards.find(item => item.id === Number(event.target.dataset.openCard));
@@ -895,12 +887,6 @@ $("flashcard-manager-list").addEventListener("click", async event => {
     return;
   }
   if (openButton && !editButton && !deleteButton && !zoomButton) {
-    if (openButton.matches(".collection-card")) {
-      const flipped = openButton.classList.toggle("is-flipped");
-      openButton.setAttribute("aria-pressed", String(flipped));
-      openButton.setAttribute("aria-label", flipped ? "Показать вопрос" : "Показать ответ");
-      return;
-    }
     const card = state.flashcards.find(item => item.id === Number(openButton.dataset.openCard));
     if (card) openCardZoom(card);
     return;

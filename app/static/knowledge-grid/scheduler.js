@@ -1,9 +1,72 @@
 /* Knowcraft background grid — single requestAnimationFrame scheduler. */
 (() => {
   "use strict";
-  function createScheduler({ update, render, isHidden, isReducedMotion, requestFrame, cancelFrame }) {
+  function createScheduler({
+    render, isHidden, isReducedMotion, requestFrame, cancelFrame,
+    spiderRuntime, graphModel, dynamicNodes, dynamicLinks, crowdedNodeCandidates,
+    refreshCrowdedCandidate, onGraphMutation, markCacheDirty, saveGraph
+  }) {
     let frameId = 0;
     let lastFrameAt = 0;
+
+  function update(deltaTime, now) {
+    spiderRuntime.advance(dt, now);
+
+    const completedRetractions = [];
+    for (const node of dynamicNodes) {
+      if (!node.retracting) continue;
+      const retractProgress = Math.min(1, node.retractProgress + deltaTime / 1050);
+      graphModel.updateNode(node, {
+        retractProgress,
+        weight: Math.max(.01, node.retractStartedWeight * (1 - retractProgress)),
+        alpha: 1 - retractProgress
+      });
+      if (retractProgress >= 1) completedRetractions.push(node);
+    }
+    if (completedRetractions.length) {
+      for (const node of completedRetractions) {
+        spiderRuntime.completeRetraction(node);
+        crowdedNodeCandidates.delete(node);
+      }
+      graphModel.removeNodes(completedRetractions, {
+        dynamicNodes, dynamicLinks, refreshCrowdedCandidate
+      });
+      onGraphMutation();
+      markCacheDirty();
+      saveGraph();
+    }
+
+    // Fade newly woven threads in and removed threads out without rebuilding the canvas graph.
+    for (const link of dynamicLinks) {
+      if (link.retractFrom) continue;
+      const alpha = link.alpha + ((link.targetAlpha ?? 1) - link.alpha) * .055;
+      if (!link.fading && alpha > .985) {
+        graphModel.updateLink(link, { alpha: 1, dynamic: false });
+        dynamicLinks.delete(link);
+        markCacheDirty();
+      } else {
+        graphModel.updateLink(link, { alpha });
+      }
+    }
+    for (const node of dynamicNodes) {
+      if (node.waitingForSpider || node.retracting) continue;
+      const alpha = node.alpha + (1 - node.alpha) * .045;
+      if (alpha > .985) {
+        graphModel.updateNode(node, { alpha: 1, dynamic: false });
+        dynamicNodes.delete(node);
+        markCacheDirty();
+      } else {
+        graphModel.updateNode(node, { alpha });
+      }
+    }
+    const expiredLinks = Array.from(dynamicLinks).filter(link => link.fading && link.alpha < .035);
+    if (expiredLinks.length) {
+      const expired = new Set(expiredLinks);
+      graphModel.removeLinks(expiredLinks, { dynamicLinks });
+      markCacheDirty();
+      saveGraph();
+    }
+  }
 
     function tick(now) {
       frameId = 0;

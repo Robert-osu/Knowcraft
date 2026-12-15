@@ -101,7 +101,8 @@
   const staticCanvas = document.createElement("canvas");
   const staticCtx = staticCanvas.getContext("2d", { alpha: true });
   let staticCacheDirty = true;
-  let spider = null, spiders = [], lastSpiderSaveAt = 0, lastSpiderGrowthAt = -Infinity;
+  let spider = null, spiders = [], lastSpiderGrowthAt = -Infinity;
+  let allowInitialSpiderPlacement = false;
   // Spider persistence is locked until graph and all spider routes are initialized.
   let spiderPersistenceReady = false;
   let graphPersistenceReady = false;
@@ -345,74 +346,50 @@
     return true;
   }
 
-  function readSavedSpider() {
-    try {
-      const value = JSON.parse(localStorage.getItem(SPIDER_STORAGE_KEY) || "null");
-      if (Array.isArray(value)) return value;
-      if (!value || !Number.isFinite(value.x) || !Number.isFinite(value.y)) return null;
-      return value;
-    } catch (_) { return null; }
-  }
-
   function saveSpiderPosition() {
-    // Persist the graph before its node IDs are referenced by spider checkpoints.
     if (!spiderPersistenceReady || !graphPersistenceReady || spiders.length !== 3) return;
     if (!flushGraphSave()) return;
     try {
-      const checkpoints = spiders.map(agent => {
-        // The last reached node is the stable checkpoint. While travelling,
-        // agent.from remains that node; it changes only after arrival.
-        if (!agent?.from || !nodes.includes(agent.from) || !Number.isInteger(agent.from.id)) {
-          throw new Error("Invalid spider checkpoint");
+      const savedNodes = spiders.map(agent => {
+        if (!agent.currentNode || !nodes.includes(agent.currentNode)) {
+          throw new Error("Invalid current node");
         }
-        const checkpoint = agent.progress >= 1 ? agent.to : agent.from;
-        if (!checkpoint || !nodes.includes(checkpoint) || !Number.isInteger(checkpoint.id)) {
-          throw new Error("Invalid reached-node checkpoint");
-        }
-        return { nodeId: checkpoint.id };
+        return { nodeId: agent.currentNode.id };
       });
-      localStorage.setItem(SPIDER_STORAGE_KEY, JSON.stringify(checkpoints));
-    } catch (_) {
-      // Preserve the previous complete set of checkpoints.
-    }
+      localStorage.setItem(SPIDER_STORAGE_KEY, JSON.stringify(savedNodes));
+    } catch (_) {}
   }
 
   function startSpider() {
     const candidates = links.filter(link => !link.fading);
-    const hasSavedSnapshot = localStorage.getItem(SPIDER_STORAGE_KEY) !== null;
-    const savedValue = readSavedSpider();
-    const savedList = Array.isArray(savedValue) ? savedValue : [];
+    let savedNodes = null;
+    try { savedNodes = JSON.parse(localStorage.getItem(SPIDER_STORAGE_KEY) || "null"); }
+    catch (_) {}
 
-    // Restore all three spiders from their exact last-reached node IDs.
-    // Never project coordinates, substitute another node, or create random
-    // routes when a saved checkpoint exists.
-    if (hasSavedSnapshot) {
-      if (savedList.length !== 3) {
+    if (savedNodes !== null) {
+      if (!Array.isArray(savedNodes) || savedNodes.length !== 3) {
         spiders = [];
         spider = null;
         spiderPersistenceReady = false;
         return;
       }
-      const restoredAgents = [];
-      for (const saved of savedList) {
-        const legacyNodeId = saved?.progress >= 1 && Number.isInteger(saved?.toId)
-          ? saved.toId : saved?.fromId;
-        const nodeId = Number.isInteger(saved?.nodeId) ? saved.nodeId :
-          Number.isInteger(legacyNodeId) ? legacyNodeId : null;
-        const checkpoint = nodeId === null ? null : nodes.find(node => node.id === nodeId);
-        if (!checkpoint) {
+      const restored = [];
+      for (const saved of savedNodes) {
+        const node = Number.isInteger(saved?.nodeId)
+          ? nodes.find(item => item.id === saved.nodeId) : null;
+        if (!node) {
           spiders = [];
           spider = null;
           spiderPersistenceReady = false;
           return;
         }
-        const edge = (checkpoint.links || [])
+        const edge = (node.links || [])
           .filter(link => !link.fading && link.alpha > .85)
           .slice()
           .sort((a, b) => {
-            const aOther = a.a === checkpoint ? a.b : a.a;
-            const bOther = b.a === checkpoint ? b.b : b.a;
-            return aOther.id - bOther.id;
+            const aNode = a.a === node ? a.b : a.a;
+            const bNode = b.a === node ? b.b : b.a;
+            return aNode.id - bNode.id;
           })[0];
         if (!edge) {
           spiders = [];
@@ -420,23 +397,14 @@
           spiderPersistenceReady = false;
           return;
         }
-        const neighbor = edge.a === checkpoint ? edge.b : edge.a;
-        const agent = {
-          link: edge,
-          from: neighbor,
-          to: checkpoint,
-          progress: 1,
-          direction: 1,
-          x: checkpoint.x,
-          y: checkpoint.y,
-          angle: 0,
-          gaitPhase: 0,
-          progressScale: 1
-        };
-        restoredAgents.push(agent);
+        const neighbor = edge.a === node ? edge.b : edge.a;
+        restored.push({
+          link: edge, from: neighbor, to: node, currentNode: node,
+          progress: 1, direction: 1, x: node.x, y: node.y,
+          angle: 0, gaitPhase: 0, progressScale: 1
+        });
       }
-      spiders = restoredAgents;
-      spider = spiders[0] || null;
+      spiders = restored;
       for (const agent of spiders) {
         spider = agent;
         updateSpiderPosition();
@@ -446,43 +414,33 @@
       return;
     }
 
-    // Only a genuinely new installation needs an initial placement. Once
-    // written, every later load is restored exclusively from node checkpoints.
-    if (!candidates.length) {
+    if (!allowInitialSpiderPlacement || !candidates.length) {
       spiders = [];
       spider = null;
       spiderPersistenceReady = false;
       return;
     }
-    const initialAgents = [];
+    const initial = [];
     const usedLinks = new Set();
     for (let index = 0; index < 3; index += 1) {
       const available = candidates.filter(link => !usedLinks.has(link));
       const pool = available.length ? available : candidates;
       const link = pool[Math.floor(Math.random() * pool.length)];
       usedLinks.add(link);
-      initialAgents.push({
-        link,
-        from: link.a,
-        to: link.b,
-        progress: 0,
-        direction: 1,
-        x: 0,
-        y: 0,
-        angle: 0,
-        gaitPhase: 0,
-        progressScale: 1
+      initial.push({
+        link, from: link.a, to: link.b, currentNode: link.a,
+        progress: 0, direction: 1, x: 0, y: 0,
+        angle: 0, gaitPhase: 0, progressScale: 1
       });
     }
-    spiders = initialAgents;
-    spider = spiders[0] || null;
+    spiders = initial;
     for (const agent of spiders) {
       spider = agent;
       updateSpiderPosition();
     }
     spider = spiders[0] || null;
     spiderPersistenceReady = graphPersistenceReady;
-    if (spiderPersistenceReady) saveSpiderPosition();
+    saveSpiderPosition();
   }
 
   function updateSpiderPosition() {
@@ -639,7 +597,7 @@
         spider.link = anchorLink;
         spider.progress = 1;
         staticCacheDirty = true;
-        saveSpiderPosition();
+
         saveGraph();
       }
       return;
@@ -670,7 +628,7 @@
         spider.fallStarted = performance.now();
         spider.fallDuration = 920;
         spider.fallPose = 1;
-        saveSpiderPosition();
+
         return;
       }
     }
@@ -734,7 +692,7 @@
       spider.fallStarted = performance.now();
       spider.fallDuration = 920;
       spider.fallPose = 1;
-      saveSpiderPosition();
+
       return;
     }
 
@@ -759,7 +717,7 @@
         spider.fallDuration = 920;
         spider.fallPose = 1;
         grown.node.waitingForSpider = true;
-        saveSpiderPosition();
+
         return;
       }
     }
@@ -769,7 +727,7 @@
       spider.from = current;
       spider.to = previous;
       spider.progress = 0;
-      saveSpiderPosition();
+
       return;
     }
     // Prefer less-connected destinations, while keeping the route choice random.
@@ -793,7 +751,7 @@
     spider.link = next;
     spider.progress = 0;
     spider.weaving = false;
-    saveSpiderPosition();
+
   }
 
   function moved(node) {
@@ -1188,11 +1146,6 @@
     const dt = Math.min(40, now - (lastFrame || now));
     lastFrame = now;
 
-    if (spiders.length && now - lastSpiderSaveAt >= 250) {
-      saveSpiderPosition();
-      lastSpiderSaveAt = now;
-    }
-
     // Share one animation loop and one graph between all three agents.
     // Each agent keeps its own route, gait, cursor pause and silk-building state.
     for (const agent of spiders) {
@@ -1221,6 +1174,8 @@
             spider.fallActive = false;
             spider.fallPose = 0;
             spider.to.waitingForSpider = false;
+            spider.currentNode = spider.to;
+            saveSpiderPosition();
             chooseNextLink();
           }
         } else {
@@ -1229,6 +1184,8 @@
           spider.progress += dt * speed / spider.progressScale;
           while (spider.progress >= 1) {
             spider.progress -= 1;
+            spider.currentNode = spider.to;
+            saveSpiderPosition();
             chooseNextLink();
             if (spider.link.dynamic || spider.to.dynamic) break;
           }
@@ -1402,6 +1359,7 @@
       const hadSavedGraphState =
         localStorage.getItem(GRAPH_STORAGE_KEY) !== null ||
         localStorage.getItem(GRAPH_BACKUP_KEY) !== null;
+      allowInitialSpiderPlacement = !hadSavedSpiderState && !hadSavedGraphState;
       const restored = restoreGraph();
       if (!restored) {
         // A generated fallback is runtime-only if any previous persisted
@@ -1446,7 +1404,7 @@
   }, { passive: true });
   function flushAllPersistence() {
     flushGraphSave();
-    saveSpiderPosition();
+
   }
   window.addEventListener("pagehide", flushAllPersistence);
   window.addEventListener("beforeunload", flushAllPersistence);

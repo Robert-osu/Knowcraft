@@ -1,6 +1,15 @@
 // Scroll position is restored by the application after its data has rendered.
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
+const collectionCardColorById = new Map();
+function getCollectionCardColor(cardId) {
+  const key = String(cardId);
+  if (!collectionCardColorById.has(key)) {
+    collectionCardColorById.set(key, Math.floor(Math.random() * 5));
+  }
+  return collectionCardColorById.get(key);
+}
+
 const state = {
   topics: [], subjects: [], currentSubject: null, subjectId: "english", selected: null, flashcards: [], dueCards: [], cardSummary: null,
   currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection", flashcardsLoaded: false, sessionNextDue: null, sessionExpiresAt: null
@@ -444,7 +453,7 @@ function renderFlashcardManager() {
       const actions = '<div class="flashcard-manager-actions"><button type="button" data-zoom-card="'+card.id+'" aria-label="Увеличить карточку" title="Увеличить карточку">⤢</button><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать" title="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить" title="Удалить">×</button></div>';
       const questionMarkup = card.question_is_html ? card.question : esc(card.question);
       if (state.cardView === "collection") {
-        return '<article class="collection-card review-style-'+(Math.abs(Number(card.id)||0)%5)+'" data-open-card="'+card.id+'" tabindex="0" role="button" aria-label="Открыть карточку"><div class="collection-card-top"><span class="collection-card-category">'+esc(card.category || "Общее")+'</span></div><div class="collection-card-content"><div class="collection-card-symbol">◇</div><div class="collection-card-question">'+questionMarkup+'</div><p>'+esc(details || "Без категории")+'</p></div><div class="collection-card-bottom"><div class="collection-card-badges">'+badges+'</div>'+actions+'</div></article>';
+        return '<article class="collection-card review-style-'+(getCollectionCardColor(card.id))+'" data-open-card="'+card.id+'" tabindex="0" role="button" aria-label="Открыть карточку"><div class="collection-card-top"><span class="collection-card-category">'+esc(card.category || "Общее")+'</span></div><div class="collection-card-content"><div class="collection-card-symbol">◇</div><div class="collection-card-question">'+questionMarkup+'</div><p>'+esc(details || "Без категории")+'</p></div><div class="collection-card-bottom"><div class="collection-card-badges">'+badges+'</div>'+actions+'</div></article>';
       }
       return '<article class="flashcard-manager-item" data-open-card="'+card.id+'"><div class="flashcard-manager-copy"><b>'+questionMarkup+'</b></div>'+actions+'</article>';
     }).join("");

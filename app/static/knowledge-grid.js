@@ -457,12 +457,6 @@
     spider = spiders[0] || null;
     spiderPersistenceReady = graphPersistenceReady;
 
-    // Persist the repaired, distinct node checkpoints only when all agents
-    // were successfully restored.
-    if (spiders.length === 3 && (savedNodes.length !== 3 ||
-        restored.some((agent, index) => savedNodes[index]?.nodeId !== agent.currentNode.id))) {
-      saveSpiderPosition();
-    }
   }
 
   function updateSpiderPosition() {

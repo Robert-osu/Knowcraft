@@ -1378,17 +1378,18 @@
       allowInitialSpiderPlacement = !hadSavedSpiderState && !hadSavedGraphState;
       const restored = restoreGraph();
       if (!restored) {
-        // A generated fallback is runtime-only if any previous persisted
-        // state existed. Never replace an unrecoverable snapshot with a new graph.
-        graphPersistenceReady = !hadSavedGraphState && !hadSavedSpiderState;
+        // If neither the primary nor backup graph snapshot can be restored,
+        // the saved graph is unusable. Build a fresh, internally consistent
+        // graph and allow it to be persisted with its initial spider positions.
         buildGraph();
-        if (hadSavedGraphState || hadSavedSpiderState) spiderPersistenceReady = false;
+        graphPersistenceReady = true;
+        allowInitialSpiderPlacement = true;
       }
       // Spider initialization is a separate phase: run exactly once after
       // either the saved graph has been restored or a new graph has been built.
       startSpider();
-      // Persist the first placement only for a genuinely new graph. This is
-      // outside startSpider so restoring an existing snapshot stays read-only.
+      // Persist initial positions for a new graph, including recovery from
+      // an unusable saved graph. Existing restored snapshots remain read-only.
       if (allowInitialSpiderPlacement && spiders.length === 3) saveSpiderPosition();
       graphInitialized = true;
     } else if (dimensionsChanged && previousWidth > 0 && previousHeight > 0) {

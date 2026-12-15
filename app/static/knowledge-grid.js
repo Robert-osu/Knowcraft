@@ -43,6 +43,12 @@
   const nodes = graphModel.nodes;
   const links = graphModel.links;
   const crowdedNodeCandidates = new Set();
+  function refreshCrowdedCandidate(node) {
+    if (!node) return;
+    const degree = (node.links || []).filter(link => !link.fading).length;
+    if (degree >= 8) crowdedNodeCandidates.add(node);
+    else crowdedNodeCandidates.delete(node);
+  }
   let renderer = null;
   let allowInitialSpiderPlacement = false;
   let graphPersistenceReady = false;

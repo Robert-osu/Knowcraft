@@ -1100,13 +1100,11 @@
           spider.progress = fallProgress;
           const tuck = Math.max(0, Math.min(1, (fallProgress - .58) / .42));
           spider.fallPose = 1 - tuck * tuck * (3 - 2 * tuck);
-          updateSpiderPosition();
           if (fallProgress >= 1) {
             spider.fallActive = false;
             spider.fallPose = 0;
             spider.to.waitingForSpider = false;
             chooseNextLink();
-            updateSpiderPosition();
           }
         } else {
           updateSpiderPosition();
@@ -1115,7 +1113,6 @@
           while (spider.progress >= 1) {
             spider.progress -= 1;
             chooseNextLink();
-            updateSpiderPosition();
             if (spider.link.dynamic || spider.to.dynamic) break;
           }
         }

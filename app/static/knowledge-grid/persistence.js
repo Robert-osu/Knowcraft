@@ -77,7 +77,7 @@
       if (Number.isInteger(item.nodeId)) return { nodeId: item.nodeId };
       // Read the previous in-flight format without changing the stored format
       // until the next successful checkpoint write.
-      if (Number.isInteger(item.progress) && item.progress >= 1 &&
+      if (Number.isFinite(item.progress) && item.progress >= 1 &&
           Number.isInteger(item.toId)) return { nodeId: item.toId };
       if (Number.isInteger(item.fromId)) return { nodeId: item.fromId };
       return null;

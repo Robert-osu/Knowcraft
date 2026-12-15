@@ -1,13 +1,13 @@
 /* Knowcraft background grid — single requestAnimationFrame scheduler. */
 (() => {
   "use strict";
-  function createScheduler({ update, render, isPaused, requestFrame, cancelFrame }) {
+  function createScheduler({ update, render, isHidden, isReducedMotion, requestFrame, cancelFrame }) {
     let frameId = 0;
     let lastFrameAt = 0;
 
     function tick(now) {
       frameId = 0;
-      if (isPaused()) return;
+      if (isHidden() || isReducedMotion()) return;
       if (lastFrameAt && now - lastFrameAt < 1000 / 30) {
         frameId = requestFrame(tick);
         return;
@@ -20,8 +20,9 @@
     }
 
     function request() {
-      if (frameId || isPaused()) {
-        if (!frameId && !isPaused()) frameId = requestFrame(() => { frameId = 0; render(); });
+      if (frameId || isHidden()) return;
+      if (isReducedMotion()) {
+        frameId = requestFrame(() => { frameId = 0; render(); });
         return;
       }
       lastFrameAt = 0;
@@ -36,7 +37,7 @@
 
     function renderOnce() {
       pause();
-      render();
+      if (!isHidden()) render();
     }
 
     return Object.freeze({ request, pause, renderOnce, get running() { return frameId !== 0; } });

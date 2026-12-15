@@ -87,8 +87,6 @@
   // All storage I/O is delegated to the isolated persistence adapter.
   const persistence = window.KnowcraftGridPersistence;
   if (!persistence) return;
-  const { spiders: SPIDER_STORAGE_KEY, graph: GRAPH_STORAGE_KEY,
-    graphBackup: GRAPH_BACKUP_KEY } = persistence.keys;
   let graphSaveTimer = 0;
   let graphDirty = false;
 
@@ -116,18 +114,7 @@
           side: link.side
         }))
       };
-      const serialized = JSON.stringify(snapshot);
-      const previous = persistence.read(GRAPH_STORAGE_KEY);
-      if (previous) {
-        try {
-          const parsed = JSON.parse(previous);
-          if (parsed?.version === 1 && Array.isArray(parsed.nodes) &&
-              parsed.nodes.length >= 2 && Array.isArray(parsed.links)) {
-            persistence.write(GRAPH_BACKUP_KEY, previous);
-          }
-        } catch (_) {}
-      }
-      if (!persistence.write(GRAPH_STORAGE_KEY, serialized)) return false;
+      if (!persistence.writeGraphSnapshot(snapshot)) return false;
       graphDirty = false;
       return true;
     } catch (_) {
@@ -154,24 +141,8 @@
   }
 
   function restoreGraph() {
-    let snapshot;
-    try {
-      snapshot = JSON.parse(persistence.read(GRAPH_STORAGE_KEY) || "null");
-      if (!snapshot || snapshot.version !== 1 ||
-          !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.links) ||
-          snapshot.nodes.length < 2 || snapshot.nodes.length > 2300 ||
-          snapshot.links.length > 16000) {
-        snapshot = JSON.parse(persistence.read(GRAPH_BACKUP_KEY) || "null");
-      }
-    } catch (_) {
-      try { snapshot = JSON.parse(persistence.read(GRAPH_BACKUP_KEY) || "null"); }
-      catch (_) { return false; }
-    }
-    if (!snapshot || snapshot.version !== 1 ||
-        !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.links) ||
-        snapshot.nodes.length < 2 || snapshot.nodes.length > 2300 ||
-        snapshot.links.length > 16000) return false;
-
+    const snapshot = persistence.readGraphSnapshot();
+    if (!snapshot) return false;
     const restoredGraph = graphModel.hydrate(snapshot, width, height, refreshCrowdedCandidate);
     if (!restoredGraph) return false;
     nodes = restoredGraph.nodes;
@@ -193,13 +164,13 @@
     if (!spiderPersistenceReady || !graphPersistenceReady || spiders.length !== 3) return;
     if (!flushGraphSave()) return;
     try {
-      const savedNodes = spiders.map(agent => {
+      const checkpoints = spiders.map(agent => {
         if (!agent.currentNode || !nodes.includes(agent.currentNode)) {
           throw new Error("Invalid current node");
         }
         return { nodeId: agent.currentNode.id };
       });
-      persistence.write(SPIDER_STORAGE_KEY, JSON.stringify(savedNodes));
+      persistence.writeSpiderCheckpoints(checkpoints);
     } catch (_) {}
   }
 
@@ -225,53 +196,37 @@
       return;
     }
 
-    let savedNodes = null;
-    try { savedNodes = JSON.parse(persistence.read(SPIDER_STORAGE_KEY) || "null"); }
-    catch (_) {}
-    if (!Array.isArray(savedNodes) && savedNodes && typeof savedNodes === "object") {
-      savedNodes = [savedNodes];
-    }
-    if (!Array.isArray(savedNodes)) savedNodes = [];
+    const savedNodes = persistence.readSpiderCheckpoints();
 
     const restored = [];
     const claimedNodes = new Set();
     const claimedLinks = new Set();
 
     for (let index = 0; index < 3; index += 1) {
-      const saved = savedNodes[index];
-      const legacyNodeId = saved?.progress >= 1 && Number.isInteger(saved?.toId)
-        ? saved.toId : saved?.fromId;
-      const nodeId = Number.isInteger(saved?.nodeId) ? saved.nodeId : legacyNodeId;
-      // A checkpoint is usable only while its node is inside the current
-      // viewport. Graph boundary nodes are intentionally stored off-screen,
-      // but spiders must never be restored onto them.
-      const isVisibleNode = item => item &&
-        item.x > 28 && item.x < width - 28 &&
-        item.y > 28 && item.y < height - 28;
+      const nodeId = savedNodes[index]?.nodeId;
+      // An existing checkpoint node is authoritative: viewport position and
+      // edge alpha must never cause it to be replaced with a random location.
       let node = Number.isInteger(nodeId)
-        ? nodes.find(item => item.id === nodeId && isVisibleNode(item)) : null;
+        ? nodes.find(item => item.id === nodeId) : null;
       let edge = node
-        ? (node.links || []).filter(link => !link.fading && link.alpha > .85)
+        ? (node.links || []).filter(link =>
+            link.a && link.b && !claimedLinks.has(link))
             .slice().sort((a, b) => {
               const an = a.a === node ? a.b : a.a;
               const bn = b.a === node ? b.b : b.a;
               return an.id - bn.id;
-            }).find(link => !claimedLinks.has(link))
+            })[0] || null
         : null;
 
-      // Duplicate checkpoints would stack spiders on the same pixel. Keep
-      // the first valid checkpoint and place later duplicates on distinct,
-      // deterministic nodes of the restored graph.
-      if (!node || claimedNodes.has(node.id) || !edge) {
-        // A missing, invalid, or duplicate checkpoint gets a fresh random
-        // starting node. Pick only nodes with a usable, unclaimed connection
-        // so every spider can immediately begin moving along the graph.
-        const availableNodes = nodes.filter(item =>
-          !claimedNodes.has(item.id) && isVisibleNode(item))
+      // Random placement is permitted only when no usable saved node exists,
+      // or when the checkpoint duplicates another spider's occupied node.
+      if (!node || claimedNodes.has(node.id)) {
+        const availableNodes = nodes
+          .filter(item => !claimedNodes.has(item.id))
           .map(item => ({
             node: item,
             edges: (item.links || []).filter(link =>
-              !link.fading && link.a && link.b && !claimedLinks.has(link))
+              link.a && link.b && !claimedLinks.has(link))
           }))
           .filter(item => item.edges.length);
         if (availableNodes.length) {
@@ -1220,11 +1175,7 @@
       // A checkpoint is complete only when it contains three distinct node
       // IDs that actually exist in the graph we are about to use. A stale,
       // empty, or partial storage entry must not suppress saving fresh starts.
-      let savedSpiderNodes = null;
-      try {
-        savedSpiderNodes = JSON.parse(persistence.read(SPIDER_STORAGE_KEY) || "null");
-      } catch (_) {}
-      if (!Array.isArray(savedSpiderNodes)) savedSpiderNodes = [];
+      const savedSpiderNodes = persistence.readSpiderCheckpoints();
       const savedSpiderIds = savedSpiderNodes.map(item => item?.nodeId);
       const hasCompleteSavedSpiderState = savedSpiderIds.length === 3 &&
         savedSpiderIds.every(Number.isInteger) &&
@@ -1273,7 +1224,7 @@
   }, { passive: true });
   function flushAllPersistence() {
     flushGraphSave();
-
+    saveSpiderPosition();
   }
   window.addEventListener("pagehide", flushAllPersistence);
   window.addEventListener("beforeunload", flushAllPersistence);

@@ -23,10 +23,10 @@
     function saveCheckpoints() {
       if (!checkpointReady || !getGraphReady() || agents.length !== 3) return false;
       if (!flushGraphSave()) return false;
-      const nodes = graphModel.nodes;
       const checkpoints = [];
       for (const agent of agents) {
-        if (!agent.currentNode || !nodes.includes(agent.currentNode)) return false;
+        if (!agent.currentNode ||
+            graphModel.getNodeById(agent.currentNode.id) !== agent.currentNode) return false;
         checkpoints.push({ nodeId: agent.currentNode.id });
       }
       return persistence.writeSpiderCheckpoints(checkpoints);
@@ -101,7 +101,7 @@
       for (let index = 0; index < 3; index += 1) {
         const nodeId = savedNodes[index]?.nodeId;
         let node = Number.isInteger(nodeId)
-          ? nodes.find(item => item.id === nodeId) : null;
+          ? graphModel.getNodeById(nodeId) : null;
         let edge = node
           ? (node.links || []).filter(link => link.a && link.b)
               .slice().sort((a, b) => {

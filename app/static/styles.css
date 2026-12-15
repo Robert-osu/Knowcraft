@@ -2641,3 +2641,89 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 :root[data-theme="neural"] .flashcard-launcher .launcher-stat b { color: #f2d9ed; }
 :root[data-theme="neural"] .flashcard-launcher .launcher-stat small { color: #c8b9d2; }
 :root[data-theme="neural"] .flashcard-launcher .launcher-icon { color: #e5b6d7; }
+
+
+/* Collection cards: refresh colors only; preserve all geometry and layout rules. */
+.collection-card {
+  background: linear-gradient(145deg, var(--card-palette-bg) 0%, color-mix(in srgb, var(--card-palette-bg) 78%, #fff) 100%);
+  border-color: var(--card-palette-border);
+  color: var(--card-palette-ink);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--card-palette-ink) 12%, transparent);
+}
+.collection-card::before {
+  border-color: color-mix(in srgb, var(--card-palette-border) 78%, var(--card-palette-ink));
+  opacity: .8;
+}
+.collection-card::after { opacity: .42; }
+.collection-card.review-style-0 {
+  --card-palette-bg: #f7c5d2;
+  --card-palette-border: #d97896;
+  --card-palette-glow: #e96c91;
+  --card-palette-ink: #713047;
+}
+.collection-card.review-style-1 {
+  --card-palette-bg: #f6dfaa;
+  --card-palette-border: #d2a94d;
+  --card-palette-glow: #e5b43e;
+  --card-palette-ink: #68480e;
+}
+.collection-card.review-style-2 {
+  --card-palette-bg: #d9c6f1;
+  --card-palette-border: #a78bd2;
+  --card-palette-glow: #a879e8;
+  --card-palette-ink: #4e3678;
+}
+.collection-card.review-style-3 {
+  --card-palette-bg: #b8e5dc;
+  --card-palette-border: #72bbae;
+  --card-palette-glow: #54cfc2;
+  --card-palette-ink: #205e58;
+}
+.collection-card.review-style-4 {
+  --card-palette-bg: #c4d7f5;
+  --card-palette-border: #86a8df;
+  --card-palette-glow: #6599ed;
+  --card-palette-ink: #304d7c;
+}
+.collection-card-category,
+.collection-card-content p,
+.collection-card-question,
+.collection-card-content h3,
+.collection-card-symbol {
+  color: var(--card-palette-ink);
+}
+.collection-card-content p { opacity: .82; }
+.collection-card .difficulty-badge,
+.collection-card .flashcard-manager-actions button {
+  color: var(--card-palette-ink);
+  background: color-mix(in srgb, var(--card-palette-bg) 58%, #fff);
+  border-color: color-mix(in srgb, var(--card-palette-border) 78%, transparent);
+}
+.collection-card .flashcard-manager-actions button:hover {
+  background: color-mix(in srgb, var(--card-palette-bg) 72%, #fff);
+  border-color: var(--card-palette-ink);
+}
+:root[data-theme="neural"] .collection-card {
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--card-palette-bg) 24%, #10263a),
+    color-mix(in srgb, var(--card-palette-bg) 10%, #081629) 88%);
+  border-color: color-mix(in srgb, var(--card-palette-border) 72%, #123047);
+  color: color-mix(in srgb, var(--card-palette-bg) 34%, #f4f8ff);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--card-palette-glow) 12%, transparent);
+}
+:root[data-theme="neural"] .collection-card::before {
+  border-color: color-mix(in srgb, var(--card-palette-border) 58%, #123047);
+}
+:root[data-theme="neural"] .collection-card-category,
+:root[data-theme="neural"] .collection-card-content p,
+:root[data-theme="neural"] .collection-card-question,
+:root[data-theme="neural"] .collection-card-content h3,
+:root[data-theme="neural"] .collection-card-symbol {
+  color: color-mix(in srgb, var(--card-palette-bg) 36%, #f4f8ff);
+}
+:root[data-theme="neural"] .collection-card .difficulty-badge,
+:root[data-theme="neural"] .collection-card .flashcard-manager-actions button {
+  color: color-mix(in srgb, var(--card-palette-bg) 36%, #f4f8ff);
+  background: color-mix(in srgb, var(--card-palette-bg) 16%, #10263a);
+  border-color: color-mix(in srgb, var(--card-palette-border) 52%, #123047);
+}

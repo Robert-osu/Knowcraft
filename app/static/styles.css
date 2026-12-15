@@ -2531,7 +2531,7 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
   bottom:22px;
   display:flex;
   align-items:center;
-  justify-content:flex-start;
+  justify-content:center;
   gap:0;
   box-sizing:border-box;
   width:58px;
@@ -2555,6 +2555,7 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 .flashcard-launcher:hover,
 .flashcard-launcher:focus-visible,
 .flashcard-launcher.is-expanded{
+  justify-content:flex-start;
   width:252px;
   min-width:252px;
   height:58px;

@@ -1376,9 +1376,9 @@ function createForgottenCardModal() {
   const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
   const update = card => {
     const rarity = card.rarity || "common";
-    cardShell.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
-    cardShell.classList.add("rarity-surface-" + rarity);
-    [cardShell].forEach(face => {
+    [frontFace, backFace].forEach(face => {
+      face.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+      face.classList.add("rarity-surface-" + rarity);
       const badge = face.querySelector(".rarity-badge");
       if (badge) {
         badge.className = "rarity-badge rarity-" + rarity;
@@ -1407,7 +1407,7 @@ function createForgottenCardModal() {
         if (settled || !modal.isConnected) return;
         update(card);
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          const cardRect = cardShell.getBoundingClientRect();
+          const cardRect = flip.getBoundingClientRect();
           explosion.style.setProperty("--explosion-x", (cardRect.left + cardRect.width / 2) + "px");
           explosion.style.setProperty("--explosion-y", (cardRect.top + cardRect.height / 2) + "px");
           const cornerRadius = Math.ceil(Math.hypot(cardRect.width / 2, cardRect.height / 2) + 24);

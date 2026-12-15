@@ -10,8 +10,7 @@
       } else {
         graphModel.buildGraph({
           width,
-          height,
-          refreshCrowdedCandidate: spiderRuntime.refreshCrowdedCandidate
+          height
         });
         renderer.syncGraph();
         graphPersistence.saveInitialGraph();

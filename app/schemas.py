@@ -48,7 +48,6 @@ class FlashcardCreate(BaseModel):
     example: str = Field(default="", max_length=5000)
     category: str = Field(default="Общее", min_length=1, max_length=80)
     difficulty: Literal["very_easy", "easy", "medium", "hard", "very_hard"] | None = None
-    rarity: Literal["common", "uncommon", "rare", "epic", "legendary", "mythic"] | None = None
     stage: str | None = Field(default=None, max_length=40)
     topic_id: int | None = None
     github_url: str = Field(default="", max_length=500)
@@ -60,7 +59,6 @@ class FlashcardUpdate(BaseModel):
     example: str | None = Field(default=None, max_length=5000)
     category: str | None = Field(default=None, min_length=1, max_length=80)
     difficulty: Literal["very_easy", "easy", "medium", "hard", "very_hard"] | None = None
-    rarity: Literal["common", "uncommon", "rare", "epic", "legendary", "mythic"] | None = None
     stage: str | None = Field(default=None, max_length=40)
     topic_id: int | None = None
     github_url: str | None = Field(default=None, max_length=500)
@@ -88,7 +86,6 @@ class FlashcardOut(BaseModel):
     example: str
     category: str
     difficulty: Literal["very_easy", "easy", "medium", "hard", "very_hard"] | None
-    rarity: Literal["common", "uncommon", "rare", "epic", "legendary", "mythic"]
     stage: str | None
     topic_id: int | None
     topic_title: str | None

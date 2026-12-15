@@ -77,26 +77,6 @@ def cleanup_apkg_uploads(now: float | None = None) -> None:
 cleanup_apkg_uploads()
 MAX_MEDIA_TOTAL = 100 * 1024 * 1024
 scheduler = Scheduler()
-RARITY_WEIGHTS = {
-    # Чем выше сложность, тем больше вес редких уровней.
-    "very_easy": (75, 18, 5, 1.5, 0.5, 0),
-    "easy":      (60, 22, 10, 5, 2, 1),
-    "medium":    (45, 25, 15, 9, 5, 1),
-    "hard":      (30, 24, 20, 13, 9, 4),
-    "very_hard": (18, 20, 22, 18, 14, 8),
-}
-RARITY_LEVELS = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
-# Для карточек без оценки сложности используем усреднённый шанс по всем уровням.
-NEUTRAL_RARITY_WEIGHTS = (45.6, 21.8, 14.4, 9.3, 6.1, 2.8)
-
-
-def roll_rarity(difficulty: str | None) -> str:
-    import random
-
-    weights = RARITY_WEIGHTS.get(difficulty, NEUTRAL_RARITY_WEIGHTS)
-    return random.choices(RARITY_LEVELS, weights=weights, k=1)[0]
-
-
 RATINGS = {
     "again": Rating.Again,
     "good": Rating.Good,
@@ -128,7 +108,6 @@ def _to_output(card: Flashcard, topic: Topic | None, review_count: int) -> Flash
         example=card.example,
         category=card.category,
         difficulty=card.difficulty or None,
-        rarity=card.rarity or "common",
         stage=card.stage,
         topic_id=card.topic_id,
         topic_title=topic.title if topic else None,
@@ -219,8 +198,7 @@ def validate_topic(topic_id: int | None, db: Session) -> None:
 
 
 
-VALID_DIFFICULTIES = set(RARITY_WEIGHTS)
-VALID_RARITIES = set(RARITY_LEVELS)
+VALID_DIFFICULTIES = {"very_easy", "easy", "medium", "hard", "very_hard"}
 
 
 class AnkiTextParser(HTMLParser):
@@ -348,7 +326,6 @@ def export_anki_cards(db: Session = Depends(get_db)):
             {"name": "Example"},
             {"name": "Category"},
             {"name": "Difficulty"},
-            {"name": "Rarity"},
             {"name": "Stage"},
             {"name": "Topic"},
             {"name": "GitHub"},
@@ -388,7 +365,6 @@ img { max-width: 100%; height: auto; }
         tags = ["devroadmap"]
         for prefix, value in (
             ("difficulty", card.difficulty),
-            ("rarity", card.rarity or "common"),
             ("stage", card.stage),
             ("category", card.category),
         ):
@@ -404,7 +380,6 @@ img { max-width: 100%; height: auto; }
                 example,
                 card.category or "",
                 card.difficulty or "",
-                card.rarity or "common",
                 card.stage or "",
                 topic.title if topic else "",
                 card.github_url or "",
@@ -488,15 +463,12 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
 
         tags = parse_anki_tags(field_value(row, "Tags"))
         difficulty = field_value(row, "Difficulty") or tags.get("difficulty", "")
-        rarity = field_value(row, "Rarity") or tags.get("rarity", "")
         stage = field_value(row, "Stage") or tags.get("stage", "")
         stage = stage.title() if stage else ""
         if stage not in {"Junior", "Middle", "Senior"}:
             stage = ""
         if difficulty not in VALID_DIFFICULTIES:
             difficulty = None
-        if rarity not in VALID_RARITIES:
-            rarity = ""
         category = field_value(row, "Category") or "Общее"
         if html_fields:
             category = plain_anki_text(category)
@@ -538,8 +510,6 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
             existing.example = example
             existing.category = category
             existing.difficulty = difficulty or ""
-            if rarity:
-                existing.rarity = rarity
             if stage:
                 existing.stage = stage
             existing.topic_id = topic.id if topic else None
@@ -555,7 +525,6 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
                 example=example,
                 category=category,
                 difficulty=difficulty or "",
-                rarity=rarity or roll_rarity(difficulty),
                 stage=stage or None,
                 topic_id=topic.id if topic else None,
                 github_url=github_url,
@@ -1066,9 +1035,6 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
             difficulty = tags.get("difficulty")
             if difficulty not in VALID_DIFFICULTIES:
                 difficulty = None
-            rarity = tags.get("rarity")
-            if rarity not in VALID_RARITIES:
-                rarity = None
 
             external_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "anki-note:" + (note["guid"] or str(note["id"]))))
             existing = db.query(Flashcard).filter(Flashcard.external_id == external_id).first()
@@ -1081,8 +1047,6 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
                 existing.media_json = json.dumps(media_data, ensure_ascii=False)
                 if difficulty:
                     existing.difficulty = difficulty
-                if rarity:
-                    existing.rarity = rarity
                 updated += 1
             else:
                 now = utc_now()
@@ -1094,8 +1058,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
                     example="",
                     category="Anki",
                     difficulty=difficulty or "",
-                    rarity=rarity or roll_rarity(difficulty),
-                    github_url="",
+                        github_url="",
                     media_json=json.dumps(media_data, ensure_ascii=False),
                     fsrs_data=fsrs_card.to_json(),
                     next_due=fsrs_card.due.isoformat(),
@@ -1480,7 +1443,6 @@ def create_flashcard(payload: FlashcardCreate, db: Session = Depends(get_db)):
         example=payload.example.strip(),
         category=payload.category.strip(),
         difficulty=payload.difficulty or "",
-        rarity=payload.rarity or roll_rarity(payload.difficulty),
         stage=payload.stage,
         topic_id=payload.topic_id,
         github_url=payload.github_url.strip(),
@@ -1515,8 +1477,6 @@ def update_flashcard(
     if "topic_id" in changes:
         validate_topic(changes["topic_id"], db)
     for key, value in changes.items():
-        if key == "rarity" and value is None:
-            continue
         if key == "difficulty" and value is None:
             value = ""
         setattr(card, key, value.strip() if isinstance(value, str) else value)
@@ -1579,10 +1539,6 @@ def review_flashcard(
         difficulty_index = difficulty_order.index(current_difficulty)
         next_difficulty = difficulty_order[min(difficulty_index + 1, len(difficulty_order) - 1)]
         card.difficulty = next_difficulty
-
-        rolled_rarity = roll_rarity(next_difficulty)
-        current_rarity = card.rarity if card.rarity in RARITY_LEVELS else "common"
-        card.rarity = RARITY_LEVELS[max(RARITY_LEVELS.index(current_rarity), RARITY_LEVELS.index(rolled_rarity))]
 
     fsrs_card = Card.from_json(card.fsrs_data)
     updated_card, review_log = scheduler.review_card(

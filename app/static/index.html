@@ -7,12 +7,32 @@
   <meta name="theme-color" content="#111b54">
   <link rel="icon" type="image/svg+xml" href="/static/knowcraft-mark.svg?v=1">
   <link rel="apple-touch-icon" href="/static/icon.png?v=app-icon-1">
-  <link rel="stylesheet" href="/static/settings.css?v=font-scale-3">
-  <link rel="stylesheet" href="/static/styles.css?v=sidebar-tabs-width-1">
-  <link rel="stylesheet" href="/static/knowledge-grid.css?v=knowledge-grid-1">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("knowcraft-theme") === "neural" ? "neural" : "light"; } catch (_) { document.documentElement.dataset.theme = "light"; }</script>
+  <script>try { if (localStorage.getItem("devroadmap:sidebar-island-collapsed:v1") === "1") document.documentElement.classList.add("island-state-restoring"); } catch (_) {}</script>
+  <link rel="stylesheet" href="/static/settings.css?v=font-scale-4">
+  <link rel="stylesheet" href="/static/styles.css?v=brand-reach-16-1">
+  <link rel="stylesheet" href="/static/knowledge-grid.css?v=spider-restore-unique-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
-  <link rel="stylesheet" href="/static/island.css?v=island-zoom-2">
+  <link rel="stylesheet" href="/static/island.css?v=island-initial-state-5">
   <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-island-preview-2">
+  <link rel="stylesheet" href="/static/design-system.css?v=notification-neural-theme-1">
+  <script>
+    // Accept at most one real user click every 300 ms across the whole interface.
+    // Ignore synthetic clicks used internally (for example, opening a file picker).
+    (() => {
+      let lastAcceptedClickAt = Number.NEGATIVE_INFINITY;
+      document.addEventListener("click", event => {
+        if (!event.isTrusted) return;
+        const now = performance.now();
+        if (now - lastAcceptedClickAt < 300) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
+        lastAcceptedClickAt = now;
+      }, true);
+    })();
+  </script>
   <script>
     // Register the notification launcher before deferred application scripts start.
     // The header button can become visible while app.js is still initializing.
@@ -32,15 +52,24 @@
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
   </script>
   <script src="/static/modal-manager.js?v=1" defer></script>
-  <script src="/static/app.js?v=review-launcher-startup-1" defer></script>
-  <script src="/static/knowledge-grid.js?v=knowledge-grid-3" defer></script>
+  <script src="/static/app.js?v=theme-preview-picker-1" defer></script>
+  <script src="/static/knowledge-grid/graph-model.js?v=graph-model-9" defer></script>
+  <script src="/static/knowledge-grid/persistence.js?v=persistence-centralized-7" defer></script>
+  <script src="/static/knowledge-grid/spider-runtime.js?v=spider-runtime-8" defer></script>
+  <script src="/static/knowledge-grid/renderer.js?v=renderer-10" defer></script>
+  <script src="/static/knowledge-grid/scheduler.js?v=scheduler-8" defer></script>
+  <script src="/static/knowledge-grid/viewport-controller.js?v=viewport-6" defer></script>
+  <script src="/static/knowledge-grid/event-adapters.js?v=events-4" defer></script>
+  <script src="/static/knowledge-grid/bootstrap.js?v=bootstrap-7" defer></script>
+  <script src="/static/knowledge-grid.js?v=bootstrap-6" defer></script>
   <script src="/static/spider-taunts.js?v=taunts-module-1" defer></script>
   <script src="/static/spider.js?v=taunts-module-1" defer></script>
-  <script src="/static/island.js?v=modal-manager-1" defer></script>
-  <script src="/static/robot-programmer.js?v=preserve-primary-svg-wire-1" defer></script>
+  <script src="/static/island.js?v=island-handle-travel-4" defer></script>
+  <script src="/static/robot-programmer.js?v=drag-coordinate-anchor-fix-1" defer></script>
 </head>
 <body>
   <canvas id="knowledge-grid-background" aria-hidden="true"></canvas>
+
   <aside class="sidebar">
     <div class="brand"><img class="brand-mark" src="/static/knowcraft-mark.svg?v=1" alt="" draggable="false"><div><b>Knowcraft</b></div></div>
     <nav>
@@ -50,21 +79,76 @@
       <button class="nav-item" data-view="programmer">Программатор</button>
       <button class="nav-item" data-view="settings">Настройки</button>
     </nav>
-    <section class="sidebar-island" aria-label="Декоративный трёхмерный остров">
-      <canvas id="sidebar-island-canvas" aria-hidden="true"></canvas>
-      <button class="sidebar-island-expand" type="button" aria-label="Увеличить остров" title="Увеличить остров">⛶</button>
-    </section>
-    <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small></div>
+    <script>
+      (() => {
+        const validViews = ["roadmap", "progress", "cards", "programmer", "settings"];
+        try {
+          const saved = JSON.parse(localStorage.getItem("devroadmap-ui-state") || "{}");
+          const view = validViews.includes(saved.view) ? saved.view : "roadmap";
+          document.querySelectorAll(".nav-item[data-view]").forEach(button => {
+            const active = button.dataset.view === view;
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-pressed", String(active));
+          });
+        } catch (_) {}
+      })();
+    </script>
+    <div class="sidebar-utility-actions" aria-label="Дополнительные действия">
+      <button class="sidebar-utility-button notifications-button" id="notifications-button" type="button" aria-label="Открыть уведомления" title="Уведомления">
+        <span class="notifications-badge" id="notifications-badge" hidden aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 6.5A2.5 2.5 0 0 1 6 4h12a2.5 2.5 0 0 1 2.5 2.5v11A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5z"/><path d="m4.5 6 7.5 6 7.5-6"/></svg>
+      </button>
+      <button class="sidebar-utility-button interface-visibility-toggle" id="interface-visibility-toggle" type="button"
+        aria-label="Скрыть интерфейс" aria-pressed="false" title="Скрыть интерфейс">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/>
+          <circle cx="12" cy="12" r="2.7"/>
+        </svg>
+      </button>
+    </div>
+    <script>
+      (() => {
+        const button = document.getElementById("interface-visibility-toggle");
+        if (!button) return;
+        const apply = hidden => {
+          document.body.classList.toggle("interface-hidden", hidden);
+          button.setAttribute("aria-pressed", String(hidden));
+          button.setAttribute("aria-label", hidden ? "Показать интерфейс" : "Скрыть интерфейс");
+          button.title = hidden ? "Показать интерфейс" : "Скрыть интерфейс";
+          button.innerHTML = hidden
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 3 18 18M10.6 6.2A10.8 10.8 0 0 1 12 6c6.1 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.6M6.2 6.3C3.8 8 2.5 12 2.5 12s3.4 6 9.5 6c1 0 1.9-.2 2.7-.5"/></svg>';
+        };
+        let hidden = false;
+        try { hidden = localStorage.getItem("knowcraft-interface-hidden") === "1"; } catch (_) {}
+        apply(hidden);
+        button.addEventListener("click", () => {
+          hidden = !document.body.classList.contains("interface-hidden");
+          try { localStorage.setItem("knowcraft-interface-hidden", hidden ? "1" : "0"); } catch (_) {}
+          apply(hidden);
+        });
+      })();
+    </script>
+    <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small><a class="github-link sidebar-github-link" href="https://github.com/Robert-osu/Mine3d" target="_blank" rel="noreferrer">↗ Mine3d на GitHub</a></div>
+    <div class="sidebar-island-shell">
+      <section class="sidebar-island" aria-label="Декоративный трёхмерный остров">
+        <canvas id="sidebar-island-canvas" aria-hidden="true"></canvas>
+        <button class="sidebar-island-expand" type="button" aria-label="Увеличить остров" title="Увеличить остров">⛶</button>
+      </section>
+      <button class="sidebar-island-toggle" type="button" aria-label="Скрыть остров" aria-expanded="true" title="Скрыть остров">‹</button>
+      <script>
+        if (document.documentElement.classList.contains("island-state-restoring")) {
+          const toggle = document.currentScript.previousElementSibling;
+          toggle.textContent = "›";
+          toggle.setAttribute("aria-expanded", "false");
+          toggle.setAttribute("aria-label", "Показать остров");
+          toggle.title = "Показать остров";
+        }
+      </script>
+    </div>
   </aside>
-  <div class="header-fixed-actions">
-    <button class="notifications-button" id="notifications-button" type="button" aria-label="Открыть уведомления" title="Уведомления">
-      <span class="notifications-badge" id="notifications-badge" hidden aria-hidden="true"></span>
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 6.5A2.5 2.5 0 0 1 6 4h12a2.5 2.5 0 0 1 2.5 2.5v11A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5z"/><path d="m4.5 6 7.5 6 7.5-6"/></svg>
-    </button>
-    <a class="github-link github-link--fixed" href="https://github.com/Robert-osu/Mine3d" target="_blank" rel="noreferrer">↗ Mine3d на GitHub</a>
-  </div>
   <main class="main">
-    <section class="hero">
+    <section class="hero" id="study-overview" aria-label="Текущий предмет и учебный прогресс">
       <div class="hero-current">
         <div class="hero-current-copy">
           <div class="hero-topline"><div class="eyebrow light">BACKEND DEVELOPER · ПУТЬ ДО SENIOR</div></div>
@@ -201,6 +285,20 @@
     <section class="content-section hidden" id="settings-view">
       <div class="section-heading"><div><div class="eyebrow">PREFERENCES</div><h2>Настройки</h2></div></div>
       <div class="settings-panel">
+        <div class="settings-group theme-settings-group">
+          <span class="field-label" id="theme-choice-label">Тема оформления</span>
+          <div class="theme-preview-row" role="group" aria-labelledby="theme-choice-label">
+            <button class="theme-choice" type="button" data-theme-option="light" aria-label="Выбрать светлую тему" aria-pressed="false">
+              <span class="theme-preview theme-preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="theme-choice-label">Light · Светлая</span>
+            </button>
+            <button class="theme-choice" type="button" data-theme-option="neural" aria-label="Выбрать неоновую тему" aria-pressed="false">
+              <span class="theme-preview theme-preview-neural" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="theme-choice-label">Neural · Неоновая</span>
+            </button>
+          </div>
+          <p class="settings-help">Нажми на пример темы, чтобы применить её. Выбор сохраняется на этом устройстве.</p>
+        </div>
         <div class="settings-group">
           <label class="field-label" for="interface-font-select">Шрифт интерфейса</label>
           <select id="interface-font-select" class="full-input">
@@ -241,20 +339,24 @@
   </main>
 
 
-  <button class="flashcard-launcher" id="flashcard-launcher" type="button" aria-label="Повторение карточек: в очереди, не выучено и выучено">
+  <button class="flashcard-launcher" id="flashcard-launcher" type="button" aria-label="Повторение карточек: повтор, осталось и выучено">
     <span class="launcher-icon" aria-hidden="true">▤</span>
-    <span class="launcher-stat launcher-stat-current"><b id="flashcard-due-count">0</b><small>В очереди</small></span>
-    <span class="launcher-stat launcher-stat-total"><b id="flashcard-study-count">0</b><small>Не выучено</small></span>
+    <span class="launcher-stat launcher-stat-current"><b id="flashcard-due-count">0</b><small>Повтор</small></span>
+    <span class="launcher-stat launcher-stat-total"><b id="flashcard-study-count">0</b><small>Осталось</small></span>
     <span class="launcher-stat launcher-stat-mastered"><b id="flashcard-mastered-count">0</b><small>Выучено</small></span>
   </button>
 
   <section class="flashcard-panel hidden" id="flashcard-panel" aria-label="Повторение">
     <header class="flashcard-panel-head">
+      <div class="flashcard-panel-title">
+        <span class="flashcard-panel-kicker">STUDY MODE</span>
+        <strong>Повторение</strong>
+      </div>
       <button class="icon-button" id="close-flashcards" type="button" aria-label="Закрыть">×</button>
     </header>
     <div class="flashcard-pane" id="flashcard-study-pane">
       <div class="review-card" id="review-card">
-        <div class="review-card-top"><span class="review-card-category" id="review-category"></span><span class="rarity-badge" id="review-rarity"></span></div>
+        <div class="review-card-top"><span class="review-card-category" id="review-category"></span></div>
         <div class="review-card-symbol" id="review-symbol">◇</div>
         <div class="review-difficulty hidden" id="review-difficulty"></div>
         <div id="review-side-content" class="review-side-content">
@@ -302,10 +404,6 @@
       </div>
       <label class="field-label" for="flashcard-difficulty">Сложность карточки</label>
       <select id="flashcard-difficulty" class="full-input"><option value="">Без сложности</option><option value="very_easy">Очень лёгкая</option><option value="easy">Лёгкая</option><option value="medium" selected>Средняя</option><option value="hard">Сложная</option><option value="very_hard">Очень сложная</option></select>
-      <div id="flashcard-rarity-field">
-        <label class="field-label" for="flashcard-rarity">Редкость карточки</label>
-        <select id="flashcard-rarity" class="full-input"><option value="">Случайная по сложности</option><option value="common">Обычная</option><option value="uncommon">Необычная</option><option value="rare">Редкая</option><option value="epic">Эпическая</option><option value="legendary">Легендарная</option><option value="mythic">Мифическая</option></select>
-      </div>
       <label class="field-label" for="flashcard-topic">Тема roadmap</label><select id="flashcard-topic" class="full-input"><option value="">Без привязки</option></select>
       <div class="modal-actions"><span id="flashcard-editor-message" class="muted"></span><button id="save-flashcard" class="primary-button" type="button">Сохранить</button></div>
     </div>

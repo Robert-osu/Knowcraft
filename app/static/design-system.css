@@ -1,0 +1,723 @@
+/* Knowcraft design system: semantic tokens and shared component states. */
+:root {
+  color-scheme: light;
+  --color-bg:#f5f6f8; --color-surface:#fff; --color-surface-raised:#fff; --color-surface-muted:#f0f2f6; --color-surface-hover:#f3f5ff;
+  --color-text:#1c2430; --color-text-muted:#687384; --color-text-subtle:#8993a2; --color-border:#e2e6ed; --color-border-strong:#cbd3e0;
+  --color-accent:#5369dc; --color-accent-hover:#4358c6; --color-accent-soft:#eef0ff; --color-accent-contrast:#fff; --color-focus:rgba(83,105,220,.28);
+  --color-danger:#c7474f; --color-danger-hover:#a9363e; --color-danger-soft:#fff0f0; --color-success:#21865b; --color-warning:#a56b16; --color-info:#4268ae;
+  --color-overlay:rgba(17,27,48,.58); --color-control:#fff; --color-control-text:#1c2430; --color-control-border:#dce2eb;
+  --shadow-card:0 8px 28px rgba(28,36,48,.055); --shadow-popover:0 20px 70px rgba(20,30,52,.18);
+  --transition-ui:background-color .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+:root[data-theme="neural"] {
+  color-scheme:dark;
+  --color-bg:#000814; --color-surface:#081629; --color-surface-raised:#0b2034; --color-surface-muted:#10283c; --color-surface-hover:rgba(0,234,255,.10);
+  --color-text:#dceaf5; --color-text-muted:#9ab5c8; --color-text-subtle:#7896aa; --color-border:rgba(105,165,190,.22); --color-border-strong:rgba(0,220,245,.42);
+  --color-accent:#00dff4; --color-accent-hover:#66f2ff; --color-accent-soft:rgba(0,234,255,.12); --color-accent-contrast:#00121b; --color-focus:rgba(0,223,244,.32);
+  --color-danger:#ff737d; --color-danger-hover:#ff929a; --color-danger-soft:rgba(255,85,100,.12); --color-success:#43c99a; --color-warning:#e6b75e; --color-info:#7db8f4;
+  --color-overlay:rgba(0,5,14,.78); --color-control:#0b2034; --color-control-text:#dceaf5; --color-control-border:rgba(105,165,190,.25);
+  --shadow-card:0 10px 34px rgba(0,0,0,.28); --shadow-popover:0 22px 80px rgba(0,0,0,.48);
+}
+:root { --bg:var(--color-bg); --panel:var(--color-surface); --ink:var(--color-text); --muted:var(--color-text-muted); --line:var(--color-border); --accent:var(--color-accent); --green:var(--color-success); }
+body { background:var(--color-bg); color:var(--color-text); }
+.sidebar,.topic-card,.progress-row,.settings-group,.flashcard-manager-item,.flashcard-list-item,.flashcard-launcher,.flashcard-panel,.flashcard-pane,.flashcard-panel-footer,.empty,.program-node {
+  background-color:var(--color-surface); color:var(--color-text); border-color:var(--color-border);
+}
+.sidebar { border-right-color:var(--color-border); }
+.topic-card,.progress-row,.settings-group,.flashcard-manager-item,.flashcard-list-item { box-shadow:var(--shadow-card); }
+.topic-main p,.muted,.brand small,.sidebar-bottom,.sidebar-bottom small,.settings-help,.settings-saved,.progress-row small,.eyebrow { color:var(--color-text-muted); }
+.detail-block p,.program-node-body strong { color:var(--color-text); }
+.detail-block label,.field-label { color:var(--color-text-subtle); }
+.nav-item,.flashcard-tab,.view-switch-button { color:var(--color-text-muted); transition:var(--transition-ui); }
+.nav-item:hover,.flashcard-tab:hover,.view-switch-button:hover { color:var(--color-text); background:var(--color-surface-hover); }
+.nav-item.active,.flashcard-tab.active,.view-switch-button.active { color:var(--color-accent-contrast); background:var(--color-accent); }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea,.full-input,.program-node-number {
+  color:var(--color-control-text); background-color:var(--color-control); border-color:var(--color-control-border);
+}
+input::placeholder,textarea::placeholder { color:var(--color-text-subtle); }
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,[role="button"]:focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
+.full-input:focus,.program-node-number:focus { outline:2px solid var(--color-focus); border-color:var(--color-accent); }
+.primary-button { color:var(--color-accent-contrast); background:var(--color-accent); border-color:var(--color-accent); transition:var(--transition-ui),transform .16s ease; }
+.primary-button:hover { color:var(--color-accent-contrast); background:var(--color-accent-hover); border-color:var(--color-accent-hover); }
+.secondary-button,.github-link,.icon-button,.flashcard-manager-actions button,.flashcard-list-actions button,.programmer-fullscreen-button,.programmer-pie-option,.programmer-zoom-control {
+  color:var(--color-text); background:var(--color-surface-raised); border-color:var(--color-border); transition:var(--transition-ui);
+}
+.secondary-button:hover,.github-link:hover,.icon-button:hover,.flashcard-manager-actions button:hover,.flashcard-list-actions button:hover,.programmer-fullscreen-button:hover,.programmer-pie-option:hover {
+  color:var(--color-text);
+  background:var(--color-surface-hover);
+  border-color:var(--color-border-strong);
+}
+button:disabled,input:disabled,select:disabled,textarea:disabled { opacity:.55; cursor:not-allowed; }
+.danger-button,.button-danger,[data-variant="danger"] { color:#fff; background:var(--color-danger); border-color:var(--color-danger); }
+.danger-button:hover,.button-danger:hover,[data-variant="danger"]:hover { background:var(--color-danger-hover); border-color:var(--color-danger-hover); }
+dialog,.flashcard-add-dialog { color:var(--color-text); background:var(--color-surface); border-color:var(--color-border); box-shadow:var(--shadow-popover); }
+dialog::backdrop { background:var(--color-overlay); }
+.dialog-head,.flashcard-panel-head { border-color:var(--color-border); }
+.flashcard-summary,.font-preview { color:var(--color-text-muted); background:var(--color-surface-muted); border-color:var(--color-border); }
+.note-box,.practice-block { color:var(--color-text); background:var(--color-accent-soft); border-color:var(--color-border); }
+.note-box p,.practice-block p { color:var(--color-text-muted); }
+.programmer-workspace-shell,.programmer-workspace { background-color:var(--color-surface-muted); border-color:var(--color-border); }
+.programmer-workspace { background-image:radial-gradient(var(--color-border-strong) 1px,transparent 1px); }
+.program-node { box-shadow:var(--shadow-card); }
+.program-node-header { color:var(--color-text-muted); background:var(--color-surface-muted); border-color:var(--color-border); }
+.program-node-body strong { color:var(--color-text); }
+.program-node-body small,.program-node-setting,.programmer-workspace-hint { color:var(--color-text-muted); }
+.program-node-number { color:var(--color-control-text); background:var(--color-control); border-color:var(--color-control-border); }
+.programmer-status,.programmer-zoom-control,.programmer-minimap { color:var(--color-text-muted); background:var(--color-surface-raised); border-color:var(--color-border); }
+.programmer-minimap-bg { fill:var(--color-surface-muted); stroke:var(--color-border); }
+.programmer-minimap-node { fill:var(--color-border-strong); }
+.programmer-connections path { stroke:var(--color-accent); filter:none; }
+:root[data-theme="neural"] .status.not_started { background:rgba(140,160,180,.14); color:#a8bdcc; }
+:root[data-theme="neural"] .status.learning { background:rgba(230,183,94,.14); color:#e6b75e; }
+:root[data-theme="neural"] .status.practice { background:rgba(125,184,244,.14); color:#7db8f4; }
+:root[data-theme="neural"] .status.verified { background:rgba(67,201,154,.14); color:#43c99a; }
+:root[data-theme="neural"] .collection-card { background:linear-gradient(145deg,#10263a,var(--color-surface) 78%); }
+:root[data-theme="neural"] .sidebar-island-toggle { background:var(--color-surface-raised); color:var(--color-accent); border-color:var(--color-border-strong); }
+:root[data-theme="neural"] .sidebar-island-expand { background:rgba(8,22,41,.92); color:var(--color-text); border-color:var(--color-border); }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition-duration:.01ms!important; animation-duration:.01ms!important; } }
+
+/* Higher-specificity neural overrides replace legacy per-theme literals. */
+:root[data-theme="neural"] .nav-item.active,
+:root[data-theme="neural"] .flashcard-tab.active,
+:root[data-theme="neural"] .view-switch-button.active {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+}
+:root[data-theme="neural"] .nav-item:hover,
+:root[data-theme="neural"] .flashcard-tab:hover,
+:root[data-theme="neural"] .view-switch-button:hover {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+}
+:root[data-theme="neural"] .github-link,
+:root[data-theme="neural"] .full-input,
+:root[data-theme="neural"] .section-heading select,
+:root[data-theme="neural"] .rating-button,
+:root[data-theme="neural"] .view-switch,
+:root[data-theme="neural"] .flashcard-tabs,
+:root[data-theme="neural"] .flashcard-summary,
+:root[data-theme="neural"] .font-preview,
+:root[data-theme="neural"] .secondary-button,
+:root[data-theme="neural"] .icon-button,
+:root[data-theme="neural"] .flashcard-manager-actions button,
+:root[data-theme="neural"] .flashcard-list-actions button {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border-color: var(--color-border);
+}
+:root[data-theme="neural"] .primary-button {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+:root[data-theme="neural"] .primary-button:hover,
+:root[data-theme="neural"] .primary-button:focus-visible {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+:root[data-theme="neural"] .programmer-workspace-shell,
+:root[data-theme="neural"] .programmer-workspace {
+  background-color: var(--color-surface-muted);
+  border-color: var(--color-border);
+}
+:root[data-theme="neural"] .program-node {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+:root[data-theme="neural"] .program-node-header {
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+}
+:root[data-theme="neural"] .program-node.is-selected .program-node-header {
+  background: var(--color-accent-soft);
+}
+:root[data-theme="neural"] .program-node-body strong { color: var(--color-text); }
+:root[data-theme="neural"] .program-node-body small,
+:root[data-theme="neural"] .program-node-setting { color: var(--color-text-muted); }
+:root[data-theme="neural"] .program-node-number {
+  color: var(--color-control-text);
+  background: var(--color-control);
+  border-color: var(--color-control-border);
+}
+:root[data-theme="neural"] .programmer-fullscreen-button,
+:root[data-theme="neural"] .programmer-pie-option,
+:root[data-theme="neural"] .programmer-zoom-control,
+:root[data-theme="neural"] .programmer-status,
+:root[data-theme="neural"] .programmer-minimap {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border-color: var(--color-border);
+}
+
+/* Flashcard controls, statistics and collection chrome. */
+.flashcard-launcher { color:var(--color-text); background:var(--color-surface-raised); border-color:var(--color-border); box-shadow:var(--shadow-card); }
+.flashcard-launcher>b { color:var(--color-accent-contrast); background:var(--color-accent-soft); }
+.flashcard-summary { color:var(--color-text-muted); background:var(--color-surface-muted); }
+.flashcard-tab { color:var(--color-text-muted); }
+.flashcard-tab.active { color:var(--color-accent-contrast); background:var(--color-accent); }
+.view-switch { background:var(--color-surface-muted); }
+.view-switch-button.active { color:var(--color-accent-contrast); background:var(--color-accent); }
+.rating-button { color:var(--color-text); background:var(--color-surface-raised); border-color:var(--color-border); }
+.flashcard-hint,.flashcard-summary,.flashcard-stat span:not(.stat-dot),.flashcard-stats-total span,.flashcard-stats-percent span { color:var(--color-text-muted); }
+.flashcard-stats-total,.flashcard-stat b { color:var(--color-text); }
+.flashcard-stats-percent b { color:var(--color-accent); }
+.flashcard-list-item,.flashcard-manager-item { background:var(--color-surface); border-color:var(--color-border); }
+:root[data-theme="neural"] .flashcard-launcher>b { color:var(--color-accent-contrast); background:var(--color-accent); }
+:root[data-theme="neural"] .rating-button { color:var(--color-text); background:var(--color-surface-raised); border-color:var(--color-border); }
+:root[data-theme="neural"] .rating-again { background:rgba(255,115,125,.10); border-color:rgba(255,115,125,.28); }
+:root[data-theme="neural"] .rating-good { background:rgba(125,184,244,.10); border-color:rgba(125,184,244,.28); }
+:root[data-theme="neural"] .rating-easy { background:rgba(67,201,154,.10); border-color:rgba(67,201,154,.28); }
+
+/* Utility controls and island chrome. */
+.interface-visibility-toggle,.sidebar-utility-button {
+  color:var(--color-text-muted);
+  background:var(--color-surface-raised);
+  border-color:var(--color-border);
+}
+.interface-visibility-toggle:hover,.sidebar-utility-button:hover {
+  color:var(--color-accent);
+  border-color:var(--color-border-strong);
+  background:var(--color-surface-hover);
+}
+:root[data-theme="neural"] .interface-visibility-toggle,
+:root[data-theme="neural"] .sidebar-utility-button {
+  color:var(--color-text-muted);
+  background:var(--color-surface-raised);
+  border-color:var(--color-border-strong);
+  box-shadow:var(--shadow-card);
+}
+:root[data-theme="neural"] .interface-visibility-toggle:hover,
+:root[data-theme="neural"] .sidebar-utility-button:hover {
+  color:var(--color-accent);
+  background:var(--color-surface-hover);
+}
+:root[data-theme="neural"] .sidebar-island-toggle { color:var(--color-accent); background:var(--color-surface-raised); border-color:var(--color-border-strong); }
+:root[data-theme="neural"] .sidebar-island-expand { color:var(--color-text); background:var(--color-surface-raised); border-color:var(--color-border); }
+
+/* Keep the semantic meaning of progress and result badges in both themes. */
+.status.not_started { background:var(--color-surface-muted); color:var(--color-text-muted); }
+.status.learning { background:rgba(230,183,94,.16); color:var(--color-warning); }
+.status.practice { background:rgba(66,104,174,.12); color:var(--color-info); }
+.status.verified { background:rgba(33,134,91,.12); color:var(--color-success); }
+:root[data-theme="neural"] .status.not_started { background:rgba(140,160,180,.14); color:#a8bdcc; }
+:root[data-theme="neural"] .status.learning { background:rgba(230,183,94,.14); color:var(--color-warning); }
+:root[data-theme="neural"] .status.practice { background:rgba(125,184,244,.14); color:var(--color-info); }
+:root[data-theme="neural"] .status.verified { background:rgba(67,201,154,.14); color:var(--color-success); }
+
+/* Node editor: neutral structure is theme-driven; node-type hues remain semantic. */
+.programmer-selection-box { border-color:var(--color-accent); background:var(--color-accent-soft); }
+.program-node.is-selected { border-color:var(--color-accent); box-shadow:0 0 0 2px var(--color-focus),var(--shadow-card); }
+.program-node.is-selected .program-node-header { background:var(--color-accent-soft); }
+.program-node-port { border-color:var(--color-surface); background:var(--color-text-subtle); box-shadow:0 0 0 1px var(--color-border-strong); }
+.program-node-port-output { background:var(--color-accent); box-shadow:0 0 0 1px var(--color-border-strong); }
+.programmer-connections path { stroke:var(--color-accent); }
+.programmer-minimap-viewport { fill:var(--color-accent-soft); stroke:var(--color-accent); }
+:root[data-theme="neural"] .program-node-action .program-node-header { background:rgba(67,201,154,.12); }
+:root[data-theme="neural"] .program-node-action .program-node-icon { background:rgba(67,201,154,.18); color:var(--color-success); }
+:root[data-theme="neural"] .program-node-turn .program-node-icon { background:rgba(230,183,94,.14); color:var(--color-warning); }
+:root[data-theme="neural"] .program-node-port { border-color:var(--color-surface); }
+:root[data-theme="neural"] .programmer-fullscreen-button:hover,
+:root[data-theme="neural"] .programmer-pie-option:hover { background:var(--color-surface-hover); border-color:var(--color-border-strong); }
+
+/* Consistent borders and surfaces for native form controls and scrollable areas. */
+:root[data-theme="neural"] input[type="range"] { accent-color:var(--color-accent); }
+:root[data-theme="neural"] select option { color:var(--color-control-text); background:var(--color-control); }
+:root[data-theme="neural"] ::selection { color:var(--color-accent-contrast); background:var(--color-accent); }
+:root[data-theme="neural"] .font-preview { color:var(--color-text); background:var(--color-surface-muted); border-color:var(--color-border); }
+
+/* Island controls share the same button hierarchy as the rest of the app. */
+.sidebar-island-toggle,.sidebar-island-expand,.island-zoom-close {
+  color:var(--color-text);
+  background:var(--color-surface-raised);
+  border-color:var(--color-border);
+}
+.sidebar-island-toggle:hover,.sidebar-island-expand:hover,.island-zoom-close:hover {
+  color:var(--color-accent);
+  background:var(--color-surface-hover);
+  border-color:var(--color-border-strong);
+}
+.island-zoom-action {
+  color:var(--color-accent-contrast);
+  background:var(--color-accent);
+  border-color:var(--color-accent);
+}
+.island-zoom-action:hover { background:var(--color-accent-hover); border-color:var(--color-accent-hover); }
+:root[data-theme="neural"] .sidebar-island-toggle,
+:root[data-theme="neural"] .sidebar-island-expand,
+:root[data-theme="neural"] .island-zoom-close {
+  color:var(--color-text);
+  background:var(--color-surface-raised);
+  border-color:var(--color-border);
+}
+:root[data-theme="neural"] .island-zoom-action {
+  color:var(--color-accent-contrast);
+  background:var(--color-accent);
+  border-color:var(--color-accent);
+}
+
+
+/* Fullscreen programmer split view and secondary controls. */
+:root {
+  --color-island-preview:linear-gradient(180deg,#edf4ff 0%,#f5f7fc 68%,#eef2fa 100%);
+  --color-island-glow:radial-gradient(ellipse at 50% 55%,rgba(255,255,255,.96),transparent 68%);
+}
+:root[data-theme="neural"] {
+  --color-island-preview:linear-gradient(180deg,#10283c 0%,#081629 68%,#000814 100%);
+  --color-island-glow:radial-gradient(ellipse at 50% 55%,rgba(0,223,244,.10),transparent 68%);
+}
+.programmer-workspace-shell:fullscreen { background:var(--color-surface); }
+.programmer-workspace-shell:fullscreen .programmer-island-splitter {
+  background:var(--color-surface-muted);
+  border-color:var(--color-border);
+}
+.programmer-workspace-shell:fullscreen .programmer-island-splitter:hover,
+.programmer-workspace-shell:fullscreen .programmer-island-splitter:focus-visible {
+  background:var(--color-accent-soft);
+}
+.programmer-workspace-shell:fullscreen .programmer-island-pane {
+  color:var(--color-text);
+  background:var(--color-surface);
+  border-left:1px solid var(--color-border);
+}
+.programmer-island-pane-heading {
+  color:var(--color-text);
+  background:var(--color-surface-muted);
+  border-bottom-color:var(--color-border);
+}
+.programmer-island-canvas-host {
+  background:var(--color-island-glow),var(--color-island-preview);
+}
+.programmer-zoom-control input { accent-color:var(--color-accent); }
+.programmer-zoom-control output { color:var(--color-accent); }
+.programmer-play-button.is-active {
+  color:var(--color-danger);
+  background:var(--color-danger-soft);
+  border-color:var(--color-danger);
+}
+.program-node-empty { background:var(--color-surface-muted); }
+.program-node-empty .program-node-icon { color:var(--color-text-muted); }
+.programmer-pie-option.is-empty .programmer-pie-icon,
+.programmer-pie-option.is-test .programmer-pie-icon {
+  color:var(--color-text-muted);
+  background:var(--color-surface-muted);
+}
+.program-node-test .program-node-header { background:var(--color-surface-muted); }
+.program-node-test .program-node-icon { color:var(--color-text-muted); background:var(--color-surface-hover); }
+.program-node-test .program-node-body strong { color:var(--color-text-muted); }
+.programmer-minimap-edge { stroke:var(--color-text-subtle); }
+.programmer-minimap-node.is-start { fill:var(--color-success); stroke:var(--color-success); }
+.programmer-viewport { scrollbar-color:var(--color-border-strong) transparent; }
+
+/* Expanded island overlay follows the active interface theme. */
+.island-zoom-overlay { background:var(--color-overlay); }
+.island-zoom-overlay canvas {
+  background:var(--color-island-glow),var(--color-island-preview);
+  box-shadow:var(--shadow-popover);
+}
+.island-zoom-close {
+  color:var(--color-text);
+  background:var(--color-surface-raised);
+  border-color:var(--color-border);
+}
+.island-zoom-close:hover { background:var(--color-surface-hover); }
+.island-zoom-step {
+  color:var(--color-accent-contrast);
+  background:var(--color-accent);
+  border-color:var(--color-accent);
+  box-shadow:var(--shadow-popover);
+}
+.island-zoom-step:hover:not(:disabled) {
+  background:var(--color-accent-hover);
+  border-color:var(--color-accent-hover);
+}
+.island-zoom-step:focus-visible { outline-color:var(--color-focus); }
+
+
+/* Native controls and browser chrome use the same semantic palette. */
+input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent-color:var(--color-accent); }
+::selection { color:var(--color-accent-contrast); background:var(--color-accent); }
+:root { scrollbar-color:var(--color-border-strong) var(--color-bg); }
+:root[data-theme="neural"] select option,
+:root[data-theme="neural"] input,
+:root[data-theme="neural"] textarea {
+  color-scheme:dark;
+}
+:root[data-theme="neural"] input:-webkit-autofill,
+:root[data-theme="neural"] textarea:-webkit-autofill,
+:root[data-theme="neural"] select:-webkit-autofill {
+  -webkit-text-fill-color:var(--color-control-text);
+  box-shadow:0 0 0 1000px var(--color-control) inset;
+  border-color:var(--color-control-border);
+}
+:root[data-theme="light"] input:-webkit-autofill,
+:root[data-theme="light"] textarea:-webkit-autofill,
+:root[data-theme="light"] select:-webkit-autofill {
+  -webkit-text-fill-color:var(--color-control-text);
+  box-shadow:0 0 0 1000px var(--color-control) inset;
+  border-color:var(--color-control-border);
+}
+
+
+/* Remaining roadmap and learning surfaces; status colors stay semantic. */
+.topic-card:hover,.flashcard-manager-actions button:hover {
+  border-color:var(--color-border-strong);
+  box-shadow:var(--shadow-card);
+}
+.topic-number {
+  color:var(--color-accent);
+  background:var(--color-accent-soft);
+}
+.category,.view-switch-button {
+  color:var(--color-text-muted);
+  background:var(--color-surface-muted);
+}
+.mini-track { background:var(--color-surface-muted); }
+.mini-track i { background:var(--color-accent); }
+.note-box,.practice-block {
+  background:var(--color-accent-soft);
+  border-color:var(--color-border);
+}
+.note-box p,.practice-block p,.detail-block p { color:var(--color-text-muted); }
+.detail-block label,.field-label { color:var(--color-text-subtle); }
+.answer-divider { background:var(--color-border); }
+.review-github { color:var(--color-accent); }
+.collection-card {
+  background:linear-gradient(145deg,var(--color-surface-muted),var(--color-surface) 78%);
+}
+:root[data-theme="neural"] .topic-card:hover,
+:root[data-theme="neural"] .flashcard-manager-actions button:hover {
+  border-color:var(--color-border-strong);
+  box-shadow:var(--shadow-card);
+}
+:root[data-theme="neural"] .category,
+:root[data-theme="neural"] .view-switch-button {
+  color:var(--color-text-muted);
+  background:var(--color-surface-muted);
+}
+:root[data-theme="neural"] .note-box,
+:root[data-theme="neural"] .practice-block {
+  background:var(--color-accent-soft);
+  border-color:var(--color-border);
+}
+:root[data-theme="neural"] .note-box p,
+:root[data-theme="neural"] .practice-block p,
+:root[data-theme="neural"] .detail-block p { color:var(--color-text-muted); }
+:root[data-theme="neural"] .collection-card {
+  background:linear-gradient(145deg,var(--color-surface-muted),var(--color-surface) 78%);
+  border-color:var(--color-border);
+}
+
+
+/* The floating review card is a standalone collectible card.
+   Keep its surrounding shell and answer-action area transparent. */
+#flashcard-panel,
+#flashcard-panel .flashcard-pane,
+#flashcard-panel .flashcard-panel-footer {
+  background:transparent;
+  background-color:transparent;
+  border-color:transparent;
+  box-shadow:none;
+}
+#flashcard-panel .review-show {
+  color:var(--color-accent-contrast);
+  background:var(--color-accent);
+  border-color:var(--color-accent);
+}
+#flashcard-panel .review-show:hover {
+  background:var(--color-accent-hover);
+  border-color:var(--color-accent-hover);
+}
+
+
+/* Canonical visual skin for the floating review card. */
+#flashcard-panel .review-card {
+  --review-card-color:#f17c9b;
+  --review-card-deep:#bd456b;
+  position:relative;
+  display:flex;
+  flex:0 0 auto;
+  flex-direction:column;
+  width:100%;
+  height:min(500px,max(220px,calc(100dvh - 170px)));
+  min-height:0;
+  padding:82px 16px 16px;
+  overflow:hidden;
+  isolation:isolate;
+  border:1px solid color-mix(in srgb,var(--review-card-deep) 34%,transparent);
+  border-radius:20px 20px 24px 24px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--review-card-color) 12%,var(--color-surface)) 0%,var(--color-surface) 56%);
+  box-shadow:0 15px 32px color-mix(in srgb,var(--review-card-deep) 20%,transparent),0 4px 10px rgba(20,28,45,.10);
+}
+#flashcard-panel .review-card::before {
+  content:"";
+  position:absolute;
+  z-index:0;
+  top:0;left:0;right:0;
+  height:112px;
+  border:0;
+  border-radius:0;
+  opacity:1;
+  background:linear-gradient(125deg,var(--review-card-color),var(--review-card-deep));
+  clip-path:polygon(0 0,100% 0,100% 70%,0 100%);
+  pointer-events:none;
+}
+#flashcard-panel .review-card::after {
+  content:"";
+  position:absolute;
+  z-index:0;
+  width:122px;height:132px;
+  top:-4px;right:5px;
+  border-radius:0;
+  opacity:.78;
+  filter:none;
+  pointer-events:none;
+  background:
+    radial-gradient(circle at 55% 24%,rgba(255,255,255,.96) 0 13px,transparent 14px),
+    radial-gradient(ellipse at 55% 74%,rgba(255,255,255,.88) 0 31px,transparent 32px),
+    radial-gradient(ellipse at 55% 48%,color-mix(in srgb,var(--review-card-deep) 35%,transparent) 0 43px,transparent 44px);
+  transform:rotate(9deg);
+}
+#flashcard-panel .review-card>* {position:relative;z-index:1}
+#flashcard-panel .review-card-top {margin-bottom:12px}
+#flashcard-panel .review-card-category {color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.2)}
+#flashcard-panel .review-card-symbol {
+  align-self:flex-start;
+  margin:0 0 8px;
+  color:#fff;
+  font-size:30px;
+  text-shadow:0 2px 8px rgba(0,0,0,.16);
+}
+#flashcard-panel .review-card .review-difficulty {margin:0 auto 8px}
+
+/* The palette belongs to the card itself, regardless of where it is mounted. */
+#flashcard-panel .review-card.review-style-0 {--review-card-color:#f17c9b;--review-card-deep:#bd456b}
+#flashcard-panel .review-card.review-style-1 {--review-card-color:#ffca53;--review-card-deep:#bd8218}
+#flashcard-panel .review-card.review-style-2 {--review-card-color:#a879e8;--review-card-deep:#7040ad}
+#flashcard-panel .review-card.review-style-3 {--review-card-color:#54cfc2;--review-card-deep:#168c86}
+#flashcard-panel .review-card.review-style-4 {--review-card-color:#6599ed;--review-card-deep:#315db0}
+
+#flashcard-panel .review-card:hover {
+  transform:none;
+  box-shadow:0 15px 32px color-mix(in srgb,var(--review-card-deep) 20%,transparent),0 4px 10px rgba(20,28,45,.10);
+}
+#flashcard-panel .review-show {
+  border-radius:12px;
+  box-shadow:0 7px 16px color-mix(in srgb,var(--review-card-deep) 22%,transparent);
+  transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease;
+}
+#flashcard-panel .review-show:hover {transform:translateY(-2px);box-shadow:0 10px 20px color-mix(in srgb,var(--review-card-deep) 28%,transparent)}
+@media(prefers-reduced-motion:reduce) {
+  #flashcard-panel .review-card,
+  #flashcard-panel .review-show {transition:none}
+}
+
+/* Keep review action colors intact after the design-system theme overrides. */
+#flashcard-panel .review-ratings .rating-button.rating-again,
+:root[data-theme="neural"] #flashcard-panel .review-ratings .rating-button.rating-again{
+  color:#fff !important;background:#d94b40 !important;background-image:none !important;border-color:#bd382f !important;opacity:1 !important;
+}
+#flashcard-panel .review-ratings .rating-button.rating-good,
+:root[data-theme="neural"] #flashcard-panel .review-ratings .rating-button.rating-good{
+  color:#fff !important;background:#3976d5 !important;background-image:none !important;border-color:#285fb8 !important;opacity:1 !important;
+}
+#flashcard-panel .review-ratings .rating-button.rating-easy,
+:root[data-theme="neural"] #flashcard-panel .review-ratings .rating-button.rating-easy{
+  color:#fff !important;background:#27945b !important;background-image:none !important;border-color:#197746 !important;opacity:1 !important;
+}
+#flashcard-panel .review-ratings .rating-button.rating-again b,
+#flashcard-panel .review-ratings .rating-button.rating-good b,
+#flashcard-panel .review-ratings .rating-button.rating-easy b{
+  color:#fff !important;
+}
+#flashcard-panel .review-ratings .rating-button.rating-again:hover{background:#c83d33 !important}
+#flashcard-panel .review-ratings .rating-button.rating-good:hover{background:#2d66c2 !important}
+#flashcard-panel .review-ratings .rating-button.rating-easy:hover{background:#20834f !important}
+
+/* Flashcard statistics follow the active interface theme. Keep status colors semantic. */
+#flashcard-stats.flashcard-stats {
+  color:var(--color-text);
+  background:linear-gradient(120deg,var(--color-surface) 0%,var(--color-surface-muted) 100%);
+  border-color:var(--color-border);
+  box-shadow:var(--shadow-card);
+}
+#flashcard-stats.flashcard-stats::after {
+  background:var(--color-accent-soft);
+}
+#flashcard-stats .flashcard-stats-total { color:var(--color-text); }
+#flashcard-stats .flashcard-stats-total span,
+#flashcard-stats .flashcard-stats-percent span,
+#flashcard-stats .flashcard-stat span:not(.stat-dot),
+#flashcard-stats .flashcard-stats-loading {
+  color:var(--color-text-muted);
+}
+#flashcard-stats .flashcard-stats-percent b { color:var(--color-accent); }
+#flashcard-stats .flashcard-stats-track { background:var(--color-surface-muted); }
+#flashcard-stats .flashcard-stat b { color:var(--color-text); }
+#flashcard-stats .flashcard-stats-foot {
+  border-top-color:var(--color-border);
+  color:var(--color-text-muted);
+}
+#flashcard-stats .flashcard-stats-foot b { color:var(--color-text); }
+#flashcard-stats.loading-shell .skeleton-block { background-color:var(--color-surface-muted); }
+
+
+/* The danger-button base and hover tokens cover the default theme.
+   Neural needs an explicit rule because its secondary-button surface is more specific. */
+:root[data-theme="neural"] #clear-flashcards {
+  color:#fff;
+  background:var(--color-danger);
+  border-color:var(--color-danger);
+}
+:root[data-theme="neural"] #clear-flashcards:hover,
+:root[data-theme="neural"] #clear-flashcards:focus-visible {
+  color:#fff;
+  background:#c63f50;
+  border-color:#c63f50;
+}
+
+
+/* Restore the export button hover in the higher-specificity neural theme. */
+:root[data-theme="neural"] #export-flashcards:hover,
+:root[data-theme="neural"] #export-flashcards:focus-visible {
+  color:var(--color-text);
+  background:var(--color-surface-hover);
+  border-color:var(--color-border-strong);
+}
+
+
+/* Canonical Knowcraft wordmark. Keep this in the final-loaded design layer. */
+.sidebar .brand > div > b {
+  display:inline-block;
+  font-family:var(--font-headings),system-ui,sans-serif;
+  font-size:clamp(28px,2.2vw,32px);
+  font-weight:850;
+  letter-spacing:-1.2px;
+  line-height:1;
+  color:#5369dc;
+  background:linear-gradient(115deg,#263b8f 5%,#5369dc 48%,#8c6ce8 92%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  text-shadow:0 5px 18px rgba(83,105,220,.13);
+}
+:root[data-theme="neural"] .sidebar .brand > div > b {
+  color:#00dff4;
+  background:linear-gradient(110deg,#e8fbff 0%,#00dff4 48%,#a58bff 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  text-shadow:0 0 18px rgba(0,223,244,.24);
+}
+@media(max-width:850px) {
+  .sidebar .brand > div > b {font-size:24px;letter-spacing:-.8px}
+}
+
+/* Notification center: keep every message state on the active theme palette. */
+.notifications-dialog {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+.notifications-dialog .dialog-head {
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+.notification-item {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+.notification-item:hover,
+.notification-item:focus-visible {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-strong);
+}
+.notification-item.is-expanded {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-card);
+}
+.notification-item-label {
+  color: var(--color-accent);
+}
+.notification-item-title {
+  color: var(--color-text);
+}
+.notification-item-top,
+.notification-item-message,
+.notifications-empty {
+  color: var(--color-text-muted);
+}
+.notifications-empty strong {
+  color: var(--color-text);
+}
+.notifications-empty-icon {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.notifications-button:hover,
+.notifications-button:focus-visible {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-strong);
+}
+:root[data-theme="neural"] .notification-item,
+:root[data-theme="neural"] .notification-item:hover,
+:root[data-theme="neural"] .notification-item:focus-visible,
+:root[data-theme="neural"] .notification-item.is-expanded {
+  color: var(--color-text);
+}
+
+/* Theme picker: clickable previews are the actual theme controls. */
+.theme-settings-group .theme-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.theme-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 132px;
+  padding: 10px;
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: var(--transition-ui), transform .16s ease;
+}
+.theme-choice:hover {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-strong);
+  transform: translateY(-1px);
+}
+.theme-choice:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.theme-choice.is-selected,
+.theme-choice[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-soft);
+}
+.theme-choice-label {
+  color: var(--color-text);
+  font-size: var(--font-sm);
+  font-weight: 700;
+}
+.theme-choice .theme-preview {
+  box-sizing: border-box;
+  width: 100%;
+  height: 46px;
+  pointer-events: none;
+}

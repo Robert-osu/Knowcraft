@@ -113,3 +113,65 @@ body.island-zoom-open { overflow: hidden; }
 .sidebar-island:hover .sidebar-island-expand,
 .sidebar-island-expand:focus-visible { opacity: 1; }
 .sidebar-island-expand:hover { background: #fff; transform: scale(1.06); }
+
+
+/* The card and its handle move as one unit. In the collapsed state,
+   the handle docks at the sidebar's left edge and remains available. */
+.sidebar-island-shell {
+  transform: translateX(0);
+  transition: transform .38s cubic-bezier(.2,.75,.25,1);
+  will-change: transform;
+}
+.sidebar-island-shell.is-collapsed {
+  transform: translateX(calc(-100% + 27px));
+}
+/* Apply the persisted position before the first paint, without a startup slide. */
+html.island-state-restoring .sidebar-island-shell {
+  transform: translateX(calc(-100% + 27px));
+  transition: none !important;
+}
+.sidebar-island {
+  width: calc(100% - 27px);
+}
+.sidebar-island-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 76px;
+  padding: 0;
+  border: 1px solid rgba(91,110,145,.25);
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
+  background: rgba(255,255,255,.94);
+  color: #53627d;
+  box-shadow: 5px 3px 12px rgba(28,36,48,.12);
+  font-size: 23px;
+  line-height: 1;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background .16s ease, color .16s ease;
+}
+.sidebar-island-toggle:hover,
+.sidebar-island-toggle:focus-visible {
+  background: #fff;
+  color: #344fc4;
+}
+.sidebar-island-toggle:focus-visible {
+  outline: 2px solid #5369dc;
+  outline-offset: 2px;
+}
+:root[data-theme="neural"] .sidebar-island-toggle {
+  background: rgba(5,25,42,.96);
+  color: #9ab5c8;
+  border-color: rgba(0,234,255,.25);
+}
+@media (max-width: 850px) {
+  .sidebar-island-toggle { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-island-shell { transition: none; }
+}

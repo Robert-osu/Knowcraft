@@ -578,3 +578,12 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   background: #c63f50;
   border-color: #c63f50;
 }
+
+
+/* Restore the export button hover in the higher-specificity neural theme. */
+:root[data-theme="neural"] #export-flashcards:hover,
+:root[data-theme="neural"] #export-flashcards:focus-visible {
+  color:var(--color-text);
+  background:var(--color-surface-hover);
+  border-color:var(--color-border-strong);
+}

@@ -58,6 +58,19 @@ test("scopes legacy loop state events to the adapter world id", async () => {
   });
 });
 
+test("preserves event mode while enforcing the adapter world id", async () => {
+  await withWindow(({ listeners }) => {
+    const world = adapterModule.create({ id: "island-beta" });
+    let received = null;
+    world.subscribe(event => { received = event; });
+    const handler = [...listeners.get("devroadmap:program-loop-state")][0];
+    handler({ detail: { mode: "once", running: false, reason: "completed", worldId: "spoofed" } });
+    assert.deepEqual(received, {
+      mode: "once", running: false, reason: "completed", worldId: "island-beta"
+    });
+  });
+});
+
 test("refuses execution before connection", async () => {
   await withWindow(async () => {
     const world = adapterModule.create();

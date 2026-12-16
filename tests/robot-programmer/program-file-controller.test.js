@@ -62,6 +62,30 @@ test("opens file picker and imports parsed JSON data", () => {
   controller.destroy();
 });
 
+test("aborts pending reads and ignores callbacks after destroy", () => {
+  const fileInput = element();
+  const imports = [];
+  let reader;
+  class Reader {
+    constructor() { reader = this; }
+    readAsText() {}
+    abort() { this.aborted = true; this.onabort?.(); }
+  }
+  const controller = moduleApi.create({
+    fileInput,
+    serialize: () => "{}",
+    importData: value => imports.push(value),
+    FileReaderClass: Reader,
+    documentRef: { createElement: () => element() }
+  });
+  controller.importFile({ name: "pending.json" });
+  controller.destroy();
+  assert.equal(reader.aborted, true);
+  reader.result = '{"version":5}';
+  reader.onload();
+  assert.deepEqual(imports, []);
+});
+
 test("reports invalid JSON and resets file input", () => {
   const fileInput = element(), statuses = [];
   class Reader {

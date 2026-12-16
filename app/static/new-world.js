@@ -41,6 +41,8 @@
   const trailParticles = [];
   const TRAIL_LIFETIME = 0.48;
   const scanRipples = [];
+  const miningEffects = [];
+  const MINING_EFFECT_LIFETIME = 0.72;
   const SCAN_LIFETIME = 0.62;
   const SCAN_COUNT = 5;
   const SCAN_INTERVAL = SCAN_LIFETIME / SCAN_COUNT;
@@ -161,6 +163,9 @@
     // An upward scan travels from the near side of an obstacle toward its far
     // side, so its wave is drawn above rocks and crystals instead of being occluded.
     drawScan(width, height, true);
+
+    // Mining lightning is deliberately drawn above every rock and crystal.
+    drawMiningEffects(width, height);
 
     drawFlashlight(width, height);
 
@@ -322,6 +327,102 @@
     if (scanRipples.length > 12) scanRipples.shift();
   }
 
+  function startMining() {
+    if (!tileWorld?.map || !tileWorld?.entityRegistry) return;
+    const forwardX = -Math.sin(player.facingAngle);
+    const forwardY = Math.cos(player.facingAngle);
+    const directionX = Math.abs(forwardX) > 0.25 ? Math.sign(forwardX) : 0;
+    const directionY = Math.abs(forwardY) > 0.25 ? Math.sign(forwardY) : 0;
+    if (!directionX && !directionY) return;
+
+    const tileX = Math.floor(player.x / TILE_SIZE) + directionX;
+    const tileY = Math.floor(player.y / TILE_SIZE) + directionY;
+    const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
+    const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
+    const entity = tileWorld.entityRegistry.get(entityId);
+    if (!entity?.properties?.mineable || !["stone-cliff", "crystal-cluster"].includes(entityId)) return;
+
+    miningEffects.push({
+      x: tileX * TILE_SIZE + TILE_SIZE / 2,
+      y: tileY * TILE_SIZE + TILE_SIZE / 2,
+      tileX,
+      tileY,
+      age: 0,
+      destroyed: false,
+      seed: (tileX * 73856093) ^ (tileY * 19349663)
+    });
+    if (miningEffects.length > 8) miningEffects.shift();
+    startMovementLoop();
+  }
+
+  function drawMiningEffects(width, height) {
+    if (!miningEffects.length) return;
+    const worldLeft = player.x - width / 2;
+    const worldTop = player.y - height / 2;
+    context.save();
+    context.lineCap = "round";
+    context.lineJoin = "round";
+
+    for (const effect of miningEffects) {
+      const progress = Math.min(effect.age / 0.34, 1);
+      const fade = Math.max(0, 1 - effect.age / MINING_EFFECT_LIFETIME);
+      const cx = effect.x - worldLeft;
+      const cy = effect.y - worldTop;
+      const reach = TILE_SIZE * (0.3 + progress * 0.42);
+
+      for (let bolt = 0; bolt < 3; bolt += 1) {
+        const side = bolt - 1;
+        const startX = cx + side * 7;
+        const endX = cx + side * 5 + Math.sin(effect.age * 42 + bolt * 2) * 4;
+        const startY = cy - reach * 0.75;
+        const endY = cy + reach * 0.7;
+        context.beginPath();
+        context.moveTo(startX, startY);
+        for (let step = 1; step < 6; step += 1) {
+          const t = step / 6;
+          const jitter = Math.sin(effect.age * 55 + bolt * 9 + step * 13) * (5 + progress * 3);
+          context.lineTo(startX + (endX - startX) * t + jitter, startY + (endY - startY) * t);
+        }
+        context.lineTo(endX, endY);
+        context.globalAlpha = fade * (0.72 + 0.28 * Math.sin(effect.age * 38 + bolt));
+        context.strokeStyle = "#ffbd32";
+        context.shadowColor = "#ff9d16";
+        context.shadowBlur = 13;
+        context.lineWidth = 3.2;
+        context.stroke();
+        context.shadowBlur = 0;
+        context.strokeStyle = "#fff4b0";
+        context.lineWidth = 1.05;
+        context.stroke();
+      }
+
+      const burst = Math.min(effect.age / 0.12, 1);
+      context.globalAlpha = fade;
+      context.fillStyle = "#fff2a0";
+      context.shadowColor = "#ffb51f";
+      context.shadowBlur = 16;
+      context.beginPath();
+      context.arc(cx, cy, 3 + Math.sin(effect.age * 45) * 1.5, 0, Math.PI * 2);
+      context.fill();
+      context.shadowBlur = 0;
+
+      for (let shard = 0; shard < 9; shard += 1) {
+        const angle = (Math.PI * 2 * shard) / 9 + (effect.seed % 17) * 0.04;
+        const distance = 5 + burst * 18 + (shard % 3) * 3;
+        const sx = cx + Math.cos(angle) * distance;
+        const sy = cy + Math.sin(angle) * distance;
+        context.beginPath();
+        context.moveTo(sx, sy);
+        context.lineTo(sx - Math.cos(angle) * 3, sy - Math.sin(angle) * 3);
+        context.strokeStyle = "#ffd34e";
+        context.lineWidth = 1.8;
+        context.globalAlpha = fade * (0.9 - burst * 0.25);
+        context.stroke();
+      }
+    }
+    context.restore();
+  }
+
   function emitTrail(dx, dy) {
     trailParticles.push({
       // Start just beyond the round rear edge of the robot.
@@ -448,7 +549,7 @@
       previousFrameTime = 0;
       return;
     }
-    if (pressedKeys.size === 0 && !settling && !collisionReturn && !scanHeld && trailParticles.length === 0 && scanRipples.length === 0) {
+    if (pressedKeys.size === 0 && !settling && !collisionReturn && !scanHeld && trailParticles.length === 0 && scanRipples.length === 0 && miningEffects.length === 0) {
       previousFrameTime = 0;
       return;
     }
@@ -525,6 +626,18 @@
         expiredEffects = true;
       }
     }
+    for (let i = miningEffects.length - 1; i >= 0; i -= 1) {
+      const effect = miningEffects[i];
+      effect.age += delta;
+      if (!effect.destroyed && effect.age >= 0.34) {
+        tileWorld.map.setTile(effect.tileX, effect.tileY, "earth", "ground");
+        effect.destroyed = true;
+      }
+      if (effect.age >= MINING_EFFECT_LIFETIME) {
+        miningEffects.splice(i, 1);
+        expiredEffects = true;
+      }
+    }
     if (dx || dy) {
       const length = Math.hypot(dx, dy);
       dx /= length;
@@ -592,7 +705,7 @@
   }
 
   function startMovementLoop() {
-    if (!movementFrame && (pressedKeys.size || settling || collisionReturn || scanHeld || trailParticles.length || scanRipples.length) && isActive()) {
+    if (!movementFrame && (pressedKeys.size || settling || collisionReturn || scanHeld || trailParticles.length || scanRipples.length || miningEffects.length) && isActive()) {
       movementFrame = requestAnimationFrame(movementTick);
     }
   }
@@ -640,6 +753,11 @@
   // so WASD also works with non-English keyboard layouts.
   window.addEventListener("keydown", event => {
     if (!zoomed || !isActive() || isTypingTarget(event.target)) return;
+    if (event.code === "KeyZ") {
+      event.preventDefault();
+      if (!event.repeat) startMining();
+      return;
+    }
     if (event.code === "KeyE") {
       event.preventDefault();
       if (!event.repeat) {

@@ -34,6 +34,7 @@ test("loads core, application, adapters, and UI modules before the legacy editor
     "/static/robot-programmer/ui/radial-menu.js",
     "/static/robot-programmer/ui/connection-geometry.js",
     "/static/robot-programmer/ui/selection-geometry.js",
+    "/static/robot-programmer/ui/viewport-geometry.js",
     "/static/robot-programmer.js"
   ];
   const positions = ordered.map(scriptPosition);

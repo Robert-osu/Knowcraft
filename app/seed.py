@@ -5,14 +5,10 @@ from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
 from .models import Topic
+from .storage import SUBJECTS_DIR
 
 
-CURRICULUM_PATH = (
-    Path(__file__).resolve().parent.parent
-    / "data"
-    / "subjects"
-    / "backend.json"
-)
+CURRICULUM_PATH = SUBJECTS_DIR / "backend.json"
 
 STAGE_NAMES = {
     "junior": "Junior",
@@ -78,8 +74,8 @@ def migrate_topic_identity(db: Session) -> None:
 
 
 def load_all_curricula() -> list[dict]:
-    """Load every user-facing subject curriculum from data/subjects."""
-    subjects_dir = Path(__file__).resolve().parent.parent / "data" / "subjects"
+    """Load every user-facing subject curriculum from persistent subject storage."""
+    subjects_dir = SUBJECTS_DIR
     curricula = []
     for curriculum_path in sorted(subjects_dir.glob("*.json")):
         if curriculum_path.name.startswith("_"):

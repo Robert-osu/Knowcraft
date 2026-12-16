@@ -15,6 +15,7 @@
     const registry = options.registry || WorldRegistryModule.createRegistry();
     const sessions = new Map();
     const connecting = new Map();
+    const disconnecting = new Map();
     let activeWorldId = null;
 
     async function connect(type, config = {}) {
@@ -30,9 +31,13 @@
       connecting.set(world.id, world);
       try {
         await world.connect();
+        const info = world.getInfo();
+        if (!info || info.id !== world.id || info.type !== type) {
+          throw new Error("Connected world returned inconsistent identity metadata");
+        }
         sessions.set(world.id, world);
         if (!activeWorldId) activeWorldId = world.id;
-        return world.getInfo();
+        return info;
       } catch (error) {
         try { await world.disconnect(); } catch (_) {}
         throw error;
@@ -42,22 +47,31 @@
     }
 
     async function disconnect(worldId) {
+      if (disconnecting.has(worldId)) return disconnecting.get(worldId);
       const world = sessions.get(worldId);
       if (!world) return false;
-      let stopError = null;
+      const operation = Promise.resolve().then(async () => {
+        let stopError = null;
+        try {
+          await world.stop();
+        } catch (error) {
+          stopError = error;
+        }
+        try {
+          await world.disconnect();
+        } finally {
+          sessions.delete(worldId);
+          if (activeWorldId === worldId) activeWorldId = sessions.keys().next().value || null;
+        }
+        if (stopError) throw stopError;
+        return true;
+      });
+      disconnecting.set(worldId, operation);
       try {
-        await world.stop();
-      } catch (error) {
-        stopError = error;
-      }
-      try {
-        await world.disconnect();
+        return await operation;
       } finally {
-        sessions.delete(worldId);
-        if (activeWorldId === worldId) activeWorldId = sessions.keys().next().value || null;
+        disconnecting.delete(worldId);
       }
-      if (stopError) throw stopError;
-      return true;
     }
 
     function get(worldId) {

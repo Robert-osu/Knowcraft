@@ -17,7 +17,7 @@
   let hostResizeObserver = null;
   let tileWorld = null;
   let explorerImage = null;
-  const player = { x: 0, y: 0, facing: "down" };
+  const player = { x: 0, y: 0, facingAngle: 0 };
   const pressedKeys = new Set();
   const MOVE_SPEED = 150;
   let movementFrame = 0;
@@ -69,14 +69,14 @@
       const size = TILE_SIZE;
       const centerX = width / 2;
       const centerY = height / 2;
-      const angles = { down: 0, left: Math.PI / 2, up: Math.PI, right: -Math.PI / 2 };
+      
       context.save();
       const walking = pressedKeys.size > 0 && isActive();
       const bob = walking ? Math.sin(movementPhase * 2) * 1.15 : 0;
       const gait = walking ? Math.sin(movementPhase) * 0.045 : 0;
       const stretch = walking ? 1 + Math.sin(movementPhase * 2) * 0.025 : 1;
       context.translate(centerX, centerY + bob);
-      context.rotate((angles[player.facing] || 0) + gait);
+      context.rotate(player.facingAngle + gait);
       context.scale(stretch, 1 / stretch);
       context.drawImage(explorerImage, -size / 2, -size / 2, size, size);
       context.restore();
@@ -167,8 +167,7 @@
       movementPhase += delta * 11;
       player.x += dx * MOVE_SPEED * delta;
       player.y += dy * MOVE_SPEED * delta;
-      if (Math.abs(dx) > Math.abs(dy)) player.facing = dx > 0 ? "right" : "left";
-      else player.facing = dy > 0 ? "down" : "up";
+      player.facingAngle = Math.atan2(dx, dy);
       resize();
     }
     movementFrame = requestAnimationFrame(movementTick);

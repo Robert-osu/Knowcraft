@@ -1169,7 +1169,7 @@
           return true;
         },
         startProgramLoop(commands = []) {
-          // A leftover queued command must not prevent a fresh Play press once the robot is idle.
+          // Never replace a pending one-shot command or overlap execution modes.
           if (!robot || robot.programLoop || robot.programRunningOnce ||
               robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
           if (!Array.isArray(commands) || !commands.length) return false;

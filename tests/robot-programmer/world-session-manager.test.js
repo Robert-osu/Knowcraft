@@ -82,6 +82,37 @@ test("prevents multiple connections to an exclusive singleton world type", async
   await assert.rejects(() => manager.connect("singleton", { id: "island-b" }), /Only one session/);
 });
 
+test("coalesces concurrent disconnect requests for one world", async () => {
+  const registry = registryModule.createRegistry();
+  let stopCalls = 0;
+  let disconnectCalls = 0;
+  let releaseStop;
+  registry.register("mock", config => ({
+    id: config.id,
+    getInfo: () => ({ id: config.id, type: "mock" }),
+    getCapabilities: () => [],
+    async connect() {},
+    async disconnect() { disconnectCalls++; },
+    async run() {},
+    async startLoop() {},
+    async stop() {
+      stopCalls++;
+      await new Promise(resolve => { releaseStop = resolve; });
+    },
+    subscribe() { return () => {}; }
+  }));
+  const manager = sessionsModule.createSessionManager({ registry });
+  await manager.connect("mock", { id: "shared" });
+  const first = manager.disconnect("shared");
+  const second = manager.disconnect("shared");
+  await Promise.resolve();
+  assert.equal(stopCalls, 1);
+  releaseStop();
+  assert.deepEqual(await Promise.all([first, second]), [true, true]);
+  assert.equal(disconnectCalls, 1);
+  assert.equal(manager.get("shared"), null);
+});
+
 test("cleans up a failed connection attempt", async () => {
   let disconnected = 0;
   const registry = registryModule.createRegistry();

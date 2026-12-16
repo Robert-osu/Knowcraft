@@ -81,23 +81,27 @@
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-  function notifyProgramLoopState(running, reason = "") {
+  function notifyProgramLoopState(running, reason = "", mode = "loop") {
     window.dispatchEvent(new CustomEvent("devroadmap:program-loop-state", {
-      detail: { running, reason }
+      detail: { running, reason, mode }
     }));
   }
 
   function haltProgramLoop(reason = "stopped") {
     if (!robot) return false;
     const wasRunning = robot.programLoop;
+    const wasRunningOnce = robot.programRunningOnce;
     robot.programLoop = false;
+    robot.programRunningOnce = false;
     robot.programLoopCommands = [];
     robot.commandQueue.length = 0;
     // Доводим текущий шаг/поворот до безопасного завершения, но не начинаем следующий.
     if (robot.walking) robot.stepsRemaining = 1;
     else if (!robot.turning) robot.stepsRemaining = 0;
-    if (wasRunning) notifyProgramLoopState(false, reason);
-    return wasRunning;
+    if (wasRunning || wasRunningOnce) {
+      notifyProgramLoopState(false, reason, wasRunning ? "loop" : "once");
+    }
+    return wasRunning || wasRunningOnce;
   }
 
   function startRobotStep() {
@@ -573,6 +577,11 @@
           robot.switchAnimation("idle");
           saveRobotPosition(true);
         }
+      }
+      if (robot.programRunningOnce && !robot.walking && !robot.falling &&
+          !robot.turning && robot.commandQueue.length === 0) {
+        robot.programRunningOnce = false;
+        notifyProgramLoopState(false, "completed", "once");
       }
     }
     savePetPositions();
@@ -1124,6 +1133,7 @@
         gridX: 0, gridZ: 0, path: [], falling: false, fallVelocity: 0,
         fallTime: 0, fallDirection: { x: 0, z: 0 }, stepsRemaining: 0,
         commandQueue: [], programLoop: false, programLoopCommands: [],
+        programRunningOnce: false,
         turning: false, turnElapsed: 0, turnStartRotation: 0, turnDelta: 0,
         target: { x: 0, z: 0 },
         switchAnimation(name) {
@@ -1145,17 +1155,23 @@
       robot.switchAnimation("idle");
       window.DevRoadmapRobot = {
         runProgram(commands = []) {
-          if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
+          if (!robot || robot.programLoop || robot.programRunningOnce ||
+              robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
           if (!Array.isArray(commands) || !commands.length) return false;
-          robot.commandQueue = commands.filter(command =>
+          const validCommands = commands.filter(command =>
             command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
             (command.type === "turn" && (command.direction === "left" || command.direction === "right")))
           ).map(command => ({ ...command }));
-          return robot.commandQueue.length > 0;
+          if (!validCommands.length) return false;
+          robot.commandQueue = validCommands;
+          robot.programRunningOnce = true;
+          notifyProgramLoopState(true, "", "once");
+          return true;
         },
         startProgramLoop(commands = []) {
-          // A leftover queued command must not prevent a fresh Play press once the robot is idle.
-          if (!robot || robot.programLoop || robot.walking || robot.falling || robot.turning) return false;
+          // Never replace a pending one-shot command or overlap execution modes.
+          if (!robot || robot.programLoop || robot.programRunningOnce ||
+              robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
           if (!Array.isArray(commands) || !commands.length) return false;
           const validCommands = commands.filter(command =>
             command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
@@ -1163,6 +1179,7 @@
           ).map(command => ({ ...command }));
           if (!validCommands.length) return false;
           robot.programLoopCommands = validCommands;
+          robot.programRunningOnce = false;
           robot.programLoop = true;
           robot.commandQueue = validCommands.map(command => ({ ...command }));
           notifyProgramLoopState(true);
@@ -1172,7 +1189,8 @@
           return haltProgramLoop("stopped");
         },
         runSteps(count = 1) {
-          if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
+          if (!robot || robot.programLoop || robot.programRunningOnce ||
+              robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
           const total = Math.max(1, Math.min(99, Math.floor(Number(count) || 1)));
           robot.stepsRemaining = total;
           startRobotStep();
@@ -1347,8 +1365,8 @@
     islandShell?.classList.toggle("is-collapsed", sidebarCollapsed);
     if (collapseButton) {
       collapseButton.setAttribute("aria-expanded", String(!sidebarCollapsed));
-      collapseButton.setAttribute("aria-label", sidebarCollapsed ? "Показать остров" : "Скрыть остров");
-      collapseButton.title = sidebarCollapsed ? "Показать остров" : "Скрыть остров";
+      collapseButton.setAttribute("aria-label", sidebarCollapsed ? "Показать мир" : "Скрыть мир");
+      collapseButton.title = sidebarCollapsed ? "Показать мир" : "Скрыть мир";
       collapseButton.textContent = sidebarCollapsed ? "›" : "‹";
     }
     try {

@@ -175,3 +175,25 @@ html.island-state-restoring .sidebar-island-shell {
 @media (prefers-reduced-motion: reduce) {
   .sidebar-island-shell { transition: none; }
 }
+
+
+/* Initial top-down world: a quiet, flat ground plane with no simulation. */
+.sidebar-island.is-2d-world #sidebar-island-canvas { display: none; }
+.sidebar-island.is-2d-world #sidebar-world-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 150px;
+  background: #78945f;
+  border-radius: inherit;
+  outline: none;
+}
+.sidebar-island.is-2d-world .sidebar-island-expand { z-index: 3; }
+.island-zoom-overlay canvas#sidebar-world-canvas {
+  background: #78945f;
+}
+/* Keep renderer visibility deterministic when switching between worlds. */
+.sidebar-island.is-3d-world #sidebar-island-canvas { display: block !important; }
+.sidebar-island.is-3d-world #sidebar-world-canvas { display: none !important; }
+.sidebar-island.is-2d-world #sidebar-island-canvas { display: none !important; }
+.sidebar-island.is-2d-world #sidebar-world-canvas { display: block !important; }

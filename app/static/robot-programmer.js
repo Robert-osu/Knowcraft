@@ -316,7 +316,31 @@
     getWireState: () => wireState,
     setWireState: next => { wireState = next; },
     draw,
-    save
+    save,
+    onNodesMoved: positions => {
+      try {
+        programmerController?.moveNodes(positions);
+      } catch (error) {
+        if (status) status.textContent = error.message;
+      }
+    },
+    onConnectNodes: (from, to) => {
+      try {
+        programmerController?.connectNodes(from, to);
+      } catch (error) {
+        if (status) status.textContent = error.message;
+      }
+      syncEdgesFromModel();
+    },
+    onDisconnectOutput: from => {
+      try {
+        programmerController?.disconnectNodeOutput(from);
+      } catch (error) {
+        if (status) status.textContent = error.message;
+      }
+      syncEdgesFromModel();
+    },
+    onParamsChanged: node => commitNodeParams(node)
   });
 
   const legacyDomAdapter = window.RobotProgrammerCore.LegacyProgramDomAdapter.create({
@@ -606,6 +630,26 @@
       refreshWorldOptions();
     }
   });
+
+  function syncEdgesFromModel() {
+    if (!programmerController) return;
+    edges = programmerController.getProgram().edges.map(edge => ({
+      from: edge.from,
+      to: edge.to
+    }));
+    draw();
+  }
+
+  function commitNodeParams(node) {
+    try {
+      const edited = window.RobotProgrammerCore.DomEditorBridge.readNodeParams(node);
+      programmerController?.updateNodeParams(node.id, edited.params);
+      invalidDraftNodes.delete(node.id);
+    } catch (error) {
+      invalidDraftNodes.add(node.id);
+      if (status) status.textContent = "Некорректные параметры ноды: " + error.message;
+    }
+  }
 
   function buildProgramGraph() {
     const bridge = window.RobotProgrammerCore?.DomEditorBridge;

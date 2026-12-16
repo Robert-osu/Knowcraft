@@ -32,10 +32,14 @@ test("compiles a linear graph to portable commands", () => {
   assert.deepEqual(plan.requiredCapabilities, ["movement.basic", "rotation.basic"]);
 });
 
-test("combines adjacent move nodes while retaining source node mapping", () => {
+test("preserves adjacent movement nodes as separate commands", () => {
   const program = build(["move", "move", "empty", "move"]);
   const plan = compiler.compile(program);
-  assert.deepEqual(plan.commands, [{ type: "move", count: 7 }]);
+  assert.deepEqual(plan.commands, [
+    { type: "move", count: 1 },
+    { type: "move", count: 2 },
+    { type: "move", count: 4 }
+  ]);
   assert.deepEqual(plan.sourceNodeIds, ["move-0", "move-1", "empty-2", "move-3"]);
 });
 

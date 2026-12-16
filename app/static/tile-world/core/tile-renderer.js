@@ -10,6 +10,7 @@
   function createRenderer(options) {
     const config = options || {};
     const background = config.background || "#78945f";
+    const imageSmoothing = config.imageSmoothing !== false;
     function drawTile(context, definition, screenX, screenY, tileWidth, tileHeight) {
       const source = definition.getSourceRect
         ? definition.getSourceRect()
@@ -32,7 +33,8 @@
       context.save();
       context.fillStyle = view.background || background;
       context.fillRect(0, 0, width, height);
-      context.imageSmoothingEnabled = false;
+      context.imageSmoothingEnabled = imageSmoothing;
+      if (imageSmoothing && "imageSmoothingQuality" in context) context.imageSmoothingQuality = "high";
       const startX = Math.max(0, Math.floor(worldX / map.tileWidth));
       const startY = Math.max(0, Math.floor(worldY / map.tileHeight));
       const endX = map.width === null ? Math.ceil((worldX + width / zoom) / map.tileWidth)

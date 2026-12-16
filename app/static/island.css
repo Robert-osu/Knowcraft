@@ -208,3 +208,10 @@ html.island-state-restoring .sidebar-island-shell {
   box-shadow: 0 24px 90px rgba(0,0,0,.3);
 }
 body.topdown-world-zoom-open { overflow: hidden; }
+#sidebar-world-canvas[hidden] { display: none !important; }
+.topdown-world-zoom-overlay canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}

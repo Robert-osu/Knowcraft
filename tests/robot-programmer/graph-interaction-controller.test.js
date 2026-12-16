@@ -176,3 +176,67 @@ test("moves selected nodes on document pointer movement and commits on release",
   assert.equal(saves, 1);
   controller.destroy();
 });
+
+
+test("delegates committed movement, connection, and parameter edits to model callbacks", () => {
+  const docListeners = new Map();
+  const workspace = {
+    clientWidth: 500, clientHeight: 400,
+    addEventListener() {}, removeEventListener() {}, setPointerCapture() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0 })
+  };
+  const headerListeners = new Map(), outputListeners = new Map(), inputListeners = new Map(), fieldListeners = new Map();
+  const makePort = listeners => ({
+    addEventListener(name, fn) { listeners.set(name, fn); },
+    removeEventListener() {}
+  });
+  const field = {
+    addEventListener(name, fn) { fieldListeners.set(name, fn); },
+    removeEventListener() {}
+  };
+  const makeNode = (id, portSet, left) => ({
+    id, offsetLeft: left, offsetTop: 20, offsetWidth: 80, offsetHeight: 40,
+    style: {}, classList: { add() {}, remove() {} },
+    querySelector(selector) {
+      if (selector === ".program-node-header") {
+        return { addEventListener(name, fn) { headerListeners.set(id + ":" + name, fn); }, removeEventListener() {} };
+      }
+      return null;
+    },
+    querySelectorAll: () => id === "move" ? [field] : [],
+    ports: portSet
+  });
+  const source = makeNode("start", { output: makePort(outputListeners) }, 20);
+  const target = makeNode("move", { input: makePort(inputListeners) }, 160);
+  let wire = null;
+  const calls = [];
+  const controller = controllerModule.create({
+    workspace,
+    documentRef: {
+      addEventListener(name, fn) { if (!docListeners.has(name)) docListeners.set(name, []); docListeners.get(name).push(fn); },
+      removeEventListener() {},
+      elementFromPoint: () => ({ closest: () => ({ closest: () => target }) })
+    },
+    getNodes: () => [source, target], getEdges: () => [], setEdges() {},
+    selectedNodes: new Set(), renderNodeSelection() {},
+    getPort: (node, type) => node.ports[type],
+    workspacePointFromClient: (x, y) => ({ x, y }),
+    getWorkspaceZoom: () => 1, getWireState: () => wire, setWireState: value => { wire = value; },
+    draw() {}, save() {},
+    onDisconnectOutput: id => calls.push(["disconnect", id]),
+    onConnectNodes: (from, to) => calls.push(["connect", from, to]),
+    onNodesMoved: positions => calls.push(["move", positions]),
+    onParamsChanged: node => calls.push(["params", node.id])
+  });
+  controller.registerNode(source);
+  controller.registerNode(target);
+  outputListeners.get("pointerdown")({
+    button: 0, pointerId: 9, clientX: 30, clientY: 30,
+    preventDefault() {}, stopPropagation() {}
+  });
+  docListeners.get("pointerup").forEach(fn => fn({ pointerId: 9, clientX: 180, clientY: 30 }));
+  assert.deepEqual(calls.slice(0, 2), [["disconnect", "start"], ["connect", "start", "move"]]);
+  fieldListeners.get("input")();
+  assert.deepEqual(calls[2], ["params", "move"]);
+  controller.destroy();
+});

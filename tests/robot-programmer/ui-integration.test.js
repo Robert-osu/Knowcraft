@@ -1,0 +1,55 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "../..");
+const indexHtml = fs.readFileSync(path.join(root, "app/static/index.html"), "utf8");
+const programmerJs = fs.readFileSync(path.join(root, "app/static/robot-programmer.js"), "utf8");
+
+function scriptPosition(src) {
+  const position = indexHtml.indexOf(src);
+  assert.notEqual(position, -1, "Missing script tag: " + src);
+  return position;
+}
+
+test("loads core, application, adapters, and UI modules before the legacy editor entrypoint", () => {
+  const ordered = [
+    "/static/robot-programmer/core/program-model.js",
+    "/static/robot-programmer/core/node-registry.js",
+    "/static/robot-programmer/core/graph-validator.js",
+    "/static/robot-programmer/core/command-compiler.js",
+    "/static/robot-programmer/core/program-schema.js",
+    "/static/robot-programmer/core/program-storage.js",
+    "/static/robot-programmer/application/programmer-controller.js",
+    "/static/robot-programmer/core/world-registry.js",
+    "/static/robot-programmer/core/world-session-manager.js",
+    "/static/robot-programmer/core/execution-controller.js",
+    "/static/robot-programmer/adapters/current-island-world-adapter.js",
+    "/static/robot-programmer/adapters/current-island-host-adapter.js",
+    "/static/robot-programmer/adapters/dom-editor-bridge.js",
+    "/static/robot-programmer/adapters/dom-node-factory.js",
+    "/static/robot-programmer/ui/radial-menu.js",
+    "/static/robot-programmer/ui/connection-geometry.js",
+    "/static/robot-programmer/ui/selection-geometry.js",
+    "/static/robot-programmer.js"
+  ];
+  const positions = ordered.map(scriptPosition);
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+});
+
+test("ordinary programmer UI does not call world runtime globals directly", () => {
+  assert.doesNotMatch(programmerJs, /DevRoadmapRobot|DevRoadmapIsland/);
+});
+
+test("test-only nodes are not present in the ordinary programmer UI or restore path", () => {
+  assert.doesNotMatch(programmerJs, /program-node-test|configureTestNode/);
+});
+
+test("execution and persistence go through the application controller and world runtime", () => {
+  assert.match(programmerJs, /programmerController\.getProgram\(\)/);
+  assert.match(programmerJs, /executionController\.runOnce/);
+  assert.match(programmerJs, /executionController\.startLoop/);
+});

@@ -3,6 +3,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import json
 import logging
+from pathlib import Path
 import uuid
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -17,7 +18,7 @@ from .schemas import TopicOut, TopicUpdate
 from .startup import initialize_database
 from .storage import ANKI_MEDIA_DIR, SUBJECTS_DIR
 
-BASE_DIR = __import__("pathlib").Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent
 ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -377,7 +378,7 @@ def progress(subject_id: str = "backend", db: Session = Depends(get_db)):
     total = len(topics)
     verified = sum(t.status == "verified" for t in topics)
     active = sum(t.status in ("learning", "practice") for t in topics)
-    subjects_dir = BASE_DIR.parent / "data" / "subjects"
+    subjects_dir = SUBJECTS_DIR
     curriculum = {"stages": []}
     for curriculum_path in subjects_dir.glob("*.json"):
         if curriculum_path.name.startswith("_"):

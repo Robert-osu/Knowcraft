@@ -347,6 +347,7 @@
       y: tileY * TILE_SIZE + TILE_SIZE / 2,
       tileX,
       tileY,
+      angle: player.facingAngle,
       age: 0,
       destroyed: false,
       seed: (tileX * 73856093) ^ (tileY * 19349663)
@@ -370,12 +371,17 @@
       const cy = effect.y - worldTop;
       const reach = TILE_SIZE * (0.3 + progress * 0.42);
 
+      // Orient the strike along the robot's facing direction.
+      context.save();
+      context.translate(cx, cy);
+      context.rotate(effect.angle);
+
       for (let bolt = 0; bolt < 3; bolt += 1) {
         const side = bolt - 1;
-        const startX = cx + side * 7;
-        const endX = cx + side * 5 + Math.sin(effect.age * 42 + bolt * 2) * 4;
-        const startY = cy - reach * 0.75;
-        const endY = cy + reach * 0.7;
+        const startX = side * 7;
+        const endX = side * 5 + Math.sin(effect.age * 42 + bolt * 2) * 4;
+        const startY = -reach * 0.75;
+        const endY = reach * 0.7;
         context.beginPath();
         context.moveTo(startX, startY);
         for (let step = 1; step < 6; step += 1) {
@@ -402,23 +408,24 @@
       context.shadowColor = "#ffb51f";
       context.shadowBlur = 16;
       context.beginPath();
-      context.arc(cx, cy, 3 + Math.sin(effect.age * 45) * 1.5, 0, Math.PI * 2);
+      context.arc(0, 0, 3 + Math.sin(effect.age * 45) * 1.5, 0, Math.PI * 2);
       context.fill();
       context.shadowBlur = 0;
 
       for (let shard = 0; shard < 9; shard += 1) {
-        const angle = (Math.PI * 2 * shard) / 9 + (effect.seed % 17) * 0.04;
+        const shardAngle = (Math.PI * 2 * shard) / 9 + (effect.seed % 17) * 0.04;
         const distance = 5 + burst * 18 + (shard % 3) * 3;
-        const sx = cx + Math.cos(angle) * distance;
-        const sy = cy + Math.sin(angle) * distance;
+        const sx = Math.cos(shardAngle) * distance;
+        const sy = Math.sin(shardAngle) * distance;
         context.beginPath();
         context.moveTo(sx, sy);
-        context.lineTo(sx - Math.cos(angle) * 3, sy - Math.sin(angle) * 3);
+        context.lineTo(sx - Math.cos(shardAngle) * 3, sy - Math.sin(shardAngle) * 3);
         context.strokeStyle = "#ffd34e";
         context.lineWidth = 1.8;
         context.globalAlpha = fade * (0.9 - burst * 0.25);
         context.stroke();
       }
+      context.restore();
     }
     context.restore();
   }

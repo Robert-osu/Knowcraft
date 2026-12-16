@@ -1404,7 +1404,7 @@
   });
   reducedMotion.addEventListener("change", () => {
     stopLoop();
-    if (!sidebarCollapsed || zoomed) render(performance.now() * 0.001);
+    if (programmerHostActive && !document.hidden) render(performance.now() * 0.001);
     startLoop();
   });
   let canvasResizeObserver = null;

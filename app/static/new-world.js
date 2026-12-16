@@ -110,6 +110,9 @@
     const nextViewport = host instanceof HTMLElement ? host : holder;
     if (hostResizeObserver && activeViewport) hostResizeObserver.unobserve(activeViewport);
     activeViewport = nextViewport;
+    canvas.style.display = "block";
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
     if (nextViewport === holder) holder.insertBefore(canvas, originalNextSibling);
     else nextViewport.append(canvas);
     if (hostResizeObserver) hostResizeObserver.observe(activeViewport);

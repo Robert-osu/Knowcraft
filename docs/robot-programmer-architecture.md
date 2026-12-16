@@ -368,12 +368,14 @@ WorldInfo содержит стабильный ID, отображаемое и�
 | DOM node factory | adapters/dom-node-factory.js | Унифицированное клонирование HTML-шаблонов нод |
 | Radial menu | ui/radial-menu.js | Формирование пунктов и геометрия выбора сектора |
 | Connection geometry | ui/connection-geometry.js | Чистая маршрутизация SVG-соединений |
+| Connection layer | ui/connection-layer.js | SVG-отрисовка рёбер и временного соединения |
+| Minimap view | ui/minimap-view.js | SVG-отрисовка нод, рёбер и области просмотра |
 | Selection geometry | ui/selection-geometry.js | Чистая геометрия рамочного выделения |
 | UI bridge | app/static/robot-programmer.js | Подключает редактор к application/core; прямых вызовов robot runtime больше нет |
 
 ### Текущие ограничения, которые остаются
 
-- Визуальный редактор (drag, selection, wires, SVG, minimap, zoom/pan, fullscreen) пока остаётся в одном robot-programmer.js. Чистая геометрия selection/connections и radial menu уже выделена в ui-модули, но DOM event lifecycle и viewport ещё не полностью разделены.
+- DOM event lifecycle редактора (drag, multi-select, wiring, zoom/pan, fullscreen и split-pane) пока остаётся в robot-programmer.js. Рендер SVG-соединений, minimap, radial menu и чистая геометрия selection/viewport уже выделены в отдельные ui-модули.
 - DOM пока остаётся оперативным источником пользовательских действий. На каждом сохранении committed UI state передаётся в ProgrammerController; выполнение и persistence читают его каноническую модель, а не обходят DOM. Полноценный model-first rendering ещё не завершён.
 - В текущей сборке зарегистрирован только один тип мира — текущий остров. Реестр и менеджер поддерживают подключение нескольких разных сессий; второй реальный адаптер появится вместе со вторым типом мира.
 - Текущий остров — singleton-ресурс, поэтому его адаптер запрещает несколько сессий одного типа. Другие адаптеры могут создавать несколько независимых экземпляров.

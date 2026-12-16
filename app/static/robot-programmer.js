@@ -742,7 +742,8 @@
     try {
       localStorage.setItem(storageKey, JSON.stringify(snapshot()));
       if (programmerController) {
-        programmerController.replaceProgram(buildProgramGraph());
+        const program = buildProgramGraph();
+        programmerController.replaceProgram(program);
         programmerController.save();
       }
     } catch (error) {
@@ -909,6 +910,8 @@
             programmerController.save();
           } catch (_) {}
         }
+      } else if (programmerController) {
+        programmerController.replaceProgram(buildProgramGraph());
       }
     } catch (error) {
       console.warn("Не удалось восстановить программу робота:", error);
@@ -1442,7 +1445,9 @@
       return null;
     }
     try {
-      const program = buildProgramGraph();
+      const program = programmerController
+        ? programmerController.getProgram()
+        : buildProgramGraph();
       const validation = window.RobotProgrammerCore.GraphValidator.validateProgram(program);
       if (!validation.valid) {
         throw new Error(validation.errors.map(item => item.message).join("; "));

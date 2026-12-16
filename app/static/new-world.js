@@ -488,7 +488,7 @@
   }
 
   async function initializeTileWorld() {
-    const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-5");
+    const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-6");
     const entityRegistry = entityModule.createWorldEntityRegistry();
     const api = window.KnowcraftTileWorld;
     if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator || !api?.TileNavigation) {

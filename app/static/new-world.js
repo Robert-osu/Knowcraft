@@ -436,8 +436,17 @@
 
   function inspectCurrentTile() {
     if (!tileWorld?.entityRegistry) return;
-    const tileX = Math.floor(player.x / TILE_SIZE);
-    const tileY = Math.floor(player.y / TILE_SIZE);
+
+    // The robot's forward vector follows the same angle convention as its sprite
+    // and scan animation. Inspect the adjacent tile in that direction, including
+    // diagonal neighbors when the robot is facing diagonally.
+    const forwardX = -Math.sin(player.facingAngle);
+    const forwardY = Math.cos(player.facingAngle);
+    const directionX = Math.abs(forwardX) > 0.25 ? Math.sign(forwardX) : 0;
+    const directionY = Math.abs(forwardY) > 0.25 ? Math.sign(forwardY) : 0;
+    const tileX = Math.floor(player.x / TILE_SIZE) + directionX;
+    const tileY = Math.floor(player.y / TILE_SIZE) + directionY;
+
     const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
     const entityId = typeof storedTile === "string"
       ? storedTile

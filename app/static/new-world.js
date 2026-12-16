@@ -285,10 +285,14 @@
       id: "plaster-wall",
       texture: plasterTexture,
       width: 128,
-      height: 128
+      height: 128,
+      repeat: 2
     }));
+    const map = api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
+    // Keep the explorer on the original earth tile, not on the plaster surface.
+    map.setTile(0, 0, "earth-gravel", "ground");
     tileWorld = {
-      map: api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE }),
+      map,
       registry,
       variationProvider: api.TileVariationGenerator.create({ seed: 20261216 }),
       renderer: api.TileRenderer.createRenderer({ background: GROUND_COLOR }),

@@ -106,7 +106,8 @@ test("initializes minimap state before constructing the minimap and viewport con
   const declaration = programmerJs.indexOf("let minimapView = null");
   const assignment = programmerJs.indexOf("minimapView = window.RobotProgrammerCore.MinimapView.create");
   const viewport = programmerJs.indexOf("ViewportController.create");
-  assert.ok(declaration >= 0 && declaration < assignment);
+  assert.ok(declaration >= 0 && declaration < programmerJs.indexOf("  restore();"));
+  assert.ok(declaration < assignment);
   assert.ok(assignment < viewport);
 });
 

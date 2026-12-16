@@ -128,13 +128,16 @@
       // cleanly, while internal shared edges remain free of seams.
       if (!neighbors.south) {
         const lipDepth = tileHeight * 0.16;
-        const lipInset = tileWidth * 0.08;
+        const lipCenter = (points[2].x + points[3].x) / 2;
+        const lipHalfWidth = (points[2].x - points[3].x) / 2;
         context.fillStyle = "rgba(20, 18, 16, 0.62)";
         context.beginPath();
-        context.moveTo(points[3].x + lipInset, points[3].y);
-        context.lineTo(points[2].x - lipInset, points[2].y);
-        context.lineTo(points[2].x - lipInset * 0.55, points[2].y + lipDepth);
-        context.lineTo(points[3].x + lipInset * 0.55, points[3].y + lipDepth);
+        // Same proportions as the isolated-rock lower rim:
+        // full-width upper edge, 82% width at the bottom.
+        context.moveTo(points[3].x, points[3].y);
+        context.lineTo(points[2].x, points[2].y);
+        context.lineTo(lipCenter + lipHalfWidth * 0.82, points[2].y + lipDepth);
+        context.lineTo(lipCenter - lipHalfWidth * 0.82, points[3].y + lipDepth);
         context.closePath();
         context.fill();
       }

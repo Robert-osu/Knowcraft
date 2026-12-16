@@ -134,7 +134,7 @@
       const radius = 3.5 + progress * 18;
       const alpha = (1 - progress) * 0.58;
       const lineWidth = 1.8 * (1 - progress) + 0.35;
-      const travel = 17 * progress;
+      const travel = 31 * progress;
       const x = ripple.startX + ripple.directionX * travel - worldLeft;
       const y = ripple.startY + ripple.directionY * travel - worldTop;
 
@@ -164,8 +164,9 @@
     const dx = -Math.sin(player.facingAngle);
     const dy = Math.cos(player.facingAngle);
     scanRipples.push({
-      startX: player.x + dx * 14,
-      startY: player.y + dy * 14,
+      // Start beneath the robot so the wave emerges from under its body.
+      startX: player.x,
+      startY: player.y,
       directionX: dx,
       directionY: dy,
       age: 0,

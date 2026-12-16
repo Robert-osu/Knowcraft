@@ -173,21 +173,6 @@
     if (scanRipples.length > 12) scanRipples.shift();
   }
 
-  function emitScan() {
-    // The scan covers the short distance from the robot's front edge
-    // to the far side of the next 32px tile.
-    const dx = -Math.sin(player.facingAngle);
-    const dy = Math.cos(player.facingAngle);
-    for (const distance of [13, 19, 25, 31]) {
-      scanRipples.push({
-        x: player.x + dx * distance,
-        y: player.y + dy * distance,
-        age: 0
-      });
-    }
-    if (scanRipples.length > 32) scanRipples.splice(0, scanRipples.length - 32);
-  }
-
   function emitTrail(dx, dy) {
     trailParticles.push({
       // Start just beyond the round rear edge of the robot.

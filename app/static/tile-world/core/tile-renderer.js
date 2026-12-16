@@ -83,11 +83,14 @@
       context.lineTo(left + halfBase, bottom - tileHeight * 0.12);
       context.closePath();
       context.clip();
+      // Rotate/flip the square source image first, then stretch it vertically.
+      // This keeps the rock's height axis independent from texture orientation.
       context.translate(left, screenY + tileHeight / 2 - lift / 2);
+      context.scale(tileWidth / source.width, (tileHeight + lift) / source.height);
       if (turns) context.rotate(turns * Math.PI / 2);
       context.scale(variation?.flipX ? -1 : 1, 1);
       context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
-        -tileWidth / 2, -tileHeight / 2, tileWidth, tileHeight + lift);
+        -source.width / 2, -source.height / 2, source.width, source.height);
       context.restore();
 
       // Subtle highlight along the upper edge makes the crown read as elevated.
@@ -137,11 +140,13 @@
       context.clip();
 
       const turns = Number.isInteger(variation?.quarterTurns) ? variation.quarterTurns % 4 : 0;
+      // Orient the square source texture before applying the vertical stretch.
       context.translate(screenX + tileWidth / 2, screenY + tileHeight / 2 - lift / 2);
+      context.scale(tileWidth / source.width, (tileHeight + lift) / source.height);
       if (turns) context.rotate(turns * Math.PI / 2);
       context.scale(variation?.flipX ? -1 : 1, 1);
       context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
-        -tileWidth / 2, -tileHeight / 2, tileWidth, tileHeight + lift);
+        -source.width / 2, -source.height / 2, source.width, source.height);
       context.restore();
 
       // Shade and highlight only the exposed perimeter. Shared edges are

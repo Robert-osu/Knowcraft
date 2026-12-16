@@ -353,11 +353,15 @@
             if (!cell) return;
             const definition = registry.get(cell.tileId);
             if (!definition) return;
-            if (typeof view.tileFilter === "function" && !view.tileFilter(definition, cell, x, y, layerName)) return;
             if (getElevation(definition) > 0) {
+              // Keep every visible rock tile until connected clusters are built.
+              // Filtering individual tiles here splits a merged cliff whenever
+              // the explorer crosses its depth boundary, changing its texture
+              // mask and making the surface appear to flicker.
               rockCells.push({ x, y, cell, definition, layerName, elevation: getElevation(definition) });
               return;
             }
+            if (typeof view.tileFilter === "function" && !view.tileFilter(definition, cell, x, y, layerName)) return;
             if (definition.appearance?.renderMode === "prop") {
               if (defaultTile) drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, null);
               drawProp(context, definition, screenX, screenY, tileWidth, tileHeight);
@@ -393,7 +397,10 @@
             }
           }
         }
-        clusters.push({ cells: cluster, definition: first.definition });
+        const grouped = { cells: cluster, definition: first.definition };
+        if (typeof view.clusterFilter !== "function" || view.clusterFilter(grouped)) {
+          clusters.push(grouped);
+        }
       }
 
       for (const cluster of clusters) {

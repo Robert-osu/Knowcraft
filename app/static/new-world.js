@@ -17,7 +17,7 @@
   let hostResizeObserver = null;
   let tileWorld = null;
   let explorerImage = null;
-  const player = { x: 0, y: 0, facingAngle: 0 };
+  const player = { x: TILE_SIZE / 2, y: TILE_SIZE / 2, facingAngle: 0 };
   const pressedKeys = new Set();
   const MOVE_SPEED = 150;
   let movementFrame = 0;
@@ -457,6 +457,7 @@
   function closeZoom() {
     if (!zoomed || !overlay) return;
     pressedKeys.clear();
+    settling = false;
     scanHeld = false;
     scanClock = 0;
     stopMovementLoop();

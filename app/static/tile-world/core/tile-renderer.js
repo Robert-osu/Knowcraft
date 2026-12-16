@@ -1,0 +1,64 @@
+((root, factory) => {
+  const api = factory();
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  if (root) {
+    root.KnowcraftTileWorld = root.KnowcraftTileWorld || {};
+    root.KnowcraftTileWorld.TileRenderer = api;
+  }
+})(typeof window !== "undefined" ? window : globalThis, function () {
+  "use strict";
+  function createRenderer(options) {
+    const config = options || {};
+    const background = config.background || "#78945f";
+    function drawTile(context, definition, screenX, screenY, tileWidth, tileHeight) {
+      const source = definition.getSourceRect
+        ? definition.getSourceRect()
+        : { x: definition.sourceX || 0, y: definition.sourceY || 0, width: definition.width, height: definition.height };
+      context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+        screenX, screenY, tileWidth, tileHeight);
+    }
+    function render(context, map, registry, viewport) {
+      if (!context || !map || !registry) throw new TypeError("Canvas context, tile map and registry are required");
+      const view = viewport || {};
+      const zoom = Number.isFinite(view.zoom) && view.zoom > 0 ? view.zoom : 1;
+      const tileWidth = map.tileWidth * zoom;
+      const tileHeight = map.tileHeight * zoom;
+      const width = Math.max(0, Number(view.width) || 0);
+      const height = Math.max(0, Number(view.height) || 0);
+      const worldX = Number(view.worldX) || 0;
+      const worldY = Number(view.worldY) || 0;
+      const offsetX = Number(view.offsetX) || 0;
+      const offsetY = Number(view.offsetY) || 0;
+      context.save();
+      context.fillStyle = view.background || background;
+      context.fillRect(0, 0, width, height);
+      context.imageSmoothingEnabled = false;
+      const startX = Math.max(0, Math.floor(worldX / map.tileWidth));
+      const startY = Math.max(0, Math.floor(worldY / map.tileHeight));
+      const endX = map.width === null ? Math.ceil((worldX + width / zoom) / map.tileWidth)
+        : Math.min(map.width, Math.ceil((worldX + width / zoom) / map.tileWidth));
+      const endY = map.height === null ? Math.ceil((worldY + height / zoom) / map.tileHeight)
+        : Math.min(map.height, Math.ceil((worldY + height / zoom) / map.tileHeight));
+      const layerNames = map.getLayers();
+      const defaultTileId = view.defaultTileId || null;
+      const defaultTile = defaultTileId ? registry.get(defaultTileId) : null;
+      for (let y = startY; y < endY; y += 1) {
+        for (let x = startX; x < endX; x += 1) {
+          const screenX = (x * map.tileWidth - worldX) * zoom + offsetX;
+          const screenY = (y * map.tileHeight - worldY) * zoom + offsetY;
+          if (defaultTile && !map.getTile(x, y, "ground")) drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight);
+          layerNames.forEach(layerName => {
+            const cell = map.getTile(x, y, layerName);
+            if (!cell) return;
+            const definition = registry.get(cell.tileId);
+            if (definition) drawTile(context, definition, screenX, screenY, tileWidth, tileHeight);
+          });
+        }
+      }
+      context.restore();
+      return { startX, startY, endX, endY };
+    }
+    return Object.freeze({ render });
+  }
+  return Object.freeze({ createRenderer });
+});

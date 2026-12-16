@@ -48,7 +48,8 @@
     tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
       width,
       height,
-      defaultTileId: "earth-gravel"
+      defaultTileId: "earth-gravel",
+      variationProvider: tileWorld.variationProvider
     });
   }
 
@@ -77,6 +78,7 @@
     tileWorld = {
       map: api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE }),
       registry,
+      variationProvider: api.TileVariationGenerator.create({ seed: 20261216 }),
       renderer: api.TileRenderer.createRenderer({ background: GROUND_COLOR })
     };
     resize();

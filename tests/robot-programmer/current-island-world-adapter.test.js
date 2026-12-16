@@ -11,7 +11,7 @@ async function withWindow(callback) {
   const robot = {
     runProgram(commands) { robotCalls.push(["run", commands]); return true; },
     startProgramLoop(commands) { robotCalls.push(["loop", commands]); return true; },
-    stopProgramLoop() { robotCalls.push(["stop"]); }
+    stopProgramLoop() { robotCalls.push(["stop"]); return true; }
   };
   global.window = {
     DevRoadmapRobot: robot,

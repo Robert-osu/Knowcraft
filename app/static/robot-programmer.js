@@ -101,17 +101,17 @@
     menu.setAttribute("role", "group");
     menu.setAttribute("aria-label", "Добавить ноду");
 
-    const options = [
-      { kind: "move", icon: "↗", label: "Движение", className: "is-move" },
-      { kind: "turn", icon: "↻", label: "Поворот", className: "is-turn" },
-      { kind: "empty", icon: "◇", label: "Пустая", className: "is-empty" },
-      ...Array.from({ length: 5 }, (_, index) => ({
-        kind: "test-" + (index + 1),
-        icon: String(index + 1),
-        label: "Тест " + (index + 1),
-        className: "is-test"
-      }))
-    ];
+    const registry = window.RobotProgrammerCore?.NodeRegistry;
+    if (!registry) {
+      console.error("NodeRegistry не загружен");
+      return;
+    }
+    const options = registry.getPaletteEntries().map(definition => ({
+      kind: definition.type,
+      icon: definition.icon,
+      label: definition.label,
+      className: "is-" + definition.type
+    }));
     quickMenuOptions = options;
 
     const diameter = 320;
@@ -157,15 +157,12 @@
     if (!quickMenu || !quickMenuPosition) return;
     const point = { ...quickMenuPosition };
     closeQuickNodeMenu();
-    const isTest = kind.startsWith("test-");
-    const source = kind === "move" || isTest ? moveNode : kind === "turn" ? turnNode : emptyNode;
+    const registry = window.RobotProgrammerCore?.NodeRegistry;
+    if (!registry?.has(kind)) return;
+    const source = kind === "move" ? moveNode : kind === "turn" ? turnNode : kind === "empty" ? emptyNode : null;
+    if (!source) return;
     const sequence = ++quickNodeSequence;
     const node = cloneNode(source, "quick-" + sequence, 0);
-    if (isTest) {
-      const number = kind.slice(5);
-      node.id = "program-node-test-" + number + "-quick-" + sequence;
-      configureTestNode(node, number);
-    }
     node.style.left = Math.max(0, Math.min(workspace.offsetWidth - node.offsetWidth, point.x - node.offsetWidth / 2)) + "px";
     node.style.top = Math.max(0, Math.min(workspace.offsetHeight - node.offsetHeight, point.y - node.offsetHeight / 2)) + "px";
     nodes.push(node);

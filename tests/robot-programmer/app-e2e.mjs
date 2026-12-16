@@ -113,6 +113,12 @@ try {
       runSteps() { return true; },
       stepForward() { return true; }
     };
+    window.__completeRobotProgram = () => {
+      const mode = activeMode || "once";
+      activeMode = null;
+      window.__robotActiveMode = null;
+      emit({ mode, running: false, reason: "completed" });
+    };
     window.DevRoadmapIsland = {
       setProgrammerHost(element) { window.__programmerHost = element || null; }
     };
@@ -199,15 +205,27 @@ try {
 
   await page.locator("#programmer-run-once").click();
   await page.waitForFunction(() =>
-    window.__robotCalls.some(call => call.mode === "once")
+    window.__robotCalls.filter(call => call.mode === "once").length === 1
   );
   assert.equal(await page.evaluate(() =>
     window.RobotProgrammerWorldRuntime.execution.getState("current-island").running
   ), true);
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent(
-    "devroadmap:program-loop-state",
-    { detail: { mode: "once", running: false, reason: "completed" } }
-  )));
+  const stopsBeforeOneShot = await page.evaluate(() => window.__robotStopCalls);
+  await page.locator("#programmer-play").click();
+  await page.waitForFunction(() =>
+    !window.RobotProgrammerWorldRuntime.execution.getState("current-island").running
+  );
+  assert.equal(await page.evaluate(() => window.__robotStopCalls), stopsBeforeOneShot + 1);
+
+  await page.waitForTimeout(350);
+  await page.locator("#programmer-run-once").click();
+  await page.waitForFunction(() =>
+    window.__robotCalls.filter(call => call.mode === "once").length === 2
+  );
+  assert.equal(await page.evaluate(() =>
+    window.RobotProgrammerWorldRuntime.execution.getState("current-island").running
+  ), true);
+  await page.evaluate(() => window.__completeRobotProgram());
   await page.waitForFunction(() =>
     !window.RobotProgrammerWorldRuntime.execution.getState("current-island").running
   );

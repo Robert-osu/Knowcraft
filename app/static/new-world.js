@@ -248,7 +248,8 @@
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
     for (const ripple of scanRipples) {
-      if ((ripple.directionY < -0.25) !== aboveObstacles) continue;
+      const travelsOverObstacle = ripple.directionY < -0.25 || Math.abs(ripple.directionX) > 0.25;
+      if (travelsOverObstacle !== aboveObstacles) continue;
       const progress = Math.min(ripple.age / SCAN_LIFETIME, 1);
       const radius = 3.5 + progress * 18;
       const alpha = (1 - progress) * 0.58;

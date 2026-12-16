@@ -223,6 +223,7 @@ try {
       shell: document.getElementById("fullscreen-shell"),
       islandPane: document.getElementById("island-pane"),
       splitter: document.getElementById("splitter"),
+      storage: { getItem: () => null, setItem() {} },
       setHost: value => { host = value; },
       onLayout: () => { layouts++; }
     });

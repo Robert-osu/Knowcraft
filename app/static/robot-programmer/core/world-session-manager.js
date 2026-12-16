@@ -14,27 +14,49 @@
   function createSessionManager(options = {}) {
     const registry = options.registry || WorldRegistryModule.createRegistry();
     const sessions = new Map();
+    const connecting = new Map();
     let activeWorldId = null;
 
     async function connect(type, config = {}) {
       const world = registry.create(type, config);
-      if (sessions.has(world.id)) throw new Error("World is already connected: " + world.id);
-      if (world.exclusive && [...sessions.values()].some(item => item.getInfo().type === world.getInfo().type)) {
+      if (sessions.has(world.id) || connecting.has(world.id)) {
+        throw new Error("World is already connected or connecting: " + world.id);
+      }
+      const sameTypeActive = [...sessions.values(), ...connecting.values()]
+        .some(item => item.getInfo().type === world.getInfo().type);
+      if (world.exclusive && sameTypeActive) {
         throw new Error("Only one session of this world adapter can be connected");
       }
-      await world.connect();
-      sessions.set(world.id, world);
-      if (!activeWorldId) activeWorldId = world.id;
-      return world.getInfo();
+      connecting.set(world.id, world);
+      try {
+        await world.connect();
+        sessions.set(world.id, world);
+        if (!activeWorldId) activeWorldId = world.id;
+        return world.getInfo();
+      } catch (error) {
+        try { await world.disconnect(); } catch (_) {}
+        throw error;
+      } finally {
+        connecting.delete(world.id);
+      }
     }
 
     async function disconnect(worldId) {
       const world = sessions.get(worldId);
       if (!world) return false;
-      await world.stop();
-      await world.disconnect();
-      sessions.delete(worldId);
-      if (activeWorldId === worldId) activeWorldId = sessions.keys().next().value || null;
+      let stopError = null;
+      try {
+        await world.stop();
+      } catch (error) {
+        stopError = error;
+      }
+      try {
+        await world.disconnect();
+      } finally {
+        sessions.delete(worldId);
+        if (activeWorldId === worldId) activeWorldId = sessions.keys().next().value || null;
+      }
+      if (stopError) throw stopError;
       return true;
     }
 

@@ -21,6 +21,8 @@
     const height = positiveInteger(config.height, "Tile height");
     const repeat = config.repeat === undefined ? 1 : config.repeat;
     if (!Number.isInteger(repeat) || repeat < 1 || repeat > 4) throw new TypeError("Tile repeat must be an integer from 1 to 4");
+    const appearance = config.appearance && typeof config.appearance === "object"
+      ? Object.freeze({ ...config.appearance }) : null;
     const sourceX = config.sourceX === undefined ? 0 : config.sourceX;
     const sourceY = config.sourceY === undefined ? 0 : config.sourceY;
     if (!Number.isInteger(sourceX) || sourceX < 0 || !Number.isInteger(sourceY) || sourceY < 0) {
@@ -31,7 +33,7 @@
     if (textureWidth && sourceX + width > textureWidth) throw new RangeError("Tile source rectangle exceeds texture width");
     if (textureHeight && sourceY + height > textureHeight) throw new RangeError("Tile source rectangle exceeds texture height");
     return Object.freeze({
-      id, texture, width, height, sourceX, sourceY, repeat,
+      id, texture, width, height, sourceX, sourceY, repeat, appearance,
       getSourceRect() { return Object.freeze({ x: sourceX, y: sourceY, width, height }); }
     });
   }

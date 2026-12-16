@@ -48,10 +48,13 @@
   function getTileMaxDurability(tileX, tileY, entityId, entity) {
     const key = `${tileX}:${tileY}`;
     if (entityMaxDurability.has(key)) return entityMaxDurability.get(key);
-    const range = entityId === "crystal-cluster" ? 100
+    const min = entityId === "crystal-cluster" ? 3
+      : entityId === "stone-cliff" ? 5
+      : 0;
+    const max = entityId === "crystal-cluster" ? 100
       : entityId === "stone-cliff" ? 200
       : Math.max(0, Number(entity?.properties?.durability) || 0);
-    const value = Math.floor(Math.random() * (range + 1));
+    const value = min + Math.floor(Math.random() * (max - min + 1));
     entityMaxDurability.set(key, value);
     return value;
   }

@@ -403,8 +403,37 @@
         }
       }
 
+      // Shadows use 8-way connectivity so rocks touching diagonally cast
+      // one continuous silhouette. The actual rock tops remain 4-way clustered
+      // above, preserving their existing texture and geometry rules.
+      const shadowPending = new Map();
       for (const cluster of clusters) {
-        drawRockClusterShadow(context, cluster.cells, tileWidth, tileHeight,
+        for (const cell of cluster.cells) {
+          shadowPending.set(cell.x + "," + cell.y + "," + cell.layerName, cell);
+        }
+      }
+      while (shadowPending.size) {
+        const first = shadowPending.values().next().value;
+        shadowPending.delete(first.x + "," + first.y + "," + first.layerName);
+        const shadowGroup = [first];
+        const queue = [first];
+        while (queue.length) {
+          const current = queue.pop();
+          for (let dy = -1; dy <= 1; dy += 1) {
+            for (let dx = -1; dx <= 1; dx += 1) {
+              if (dx === 0 && dy === 0) continue;
+              const key = (current.x + dx) + "," + (current.y + dy) + "," + current.layerName;
+              const neighbor = shadowPending.get(key);
+              if (neighbor && neighbor.cell.tileId === first.cell.tileId &&
+                  neighbor.elevation === first.elevation) {
+                shadowPending.delete(key);
+                shadowGroup.push(neighbor);
+                queue.push(neighbor);
+              }
+            }
+          }
+        }
+        drawRockClusterShadow(context, shadowGroup, tileWidth, tileHeight,
           zoom, worldX, worldY, offsetX, offsetY);
       }
 

@@ -777,7 +777,7 @@
   }
 
   async function onPlayButtonClick() {
-    if (programLoopRunning) {
+    if (executionController.getState(activeWorldId).running) {
       try {
         await executionController.stop(activeWorldId);
       } catch (error) {

@@ -212,7 +212,7 @@
       const bounds = cells.reduce((b, cell) => {
         const p = screen(cell);
         b.left = Math.min(b.left, p.x);
-        b.top = Math.min(b.top, p.y - lift);
+        b.top = Math.min(b.top, p.y);
         b.right = Math.max(b.right, p.x + tileWidth);
         b.bottom = Math.max(b.bottom, p.y + tileHeight);
         return b;

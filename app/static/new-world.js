@@ -352,6 +352,10 @@
     if (currentHitPoints <= 0) return;
     const remainingHitPoints = Math.max(0, currentHitPoints - 1);
     entityDurability.set(durabilityKey, remainingHitPoints);
+    if (remainingHitPoints === 0) {
+      tileWorld.map.setTile(tileX, tileY, "earth", "ground");
+      entityDurability.delete(durabilityKey);
+    }
 
     miningEffects.push({
       x: tileX * TILE_SIZE + TILE_SIZE / 2,
@@ -682,11 +686,8 @@
       const effect = miningEffects[i];
       effect.age += delta;
       expiredEffects = true;
-      if (effect.breaks && !effect.applied && effect.age >= 0.34) {
-        tileWorld.map.setTile(effect.tileX, effect.tileY, "earth", "ground");
-        entityDurability.delete(`${effect.tileX}:${effect.tileY}`);
-        effect.applied = true;
-      }
+      // The tile is removed as soon as its final hit point is consumed.
+      // Keep the lightning and debris animation purely visual.
       if (effect.age >= MINING_EFFECT_LIFETIME) {
         miningEffects.splice(i, 1);
         expiredEffects = true;

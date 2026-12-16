@@ -653,7 +653,12 @@
   function restore() {
     try {
       if (programmerController) {
-        const canonical = programmerController.load();
+        let canonical = null;
+        try {
+          canonical = programmerController.load();
+        } catch (error) {
+          console.warn("Каноническое сохранение повреждено, пробуем legacy snapshot:", error);
+        }
         if (canonical?.program) {
           applyCanonicalProgram(canonical.program);
           if (canonical.warnings.length && status) {

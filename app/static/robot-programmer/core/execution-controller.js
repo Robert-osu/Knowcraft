@@ -91,7 +91,12 @@
       return run ? { running: true, mode: run.mode, plan: run.plan } : { running: false };
     }
 
-    return Object.freeze({ runOnce, startLoop, stop, getState });
+    function destroy() {
+      activeRuns.forEach(run => run.unsubscribe?.());
+      activeRuns.clear();
+    }
+
+    return Object.freeze({ runOnce, startLoop, stop, getState, destroy });
   }
 
   return Object.freeze({ createExecutionController });

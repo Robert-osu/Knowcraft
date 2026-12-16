@@ -191,7 +191,7 @@
   // cannot prevent the game from receiving movement keys. Use physical key codes
   // so WASD also works with non-English keyboard layouts.
   window.addEventListener("keydown", event => {
-    if (!isActive() || isTypingTarget(event.target)) return;
+    if (!zoomed || !isActive() || isTypingTarget(event.target)) return;
     const key = movementKey(event);
     if (!key) return;
     event.preventDefault();
@@ -200,6 +200,7 @@
   }, true);
 
   window.addEventListener("keyup", event => {
+    if (!zoomed) return;
     const key = movementKey(event);
     if (!key) return;
     pressedKeys.delete(key);
@@ -259,6 +260,8 @@
 
   function closeZoom() {
     if (!zoomed || !overlay) return;
+    pressedKeys.clear();
+    stopMovementLoop();
     zoomed = false;
     holder.insertBefore(canvas, originalNextSibling);
     activeViewport = holder;

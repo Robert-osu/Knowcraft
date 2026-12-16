@@ -290,7 +290,8 @@
         sourceY: source.sourceY || 0,
         width: source.width,
         height: source.height,
-        repeat: source.repeat
+        repeat: source.repeat,
+        appearance: entity.appearance
       }));
     });
     const map = api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });

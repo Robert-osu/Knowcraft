@@ -25,9 +25,9 @@
   let movementPhase = 0;
   let trailClock = 0;
   const trailParticles = [];
-  const TRAIL_LIFETIME = 0.62;
+  const TRAIL_LIFETIME = 0.48;
   const scanRipples = [];
-  const SCAN_LIFETIME = TRAIL_LIFETIME;
+  const SCAN_LIFETIME = 0.62;
   const SCAN_COUNT = 5;
   const SCAN_INTERVAL = SCAN_LIFETIME / SCAN_COUNT;
   let scanHeld = false;

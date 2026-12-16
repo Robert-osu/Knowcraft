@@ -987,7 +987,8 @@
 
   function setWorkspaceZoom(nextZoom, anchorX, anchorY) {
     if (!workspaceViewport) return;
-    const next = Math.max(minZoom, Math.min(maxZoom, Math.round(nextZoom * 100) / 100));
+    const geometry = window.RobotProgrammerCore.ViewportGeometry;
+    const next = geometry.clampZoom(nextZoom, minZoom, maxZoom);
     const old = workspaceZoom;
     if (Math.abs(next - old) < 0.001) return;
 
@@ -996,13 +997,19 @@
     const y = anchorY ?? viewportRect.top + workspaceViewport.clientHeight / 2;
     const localX = x - viewportRect.left;
     const localY = y - viewportRect.top;
-    const contentX = (workspaceViewport.scrollLeft + localX) / old;
-    const contentY = (workspaceViewport.scrollTop + localY) / old;
+    const scroll = geometry.scrollForZoom({
+      scrollLeft: workspaceViewport.scrollLeft,
+      scrollTop: workspaceViewport.scrollTop,
+      localX,
+      localY,
+      oldZoom: old,
+      newZoom: next
+    });
 
     workspaceZoom = next;
     workspace.style.zoom = String(next);
-    workspaceViewport.scrollLeft = contentX * next - localX;
-    workspaceViewport.scrollTop = contentY * next - localY;
+    workspaceViewport.scrollLeft = scroll.scrollLeft;
+    workspaceViewport.scrollTop = scroll.scrollTop;
     if (zoomSlider) zoomSlider.value = String(Math.round(next * 100));
     if (zoomValue) zoomValue.textContent = Math.round(next * 100) + "%";
     draw();
@@ -1091,21 +1098,35 @@
       minimapSvg.appendChild(minimapViewport);
     }
     // scrollLeft/clientWidth измеряются в экранных пикселях с учётом zoom.
-    minimapViewport.setAttribute("x", (workspaceViewport.scrollLeft / workspaceZoom) * scaleX);
-    minimapViewport.setAttribute("y", (workspaceViewport.scrollTop / workspaceZoom) * scaleY);
-    minimapViewport.setAttribute("width", Math.min(mapWidth, (workspaceViewport.clientWidth / workspaceZoom) * scaleX));
-    minimapViewport.setAttribute("height", Math.min(mapHeight, (workspaceViewport.clientHeight / workspaceZoom) * scaleY));
+    const viewport = window.RobotProgrammerCore.ViewportGeometry.minimapViewport({
+      mapWidth, mapHeight, contentWidth, contentHeight,
+      scrollLeft: workspaceViewport.scrollLeft,
+      scrollTop: workspaceViewport.scrollTop,
+      clientWidth: workspaceViewport.clientWidth,
+      clientHeight: workspaceViewport.clientHeight,
+      zoom: workspaceZoom
+    });
+    minimapViewport.setAttribute("x", viewport.x);
+    minimapViewport.setAttribute("y", viewport.y);
+    minimapViewport.setAttribute("width", viewport.width);
+    minimapViewport.setAttribute("height", viewport.height);
   }
 
   function moveViewportFromMinimap(event) {
     if (!minimapSvg || !workspaceViewport) return;
     const rect = minimapSvg.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-    // Координаты клика переводим из мини-карты в координаты холста,
-    // затем учитываем текущий масштаб редактора.
-    workspaceViewport.scrollLeft = x * workspace.offsetWidth * workspaceZoom - workspaceViewport.clientWidth / 2;
-    workspaceViewport.scrollTop = y * workspace.offsetHeight * workspaceZoom - workspaceViewport.clientHeight / 2;
+    const target = window.RobotProgrammerCore.ViewportGeometry.scrollForMinimapPointer({
+      clientX: event.clientX,
+      clientY: event.clientY,
+      rect,
+      contentWidth: workspace.offsetWidth,
+      contentHeight: workspace.offsetHeight,
+      zoom: workspaceZoom,
+      clientWidth: workspaceViewport.clientWidth,
+      clientHeight: workspaceViewport.clientHeight
+    });
+    workspaceViewport.scrollLeft = target.scrollLeft;
+    workspaceViewport.scrollTop = target.scrollTop;
     renderMinimap();
   }
 
@@ -1554,14 +1575,15 @@
     }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
 
     if (!Number.isFinite(bounds.left)) return false;
-    const centerX = (bounds.left + bounds.right) / 2;
-    const centerY = (bounds.top + bounds.bottom) / 2;
-    const maxLeft = Math.max(0, workspace.scrollWidth - workspaceViewport.clientWidth);
-    const maxTop = Math.max(0, workspace.scrollHeight - workspaceViewport.clientHeight);
-    const left = Math.max(0, Math.min(maxLeft, centerX * workspaceZoom - workspaceViewport.clientWidth / 2));
-    const top = Math.max(0, Math.min(maxTop, centerY * workspaceZoom - workspaceViewport.clientHeight / 2));
-
-    workspaceViewport.scrollTo({ left: Math.round(left), top: Math.round(top), behavior: "instant" });
+    const target = window.RobotProgrammerCore.ViewportGeometry.centerScroll({
+      bounds,
+      zoom: workspaceZoom,
+      clientWidth: workspaceViewport.clientWidth,
+      clientHeight: workspaceViewport.clientHeight,
+      scrollWidth: workspace.scrollWidth,
+      scrollHeight: workspace.scrollHeight
+    });
+    workspaceViewport.scrollTo({ left: target.left, top: target.top, behavior: "instant" });
     renderMinimap();
     return true;
   }

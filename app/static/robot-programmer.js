@@ -318,25 +318,30 @@
     save
   });
 
+  const legacyDomAdapter = window.RobotProgrammerCore.LegacyProgramDomAdapter.create({
+    nodes,
+    nodeById,
+    startNode,
+    moveNode,
+    turnNode,
+    getEdges: () => edges,
+    setEdges: next => { edges = next; },
+    graphInteraction,
+    cloneNode,
+    registerNode: registerDynamicNode,
+    domBridge: window.RobotProgrammerCore.DomEditorBridge,
+    getQuickSequence: () => quickNodeSequence,
+    setQuickSequence: value => { quickNodeSequence = value; },
+    documentRef: document,
+    escapeSelector: value => CSS.escape(value)
+  });
+
   function registerDynamicNode(node) {
     graphInteraction.registerNode(node);
   }
 
   function snapshot() {
-    return {
-      version: 5,
-      nodes: nodes.map(node => ({
-          id: node.id,
-          // offsetLeft/Top are stable workspace coordinates, even while the
-          // programmer view is hidden or the workspace is zoomed.
-          x: node.offsetLeft,
-          y: node.offsetTop,
-          parameters: Object.fromEntries(Array.from(node.querySelectorAll("input, select, textarea"))
-            .filter(field => field.id)
-            .map(field => [field.id, field.value]))
-        })),
-      connections: edges.map(edge => ({ from: edge.from, to: edge.to }))
-    };
+    return legacyDomAdapter.snapshot();
   }
 
   function save() {
@@ -354,137 +359,11 @@
   }
 
   function applyProgram(data) {
-    if (!data || ![1, 2, 3, 4, 5].includes(data.version) || !Array.isArray(data.nodes)) {
-      throw new Error("Некорректный формат программы");
-    }
-
-    // The HTML contains starter action nodes on every page load. Once a
-    // program has been saved, its node list is authoritative: remove any
-    // starter/dynamic nodes that the user deleted before restoring positions.
-    const savedNodeIds = new Set(
-      data.nodes.filter(saved => saved && typeof saved.id === "string").map(saved => saved.id)
-    );
-    for (let index = nodes.length - 1; index >= 0; index--) {
-      const node = nodes[index];
-      if (node === startNode || savedNodeIds.has(node.id)) continue;
-      graphInteraction.unregisterNode(node);
-      nodeById.delete(node.id);
-      node.remove();
-      nodes.splice(index, 1);
-    }
-
-    data.nodes.forEach(saved => {
-      if (!saved || typeof saved.id !== "string" || nodeById.has(saved.id)) return;
-      const match = window.RobotProgrammerCore.DomEditorBridge.templateForSavedId(saved.id);
-      const template = match?.template;
-      if (!template) return;
-      const suffix = match.suffix;
-      const dynamicNode = cloneNode(template, suffix, 0);
-      nodes.push(dynamicNode);
-      nodeById.set(dynamicNode.id, dynamicNode);
-      registerDynamicNode(dynamicNode);
-      const sequence = Number.parseInt(suffix.replace("quick-", ""), 10);
-      if (Number.isFinite(sequence)) quickNodeSequence = Math.max(quickNodeSequence, sequence);
-    });
-
-    // Older snapshots could be written while the editor was display:none.
-    // In that case getBoundingClientRect() returned zero dimensions and every
-    // node was persisted at (0, 0). Detect and recover that collapsed layout.
-    const legacyLayoutCollapsed = data.version <= 4 && data.nodes.length > 1 &&
-      data.nodes.every(saved => Number.isFinite(saved.x) && Number.isFinite(saved.y) &&
-        Math.abs(saved.x) < 0.001 && Math.abs(saved.y) < 0.001);
-
-    data.nodes.forEach(saved => {
-      const node = nodes.find(item => item.id === saved.id);
-      if (!node) return;
-
-      if (legacyLayoutCollapsed) {
-        const dynamicIndex = nodes.indexOf(node) - 7;
-        if (dynamicIndex >= 0) {
-          node.style.left = (260 + (dynamicIndex % 5) * 240) + "px";
-          node.style.top = (210 + Math.floor(dynamicIndex / 5) * 190) + "px";
-        }
-      } else if (Number.isFinite(saved.x)) {
-        if (data.version >= 5) {
-          node.style.left = Math.max(0, saved.x) + "px";
-        } else {
-          const x = Math.max(0, Math.min(1, saved.x));
-          node.style.left = (x * 100) + "%";
-        }
-      }
-      if (!legacyLayoutCollapsed && Number.isFinite(saved.y)) {
-        if (data.version >= 5) {
-          node.style.top = Math.max(0, saved.y) + "px";
-        } else {
-          const y = Math.max(0, Math.min(1, saved.y));
-          node.style.top = (y * 100) + "%";
-        }
-      }
-
-      if (saved.parameters && typeof saved.parameters === "object") {
-        Object.entries(saved.parameters).forEach(([id, value]) => {
-          const field = node.querySelector("#" + CSS.escape(id));
-          if (field && (typeof value === "string" || typeof value === "number")) {
-            field.value = String(value);
-          }
-        });
-      }
-    });
-
-    if (data.version === 2 && Array.isArray(data.connections)) {
-      edges = data.connections.filter(edge => edge && edge.from === startNode.id && edge.to === moveNode.id).slice(0, 1);
-    } else if ([3, 4, 5].includes(data.version) && Array.isArray(data.connections)) {
-      const idMap = {
-        "program-node-move": moveNode.id,
-        "program-node-turn": turnNode.id
-      };
-      const valid = data.connections.map(edge => edge && ({
-        from: idMap[edge.from] || edge.from,
-        to: idMap[edge.to] || edge.to
-      })).filter(edge =>
-        edge && nodeById.has(edge.from) && nodeById.has(edge.to) && edge.from !== edge.to
-      );
-      // У каждой ноды может быть только один следующий шаг,
-      // но к одной ноде могут вести несколько входящих соединений.
-      edges = valid.filter((edge, index) =>
-        valid.findIndex(item => item.from === edge.from) === index
-      );
-    }
+    return legacyDomAdapter.applyProgram(data);
   }
 
   function applyCanonicalProgram(program) {
-    const sequenceByType = { move: 0, turn: 0, empty: 0 };
-    const idMap = new Map();
-    const legacyNodes = program.nodes.map(node => {
-      let domId;
-      if (node.type === "start") {
-        domId = startNode.id;
-      } else {
-        const template = window.RobotProgrammerCore.DomEditorBridge.templateForType(node.type);
-        if (!template) throw new Error("Неизвестный тип ноды: " + node.type);
-        const prefix = template.id + "-";
-        if (node.id.startsWith(prefix)) {
-          domId = node.id;
-        } else {
-          sequenceByType[node.type] += 1;
-          domId = prefix + "quick-import-" + sequenceByType[node.type];
-        }
-      }
-      idMap.set(node.id, domId);
-      const parameters = window.RobotProgrammerCore.DomEditorBridge
-        .getLegacyParameters(node.type, domId, node.params);
-      return {
-        id: domId,
-        x: node.position.x,
-        y: node.position.y,
-        parameters
-      };
-    });
-    const connections = program.edges.map(edge => ({
-      from: idMap.get(edge.from),
-      to: idMap.get(edge.to)
-    })).filter(edge => edge.from && edge.to);
-    applyProgram({ version: 5, nodes: legacyNodes, connections });
+    return legacyDomAdapter.applyCanonicalProgram(program);
   }
 
   function restore() {

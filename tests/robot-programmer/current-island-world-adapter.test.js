@@ -71,6 +71,19 @@ test("preserves event mode while enforcing the adapter world id", async () => {
   });
 });
 
+test("disconnect stops the world and releases all adapter subscriptions", async () => {
+  await withWindow(async ({ listeners }) => {
+    const world = adapterModule.create();
+    await world.connect();
+    world.subscribe(() => {});
+    world.subscribe(() => {});
+    assert.equal(listeners.get("devroadmap:program-loop-state").size, 2);
+    await world.disconnect();
+    assert.equal(listeners.get("devroadmap:program-loop-state").size, 0);
+    assert.equal(world.getInfo().connected, false);
+  });
+});
+
 test("refuses execution before connection", async () => {
   await withWindow(async () => {
     const world = adapterModule.create();

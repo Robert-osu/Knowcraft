@@ -82,8 +82,8 @@
         if (!connected) return { worldId, stopped: false };
         const instance = robot();
         if (!instance?.stopProgramLoop) return { worldId, stopped: false };
-        instance.stopProgramLoop();
-        return { worldId, stopped: true };
+        const stopped = Boolean(instance.stopProgramLoop());
+        return { worldId, stopped };
       },
       subscribe
     });

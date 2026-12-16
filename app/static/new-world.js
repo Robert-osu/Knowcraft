@@ -267,34 +267,32 @@
       throw new Error("Tile World Core modules are not available");
     }
     const loader = api.TextureLoader.createTextureLoader();
-    const [texture, rockTexture] = await Promise.all([
-      loader.load("/static/worlds/2d/underground-earth-atlas.webp?v=earth-variation-1"),
-      loader.load("/static/worlds/2d/textures/stone_cliff_rock_psx.png?v=rock-scatter-1")
-    ]);
+    const entityDefinitions = entityRegistry.list();
+    const textureSources = [...new Set(entityDefinitions
+      .map(entity => entity.texture?.src)
+      .filter(Boolean))];
+    const loadedTextures = new Map(await Promise.all(textureSources.map(async src => [
+      src,
+      await loader.load(src + "?v=entity-textures-1")
+    ])));
     explorerImage = new Image();
     explorerImage.onload = resize;
     explorerImage.src = "/static/worlds/2d/characters/explorer.svg?v=explorer-topdown-1";
     const registry = api.TileRegistry.createRegistry();
-    const definitions = [
-      { id: "earth-warm", sourceX: 0, sourceY: 0 },
-      { id: "earth-dark", sourceX: 128, sourceY: 0 },
-      { id: "earth-gravel", sourceX: 0, sourceY: 128 },
-      { id: "earth-rocky", sourceX: 128, sourceY: 128 }
-    ];
-    definitions.forEach(item => registry.register(api.TileDefinition.create({
-      id: item.id,
-      texture,
-      sourceX: item.sourceX,
-      sourceY: item.sourceY,
-      width: 128,
-      height: 128
-    })));
-    registry.register(api.TileDefinition.create({
-      id: "stone-cliff",
-      texture: rockTexture,
-      width: 128,
-      height: 128
-    }));
+    entityDefinitions.forEach(entity => {
+      const source = entity.texture;
+      if (!source) return;
+      const texture = loadedTextures.get(source.src);
+      registry.register(api.TileDefinition.create({
+        id: entity.id,
+        texture,
+        sourceX: source.sourceX || 0,
+        sourceY: source.sourceY || 0,
+        width: source.width,
+        height: source.height,
+        repeat: source.repeat
+      }));
+    });
     const map = api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
     // Keep the explorer on the original earth tile, away from scattered rock.
     map.setTile(0, 0, "earth-gravel", "ground");

@@ -11,6 +11,33 @@
     const config = options || {};
     const background = config.background || "#78945f";
     const imageSmoothing = config.imageSmoothing !== false;
+    const silhouetteCache = new WeakMap();
+
+    function getSilhouette(texture, source) {
+      if (!texture || typeof texture !== "object") return null;
+      let entries = silhouetteCache.get(texture);
+      if (!entries) {
+        entries = new Map();
+        silhouetteCache.set(texture, entries);
+      }
+      const key = [source.x, source.y, source.width, source.height].join(":");
+      if (entries.has(key)) return entries.get(key);
+      const canvas = typeof OffscreenCanvas !== "undefined"
+        ? new OffscreenCanvas(source.width, source.height)
+        : (typeof document !== "undefined" ? document.createElement("canvas") : null);
+      if (!canvas) return null;
+      canvas.width = source.width;
+      canvas.height = source.height;
+      const silhouetteContext = canvas.getContext("2d");
+      if (!silhouetteContext) return null;
+      silhouetteContext.drawImage(texture, source.x, source.y, source.width, source.height,
+        0, 0, source.width, source.height);
+      silhouetteContext.globalCompositeOperation = "source-in";
+      silhouetteContext.fillStyle = "#171a20";
+      silhouetteContext.fillRect(0, 0, source.width, source.height);
+      entries.set(key, canvas);
+      return canvas;
+    }
 
     function drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform) {
       const source = definition.getSourceRect
@@ -51,6 +78,20 @@
       const centerX = screenX + tileWidth / 2 + offsetX;
       const baseY = screenY + tileHeight + offsetY;
 
+      const shadow = getSilhouette(definition.texture, source);
+      if (shadow) {
+        const shadowX = centerX - width / 2 + width * 0.30;
+        const shadowY = baseY - height * 0.54 - height * 0.42;
+        const shadowWidth = width * 1.02;
+        const shadowHeight = height * 0.72;
+        // Layered crisp silhouettes create a directional shadow, not an oval.
+        for (let step = 4; step >= 1; step -= 1) {
+          context.globalAlpha = 0.045 + (5 - step) * 0.018;
+          context.drawImage(shadow, shadowX + step * width * 0.105,
+            shadowY - step * height * 0.035, shadowWidth, shadowHeight);
+        }
+        context.globalAlpha = 1;
+      }
       context.imageSmoothingEnabled = true;
       context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
         centerX - width / 2, baseY - height, width, height);
@@ -69,6 +110,27 @@
       hash = Math.imul(hash, 0x2c1b3c6d);
       hash ^= hash >>> 12;
       return (hash >>> 0) / 4294967295;
+    }
+
+    function drawRockClusterShadow(context, cluster, tileWidth, tileHeight,
+      zoom, worldX, worldY, offsetX, offsetY) {
+      const elevation = cluster[0]?.elevation || 0;
+      if (!cluster.length || elevation <= 0) return;
+      context.save();
+      for (let step = 5; step >= 1; step -= 1) {
+        context.globalAlpha = 0.035 + (6 - step) * 0.018;
+        context.fillStyle = "#171a20";
+        context.beginPath();
+        for (const cell of cluster) {
+          const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX
+            + elevation * zoom * 0.48 + step * tileWidth * 0.13;
+          const y = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY
+            - elevation * zoom * 0.28 - step * tileHeight * 0.075;
+          context.rect(x, y, tileWidth, tileHeight);
+        }
+        context.fill();
+      }
+      context.restore();
     }
 
     function drawRockSideFaces(context, cluster, definition, source, tileWidth, tileHeight,
@@ -331,6 +393,11 @@
           }
         }
         clusters.push({ cells: cluster, definition: first.definition });
+      }
+
+      for (const cluster of clusters) {
+        drawRockClusterShadow(context, cluster.cells, tileWidth, tileHeight,
+          zoom, worldX, worldY, offsetX, offsetY);
       }
 
       // Elevation is real geometry: exposed south edges become vertical faces

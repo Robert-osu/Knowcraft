@@ -215,3 +215,9 @@ body.topdown-world-zoom-open { overflow: hidden; }
   top: 50%;
   transform: translate(-50%, -50%);
 }
+
+/* Keep renderer visibility deterministic when switching between worlds. */
+.sidebar-island.is-3d-world #sidebar-island-canvas { display: block !important; }
+.sidebar-island.is-3d-world #sidebar-world-canvas { display: none !important; }
+.sidebar-island.is-2d-world #sidebar-island-canvas { display: none !important; }
+.sidebar-island.is-2d-world #sidebar-world-canvas { display: block !important; }

@@ -28,7 +28,8 @@
   const TRAIL_LIFETIME = 0.62;
   const scanRipples = [];
   const SCAN_LIFETIME = TRAIL_LIFETIME;
-  const SCAN_INTERVAL = SCAN_LIFETIME;
+  const SCAN_COUNT = 5;
+  const SCAN_INTERVAL = SCAN_LIFETIME / SCAN_COUNT;
   let scanHeld = false;
   let scanClock = 0;
 

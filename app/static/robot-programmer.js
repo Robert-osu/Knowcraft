@@ -525,105 +525,24 @@
     };
   }
 
-  function pointFor(element) {
-    const area = workspace.getBoundingClientRect();
-    const rect = element.getBoundingClientRect();
-    return {
-      x: (rect.left + rect.width / 2 - area.left) / workspaceZoom,
-      y: (rect.top + rect.height / 2 - area.top) / workspaceZoom
-    };
-  }
-
-  function portDirection(node, portElement, fallback) {
-    if (!node || !portElement) return fallback;
-    const nodeRect = node.getBoundingClientRect();
-    const portRect = portElement.getBoundingClientRect();
-    const nodeCenter = nodeRect.left + nodeRect.width / 2;
-    const portCenter = portRect.left + portRect.width / 2;
-    return portCenter < nodeCenter ? -1 : 1;
-  }
-
-  function curve(a, b, sourceNode, targetNode, sourcePort, targetPort) {
-    const geometry = window.RobotProgrammerCore?.ConnectionGeometry;
-    if (!geometry) throw new Error("Геометрия соединений не загружена");
-    const sourceDirection = portDirection(sourceNode, sourcePort, 1);
-    const targetDirection = portDirection(targetNode, targetPort, -1);
-    const area = workspace.getBoundingClientRect();
-    const toLocalRect = node => {
-      const rect = node.getBoundingClientRect();
-      return {
-        left: (rect.left - area.left) / workspaceZoom,
-        right: (rect.right - area.left) / workspaceZoom,
-        top: (rect.top - area.top) / workspaceZoom,
-        bottom: (rect.bottom - area.top) / workspaceZoom
-      };
-    };
-    const sourceRect = sourceNode ? toLocalRect(sourceNode) : null;
-    const targetRect = targetNode ? toLocalRect(targetNode) : null;
-    const obstacles = nodes
-      .filter(node => node !== sourceNode && node !== targetNode)
-      .map(toLocalRect);
-    return geometry.buildPath(a, b, {
-      sourceDirection,
-      targetDirection,
-      targetOnLeft: Boolean(targetNode && b.x < a.x),
-      sourceTop: sourceRect?.top,
-      targetTop: targetRect?.top,
-      obstacles
-    });
-  }
+  const connectionLayer = window.RobotProgrammerCore.ConnectionLayer.create({
+    workspace,
+    visiblePath,
+    previewPath,
+    hitPath,
+    edgePaths,
+    svgNS,
+    getNodes: () => nodes,
+    getEdges: () => edges,
+    getWireState: () => wireState,
+    getWorkspaceZoom: () => workspaceZoom,
+    getPort: port,
+    renderMinimap: () => renderMinimap(),
+    documentRef: document
+  });
 
   function draw(pointer) {
-    // Resolve each port once per frame. Every edge leaving the same node then
-    // shares the exact same SVG anchor instead of independently rounding its
-    // screen-to-workspace coordinates.
-    const portPoints = new Map();
-    const getPortPoint = (node, type) => {
-      const element = port(node, type);
-      if (!element) return null;
-      if (!portPoints.has(element)) portPoints.set(element, pointFor(element));
-      return portPoints.get(element);
-    };
-    while (edgePaths.length < edges.length) {
-      const path = document.createElementNS(svgNS, "path");
-      visiblePath.parentNode.insertBefore(path, previewPath);
-      edgePaths.push(path);
-    }
-    // Удаляем SVG-пути соединений, которые больше не соответствуют рёбрам.
-    // Первый путь — это исходный #programmer-main-connection из HTML.
-    // Его нельзя удалять: при повторном добавлении связи он используется как точка вставки.
-    // Удаляем только дополнительные пути, созданные динамически.
-    while (edgePaths.length > Math.max(1, edges.length)) {
-      edgePaths.pop()?.remove();
-    }
-    edgePaths.forEach((path, index) => {
-      const edge = edges[index];
-      if (!edge) {
-        path.setAttribute("d", "");
-        return;
-      }
-      const from = nodes.find(node => node.id === edge.from);
-      const to = nodes.find(node => node.id === edge.to);
-      const sourcePort = from && port(from, "output");
-      const targetPort = to && port(to, "input");
-      const sourcePoint = from && getPortPoint(from, "output");
-      const targetPoint = to && getPortPoint(to, "input");
-      path.setAttribute("d", sourcePoint && targetPoint
-        ? curve(sourcePoint, targetPoint, from, to, sourcePort, targetPort)
-        : "");
-    });
-    if (hitPath) hitPath.setAttribute("d", edges[0] ? edgePaths[0].getAttribute("d") : "");
-
-    renderMinimap();
-    if (wireState) {
-      const from = nodes.find(node => node.id === wireState.from);
-      if (!from) return;
-      const cursor = pointer || wireState.pointer;
-      const sourcePort = port(from, "output");
-      previewPath.setAttribute("d", curve(getPortPoint(from, "output"), cursor, from, null, sourcePort, null));
-    } else {
-      previewPath.setAttribute("d", "");
-    }
+    connectionLayer.draw(pointer);
   }
 
   function snapshot() {

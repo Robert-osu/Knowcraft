@@ -433,6 +433,8 @@
   }
 
   let workspaceZoom = 1;
+  const minZoom = 0.4;
+  const maxZoom = 1.5;
 
   function workspacePointFromClient(clientX, clientY) {
     const area = workspace.getBoundingClientRect();
@@ -651,12 +653,7 @@
   function restore() {
     try {
       if (programmerController) {
-        let canonical = null;
-        try {
-          canonical = programmerController.load();
-        } catch (error) {
-          console.warn("Каноническое сохранение повреждено, пробуем legacy snapshot:", error);
-        }
+        const canonical = programmerController.load();
         if (canonical?.program) {
           applyCanonicalProgram(canonical.program);
           if (canonical.warnings.length && status) {
@@ -753,28 +750,425 @@
     getZoom: () => workspaceZoom,
     documentRef: document
   });
+  // Сохраняем положение камеры в координатах холста, а не в пикселях окна:
+  // так оно корректно восстанавливается и при изменении размера окна.
+  const cameraStorageKey = storageKey + ".camera";
+  let savedCamera = null;
+  let restoringCamera = false;
+  let cameraSaveTimer = null;
+  try {
+    const rawCamera = localStorage.getItem(cameraStorageKey);
+    const parsedCamera = rawCamera ? JSON.parse(rawCamera) : null;
+    if (parsedCamera && Number.isFinite(parsedCamera.centerX) &&
+        Number.isFinite(parsedCamera.centerY) && Number.isFinite(parsedCamera.zoom)) {
+      savedCamera = {
+        centerX: parsedCamera.centerX,
+        centerY: parsedCamera.centerY,
+        zoom: Math.max(minZoom, Math.min(maxZoom, parsedCamera.zoom))
+      };
+    }
+  } catch (error) {
+    console.warn("Не удалось прочитать положение камеры:", error);
+  }
+
+  function saveCameraState() {
+    if (restoringCamera || !workspaceViewport || workspaceViewport.clientWidth <= 0) return;
+    savedCamera = {
+      centerX: (workspaceViewport.scrollLeft + workspaceViewport.clientWidth / 2) / workspaceZoom,
+      centerY: (workspaceViewport.scrollTop + workspaceViewport.clientHeight / 2) / workspaceZoom,
+      zoom: workspaceZoom
+    };
+    try {
+      localStorage.setItem(cameraStorageKey, JSON.stringify(savedCamera));
+    } catch (error) {
+      console.warn("Не удалось сохранить положение камеры:", error);
+    }
+  }
+
+  function scheduleCameraSave() {
+    if (restoringCamera) return;
+    if (cameraSaveTimer !== null) window.clearTimeout(cameraSaveTimer);
+    cameraSaveTimer = window.setTimeout(() => {
+      cameraSaveTimer = null;
+      saveCameraState();
+    }, 140);
+  }
+
+  function restoreCameraOrCenter() {
+    if (!workspaceViewport || workspaceViewport.clientWidth <= 0 || workspaceViewport.clientHeight <= 0) return false;
+    if (!savedCamera) {
+      centerViewportOnWorkspace();
+      saveCameraState();
+      return true;
+    }
+    restoringCamera = true;
+    setWorkspaceZoom(savedCamera.zoom);
+    workspaceViewport.scrollLeft = savedCamera.centerX * workspaceZoom - workspaceViewport.clientWidth / 2;
+    workspaceViewport.scrollTop = savedCamera.centerY * workspaceZoom - workspaceViewport.clientHeight / 2;
+    restoringCamera = false;
+    renderMinimap();
+    draw();
+    return true;
+  }
+
+  workspaceViewport?.addEventListener("scroll", scheduleCameraSave, { passive: true });
+  window.addEventListener("pagehide", () => {
+    if (cameraSaveTimer !== null) window.clearTimeout(cameraSaveTimer);
+    cameraSaveTimer = null;
+    saveCameraState();
+  });
+
+
+  // Панорамирование рабочей области правой кнопкой мыши.
+  let panState = null;
+  workspaceViewport?.addEventListener("contextmenu", event => event.preventDefault());
+  workspaceViewport?.addEventListener("pointerdown", event => {
+    if (event.button !== 2 || event.target.closest("#programmer-minimap")) return;
+    // A right-drag belongs to the editor, not whichever control had focus
+    // before the user started panning.
+    workspace.focus({ preventScroll: true });
+    panState = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      scrollLeft: workspaceViewport.scrollLeft,
+      scrollTop: workspaceViewport.scrollTop
+    };
+    workspaceViewport.setPointerCapture(event.pointerId);
+    workspaceViewport.classList.add("is-panning");
+    event.preventDefault();
+  });
+  workspaceViewport?.addEventListener("pointermove", event => {
+    if (!panState || panState.pointerId !== event.pointerId) return;
+    workspaceViewport.scrollLeft = panState.scrollLeft - (event.clientX - panState.startX);
+    workspaceViewport.scrollTop = panState.scrollTop - (event.clientY - panState.startY);
+    renderMinimap();
+    event.preventDefault();
+  });
+  const stopPan = event => {
+    if (!panState || panState.pointerId !== event.pointerId) return;
+    panState = null;
+    workspaceViewport.classList.remove("is-panning");
+    saveCameraState();
+  };
+  workspaceViewport?.addEventListener("pointerup", stopPan);
+  workspaceViewport?.addEventListener("pointercancel", stopPan);
+  const zoomSlider = document.getElementById("programmer-zoom");
+  const zoomValue = document.getElementById("programmer-zoom-value");
+
+  function setWorkspaceZoom(nextZoom, anchorX, anchorY) {
+    if (!workspaceViewport) return;
+    const geometry = window.RobotProgrammerCore.ViewportGeometry;
+    const next = geometry.clampZoom(nextZoom, minZoom, maxZoom);
+    const old = workspaceZoom;
+    if (Math.abs(next - old) < 0.001) return;
+
+    const viewportRect = workspaceViewport.getBoundingClientRect();
+    const x = anchorX ?? viewportRect.left + workspaceViewport.clientWidth / 2;
+    const y = anchorY ?? viewportRect.top + workspaceViewport.clientHeight / 2;
+    const localX = x - viewportRect.left;
+    const localY = y - viewportRect.top;
+    const scroll = geometry.scrollForZoom({
+      scrollLeft: workspaceViewport.scrollLeft,
+      scrollTop: workspaceViewport.scrollTop,
+      localX,
+      localY,
+      oldZoom: old,
+      newZoom: next
+    });
+
+    workspaceZoom = next;
+    workspace.style.zoom = String(next);
+    workspaceViewport.scrollLeft = scroll.scrollLeft;
+    workspaceViewport.scrollTop = scroll.scrollTop;
+    if (zoomSlider) zoomSlider.value = String(Math.round(next * 100));
+    if (zoomValue) zoomValue.textContent = Math.round(next * 100) + "%";
+    draw();
+  }
+
+  zoomSlider?.addEventListener("input", () => {
+    setWorkspaceZoom(Number(zoomSlider.value) / 100);
+    saveCameraState();
+  });
+  workspaceViewport?.addEventListener("wheel", event => {
+    event.preventDefault();
+    setWorkspaceZoom(workspaceZoom + (event.deltaY < 0 ? 0.05 : -0.05), event.clientX, event.clientY);
+    saveCameraState();
+  }, { passive: false });
+
+  centerViewportAfterLayout();
+  let minimapDragging = false;
+  let minimapView = null;
+
   function renderMinimap() {
     minimapView?.render();
   }
 
-  const viewportController = window.RobotProgrammerCore.ViewportController.create({
-    workspace,
-    viewport: workspaceViewport,
-    minimap,
-    minimapSvg,
-    zoomSlider: document.getElementById("programmer-zoom"),
-    zoomValue: document.getElementById("programmer-zoom-value"),
-    getNodes: () => nodes,
-    getZoom: () => workspaceZoom,
-    setZoomValue: value => { workspaceZoom = value; },
-    draw,
-    renderMinimap,
-    documentRef: document,
-    windowRef: window,
-    storage: localStorage,
-    storageKey: storageKey + ".camera"
+  function moveViewportFromMinimap(event) {
+    if (!minimapSvg || !workspaceViewport) return;
+    const rect = minimapSvg.getBoundingClientRect();
+    const target = window.RobotProgrammerCore.ViewportGeometry.scrollForMinimapPointer({
+      clientX: event.clientX,
+      clientY: event.clientY,
+      rect,
+      contentWidth: workspace.offsetWidth,
+      contentHeight: workspace.offsetHeight,
+      zoom: workspaceZoom,
+      clientWidth: workspaceViewport.clientWidth,
+      clientHeight: workspaceViewport.clientHeight
+    });
+    workspaceViewport.scrollLeft = target.scrollLeft;
+    workspaceViewport.scrollTop = target.scrollTop;
+    renderMinimap();
+  }
+
+  minimap?.addEventListener("pointerdown", event => {
+    minimapDragging = true;
+    minimap.setPointerCapture(event.pointerId);
+    moveViewportFromMinimap(event);
+  });
+  minimap?.addEventListener("pointermove", event => {
+    if (minimapDragging) moveViewportFromMinimap(event);
+  });
+  minimap?.addEventListener("pointerup", () => { minimapDragging = false; saveCameraState(); });
+  minimap?.addEventListener("pointercancel", () => { minimapDragging = false; });
+  workspaceViewport?.addEventListener("scroll", renderMinimap, { passive: true });
+
+
+
+
+  const islandPane = document.getElementById("programmer-island-canvas-host");
+  const islandSplitter = document.getElementById("programmer-island-splitter");
+
+  function refreshWorldOptions() {
+    if (!worldSelect) return;
+    const worlds = worldSessions.list();
+    const selected = worlds.some(world => world.id === activeWorldId)
+      ? activeWorldId
+      : worlds[0]?.id || "current-island";
+    worldSelect.replaceChildren();
+    if (!worlds.length) {
+      const option = document.createElement("option");
+      option.value = "current-island";
+      option.textContent = "Текущий остров";
+      worldSelect.appendChild(option);
+    } else {
+      worlds.forEach(world => {
+        const option = document.createElement("option");
+        option.value = world.id;
+        option.textContent = world.name || world.id;
+        worldSelect.appendChild(option);
+      });
+    }
+    activeWorldId = selected;
+    worldSelect.value = selected;
+  }
+
+  function renderLoopState(event) {
+    if (event?.worldId && event.worldId !== activeWorldId) return;
+    const running = Boolean(event?.running);
+    programLoopRunning = running;
+    if (playButton) {
+      playButton.textContent = running ? "■ Стоп" : "▶ Плей";
+      playButton.setAttribute("aria-pressed", String(running));
+      playButton.classList.toggle("is-active", running);
+    }
+    if (status && event?.reason === "blocked") {
+      status.textContent = "Путь заблокирован — цикл остановлен";
+    } else if (status && event?.reason === "fall") {
+      status.textContent = "Робот падает — цикл остановлен";
+    } else if (status && running) {
+      status.textContent = "Программа выполняется по кругу…";
+    } else if (status && event?.reason === "stopped") {
+      status.textContent = "Программа остановлена";
+    }
+  }
+
+  function watchActiveWorld() {
+    worldStateUnsubscribe?.();
+    worldStateUnsubscribe = null;
+    if (worldSessions.get(activeWorldId)) {
+      worldStateUnsubscribe = worldSessions.subscribe(activeWorldId, renderLoopState);
+    }
+  }
+
+  async function connectWorld(type, config = {}) {
+    const info = await worldSessions.connect(type, config);
+    if (!activeWorldId || !worldSessions.get(activeWorldId)) activeWorldId = info.id;
+    refreshWorldOptions();
+    watchActiveWorld();
+    return info;
+  }
+
+  async function ensureActiveWorld() {
+    if (worldSessions.get(activeWorldId)) return worldSessions.get(activeWorldId);
+    if (activeWorldId === "current-island") {
+      await connectWorld("current-island", { id: "current-island" });
+      return worldSessions.get(activeWorldId);
+    }
+    throw new Error("Выбранный мир не подключён");
+  }
+
+  window.RobotProgrammerWorldRuntime = Object.freeze({
+    registry: worldRegistry,
+    sessions: worldSessions,
+    execution: executionController,
+    registerAdapter: (type, factory, metadata) => worldRegistry.register(type, factory, metadata),
+    connect: connectWorld,
+    disconnect: async worldId => {
+      const disconnected = await worldSessions.disconnect(worldId);
+      refreshWorldOptions();
+      watchActiveWorld();
+      return disconnected;
+    },
+    list: () => worldSessions.list()
   });
 
+  worldSelect?.addEventListener("change", () => {
+    const nextId = worldSelect.value;
+    try {
+      worldSessions.setActive(nextId);
+      activeWorldId = nextId;
+      watchActiveWorld();
+      programLoopRunning = Boolean(executionController.getState(activeWorldId).running);
+      renderLoopState({ worldId: activeWorldId, running: programLoopRunning });
+    } catch (error) {
+      if (status) status.textContent = error.message;
+      refreshWorldOptions();
+    }
+  });
+
+  function buildProgramGraph() {
+    const bridge = window.RobotProgrammerCore?.DomEditorBridge;
+    if (!bridge) throw new Error("DOM bridge программатора не загружен");
+    const program = bridge.readProgram({
+      nodes,
+      edges,
+      startNodeId: startNode.id
+    });
+    if (programmerController) {
+      programmerController.replaceProgram(program);
+      return programmerController.getProgram();
+    }
+    return program;
+  }
+
+  function getProgramGraph() {
+    if (!edges.some(edge => edge.from === startNode.id)) {
+      if (status) status.textContent = "Сначала соедини ноды";
+      return null;
+    }
+    try {
+      // Read the committed editor controls before execution so invalid unsaved
+      // field values cannot fall back to an older valid controller snapshot.
+      const editedProgram = buildProgramGraph();
+      if (programmerController) programmerController.replaceProgram(editedProgram);
+      const program = programmerController
+        ? programmerController.getProgram()
+        : editedProgram;
+      const validation = window.RobotProgrammerCore.GraphValidator.validateProgram(program);
+      if (!validation.valid) {
+        throw new Error(validation.errors.map(item => item.message).join("; "));
+      }
+      const hasActions = window.RobotProgrammerCore.CommandCompiler.compile(program).commands.length > 0;
+      if (!hasActions) {
+        if (status) status.textContent = "В программе пока нет действий";
+        return null;
+      }
+      return program;
+    } catch (error) {
+      if (status) status.textContent = error.message;
+      return null;
+    }
+  }
+
+  playButton?.addEventListener("click", async () => {
+    if (programLoopRunning) {
+      try {
+        await executionController.stop(activeWorldId);
+      } catch (error) {
+        if (status) status.textContent = error.message;
+      }
+      return;
+    }
+    const program = getProgramGraph();
+    if (!program) return;
+    try {
+      await ensureActiveWorld();
+      const result = await executionController.startLoop(program, activeWorldId);
+      programLoopRunning = true;
+      renderLoopState({ worldId: activeWorldId, running: true });
+      if (!result.accepted && status) status.textContent = "Мир отклонил программу";
+      save();
+    } catch (error) {
+      programLoopRunning = false;
+      renderLoopState({ worldId: activeWorldId, running: false });
+      if (status) status.textContent = error.message;
+    }
+  });
+
+  // One-shot execution uses the same world-aware controller as loop execution.
+  const runSinglePass = async () => {
+    const program = getProgramGraph();
+    if (!program) return;
+    try {
+      await ensureActiveWorld();
+      const result = await executionController.runOnce(program, activeWorldId);
+      if (status) status.textContent = result.accepted ? "Программа выполняется…" : "Мир отклонил программу";
+      save();
+    } catch (error) {
+      if (status) status.textContent = error.message;
+    }
+  };
+  document.getElementById("programmer-run-once")?.addEventListener("click", runSinglePass);
+  document.getElementById("programmer-run-step")?.addEventListener("click", runSinglePass);
+
+  nodes.forEach(registerDynamicNode);
+
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(() => draw()).observe(workspace);
+  } else {
+    window.addEventListener("resize", () => draw());
+  }
+  function centerViewportOnWorkspace() {
+    if (!workspaceViewport || workspaceViewport.clientWidth <= 0 || workspaceViewport.clientHeight <= 0) return false;
+
+    // Центрируем обзор по группе нод, а не по пустой середине большого холста.
+    // Сами ноды и их сохранённые координаты при этом не меняются.
+    const bounds = nodes.reduce((area, node) => ({
+      left: Math.min(area.left, node.offsetLeft),
+      top: Math.min(area.top, node.offsetTop),
+      right: Math.max(area.right, node.offsetLeft + node.offsetWidth),
+      bottom: Math.max(area.bottom, node.offsetTop + node.offsetHeight)
+    }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+
+    if (!Number.isFinite(bounds.left)) return false;
+    const target = window.RobotProgrammerCore.ViewportGeometry.centerScroll({
+      bounds,
+      zoom: workspaceZoom,
+      clientWidth: workspaceViewport.clientWidth,
+      clientHeight: workspaceViewport.clientHeight,
+      scrollWidth: workspace.scrollWidth,
+      scrollHeight: workspace.scrollHeight
+    });
+    workspaceViewport.scrollTo({ left: target.left, top: target.top, behavior: "instant" });
+    renderMinimap();
+    return true;
+  }
+
+  function centerViewportAfterLayout() {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      restoreCameraOrCenter();
+      draw();
+    }));
+  }
+
+  // При загрузке приложение может восстановить программатор программно,
+  // поэтому ждём событие после снятия .hidden, а не только клик по меню.
+  window.addEventListener("devroadmap:view-changed", event => {
+    if (event.detail?.view === "programmer") centerViewportAfterLayout();
+  });
+  document.querySelector('.nav-item[data-view="programmer"]')?.addEventListener("click", centerViewportAfterLayout);
   const fullscreenController = window.RobotProgrammerCore.FullscreenController.create({
     button: fullscreenButton,
     shell: workspaceShell,
@@ -784,11 +1178,10 @@
     storage: localStorage,
     storageKey: "devroadmap:programmer-split:v1",
     setHost: element => window.RobotProgrammerCore.CurrentIslandHostAdapter?.setHost(element),
-    onLayout: viewportController.centerAfterLayout,
+    onLayout: centerViewportAfterLayout,
     onError: error => {
       console.warn("Не удалось переключить полноэкранный режим:", error);
       if (status) status.textContent = "Не удалось открыть редактор на весь экран";
     }
   });
-
 })();

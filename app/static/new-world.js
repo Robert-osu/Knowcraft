@@ -215,37 +215,37 @@
     const directionX = -Math.sin(player.facingAngle);
     const directionY = Math.cos(player.facingAngle);
 
-    // Darken the whole scene, then remove darkness only inside the
-    // robot's forward-facing, softly fading flashlight beam.
+    // The canvas is opaque (alpha:false), so destination-out cannot create
+    // a transparent light hole. Use a dark overlay followed by additive
+    // warm light gradients instead.
     context.save();
     context.globalCompositeOperation = "source-over";
-    context.fillStyle = "rgba(5, 8, 16, 0.82)";
+    context.fillStyle = "rgba(5, 8, 16, 0.80)";
     context.fillRect(0, 0, width, height);
 
-    context.globalCompositeOperation = "destination-out";
-
-    // A small pool of light around the robot keeps its silhouette readable.
-    let glow = context.createRadialGradient(centerX, centerY, 3, centerX, centerY, 68);
-    glow.addColorStop(0, "rgba(255,255,255,0.98)");
-    glow.addColorStop(0.55, "rgba(255,255,255,0.78)");
-    glow.addColorStop(1, "rgba(255,255,255,0)");
+    // Soft pool of warm light immediately around the robot.
+    let glow = context.createRadialGradient(centerX, centerY, 2, centerX, centerY, 76);
+    glow.addColorStop(0, "rgba(255, 226, 164, 0.78)");
+    glow.addColorStop(0.34, "rgba(255, 211, 137, 0.52)");
+    glow.addColorStop(0.72, "rgba(255, 190, 112, 0.16)");
+    glow.addColorStop(1, "rgba(255, 180, 100, 0)");
     context.fillStyle = glow;
-    context.fillRect(centerX - 70, centerY - 70, 140, 140);
+    context.fillRect(centerX - 80, centerY - 80, 160, 160);
 
-    // The elongated oval follows the robot's facing direction.
-    const beamCenterX = centerX + directionX * 92;
-    const beamCenterY = centerY + directionY * 92;
+    // Forward-facing beam, aligned with the robot's current direction.
+    const beamCenterX = centerX + directionX * 105;
+    const beamCenterY = centerY + directionY * 105;
     context.translate(beamCenterX, beamCenterY);
     context.rotate(player.facingAngle);
-    context.scale(0.68, 1.28);
-    glow = context.createRadialGradient(0, 0, 8, 0, 0, 190);
-    glow.addColorStop(0, "rgba(255,255,255,0.96)");
-    glow.addColorStop(0.38, "rgba(255,255,255,0.78)");
-    glow.addColorStop(0.72, "rgba(255,255,255,0.30)");
-    glow.addColorStop(1, "rgba(255,255,255,0)");
+    context.scale(0.72, 1.35);
+    glow = context.createRadialGradient(0, 0, 8, 0, 0, 205);
+    glow.addColorStop(0, "rgba(255, 225, 164, 0.76)");
+    glow.addColorStop(0.32, "rgba(255, 211, 145, 0.54)");
+    glow.addColorStop(0.68, "rgba(255, 195, 125, 0.22)");
+    glow.addColorStop(1, "rgba(255, 180, 110, 0)");
     context.fillStyle = glow;
     context.beginPath();
-    context.arc(0, 0, 190, 0, Math.PI * 2);
+    context.arc(0, 0, 205, 0, Math.PI * 2);
     context.fill();
     context.restore();
   }

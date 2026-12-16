@@ -779,6 +779,10 @@
         await executionController.stop(activeWorldId);
       } catch (error) {
         if (status) status.textContent = error.message;
+      } finally {
+        // Keep the UI correct for adapters whose stop() does not emit a state event.
+        programLoopRunning = false;
+        renderLoopState({ worldId: activeWorldId, running: false, reason: "stopped", mode: "loop" });
       }
       return;
     }

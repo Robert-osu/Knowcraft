@@ -206,6 +206,23 @@ WorldInfo содержит стабильный ID, отображаемое и�
 
 Текущий window.DevRoadmapRobot скрыт внутри adapters/current-island-world-adapter.js. Только этот адаптер знает старые методы runProgram, startProgramLoop, stopProgramLoop и глобальное событие. UI запускает программы через ExecutionController и WorldSessionManager; прямых обращений к DevRoadmapRobot в robot-programmer.js больше нет. Для fullscreen-переноса canvas отдельный current-island-host-adapter.js изолирует DevRoadmapIsland.setProgrammerHost().
 
+### Подключение нового типа мира
+
+В браузерном UI доступен extension point через window.RobotProgrammerWorldRuntime. Новый тип мира регистрируется фабрикой, которая возвращает независимый объект WorldPort с уникальным стабильным id:
+
+    window.RobotProgrammerWorldRuntime.registerAdapter(
+      "my-world",
+      config => createMyWorldAdapter(config),
+      { label: "Моя сцена" }
+    );
+
+    await window.RobotProgrammerWorldRuntime.connect(
+      "my-world",
+      { id: "scene-01" }
+    );
+
+После подключения экземпляр появляется в селекторе мира. Фабрика может создавать несколько экземпляров одного типа, если каждый имеет отдельный ID и изолированное состояние. Singleton-адаптер обязан выставить exclusive: true. Внутренние методы мира не должны попадать в core или DOM editor.
+
 ### WorldRegistry и WorldSessionManager
 
 - WorldRegistry регистрирует доступные типы адаптеров и умеет создавать экземпляры миров.
@@ -238,7 +255,7 @@ WorldInfo содержит стабильный ID, отображаемое и�
 - У одного выходного порта не более одного исходящего соединения (текущее правило).
 - Несколько входящих соединений разрешены, если это допускает тип узла.
 - Стартовая нода не удаляется и имеет определённую семантику.
-- UI не меняет параметры программы напрямую — только через controller.
+- Core и compiler не читают DOM. На текущем переходном этапе UI может редактировать legacy DOM-представление; после committed действия DomEditorBridge передаёт его в ProgrammerController. Следующий этап — model-first rendering, где DOM станет только проекцией модели.
 - Компилятор не читает DOM и не меняет исходную модель.
 - Ошибки валидации не приводят к частичному запуску.
 - Старые версии сохранений мигрируют в новую модель без потери пользовательских программ.

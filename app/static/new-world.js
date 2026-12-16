@@ -102,11 +102,14 @@
       const progress = Math.min(particle.age / TRAIL_LIFETIME, 1);
       const alpha = (1 - progress) * 0.62;
       const drift = 15 * progress;
-      const length = 5 + progress * 4;
       const x = particle.x - particle.dx * drift - worldLeft;
       const y = particle.y - particle.dy * drift - worldTop;
+      const sideX = -particle.dy;
+      const sideY = particle.dx;
+      const spread = 2.5 + progress * 5;
+      const rear = 5 + progress * 7;
 
-      // Short luminous streaks replace the circular rings and drift backward.
+      // Two matching streaks fan out symmetrically behind the robot.
       context.save();
       context.globalAlpha = alpha;
       context.strokeStyle = "#8cefff";
@@ -114,10 +117,18 @@
       context.lineCap = "round";
       context.shadowColor = "#43dfff";
       context.shadowBlur = 6 * (1 - progress);
-      context.beginPath();
-      context.moveTo(x + particle.dx * length / 2, y + particle.dy * length / 2);
-      context.lineTo(x - particle.dx * length / 2, y - particle.dy * length / 2);
-      context.stroke();
+      for (const side of [-1, 1]) {
+        context.beginPath();
+        context.moveTo(
+          x - particle.dx * 1.5 + sideX * side * 1.5,
+          y - particle.dy * 1.5 + sideY * side * 1.5
+        );
+        context.lineTo(
+          x - particle.dx * rear + sideX * side * spread,
+          y - particle.dy * rear + sideY * side * spread
+        );
+        context.stroke();
+      }
       context.restore();
     }
   }

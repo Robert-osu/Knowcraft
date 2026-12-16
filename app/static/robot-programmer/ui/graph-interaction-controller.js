@@ -25,6 +25,20 @@
     let selectionState = null;
     let selectionBox = null;
     const registered = new Map();
+    const capturedPointers = new Set();
+
+    function capturePointer(event) {
+      workspace.setPointerCapture(event.pointerId);
+      capturedPointers.add(event.pointerId);
+    }
+
+    function releasePointer(pointerId) {
+      if (!capturedPointers.has(pointerId)) return;
+      try {
+        if (workspace.hasPointerCapture?.(pointerId)) workspace.releasePointerCapture?.(pointerId);
+      } catch (_) {}
+      capturedPointers.delete(pointerId);
+    }
 
     function nodeRect(node) {
       return {
@@ -48,7 +62,7 @@
           y: (event.clientY - area.top) / getWorkspaceZoom()
         }
       });
-      workspace.setPointerCapture(event.pointerId);
+      capturePointer(event);
       save();
       draw(getWireState().pointer);
       event.preventDefault();
@@ -89,6 +103,7 @@
       } else if (!selectionState.additive) {
         selectedNodes.clear();
       }
+      releasePointer(event.pointerId);
       selectionBox?.remove();
       selectionBox = null;
       selectionState = null;
@@ -107,7 +122,7 @@
       selectionBox = documentRef.createElement("div");
       selectionBox.className = "programmer-selection-box";
       workspace.appendChild(selectionBox);
-      workspace.setPointerCapture(event.pointerId);
+      capturePointer(event);
       updateSelectionBox(event);
       event.preventDefault();
     }
@@ -147,6 +162,7 @@
         positions[node.id] = { x: node.offsetLeft, y: node.offsetTop };
       });
       onNodesMoved?.(positions);
+      releasePointer(event.pointerId);
       dragState = null;
       save();
       draw();
@@ -166,6 +182,7 @@
         ]);
       }
       setWireState(null);
+      releasePointer(event.pointerId);
       save();
       draw();
     }
@@ -174,6 +191,7 @@
       const wire = getWireState();
       if (!wire || wire.pointerId !== event.pointerId) return;
       setWireState(null);
+      releasePointer(event.pointerId);
       save();
       draw();
     }
@@ -222,7 +240,7 @@
           startPointer: workspacePointFromClient(event.clientX, event.clientY),
           startPositions
         };
-        workspace.setPointerCapture(event.pointerId);
+        capturePointer(event);
         event.preventDefault();
       });
 
@@ -265,6 +283,7 @@
       documentRef.removeEventListener("pointerup", finishWire);
       documentRef.removeEventListener("pointercancel", finishNodeDrag);
       documentRef.removeEventListener("pointercancel", cancelWire);
+      for (const pointerId of [...capturedPointers]) releasePointer(pointerId);
       for (const node of [...registered.keys()]) unregisterNode(node);
       selectionBox?.remove();
       selectionBox = null;

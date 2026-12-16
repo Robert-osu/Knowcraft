@@ -232,6 +232,7 @@
 
     const removedIds = new Set(removable.map(node => node.id));
     removable.forEach(node => {
+      graphInteraction.unregisterNode(node);
       nodeById.delete(node.id);
       node.remove();
       const index = nodes.indexOf(node);
@@ -529,6 +530,7 @@
     for (let index = nodes.length - 1; index >= 0; index--) {
       const node = nodes[index];
       if (node === startNode || savedNodeIds.has(node.id)) continue;
+      graphInteraction.unregisterNode(node);
       nodeById.delete(node.id);
       node.remove();
       nodes.splice(index, 1);

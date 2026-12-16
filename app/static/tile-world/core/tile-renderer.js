@@ -78,6 +78,7 @@
       const centerX = screenX + tileWidth / 2 + offsetX;
       const baseY = screenY + tileHeight + offsetY;
 
+      context.save();
       const shadow = getSilhouette(definition.texture, source);
       if (shadow) {
         const shadowX = centerX - width / 2 + width * 0.30;

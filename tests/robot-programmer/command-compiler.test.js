@@ -77,3 +77,21 @@ test("compiling does not mutate the source graph", () => {
   compiler.compile(program);
   assert.equal(JSON.stringify(program), before);
 });
+
+
+test("does not require capabilities for detached action nodes", () => {
+  let program = build(["move"]);
+  program = model.addNode(program, {
+    id: "detached-turn",
+    type: "turn",
+    position: { x: 520, y: 40 },
+    params: { direction: "left" }
+  });
+  const plan = compiler.compile(program, {
+    worldCapabilities: ["movement.basic"]
+  });
+  assert.deepEqual(plan.requiredCapabilities, ["movement.basic"]);
+  assert.ok(plan.warnings.some(warning =>
+    warning.code === "UNREACHABLE_NODE" && warning.nodeId === "detached-turn"
+  ));
+});

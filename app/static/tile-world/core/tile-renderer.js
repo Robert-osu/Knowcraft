@@ -184,8 +184,10 @@
       }
 
       context.save();
-      context.fillStyle = view.background || background;
-      context.fillRect(0, 0, width, height);
+      if (view.clearBackground !== false) {
+        context.fillStyle = view.background || background;
+        context.fillRect(0, 0, width, height);
+      }
       context.imageSmoothingEnabled = imageSmoothing;
       if (imageSmoothing && "imageSmoothingQuality" in context) context.imageSmoothingQuality = "high";
       const startX = map.width === null ? Math.floor(worldX / map.tileWidth) : Math.max(0, Math.floor(worldX / map.tileWidth));
@@ -211,6 +213,7 @@
             if (!cell) return;
             const definition = registry.get(cell.tileId);
             if (!definition) return;
+            if (typeof view.tileFilter === "function" && !view.tileFilter(definition, cell, x, y, layerName)) return;
             if (definition.appearance?.style === "raised-tapered") {
               const isRock = (nx, ny) => map.getTile(nx, ny, layerName)?.tileId === cell.tileId;
               const neighbors = {

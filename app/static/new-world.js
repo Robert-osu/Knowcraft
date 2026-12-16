@@ -133,7 +133,7 @@
       context.save();
       context.fillStyle = "rgba(15, 20, 24, 0.88)";
       context.beginPath();
-      context.roundRect(panelX, panelY, panelWidth, 64, 10);
+      context.roundRect(panelX, panelY, panelWidth, 72, 10);
       context.fill();
       context.strokeStyle = "rgba(140, 239, 255, 0.55)";
       context.lineWidth = 1;
@@ -142,10 +142,13 @@
       context.textBaseline = "middle";
       context.fillStyle = "#8cefff";
       context.font = "600 13px system-ui, sans-serif";
-      context.fillText(`Перед тобой: ${inspectedEntity.name}`, width / 2, panelY + 22, panelWidth - 24);
+      context.fillText(`Перед тобой: ${inspectedEntity.name}`, width / 2, panelY + 17, panelWidth - 24);
       context.fillStyle = "#e8f7fa";
       context.font = "12px system-ui, sans-serif";
-      context.fillText(inspectedEntity.description, width / 2, panelY + 44, panelWidth - 24);
+      context.fillText(`Клетка: X: ${inspectedEntity.tileX} · Y: ${inspectedEntity.tileY}`, width / 2, panelY + 36, panelWidth - 24);
+      context.fillStyle = "#c6d5da";
+      context.font = "11px system-ui, sans-serif";
+      context.fillText(inspectedEntity.description, width / 2, panelY + 53, panelWidth - 24);
       context.restore();
     }
   }
@@ -439,10 +442,11 @@
     const entityId = typeof storedTile === "string"
       ? storedTile
       : storedTile?.id || storedTile?.tileId || tileIdFor(tileX, tileY);
-    inspectedEntity = tileWorld.entityRegistry.get(entityId) || {
+    const entity = tileWorld.entityRegistry.get(entityId) || {
       name: "Неизвестная сущность",
       description: "Для этого участка мира пока нет описания."
     };
+    inspectedEntity = { ...entity, tileX, tileY };
     if (inspectTimeout) window.clearTimeout(inspectTimeout);
     resize();
     inspectTimeout = window.setTimeout(() => {

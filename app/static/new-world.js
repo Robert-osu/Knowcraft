@@ -100,27 +100,23 @@
     const worldTop = player.y - height / 2;
     for (const particle of trailParticles) {
       const progress = Math.min(particle.age / TRAIL_LIFETIME, 1);
-      const radius = particle.radius + progress * 18;
-      const alpha = (1 - progress) * 0.58;
-      const lineWidth = 1.8 * (1 - progress) + 0.35;
-      const x = particle.x - worldLeft;
-      const y = particle.y - worldTop;
+      const alpha = (1 - progress) * 0.62;
+      const drift = 15 * progress;
+      const length = 5 + progress * 4;
+      const x = particle.x - particle.dx * drift - worldLeft;
+      const y = particle.y - particle.dy * drift - worldTop;
 
+      // Short luminous streaks replace the circular rings and drift backward.
       context.save();
       context.globalAlpha = alpha;
       context.strokeStyle = "#8cefff";
-      context.lineWidth = lineWidth;
+      context.lineWidth = 2.1 * (1 - progress) + 0.45;
+      context.lineCap = "round";
       context.shadowColor = "#43dfff";
-      context.shadowBlur = 7 * (1 - progress);
+      context.shadowBlur = 6 * (1 - progress);
       context.beginPath();
-      context.arc(x, y, radius, 0, Math.PI * 2);
-      context.stroke();
-
-      context.globalAlpha = alpha * 0.42;
-      context.shadowBlur = 0;
-      context.lineWidth = Math.max(0.45, lineWidth * 0.55);
-      context.beginPath();
-      context.arc(x, y, radius * 0.72, 0, Math.PI * 2);
+      context.moveTo(x + particle.dx * length / 2, y + particle.dy * length / 2);
+      context.lineTo(x - particle.dx * length / 2, y - particle.dy * length / 2);
       context.stroke();
       context.restore();
     }
@@ -180,8 +176,9 @@
       // Start just beyond the round rear edge of the robot.
       x: player.x - dx * 14,
       y: player.y - dy * 14,
-      age: 0,
-      radius: 3.5
+      dx,
+      dy,
+      age: 0
     });
     if (trailParticles.length > 12) trailParticles.shift();
   }

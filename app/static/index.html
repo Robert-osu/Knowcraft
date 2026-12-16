@@ -23,6 +23,10 @@
       let lastAcceptedClickAt = Number.NEGATIVE_INFINITY;
       document.addEventListener("click", event => {
         if (!event.isTrusted) return;
+        const rapidClickTarget = event.target instanceof Element
+          ? event.target.closest("[data-allow-rapid-click]")
+          : null;
+        if (rapidClickTarget) return;
         const now = performance.now();
         if (now - lastAcceptedClickAt < 300) {
           event.preventDefault();
@@ -271,7 +275,7 @@
           <input id="programmer-zoom" type="range" min="40" max="150" step="5" value="100" aria-label="Масштаб рабочей области">
           <output id="programmer-zoom-value" for="programmer-zoom">100%</output>
         </div>
-        <button class="programmer-play-button primary-button" id="programmer-play" type="button" aria-pressed="false">▶ Плей</button>
+        <button class="programmer-play-button primary-button" id="programmer-play" type="button" aria-pressed="false" data-allow-rapid-click>▶ Плей</button>
         <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
         <div class="programmer-viewport" id="programmer-viewport">
         <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство программы робота">

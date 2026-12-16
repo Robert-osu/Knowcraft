@@ -54,11 +54,11 @@
 
   async function initializeTileWorld() {
     const api = window.KnowcraftTileWorld;
-    if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer) {
+    if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator) {
       throw new Error("Tile World Core modules are not available");
     }
     const loader = api.TextureLoader.createTextureLoader();
-    const texture = await loader.load("/static/worlds/2d/underground-earth-atlas.webp?v=stylized-earth-1");
+    const texture = await loader.load("/static/worlds/2d/underground-earth-atlas.webp?v=earth-variation-1");
     const registry = api.TileRegistry.createRegistry();
     const definitions = [
       { id: "earth-warm", sourceX: 0, sourceY: 0 },

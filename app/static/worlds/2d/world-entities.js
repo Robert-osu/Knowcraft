@@ -27,6 +27,22 @@ const definitions = [
     }
   },
   {
+    id: "crystal-cluster",
+    name: "Кристаллы",
+    description: "Выступающие кристаллические образования. Занимают клетку и не позволяют пройти сквозь них.",
+    category: "resource",
+    texture: {
+      src: "/static/worlds/2d/textures/special_crystal_cave_psx.png",
+      width: 128,
+      height: 128
+    },
+    properties: {
+      walkable: false,
+      mineable: true,
+      buildable: false
+    }
+  },
+  {
     id: "stone-cliff",
     name: "Скала",
     description: "Выступ твёрдой каменной породы. Его можно исследовать и добывать.",

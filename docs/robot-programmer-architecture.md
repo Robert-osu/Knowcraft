@@ -383,6 +383,7 @@ WorldInfo содержит стабильный ID, отображаемое и�
 | Адаптер острова | adapters/current-island-world-adapter.js | Единственная точка доступа к legacy robot API |
 | Host острова | adapters/current-island-host-adapter.js | Изолированное fullscreen-размещение canvas |
 | DOM node factory | adapters/dom-node-factory.js | Унифицированное клонирование HTML-шаблонов нод |
+| Legacy DOM adapter | adapters/legacy-program-dom-adapter.js | Совместимость со старыми snapshot-форматами и рендер канонической модели в DOM |
 | Radial menu core | ui/radial-menu.js | Пункты меню и чистая геометрия выбора сектора |
 | Radial menu controller | ui/radial-menu-controller.js | DOM меню, Space/Escape, выбор сектора и destroy() |
 | Keyboard shortcuts | ui/keyboard-shortcuts.js | Delete, Ctrl/Cmd+C/V с ограничением фокуса редактора |
@@ -398,7 +399,7 @@ WorldInfo содержит стабильный ID, отображаемое и�
 
 ### Текущие ограничения, которые остаются
 
-- В robot-programmer.js ещё остаются clipboard payload serialization, legacy snapshot bridge и bootstrap редактора. JSON import/export, Space/radial menu, Delete/Ctrl/Cmd shortcuts, drag, multi-select, wiring, fullscreen/split-pane, camera/zoom/pan, SVG-соединения и minimap вынесены в ui-модули.
+- В robot-programmer.js ещё остаются clipboard payload serialization и bootstrap редактора. Legacy snapshot conversion, JSON import/export, Space/radial menu, Delete/Ctrl/Cmd shortcuts, drag, multi-select, wiring, fullscreen/split-pane, camera/zoom/pan, SVG-соединения и minimap вынесены в отдельные модули.
 - DOM пока остаётся оперативным источником пользовательских действий. На каждом сохранении committed UI state передаётся в ProgrammerController; выполнение и persistence читают его каноническую модель, а не обходят DOM. Полноценный model-first rendering ещё не завершён.
 - В текущей сборке зарегистрирован только один тип мира — текущий остров. Реестр и менеджер поддерживают подключение нескольких разных сессий; второй реальный адаптер появится вместе со вторым типом мира.
 - Текущий остров — singleton-ресурс, поэтому его адаптер запрещает несколько сессий одного типа. Другие адаптеры могут создавать несколько независимых экземпляров.

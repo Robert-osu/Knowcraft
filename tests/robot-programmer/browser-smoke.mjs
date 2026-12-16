@@ -31,8 +31,8 @@ try {
     <div id="fullscreen-shell" style="display:flex;width:1000px;height:600px">
       <div id="island-pane"></div>
       <div id="splitter" tabindex="0"></div>
+      <button id="fullscreen-button">Fullscreen</button>
     </div>
-    <button id="fullscreen-button">Fullscreen</button>
   `);
 
   await page.addStyleTag({ path: path.join(root, "app/static/robot-programmer.css") });
@@ -183,14 +183,14 @@ try {
   assert.equal(viewport.style, "1.25");
 
   const fileIO = await page.evaluate(async () => {
-    let imported = null;
     const statuses = [];
+    window.__fileState = { imported: null };
     const controller = RobotProgrammerCore.ProgramFileController.create({
       exportButton: document.getElementById("export-json"),
       importButton: document.getElementById("import-json"),
       fileInput: document.getElementById("import-file"),
       serialize: () => '{"format":"robot-program","version":1}',
-      importData: data => { imported = data; return { warnings: [] }; },
+      importData: data => { window.__fileState.imported = data; return { warnings: [] }; },
       onStatus: message => statuses.push(message)
     });
     window.__fileController = controller;
@@ -203,12 +203,13 @@ try {
     mimeType: "application/json",
     buffer: Buffer.from('{"version":1,"nodes":[]}'),
   });
-  await page.waitForFunction(() => window.__imported !== null || window.__fileController !== null);
-  const importedData = await page.evaluate(() => {
-    const input = document.getElementById("import-file");
-    return { value: input.value, status: window.__fileController !== null };
-  });
+  await page.waitForFunction(() => window.__fileState.imported !== null);
+  const importedData = await page.evaluate(() => ({
+    value: document.getElementById("import-file").value,
+    payload: window.__fileState.imported
+  }));
   assert.equal(importedData.value, "");
+  assert.equal(importedData.payload.version, 1);
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#export-json").click();
   const download = await downloadPromise;

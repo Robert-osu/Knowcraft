@@ -26,6 +26,7 @@
     let savedCamera = null;
     let restoringCamera = false;
     let cameraSaveTimer = null;
+    let destroyed = false;
     let panState = null;
     let minimapDragging = false;
     let minimapPointerId = null;
@@ -72,7 +73,7 @@
     }
 
     function saveCameraState() {
-      if (restoringCamera || !viewport || viewport.clientWidth <= 0) return;
+      if (destroyed || restoringCamera || !viewport || viewport.clientWidth <= 0) return;
       savedCamera = {
         centerX: (viewport.scrollLeft + viewport.clientWidth / 2) / getZoom(),
         centerY: (viewport.scrollTop + viewport.clientHeight / 2) / getZoom(),
@@ -229,10 +230,15 @@
     }
 
     function centerAfterLayout() {
-      windowRef.requestAnimationFrame(() => windowRef.requestAnimationFrame(() => {
-        restoreCameraOrCenter();
-        draw();
-      }));
+      if (destroyed) return;
+      windowRef.requestAnimationFrame(() => {
+        if (destroyed) return;
+        windowRef.requestAnimationFrame(() => {
+          if (destroyed) return;
+          restoreCameraOrCenter();
+          draw();
+        });
+      });
     }
 
     function onViewChanged(event) {
@@ -258,6 +264,8 @@
     centerAfterLayout();
 
     function destroy() {
+      if (destroyed) return;
+      destroyed = true;
       if (cameraSaveTimer !== null) windowRef.clearTimeout(cameraSaveTimer);
       cameraSaveTimer = null;
       viewport?.removeEventListener("scroll", onViewportScroll);

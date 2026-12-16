@@ -1321,74 +1321,213 @@
   }
 
   const playButton = document.getElementById("programmer-play");
+  const worldSelect = document.getElementById("programmer-world-select");
   let programLoopRunning = false;
+  let activeWorldId = worldSelect?.value || "current-island";
+  let worldStateUnsubscribe = null;
 
-  function getProgramCommands() {
-    if (!edges.some(edge => edge.from === startNode.id)) {
-      if (status) status.textContent = "Сначала соедини ноды";
-      return null;
+  const worldRegistry = window.RobotProgrammerCore.WorldRegistry.createRegistry();
+  worldRegistry.register(
+    "current-island",
+    config => window.RobotProgrammerCore.CurrentIslandWorldAdapter.create(config),
+    { label: "Текущий остров", exclusive: true }
+  );
+  const worldSessions = window.RobotProgrammerCore.WorldSessionManager.createSessionManager({
+    registry: worldRegistry
+  });
+  const executionController = window.RobotProgrammerCore.ExecutionController
+    .createExecutionController(worldSessions);
+
+  function refreshWorldOptions() {
+    if (!worldSelect) return;
+    const worlds = worldSessions.list();
+    const selected = worlds.some(world => world.id === activeWorldId)
+      ? activeWorldId
+      : worlds[0]?.id || "current-island";
+    worldSelect.replaceChildren();
+    if (!worlds.length) {
+      const option = document.createElement("option");
+      option.value = "current-island";
+      option.textContent = "Текущий остров";
+      worldSelect.appendChild(option);
+    } else {
+      worlds.forEach(world => {
+        const option = document.createElement("option");
+        option.value = world.id;
+        option.textContent = world.name || world.id;
+        worldSelect.appendChild(option);
+      });
     }
-    try {
-      const commands = buildCommands();
-      if (!commands.length) {
-        if (status) status.textContent = "В программе пока нет действий";
-        return null;
-      }
-      return commands;
-    } catch (error) {
-      if (status) status.textContent = error.message;
-      return null;
-    }
+    activeWorldId = selected;
+    worldSelect.value = selected;
   }
 
-  playButton?.addEventListener("click", () => {
-    const robot = window.DevRoadmapRobot;
-    if (!robot) {
-      if (status) status.textContent = "Робот ещё загружается";
-      return;
-    }
-    if (programLoopRunning) {
-      robot.stopProgramLoop();
-      return;
-    }
-    const commands = getProgramCommands();
-    if (!commands) return;
-    const started = robot.startProgramLoop(commands);
-    if (!started && status) status.textContent = "Робот сейчас занят";
-    save();
-  });
-
-  window.addEventListener("devroadmap:program-loop-state", event => {
-    const running = Boolean(event.detail?.running);
+  function renderLoopState(event) {
+    if (event?.worldId && event.worldId !== activeWorldId) return;
+    const running = Boolean(event?.running);
     programLoopRunning = running;
     if (playButton) {
       playButton.textContent = running ? "■ Стоп" : "▶ Плей";
       playButton.setAttribute("aria-pressed", String(running));
       playButton.classList.toggle("is-active", running);
     }
-    if (status && event.detail?.reason === "blocked") {
+    if (status && event?.reason === "blocked") {
       status.textContent = "Путь заблокирован — цикл остановлен";
-    } else if (status && event.detail?.reason === "fall") {
+    } else if (status && event?.reason === "fall") {
       status.textContent = "Робот падает — цикл остановлен";
     } else if (status && running) {
       status.textContent = "Программа выполняется по кругу…";
-    } else if (status && event.detail?.reason === "stopped") {
+    } else if (status && event?.reason === "stopped") {
       status.textContent = "Программа остановлена";
+    }
+  }
+
+  function watchActiveWorld() {
+    worldStateUnsubscribe?.();
+    worldStateUnsubscribe = null;
+    if (worldSessions.get(activeWorldId)) {
+      worldStateUnsubscribe = worldSessions.subscribe(activeWorldId, renderLoopState);
+    }
+  }
+
+  async function connectWorld(type, config = {}) {
+    const info = await worldSessions.connect(type, config);
+    if (!activeWorldId || !worldSessions.get(activeWorldId)) activeWorldId = info.id;
+    refreshWorldOptions();
+    watchActiveWorld();
+    return info;
+  }
+
+  async function ensureActiveWorld() {
+    if (worldSessions.get(activeWorldId)) return worldSessions.get(activeWorldId);
+    if (activeWorldId === "current-island") {
+      await connectWorld("current-island", { id: "current-island" });
+      return worldSessions.get(activeWorldId);
+    }
+    throw new Error("Выбранный мир не подключён");
+  }
+
+  window.RobotProgrammerWorldRuntime = Object.freeze({
+    registry: worldRegistry,
+    sessions: worldSessions,
+    execution: executionController,
+    registerAdapter: (type, factory, metadata) => worldRegistry.register(type, factory, metadata),
+    connect: connectWorld,
+    disconnect: async worldId => {
+      const disconnected = await worldSessions.disconnect(worldId);
+      refreshWorldOptions();
+      watchActiveWorld();
+      return disconnected;
+    },
+    list: () => worldSessions.list()
+  });
+
+  worldSelect?.addEventListener("change", () => {
+    const nextId = worldSelect.value;
+    try {
+      worldSessions.setActive(nextId);
+      activeWorldId = nextId;
+      watchActiveWorld();
+      programLoopRunning = Boolean(executionController.getState(activeWorldId).running);
+      renderLoopState({ worldId: activeWorldId, running: programLoopRunning });
+    } catch (error) {
+      if (status) status.textContent = error.message;
+      refreshWorldOptions();
     }
   });
 
-  // Один проход программы по кнопке «Шаг» и из увеличенного вида острова.
-  const runSinglePass = () => {
-    const robot = window.DevRoadmapRobot;
-    if (!robot) {
-      if (status) status.textContent = "Робот ещё загружается";
+  function buildProgramGraph() {
+    const core = window.RobotProgrammerCore;
+    if (!core?.ProgramModel || !core?.NodeRegistry || !core?.GraphValidator || !core?.CommandCompiler) {
+      throw new Error("Архитектурные модули программатора не загружены");
+    }
+    const program = core.ProgramModel.createProgram({ startNodeId: startNode.id });
+    program.nodes = nodes.map(node => {
+      const type = node === startNode ? "start" :
+        node.classList.contains("program-node-turn") ? "turn" :
+        node.classList.contains("program-node-empty") ? "empty" :
+        node.classList.contains("program-node-action") ? "move" : "unknown";
+      const params = type === "move"
+        ? { count: node.querySelector('input[type="number"]')?.value ?? 1 }
+        : type === "turn"
+          ? { direction: node.querySelector("select")?.value || "right" }
+          : {};
+      return {
+        id: node.id,
+        type,
+        position: { x: node.offsetLeft, y: node.offsetTop },
+        params
+      };
+    });
+    program.edges = edges.map((edge, index) => ({
+      id: "editor-edge-" + index,
+      from: edge.from,
+      to: edge.to
+    }));
+    program.requiredCapabilities = core.NodeRegistry.requiredCapabilities(program.nodes);
+    return program;
+  }
+
+  function getProgramGraph() {
+    if (!edges.some(edge => edge.from === startNode.id)) {
+      if (status) status.textContent = "Сначала соедини ноды";
+      return null;
+    }
+    try {
+      const program = buildProgramGraph();
+      const validation = window.RobotProgrammerCore.GraphValidator.validateProgram(program);
+      if (!validation.valid) {
+        throw new Error(validation.errors.map(item => item.message).join("; "));
+      }
+      const hasActions = window.RobotProgrammerCore.CommandCompiler.compile(program).commands.length > 0;
+      if (!hasActions) {
+        if (status) status.textContent = "В программе пока нет действий";
+        return null;
+      }
+      return program;
+    } catch (error) {
+      if (status) status.textContent = error.message;
+      return null;
+    }
+  }
+
+  playButton?.addEventListener("click", async () => {
+    if (programLoopRunning) {
+      try {
+        await executionController.stop(activeWorldId);
+      } catch (error) {
+        if (status) status.textContent = error.message;
+      }
       return;
     }
-    const commands = getProgramCommands();
-    if (!commands) return;
-    const started = robot.runProgram(commands);
-    if (status) status.textContent = started ? "Программа выполняется…" : "Робот сейчас занят";
-    save();
+    const program = getProgramGraph();
+    if (!program) return;
+    try {
+      await ensureActiveWorld();
+      const result = await executionController.startLoop(program, activeWorldId);
+      programLoopRunning = true;
+      renderLoopState({ worldId: activeWorldId, running: true });
+      if (!result.accepted && status) status.textContent = "Мир отклонил программу";
+      save();
+    } catch (error) {
+      programLoopRunning = false;
+      renderLoopState({ worldId: activeWorldId, running: false });
+      if (status) status.textContent = error.message;
+    }
+  });
+
+  // One-shot execution uses the same world-aware controller as loop execution.
+  const runSinglePass = async () => {
+    const program = getProgramGraph();
+    if (!program) return;
+    try {
+      await ensureActiveWorld();
+      const result = await executionController.runOnce(program, activeWorldId);
+      if (status) status.textContent = result.accepted ? "Программа выполняется…" : "Мир отклонил программу";
+      save();
+    } catch (error) {
+      if (status) status.textContent = error.message;
+    }
   };
   document.getElementById("programmer-run-once")?.addEventListener("click", runSinglePass);
   document.getElementById("programmer-run-step")?.addEventListener("click", runSinglePass);

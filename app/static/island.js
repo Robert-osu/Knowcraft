@@ -1365,8 +1365,8 @@
     islandShell?.classList.toggle("is-collapsed", sidebarCollapsed);
     if (collapseButton) {
       collapseButton.setAttribute("aria-expanded", String(!sidebarCollapsed));
-      collapseButton.setAttribute("aria-label", sidebarCollapsed ? "Показать остров" : "Скрыть остров");
-      collapseButton.title = sidebarCollapsed ? "Показать остров" : "Скрыть остров";
+      collapseButton.setAttribute("aria-label", sidebarCollapsed ? "Показать мир" : "Скрыть мир");
+      collapseButton.title = sidebarCollapsed ? "Показать мир" : "Скрыть мир";
       collapseButton.textContent = sidebarCollapsed ? "›" : "‹";
     }
     try {

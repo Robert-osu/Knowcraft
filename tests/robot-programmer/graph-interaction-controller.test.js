@@ -66,7 +66,7 @@ test("releases an active wire pointer capture when destroyed", () => {
     documentRef: { addEventListener() {}, removeEventListener() {} },
     getNodes: () => [source], getEdges: () => [], setEdges() {},
     selectedNodes: new Set(), renderNodeSelection() {},
-    getPort: () => output,
+    getPort: (node, type) => type === "output" ? output : null,
     workspacePointFromClient: (x, y) => ({ x, y }),
     getWorkspaceZoom: () => 1, getWireState: () => wire,
     setWireState: value => { wire = value; }, draw() {}, save() {}

@@ -144,6 +144,20 @@
       context.restore();
     }
 
+    // Crystals in front of the explorer are drawn after the character.
+    if (tileWorld) {
+      tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
+        width,
+        height,
+        worldX: player.x - width / 2,
+        worldY: player.y - height / 2,
+        variationProvider: tileWorld.variationProvider,
+        clearBackground: false,
+        tileFilter: (definition, cell, tileX, tileY) =>
+          definition.id === "crystal-cluster" && crystalDepth(tileY) > player.y
+      });
+    }
+
     // Foreground rocks overlap the lower part of the explorer, creating the
     // impression that the outcrop has height and the robot is behind it.
     if (tileWorld) {
@@ -158,20 +172,6 @@
         flushDeferredOverlays: true,
         tileFilter: (definition, cell, tileX, tileY) =>
           definition.id === "stone-cliff" && tileY * TILE_SIZE + TILE_SIZE * 0.43 > player.y
-      });
-    }
-
-    // Crystals in front of the explorer are drawn after the character.
-    if (tileWorld) {
-      tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
-        width,
-        height,
-        worldX: player.x - width / 2,
-        worldY: player.y - height / 2,
-        variationProvider: tileWorld.variationProvider,
-        clearBackground: false,
-        tileFilter: (definition, cell, tileX, tileY) =>
-          definition.id === "crystal-cluster" && crystalDepth(tileY) > player.y
       });
     }
 

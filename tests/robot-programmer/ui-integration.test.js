@@ -108,6 +108,11 @@ test("island runtime reports one-shot lifecycle and prevents overlapping executi
   assert.match(indexHtml, /island\.js\?v=robot-program-state-events-2/);
 });
 
+test("play-stop toggle bypasses the global click throttle", () => {
+  assert.match(indexHtml, /id="programmer-play"[^>]*data-allow-rapid-click/);
+  assert.match(indexHtml, /closest\("\[data-allow-rapid-click\]"\)/);
+});
+
 test("keeps one-shot execution active until a matching world completion event", () => {
   const controller = fs.readFileSync(
     path.join(root, "app/static/robot-programmer/core/execution-controller.js"), "utf8"

@@ -42,6 +42,7 @@
   const TRAIL_LIFETIME = 0.48;
   const scanRipples = [];
   const miningEffects = [];
+  const entityDurability = new Map();
   const MINING_EFFECT_LIFETIME = 0.72;
   const SCAN_LIFETIME = 0.62;
   const SCAN_COUNT = 5;
@@ -166,6 +167,7 @@
 
     // Mining lightning is deliberately drawn above every rock and crystal.
     drawMiningEffects(width, height);
+    drawDurabilityBars(width, height);
 
     drawFlashlight(width, height);
 
@@ -342,6 +344,15 @@
     const entity = tileWorld.entityRegistry.get(entityId);
     if (!entity?.properties?.mineable || !["stone-cliff", "crystal-cluster"].includes(entityId)) return;
 
+    const durabilityKey = `${tileX}:${tileY}`;
+    const maxHitPoints = Math.max(1, Number(entity.properties.durability) || 1);
+    const currentHitPoints = entityDurability.has(durabilityKey)
+      ? entityDurability.get(durabilityKey)
+      : maxHitPoints;
+    if (currentHitPoints <= 0) return;
+    const remainingHitPoints = Math.max(0, currentHitPoints - 1);
+    entityDurability.set(durabilityKey, remainingHitPoints);
+
     miningEffects.push({
       x: tileX * TILE_SIZE + TILE_SIZE / 2,
       y: tileY * TILE_SIZE + TILE_SIZE / 2,
@@ -349,11 +360,45 @@
       tileY,
       angle: player.facingAngle,
       age: 0,
-      destroyed: false,
+      breaks: remainingHitPoints === 0,
+      applied: false,
+      remainingHitPoints,
+      maxHitPoints,
       seed: (tileX * 73856093) ^ (tileY * 19349663)
     });
     if (miningEffects.length > 8) miningEffects.shift();
     startMovementLoop();
+  }
+
+  function drawDurabilityBars(width, height) {
+    if (!entityDurability.size) return;
+    const worldLeft = player.x - width / 2;
+    const worldTop = player.y - height / 2;
+    context.save();
+    context.font = "600 9px system-ui, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+
+    for (const [key, hitPoints] of entityDurability) {
+      if (hitPoints <= 0) continue;
+      const [tileX, tileY] = key.split(":").map(Number);
+      const centerX = tileX * TILE_SIZE + TILE_SIZE / 2 - worldLeft;
+      const centerY = tileY * TILE_SIZE + TILE_SIZE / 2 - worldTop;
+      if (centerX < -24 || centerX > width + 24 || centerY < -32 || centerY > height + 24) continue;
+      const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
+      const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
+      const entity = tileWorld.entityRegistry.get(entityId);
+      const maxHitPoints = Math.max(1, Number(entity?.properties?.durability) || 1);
+      const barWidth = 24;
+      const barX = centerX - barWidth / 2;
+      const barY = centerY - 23;
+
+      context.fillStyle = "rgba(12, 16, 20, 0.82)";
+      context.fillRect(barX - 1, barY - 1, barWidth + 2, 5);
+      context.fillStyle = hitPoints <= 1 ? "#ff765e" : "#ffd15a";
+      context.fillRect(barX, barY, barWidth * hitPoints / maxHitPoints, 3);
+    }
+    context.restore();
   }
 
   function drawMiningEffects(width, height) {
@@ -637,9 +682,10 @@
       const effect = miningEffects[i];
       effect.age += delta;
       expiredEffects = true;
-      if (!effect.destroyed && effect.age >= 0.34) {
+      if (effect.breaks && !effect.applied && effect.age >= 0.34) {
         tileWorld.map.setTile(effect.tileX, effect.tileY, "earth", "ground");
-        effect.destroyed = true;
+        entityDurability.delete(`${effect.tileX}:${effect.tileY}`);
+        effect.applied = true;
       }
       if (effect.age >= MINING_EFFECT_LIFETIME) {
         miningEffects.splice(i, 1);

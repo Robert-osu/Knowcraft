@@ -36,6 +36,15 @@
       if (!info || typeof info.type !== "string" || !info.type.trim()) {
         throw new Error("World adapter getInfo() must provide a stable type");
       }
+      if (typeof info.id !== "string" || !info.id.trim()) {
+        throw new Error("World adapter getInfo() must provide a stable id");
+      }
+      if (info.id !== world.id) {
+        throw new Error("World adapter info id must match its session id");
+      }
+      if (info.type !== type) {
+        throw new Error("World adapter info type must match its registered type");
+      }
       if (world.exclusive !== undefined && typeof world.exclusive !== "boolean") {
         throw new Error("World adapter exclusive flag must be boolean");
       }

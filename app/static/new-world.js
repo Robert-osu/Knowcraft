@@ -99,18 +99,16 @@
     // Draw the ground first, then sort rock outcrops by their lower contact
     // edge relative to the explorer. Rocks farther up the screen stay behind
     // the player; rocks farther down the screen are drawn in front.
-    const deferredRockOverlays = [];
     tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
       ...renderOptions,
-      deferredOverlays: deferredRockOverlays,
-      flushDeferredOverlays: false,
       tileFilter: definition => definition.id !== "stone-cliff"
     });
+    const deferredBackRockOverlays = [];
     tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
       ...renderOptions,
       clearBackground: false,
-      deferredOverlays: deferredRockOverlays,
-      flushDeferredOverlays: false,
+      deferredOverlays: deferredBackRockOverlays,
+      flushDeferredOverlays: true,
       tileFilter: (definition, cell, tileX, tileY) =>
         definition.id === "stone-cliff" && tileY * TILE_SIZE + TILE_SIZE * 0.43 <= player.y
     });
@@ -145,7 +143,7 @@
         worldY: player.y - height / 2,
         variationProvider: tileWorld.variationProvider,
         clearBackground: false,
-        deferredOverlays: deferredRockOverlays,
+        deferredOverlays: [],
         flushDeferredOverlays: true,
         tileFilter: (definition, cell, tileX, tileY) =>
           definition.id === "stone-cliff" && tileY * TILE_SIZE + TILE_SIZE * 0.43 > player.y

@@ -616,8 +616,12 @@
       status.textContent = "Путь заблокирован — цикл остановлен";
     } else if (status && event?.reason === "fall") {
       status.textContent = "Робот падает — цикл остановлен";
+    } else if (status && running && event?.mode === "once") {
+      status.textContent = "Программа выполняется…";
     } else if (status && running) {
       status.textContent = "Программа выполняется по кругу…";
+    } else if (status && event?.reason === "completed") {
+      status.textContent = "Программа завершена";
     } else if (status && event?.reason === "stopped") {
       status.textContent = "Программа остановлена";
     }

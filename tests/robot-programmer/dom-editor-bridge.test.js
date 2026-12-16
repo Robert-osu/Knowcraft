@@ -72,3 +72,15 @@ test("keeps presentation selectors outside core node definitions", () => {
   assert.equal("domClasses" in registry.get("move"), false);
   assert.equal("domFields" in registry.get("move"), false);
 });
+
+
+test("reads edited parameters through the legacy DOM adapter", () => {
+  const move = {
+    classList: { contains: name => name === "program-node-action" },
+    querySelector: selector => selector === 'input[type="number"]' ? { value: "7" } : null
+  };
+  assert.deepEqual(bridge.readNodeParams(move), {
+    type: "move",
+    params: { count: "7" }
+  });
+});

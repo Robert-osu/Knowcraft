@@ -69,16 +69,20 @@ try {
   }
 
   await page.addInitScript(() => {
-    const legacy = {
-      version: 5,
-      nodes: [
-        { id: "program-node-start", x: 20, y: 210, parameters: {} },
-        { id: "program-node-move", x: 260, y: 210, parameters: { "program-node-move-count": "2" } }
-      ],
-      connections: [{ from: "program-node-start", to: "program-node-move" }]
-    };
-    localStorage.setItem("knowcraft:robot-programmer:program:default", "{broken-json");
-    localStorage.setItem("devroadmap.robot-programmer.v1", JSON.stringify(legacy));
+    const seedKey = "__robot-programmer-e2e-seeded";
+    if (!localStorage.getItem(seedKey)) {
+      const legacy = {
+        version: 5,
+        nodes: [
+          { id: "program-node-start", x: 20, y: 210, parameters: {} },
+          { id: "program-node-move", x: 260, y: 210, parameters: { "program-node-move-count": "2" } }
+        ],
+        connections: [{ from: "program-node-start", to: "program-node-move" }]
+      };
+      localStorage.setItem("knowcraft:robot-programmer:program:default", "{broken-json");
+      localStorage.setItem("devroadmap.robot-programmer.v1", JSON.stringify(legacy));
+      localStorage.setItem(seedKey, "1");
+    }
 
     window.__robotCalls = [];
     window.__robotStopCalls = 0;
@@ -328,6 +332,21 @@ try {
     await window.RobotProgrammerUI.destroy();
   });
   assert.equal(await page.evaluate(() => typeof window.RobotProgrammerUI), "undefined");
+
+  // Re-mount the real page and verify that the canonical imported program survives.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() =>
+    Boolean(window.RobotProgrammerUI && window.RobotProgrammerWorldRuntime &&
+      window.RobotProgrammerCore?.programmerController)
+  );
+  await page.evaluate(() => {
+    document.getElementById("programmer-view").classList.remove("hidden");
+  });
+  const remounted = await page.evaluate(() => {
+    const program = window.RobotProgrammerCore.programmerController.getProgram();
+    return program.nodes.find(node => node.type === "move")?.params.count;
+  });
+  assert.equal(remounted, 3);
   assert.deepEqual(pageErrors, []);
   console.log("Robot programmer full-page E2E passed");
 } finally {

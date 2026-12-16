@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const adapterModule = require("../../app/static/robot-programmer/adapters/current-island-world-adapter.js");
 
-function withWindow(callback) {
+async function withWindow(callback) {
   const previous = global.window;
   const listeners = new Map();
   const robotCalls = [];
@@ -24,7 +24,7 @@ function withWindow(callback) {
       for (const listener of listeners.get(type) || []) listener({ detail });
     }
   };
-  try { callback({ robot, robotCalls, listeners }); }
+  try { return await callback({ robot, robotCalls, listeners }); }
   finally {
     if (previous === undefined) delete global.window;
     else global.window = previous;

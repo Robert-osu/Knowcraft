@@ -180,35 +180,42 @@
     }
 
     function drawRockTop(context, cluster, definition, source, tileWidth, tileHeight,
-      zoom, worldX, worldY, offsetX, offsetY, transformFor) {
+      zoom, worldX, worldY, offsetX, offsetY) {
       const elevation = cluster[0].elevation;
-      // Use the raised top geometry for both clipping and texture bounds.
-      // This keeps the texture mapped to the visible top surface without
-      // offsetting the source image into the cliff face.
       const rectangles = cluster.map(cell => {
         const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
         const groundY = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY;
-        return { x, y: groundY - elevation * zoom, textureY: groundY };
+        return { x, y: groundY - elevation * zoom };
       });
-      const textureBounds = rectangles.reduce((result, rect) => ({
+
+      const bounds = rectangles.reduce((result, rect) => ({
         left: Math.min(result.left, rect.x),
         top: Math.min(result.top, rect.y),
         right: Math.max(result.right, rect.x + tileWidth),
         bottom: Math.max(result.bottom, rect.y + tileHeight)
       }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
-      const transform = transformFor(cluster[0].x, cluster[0].y) || {};
-      const turns = Number.isInteger(transform.quarterTurns) ? transform.quarterTurns % 4 : 0;
 
       context.save();
       context.beginPath();
       rectangles.forEach(rect => context.rect(rect.x, rect.y, tileWidth, tileHeight));
       context.clip();
-      context.translate((textureBounds.left + textureBounds.right) / 2, (textureBounds.top + textureBounds.bottom) / 2);
-      context.scale((textureBounds.right - textureBounds.left) / source.width, (textureBounds.bottom - textureBounds.top) / source.height);
-      if (turns) context.rotate(turns * Math.PI / 2);
-      context.scale(transform.flipX ? -1 : 1, 1);
-      context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
-        -source.width / 2, -source.height / 2, source.width, source.height);
+
+      // Tile the source at a fixed world-space scale and origin. Neither the
+      // cluster bounds nor its elevation can change the texture's size/phase.
+      const patternWidth = source.width;
+      const patternHeight = source.height;
+      const firstWorldX = Math.floor((worldX + (bounds.left - offsetX) / zoom) / patternWidth) * patternWidth;
+      const firstWorldY = Math.floor((worldY + (bounds.top - offsetY) / zoom) / patternHeight) * patternHeight;
+      const lastWorldX = worldX + (bounds.right - offsetX) / zoom;
+      const lastWorldY = worldY + (bounds.bottom - offsetY) / zoom;
+      for (let y = firstWorldY; y < lastWorldY; y += patternHeight) {
+        for (let x = firstWorldX; x < lastWorldX; x += patternWidth) {
+          const screenX = (x - worldX) * zoom + offsetX;
+          const screenY = (y - worldY) * zoom + offsetY;
+          context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+            screenX, screenY, patternWidth * zoom, patternHeight * zoom);
+        }
+      }
       context.restore();
     }
 
@@ -317,7 +324,7 @@
           : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
               width: cluster.definition.width, height: cluster.definition.height };
         drawRockTop(context, cluster.cells, cluster.definition, source,
-          tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, transformFor);
+          tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
       }
       context.restore();
       return { startX, startY, endX, endY };

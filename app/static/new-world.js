@@ -123,9 +123,9 @@
         clearBackground: false,
         deferredOverlays: [],
         flushDeferredOverlays: true,
-        tileFilter: definition =>
+        tileFilter: (definition, cell, tileX, tileY) =>
           (definition.id === "stone-cliff" || definition.id === "crystal-cluster") &&
-          (obstacleDepth(definition, Math.floor(player.y / TILE_SIZE)) <= player.y) === isBehindPlayer
+          (obstacleDepth(definition, tileY) <= player.y) === isBehindPlayer
       });
     };
 

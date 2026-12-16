@@ -286,7 +286,7 @@
       texture: plasterTexture,
       width: 128,
       height: 128,
-      repeat: 2
+      repeat: 1
     }));
     const map = api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
     // Keep the explorer on the original earth tile, not on the plaster surface.

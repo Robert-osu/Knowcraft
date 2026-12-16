@@ -25,6 +25,7 @@ function world(id, capabilities = ["movement.basic", "rotation.basic"]) {
     async startLoop(plan) { return { accepted: true, worldId: id, plan }; },
     async stop() { return { stopped: true, worldId: id }; },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    getListenerCount() { return listeners.size; },
     emit(event) { listeners.forEach(listener => listener(event)); }
   };
 }
@@ -48,7 +49,7 @@ test("keeps one-shot execution active until the target world reports completion"
   assert.equal(controller.getState("once-world").mode, "once");
   target.emit({ mode: "once", running: false, reason: "completed" });
   assert.equal(controller.getState("once-world").running, false);
-  assert.equal(target.listeners.size, 0);
+  assert.equal(target.getListenerCount(), 0);
 });
 
 test("blocks execution when the target world lacks a required capability", async () => {

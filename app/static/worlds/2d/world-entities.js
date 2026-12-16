@@ -7,6 +7,17 @@
 
 const definitions = [
   {
+    id: "plaster-wall",
+    name: "Штукатурка",
+    description: "Светлая состаренная штукатурка с трещинами и пятнами.",
+    category: "terrain",
+    properties: {
+      walkable: true,
+      mineable: true,
+      buildable: true
+    }
+  },
+  {
     id: "earth-gravel",
     name: "Земля",
     description: "Плотный слой сухой земли с мелкими камнями.",

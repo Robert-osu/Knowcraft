@@ -799,6 +799,16 @@
   workspaceViewport = document.getElementById("programmer-viewport");
   minimap = document.getElementById("programmer-minimap");
   minimapSvg = document.getElementById("programmer-minimap-svg");
+  minimapView = window.RobotProgrammerCore.MinimapView.create({
+    svg: minimapSvg,
+    workspace,
+    viewport: workspaceViewport,
+    getNodes: () => nodes,
+    getEdges: () => edges,
+    getStartNode: () => startNode,
+    getZoom: () => workspaceZoom,
+    documentRef: document
+  });
   // Сохраняем положение камеры в координатах холста, а не в пикселях окна:
   // так оно корректно восстанавливается и при изменении размера окна.
   const cameraStorageKey = storageKey + ".camera";
@@ -946,90 +956,11 @@
   }, { passive: false });
 
   centerViewportAfterLayout();
-  const minimapNS = "http://www.w3.org/2000/svg";
   let minimapDragging = false;
-  let minimapBackground = null;
-  let minimapViewport = null;
-  const minimapEdgePaths = [];
-  const minimapNodeRects = [];
+  let minimapView = null;
 
   function renderMinimap() {
-    if (!minimapSvg || !workspaceViewport) return;
-    const mapWidth = 180;
-    const mapHeight = 112;
-    // Мини-карта использует реальные размеры холста без CSS zoom.
-    const contentWidth = Math.max(1, workspace.offsetWidth);
-    const contentHeight = Math.max(1, workspace.offsetHeight);
-    const scaleX = mapWidth / contentWidth;
-    const scaleY = mapHeight / contentHeight;
-
-    // Постоянные SVG-элементы переиспользуются: обновляем атрибуты вместо
-    // полного удаления и повторного создания DOM при каждом движении.
-    if (!minimapBackground) {
-      minimapBackground = document.createElementNS(minimapNS, "rect");
-      minimapBackground.setAttribute("width", mapWidth);
-      minimapBackground.setAttribute("height", mapHeight);
-      minimapBackground.setAttribute("rx", "7");
-      minimapBackground.setAttribute("class", "programmer-minimap-bg");
-      minimapSvg.appendChild(minimapBackground);
-    }
-
-    while (minimapEdgePaths.length < edges.length) {
-      const line = document.createElementNS(minimapNS, "path");
-      line.setAttribute("class", "programmer-minimap-edge");
-      minimapSvg.insertBefore(line, minimapNodeRects[0] || minimapViewport);
-      minimapEdgePaths.push(line);
-    }
-    while (minimapEdgePaths.length > edges.length) {
-      minimapEdgePaths.pop()?.remove();
-    }
-    edges.forEach((edge, index) => {
-      const from = nodeById.get(edge.from);
-      const to = nodeById.get(edge.to);
-      const line = minimapEdgePaths[index];
-      if (!from || !to) {
-        line.setAttribute("d", "");
-        return;
-      }
-      line.setAttribute("d", `M ${(from.offsetLeft + from.offsetWidth / 2) * scaleX} ${(from.offsetTop + from.offsetHeight / 2) * scaleY} L ${(to.offsetLeft + to.offsetWidth / 2) * scaleX} ${(to.offsetTop + to.offsetHeight / 2) * scaleY}`);
-    });
-
-    while (minimapNodeRects.length < nodes.length) {
-      const rect = document.createElementNS(minimapNS, "rect");
-      rect.setAttribute("rx", "2");
-      minimapSvg.insertBefore(rect, minimapViewport);
-      minimapNodeRects.push(rect);
-    }
-    while (minimapNodeRects.length > nodes.length) {
-      minimapNodeRects.pop()?.remove();
-    }
-    nodes.forEach((node, index) => {
-      const rect = minimapNodeRects[index];
-      rect.setAttribute("x", node.offsetLeft * scaleX);
-      rect.setAttribute("y", node.offsetTop * scaleY);
-      rect.setAttribute("width", Math.max(3, node.offsetWidth * scaleX));
-      rect.setAttribute("height", Math.max(3, node.offsetHeight * scaleY));
-      rect.setAttribute("class", "programmer-minimap-node" + (node === startNode ? " is-start" : ""));
-    });
-
-    if (!minimapViewport) {
-      minimapViewport = document.createElementNS(minimapNS, "rect");
-      minimapViewport.setAttribute("class", "programmer-minimap-viewport");
-      minimapSvg.appendChild(minimapViewport);
-    }
-    // scrollLeft/clientWidth измеряются в экранных пикселях с учётом zoom.
-    const viewport = window.RobotProgrammerCore.ViewportGeometry.minimapViewport({
-      mapWidth, mapHeight, contentWidth, contentHeight,
-      scrollLeft: workspaceViewport.scrollLeft,
-      scrollTop: workspaceViewport.scrollTop,
-      clientWidth: workspaceViewport.clientWidth,
-      clientHeight: workspaceViewport.clientHeight,
-      zoom: workspaceZoom
-    });
-    minimapViewport.setAttribute("x", viewport.x);
-    minimapViewport.setAttribute("y", viewport.y);
-    minimapViewport.setAttribute("width", viewport.width);
-    minimapViewport.setAttribute("height", viewport.height);
+    minimapView?.render();
   }
 
   function moveViewportFromMinimap(event) {

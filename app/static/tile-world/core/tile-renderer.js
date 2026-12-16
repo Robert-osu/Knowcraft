@@ -12,7 +12,7 @@
     const background = config.background || "#78945f";
     const imageSmoothing = config.imageSmoothing !== false;
 
-    function drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform) {
+    function drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform, deferredOverlays) {
       const source = definition.getSourceRect
         ? definition.getSourceRect()
         : { x: definition.sourceX || 0, y: definition.sourceY || 0, width: definition.width, height: definition.height };
@@ -21,7 +21,7 @@
       if (definition.appearance?.style === "raised-tapered") {
         const neighbors = variation && variation.connectedNeighbors;
         if (neighbors && (neighbors.north || neighbors.east || neighbors.south || neighbors.west)) {
-          drawConnectedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation, neighbors);
+          drawConnectedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation, neighbors, deferredOverlays);
         } else {
           drawRaisedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation);
         }
@@ -103,7 +103,7 @@
       context.restore();
     }
 
-    function drawConnectedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation, neighbors) {
+    function drawConnectedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation, neighbors, deferredOverlays) {
       // Each cell contributes one piece of a shared silhouette. Edges facing
       // another rock reach the tile boundary; only exposed edges are tapered.
       const appearance = definition.appearance || {};
@@ -154,30 +154,44 @@
         -source.width / 2, -source.height / 2, source.width, source.height);
       context.restore();
 
-      // Draw the lower protruding ledge over the bottom edge of the texture.
+      // Queue the lower ledge until every rock texture has been drawn.
+      // Otherwise a later neighboring cell can paint over this protrusion.
       if (!neighbors.south) {
-        const lipDepth = tileHeight * 0.16;
-        const center = (baseLeft.x + baseRight.x) / 2;
-        const halfWidth = (baseRight.x - baseLeft.x) / 2;
-        context.fillStyle = "rgba(20, 18, 16, 0.62)";
-        context.beginPath();
-        context.moveTo(baseLeft.x, baseLeft.y);
-        context.lineTo(baseRight.x, baseRight.y);
-        context.lineTo(center + halfWidth * 0.82, baseRight.y + lipDepth);
-        context.lineTo(center - halfWidth * 0.82, baseLeft.y + lipDepth);
-        context.closePath();
-        context.fill();
+        const drawLowerLedge = () => {
+          const lipDepth = tileHeight * 0.16;
+          const center = (baseLeft.x + baseRight.x) / 2;
+          const halfWidth = (baseRight.x - baseLeft.x) / 2;
+          context.save();
+          context.fillStyle = "rgba(20, 18, 16, 0.62)";
+          context.beginPath();
+          context.moveTo(baseLeft.x, baseLeft.y);
+          context.lineTo(baseRight.x, baseRight.y);
+          context.lineTo(center + halfWidth * 0.82, baseRight.y + lipDepth);
+          context.lineTo(center - halfWidth * 0.82, baseLeft.y + lipDepth);
+          context.closePath();
+          context.fill();
+
+          context.strokeStyle = "rgba(20, 18, 16, 0.52)";
+          context.lineCap = "round";
+          context.lineWidth = Math.max(1, tileWidth * 0.035);
+          context.beginPath();
+          context.moveTo(points[2].x, points[2].y);
+          context.lineTo(points[3].x, points[3].y);
+          context.stroke();
+          context.restore();
+        };
+        if (Array.isArray(deferredOverlays)) deferredOverlays.push(drawLowerLedge);
+        else drawLowerLedge();
       }
 
-      // Shade and highlight only the exposed perimeter. Shared edges are
-      // deliberately left clean so neighboring cells read as one formation.
-      context.lineCap = "round";
-      context.lineWidth = Math.max(1, tileWidth * 0.035);
-      if (!neighbors.south) {
-        context.strokeStyle = "rgba(20, 18, 16, 0.52)";
+      // Highlight only the exposed upper perimeter.
+      if (!neighbors.north) {
+        context.strokeStyle = "rgba(225, 218, 198, 0.30)";
+        context.lineCap = "round";
+        context.lineWidth = Math.max(1, tileWidth * 0.035);
         context.beginPath();
-        context.moveTo(points[2].x, points[2].y);
-        context.lineTo(points[3].x, points[3].y);
+        context.moveTo(points[0].x, points[0].y);
+        context.lineTo(points[1].x, points[1].y);
         context.stroke();
       }
       if (!neighbors.north) {
@@ -226,6 +240,7 @@
       const layerNames = map.getLayers();
       const defaultTileId = view.defaultTileId || null;
       const defaultTile = defaultTileId ? registry.get(defaultTileId) : null;
+      const deferredRockOverlays = [];
 
       for (let y = startY; y < endY; y += 1) {
         for (let x = startX; x < endX; x += 1) {
@@ -233,7 +248,7 @@
           const screenY = (y * map.tileHeight - worldY) * zoom + offsetY;
           const transform = transformFor(x, y);
           if (defaultTile && !map.getTile(x, y, "ground")) {
-            drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, transform);
+            drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, transform, deferredRockOverlays);
           }
           layerNames.forEach(layerName => {
             const cell = map.getTile(x, y, layerName);
@@ -250,13 +265,15 @@
                 west: isRock(x - 1, y)
               };
               drawTile(context, definition, screenX, screenY, tileWidth, tileHeight,
-                { ...(transform || {}), connectedNeighbors: neighbors });
+                { ...(transform || {}), connectedNeighbors: neighbors }, deferredRockOverlays);
             } else {
-              drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform);
+              drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform, deferredRockOverlays);
             }
           });
         }
       }
+      // Draw all lower ledges last so no neighboring rock texture can cover them.
+      deferredRockOverlays.forEach(drawOverlay => drawOverlay());
       context.restore();
       return { startX, startY, endX, endY };
     }

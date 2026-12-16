@@ -26,6 +26,8 @@
   let trailClock = 0;
   const trailParticles = [];
   const TRAIL_LIFETIME = 0.62;
+  const scanRipples = [];
+  const SCAN_LIFETIME = 0.52;
 
   function isActive() {
     try { return localStorage.getItem(STORAGE_KEY) !== "island-3d"; }
@@ -69,6 +71,7 @@
     });
 
     drawTrail(width, height);
+    drawScan(width, height);
 
     if (explorerImage?.complete && explorerImage.naturalWidth > 0) {
       const size = TILE_SIZE;
@@ -117,6 +120,50 @@
       context.stroke();
       context.restore();
     }
+  }
+
+  function drawScan(width, height) {
+    const worldLeft = player.x - width / 2;
+    const worldTop = player.y - height / 2;
+    for (const ripple of scanRipples) {
+      const progress = Math.min(ripple.age / SCAN_LIFETIME, 1);
+      const radius = 1.5 + progress * 7;
+      const alpha = (1 - progress) * 0.9;
+      const x = ripple.x - worldLeft;
+      const y = ripple.y - worldTop;
+      context.save();
+      context.globalAlpha = alpha;
+      context.strokeStyle = "#9af7ff";
+      context.lineWidth = 1.35 * (1 - progress) + 0.35;
+      context.shadowColor = "#42dfff";
+      context.shadowBlur = 9 * (1 - progress);
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.stroke();
+      context.globalAlpha = alpha * 0.72;
+      context.fillStyle = "#c8ffff";
+      context.beginPath();
+      context.arc(x, y, 1.15 * (1 - progress * 0.35), 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
+  }
+
+  function emitScan() {
+    // The scan covers the short distance from the robot's front edge
+    // to the far side of the next 32px tile.
+    const dx = -Math.sin(player.facingAngle);
+    const dy = Math.cos(player.facingAngle);
+    for (const distance of [13, 19, 25, 31]) {
+      scanRipples.push({
+        x: player.x + dx * distance,
+        y: player.y + dy * distance,
+        age: 0
+      });
+    }
+    if (scanRipples.length > 32) scanRipples.splice(0, scanRipples.length - 32);
+    startMovementLoop();
+    resize();
   }
 
   function emitTrail(dx, dy) {
@@ -197,10 +244,11 @@
     movementFrame = 0;
     if (!isActive()) {
       trailParticles.length = 0;
+      scanRipples.length = 0;
       previousFrameTime = 0;
       return;
     }
-    if (pressedKeys.size === 0 && trailParticles.length === 0) {
+    if (pressedKeys.size === 0 && trailParticles.length === 0 && scanRipples.length === 0) {
       previousFrameTime = 0;
       return;
     }
@@ -216,6 +264,10 @@
       trailParticles[i].age += delta;
       if (trailParticles[i].age >= TRAIL_LIFETIME) trailParticles.splice(i, 1);
     }
+    for (let i = scanRipples.length - 1; i >= 0; i -= 1) {
+      scanRipples[i].age += delta;
+      if (scanRipples[i].age >= SCAN_LIFETIME) scanRipples.splice(i, 1);
+    }
     if (dx || dy) {
       const length = Math.hypot(dx, dy);
       dx /= length;
@@ -230,14 +282,14 @@
         trailClock -= 0.055;
       }
       resize();
-    } else if (trailParticles.length) {
+    } else if (trailParticles.length || scanRipples.length) {
       resize();
     }
     movementFrame = requestAnimationFrame(movementTick);
   }
 
   function startMovementLoop() {
-    if (!movementFrame && (pressedKeys.size || trailParticles.length) && isActive()) {
+    if (!movementFrame && (pressedKeys.size || trailParticles.length || scanRipples.length) && isActive()) {
       movementFrame = requestAnimationFrame(movementTick);
     }
   }
@@ -254,6 +306,11 @@
   // so WASD also works with non-English keyboard layouts.
   window.addEventListener("keydown", event => {
     if (!zoomed || !isActive() || isTypingTarget(event.target)) return;
+    if (event.code === "KeyE") {
+      event.preventDefault();
+      if (!event.repeat) emitScan();
+      return;
+    }
     const key = movementKey(event);
     if (!key) return;
     event.preventDefault();

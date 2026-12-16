@@ -200,6 +200,7 @@ try {
     program = RobotProgrammerCore.ProgramModel.connectNodes(program, "start", "move-1");
     const execution = RobotProgrammerCore.ExecutionController.createExecutionController(sessions);
     const once = await execution.runOnce(program, "world-a");
+    await execution.startLoop(program, "world-a");
     const loop = await execution.startLoop(program, "world-b");
     await execution.stop("world-a");
     const secondStillRunning = execution.getState("world-b").running;

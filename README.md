@@ -4,6 +4,10 @@
   <img src="docs/images/2026-12-15_18-56-45.gif" alt="Демонстрация приложения" width="100%">
 </p>
 
+<p align="center">
+  <a href="https://knowcraft.up.railway.app/">Открыть Knowcraft</a>
+</p>
+
 ## Запуск
 
 ```bash

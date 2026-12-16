@@ -340,6 +340,7 @@
       const defaultTileId = view.defaultTileId || null;
       const defaultTile = defaultTileId ? registry.get(defaultTileId) : null;
       const rockCells = [];
+      const propCells = [];
       for (let y = startY; y < endY; y += 1) {
         for (let x = startX; x < endX; x += 1) {
           const screenX = (x * map.tileWidth - worldX) * zoom + offsetX;
@@ -363,8 +364,7 @@
             }
             if (typeof view.tileFilter === "function" && !view.tileFilter(definition, cell, x, y, layerName)) return;
             if (definition.appearance?.renderMode === "prop") {
-              if (defaultTile) drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, null);
-              drawProp(context, definition, screenX, screenY, tileWidth, tileHeight);
+              propCells.push({ x, y, definition, screenX, screenY, layerName });
               return;
             }
             drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform);
@@ -440,19 +440,36 @@
       // Elevation is real geometry: exposed south edges become vertical faces
       // between the raised top and the lower neighboring surface. Faces are
       // painted first; continuous top textures are painted afterward.
-      for (const cluster of clusters) {
+      // Paint rocks and tall props in one back-to-front depth order.
+      // Previously props were drawn during tile traversal and every rock top
+      // was painted afterward, so even a rock farther down-screen could cover
+      // a crystal located behind it.
+      const drawables = [
+        ...clusters.map(cluster => ({
+          type: "rock",
+          depth: Math.max(...cluster.cells.map(cell => cell.y)) * tileHeight + tileHeight * 0.43,
+          cluster
+        })),
+        ...propCells.map(prop => ({
+          type: "prop",
+          depth: prop.y * tileHeight + tileHeight * 0.5,
+          prop
+        }))
+      ].sort((a, b) => a.depth - b.depth);
+
+      for (const item of drawables) {
+        if (item.type === "prop") {
+          const prop = item.prop;
+          drawProp(context, prop.definition, prop.screenX, prop.screenY, tileWidth, tileHeight);
+          continue;
+        }
+        const cluster = item.cluster;
         const source = cluster.definition.getSourceRect
           ? cluster.definition.getSourceRect()
           : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
               width: cluster.definition.width, height: cluster.definition.height };
         drawRockSideFaces(context, cluster.cells, cluster.definition, source,
           tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
-      }
-      for (const cluster of clusters) {
-        const source = cluster.definition.getSourceRect
-          ? cluster.definition.getSourceRect()
-          : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
-              width: cluster.definition.width, height: cluster.definition.height };
         drawRockTop(context, cluster.cells, cluster.definition, source,
           tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
       }

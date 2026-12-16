@@ -11,6 +11,9 @@
   const definitions = [
     {
       type: "start",
+      domTemplateId: "program-node-start",
+      domClasses: ["program-node-start"],
+      domFields: {},
       label: "Начало программы",
       category: "flow",
       icon: "▶",
@@ -24,6 +27,9 @@
     },
     {
       type: "move",
+      domTemplateId: "program-node-move",
+      domClasses: ["program-node-action"],
+      domFields: { count: 'input[type="number"]' },
       label: "Движение",
       category: "action",
       icon: "↗",
@@ -46,6 +52,9 @@
     },
     {
       type: "turn",
+      domTemplateId: "program-node-turn",
+      domClasses: ["program-node-action", "program-node-turn"],
+      domFields: { direction: "select" },
       label: "Поворот",
       category: "action",
       icon: "↻",
@@ -69,6 +78,9 @@
     },
     {
       type: "empty",
+      domTemplateId: "program-node-empty",
+      domClasses: ["program-node-empty"],
+      domFields: {},
       label: "Пустая нода",
       category: "flow",
       icon: "◇",

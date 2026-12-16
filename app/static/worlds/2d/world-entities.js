@@ -11,6 +11,11 @@ const definitions = [
     name: "Скала",
     description: "Выступ твёрдой каменной породы. Его можно исследовать и добывать.",
     category: "rock",
+    texture: {
+      src: "/static/worlds/2d/textures/stone_cliff_rock_psx.png",
+      width: 128,
+      height: 128
+    },
     properties: {
       walkable: true,
       mineable: true,
@@ -57,7 +62,8 @@ export function createWorldEntityRegistry() {
   for (const definition of definitions) {
     entities.set(definition.id, Object.freeze({
       ...definition,
-      properties: Object.freeze({ ...definition.properties })
+      properties: Object.freeze({ ...definition.properties }),
+      texture: definition.texture ? Object.freeze({ ...definition.texture }) : null
     }));
   }
 

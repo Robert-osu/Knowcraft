@@ -68,6 +68,12 @@ test("execution and persistence go through the application controller and world 
 });
 
 
+test("declares restore status before restoring saved data", () => {
+  const statusDeclaration = programmerJs.indexOf('const status = document.getElementById("programmer-run-status")');
+  const restoreCall = programmerJs.indexOf("  restore();");
+  assert.ok(statusDeclaration >= 0 && restoreCall > statusDeclaration);
+});
+
 test("validates imports before mutation and restores the prior model on failure", () => {
   const importStart = programmerJs.indexOf("importData: data => {");
   const importEnd = programmerJs.indexOf("\n    },", importStart);

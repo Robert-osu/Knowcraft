@@ -162,6 +162,8 @@
     // side, so its wave is drawn above rocks and crystals instead of being occluded.
     drawScan(width, height, true);
 
+    drawFlashlight(width, height);
+
     // Show the robot's current tile coordinates in the bottom-left corner.
     const tileX = Math.floor(player.x / TILE_SIZE);
     const tileY = Math.floor(player.y / TILE_SIZE);
@@ -205,6 +207,47 @@
       context.fillText(inspectedEntity.description, width / 2, panelY + 53, panelWidth - 24);
       context.restore();
     }
+  }
+
+  function drawFlashlight(width, height) {
+    const centerX = width / 2;
+    const centerY = height / 2;
+    const directionX = -Math.sin(player.facingAngle);
+    const directionY = Math.cos(player.facingAngle);
+
+    // Darken the whole scene, then remove darkness only inside the
+    // robot's forward-facing, softly fading flashlight beam.
+    context.save();
+    context.globalCompositeOperation = "source-over";
+    context.fillStyle = "rgba(5, 8, 16, 0.82)";
+    context.fillRect(0, 0, width, height);
+
+    context.globalCompositeOperation = "destination-out";
+
+    // A small pool of light around the robot keeps its silhouette readable.
+    let glow = context.createRadialGradient(centerX, centerY, 3, centerX, centerY, 68);
+    glow.addColorStop(0, "rgba(255,255,255,0.98)");
+    glow.addColorStop(0.55, "rgba(255,255,255,0.78)");
+    glow.addColorStop(1, "rgba(255,255,255,0)");
+    context.fillStyle = glow;
+    context.fillRect(centerX - 70, centerY - 70, 140, 140);
+
+    // The elongated oval follows the robot's facing direction.
+    const beamCenterX = centerX + directionX * 92;
+    const beamCenterY = centerY + directionY * 92;
+    context.translate(beamCenterX, beamCenterY);
+    context.rotate(player.facingAngle);
+    context.scale(0.68, 1.28);
+    glow = context.createRadialGradient(0, 0, 8, 0, 0, 190);
+    glow.addColorStop(0, "rgba(255,255,255,0.96)");
+    glow.addColorStop(0.38, "rgba(255,255,255,0.78)");
+    glow.addColorStop(0.72, "rgba(255,255,255,0.30)");
+    glow.addColorStop(1, "rgba(255,255,255,0)");
+    context.fillStyle = glow;
+    context.beginPath();
+    context.arc(0, 0, 190, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
   }
 
   function drawTrail(width, height) {

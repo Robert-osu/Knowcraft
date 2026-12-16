@@ -13,32 +13,68 @@
     root.RobotProgrammerCore.DomEditorBridge = api;
   }
 })(typeof window !== "undefined" ? window : globalThis, function (NodeRegistry, ProgramModel) {
+  // Legacy HTML mapping belongs to this adapter, never to the core registry.
+  const presentation = Object.freeze({
+    start: { templateId: "program-node-start", classes: ["program-node-start"], fields: {} },
+    move: {
+      templateId: "program-node-move",
+      classes: ["program-node-action"],
+      fields: { count: 'input[type="number"]' }
+    },
+    turn: {
+      templateId: "program-node-turn",
+      classes: ["program-node-action", "program-node-turn"],
+      fields: { direction: "select" }
+    },
+    empty: { templateId: "program-node-empty", classes: ["program-node-empty"], fields: {} }
+  });
+
   function typeForElement(element) {
     if (!element?.classList) return null;
-    const definitions = NodeRegistry.list().sort((a, b) => b.domClasses.length - a.domClasses.length);
-    const definition = definitions.find(item =>
-      item.domClasses.length && item.domClasses.every(className => element.classList.contains(className))
+    const definitions = Object.entries(presentation)
+      .sort((a, b) => b[1].classes.length - a[1].classes.length);
+    const match = definitions.find(([, item]) =>
+      item.classes.every(className => element.classList.contains(className))
     );
-    return definition?.type || null;
+    return match?.[0] || null;
   }
 
   function templateForType(type, documentRef = document) {
-    const definition = NodeRegistry.get(type);
-    if (!definition?.domTemplateId) return null;
-    return documentRef.getElementById(definition.domTemplateId);
+    const item = presentation[type];
+    if (!item || !NodeRegistry.has(type)) return null;
+    return documentRef.getElementById(item.templateId);
+  }
+
+  function templateForSavedId(id, documentRef = document) {
+    for (const [type, item] of Object.entries(presentation)) {
+      if (type === "start" || !id.startsWith(item.templateId + "-quick-")) continue;
+      return {
+        type,
+        template: templateForType(type, documentRef),
+        suffix: id.slice(item.templateId.length + 1)
+      };
+    }
+    return null;
+  }
+
+  function getLegacyParameters(type, nodeId, params = {}) {
+    const item = presentation[type];
+    if (!item) return {};
+    return Object.fromEntries(Object.keys(item.fields).map(key => [
+      nodeId + "-" + key,
+      String(params[key])
+    ]));
   }
 
   function readProgram(options = {}) {
     const nodes = Array.isArray(options.nodes) ? options.nodes : [];
     const edges = Array.isArray(options.edges) ? options.edges : [];
-    const startNodeId = options.startNodeId;
-    const program = ProgramModel.createProgram({ startNodeId });
+    const program = ProgramModel.createProgram({ startNodeId: options.startNodeId });
 
     program.nodes = nodes.map(element => {
       const type = typeForElement(element) || "unknown";
-      const definition = NodeRegistry.get(type);
       const params = {};
-      for (const [key, selector] of Object.entries(definition?.domFields || {})) {
+      for (const [key, selector] of Object.entries(presentation[type]?.fields || {})) {
         const field = element.querySelector(selector);
         if (field) params[key] = field.value;
       }
@@ -59,5 +95,11 @@
     return program;
   }
 
-  return Object.freeze({ typeForElement, templateForType, readProgram });
+  return Object.freeze({
+    typeForElement,
+    templateForType,
+    templateForSavedId,
+    getLegacyParameters,
+    readProgram
+  });
 });

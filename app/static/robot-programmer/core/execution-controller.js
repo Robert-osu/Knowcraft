@@ -43,18 +43,36 @@
       if (!world) throw new Error("Selected world is not connected");
       if (activeRuns.has(world.id)) throw new Error("World is already executing a program");
       const plan = compileFor(world, program);
-      const result = await world.startLoop(plan);
-      if (!result?.accepted) throw new Error("World rejected the program loop");
-      activeRuns.set(world.id, { mode: "loop", plan });
-      return { ...result, plan };
+      let unsubscribe = () => {};
+      activeRuns.set(world.id, { mode: "loop", plan, unsubscribe });
+      try {
+        unsubscribe = world.subscribe(event => {
+          if (event?.running === false || ["stopped", "blocked", "fall"].includes(event?.reason)) {
+            activeRuns.delete(world.id);
+            unsubscribe();
+          }
+        });
+        activeRuns.set(world.id, { mode: "loop", plan, unsubscribe });
+        const result = await world.startLoop(plan);
+        if (!result?.accepted) throw new Error("World rejected the program loop");
+        return { ...result, plan };
+      } catch (error) {
+        unsubscribe();
+        activeRuns.delete(world.id);
+        throw error;
+      }
     }
 
     async function stop(worldId) {
       const world = worldId ? sessionManager.get(worldId) : sessionManager.getActive();
       if (!world) return { stopped: false, reason: "not-connected" };
-      const result = await world.stop();
-      activeRuns.delete(world.id);
-      return result;
+      const current = activeRuns.get(world.id);
+      try {
+        return await world.stop();
+      } finally {
+        current?.unsubscribe?.();
+        activeRuns.delete(world.id);
+      }
     }
 
     function getState(worldId) {

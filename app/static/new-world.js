@@ -110,28 +110,37 @@
     drawTrail(width, height);
     drawScan(width, height);
 
-    const crystalDepth = tileY => tileY * TILE_SIZE + TILE_SIZE * 0.5;
-    tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
-      ...renderOptions,
-      clearBackground: false,
-      tileFilter: (definition, cell, tileX, tileY) =>
-        definition.id === "crystal-cluster" && crystalDepth(tileY) <= player.y
-    });
-    const deferredBackRockOverlays = [];
-    tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
-      ...renderOptions,
-      clearBackground: false,
-      deferredOverlays: deferredBackRockOverlays,
-      flushDeferredOverlays: true,
-      tileFilter: (definition, cell, tileX, tileY) =>
-        definition.id === "stone-cliff" && tileY * TILE_SIZE + TILE_SIZE * 0.43 <= player.y
-    });
+    const obstacleDepth = (definition, tileY) =>
+      tileY * TILE_SIZE + (definition.id === "stone-cliff" ? TILE_SIZE * 0.43 : TILE_SIZE * 0.5);
+    const firstObstacleRow = Math.floor(worldTop / TILE_SIZE) - 1;
+    const lastObstacleRow = Math.ceil((worldTop + height) / TILE_SIZE) + 1;
+    const drawObstacleRows = (isBehindPlayer) => {
+      // Draw both obstacle types in the same back-to-front row order.
+      // This prevents a crystal on a lower row from being painted underneath
+      // a rock on an upper row just because rocks use a separate render pass.
+      for (let row = firstObstacleRow; row <= lastObstacleRow; row += 1) {
+        const hasMatchingObstacle = (definition) =>
+          (definition.id === "stone-cliff" || definition.id === "crystal-cluster") &&
+          (obstacleDepth(definition, row) <= player.y) === isBehindPlayer;
+        tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
+          ...renderOptions,
+          clearBackground: false,
+          deferredOverlays: [],
+          flushDeferredOverlays: true,
+          tileFilter: (definition, cell, tileX, tileY) =>
+            tileY === row && hasMatchingObstacle(definition)
+        });
+      }
+    };
+
+    // Obstacles behind the explorer are painted in increasing world Y.
+    drawObstacleRows(true);
 
     if (explorerImage?.complete && explorerImage.naturalWidth > 0) {
       const size = TILE_SIZE;
       const centerX = width / 2;
       const centerY = height / 2;
-      
+
       context.save();
       const walking = (pressedKeys.size > 0 || settling) && isActive();
       const bob = walking ? Math.sin(movementPhase * 2) * 1.15 : 0;
@@ -144,36 +153,8 @@
       context.restore();
     }
 
-    // Crystals in front of the explorer are drawn after the character.
-    if (tileWorld) {
-      tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
-        width,
-        height,
-        worldX: player.x - width / 2,
-        worldY: player.y - height / 2,
-        variationProvider: tileWorld.variationProvider,
-        clearBackground: false,
-        tileFilter: (definition, cell, tileX, tileY) =>
-          definition.id === "crystal-cluster" && crystalDepth(tileY) > player.y
-      });
-    }
-
-    // Foreground rocks overlap the lower part of the explorer, creating the
-    // impression that the outcrop has height and the robot is behind it.
-    if (tileWorld) {
-      tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
-        width,
-        height,
-        worldX: player.x - width / 2,
-        worldY: player.y - height / 2,
-        variationProvider: tileWorld.variationProvider,
-        clearBackground: false,
-        deferredOverlays: [],
-        flushDeferredOverlays: true,
-        tileFilter: (definition, cell, tileX, tileY) =>
-          definition.id === "stone-cliff" && tileY * TILE_SIZE + TILE_SIZE * 0.43 > player.y
-      });
-    }
+    // Foreground obstacles use the exact same combined depth order.
+    drawObstacleRows(false);
 
     // Show the robot's current tile coordinates in the bottom-left corner.
     const tileX = Math.floor(player.x / TILE_SIZE);

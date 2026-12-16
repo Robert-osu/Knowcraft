@@ -2,6 +2,7 @@
   "use strict";
 
   const workspace = document.getElementById("programmer-workspace");
+  const status = document.getElementById("programmer-run-status");
   const visiblePath = document.getElementById("programmer-main-connection");
   const previewPath = document.getElementById("programmer-preview-connection");
   const hitPath = document.getElementById("programmer-connection-hit");
@@ -444,23 +445,26 @@
   function restore() {
     try {
       if (programmerController) {
-        const canonical = programmerController.load();
-        if (canonical?.program) {
-          applyCanonicalProgram(canonical.program);
-          if (canonical.warnings.length && status) {
-            status.textContent = "Программа восстановлена с предупреждениями: " + canonical.warnings.length;
+        try {
+          const canonical = programmerController.load();
+          if (canonical?.program) {
+            applyCanonicalProgram(canonical.program);
+            if (canonical.warnings.length && status) {
+              status.textContent = "Программа восстановлена с предупреждениями: " + canonical.warnings.length;
+            }
+            return;
           }
-          return;
+        } catch (canonicalError) {
+          // A damaged canonical record must not hide the legacy recovery snapshot.
+          console.warn("Каноническое сохранение повреждено; пробуем резервный снимок:", canonicalError);
         }
       }
       const raw = localStorage.getItem(storageKey);
       if (raw) {
         applyProgram(JSON.parse(raw));
         if (programmerController) {
-          try {
-            programmerController.replaceProgram(buildProgramGraph());
-            programmerController.save();
-          } catch (_) {}
+          programmerController.replaceProgram(buildProgramGraph());
+          programmerController.save();
         }
       } else if (programmerController) {
         programmerController.replaceProgram(buildProgramGraph());
@@ -576,7 +580,6 @@
   });
   const islandPane = document.getElementById("programmer-island-canvas-host");
   const islandSplitter = document.getElementById("programmer-island-splitter");
-  const status = document.getElementById("programmer-run-status");
   const playButton = document.getElementById("programmer-play");
   const worldSelect = document.getElementById("programmer-world-select");
   let programLoopRunning = false;

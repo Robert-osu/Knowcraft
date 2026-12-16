@@ -45,22 +45,21 @@
 
     app/static/robot-programmer/
       core/
-        program-model.js          # чистая модель: nodes, edges, selection, commands
-        graph-validator.js        # проверка ссылок, циклов, правил соединений
-        command-compiler.js       # чистая функция: модель графа -> список команд
-        node-registry.js          # типы нод, схемы параметров, defaults, validators
-        program-schema.js         # версия формата, parse/validate/migrate/serialize
+        program-model.js
+        node-registry.js
+        graph-validator.js
+        command-compiler.js
+        program-schema.js
+        program-storage.js
+        world-registry.js
+        world-session-manager.js
+        execution-controller.js
       application/
-        programmer-controller.js  # связывает use-cases, не содержит DOM-логику
-        commands.js               # add/delete/connect/update/move/import/export use-cases
-        execution-controller.js   # запуск/остановка/одиночный проход через порт робота
+        programmer-controller.js
       adapters/
-        browser-storage.js        # localStorage adapter, ключи и обработка ошибок
-        world-port.js             # общий контракт подключения и управления миром
-        world-registry.js         # реестр типов адаптеров
-        world-session-manager.js  # сессии миров и выбор цели исполнения
-        island-host-port.js        # запросы на перенос canvas в fullscreen host
-        event-bus.js              # локальные события программатора
+        dom-editor-bridge.js
+        current-island-world-adapter.js
+        current-island-host-adapter.js
       ui/
         bootstrap.js              # поиск корня, создание зависимостей, mount/destroy
         editor-view.js            # жизненный цикл и сборка UI
@@ -130,6 +129,8 @@
 
     {
       version: 1,
+      startNodeId: "node-1",
+      requiredCapabilities: ["movement.basic"],
       nodes: [
         { id: "node-1", type: "start", position: { x: 20, y: 40 }, params: {} },
         { id: "node-2", type: "move", position: { x: 240, y: 40 }, params: { count: 2 } }
@@ -166,7 +167,7 @@ GraphValidator — чистый слой проверки, который исп
 
 Мир передаёт возможности как массив строк либо объект capability -> boolean (или объект с массивом supported). Если возможности не переданы, проверка мира пропускается: граф всё равно проверяется, а список requiredCapabilities возвращается вызывающему коду. Неподдерживаемая возможность делает результат невалидным; адаптер не должен получать план выполнения.
 
-Проверка пока доступна как отдельный модуль и покрыта unit-тестами, но старый execution path ещё не вызывает её. Подключение валидатора к запуску будет отдельным шагом после выделения компилятора и execution controller.
+GraphValidator уже вызывается из CommandCompiler и ProgrammerController. Обычный UI передаёт текущую модель графа в контроллер; перед каждым запуском ExecutionController компилирует её с capabilities выбранной сессии. Невалидный граф или неподдерживаемая возможность блокируют запуск до вызова адаптера.
 
 ### Реестр текущей версии
 
@@ -183,7 +184,7 @@ GraphValidator — чистый слой проверки, который исп
 
 Пункты меню формируются из метаданных реестра. Стартовая нода не показывается как добавляемая, потому что это единственная точка входа программы. Тестовые типы не регистрируются. Пустая нода имеет вход и выход и помечена как pass-through; она не требует возможностей мира.
 
-Реестр не создаёт DOM, не знает о CSS-классах и не вызывает runtime мира. Радиальное меню и создание новых нод уже получают типы и метаданные из реестра; UI-слой отдельно сопоставляет зарегистрированный тип с существующим HTML-шаблоном. Чтение параметров, копирование/вставка, восстановление старых сохранений и компиляция команд пока остаются legacy-логикой и будут переноситься следующими шагами.
+Реестр не создаёт DOM и не вызывает runtime мира. Он содержит DOM metadata (template id, classes, selectors) только как описание представления; сопоставление элементов и модели выполняет отдельный DomEditorBridge. Радиальное меню, создание, копирование/вставка, восстановление и сборка графа используют единые определения реестра. Компилятор и контроллер работают с типами нод и параметрами, не читая CSS-классы.
 
 ### WorldPort
 
@@ -203,7 +204,7 @@ GraphValidator — чистый слой проверки, который исп
 
 WorldInfo содержит стабильный ID, отображаемое имя, тип/версию адаптера и состояние подключения. WorldCapabilities описывает поддерживаемые действия и ограничения: движение, поворот, ожидание, переменные, условия, циклы, сообщения, сенсоры, одновременное выполнение и допустимые диапазоны параметров.
 
-Текущий window.DevRoadmapRobot будет скрыт внутри адаптера current-island-world-adapter.js. Только этот адаптер знает старые методы runProgram, startProgramLoop, stopProgramLoop и глобальное событие. Для нового мира создаётся новый адаптер; ядро и UI не переписываются.
+Текущий window.DevRoadmapRobot скрыт внутри adapters/current-island-world-adapter.js. Только этот адаптер знает старые методы runProgram, startProgramLoop, stopProgramLoop и глобальное событие. UI запускает программы через ExecutionController и WorldSessionManager; прямых обращений к DevRoadmapRobot в robot-programmer.js больше нет. Для fullscreen-переноса canvas отдельный current-island-host-adapter.js изолирует DevRoadmapIsland.setProgrammerHost().
 
 ### WorldRegistry и WorldSessionManager
 
@@ -228,7 +229,7 @@ WorldInfo содержит стабильный ID, отображаемое и�
       detach(): void
     }
 
-Реальная интеграция с островом остаётся за адаптером. Обычный программатор не импортирует island.js и не вызывает window.DevRoadmapIsland напрямую.
+Реальная интеграция с островом остаётся за adapters/current-island-host-adapter.js. Обычный программатор не вызывает window.DevRoadmapIsland напрямую; он передаёт host-элемент узкому адаптеру.
 
 ## 7. Инварианты
 
@@ -343,3 +344,41 @@ WorldInfo содержит стабильный ID, отображаемое и�
 - Любые файлы world-programmer-*, world-runtime.js, world-programmer/ и их тесты.
 - Изменения API/внутренностей программатора мира.
 - Изменения логики игрового мира, физики и рендеринга робота.
+
+
+## 13. Реализованное состояние на feature/restore-robot-programmer
+
+Ниже перечислено то, что уже реализовано в коде; это не план и не обещание.
+
+| Слой | Файл | Состояние |
+|---|---|---|
+| Модель | core/program-model.js | Иммутабельные операции над графом и базовые инварианты |
+| Реестр нод | core/node-registry.js | Четыре реальные ноды, defaults, параметры, порты, DOM metadata и capabilities |
+| DOM bridge | adapters/dom-editor-bridge.js | Читает текущие элементы редактора в каноническую модель; сопоставляет типы и шаблоны через registry |
+| Валидатор | core/graph-validator.js | Проверяет структуру, параметры, порты, циклы, старт и возможности мира |
+| Компилятор | core/command-compiler.js | Строит portable command plan; объединяет последовательные move и пропускает empty |
+| Формат | core/program-schema.js | Каноническая схема, экспорт/импорт, миграция legacy JSON версий 1–5 |
+| Хранение | core/program-storage.js | Изолированное хранилище именованных программ через storage port |
+| Application layer | application/programmer-controller.js | API операций над моделью, import/export, save/load и compile |
+| Реестр миров | core/world-registry.js | Регистрация фабрик адаптеров |
+| Сессии миров | core/world-session-manager.js | Несколько изолированных сессий, активная цель, безопасное подключение и отключение |
+| Выполнение | core/execution-controller.js | Явная цель, проверка capabilities, отдельное состояние запусков и остановка |
+| Адаптер острова | adapters/current-island-world-adapter.js | Единственная точка доступа к legacy robot API |
+| Host острова | adapters/current-island-host-adapter.js | Изолированное fullscreen-размещение canvas |
+| UI bridge | app/static/robot-programmer.js | Подключает редактор к application/core; прямых вызовов robot runtime больше нет |
+
+### Текущие ограничения, которые остаются
+
+- Визуальный редактор (drag, selection, wires, SVG, minimap, zoom/pan, fullscreen) пока остаётся в одном robot-programmer.js. Его разделение на самостоятельные UI-модули — отдельная миграционная работа.
+- DOM пока является оперативным источником пользовательских действий. DomEditorBridge преобразует его в каноническую модель при сохранении/запуске; полноценное переключение на model-first rendering ещё не завершено.
+- В текущей сборке зарегистрирован только один тип мира — текущий остров. Реестр и менеджер поддерживают подключение нескольких разных сессий; второй реальный адаптер появится вместе со вторым типом мира.
+- Текущий остров — singleton-ресурс, поэтому его адаптер запрещает несколько сессий одного типа. Другие адаптеры могут создавать несколько независимых экземпляров.
+- Unit-тесты выполняются в GitHub Actions через Node.js. Браузерные регрессионные сценарии drag/drop, fullscreen и живой runtime требуют отдельного smoke-тестирования в браузере.
+
+### Условия завершения полной миграции UI
+
+1. Выделить редактор графа, взаимодействия нод, SVG-соединения, radial menu, viewport/minimap и fullscreen в отдельные UI-модули.
+2. Перевести редактирование на model-first: операции идут через ProgrammerController/ProgramModel, DOM только отображает состояние.
+3. Добавить browser-level regression tests на сохранение, импорт/экспорт, несколько миров, переключение цели и stop.
+4. Удалить временный legacy snapshot path после подтверждения миграции всех старых версий.
+5. Убедиться, что все UI-подписки и observers имеют управляемый lifecycle и destroy().

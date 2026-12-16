@@ -11,7 +11,7 @@
   function create(options = {}) {
     const {
       workspace, viewport, getZoom, getRegistry, getLastPointer,
-      onPointerMove = () => {}, onSelect = () => {},
+      onPointer: onPointerChanged = () => {}, onSelect = () => {},
       documentRef = typeof document !== "undefined" ? document : null
     } = options;
 
@@ -98,16 +98,10 @@
       ));
     }
 
-    function onPointerMove(event) {
-      onPointerMove.last = { x: event.clientX, y: event.clientY };
-      onPointerMoveCallback(event.clientX, event.clientY);
-    }
-    function onPointerMoveCallback(x, y) {
-      onPointerMoveExternal({ x, y });
-      updateSelection(x, y);
-    }
-    function onPointerMoveExternal(point) {
-      onPointerMove(point);
+    function handlePointerMove(event) {
+      const point = { x: event.clientX, y: event.clientY };
+      onPointerChanged(point);
+      updateSelection(point.x, point.y);
     }
 
     function onKeyDown(event) {
@@ -144,7 +138,7 @@
       if (menu && event.target === menu) close();
     }
 
-    documentRef.addEventListener("pointermove", onPointerMove, { passive: true });
+    documentRef.addEventListener("pointermove", handlePointerMove, { passive: true });
     documentRef.addEventListener("keydown", onKeyDown, true);
     documentRef.addEventListener("keyup", onKeyUp, true);
     documentRef.addEventListener("keydown", onEscape);
@@ -152,7 +146,7 @@
     documentRef.addEventListener("click", onCenterClick);
 
     function destroy() {
-      documentRef.removeEventListener("pointermove", onPointerMove);
+      documentRef.removeEventListener("pointermove", handlePointerMove);
       documentRef.removeEventListener("keydown", onKeyDown, true);
       documentRef.removeEventListener("keyup", onKeyUp, true);
       documentRef.removeEventListener("keydown", onEscape);

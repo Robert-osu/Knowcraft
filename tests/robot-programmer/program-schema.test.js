@@ -90,3 +90,16 @@ test("accepts every supported legacy snapshot version from 1 through 5", () => {
     assert.equal(result.program.nodes.length, 4);
   }
 });
+
+
+test("legacy migration derives capabilities only from the executable path", () => {
+  const data = legacy();
+  data.connections = [
+    { from: "program-node-start", to: "program-node-move" }
+  ];
+  const result = schema.normalize(data);
+  assert.deepEqual(result.program.requiredCapabilities, ["movement.basic"]);
+  assert.ok(result.warnings.some(warning =>
+    warning.code === "UNREACHABLE_NODE" && warning.nodeId === "program-node-turn-quick-2"
+  ));
+});

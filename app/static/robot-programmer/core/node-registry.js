@@ -100,8 +100,13 @@
 
   definitions.forEach(deepFreeze);
 
-  function get(type) {
+  function getDefinition(type) {
     return byType.get(type) || null;
+  }
+
+  function get(type) {
+    const definition = getDefinition(type);
+    return definition ? clone(definition) : null;
   }
 
   function list(options = {}) {
@@ -116,7 +121,7 @@
   }
 
   function createNode(type, options = {}) {
-    const definition = get(type);
+    const definition = getDefinition(type);
     if (!definition) throw new Error("Unknown node type: " + type);
     const params = normalizeParams(type, options.params || {});
     if (!params.valid) throw new TypeError(params.errors.join("; "));
@@ -132,7 +137,7 @@
   }
 
   function normalizeParams(type, input = {}) {
-    const definition = get(type);
+    const definition = getDefinition(type);
     if (!definition) return { valid: false, params: null, errors: ["Unknown node type: " + type] };
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       return { valid: false, params: null, errors: ["Node params must be an object"] };
@@ -175,7 +180,7 @@
   function requiredCapabilities(nodes) {
     const result = new Set();
     for (const node of nodes || []) {
-      const definition = get(node?.type);
+      const definition = getDefinition(node?.type);
       if (!definition) continue;
       definition.requiredCapabilities.forEach(capability => result.add(capability));
     }

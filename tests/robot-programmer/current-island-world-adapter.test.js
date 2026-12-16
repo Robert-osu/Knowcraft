@@ -45,8 +45,8 @@ test("exposes the island through the standard WorldPort contract", async () => {
   });
 });
 
-test("scopes legacy loop state events to the adapter world id", () => {
-  withWindow(({ listeners }) => {
+test("scopes legacy loop state events to the adapter world id", async () => {
+  await withWindow(({ listeners }) => {
     const world = adapterModule.create({ id: "island-alpha" });
     let received = null;
     const unsubscribe = world.subscribe(event => { received = event; });

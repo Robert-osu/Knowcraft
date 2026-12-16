@@ -25,8 +25,7 @@
   let movementPhase = 0;
   let trailClock = 0;
   const trailParticles = [];
-  let trailImage = null;
-  const TRAIL_LIFETIME = 0.42;
+  const TRAIL_LIFETIME = 0.62;
 
   function isActive() {
     try { return localStorage.getItem(STORAGE_KEY) !== "island-3d"; }
@@ -90,36 +89,45 @@
   }
 
   function drawTrail(width, height) {
-    if (!trailImage?.complete || !trailImage.naturalWidth) return;
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
     for (const particle of trailParticles) {
       const progress = Math.min(particle.age / TRAIL_LIFETIME, 1);
-      const alpha = (1 - progress) * 0.72;
-      const size = particle.size * (0.72 + progress * 0.5);
+      const radius = particle.radius + progress * 18;
+      const alpha = (1 - progress) * 0.58;
+      const lineWidth = 1.8 * (1 - progress) + 0.35;
       const x = particle.x - worldLeft;
       const y = particle.y - worldTop;
+
       context.save();
       context.globalAlpha = alpha;
-      context.translate(x, y);
-      context.rotate(particle.angle);
-      const trailWidth = size * 1.2;
-      const trailHeight = size * 0.82;
-      context.drawImage(trailImage, -trailWidth / 2, -trailHeight, trailWidth, trailHeight);
+      context.strokeStyle = "#8cefff";
+      context.lineWidth = lineWidth;
+      context.shadowColor = "#43dfff";
+      context.shadowBlur = 7 * (1 - progress);
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.stroke();
+
+      context.globalAlpha = alpha * 0.42;
+      context.shadowBlur = 0;
+      context.lineWidth = Math.max(0.45, lineWidth * 0.55);
+      context.beginPath();
+      context.arc(x, y, radius * 0.72, 0, Math.PI * 2);
+      context.stroke();
       context.restore();
     }
   }
 
   function emitTrail(dx, dy) {
-    if (!trailImage) return;
     trailParticles.push({
-      x: player.x - dx * 15,
-      y: player.y - dy * 15,
-      angle: player.facingAngle,
+      // Start just beyond the round rear edge of the robot.
+      x: player.x - dx * 14,
+      y: player.y - dy * 14,
       age: 0,
-      size: 8 + Math.random() * 5
+      radius: 3.5
     });
-    if (trailParticles.length > 24) trailParticles.shift();
+    if (trailParticles.length > 12) trailParticles.shift();
   }
 
   async function initializeTileWorld() {
@@ -129,9 +137,6 @@
     }
     const loader = api.TextureLoader.createTextureLoader();
     const texture = await loader.load("/static/worlds/2d/underground-earth-atlas.webp?v=earth-variation-1");
-    trailImage = new Image();
-    trailImage.src = "/static/worlds/2d/characters/movement-trail.svg?v=trail-glow-1";
-    trailImage.onload = resize;
     explorerImage = new Image();
     explorerImage.onload = resize;
     explorerImage.src = "/static/worlds/2d/characters/explorer.svg?v=explorer-topdown-1";

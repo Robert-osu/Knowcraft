@@ -738,6 +738,7 @@
   workspaceViewport = document.getElementById("programmer-viewport");
   minimap = document.getElementById("programmer-minimap");
   minimapSvg = document.getElementById("programmer-minimap-svg");
+  let minimapView = null;
   minimapView = window.RobotProgrammerCore.MinimapView.create({
     svg: minimapSvg,
     workspace,
@@ -770,12 +771,6 @@
     storage: localStorage,
     storageKey: storageKey + ".camera"
   });
-  let minimapView = null;
-
-  function renderMinimap() {
-    minimapView?.render();
-  }
-
   const islandPane = document.getElementById("programmer-island-canvas-host");
   const islandSplitter = document.getElementById("programmer-island-splitter");
 

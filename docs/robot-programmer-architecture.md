@@ -371,12 +371,13 @@ WorldInfo содержит стабильный ID, отображаемое и�
 | Connection layer | ui/connection-layer.js | SVG-отрисовка рёбер и временного соединения |
 | Minimap view | ui/minimap-view.js | SVG-отрисовка нод, рёбер и области просмотра |
 | Fullscreen controller | ui/fullscreen-controller.js | Fullscreen, split-pane, host lifecycle и destroy() |
+| Graph interactions | ui/graph-interaction-controller.js | Drag, multi-select, wiring, field commits и очистка listeners |
 | Selection geometry | ui/selection-geometry.js | Чистая геометрия рамочного выделения |
 | UI bridge | app/static/robot-programmer.js | Подключает редактор к application/core; прямых вызовов robot runtime больше нет |
 
 ### Текущие ограничения, которые остаются
 
-- DOM event lifecycle редактора (drag, multi-select, wiring, zoom/pan) пока остаётся в robot-programmer.js. Fullscreen/split-pane, SVG-соединения, minimap, radial menu и чистая геометрия selection/viewport уже выделены в отдельные ui-модули.
+- В robot-programmer.js ещё остаются клавиатурные shortcuts, контекст radial menu, камера и zoom/pan orchestration. Drag, multi-select, wiring, fullscreen/split-pane, SVG-соединения, minimap и чистая геометрия уже вынесены в ui-модули.
 - DOM пока остаётся оперативным источником пользовательских действий. На каждом сохранении committed UI state передаётся в ProgrammerController; выполнение и persistence читают его каноническую модель, а не обходят DOM. Полноценный model-first rendering ещё не завершён.
 - В текущей сборке зарегистрирован только один тип мира — текущий остров. Реестр и менеджер поддерживают подключение нескольких разных сессий; второй реальный адаптер появится вместе со вторым типом мира.
 - Текущий остров — singleton-ресурс, поэтому его адаптер запрещает несколько сессий одного типа. Другие адаптеры могут создавать несколько независимых экземпляров.

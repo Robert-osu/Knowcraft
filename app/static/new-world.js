@@ -463,6 +463,7 @@
 
     let settleDistance = 0;
     const collisionReturning = Boolean(collisionReturn);
+    const hasMovementInput = Boolean(dx || dy);
     if (collisionReturning) {
       dx = collisionReturn.x - player.x;
       dy = collisionReturn.y - player.y;
@@ -565,7 +566,9 @@
         } else {
           player.x = nextX;
           player.y = nextY;
-          player.facingAngle = Math.atan2(-dx, dy);
+          if (hasMovementInput) {
+            player.facingAngle = Math.atan2(-dx, dy);
+          }
         }
       }
       try { localStorage.setItem(DIRECTION_STORAGE_KEY, String(player.facingAngle)); }
@@ -661,6 +664,9 @@
     if (pressedKeys.has("w")) facingY -= 1;
     if (pressedKeys.has("s")) facingY += 1;
     if (facingX || facingY) {
+      const facingLength = Math.hypot(facingX, facingY);
+      lastMoveDx = facingX / facingLength;
+      lastMoveDy = facingY / facingLength;
       player.facingAngle = Math.atan2(-facingX, facingY);
       try { localStorage.setItem(DIRECTION_STORAGE_KEY, String(player.facingAngle)); }
       catch (_) { /* Storage may be unavailable. */ }

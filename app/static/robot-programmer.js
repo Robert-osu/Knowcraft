@@ -677,12 +677,10 @@
 
     data.nodes.forEach(saved => {
       if (!saved || typeof saved.id !== "string" || nodeById.has(saved.id)) return;
-      const definition = window.RobotProgrammerCore.NodeRegistry.list().find(item =>
-        item.type !== "start" && saved.id.startsWith(item.domTemplateId + "-quick-")
-      );
-      const template = definition && window.RobotProgrammerCore.DomEditorBridge.templateForType(definition.type);
+      const match = window.RobotProgrammerCore.DomEditorBridge.templateForSavedId(saved.id);
+      const template = match?.template;
       if (!template) return;
-      const suffix = saved.id.slice(template.id.length + 1);
+      const suffix = match.suffix;
       const dynamicNode = cloneNode(template, suffix, 0);
       nodes.push(dynamicNode);
       nodeById.set(dynamicNode.id, dynamicNode);
@@ -775,11 +773,8 @@
         }
       }
       idMap.set(node.id, domId);
-      const parameters = {};
-      const definition = window.RobotProgrammerCore.NodeRegistry.get(node.type);
-      Object.keys(definition?.domFields || {}).forEach(key => {
-        parameters[domId + "-" + key] = String(node.params[key]);
-      });
+      const parameters = window.RobotProgrammerCore.DomEditorBridge
+        .getLegacyParameters(node.type, domId, node.params);
       return {
         id: domId,
         x: node.position.x,

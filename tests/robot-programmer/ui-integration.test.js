@@ -44,6 +44,9 @@ test("loads core, application, adapters, and UI modules before the legacy editor
   ];
   const positions = ordered.map(scriptPosition);
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+  ordered.forEach(src => {
+    assert.equal(indexHtml.split(src).length - 1, 1, "Duplicate script tag: " + src);
+  });
 });
 
 test("ordinary programmer UI does not call world runtime globals directly", () => {

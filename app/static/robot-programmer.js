@@ -702,8 +702,9 @@
       worldSessions.setActive(nextId);
       activeWorldId = nextId;
       watchActiveWorld();
-      programLoopRunning = Boolean(executionController.getState(activeWorldId).running);
-      renderLoopState({ worldId: activeWorldId, running: programLoopRunning });
+      const executionState = executionController.getState(activeWorldId);
+      programLoopRunning = Boolean(executionState.running);
+      renderLoopState({ worldId: activeWorldId, ...executionState });
     } catch (error) {
       if (status) status.textContent = error.message;
       refreshWorldOptions();

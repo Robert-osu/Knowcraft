@@ -23,6 +23,7 @@
   let movementFrame = 0;
   let previousFrameTime = 0;
   let movementPhase = 0;
+  let settling = false;
   let trailClock = 0;
   const trailParticles = [];
   const TRAIL_LIFETIME = 0.48;
@@ -83,7 +84,7 @@
       const centerY = height / 2;
       
       context.save();
-      const walking = pressedKeys.size > 0 && isActive();
+      const walking = (pressedKeys.size > 0 || settling) && isActive();
       const bob = walking ? Math.sin(movementPhase * 2) * 1.15 : 0;
       const gait = walking ? Math.sin(movementPhase) * 0.045 : 0;
       const stretch = walking ? 1 + Math.sin(movementPhase * 2) * 0.025 : 1;
@@ -264,7 +265,7 @@
       previousFrameTime = 0;
       return;
     }
-    if (pressedKeys.size === 0 && !scanHeld && trailParticles.length === 0 && scanRipples.length === 0) {
+    if (pressedKeys.size === 0 && !settling && !scanHeld && trailParticles.length === 0 && scanRipples.length === 0) {
       previousFrameTime = 0;
       return;
     }
@@ -276,6 +277,26 @@
     if (pressedKeys.has("d")) dx += 1;
     if (pressedKeys.has("w")) dy -= 1;
     if (pressedKeys.has("s")) dy += 1;
+
+    let settleDistance = 0;
+    if (dx || dy) {
+      settling = false;
+    } else if (!scanHeld) {
+      // Once input is released, finish the current move at the nearest tile center.
+      const targetX = Math.round((player.x - TILE_SIZE / 2) / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
+      const targetY = Math.round((player.y - TILE_SIZE / 2) / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
+      dx = targetX - player.x;
+      dy = targetY - player.y;
+      settleDistance = Math.hypot(dx, dy);
+      settling = settleDistance > 0.75;
+      if (!settling) {
+        player.x = targetX;
+        player.y = targetY;
+        dx = 0;
+        dy = 0;
+      }
+    }
+
     for (let i = trailParticles.length - 1; i >= 0; i -= 1) {
       trailParticles[i].age += delta;
       if (trailParticles[i].age >= TRAIL_LIFETIME) trailParticles.splice(i, 1);
@@ -296,13 +317,23 @@
       dx /= length;
       dy /= length;
       movementPhase += delta * 11;
-      player.x += dx * MOVE_SPEED * delta;
-      player.y += dy * MOVE_SPEED * delta;
+      const travel = settling
+        ? Math.min(MOVE_SPEED * delta, settleDistance)
+        : MOVE_SPEED * delta;
+      player.x += dx * travel;
+      player.y += dy * travel;
       player.facingAngle = Math.atan2(-dx, dy);
       trailClock += delta;
       while (trailClock >= 0.055) {
         emitTrail(dx, dy);
         trailClock -= 0.055;
+      }
+      if (settling && travel >= settleDistance) {
+        const targetX = Math.round((player.x - TILE_SIZE / 2) / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
+        const targetY = Math.round((player.y - TILE_SIZE / 2) / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
+        player.x = targetX;
+        player.y = targetY;
+        settling = false;
       }
       resize();
     } else if (trailParticles.length || scanRipples.length) {
@@ -312,7 +343,7 @@
   }
 
   function startMovementLoop() {
-    if (!movementFrame && (pressedKeys.size || scanHeld || trailParticles.length || scanRipples.length) && isActive()) {
+    if (!movementFrame && (pressedKeys.size || settling || scanHeld || trailParticles.length || scanRipples.length) && isActive()) {
       movementFrame = requestAnimationFrame(movementTick);
     }
   }
@@ -357,11 +388,15 @@
     const key = movementKey(event);
     if (!key) return;
     pressedKeys.delete(key);
-    if (!pressedKeys.size && trailParticles.length === 0) stopMovementLoop();
+    if (!pressedKeys.size) {
+      settling = true;
+      startMovementLoop();
+    }
   }, true);
 
   window.addEventListener("blur", () => {
     pressedKeys.clear();
+    settling = false;
     scanHeld = false;
     scanClock = 0;
     stopMovementLoop();
@@ -370,6 +405,7 @@
   window.addEventListener("knowcraft:current-world-change", event => {
     if (event.detail?.worldId !== "topdown-2d") {
       pressedKeys.clear();
+      settling = false;
       scanHeld = false;
       scanClock = 0;
       stopMovementLoop();

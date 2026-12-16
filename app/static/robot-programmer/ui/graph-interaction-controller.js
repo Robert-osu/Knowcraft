@@ -14,7 +14,11 @@
       getNodes, getEdges, setEdges,
       selectedNodes, renderNodeSelection,
       getPort, workspacePointFromClient, getWorkspaceZoom,
-      getWireState, setWireState, draw, save
+      getWireState, setWireState, draw, save,
+      onNodesMoved = null,
+      onConnectNodes = null,
+      onDisconnectOutput = null,
+      onParamsChanged = null
     } = options;
 
     let dragState = null;
@@ -34,7 +38,8 @@
     function startWire(event, sourceNode) {
       if (event.button !== 0) return;
       const area = workspace.getBoundingClientRect();
-      setEdges(getEdges().filter(item => item.from !== sourceNode.id));
+      if (onDisconnectOutput) onDisconnectOutput(sourceNode.id);
+      else setEdges(getEdges().filter(item => item.from !== sourceNode.id));
       setWireState({
         from: sourceNode.id,
         pointerId: event.pointerId,
@@ -136,7 +141,12 @@
 
     function finishNodeDrag(event) {
       if (!dragState || dragState.pointerId !== event.pointerId) return;
-      dragState.startPositions.forEach((position, node) => node.classList.remove("is-dragging"));
+      const positions = {};
+      dragState.startPositions.forEach((position, node) => {
+        node.classList.remove("is-dragging");
+        positions[node.id] = { x: node.offsetLeft, y: node.offsetTop };
+      });
+      onNodesMoved?.(positions);
       dragState = null;
       save();
       draw();
@@ -149,7 +159,8 @@
         ?.closest(".program-node-port-input");
       const targetNode = targetPort?.closest(".program-node");
       if (targetNode && targetNode.id !== wire.from) {
-        setEdges([
+        if (onConnectNodes) onConnectNodes(wire.from, targetNode.id);
+        else setEdges([
           ...getEdges().filter(item => item.from !== wire.from),
           { from: wire.from, to: targetNode.id }
         ]);
@@ -216,8 +227,12 @@
       });
 
       node.querySelectorAll("input, select, textarea").forEach(field => {
-        add(field, "input", save);
-        add(field, "change", save);
+        const commitParams = () => {
+          onParamsChanged?.(node);
+          save();
+        };
+        add(field, "input", commitParams);
+        add(field, "change", commitParams);
       });
       registered.set(node, listeners);
     }

@@ -22,6 +22,7 @@
   const MOVE_SPEED = 150;
   let movementFrame = 0;
   let previousFrameTime = 0;
+  let movementPhase = 0;
 
   function isActive() {
     try { return localStorage.getItem(STORAGE_KEY) !== "island-3d"; }
@@ -70,8 +71,13 @@
       const centerY = height / 2;
       const angles = { up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 };
       context.save();
-      context.translate(centerX, centerY);
-      context.rotate(angles[player.facing] || 0);
+      const walking = pressedKeys.size > 0 && isActive();
+      const bob = walking ? Math.sin(movementPhase * 2) * 1.15 : 0;
+      const gait = walking ? Math.sin(movementPhase) * 0.045 : 0;
+      const stretch = walking ? 1 + Math.sin(movementPhase * 2) * 0.025 : 1;
+      context.translate(centerX, centerY + bob);
+      context.rotate((angles[player.facing] || 0) + gait);
+      context.scale(stretch, 1 / stretch);
       context.drawImage(explorerImage, -size / 2, -size / 2, size, size);
       context.restore();
     }
@@ -158,6 +164,7 @@
       const length = Math.hypot(dx, dy);
       dx /= length;
       dy /= length;
+      movementPhase += delta * 11;
       player.x += dx * MOVE_SPEED * delta;
       player.y += dy * MOVE_SPEED * delta;
       if (Math.abs(dx) > Math.abs(dy)) player.facing = dx > 0 ? "right" : "left";

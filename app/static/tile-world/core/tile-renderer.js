@@ -194,13 +194,6 @@
         context.lineTo(points[1].x, points[1].y);
         context.stroke();
       }
-      if (!neighbors.north) {
-        context.strokeStyle = "rgba(225, 218, 198, 0.30)";
-        context.beginPath();
-        context.moveTo(points[0].x, points[0].y);
-        context.lineTo(points[1].x, points[1].y);
-        context.stroke();
-      }
       context.restore();
     }
 
@@ -240,7 +233,7 @@
       const layerNames = map.getLayers();
       const defaultTileId = view.defaultTileId || null;
       const defaultTile = defaultTileId ? registry.get(defaultTileId) : null;
-      const deferredRockOverlays = [];
+      const deferredRockOverlays = Array.isArray(view.deferredOverlays) ? view.deferredOverlays : [];
 
       for (let y = startY; y < endY; y += 1) {
         for (let x = startX; x < endX; x += 1) {
@@ -272,8 +265,11 @@
           });
         }
       }
-      // Draw all lower ledges last so no neighboring rock texture can cover them.
-      deferredRockOverlays.forEach(drawOverlay => drawOverlay());
+      // Flush only after the caller's final depth pass has drawn every rock texture.
+      if (view.flushDeferredOverlays !== false) {
+        deferredRockOverlays.forEach(drawOverlay => drawOverlay());
+        deferredRockOverlays.length = 0;
+      }
       context.restore();
       return { startX, startY, endX, endY };
     }

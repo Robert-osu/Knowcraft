@@ -445,13 +445,14 @@
     const area = workspace.getBoundingClientRect();
     const x = (event.clientX - area.left) / workspaceZoom;
     const y = (event.clientY - area.top) / workspaceZoom;
-    const left = Math.min(selectionState.startX, x);
-    const top = Math.min(selectionState.startY, y);
-    const width = Math.abs(x - selectionState.startX);
-    const height = Math.abs(y - selectionState.startY);
+    const bounds = window.RobotProgrammerCore.SelectionGeometry.boundsFromPoints(
+      { x: selectionState.startX, y: selectionState.startY },
+      { x, y }
+    );
     Object.assign(selectionBox.style, {
-      left: left + "px", top: top + "px",
-      width: width + "px", height: height + "px"
+      left: bounds.left + "px", top: bounds.top + "px",
+      width: (bounds.right - bounds.left) + "px",
+      height: (bounds.bottom - bounds.top) + "px"
     });
   }
 
@@ -460,19 +461,19 @@
     const area = workspace.getBoundingClientRect();
     const x = (event.clientX - area.left) / workspaceZoom;
     const y = (event.clientY - area.top) / workspaceZoom;
-    const bounds = {
-      left: Math.min(selectionState.startX, x),
-      top: Math.min(selectionState.startY, y),
-      right: Math.max(selectionState.startX, x),
-      bottom: Math.max(selectionState.startY, y)
-    };
-    if (Math.abs(x - selectionState.startX) > 4 || Math.abs(y - selectionState.startY) > 4) {
+    const geometry = window.RobotProgrammerCore.SelectionGeometry;
+    const bounds = geometry.boundsFromPoints(
+      { x: selectionState.startX, y: selectionState.startY },
+      { x, y }
+    );
+    if (geometry.isDrag(
+      { x: selectionState.startX, y: selectionState.startY },
+      { x, y }
+    )) {
       if (!selectionState.additive) selectedNodes.clear();
       nodes.forEach(node => {
         const rect = nodeRectInWorkspace(node);
-        const intersects = rect.right >= bounds.left && rect.left <= bounds.right &&
-          rect.bottom >= bounds.top && rect.top <= bounds.bottom;
-        if (intersects) selectedNodes.add(node);
+        if (geometry.intersects(rect, bounds)) selectedNodes.add(node);
       });
     } else if (!selectionState.additive) {
       selectedNodes.clear();

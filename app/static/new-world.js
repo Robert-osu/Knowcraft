@@ -53,7 +53,7 @@
   }
 
   function tileIdFor() {
-    return "earth-gravel";
+    return "plaster-wall";
   }
 
   function ensureVisibleTiles(width, height, worldLeft, worldTop) {
@@ -84,7 +84,7 @@
       height,
       worldX: worldLeft,
       worldY: worldTop,
-      defaultTileId: "earth-gravel",
+      defaultTileId: "plaster-wall",
       variationProvider: tileWorld.variationProvider
     });
 
@@ -259,7 +259,10 @@
       throw new Error("Tile World Core modules are not available");
     }
     const loader = api.TextureLoader.createTextureLoader();
-    const texture = await loader.load("/static/worlds/2d/underground-earth-atlas.webp?v=earth-variation-1");
+    const [texture, plasterTexture] = await Promise.all([
+      loader.load("/static/worlds/2d/underground-earth-atlas.webp?v=earth-variation-1"),
+      loader.load("/static/worlds/2d/textures/build_plaster_wall_psx.png?v=plaster-variation-1")
+    ]);
     explorerImage = new Image();
     explorerImage.onload = resize;
     explorerImage.src = "/static/worlds/2d/characters/explorer.svg?v=explorer-topdown-1";
@@ -278,6 +281,12 @@
       width: 128,
       height: 128
     })));
+    registry.register(api.TileDefinition.create({
+      id: "plaster-wall",
+      texture: plasterTexture,
+      width: 128,
+      height: 128
+    }));
     tileWorld = {
       map: api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE }),
       registry,
@@ -667,6 +676,6 @@
   window.addEventListener("pageshow", restoreExpandedView);
 
   initializeTileWorld().catch(error => {
-    console.warn("[TileWorld] Could not load underground earth textures:", error);
+    console.warn("[TileWorld] Could not load 2D world textures:", error);
   });
 })();

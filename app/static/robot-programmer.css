@@ -465,3 +465,26 @@ body:has(#programmer-view:not(.hidden)){
   .programmer-help-button { right: 158px; }
   .programmer-help-button::after { right: -100px; }
 }
+
+
+/* Pin the help control to the editor side of the HSplit divider. */
+.programmer-help-button { display: none; }
+.programmer-workspace-shell:fullscreen .programmer-help-button {
+  display: grid;
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: start;
+  align-self: start;
+  top: 14px;
+  right: auto;
+  z-index: 13;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+}
+.programmer-workspace-shell:fullscreen .programmer-help-button::after {
+  top: 0;
+  left: calc(100% + 10px);
+  right: auto;
+}

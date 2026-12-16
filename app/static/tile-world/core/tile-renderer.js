@@ -197,6 +197,101 @@
       context.restore();
     }
 
+    function drawRockCluster(context, cells, definition, source, tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, transformFor) {
+      const appearance = definition.appearance || {};
+      const lift = Math.max(0, Math.min(tileHeight * 0.9, (Number(appearance.lift) || 6) + tileHeight * 0.5));
+      const insetX = tileWidth * 0.16;
+      const insetTop = tileHeight * 0.17;
+      const insetBottom = tileHeight * 0.08;
+      const byKey = new Map(cells.map(cell => [cell.x + "," + cell.y, cell]));
+      const has = (x, y) => byKey.has(x + "," + y);
+      const screen = cell => ({
+        x: (cell.x * tileWidth / zoom - worldX) * zoom + offsetX,
+        y: (cell.y * tileHeight / zoom - worldY) * zoom + offsetY
+      });
+      const bounds = cells.reduce((b, cell) => {
+        const p = screen(cell);
+        b.left = Math.min(b.left, p.x);
+        b.top = Math.min(b.top, p.y - lift);
+        b.right = Math.max(b.right, p.x + tileWidth);
+        b.bottom = Math.max(b.bottom, p.y + tileHeight);
+        return b;
+      }, { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+
+      context.save();
+      // One combined silhouette: adjacent cells share a continuous outline.
+      context.beginPath();
+      for (const cell of cells) {
+        const p = screen(cell);
+        const l = p.x + (has(cell.x - 1, cell.y) ? 0 : insetX);
+        const r = p.x + tileWidth - (has(cell.x + 1, cell.y) ? 0 : insetX);
+        const t = p.y - lift + (has(cell.x, cell.y - 1) ? 0 : insetTop);
+        const b = p.y + tileHeight - (has(cell.x, cell.y + 1) ? 0 : insetBottom);
+        context.moveTo(l, t);
+        context.lineTo(r, t);
+        context.lineTo(r, b - tileHeight * 0.12);
+        context.lineTo(l, b - tileHeight * 0.12);
+        context.closePath();
+      }
+      context.save();
+      context.clip();
+
+      // Draw the source once over the whole formation, not once per tile.
+      const firstTransform = transformFor(cells[0].x, cells[0].y) || {};
+      const turns = Number.isInteger(firstTransform.quarterTurns) ? firstTransform.quarterTurns % 4 : 0;
+      context.translate((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2 - lift / 2);
+      context.scale((bounds.right - bounds.left) / source.width, (bounds.bottom - bounds.top + lift) / source.height);
+      if (turns) context.rotate(turns * Math.PI / 2);
+      context.scale(firstTransform.flipX ? -1 : 1, 1);
+      context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+        -source.width / 2, -source.height / 2, source.width, source.height);
+      context.restore();
+
+      // Draw a continuous lower lip for every horizontal run on the exposed
+      // south edge of the formation. The top texture ends above this lip.
+      const bottomCells = cells.filter(cell => !has(cell.x, cell.y + 1));
+      const rows = new Map();
+      for (const cell of bottomCells) {
+        if (!rows.has(cell.y)) rows.set(cell.y, []);
+        rows.get(cell.y).push(cell);
+      }
+      context.fillStyle = "rgba(20, 18, 16, 0.62)";
+      for (const rowCells of rows.values()) {
+        rowCells.sort((a, b) => a.x - b.x);
+        let run = [];
+        const paintRun = () => {
+          if (!run.length) return;
+          const first = screen(run[0]);
+          const last = screen(run[run.length - 1]);
+          const left = first.x + (has(run[0].x - 1, run[0].y) ? 0 : insetX);
+          const right = last.x + tileWidth - (has(run[run.length - 1].x + 1, run[0].y) ? 0 : insetX);
+          const y = first.y + tileHeight - insetBottom - tileHeight * 0.12;
+          const half = (right - left) / 2;
+          const center = (left + right) / 2;
+          const depth = tileHeight * 0.16;
+          context.beginPath();
+          context.moveTo(left, y);
+          context.lineTo(right, y);
+          context.lineTo(center + half * 0.82, y + depth);
+          context.lineTo(center - half * 0.82, y + depth);
+          context.closePath();
+          context.fill();
+          context.strokeStyle = "rgba(20, 18, 16, 0.52)";
+          context.lineWidth = Math.max(1, tileWidth * 0.035);
+          context.stroke();
+          run = [];
+        };
+        for (const cell of rowCells) {
+          if (run.length && cell.x !== run[run.length - 1].x + 1) paintRun();
+          run.push(cell);
+        }
+        paintRun();
+      }
+
+      // Highlight only the outer north edge of each exposed top run.
+      context.restore();
+    }
+
     function render(context, map, registry, viewport) {
       if (!context || !map || !registry) throw new TypeError("Canvas context, tile map and registry are required");
       const view = viewport || {};
@@ -235,6 +330,7 @@
       const defaultTile = defaultTileId ? registry.get(defaultTileId) : null;
       const deferredRockOverlays = Array.isArray(view.deferredOverlays) ? view.deferredOverlays : [];
 
+      const rockCells = [];
       for (let y = startY; y < endY; y += 1) {
         for (let x = startX; x < endX; x += 1) {
           const screenX = (x * map.tileWidth - worldX) * zoom + offsetX;
@@ -250,19 +346,43 @@
             if (!definition) return;
             if (typeof view.tileFilter === "function" && !view.tileFilter(definition, cell, x, y, layerName)) return;
             if (definition.appearance?.style === "raised-tapered") {
-              const isRock = (nx, ny) => map.getTile(nx, ny, layerName)?.tileId === cell.tileId;
-              const neighbors = {
-                north: isRock(x, y - 1),
-                east: isRock(x + 1, y),
-                south: isRock(x, y + 1),
-                west: isRock(x - 1, y)
-              };
-              drawTile(context, definition, screenX, screenY, tileWidth, tileHeight,
-                { ...(transform || {}), connectedNeighbors: neighbors }, deferredRockOverlays);
-            } else {
-              drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform, deferredRockOverlays);
+              rockCells.push({ x, y, cell, definition, layerName });
+              return;
             }
+            drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform, deferredRockOverlays);
           });
+        }
+      }
+
+      // Group adjacent rock cells and render each connected formation once.
+      const pending = new Map(rockCells.map(item => [item.x + "," + item.y + "," + item.layerName, item]));
+      while (pending.size) {
+        const first = pending.values().next().value;
+        pending.delete(first.x + "," + first.y + "," + first.layerName);
+        const cluster = [first];
+        const queue = [first];
+        while (queue.length) {
+          const current = queue.pop();
+          for (const [nx, ny] of [[current.x + 1, current.y], [current.x - 1, current.y], [current.x, current.y + 1], [current.x, current.y - 1]]) {
+            const key = nx + "," + ny + "," + current.layerName;
+            const neighbor = pending.get(key);
+            if (neighbor && neighbor.cell.tileId === first.cell.tileId) {
+              pending.delete(key);
+              cluster.push(neighbor);
+              queue.push(neighbor);
+            }
+          }
+        }
+        const definition = first.definition;
+        const source = definition.getSourceRect
+          ? definition.getSourceRect()
+          : { x: definition.sourceX || 0, y: definition.sourceY || 0, width: definition.width, height: definition.height };
+        if (cluster.length === 1) {
+          const sx = (first.x * map.tileWidth - worldX) * zoom + offsetX;
+          const sy = (first.y * map.tileHeight - worldY) * zoom + offsetY;
+          drawRaisedRock(context, definition, source, sx, sy, tileWidth, tileHeight, transformFor(first.x, first.y));
+        } else {
+          drawRockCluster(context, cluster, definition, source, tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, transformFor);
         }
       }
       // Flush only after the caller's final depth pass has drawn every rock texture.

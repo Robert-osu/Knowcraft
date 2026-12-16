@@ -18,7 +18,11 @@
       FileReaderClass = typeof FileReader !== "undefined" ? FileReader : null
     } = options;
 
+    const readers = new Set();
+    let destroyed = false;
+
     function exportProgram() {
+      if (destroyed) return;
       try {
         const serialized = serialize();
         const blob = new BlobClass([serialized], { type: "application/json" });
@@ -35,9 +39,12 @@
     }
 
     function importFile(file) {
-      if (!file) return;
+      if (!file || destroyed) return;
       const reader = new FileReaderClass();
+      readers.add(reader);
       reader.onload = () => {
+        readers.delete(reader);
+        if (destroyed) return;
         try {
           const data = JSON.parse(String(reader.result || ""));
           const result = importData(data) || {};
@@ -48,18 +55,34 @@
         } catch (error) {
           onStatus("Ошибка JSON: программа не изменена");
         } finally {
-          if (fileInput) fileInput.value = "";
+          if (!destroyed && fileInput) fileInput.value = "";
         }
       };
       reader.onerror = () => {
+        readers.delete(reader);
+        if (destroyed) return;
         onStatus("Не удалось прочитать JSON-файл");
         if (fileInput) fileInput.value = "";
       };
-      reader.readAsText(file);
+      reader.onabort = () => {
+        readers.delete(reader);
+        if (destroyed) return;
+        onStatus("Чтение JSON-файла отменено");
+        if (fileInput) fileInput.value = "";
+      };
+      try {
+        reader.readAsText(file);
+      } catch (error) {
+        readers.delete(reader);
+        if (!destroyed) {
+          onStatus("Не удалось прочитать JSON-файл");
+          if (fileInput) fileInput.value = "";
+        }
+      }
     }
 
     function onImportButton() {
-      fileInput?.click();
+      if (!destroyed) fileInput?.click();
     }
     function onFileChange(event) {
       importFile(event.target.files?.[0]);
@@ -70,6 +93,12 @@
     fileInput?.addEventListener("change", onFileChange);
 
     function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      readers.forEach(reader => {
+        try { reader.abort(); } catch (_) {}
+      });
+      readers.clear();
       exportButton?.removeEventListener("click", exportProgram);
       importButton?.removeEventListener("click", onImportButton);
       fileInput?.removeEventListener("change", onFileChange);

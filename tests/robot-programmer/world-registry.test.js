@@ -8,7 +8,7 @@ test("registers and creates world adapters by type", () => {
   const registry = moduleApi.createRegistry();
   registry.register("mock", config => ({
     id: config.id,
-    getInfo() {}, getCapabilities() {}, connect() {}, disconnect() {},
+    getInfo() { return { type: "mock" }; }, getCapabilities() {}, connect() {}, disconnect() {},
     run() {}, startLoop() {}, stop() {}, subscribe() {}
   }), { label: "Mock" });
   assert.equal(registry.has("mock"), true);
@@ -19,7 +19,7 @@ test("registers and creates world adapters by type", () => {
 test("rejects duplicate adapter registrations and unknown types", () => {
   const registry = moduleApi.createRegistry();
   const factory = config => ({
-    id: config.id, getInfo() {}, getCapabilities() {}, connect() {}, disconnect() {},
+    id: config.id, getInfo() { return { type: "mock" }; }, getCapabilities() {}, connect() {}, disconnect() {},
     run() {}, startLoop() {}, stop() {}, subscribe() {}
   });
   registry.register("mock", factory);
@@ -31,4 +31,16 @@ test("rejects adapters that do not implement the WorldPort contract", () => {
   const registry = moduleApi.createRegistry();
   registry.register("broken", () => ({ id: "broken" }));
   assert.throws(() => registry.create("broken"), /missing methods/);
+});
+
+
+test("requires a stable world type for session isolation", () => {
+  const registry = moduleApi.createRegistry();
+  registry.register("no-type", config => ({
+    id: config.id,
+    getInfo() { return { id: config.id }; },
+    getCapabilities() {}, connect() {}, disconnect() {},
+    run() {}, startLoop() {}, stop() {}, subscribe() {}
+  }));
+  assert.throws(() => registry.create("no-type", { id: "world-1" }), /stable type/);
 });

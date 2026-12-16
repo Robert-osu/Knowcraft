@@ -288,6 +288,7 @@
       selectionBox?.remove();
       selectionBox = null;
       selectionState = null;
+      dragState?.startPositions.forEach((position, node) => node.classList.remove("is-dragging"));
       dragState = null;
       setWireState(null);
     }

@@ -27,6 +27,7 @@ const definitions = [
     name: "Земля",
     description: "Плотный слой сухой земли с мелкими камнями.",
     category: "terrain",
+    texture: { src: "/static/worlds/2d/underground-earth-atlas.webp", sourceX: 0, sourceY: 128, width: 128, height: 128 },
     properties: {
       walkable: true,
       mineable: true,
@@ -38,6 +39,7 @@ const definitions = [
     name: "Земля",
     description: "Плотная земля с тёплым оттенком.",
     category: "terrain",
+    texture: { src: "/static/worlds/2d/underground-earth-atlas.webp", sourceX: 0, sourceY: 0, width: 128, height: 128 },
     properties: { walkable: true, mineable: true, buildable: true }
   },
   {
@@ -45,6 +47,7 @@ const definitions = [
     name: "Тёмная земля",
     description: "Тёмный и плотный слой грунта.",
     category: "terrain",
+    texture: { src: "/static/worlds/2d/underground-earth-atlas.webp", sourceX: 128, sourceY: 0, width: 128, height: 128 },
     properties: { walkable: true, mineable: true, buildable: true }
   },
   {
@@ -52,6 +55,7 @@ const definitions = [
     name: "Каменистая земля",
     description: "Земля с большим количеством камней.",
     category: "terrain",
+    texture: { src: "/static/worlds/2d/underground-earth-atlas.webp", sourceX: 128, sourceY: 128, width: 128, height: 128 },
     properties: { walkable: true, mineable: true, buildable: true }
   }
 ];

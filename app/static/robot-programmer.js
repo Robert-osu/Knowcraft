@@ -211,15 +211,11 @@
   } catch (error) {
     console.warn("Не удалось инициализировать контроллер программ:", error);
   }
-  let dragState = null;
   let wireState = null;
   let edges = [{ from: startNode.id, to: moveNode.id }];
   const svgNS = "http://www.w3.org/2000/svg";
   const edgePaths = [visiblePath];
   const selectedNodes = new Set();
-  const registeredNodes = new WeakSet();
-  let selectionBox = null;
-  let selectionState = null;
 
   function renderNodeSelection() {
     nodes.forEach(node => node.classList.toggle("is-selected", selectedNodes.has(node)));
@@ -431,84 +427,6 @@
     }
   }, true);
 
-  function nodeRectInWorkspace(node) {
-    return {
-      left: node.offsetLeft,
-      top: node.offsetTop,
-      right: node.offsetLeft + node.offsetWidth,
-      bottom: node.offsetTop + node.offsetHeight
-    };
-  }
-
-  function updateSelectionBox(event) {
-    if (!selectionState || selectionState.pointerId !== event.pointerId || !selectionBox) return;
-    const area = workspace.getBoundingClientRect();
-    const x = (event.clientX - area.left) / workspaceZoom;
-    const y = (event.clientY - area.top) / workspaceZoom;
-    const bounds = window.RobotProgrammerCore.SelectionGeometry.boundsFromPoints(
-      { x: selectionState.startX, y: selectionState.startY },
-      { x, y }
-    );
-    Object.assign(selectionBox.style, {
-      left: bounds.left + "px", top: bounds.top + "px",
-      width: (bounds.right - bounds.left) + "px",
-      height: (bounds.bottom - bounds.top) + "px"
-    });
-  }
-
-  function finishSelection(event) {
-    if (!selectionState || selectionState.pointerId !== event.pointerId) return;
-    const area = workspace.getBoundingClientRect();
-    const x = (event.clientX - area.left) / workspaceZoom;
-    const y = (event.clientY - area.top) / workspaceZoom;
-    const geometry = window.RobotProgrammerCore.SelectionGeometry;
-    const bounds = geometry.boundsFromPoints(
-      { x: selectionState.startX, y: selectionState.startY },
-      { x, y }
-    );
-    if (geometry.isDrag(
-      { x: selectionState.startX, y: selectionState.startY },
-      { x, y }
-    )) {
-      if (!selectionState.additive) selectedNodes.clear();
-      nodes.forEach(node => {
-        const rect = nodeRectInWorkspace(node);
-        if (geometry.intersects(rect, bounds)) selectedNodes.add(node);
-      });
-    } else if (!selectionState.additive) {
-      selectedNodes.clear();
-    }
-    selectionBox?.remove();
-    selectionBox = null;
-    selectionState = null;
-    renderNodeSelection();
-  }
-
-  workspace.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || event.target !== workspace) return;
-    const area = workspace.getBoundingClientRect();
-    selectionState = {
-      pointerId: event.pointerId,
-      startX: (event.clientX - area.left) / workspaceZoom,
-      startY: (event.clientY - area.top) / workspaceZoom,
-      additive: event.ctrlKey || event.metaKey || event.shiftKey
-    };
-    selectionBox = document.createElement("div");
-    selectionBox.className = "programmer-selection-box";
-    workspace.appendChild(selectionBox);
-    workspace.setPointerCapture(event.pointerId);
-    updateSelectionBox(event);
-    event.preventDefault();
-  });
-  workspace.addEventListener("pointermove", updateSelectionBox);
-  workspace.addEventListener("pointerup", finishSelection);
-  workspace.addEventListener("pointercancel", finishSelection);
-
-  const status = document.getElementById("programmer-run-status");
-  let workspaceViewport = null;
-  let minimap = null;
-  let minimapSvg = null;
-
   function port(node, type) {
     return node.querySelector(".program-node-port-" + type);
   }
@@ -543,6 +461,27 @@
 
   function draw(pointer) {
     connectionLayer.draw(pointer);
+  }
+
+  const graphInteraction = window.RobotProgrammerCore.GraphInteractionController.create({
+    workspace,
+    documentRef: document,
+    getNodes: () => nodes,
+    getEdges: () => edges,
+    setEdges: next => { edges = next; },
+    selectedNodes,
+    renderNodeSelection,
+    getPort: port,
+    workspacePointFromClient,
+    getWorkspaceZoom: () => workspaceZoom,
+    getWireState: () => wireState,
+    setWireState: next => { wireState = next; },
+    draw,
+    save
+  });
+
+  function registerDynamicNode(node) {
+    graphInteraction.registerNode(node);
   }
 
   function snapshot() {
@@ -1182,136 +1121,7 @@
   document.getElementById("programmer-run-once")?.addEventListener("click", runSinglePass);
   document.getElementById("programmer-run-step")?.addEventListener("click", runSinglePass);
 
-  function startWire(event, sourceNode, reconnect, previousTo) {
-    if (event.button !== 0) return;
-    const area = workspace.getBoundingClientRect();
-    // Как только начинаем тянуть усик из ноды, сразу убираем её прежний выход.
-    // Поэтому у источника никогда не отображается два исходящих соединения.
-    edges = edges.filter(item => item.from !== sourceNode.id);
-    wireState = {
-      from: sourceNode.id,
-      pointerId: event.pointerId,
-      pointer: { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom }
-    };
-    // Capture on the stable workspace, not on a port/node that may move
-    // underneath the pointer while the connection is being dragged.
-    workspace.setPointerCapture(event.pointerId);
-    save();
-    draw(wireState.pointer);
-    event.preventDefault();
-    event.stopPropagation();
-  }
-
-  function registerDynamicNode(node) {
-    if (registeredNodes.has(node)) return;
-    registeredNodes.add(node);
-    port(node, "output")?.addEventListener("pointerdown", event => startWire(event, node, false, null));
-    port(node, "input")?.addEventListener("pointerdown", event => {
-      const edge = edges.find(item => item.to === node.id);
-      if (!edge) return;
-      const source = nodes.find(item => item.id === edge.from);
-      if (source) startWire(event, source, true, node.id);
-    });
-
-    const header = node.querySelector(".program-node-header");
-    header?.addEventListener("pointerdown", event => {
-      if (event.button !== 0 || event.target.closest(".program-node-port")) return;
-      if (event.ctrlKey || event.metaKey || event.shiftKey) {
-        if (selectedNodes.has(node)) selectedNodes.delete(node);
-        else selectedNodes.add(node);
-        renderNodeSelection();
-        event.preventDefault();
-        event.stopPropagation();
-        return;
-      }
-      if (!selectedNodes.has(node)) {
-        selectedNodes.clear();
-        selectedNodes.add(node);
-        renderNodeSelection();
-      }
-      const startPositions = new Map();
-      selectedNodes.forEach(selected => {
-        startPositions.set(selected, { left: selected.offsetLeft, top: selected.offsetTop });
-        selected.classList.add("is-dragging");
-      });
-      dragState = {
-        node,
-        pointerId: event.pointerId,
-        startPointer: workspacePointFromClient(event.clientX, event.clientY),
-        startPositions
-      };
-      // Keep pointer capture on the stationary workspace. Capturing the
-      // moving header can interrupt subsequent pointer events in some browsers.
-      workspace.setPointerCapture(event.pointerId);
-      event.preventDefault();
-    });
-    // Drag movement and completion are handled at document level below.
-    // This avoids losing pointer events when a dynamically cloned node is moved
-    // or the pointer leaves its header while pointer capture is being released.
-    node.querySelectorAll("input, select, textarea").forEach(field => {
-      field.addEventListener("input", save);
-      field.addEventListener("change", save);
-    });
-  }
-
   nodes.forEach(registerDynamicNode);
-
-  document.addEventListener("pointermove", event => {
-    if (dragState && dragState.pointerId === event.pointerId) {
-      const currentPointer = workspacePointFromClient(event.clientX, event.clientY);
-      const dx = currentPointer.x - dragState.startPointer.x;
-      const dy = currentPointer.y - dragState.startPointer.y;
-      dragState.startPositions.forEach((position, selected) => {
-        const left = Math.max(0, Math.min(workspace.clientWidth - selected.offsetWidth, position.left + dx));
-        const top = Math.max(0, Math.min(workspace.clientHeight - selected.offsetHeight, position.top + dy));
-        selected.style.left = left + "px";
-        selected.style.top = top + "px";
-      });
-      draw();
-    }
-    if (wireState && wireState.pointerId === event.pointerId) {
-      const area = workspace.getBoundingClientRect();
-      wireState.pointer = { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom };
-      draw();
-    }
-  });
-
-  function finishNodeDrag(event) {
-    if (!dragState || dragState.pointerId !== event.pointerId) return;
-    dragState.startPositions.forEach((position, selected) => selected.classList.remove("is-dragging"));
-    dragState = null;
-    save();
-    draw();
-  }
-  document.addEventListener("pointerup", finishNodeDrag);
-  document.addEventListener("pointercancel", finishNodeDrag);
-
-  function finishWire(event) {
-    if (!wireState || wireState.pointerId !== event.pointerId) return;
-    const targetPort = document.elementFromPoint(event.clientX, event.clientY)?.closest(".program-node-port-input");
-    const targetNode = targetPort?.closest(".program-node");
-    if (targetNode && targetNode.id !== wireState.from) {
-      // Заменяем только исходящее соединение текущей ноды.
-      // Существующие входящие соединения целевой ноды сохраняем.
-      edges = edges.filter(item => item.from !== wireState.from);
-      edges.push({ from: wireState.from, to: targetNode.id });
-    }
-    wireState = null;
-    save();
-    draw();
-  }
-  document.addEventListener("pointerup", finishWire);
-  document.addEventListener("pointercancel", event => {
-    if (!wireState || wireState.pointerId !== event.pointerId) return;
-    wireState = null;
-    save();
-    draw();
-  });
-
-  workspace.querySelectorAll("input, select, textarea").forEach(field => {
-    field.addEventListener("input", save);
-    field.addEventListener("change", save);
-  });
 
   if ("ResizeObserver" in window) {
     new ResizeObserver(() => draw()).observe(workspace);

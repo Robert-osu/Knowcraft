@@ -656,6 +656,10 @@
 
   async function connectWorld(type, config = {}) {
     const info = await worldSessions.connect(type, config);
+    if (uiDestroyed) {
+      await worldSessions.disconnect(info.id);
+      return info;
+    }
     if (!activeWorldId || !worldSessions.get(activeWorldId)) activeWorldId = info.id;
     refreshWorldOptions();
     watchActiveWorld();

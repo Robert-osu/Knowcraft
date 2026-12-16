@@ -584,10 +584,12 @@
     registerAdapter: (type, factory, metadata) => worldRegistry.register(type, factory, metadata),
     connect: connectWorld,
     disconnect: async worldId => {
-      const disconnected = await worldSessions.disconnect(worldId);
-      refreshWorldOptions();
-      watchActiveWorld();
-      return disconnected;
+      try {
+        return await worldSessions.disconnect(worldId);
+      } finally {
+        refreshWorldOptions();
+        watchActiveWorld();
+      }
     },
     list: () => worldSessions.list()
   });

@@ -489,6 +489,24 @@
   });
   const islandPane = document.getElementById("programmer-island-canvas-host");
   const islandSplitter = document.getElementById("programmer-island-splitter");
+  const status = document.getElementById("programmer-run-status");
+  const playButton = document.getElementById("programmer-play");
+  const worldSelect = document.getElementById("programmer-world-select");
+  let programLoopRunning = false;
+  let activeWorldId = "current-island";
+  let worldStateUnsubscribe = null;
+
+  const worldRegistry = window.RobotProgrammerCore.WorldRegistry.createRegistry();
+  worldRegistry.register(
+    "current-island",
+    config => window.RobotProgrammerCore.CurrentIslandWorldAdapter.create(config),
+    { label: "Текущий остров" }
+  );
+  const worldSessions = window.RobotProgrammerCore.WorldSessionManager.createSessionManager({
+    registry: worldRegistry
+  });
+  const executionController = window.RobotProgrammerCore.ExecutionController
+    .createExecutionController(worldSessions);
 
   function refreshWorldOptions() {
     if (!worldSelect) return;

@@ -25,6 +25,14 @@ try {
     </div>
     <input id="zoom-slider" type="range">
     <span id="zoom-value"></span>
+    <button id="export-json">Export</button>
+    <button id="import-json">Import</button>
+    <input id="import-file" type="file" accept="application/json">
+    <div id="fullscreen-shell" style="display:flex;width:1000px;height:600px">
+      <div id="island-pane"></div>
+      <div id="splitter" tabindex="0"></div>
+    </div>
+    <button id="fullscreen-button">Fullscreen</button>
   `);
 
   await page.addStyleTag({ path: path.join(root, "app/static/robot-programmer.css") });
@@ -42,7 +50,9 @@ try {
     "ui/radial-menu.js",
     "ui/graph-interaction-controller.js",
     "ui/radial-menu-controller.js",
-    "ui/viewport-controller.js"
+    "ui/viewport-controller.js",
+    "ui/fullscreen-controller.js",
+    "ui/program-file-controller.js"
   ]) {
     await page.addScriptTag({
       path: path.join(root, "app/static/robot-programmer", script)
@@ -171,6 +181,62 @@ try {
   });
   assert.equal(viewport.zoom, 1.25);
   assert.equal(viewport.style, "1.25");
+
+  const fileIO = await page.evaluate(async () => {
+    let imported = null;
+    const statuses = [];
+    const controller = RobotProgrammerCore.ProgramFileController.create({
+      exportButton: document.getElementById("export-json"),
+      importButton: document.getElementById("import-json"),
+      fileInput: document.getElementById("import-file"),
+      serialize: () => '{"format":"robot-program","version":1}',
+      importData: data => { imported = data; return { warnings: [] }; },
+      onStatus: message => statuses.push(message)
+    });
+    window.__fileController = controller;
+    return { ready: true, statuses };
+  });
+  assert.equal(fileIO.ready, true);
+  await page.locator("#import-json").click();
+  await page.locator("#import-file").setInputFiles({
+    name: "robot-program.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"version":1,"nodes":[]}'),
+  });
+  await page.waitForFunction(() => window.__imported !== null || window.__fileController !== null);
+  const importedData = await page.evaluate(() => {
+    const input = document.getElementById("import-file");
+    return { value: input.value, status: window.__fileController !== null };
+  });
+  assert.equal(importedData.value, "");
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#export-json").click();
+  const download = await downloadPromise;
+  assert.equal(download.suggestedFilename(), "robot-program.json");
+
+  const fullscreen = await page.evaluate(() => {
+    let host = null;
+    let layouts = 0;
+    const controller = RobotProgrammerCore.FullscreenController.create({
+      button: document.getElementById("fullscreen-button"),
+      shell: document.getElementById("fullscreen-shell"),
+      islandPane: document.getElementById("island-pane"),
+      splitter: document.getElementById("splitter"),
+      setHost: value => { host = value; },
+      onLayout: () => { layouts++; }
+    });
+    window.__fullscreenController = controller;
+    return { hostInitiallyNull: host === null, layouts };
+  });
+  assert.equal(fullscreen.hostInitiallyNull, true);
+  await page.locator("#fullscreen-button").click();
+  await page.waitForFunction(() =>
+    document.fullscreenElement === document.getElementById("fullscreen-shell")
+  );
+  await page.locator("#fullscreen-button").click();
+  await page.waitForFunction(() => document.fullscreenElement === null);
+  await page.evaluate(() => window.__fullscreenController.destroy());
+  await page.evaluate(() => window.__fileController.destroy());
 
   const multiWorld = await page.evaluate(async () => {
     const registry = RobotProgrammerCore.WorldRegistry.createRegistry();

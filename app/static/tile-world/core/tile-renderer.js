@@ -51,11 +51,21 @@
       const centerX = screenX + tileWidth / 2 + offsetX;
       const baseY = screenY + tileHeight + offsetY;
 
+      // Light comes from the lower-left, so the cast shadow stretches up-right.
       context.save();
-      context.fillStyle = appearance.shadowColor || "rgba(8, 10, 12, 0.34)";
+      context.fillStyle = appearance.shadowColor || "rgba(8, 10, 12, 0.38)";
+      context.shadowColor = "rgba(5, 8, 12, 0.28)";
+      context.shadowBlur = Math.max(1.5, tileWidth * 0.09);
       context.beginPath();
-      context.ellipse(centerX, screenY + tileHeight * 0.82, width * 0.34, tileHeight * 0.13, 0, 0, Math.PI * 2);
+      context.ellipse(
+        centerX + width * 0.14,
+        screenY + tileHeight * 0.67,
+        width * 0.39,
+        tileHeight * 0.15,
+        -0.18, 0, Math.PI * 2
+      );
       context.fill();
+      context.shadowBlur = 0;
       context.imageSmoothingEnabled = true;
       context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
         centerX - width / 2, baseY - height, width, height);
@@ -74,6 +84,27 @@
       hash = Math.imul(hash, 0x2c1b3c6d);
       hash ^= hash >>> 12;
       return (hash >>> 0) / 4294967295;
+    }
+
+    function drawRockShadow(context, cluster, tileWidth, tileHeight,
+      zoom, worldX, worldY, offsetX, offsetY) {
+      const elevation = cluster[0]?.elevation || 0;
+      if (elevation <= 0) return;
+      // A lower-left light source projects the raised silhouette toward upper-right.
+      const shiftX = elevation * zoom * 0.72;
+      const shiftY = -elevation * zoom * 0.42;
+      context.save();
+      context.fillStyle = "rgba(8, 10, 15, 0.30)";
+      context.shadowColor = "rgba(5, 8, 12, 0.22)";
+      context.shadowBlur = Math.max(2, tileWidth * 0.11);
+      context.beginPath();
+      for (const cell of cluster) {
+        const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX + shiftX;
+        const y = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY + shiftY;
+        context.rect(x, y, tileWidth, tileHeight);
+      }
+      context.fill();
+      context.restore();
     }
 
     function drawRockSideFaces(context, cluster, definition, source, tileWidth, tileHeight,
@@ -336,6 +367,13 @@
           }
         }
         clusters.push({ cells: cluster, definition: first.definition });
+      }
+
+      // Directional shadows are painted onto the ground before the raised geometry.
+      // The light source is consistently positioned off-screen at lower-left.
+      for (const cluster of clusters) {
+        drawRockShadow(context, cluster.cells, tileWidth, tileHeight,
+          zoom, worldX, worldY, offsetX, offsetY);
       }
 
       // Elevation is real geometry: exposed south edges become vertical faces

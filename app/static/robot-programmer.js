@@ -3,6 +3,9 @@
 
   const workspace = document.getElementById("programmer-workspace");
   const status = document.getElementById("programmer-run-status");
+  let workspaceViewport = null;
+  let minimap = null;
+  let minimapSvg = null;
   let minimapView = null;
   const visiblePath = document.getElementById("programmer-main-connection");
   const previewPath = document.getElementById("programmer-preview-connection");

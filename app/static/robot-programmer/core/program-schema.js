@@ -111,7 +111,9 @@
         validation.errors.map(item => item.message).join("; "));
     }
     program.requiredCapabilities = validation.requiredCapabilities;
-    warnings.push(...validation.warnings);
+    warnings.push(...validation.warnings.filter(warning =>
+      warning.code !== "CAPABILITY_METADATA_OUTDATED"
+    ));
     return { program, warnings };
   }
 

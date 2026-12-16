@@ -82,18 +82,21 @@ try {
 
     window.__robotCalls = [];
     let activeMode = null;
+    window.__robotActiveMode = null;
     const emit = detail => window.dispatchEvent(new CustomEvent(
       "devroadmap:program-loop-state", { detail }
     ));
     window.DevRoadmapRobot = {
       runProgram(commands) {
         activeMode = "once";
+        window.__robotActiveMode = activeMode;
         window.__robotCalls.push({ mode: "once", commands });
         emit({ mode: "once", running: true });
         return true;
       },
       startProgramLoop(commands) {
         activeMode = "loop";
+        window.__robotActiveMode = activeMode;
         window.__robotCalls.push({ mode: "loop", commands });
         emit({ mode: "loop", running: true });
         return true;
@@ -101,6 +104,7 @@ try {
       stopProgramLoop() {
         const mode = activeMode || "loop";
         activeMode = null;
+        window.__robotActiveMode = null;
         emit({ mode, running: false, reason: "stopped" });
         return true;
       },
@@ -150,14 +154,16 @@ try {
   );
   assert.match(await page.locator("#programmer-play").textContent(), /Стоп/);
   await page.locator("#programmer-play").click();
-  await page.waitForFunction(() =>
-    !window.RobotProgrammerWorldRuntime.execution.getState("current-island").running
-  );
+  await page.waitForTimeout(250);
   const stoppedUI = await page.evaluate(() => ({
     text: document.getElementById("programmer-play").textContent,
     status: document.getElementById("programmer-run-status").textContent,
-    state: window.RobotProgrammerWorldRuntime.execution.getState("current-island")
+    state: window.RobotProgrammerWorldRuntime.execution.getState("current-island"),
+    activeMode: window.__robotActiveMode,
+    calls: window.__robotCalls
   }));
+  assert.equal(stoppedUI.state.running, false, JSON.stringify(stoppedUI));
+  assert.equal(stoppedUI.activeMode, null, JSON.stringify(stoppedUI));
   assert.match(stoppedUI.text, /Плей/, JSON.stringify(stoppedUI));
 
   await page.locator("#programmer-run-once").click();

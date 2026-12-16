@@ -1,0 +1,69 @@
+"use strict";
+
+(function (root, factory) {
+  let compiler = root?.RobotProgrammerCore?.CommandCompiler || null;
+  if (typeof module !== "undefined" && module.exports) {
+    compiler = compiler || require("./command-compiler.js");
+    module.exports = factory(compiler);
+  } else {
+    const api = factory(compiler);
+    root.RobotProgrammerCore = root.RobotProgrammerCore || {};
+    root.RobotProgrammerCore.ExecutionController = api;
+  }
+})(typeof window !== "undefined" ? window : globalThis, function (CommandCompiler) {
+  function createExecutionController(sessionManager) {
+    if (!sessionManager) throw new TypeError("World session manager is required");
+    const activeRuns = new Map();
+
+    function compileFor(world, program) {
+      if (!world) throw new Error("No execution world selected");
+      return CommandCompiler.compile(program, {
+        targetWorldId: world.id,
+        worldCapabilities: world.getCapabilities()
+      });
+    }
+
+    async function runOnce(program, worldId) {
+      const world = worldId ? sessionManager.get(worldId) : sessionManager.getActive();
+      if (!world) throw new Error("Selected world is not connected");
+      if (activeRuns.has(world.id)) throw new Error("World is already executing a program");
+      const plan = compileFor(world, program);
+      activeRuns.set(world.id, { mode: "once", plan });
+      try {
+        const result = await world.run(plan);
+        if (!result?.accepted) throw new Error("World rejected the program");
+        return { ...result, plan };
+      } finally {
+        activeRuns.delete(world.id);
+      }
+    }
+
+    async function startLoop(program, worldId) {
+      const world = worldId ? sessionManager.get(worldId) : sessionManager.getActive();
+      if (!world) throw new Error("Selected world is not connected");
+      if (activeRuns.has(world.id)) throw new Error("World is already executing a program");
+      const plan = compileFor(world, program);
+      const result = await world.startLoop(plan);
+      if (!result?.accepted) throw new Error("World rejected the program loop");
+      activeRuns.set(world.id, { mode: "loop", plan });
+      return { ...result, plan };
+    }
+
+    async function stop(worldId) {
+      const world = worldId ? sessionManager.get(worldId) : sessionManager.getActive();
+      if (!world) return { stopped: false, reason: "not-connected" };
+      const result = await world.stop();
+      activeRuns.delete(world.id);
+      return result;
+    }
+
+    function getState(worldId) {
+      const run = activeRuns.get(worldId);
+      return run ? { running: true, mode: run.mode, plan: run.plan } : { running: false };
+    }
+
+    return Object.freeze({ runOnce, startLoop, stop, getState });
+  }
+
+  return Object.freeze({ createExecutionController });
+});

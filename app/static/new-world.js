@@ -47,8 +47,11 @@
   const SCAN_LIFETIME = 0.62;
   const SCAN_COUNT = 5;
   const SCAN_INTERVAL = SCAN_LIFETIME / SCAN_COUNT;
+  const SCAN_DURATION = 2.0;
   let scanHeld = false;
   let scanClock = 0;
+  let scanProgress = 0;
+  let scanTarget = null;
   let inspectedEntity = null;
   let inspectTimeout = 0;
 
@@ -188,6 +191,36 @@
     context.fillStyle = "#e8f7fa";
     context.fillText(coordinateText, panelX + 9, panelY + 10);
     context.restore();
+
+    if (scanHeld && scanTarget && !inspectedEntity) {
+      const progress = Math.min(1, scanProgress / SCAN_DURATION);
+      const centerX = width / 2;
+      const centerY = 64;
+      context.save();
+      context.fillStyle = "rgba(15, 20, 24, 0.9)";
+      context.beginPath();
+      context.arc(centerX, centerY, 29, 0, Math.PI * 2);
+      context.fill();
+      context.lineWidth = 4;
+      context.strokeStyle = "rgba(140, 239, 255, 0.22)";
+      context.beginPath();
+      context.arc(centerX, centerY, 21, 0, Math.PI * 2);
+      context.stroke();
+      context.strokeStyle = "#8cefff";
+      context.lineCap = "round";
+      context.beginPath();
+      context.arc(centerX, centerY, 21, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+      context.stroke();
+      context.fillStyle = "#e8f7fa";
+      context.font = "600 10px system-ui, sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText("SCAN", centerX, centerY);
+      context.fillStyle = "#c6d5da";
+      context.font = "11px system-ui, sans-serif";
+      context.fillText("Сканирование породы...", centerX, centerY + 43);
+      context.restore();
+    }
 
     if (inspectedEntity) {
       const panelWidth = Math.min(width - 32, 320);
@@ -677,6 +710,17 @@
       }
     }
     if (scanHeld) {
+      scanProgress = Math.min(SCAN_DURATION, scanProgress + delta);
+      if (scanProgress >= SCAN_DURATION && scanTarget) {
+        inspectedEntity = scanTarget;
+        scanTarget = null;
+        if (inspectTimeout) window.clearTimeout(inspectTimeout);
+        inspectTimeout = window.setTimeout(() => {
+          inspectedEntity = null;
+          inspectTimeout = 0;
+          resize();
+        }, 3600);
+      }
       scanClock += delta;
       while (scanClock >= SCAN_INTERVAL) {
         emitScan();
@@ -774,7 +818,7 @@
   }
 
   function inspectCurrentTile() {
-    if (!tileWorld?.entityRegistry) return;
+    if (!tileWorld?.entityRegistry) return null;
 
     // The robot's forward vector follows the same angle convention as its sprite
     // and scan animation. Inspect the adjacent tile in that direction, including
@@ -799,14 +843,7 @@
     const currentHitPoints = maxHitPoints
       ? (entityDurability.has(durabilityKey) ? entityDurability.get(durabilityKey) : maxHitPoints)
       : 0;
-    inspectedEntity = { ...entity, tileX, tileY, maxHitPoints, currentHitPoints };
-    if (inspectTimeout) window.clearTimeout(inspectTimeout);
-    resize();
-    inspectTimeout = window.setTimeout(() => {
-      inspectedEntity = null;
-      inspectTimeout = 0;
-      resize();
-    }, 3600);
+    return { ...entity, tileX, tileY, maxHitPoints, currentHitPoints };
   }
 
   function movementKey(event) {
@@ -831,8 +868,14 @@
       if (!event.repeat) {
         scanHeld = true;
         scanClock = 0;
+        scanProgress = 0;
+        inspectedEntity = null;
+        scanTarget = inspectCurrentTile();
+        if (inspectTimeout) {
+          window.clearTimeout(inspectTimeout);
+          inspectTimeout = 0;
+        }
         emitScan();
-        inspectCurrentTile();
         startMovementLoop();
       }
       return;
@@ -865,6 +908,8 @@
     if (event.code === "KeyE") {
       scanHeld = false;
       scanClock = 0;
+      scanProgress = 0;
+      scanTarget = null;
       // Scanning is a visual action only; it must never move or snap the robot.
       startMovementLoop();
       return;
@@ -883,6 +928,8 @@
     settling = false;
     scanHeld = false;
     scanClock = 0;
+    scanProgress = 0;
+    scanTarget = null;
     stopMovementLoop();
   });
 

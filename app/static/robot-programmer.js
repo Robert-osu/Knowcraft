@@ -796,8 +796,6 @@
 
   const fullscreenButton = document.getElementById("programmer-fullscreen");
   const workspaceShell = workspace.closest(".programmer-workspace-shell");
-  const islandPane = document.getElementById("programmer-island-canvas-host");
-  const islandSplitter = document.getElementById("programmer-island-splitter");
   workspaceViewport = document.getElementById("programmer-viewport");
   minimap = document.getElementById("programmer-minimap");
   minimapSvg = document.getElementById("programmer-minimap-svg");
@@ -997,6 +995,355 @@
 
 
 
+
+  const islandPane = document.getElementById("programmer-island-canvas-host");
+  const islandSplitter = document.getElementById("programmer-island-splitter");
+
+  function refreshWorldOptions() {
+    if (!worldSelect) return;
+    const worlds = worldSessions.list();
+    const selected = worlds.some(world => world.id === activeWorldId)
+      ? activeWorldId
+      : worlds[0]?.id || "current-island";
+    worldSelect.replaceChildren();
+    if (!worlds.length) {
+      const option = document.createElement("option");
+      option.value = "current-island";
+      option.textContent = "Текущий остров";
+      worldSelect.appendChild(option);
+    } else {
+      worlds.forEach(world => {
+        const option = document.createElement("option");
+        option.value = world.id;
+        option.textContent = world.name || world.id;
+        worldSelect.appendChild(option);
+      });
+    }
+    activeWorldId = selected;
+    worldSelect.value = selected;
+  }
+
+  function renderLoopState(event) {
+    if (event?.worldId && event.worldId !== activeWorldId) return;
+    const running = Boolean(event?.running);
+    programLoopRunning = running;
+    if (playButton) {
+      playButton.textContent = running ? "■ Стоп" : "▶ Плей";
+      playButton.setAttribute("aria-pressed", String(running));
+      playButton.classList.toggle("is-active", running);
+    }
+    if (status && event?.reason === "blocked") {
+      status.textContent = "Путь заблокирован — цикл остановлен";
+    } else if (status && event?.reason === "fall") {
+      status.textContent = "Робот падает — цикл остановлен";
+    } else if (status && running) {
+      status.textContent = "Программа выполняется по кругу…";
+    } else if (status && event?.reason === "stopped") {
+      status.textContent = "Программа остановлена";
+    }
+  }
+
+  function watchActiveWorld() {
+    worldStateUnsubscribe?.();
+    worldStateUnsubscribe = null;
+    if (worldSessions.get(activeWorldId)) {
+      worldStateUnsubscribe = worldSessions.subscribe(activeWorldId, renderLoopState);
+    }
+  }
+
+  async function connectWorld(type, config = {}) {
+    const info = await worldSessions.connect(type, config);
+    if (!activeWorldId || !worldSessions.get(activeWorldId)) activeWorldId = info.id;
+    refreshWorldOptions();
+    watchActiveWorld();
+    return info;
+  }
+
+  async function ensureActiveWorld() {
+    if (worldSessions.get(activeWorldId)) return worldSessions.get(activeWorldId);
+    if (activeWorldId === "current-island") {
+      await connectWorld("current-island", { id: "current-island" });
+      return worldSessions.get(activeWorldId);
+    }
+    throw new Error("Выбранный мир не подключён");
+  }
+
+  window.RobotProgrammerWorldRuntime = Object.freeze({
+    registry: worldRegistry,
+    sessions: worldSessions,
+    execution: executionController,
+    registerAdapter: (type, factory, metadata) => worldRegistry.register(type, factory, metadata),
+    connect: connectWorld,
+    disconnect: async worldId => {
+      const disconnected = await worldSessions.disconnect(worldId);
+      refreshWorldOptions();
+      watchActiveWorld();
+      return disconnected;
+    },
+    list: () => worldSessions.list()
+  });
+
+  worldSelect?.addEventListener("change", () => {
+    const nextId = worldSelect.value;
+    try {
+      worldSessions.setActive(nextId);
+      activeWorldId = nextId;
+      watchActiveWorld();
+      programLoopRunning = Boolean(executionController.getState(activeWorldId).running);
+      renderLoopState({ worldId: activeWorldId, running: programLoopRunning });
+    } catch (error) {
+      if (status) status.textContent = error.message;
+      refreshWorldOptions();
+    }
+  });
+
+  function buildProgramGraph() {
+    const bridge = window.RobotProgrammerCore?.DomEditorBridge;
+    if (!bridge) throw new Error("DOM bridge программатора не загружен");
+    const program = bridge.readProgram({
+      nodes,
+      edges,
+      startNodeId: startNode.id
+    });
+    if (programmerController) {
+      programmerController.replaceProgram(program);
+      return programmerController.getProgram();
+    }
+    return program;
+  }
+
+  function getProgramGraph() {
+    if (!edges.some(edge => edge.from === startNode.id)) {
+      if (status) status.textContent = "Сначала соедини ноды";
+      return null;
+    }
+    try {
+      // Read the committed editor controls before execution so invalid unsaved
+      // field values cannot fall back to an older valid controller snapshot.
+      const editedProgram = buildProgramGraph();
+      if (programmerController) programmerController.replaceProgram(editedProgram);
+      const program = programmerController
+        ? programmerController.getProgram()
+        : editedProgram;
+      const validation = window.RobotProgrammerCore.GraphValidator.validateProgram(program);
+      if (!validation.valid) {
+        throw new Error(validation.errors.map(item => item.message).join("; "));
+      }
+      const hasActions = window.RobotProgrammerCore.CommandCompiler.compile(program).commands.length > 0;
+      if (!hasActions) {
+        if (status) status.textContent = "В программе пока нет действий";
+        return null;
+      }
+      return program;
+    } catch (error) {
+      if (status) status.textContent = error.message;
+      return null;
+    }
+  }
+
+  playButton?.addEventListener("click", async () => {
+    if (programLoopRunning) {
+      try {
+        await executionController.stop(activeWorldId);
+      } catch (error) {
+        if (status) status.textContent = error.message;
+      }
+      return;
+    }
+    const program = getProgramGraph();
+    if (!program) return;
+    try {
+      await ensureActiveWorld();
+      const result = await executionController.startLoop(program, activeWorldId);
+      programLoopRunning = true;
+      renderLoopState({ worldId: activeWorldId, running: true });
+      if (!result.accepted && status) status.textContent = "Мир отклонил программу";
+      save();
+    } catch (error) {
+      programLoopRunning = false;
+      renderLoopState({ worldId: activeWorldId, running: false });
+      if (status) status.textContent = error.message;
+    }
+  });
+
+  // One-shot execution uses the same world-aware controller as loop execution.
+  const runSinglePass = async () => {
+    const program = getProgramGraph();
+    if (!program) return;
+    try {
+      await ensureActiveWorld();
+      const result = await executionController.runOnce(program, activeWorldId);
+      if (status) status.textContent = result.accepted ? "Программа выполняется…" : "Мир отклонил программу";
+      save();
+    } catch (error) {
+      if (status) status.textContent = error.message;
+    }
+  };
+  document.getElementById("programmer-run-once")?.addEventListener("click", runSinglePass);
+  document.getElementById("programmer-run-step")?.addEventListener("click", runSinglePass);
+
+  function startWire(event, sourceNode, reconnect, previousTo) {
+    if (event.button !== 0) return;
+    const area = workspace.getBoundingClientRect();
+    // Как только начинаем тянуть усик из ноды, сразу убираем её прежний выход.
+    // Поэтому у источника никогда не отображается два исходящих соединения.
+    edges = edges.filter(item => item.from !== sourceNode.id);
+    wireState = {
+      from: sourceNode.id,
+      pointerId: event.pointerId,
+      pointer: { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom }
+    };
+    // Capture on the stable workspace, not on a port/node that may move
+    // underneath the pointer while the connection is being dragged.
+    workspace.setPointerCapture(event.pointerId);
+    save();
+    draw(wireState.pointer);
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  function registerDynamicNode(node) {
+    if (registeredNodes.has(node)) return;
+    registeredNodes.add(node);
+    port(node, "output")?.addEventListener("pointerdown", event => startWire(event, node, false, null));
+    port(node, "input")?.addEventListener("pointerdown", event => {
+      const edge = edges.find(item => item.to === node.id);
+      if (!edge) return;
+      const source = nodes.find(item => item.id === edge.from);
+      if (source) startWire(event, source, true, node.id);
+    });
+
+    const header = node.querySelector(".program-node-header");
+    header?.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || event.target.closest(".program-node-port")) return;
+      if (event.ctrlKey || event.metaKey || event.shiftKey) {
+        if (selectedNodes.has(node)) selectedNodes.delete(node);
+        else selectedNodes.add(node);
+        renderNodeSelection();
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (!selectedNodes.has(node)) {
+        selectedNodes.clear();
+        selectedNodes.add(node);
+        renderNodeSelection();
+      }
+      const startPositions = new Map();
+      selectedNodes.forEach(selected => {
+        startPositions.set(selected, { left: selected.offsetLeft, top: selected.offsetTop });
+        selected.classList.add("is-dragging");
+      });
+      dragState = {
+        node,
+        pointerId: event.pointerId,
+        startPointer: workspacePointFromClient(event.clientX, event.clientY),
+        startPositions
+      };
+      // Keep pointer capture on the stationary workspace. Capturing the
+      // moving header can interrupt subsequent pointer events in some browsers.
+      workspace.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    // Drag movement and completion are handled at document level below.
+    // This avoids losing pointer events when a dynamically cloned node is moved
+    // or the pointer leaves its header while pointer capture is being released.
+    node.querySelectorAll("input, select, textarea").forEach(field => {
+      field.addEventListener("input", save);
+      field.addEventListener("change", save);
+    });
+  }
+
+  nodes.forEach(registerDynamicNode);
+
+  document.addEventListener("pointermove", event => {
+    if (dragState && dragState.pointerId === event.pointerId) {
+      const currentPointer = workspacePointFromClient(event.clientX, event.clientY);
+      const dx = currentPointer.x - dragState.startPointer.x;
+      const dy = currentPointer.y - dragState.startPointer.y;
+      dragState.startPositions.forEach((position, selected) => {
+        const left = Math.max(0, Math.min(workspace.clientWidth - selected.offsetWidth, position.left + dx));
+        const top = Math.max(0, Math.min(workspace.clientHeight - selected.offsetHeight, position.top + dy));
+        selected.style.left = left + "px";
+        selected.style.top = top + "px";
+      });
+      draw();
+    }
+    if (wireState && wireState.pointerId === event.pointerId) {
+      const area = workspace.getBoundingClientRect();
+      wireState.pointer = { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom };
+      draw();
+    }
+  });
+
+  function finishNodeDrag(event) {
+    if (!dragState || dragState.pointerId !== event.pointerId) return;
+    dragState.startPositions.forEach((position, selected) => selected.classList.remove("is-dragging"));
+    dragState = null;
+    save();
+    draw();
+  }
+  document.addEventListener("pointerup", finishNodeDrag);
+  document.addEventListener("pointercancel", finishNodeDrag);
+
+  function finishWire(event) {
+    if (!wireState || wireState.pointerId !== event.pointerId) return;
+    const targetPort = document.elementFromPoint(event.clientX, event.clientY)?.closest(".program-node-port-input");
+    const targetNode = targetPort?.closest(".program-node");
+    if (targetNode && targetNode.id !== wireState.from) {
+      // Заменяем только исходящее соединение текущей ноды.
+      // Существующие входящие соединения целевой ноды сохраняем.
+      edges = edges.filter(item => item.from !== wireState.from);
+      edges.push({ from: wireState.from, to: targetNode.id });
+    }
+    wireState = null;
+    save();
+    draw();
+  }
+  document.addEventListener("pointerup", finishWire);
+  document.addEventListener("pointercancel", event => {
+    if (!wireState || wireState.pointerId !== event.pointerId) return;
+    wireState = null;
+    save();
+    draw();
+  });
+
+  workspace.querySelectorAll("input, select, textarea").forEach(field => {
+    field.addEventListener("input", save);
+    field.addEventListener("change", save);
+  });
+
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(() => draw()).observe(workspace);
+  } else {
+    window.addEventListener("resize", () => draw());
+  }
+  function centerViewportOnWorkspace() {
+    if (!workspaceViewport || workspaceViewport.clientWidth <= 0 || workspaceViewport.clientHeight <= 0) return false;
+
+    // Центрируем обзор по группе нод, а не по пустой середине большого холста.
+    // Сами ноды и их сохранённые координаты при этом не меняются.
+    const bounds = nodes.reduce((area, node) => ({
+      left: Math.min(area.left, node.offsetLeft),
+      top: Math.min(area.top, node.offsetTop),
+      right: Math.max(area.right, node.offsetLeft + node.offsetWidth),
+      bottom: Math.max(area.bottom, node.offsetTop + node.offsetHeight)
+    }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+
+    if (!Number.isFinite(bounds.left)) return false;
+    const target = window.RobotProgrammerCore.ViewportGeometry.centerScroll({
+      bounds,
+      zoom: workspaceZoom,
+      clientWidth: workspaceViewport.clientWidth,
+      clientHeight: workspaceViewport.clientHeight,
+      scrollWidth: workspace.scrollWidth,
+      scrollHeight: workspace.scrollHeight
+    });
+    workspaceViewport.scrollTo({ left: target.left, top: target.top, behavior: "instant" });
+    renderMinimap();
+    return true;
+  }
+
   function centerViewportAfterLayout() {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       restoreCameraOrCenter();
@@ -1006,6 +1353,10 @@
 
   // При загрузке приложение может восстановить программатор программно,
   // поэтому ждём событие после снятия .hidden, а не только клик по меню.
+  window.addEventListener("devroadmap:view-changed", event => {
+    if (event.detail?.view === "programmer") centerViewportAfterLayout();
+  });
+  document.querySelector('.nav-item[data-view="programmer"]')?.addEventListener("click", centerViewportAfterLayout);
   const fullscreenController = window.RobotProgrammerCore.FullscreenController.create({
     button: fullscreenButton,
     shell: workspaceShell,
@@ -1021,9 +1372,4 @@
       if (status) status.textContent = "Не удалось открыть редактор на весь экран";
     }
   });
-
-  window.addEventListener("devroadmap:view-changed", event => {
-    if (event.detail?.view === "programmer") centerViewportAfterLayout();
-  });
-  document.querySelector('.nav-item[data-view="programmer"]')?.addEventListener("click", centerViewportAfterLayout);
 })();

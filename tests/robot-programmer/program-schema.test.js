@@ -102,4 +102,7 @@ test("legacy migration derives capabilities only from the executable path", () =
   assert.ok(result.warnings.some(warning =>
     warning.code === "UNREACHABLE_NODE" && warning.nodeId === "program-node-turn-quick-2"
   ));
+  assert.equal(result.warnings.some(warning =>
+    warning.code === "CAPABILITY_METADATA_OUTDATED"
+  ), false);
 });

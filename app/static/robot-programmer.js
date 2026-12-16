@@ -868,6 +868,7 @@
     programFileController.destroy();
     viewportController.destroy();
     fullscreenController.destroy();
+    executionController.destroy();
     await worldSessions.disconnectAll();
     delete window.RobotProgrammerWorldRuntime;
     delete window.RobotProgrammerUI;

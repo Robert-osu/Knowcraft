@@ -3,6 +3,7 @@
 
   const workspace = document.getElementById("programmer-workspace");
   const status = document.getElementById("programmer-run-status");
+  let minimapView = null;
   const visiblePath = document.getElementById("programmer-main-connection");
   const previewPath = document.getElementById("programmer-preview-connection");
   const hitPath = document.getElementById("programmer-connection-hit");
@@ -545,7 +546,6 @@
   });
   minimap = document.getElementById("programmer-minimap");
   minimapSvg = document.getElementById("programmer-minimap-svg");
-  let minimapView = null;
   minimapView = window.RobotProgrammerCore.MinimapView.create({
     svg: minimapSvg,
     workspace,

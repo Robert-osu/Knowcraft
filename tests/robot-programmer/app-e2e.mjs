@@ -46,7 +46,15 @@ const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const pageErrors = [];
+  const consoleErrors = [];
+  const failedRequests = [];
   page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  page.on("requestfailed", request => failedRequests.push({
+    url: request.url(), error: request.failure()?.errorText
+  }));
 
   // The E2E suite exercises the real application markup and programmer modules.
   // Unrelated application subsystems and the Three.js scene are intentionally stubbed.
@@ -104,11 +112,22 @@ try {
     };
   });
 
-  await page.goto(origin + "/index.html");
-  await page.waitForFunction(() =>
-    Boolean(window.RobotProgrammerUI && window.RobotProgrammerWorldRuntime &&
-      window.RobotProgrammerCore?.programmerController)
-  );
+  await page.goto(origin + "/index.html", { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(1000);
+  const startup = await page.evaluate(() => ({
+    readyState: document.readyState,
+    core: Object.keys(window.RobotProgrammerCore || {}),
+    hasUI: Boolean(window.RobotProgrammerUI),
+    hasRuntime: Boolean(window.RobotProgrammerWorldRuntime),
+    programmerScripts: [...document.scripts].map(script => script.src).filter(src =>
+      src.includes("robot-programmer")
+    )
+  }));
+  if (!startup.hasUI || !startup.hasRuntime) {
+    throw new Error("Programmer bootstrap failed: " + JSON.stringify({
+      startup, pageErrors, consoleErrors, failedRequests
+    }));
+  }
   await page.evaluate(() => {
     document.getElementById("programmer-view").classList.remove("hidden");
   });

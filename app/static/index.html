@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="/static/robot-programmer.css?v=help-single-tooltip-1">
   <link rel="stylesheet" href="/static/design-system.css?v=loading-theme-1">
   <script>
-    // Accept at most one real user click every 300 ms across the whole interface.
+    // Rate-limit ordinary real clicks; critical toggles can opt out with data-allow-rapid-click.
     // Ignore synthetic clicks used internally (for example, opening a file picker).
     (() => {
       let lastAcceptedClickAt = Number.NEGATIVE_INFINITY;

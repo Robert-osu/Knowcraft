@@ -130,7 +130,7 @@
   function isTypingTarget(target) {
     return target instanceof HTMLElement && (
       target.isContentEditable ||
-      /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName)
+      /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
     );
   }
 

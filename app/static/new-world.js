@@ -7,6 +7,7 @@
 
   const STORAGE_KEY = "knowcraft-current-world";
   const ZOOM_STORAGE_KEY = "knowcraft-topdown-2d-expanded";
+  const DIRECTION_STORAGE_KEY = "knowcraft-topdown-2d-direction";
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
   const context = canvas.getContext("2d", { alpha: false });
@@ -18,7 +19,12 @@
   let hostResizeObserver = null;
   let tileWorld = null;
   let explorerImage = null;
-  const player = { x: TILE_SIZE / 2, y: TILE_SIZE / 2, facingAngle: 0 };
+  let savedFacingAngle = 0;
+  try {
+    const storedAngle = Number(localStorage.getItem(DIRECTION_STORAGE_KEY));
+    if (Number.isFinite(storedAngle)) savedFacingAngle = storedAngle;
+  } catch (_) { /* Storage may be unavailable. */ }
+  const player = { x: TILE_SIZE / 2, y: TILE_SIZE / 2, facingAngle: savedFacingAngle };
   const pressedKeys = new Set();
   const MOVE_SPEED = 150;
   let movementFrame = 0;
@@ -353,6 +359,8 @@
       player.x += dx * travel;
       player.y += dy * travel;
       player.facingAngle = Math.atan2(-dx, dy);
+      try { localStorage.setItem(DIRECTION_STORAGE_KEY, String(player.facingAngle)); }
+      catch (_) { /* Storage may be unavailable. */ }
       trailClock += delta;
       while (trailClock >= 0.055) {
         emitTrail(dx, dy);

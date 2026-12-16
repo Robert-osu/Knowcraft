@@ -45,6 +45,7 @@ const definitions = [
     properties: {
       walkable: false,
       mineable: true,
+      durability: 3,
       buildable: false
     }
   },
@@ -64,6 +65,7 @@ const definitions = [
     properties: {
       walkable: false,
       mineable: true,
+      durability: 5,
       buildable: false
     }
   }

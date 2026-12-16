@@ -151,8 +151,14 @@ try {
   assert.match(await page.locator("#programmer-play").textContent(), /Стоп/);
   await page.locator("#programmer-play").click();
   await page.waitForFunction(() =>
-    document.getElementById("programmer-play").textContent.includes("Плей")
+    !window.RobotProgrammerWorldRuntime.execution.getState("current-island").running
   );
+  const stoppedUI = await page.evaluate(() => ({
+    text: document.getElementById("programmer-play").textContent,
+    status: document.getElementById("programmer-run-status").textContent,
+    state: window.RobotProgrammerWorldRuntime.execution.getState("current-island")
+  }));
+  assert.match(stoppedUI.text, /Плей/, JSON.stringify(stoppedUI));
 
   await page.locator("#programmer-run-once").click();
   await page.waitForFunction(() =>

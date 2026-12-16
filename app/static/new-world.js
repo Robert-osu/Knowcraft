@@ -652,6 +652,19 @@
     if (!key) return;
     event.preventDefault();
     pressedKeys.add(key);
+    // Turn immediately on input, even if the key is released before the next
+    // animation frame or the attempted step is blocked by an obstacle.
+    let facingX = 0;
+    let facingY = 0;
+    if (pressedKeys.has("a")) facingX -= 1;
+    if (pressedKeys.has("d")) facingX += 1;
+    if (pressedKeys.has("w")) facingY -= 1;
+    if (pressedKeys.has("s")) facingY += 1;
+    if (facingX || facingY) {
+      player.facingAngle = Math.atan2(-facingX, facingY);
+      try { localStorage.setItem(DIRECTION_STORAGE_KEY, String(player.facingAngle)); }
+      catch (_) { /* Storage may be unavailable. */ }
+    }
     startMovementLoop();
   }, true);
 

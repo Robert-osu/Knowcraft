@@ -524,3 +524,23 @@ body:has(#programmer-view:not(.hidden)){
     max-width: 220px;
   }
 }
+
+/* Selection marquee: keep the canvas readable while dragging across nodes. */
+.programmer-selection-box {
+  border: 1px dashed rgba(76, 99, 205, .95);
+  border-radius: 3px;
+  background: rgba(83, 105, 220, .035);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .55) inset;
+  pointer-events: none;
+}
+
+/* The minimap viewport is a locator frame, not a filled overlay over nodes. */
+.programmer-minimap-viewport {
+  fill: none;
+  fill-opacity: 0;
+  stroke: rgba(65, 86, 190, .95);
+  stroke-width: 1.7;
+  stroke-dasharray: 4 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}

@@ -1366,9 +1366,13 @@
       return null;
     }
     try {
+      // Read the committed editor controls before execution so invalid unsaved
+      // field values cannot fall back to an older valid controller snapshot.
+      const editedProgram = buildProgramGraph();
+      if (programmerController) programmerController.replaceProgram(editedProgram);
       const program = programmerController
         ? programmerController.getProgram()
-        : buildProgramGraph();
+        : editedProgram;
       const validation = window.RobotProgrammerCore.GraphValidator.validateProgram(program);
       if (!validation.valid) {
         throw new Error(validation.errors.map(item => item.message).join("; "));

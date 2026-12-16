@@ -540,7 +540,7 @@ body:has(#programmer-view:not(.hidden)){
   fill-opacity: 0;
   stroke: rgba(65, 86, 190, .95);
   stroke-width: 1.7;
-  stroke-dasharray: 4 2;
+  stroke-dasharray: none;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }

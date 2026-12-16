@@ -32,6 +32,13 @@
       const required = ["getInfo", "getCapabilities", "connect", "disconnect", "run", "startLoop", "stop", "subscribe"];
       const missing = required.filter(method => typeof world[method] !== "function");
       if (missing.length) throw new Error("World adapter is missing methods: " + missing.join(", "));
+      const info = world.getInfo();
+      if (!info || typeof info.type !== "string" || !info.type.trim()) {
+        throw new Error("World adapter getInfo() must provide a stable type");
+      }
+      if (world.exclusive !== undefined && typeof world.exclusive !== "boolean") {
+        throw new Error("World adapter exclusive flag must be boolean");
+      }
       return world;
     }
 

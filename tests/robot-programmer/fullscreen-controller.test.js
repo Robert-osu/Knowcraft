@@ -17,9 +17,11 @@ function element(width = 1000) {
     removeEventListener(name) { listeners.delete(name); },
     setAttribute(name, value) { attributes[name] = value; },
     getBoundingClientRect() { return { left: 0, width }; },
-    setPointerCapture() {},
-    hasPointerCapture() { return true; },
-    releasePointerCapture() {},
+    captured: [],
+    released: [],
+    setPointerCapture(id) { this.captured.push(id); },
+    hasPointerCapture(id) { return this.captured.includes(id); },
+    releasePointerCapture(id) { this.released.push(id); },
     async requestFullscreen() {},
   };
 }
@@ -55,6 +57,27 @@ test("controls fullscreen state, island host, and responsive split ratio", () =>
   controller.destroy();
   assert.equal(documentListeners.size, 0);
   assert.equal(hostCalls.at(-1), null);
+});
+
+test("releases splitter capture and exits fullscreen on destroy", () => {
+  const button = element(), shell = element(500), splitter = element();
+  const documentRef = {
+    fullscreenElement: shell,
+    addEventListener() {},
+    removeEventListener() {},
+    async exitFullscreen() { this.fullscreenElement = null; }
+  };
+  const controller = moduleApi.create({
+    button, shell, splitter, documentRef,
+    storage: { getItem: () => null, setItem() {} }
+  });
+  splitter.listeners.get("pointerdown")({
+    button: 0, pointerId: 7, clientX: 500, preventDefault() {}
+  });
+  assert.equal(splitter.attributes["aria-valuenow"], "64");
+  controller.destroy();
+  assert.deepEqual(splitter.released, [7]);
+  assert.equal(documentRef.fullscreenElement, null);
 });
 
 test("clamps split ratio and handles fullscreen failures through callback", async () => {

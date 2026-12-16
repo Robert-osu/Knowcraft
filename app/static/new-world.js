@@ -44,6 +44,8 @@
   const SCAN_INTERVAL = SCAN_LIFETIME / SCAN_COUNT;
   let scanHeld = false;
   let scanClock = 0;
+  let inspectedEntity = null;
+  let inspectTimeout = 0;
 
   function isActive() {
     try { return localStorage.getItem(STORAGE_KEY) !== "island-3d"; }
@@ -123,6 +125,29 @@
     context.fillStyle = "#e8f7fa";
     context.fillText(coordinateText, panelX + 9, panelY + 10);
     context.restore();
+
+    if (inspectedEntity) {
+      const panelWidth = Math.min(width - 32, 320);
+      const panelX = (width - panelWidth) / 2;
+      const panelY = 18;
+      context.save();
+      context.fillStyle = "rgba(15, 20, 24, 0.88)";
+      context.beginPath();
+      context.roundRect(panelX, panelY, panelWidth, 64, 10);
+      context.fill();
+      context.strokeStyle = "rgba(140, 239, 255, 0.55)";
+      context.lineWidth = 1;
+      context.stroke();
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillStyle = "#8cefff";
+      context.font = "600 13px system-ui, sans-serif";
+      context.fillText(`Перед тобой: ${inspectedEntity.name}`, width / 2, panelY + 22, panelWidth - 24);
+      context.fillStyle = "#e8f7fa";
+      context.font = "12px system-ui, sans-serif";
+      context.fillText(inspectedEntity.description, width / 2, panelY + 44, panelWidth - 24);
+      context.restore();
+    }
   }
 
   function drawTrail(width, height) {
@@ -224,6 +249,8 @@
   }
 
   async function initializeTileWorld() {
+    const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-1");
+    const entityRegistry = entityModule.createWorldEntityRegistry();
     const api = window.KnowcraftTileWorld;
     if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator) {
       throw new Error("Tile World Core modules are not available");
@@ -252,7 +279,8 @@
       map: api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE }),
       registry,
       variationProvider: api.TileVariationGenerator.create({ seed: 20261216 }),
-      renderer: api.TileRenderer.createRenderer({ background: GROUND_COLOR })
+      renderer: api.TileRenderer.createRenderer({ background: GROUND_COLOR }),
+      entityRegistry
     };
     resize();
   }
@@ -403,6 +431,27 @@
     }
   }
 
+  function inspectCurrentTile() {
+    if (!tileWorld?.entityRegistry) return;
+    const tileX = Math.floor(player.x / TILE_SIZE);
+    const tileY = Math.floor(player.y / TILE_SIZE);
+    const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
+    const entityId = typeof storedTile === "string"
+      ? storedTile
+      : storedTile?.id || storedTile?.tileId || tileIdFor(tileX, tileY);
+    inspectedEntity = tileWorld.entityRegistry.get(entityId) || {
+      name: "Неизвестная сущность",
+      description: "Для этого участка мира пока нет описания."
+    };
+    if (inspectTimeout) window.clearTimeout(inspectTimeout);
+    resize();
+    inspectTimeout = window.setTimeout(() => {
+      inspectedEntity = null;
+      inspectTimeout = 0;
+      resize();
+    }, 3600);
+  }
+
   function movementKey(event) {
     const codeMap = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" };
     if (codeMap[event.code]) return codeMap[event.code];
@@ -421,6 +470,7 @@
         scanHeld = true;
         scanClock = 0;
         emitScan();
+        inspectCurrentTile();
         startMovementLoop();
       }
       return;

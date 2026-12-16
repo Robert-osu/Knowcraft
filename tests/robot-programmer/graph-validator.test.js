@@ -86,7 +86,7 @@ test("accepts object-shaped world capability maps", () => {
 });
 
 test("warns about nodes disconnected from the start without rejecting the graph", () => {
-  const program = makeProgram(["move"]);
+  let program = makeProgram(["move"]);
   program = model.addNode(program, {
     id: "orphan",
     type: "empty",

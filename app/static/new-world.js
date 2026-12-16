@@ -103,7 +103,9 @@
       context.globalAlpha = alpha;
       context.translate(x, y);
       context.rotate(particle.angle);
-      context.drawImage(trailImage, -size * 0.38, -size * 0.8, size * 0.76, size * 1.6);
+      const trailWidth = size * 1.2;
+      const trailHeight = size * 0.82;
+      context.drawImage(trailImage, -trailWidth / 2, -trailHeight, trailWidth, trailHeight);
       context.restore();
     }
   }

@@ -221,10 +221,18 @@
   const nodeById = new Map(nodes.map(node => [node.id, node]));
   const storageKey = "devroadmap.robot-programmer.v1";
   let programStorage = null;
+  let programmerController = null;
   try {
     programStorage = window.RobotProgrammerCore?.ProgramStorage?.createStorageAdapter();
+    programmerController = window.RobotProgrammerCore?.ProgrammerController?.create({
+      storage: programStorage,
+      programId: "default"
+    });
+    if (programmerController) {
+      window.RobotProgrammerCore.programmerController = programmerController;
+    }
   } catch (error) {
-    console.warn("Не удалось инициализировать хранилище программ:", error);
+    console.warn("Не удалось инициализировать контроллер программ:", error);
   }
   let dragState = null;
   let wireState = null;
@@ -733,9 +741,9 @@
   function save() {
     try {
       localStorage.setItem(storageKey, JSON.stringify(snapshot()));
-      if (programStorage) {
-        const program = buildProgramGraph();
-        programStorage.save("default", program);
+      if (programmerController) {
+        programmerController.replaceProgram(buildProgramGraph());
+        programmerController.save();
       }
     } catch (error) {
       console.warn("Не удалось сохранить программу робота:", error);
@@ -882,8 +890,8 @@
 
   function restore() {
     try {
-      if (programStorage) {
-        const canonical = programStorage.load("default");
+      if (programmerController) {
+        const canonical = programmerController.load();
         if (canonical?.program) {
           applyCanonicalProgram(canonical.program);
           if (canonical.warnings.length && status) {
@@ -895,8 +903,11 @@
       const raw = localStorage.getItem(storageKey);
       if (raw) {
         applyProgram(JSON.parse(raw));
-        if (programStorage) {
-          try { programStorage.save("default", buildProgramGraph()); } catch (_) {}
+        if (programmerController) {
+          try {
+            programmerController.replaceProgram(buildProgramGraph());
+            programmerController.save();
+          } catch (_) {}
         }
       }
     } catch (error) {
@@ -909,7 +920,10 @@
     save();
     let serialized;
     try {
-      serialized = window.RobotProgrammerCore.ProgramSchema.serialize(buildProgramGraph());
+      programmerController?.replaceProgram(buildProgramGraph());
+      serialized = programmerController
+        ? programmerController.exportData()
+        : window.RobotProgrammerCore.ProgramSchema.serialize(buildProgramGraph());
     } catch (error) {
       if (status) status.textContent = "Нельзя экспортировать программу: " + error.message;
       return;
@@ -928,11 +942,14 @@
     reader.onload = () => {
       try {
         const data = JSON.parse(String(reader.result || ""));
-        const normalized = window.RobotProgrammerCore.ProgramSchema.normalize(data);
+        const normalized = programmerController
+          ? programmerController.importData(data)
+          : window.RobotProgrammerCore.ProgramSchema.normalize(data);
         if (data && Array.isArray(data.connections) && [1, 2, 3, 4].includes(data.version)) {
           // Legacy versions 1–4 store normalized percentage coordinates.
           // Let the legacy importer restore those positions before writing the new canonical format.
           applyProgram(data);
+          programmerController?.replaceProgram(buildProgramGraph());
         } else {
           applyCanonicalProgram(normalized.program);
         }
@@ -1407,11 +1424,16 @@
   function buildProgramGraph() {
     const bridge = window.RobotProgrammerCore?.DomEditorBridge;
     if (!bridge) throw new Error("DOM bridge программатора не загружен");
-    return bridge.readProgram({
+    const program = bridge.readProgram({
       nodes,
       edges,
       startNodeId: startNode.id
     });
+    if (programmerController) {
+      programmerController.replaceProgram(program);
+      return programmerController.getProgram();
+    }
+    return program;
   }
 
   function getProgramGraph() {

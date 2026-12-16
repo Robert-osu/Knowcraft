@@ -53,7 +53,7 @@
   }
 
   function tileIdFor(x, y) {
-    if (!Number.isInteger(x) || !Number.isInteger(y)) return "earth-warm";
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return "earth";
     // Stable coordinate hash: a light scatter of rock outcrops, identical
     // after moving around the world or reopening the page.
     let hash = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b);
@@ -61,7 +61,7 @@
     hash ^= hash >>> 15;
     hash = Math.imul(hash, 0x2c1b3c6d);
     hash ^= hash >>> 12;
-    return (hash >>> 0) % 100 < 8 ? "stone-cliff" : "earth-warm";
+    return (hash >>> 0) % 100 < 8 ? "stone-cliff" : "earth";
   }
 
   function ensureVisibleTiles(width, height, worldLeft, worldTop) {
@@ -92,7 +92,7 @@
       height,
       worldX: worldLeft,
       worldY: worldTop,
-      defaultTileId: "earth-warm",
+      defaultTileId: "earth",
       variationProvider: tileWorld.variationProvider
     });
 
@@ -295,7 +295,7 @@
     });
     const map = api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
     // Keep the explorer on the original earth tile, away from scattered rock.
-    map.setTile(0, 0, "earth-gravel", "ground");
+    map.setTile(0, 0, "earth", "ground");
     tileWorld = {
       map,
       registry,

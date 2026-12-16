@@ -152,6 +152,21 @@
         to: idMap.get(edge.to)
       })).filter(edge => edge.from && edge.to);
       applyProgram({ version: 5, nodes: legacyNodes, connections });
+
+      // The DOM adapter may need to assign a restorable legacy DOM id to a
+      // canonical node id (for example, an imported "move-1"). Keep the
+      // canonical model in the exact same identity space as the rendered DOM,
+      // otherwise later drag operations cannot update the persisted node.
+      return {
+        ...program,
+        startNodeId: idMap.get(program.startNodeId),
+        nodes: program.nodes.map(node => ({ ...node, id: idMap.get(node.id) })),
+        edges: program.edges.map(edge => ({
+          ...edge,
+          from: idMap.get(edge.from),
+          to: idMap.get(edge.to)
+        }))
+      };
     }
 
     return Object.freeze({ snapshot, applyProgram, applyCanonicalProgram });

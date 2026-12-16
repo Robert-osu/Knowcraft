@@ -115,3 +115,20 @@ test("commits editor operations through ProgrammerController instead of rebuildi
   assert.match(programmerJs, /const currentProgram = programmerController/);
   assert.match(programmerJs, /invalidDraftNodes\.size/);
 });
+
+
+test("exposes deterministic teardown for all controllers and observers", () => {
+  for (const marker of [
+    "window.RobotProgrammerUI = Object.freeze({ destroy: destroyProgrammerUI })",
+    "graphInteraction.destroy()",
+    "radialMenuController.destroy()",
+    "keyboardShortcuts.destroy()",
+    "programFileController.destroy()",
+    "viewportController.destroy()",
+    "fullscreenController.destroy()",
+    "resizeObserver?.disconnect()",
+    "worldSessions.disconnectAll()"
+  ]) {
+    assert.ok(programmerJs.includes(marker), "Missing teardown: " + marker);
+  }
+});

@@ -346,7 +346,7 @@
           const screenY = (y * map.tileHeight - worldY) * zoom + offsetY;
           const transform = transformFor(x, y);
           if (defaultTile && !map.getTile(x, y, "ground")) {
-            drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, transform, deferredRockOverlays);
+            drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, transform);
           }
           layerNames.forEach(layerName => {
             const cell = map.getTile(x, y, layerName);

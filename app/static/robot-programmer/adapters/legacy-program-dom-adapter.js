@@ -130,7 +130,9 @@
           const template = domBridge.templateForType(node.type, documentRef);
           if (!template) throw new Error("Неизвестный тип ноды: " + node.type);
           const prefix = template.id + "-";
-          if (node.id.startsWith(prefix)) {
+          const isRestorableDomId = nodeById.has(node.id) ||
+            Boolean(domBridge.templateForSavedId(node.id, documentRef));
+          if (node.id.startsWith(prefix) && isRestorableDomId) {
             domId = node.id;
           } else {
             sequenceByType[node.type] += 1;

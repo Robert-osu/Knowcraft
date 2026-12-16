@@ -6,6 +6,7 @@
   if (!canvas || !holder) return;
 
   const STORAGE_KEY = "knowcraft-current-world";
+  const ZOOM_STORAGE_KEY = "knowcraft-topdown-2d-expanded";
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
   const context = canvas.getContext("2d", { alpha: false });
@@ -470,6 +471,7 @@
   function openZoom() {
     if (!overlay) createOverlay();
     zoomed = true;
+    try { localStorage.setItem(ZOOM_STORAGE_KEY, "true"); } catch (_) { /* Storage may be unavailable. */ }
     overlay.hidden = false;
     canvas.style.width = "";
     canvas.style.height = "";
@@ -488,6 +490,7 @@
     scanClock = 0;
     stopMovementLoop();
     zoomed = false;
+    try { localStorage.removeItem(ZOOM_STORAGE_KEY); } catch (_) { /* Storage may be unavailable. */ }
     holder.insertBefore(canvas, originalNextSibling);
     activeViewport = holder;
     overlay.hidden = true;
@@ -542,6 +545,17 @@
   canvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());
   requestAnimationFrame(resize);
+
+  // Restore the expanded game view after a page reload when the 2D world
+  // was active and the player had left its overlay open.
+  let restoreExpandedView = false;
+  try { restoreExpandedView = localStorage.getItem(ZOOM_STORAGE_KEY) === "true"; }
+  catch (_) { /* Storage may be unavailable. */ }
+  if (restoreExpandedView && isActive()) {
+    requestAnimationFrame(() => {
+      if (isActive() && !zoomed) openZoom();
+    });
+  }
 
   initializeTileWorld().catch(error => {
     console.warn("[TileWorld] Could not load underground earth textures:", error);

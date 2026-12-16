@@ -83,10 +83,6 @@
       context.lineTo(left + halfBase, bottom - tileHeight * 0.12);
       context.closePath();
       context.clip();
-      // Opaque rock backing prevents transparent pixels in the source texture
-      // or its stretched upper strip from revealing the ground underneath.
-      context.fillStyle = "#62584b";
-      context.fillRect(screenX - 1, screenY - lift - 1, tileWidth + 2, tileHeight + lift + 2);
       context.translate(left, screenY + tileHeight / 2 - lift / 2);
       if (turns) context.rotate(turns * Math.PI / 2);
       context.scale(variation?.flipX ? -1 : 1, 1);
@@ -139,10 +135,6 @@
       for (let i = 1; i < points.length; i += 1) context.lineTo(points[i].x, points[i].y);
       context.closePath();
       context.clip();
-      // Connected formations use the same opaque backing as isolated rocks,
-      // so alpha holes cannot expose the earth tile beneath the raised mass.
-      context.fillStyle = "#62584b";
-      context.fillRect(left - 1, top - 1, tileWidth + 2, tileHeight + lift + 2);
 
       const turns = Number.isInteger(variation?.quarterTurns) ? variation.quarterTurns % 4 : 0;
       context.translate(screenX + tileWidth / 2, screenY + tileHeight / 2 - lift / 2);

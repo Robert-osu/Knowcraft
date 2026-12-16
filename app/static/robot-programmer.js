@@ -146,7 +146,7 @@
     closeQuickNodeMenu();
     const registry = window.RobotProgrammerCore?.NodeRegistry;
     if (!registry?.has(kind)) return;
-    const source = kind === "move" ? moveNode : kind === "turn" ? turnNode : kind === "empty" ? emptyNode : null;
+    const source = window.RobotProgrammerCore?.DomEditorBridge?.templateForType(kind);
     if (!source) return;
     const sequence = ++quickNodeSequence;
     const node = cloneNode(source, "quick-" + sequence, 0);
@@ -290,7 +290,7 @@
     const payload = {
       version: 1,
       nodes: copied.map(node => ({
-        type: node.classList.contains("program-node-turn") ? "turn" : node.classList.contains("program-node-empty") ? "empty" : "move",
+        type: window.RobotProgrammerCore.DomEditorBridge.typeForElement(node) || "move",
         x: node.offsetLeft - left,
         y: node.offsetTop - top,
         values: Array.from(node.querySelectorAll("input, select, textarea")).map(field => field.value)
@@ -337,7 +337,7 @@
     const created = [];
 
     payload.nodes.forEach((saved, index) => {
-      const template = saved.type === "turn" ? turnNode : saved.type === "move" ? moveNode : saved.type === "empty" ? emptyNode : null;
+      const template = window.RobotProgrammerCore.DomEditorBridge.templateForType(saved.type);
       if (!template) return;
       const node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
       Array.from(node.querySelectorAll("input, select, textarea")).forEach((field, fieldIndex) => {
@@ -763,9 +763,10 @@
 
     data.nodes.forEach(saved => {
       if (!saved || typeof saved.id !== "string" || nodeById.has(saved.id)) return;
-      const template = saved.id.startsWith(moveNode.id + "-quick-") ? moveNode :
-        saved.id.startsWith(turnNode.id + "-quick-") ? turnNode :
-        saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
+      const definition = window.RobotProgrammerCore.NodeRegistry.list().find(item =>
+        item.type !== "start" && saved.id.startsWith(item.domTemplateId + "-quick-")
+      );
+      const template = definition && window.RobotProgrammerCore.DomEditorBridge.templateForType(definition.type);
       if (!template) return;
       const suffix = saved.id.slice(template.id.length + 1);
       const dynamicNode = cloneNode(template, suffix, 0);
@@ -849,9 +850,7 @@
       if (node.type === "start") {
         domId = startNode.id;
       } else {
-        const template = node.type === "move" ? moveNode :
-          node.type === "turn" ? turnNode :
-          node.type === "empty" ? emptyNode : null;
+        const template = window.RobotProgrammerCore.DomEditorBridge.templateForType(node.type);
         if (!template) throw new Error("Неизвестный тип ноды: " + node.type);
         const prefix = template.id + "-";
         if (node.id.startsWith(prefix)) {
@@ -863,8 +862,10 @@
       }
       idMap.set(node.id, domId);
       const parameters = {};
-      if (node.type === "move") parameters[domId + "-count"] = String(node.params.count);
-      if (node.type === "turn") parameters[domId + "-direction"] = String(node.params.direction);
+      const definition = window.RobotProgrammerCore.NodeRegistry.get(node.type);
+      Object.keys(definition?.domFields || {}).forEach(key => {
+        parameters[domId + "-" + key] = String(node.params[key]);
+      });
       return {
         id: domId,
         x: node.position.x,
@@ -1404,35 +1405,13 @@
   });
 
   function buildProgramGraph() {
-    const core = window.RobotProgrammerCore;
-    if (!core?.ProgramModel || !core?.NodeRegistry || !core?.GraphValidator || !core?.CommandCompiler) {
-      throw new Error("Архитектурные модули программатора не загружены");
-    }
-    const program = core.ProgramModel.createProgram({ startNodeId: startNode.id });
-    program.nodes = nodes.map(node => {
-      const type = node === startNode ? "start" :
-        node.classList.contains("program-node-turn") ? "turn" :
-        node.classList.contains("program-node-empty") ? "empty" :
-        node.classList.contains("program-node-action") ? "move" : "unknown";
-      const params = type === "move"
-        ? { count: node.querySelector('input[type="number"]')?.value ?? 1 }
-        : type === "turn"
-          ? { direction: node.querySelector("select")?.value || "right" }
-          : {};
-      return {
-        id: node.id,
-        type,
-        position: { x: node.offsetLeft, y: node.offsetTop },
-        params
-      };
+    const bridge = window.RobotProgrammerCore?.DomEditorBridge;
+    if (!bridge) throw new Error("DOM bridge программатора не загружен");
+    return bridge.readProgram({
+      nodes,
+      edges,
+      startNodeId: startNode.id
     });
-    program.edges = edges.map((edge, index) => ({
-      id: "editor-edge-" + index,
-      from: edge.from,
-      to: edge.to
-    }));
-    program.requiredCapabilities = core.NodeRegistry.requiredCapabilities(program.nodes);
-    return program;
   }
 
   function getProgramGraph() {

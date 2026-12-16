@@ -452,7 +452,8 @@
         try {
           const canonical = programmerController.load();
           if (canonical?.program) {
-            applyCanonicalProgram(canonical.program);
+            const restoredProgram = applyCanonicalProgram(canonical.program);
+            programmerController.replaceProgram(restoredProgram);
             if (canonical.warnings.length && status) {
               status.textContent = "Программа восстановлена с предупреждениями: " + canonical.warnings.length;
             }
@@ -500,8 +501,8 @@
           applyProgram(data);
           if (programmerController) programmerController.replaceProgram(buildProgramGraph());
         } else {
-          applyCanonicalProgram(normalized.program);
-          programmerController?.replaceProgram(normalized.program);
+          const importedProgram = applyCanonicalProgram(normalized.program);
+          programmerController?.replaceProgram(importedProgram);
         }
         if (!save()) throw new Error("Не удалось сохранить импортированную программу");
         draw();
@@ -509,8 +510,10 @@
       } catch (error) {
         // Keep the previous canonical program authoritative if rendering or persistence fails.
         if (previousProgram) {
-          programmerController.replaceProgram(previousProgram);
-          try { applyCanonicalProgram(previousProgram); } catch (rollbackError) {
+          try {
+            const restoredPrevious = applyCanonicalProgram(previousProgram);
+            programmerController.replaceProgram(restoredPrevious);
+          } catch (rollbackError) {
             console.error("Не удалось восстановить DOM после ошибки импорта:", rollbackError);
           }
         } else if (previousSnapshot) {

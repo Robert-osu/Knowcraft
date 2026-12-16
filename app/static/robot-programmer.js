@@ -50,6 +50,22 @@
     nodes.push(node);
     nodeById.set(node.id, node);
     registerDynamicNode(node);
+    try {
+      const edited = window.RobotProgrammerCore.DomEditorBridge.readNodeParams(node);
+      programmerController?.addNode({
+        id: node.id,
+        type: edited.type,
+        position: { x: node.offsetLeft, y: node.offsetTop },
+        params: edited.params
+      });
+    } catch (error) {
+      graphInteraction.unregisterNode(node);
+      nodeById.delete(node.id);
+      nodes.splice(nodes.indexOf(node), 1);
+      node.remove();
+      if (status) status.textContent = error.message;
+      return;
+    }
     selectedNodes.clear();
     selectedNodes.add(node);
     renderNodeSelection();
@@ -94,6 +110,12 @@
     }
 
     const removedIds = new Set(removable.map(node => node.id));
+    try {
+      programmerController?.removeNodes([...removedIds]);
+    } catch (error) {
+      if (status) status.textContent = error.message;
+      return false;
+    }
     removable.forEach(node => {
       graphInteraction.unregisterNode(node);
       nodeById.delete(node.id);
@@ -102,7 +124,10 @@
       if (index !== -1) nodes.splice(index, 1);
     });
 
-    edges = edges.filter(edge => !removedIds.has(edge.from) && !removedIds.has(edge.to));
+    invalidDraftNodes.forEach(id => { if (removedIds.has(id)) invalidDraftNodes.delete(id); });
+    edges = programmerController
+      ? programmerController.getProgram().edges.map(edge => ({ from: edge.from, to: edge.to }))
+      : edges.filter(edge => !removedIds.has(edge.from) && !removedIds.has(edge.to));
     if (wireState && removedIds.has(wireState.from)) wireState = null;
     selectedNodes.clear();
     renderNodeSelection();
@@ -227,7 +252,13 @@
     created.filter(Boolean).forEach(node => selectedNodes.add(node));
     renderNodeSelection();
     draw();
-    save();
+    try {
+      buildProgramGraph();
+      save();
+    } catch (error) {
+      if (status) status.textContent = error.message;
+      return false;
+    }
     if (status) status.textContent = created.filter(Boolean).length === 1
       ? "Нода вставлена"
       : "Вставлено нод: " + created.filter(Boolean).length;

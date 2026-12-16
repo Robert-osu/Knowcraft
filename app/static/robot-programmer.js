@@ -481,20 +481,36 @@
       return window.RobotProgrammerCore.ProgramSchema.serialize(buildProgramGraph());
     },
     importData: data => {
-      const normalized = programmerController
-        ? programmerController.importData(data)
-        : window.RobotProgrammerCore.ProgramSchema.normalize(data);
-      if (data && Array.isArray(data.connections) && [1, 2, 3, 4].includes(data.version)) {
-        // Legacy versions 1–4 store normalized percentage coordinates.
-        // Restore them through the legacy DOM importer before committing the canonical model.
-        applyProgram(data);
-        programmerController?.replaceProgram(buildProgramGraph());
-      } else {
-        applyCanonicalProgram(normalized.program);
+      // Validate and migrate before touching either the DOM or the current model.
+      const normalized = window.RobotProgrammerCore.ProgramSchema.normalize(data);
+      const previousProgram = programmerController?.getProgram() || null;
+      const previousSnapshot = previousProgram ? null : snapshot();
+      try {
+        if (data && Array.isArray(data.connections) && [1, 2, 3, 4].includes(data.version)) {
+          // Legacy versions 1–4 store normalized percentage coordinates.
+          // Restore them through the legacy DOM importer before committing the canonical model.
+          applyProgram(data);
+          if (programmerController) programmerController.replaceProgram(buildProgramGraph());
+        } else {
+          applyCanonicalProgram(normalized.program);
+          programmerController?.replaceProgram(normalized.program);
+        }
+        if (!save()) throw new Error("Не удалось сохранить импортированную программу");
+        draw();
+        return normalized;
+      } catch (error) {
+        // Keep the previous canonical program authoritative if rendering or persistence fails.
+        if (previousProgram) {
+          programmerController.replaceProgram(previousProgram);
+          try { applyCanonicalProgram(previousProgram); } catch (rollbackError) {
+            console.error("Не удалось восстановить DOM после ошибки импорта:", rollbackError);
+          }
+        } else if (previousSnapshot) {
+          try { applyProgram(previousSnapshot); } catch (_) {}
+        }
+        draw();
+        throw error;
       }
-      save();
-      draw();
-      return normalized;
     },
     onStatus: message => {
       if (status) status.textContent = message;

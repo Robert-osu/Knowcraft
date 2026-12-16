@@ -123,24 +123,6 @@
       ];
 
       context.save();
-      // Build the lower protruding base first, behind the textured upper face.
-      // Its profile follows the same trapezoid as drawRaisedRock().
-      const baseLeft = { x: points[3].x, y: points[3].y - tileHeight * 0.12 };
-      const baseRight = { x: points[2].x, y: points[2].y - tileHeight * 0.12 };
-      if (!neighbors.south) {
-        const lipDepth = tileHeight * 0.16;
-        const center = (baseLeft.x + baseRight.x) / 2;
-        const halfWidth = (baseRight.x - baseLeft.x) / 2;
-        context.fillStyle = "rgba(20, 18, 16, 0.62)";
-        context.beginPath();
-        context.moveTo(baseLeft.x, baseLeft.y);
-        context.lineTo(baseRight.x, baseRight.y);
-        context.lineTo(center + halfWidth * 0.82, baseRight.y + lipDepth);
-        context.lineTo(center - halfWidth * 0.82, baseLeft.y + lipDepth);
-        context.closePath();
-        context.fill();
-      }
-
       // A single soft shadow under the connected mass anchors it to the ground.
       context.fillStyle = "rgba(0, 0, 0, 0.28)";
       context.beginPath();
@@ -167,6 +149,24 @@
       context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
         -source.width / 2, -source.height / 2, source.width, source.height);
       context.restore();
+
+      // Build the lower protruding base first, behind the textured upper face.
+      // Its profile follows the same trapezoid as drawRaisedRock().
+      const baseLeft = { x: points[3].x, y: points[3].y - tileHeight * 0.12 };
+      const baseRight = { x: points[2].x, y: points[2].y - tileHeight * 0.12 };
+      if (!neighbors.south) {
+        const lipDepth = tileHeight * 0.16;
+        const center = (baseLeft.x + baseRight.x) / 2;
+        const halfWidth = (baseRight.x - baseLeft.x) / 2;
+        context.fillStyle = "rgba(20, 18, 16, 0.62)";
+        context.beginPath();
+        context.moveTo(baseLeft.x, baseLeft.y);
+        context.lineTo(baseRight.x, baseRight.y);
+        context.lineTo(center + halfWidth * 0.82, baseRight.y + lipDepth);
+        context.lineTo(center - halfWidth * 0.82, baseLeft.y + lipDepth);
+        context.closePath();
+        context.fill();
+      }
 
       // Shade and highlight only the exposed perimeter. Shared edges are
       // deliberately left clean so neighboring cells read as one formation.

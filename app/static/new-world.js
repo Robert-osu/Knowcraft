@@ -212,40 +212,46 @@
   function drawFlashlight(width, height) {
     const centerX = width / 2;
     const centerY = height / 2;
-    const directionX = -Math.sin(player.facingAngle);
-    const directionY = Math.cos(player.facingAngle);
 
-    // The canvas is opaque (alpha:false), so destination-out cannot create
-    // a transparent light hole. Use a dark overlay followed by additive
-    // warm light gradients instead.
     context.save();
+    // A restrained night tint; the beam below uses screen blending so it
+    // genuinely lifts the scene brightness instead of painting a dark shape.
     context.globalCompositeOperation = "source-over";
-    context.fillStyle = "rgba(5, 8, 16, 0.80)";
+    context.fillStyle = "rgba(4, 7, 15, 0.58)";
     context.fillRect(0, 0, width, height);
 
-    // Soft pool of warm light immediately around the robot.
-    let glow = context.createRadialGradient(centerX, centerY, 2, centerX, centerY, 76);
-    glow.addColorStop(0, "rgba(255, 226, 164, 0.78)");
-    glow.addColorStop(0.34, "rgba(255, 211, 137, 0.52)");
-    glow.addColorStop(0.72, "rgba(255, 190, 112, 0.16)");
-    glow.addColorStop(1, "rgba(255, 180, 100, 0)");
-    context.fillStyle = glow;
-    context.fillRect(centerX - 80, centerY - 80, 160, 160);
-
-    // Forward-facing beam, aligned with the robot's current direction.
-    const beamCenterX = centerX + directionX * 105;
-    const beamCenterY = centerY + directionY * 105;
-    context.translate(beamCenterX, beamCenterY);
+    context.translate(centerX, centerY);
     context.rotate(player.facingAngle);
-    context.scale(0.72, 1.35);
-    glow = context.createRadialGradient(0, 0, 8, 0, 0, 205);
-    glow.addColorStop(0, "rgba(255, 225, 164, 0.76)");
-    glow.addColorStop(0.32, "rgba(255, 211, 145, 0.54)");
-    glow.addColorStop(0.68, "rgba(255, 195, 125, 0.22)");
-    glow.addColorStop(1, "rgba(255, 180, 110, 0)");
-    context.fillStyle = glow;
+
+    // The robot faces local +Y (the same convention used by movement).
+    // Clip the light to a widening cone that starts at the robot's front.
+    context.save();
     context.beginPath();
-    context.arc(0, 0, 205, 0, Math.PI * 2);
+    context.moveTo(-7, 7);
+    context.lineTo(-112, 286);
+    context.quadraticCurveTo(0, 326, 112, 286);
+    context.closePath();
+    context.clip();
+
+    context.globalCompositeOperation = "screen";
+    const beam = context.createRadialGradient(0, 10, 8, 0, 120, 310);
+    beam.addColorStop(0, "rgba(255, 231, 177, 0.90)");
+    beam.addColorStop(0.28, "rgba(255, 218, 151, 0.62)");
+    beam.addColorStop(0.68, "rgba(255, 202, 128, 0.24)");
+    beam.addColorStop(1, "rgba(255, 190, 110, 0)");
+    context.fillStyle = beam;
+    context.fillRect(-125, 0, 250, 330);
+    context.restore();
+
+    // Close-range spill around the lamp, separate from the forward cone.
+    context.globalCompositeOperation = "screen";
+    const spill = context.createRadialGradient(0, 0, 2, 0, 0, 58);
+    spill.addColorStop(0, "rgba(255, 235, 190, 0.72)");
+    spill.addColorStop(0.45, "rgba(255, 213, 151, 0.30)");
+    spill.addColorStop(1, "rgba(255, 195, 120, 0)");
+    context.fillStyle = spill;
+    context.beginPath();
+    context.arc(0, 0, 58, 0, Math.PI * 2);
     context.fill();
     context.restore();
   }

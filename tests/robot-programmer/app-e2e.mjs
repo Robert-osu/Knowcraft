@@ -170,6 +170,18 @@ try {
     activeMode: window.__robotActiveMode,
     stopCalls: window.__robotStopCalls,
     playClicks: window.__playClickCount,
+    button: (() => {
+      const button = document.getElementById("programmer-play");
+      const rect = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return {
+        disabled: button.disabled,
+        connected: button.isConnected,
+        pointerEvents: getComputedStyle(button).pointerEvents,
+        rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+        hit: hit ? { tag: hit.tagName, id: hit.id, className: hit.className } : null
+      };
+    })(),
     calls: window.__robotCalls
   }));
   assert.equal(stoppedUI.state.running, false, JSON.stringify(stoppedUI));

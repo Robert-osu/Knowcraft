@@ -24,6 +24,10 @@
   let previousFrameTime = 0;
   let movementPhase = 0;
   let settling = false;
+  let settleTargetX = 0;
+  let settleTargetY = 0;
+  let lastMoveDx = 0;
+  let lastMoveDy = 1;
   let trailClock = 0;
   const trailParticles = [];
   const TRAIL_LIFETIME = 0.48;
@@ -257,6 +261,22 @@
     previousFrameTime = 0;
   }
 
+  function prepareTileSnap() {
+    const centerFor = (position, direction) => {
+      const tilePosition = (position - TILE_SIZE / 2) / TILE_SIZE;
+      if (direction > 0.001) return (Math.floor(tilePosition) + 1) * TILE_SIZE + TILE_SIZE / 2;
+      if (direction < -0.001) return (Math.ceil(tilePosition) - 1) * TILE_SIZE + TILE_SIZE / 2;
+      return Math.round(tilePosition) * TILE_SIZE + TILE_SIZE / 2;
+    };
+    settleTargetX = centerFor(player.x, lastMoveDx);
+    settleTargetY = centerFor(player.y, lastMoveDy);
+    settling = Math.hypot(settleTargetX - player.x, settleTargetY - player.y) > 0.75;
+    if (!settling) {
+      player.x = settleTargetX;
+      player.y = settleTargetY;
+    }
+  }
+
   function movementTick(timestamp) {
     movementFrame = 0;
     if (!isActive()) {
@@ -281,17 +301,19 @@
     let settleDistance = 0;
     if (dx || dy) {
       settling = false;
-    } else if (!scanHeld) {
-      // Once input is released, finish the current move at the nearest tile center.
-      const targetX = Math.round((player.x - TILE_SIZE / 2) / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
-      const targetY = Math.round((player.y - TILE_SIZE / 2) / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
-      dx = targetX - player.x;
-      dy = targetY - player.y;
+      const inputLength = Math.hypot(dx, dy);
+      lastMoveDx = dx / inputLength;
+      lastMoveDy = dy / inputLength;
+    } else if (!scanHeld && settling) {
+      // Keep the snap target fixed: move forward into the next tile,
+      // while correcting only the sideways offset toward its center.
+      dx = settleTargetX - player.x;
+      dy = settleTargetY - player.y;
       settleDistance = Math.hypot(dx, dy);
-      settling = settleDistance > 0.75;
-      if (!settling) {
-        player.x = targetX;
-        player.y = targetY;
+      if (settleDistance <= 0.75) {
+        player.x = settleTargetX;
+        player.y = settleTargetY;
+        settling = false;
         dx = 0;
         dy = 0;
       }
@@ -329,10 +351,8 @@
         trailClock -= 0.055;
       }
       if (settling && travel >= settleDistance) {
-        const targetX = Math.round((player.x - TILE_SIZE / 2) / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
-        const targetY = Math.round((player.y - TILE_SIZE / 2) / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
-        player.x = targetX;
-        player.y = targetY;
+        player.x = settleTargetX;
+        player.y = settleTargetY;
         settling = false;
       }
       resize();
@@ -383,7 +403,7 @@
       scanHeld = false;
       scanClock = 0;
       if (!pressedKeys.size) {
-        settling = true;
+        prepareTileSnap();
         startMovementLoop();
       }
       return;
@@ -392,7 +412,7 @@
     if (!key) return;
     pressedKeys.delete(key);
     if (!pressedKeys.size) {
-      settling = true;
+      prepareTileSnap();
       startMovementLoop();
     }
   }, true);

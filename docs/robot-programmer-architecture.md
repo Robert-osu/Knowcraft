@@ -283,7 +283,7 @@ WorldInfo содержит стабильный ID, отображаемое и�
 
 ### Unit
 - валидность графа, уникальность ID, правила исходящих/входящих рёбер;
-- компиляция движения и поворотов, объединение последовательных перемещений;
+- компиляция движения и поворотов с сохранением границ отдельных move-команд;
 - обнаружение циклов и отсутствующих узлов;
 - schema validation и миграции версий 1–5;
 - некорректные параметры и неизвестные типы нод.
@@ -377,7 +377,7 @@ WorldInfo содержит стабильный ID, отображаемое и�
 | Реестр нод | core/node-registry.js | Четыре реальные ноды, defaults, параметры, порты и capabilities; не зависит от DOM |
 | DOM bridge | adapters/dom-editor-bridge.js | Изолирует legacy HTML IDs, CSS-классы и поля; читает DOM в каноническую модель |
 | Валидатор | core/graph-validator.js | Проверяет структуру, параметры, порты, циклы, старт и возможности мира |
-| Компилятор | core/command-compiler.js | Строит portable command plan; объединяет последовательные move и пропускает empty |
+| Компилятор | core/command-compiler.js | Строит portable command plan; сохраняет отдельные move-команды и пропускает empty |
 | Формат | core/program-schema.js | Каноническая схема, экспорт/импорт, миграция legacy JSON версий 1–5 |
 | Хранение | core/program-storage.js | Изолированное хранилище именованных программ через storage port |
 | Application layer | application/programmer-controller.js | API операций над моделью, import/export, save/load и compile |
@@ -413,6 +413,6 @@ WorldInfo содержит стабильный ID, отображаемое и�
 
 1. **Готово.** Редактор графа разделён по ответственности: graph interactions, radial menu, keyboard shortcuts, SVG connections, minimap, viewport, fullscreen/split-pane и file IO находятся в отдельных UI-модулях.
 2. **Готово.** Committed state стал model-first: add/delete/move/connect/disconnect/parameter changes идут через ProgrammerController. DOM используется как legacy view и временная область редактирования/preview; сохранение и запуск читают каноническую модель. Некорректные незакоммиченные параметры блокируют сохранение, экспорт и запуск.
-3. **Готово.** Chromium smoke suite проверяет pointer-события, radial menu, zoom, JSON import/export, fullscreen и независимые world sessions. Full-page E2E на реальной разметке приложения проверяет восстановление legacy snapshot при повреждённом canonical storage, запуск/остановку, одноразовое выполнение, JSON import и отказ без изменения программы, переключение между двумя мирами, teardown и повторный mount с восстановлением canonical program. Дополнительно проходят 142 Node unit/integration test. Three.js/WebGL canvas остаётся отдельной ручной проверкой.
+3. **Готово.** Chromium smoke suite проверяет pointer-события, radial menu, zoom, JSON import/export, fullscreen и независимые world sessions. Full-page E2E на реальной разметке приложения проверяет восстановление legacy snapshot при повреждённом canonical storage, запуск/остановку, одноразовое выполнение, JSON import и отказ без изменения программы, переключение между двумя мирами, teardown и повторный mount с восстановлением canonical program. Дополнительно проходят 144 Node unit/integration test. Three.js/WebGL canvas остаётся отдельной ручной проверкой.
 4. **Отложено намеренно.** Legacy snapshot path остаётся для восстановления старых пользовательских сохранений и rollback. Удалять его можно только после отдельной миграции/проверки реальных данных; сейчас это compatibility adapter, а не источник истины.
 5. **Готово.** UI controllers и ResizeObserver имеют управляемый destroy lifecycle. Полный teardown доступен через window.RobotProgrammerUI.destroy(); он снимает listeners, отключает observer, отписывается от мира и отключает подключённые world sessions.

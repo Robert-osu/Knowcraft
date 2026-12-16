@@ -544,3 +544,9 @@ body:has(#programmer-view:not(.hidden)){
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
+
+/* Selection should be outline-only: no translucent filled rectangle. */
+.programmer-selection-box {
+  background: transparent !important;
+  box-shadow: none !important;
+}

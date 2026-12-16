@@ -182,16 +182,19 @@
     function drawRockTop(context, cluster, definition, source, tileWidth, tileHeight,
       zoom, worldX, worldY, offsetX, offsetY, transformFor) {
       const elevation = cluster[0].elevation;
+      // Keep the texture transform anchored to the ground-grid coordinates.
+      // Elevation moves only the clipping mask; it must not move or rescale
+      // the texture pattern across a connected rock formation.
       const rectangles = cluster.map(cell => {
         const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
-        const y = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY - elevation * zoom;
-        return { x, y };
+        const groundY = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY;
+        return { x, y: groundY - elevation * zoom, textureY: groundY };
       });
-      const bounds = rectangles.reduce((result, rect) => ({
+      const textureBounds = rectangles.reduce((result, rect) => ({
         left: Math.min(result.left, rect.x),
-        top: Math.min(result.top, rect.y),
+        top: Math.min(result.top, rect.textureY),
         right: Math.max(result.right, rect.x + tileWidth),
-        bottom: Math.max(result.bottom, rect.y + tileHeight)
+        bottom: Math.max(result.bottom, rect.textureY + tileHeight)
       }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
       const transform = transformFor(cluster[0].x, cluster[0].y) || {};
       const turns = Number.isInteger(transform.quarterTurns) ? transform.quarterTurns % 4 : 0;
@@ -200,8 +203,8 @@
       context.beginPath();
       rectangles.forEach(rect => context.rect(rect.x, rect.y, tileWidth, tileHeight));
       context.clip();
-      context.translate((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
-      context.scale((bounds.right - bounds.left) / source.width, (bounds.bottom - bounds.top) / source.height);
+      context.translate((textureBounds.left + textureBounds.right) / 2, (textureBounds.top + textureBounds.bottom) / 2);
+      context.scale((textureBounds.right - textureBounds.left) / source.width, (textureBounds.bottom - textureBounds.top) / source.height);
       if (turns) context.rotate(turns * Math.PI / 2);
       context.scale(transform.flipX ? -1 : 1, 1);
       context.drawImage(definition.texture, source.x, source.y, source.width, source.height,

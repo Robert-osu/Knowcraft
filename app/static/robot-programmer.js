@@ -517,55 +517,43 @@
     }
   }
 
-  function exportJson() {
-    save();
-    let serialized;
-    try {
-      programmerController?.replaceProgram(buildProgramGraph());
-      serialized = programmerController
-        ? programmerController.exportData()
-        : window.RobotProgrammerCore.ProgramSchema.serialize(buildProgramGraph());
-    } catch (error) {
-      if (status) status.textContent = "Нельзя экспортировать программу: " + error.message;
-      return;
-    }
-    const blob = new Blob([serialized], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "robot-program.json";
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function importJson(file) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const data = JSON.parse(String(reader.result || ""));
-        const normalized = programmerController
-          ? programmerController.importData(data)
-          : window.RobotProgrammerCore.ProgramSchema.normalize(data);
-        if (data && Array.isArray(data.connections) && [1, 2, 3, 4].includes(data.version)) {
-          // Legacy versions 1–4 store normalized percentage coordinates.
-          // Let the legacy importer restore those positions before writing the new canonical format.
-          applyProgram(data);
-          programmerController?.replaceProgram(buildProgramGraph());
-        } else {
-          applyCanonicalProgram(normalized.program);
-        }
-        save();
-        draw();
-        if (status) status.textContent = normalized.warnings.length
-          ? "Программа загружена с предупреждениями: " + normalized.warnings.length
-          : "Программа загружена из JSON";
-      } catch (error) {
-        console.warn("Не удалось импортировать программу:", error);
-        if (status) status.textContent = "Ошибка JSON: программа не изменена";
+  const programFileController = window.RobotProgrammerCore.ProgramFileController.create({
+    exportButton: document.getElementById("programmer-export-json"),
+    importButton: document.getElementById("programmer-import-json"),
+    fileInput: document.getElementById("programmer-import-file"),
+    serialize: () => {
+      save();
+      const program = buildProgramGraph();
+      if (programmerController) {
+        programmerController.replaceProgram(program);
+        return programmerController.exportData();
       }
-    };
-    reader.readAsText(file);
-  }
+      return window.RobotProgrammerCore.ProgramSchema.serialize(program);
+    },
+    importData: data => {
+      const normalized = programmerController
+        ? programmerController.importData(data)
+        : window.RobotProgrammerCore.ProgramSchema.normalize(data);
+      if (data && Array.isArray(data.connections) && [1, 2, 3, 4].includes(data.version)) {
+        // Legacy versions 1–4 store normalized percentage coordinates.
+        // Restore them through the legacy DOM importer before committing the canonical model.
+        applyProgram(data);
+        programmerController?.replaceProgram(buildProgramGraph());
+      } else {
+        applyCanonicalProgram(normalized.program);
+      }
+      save();
+      draw();
+      return normalized;
+    },
+    onStatus: message => {
+      if (status) status.textContent = message;
+    },
+    documentRef: document,
+    URLRef: URL,
+    BlobClass: Blob,
+    FileReaderClass: FileReader
+  });
 
   restore();
 

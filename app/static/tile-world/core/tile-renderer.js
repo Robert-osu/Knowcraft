@@ -19,7 +19,12 @@
       const variation = transform || {};
       const turns = Number.isInteger(variation.quarterTurns) ? variation.quarterTurns % 4 : 0;
       if (definition.appearance?.style === "raised-tapered") {
-        drawRaisedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation);
+        const neighbors = variation && variation.connectedNeighbors;
+        if (neighbors && (neighbors.north || neighbors.east || neighbors.south || neighbors.west)) {
+          drawConnectedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation, neighbors);
+        } else {
+          drawRaisedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation);
+        }
         return;
       }
       context.save();
@@ -95,6 +100,69 @@
       context.restore();
     }
 
+    function drawConnectedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation, neighbors) {
+      // Each cell contributes one piece of a shared silhouette. Edges facing
+      // another rock reach the tile boundary; only exposed edges are tapered.
+      const insetX = tileWidth * 0.16;
+      const insetTop = tileHeight * 0.17;
+      const insetBottom = tileHeight * 0.08;
+      const left = screenX;
+      const right = screenX + tileWidth;
+      const top = screenY;
+      const bottom = screenY + tileHeight;
+      const points = [
+        { x: left + (neighbors.west ? 0 : insetX), y: top + (neighbors.north ? 0 : insetTop) },
+        { x: right - (neighbors.east ? 0 : insetX), y: top + (neighbors.north ? 0 : insetTop) },
+        { x: right - (neighbors.east ? 0 : insetX), y: bottom - (neighbors.south ? 0 : insetBottom) },
+        { x: left + (neighbors.west ? 0 : insetX), y: bottom - (neighbors.south ? 0 : insetBottom) }
+      ];
+
+      context.save();
+      // A single soft shadow under the connected mass replaces the dark rims
+      // that would otherwise make every tile look like a separate rock.
+      context.fillStyle = "rgba(0, 0, 0, 0.28)";
+      context.beginPath();
+      context.moveTo(points[0].x, points[0].y + 2);
+      for (let i = 1; i < points.length; i += 1) context.lineTo(points[i].x, points[i].y + 2);
+      context.closePath();
+      context.fill();
+
+      context.save();
+      context.beginPath();
+      context.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i += 1) context.lineTo(points[i].x, points[i].y);
+      context.closePath();
+      context.clip();
+
+      const turns = Number.isInteger(variation?.quarterTurns) ? variation.quarterTurns % 4 : 0;
+      context.translate(screenX + tileWidth / 2, screenY + tileHeight / 2);
+      if (turns) context.rotate(turns * Math.PI / 2);
+      context.scale(variation?.flipX ? -1 : 1, 1);
+      context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+        -tileWidth / 2, -tileHeight / 2, tileWidth, tileHeight);
+      context.restore();
+
+      // Shade and highlight only the exposed perimeter. Shared edges are
+      // deliberately left clean so neighboring cells read as one formation.
+      context.lineCap = "round";
+      context.lineWidth = Math.max(1, tileWidth * 0.035);
+      if (!neighbors.south) {
+        context.strokeStyle = "rgba(20, 18, 16, 0.52)";
+        context.beginPath();
+        context.moveTo(points[2].x, points[2].y);
+        context.lineTo(points[3].x, points[3].y);
+        context.stroke();
+      }
+      if (!neighbors.north) {
+        context.strokeStyle = "rgba(225, 218, 198, 0.30)";
+        context.beginPath();
+        context.moveTo(points[0].x, points[0].y);
+        context.lineTo(points[1].x, points[1].y);
+        context.stroke();
+      }
+      context.restore();
+    }
+
     function render(context, map, registry, viewport) {
       if (!context || !map || !registry) throw new TypeError("Canvas context, tile map and registry are required");
       const view = viewport || {};
@@ -142,7 +210,20 @@
             const cell = map.getTile(x, y, layerName);
             if (!cell) return;
             const definition = registry.get(cell.tileId);
-            if (definition) drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform);
+            if (!definition) return;
+            if (definition.appearance?.style === "raised-tapered") {
+              const isRock = (nx, ny) => map.getTile(nx, ny, layerName)?.tileId === cell.tileId;
+              const neighbors = {
+                north: isRock(x, y - 1),
+                east: isRock(x + 1, y),
+                south: isRock(x, y + 1),
+                west: isRock(x - 1, y)
+              };
+              drawTile(context, definition, screenX, screenY, tileWidth, tileHeight,
+                { ...(transform || {}), connectedNeighbors: neighbors });
+            } else {
+              drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform);
+            }
           });
         }
       }

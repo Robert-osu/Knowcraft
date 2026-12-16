@@ -110,18 +110,6 @@
     return true;
   }
 
-  document.addEventListener("keydown", event => {
-    if (event.key !== "Delete" || event.repeat || event.isComposing) return;
-    const target = event.target;
-    if (target instanceof HTMLElement &&
-        (target.isContentEditable || target.matches("input, textarea, select"))) return;
-    if (!selectedNodes.size) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    deleteSelectedNodes();
-  }, true);
-
   const nodeClipboardKey = storageKey + ".node-clipboard";
 
   function copySelectedNodes() {
@@ -269,26 +257,15 @@
     }
   }, true);
 
-  document.addEventListener("keydown", event => {
-    // Clipboard shortcuts belong only to the editor workspace, never to the
-    // surrounding programmer controls, other tabs, or the rest of the page.
-    if (!isProgrammerWorkspaceFocused(event)) return;
-    if (event.isComposing || isEditableTarget(event.target)) return;
-    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-
-    // Use physical key codes so Ctrl+C / Ctrl+V work with any keyboard layout.
-    const key = event.code;
-    if (key === "KeyC" && selectedNodes.size) {
-      event.preventDefault();
-      event.stopPropagation();
-      copySelectedNodes();
-    } else if (key === "KeyV") {
-      if (pasteCopiedNodes()) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    }
-  }, true);
+  const keyboardShortcuts = window.RobotProgrammerCore.KeyboardShortcuts.create({
+    documentRef: document,
+    isFocused: isProgrammerWorkspaceFocused,
+    isEditable: isEditableTarget,
+    hasSelection: () => selectedNodes.size > 0,
+    onDelete: deleteSelectedNodes,
+    onCopy: copySelectedNodes,
+    onPaste: pasteCopiedNodes
+  });
 
   function port(node, type) {
     return node.querySelector(".program-node-port-" + type);

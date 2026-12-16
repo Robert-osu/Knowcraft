@@ -276,10 +276,11 @@
   // Give the actual workspace keyboard focus when the user interacts with it.
   // This works identically in the normal and expanded editor layouts.
   workspace.tabIndex = 0;
-  workspace.addEventListener("pointerdown", event => {
+  function onWorkspaceFocusPointerDown(event) {
     if (isEditableTarget(event.target)) return;
     workspace.focus({ preventScroll: true });
-  }, true);
+  }
+  workspace.addEventListener("pointerdown", onWorkspaceFocusPointerDown, true);
 
   function isEditableTarget(target) {
     return target instanceof HTMLElement &&
@@ -291,11 +292,12 @@
     return workspace.contains(target) || document.activeElement === workspace;
   }
 
-  document.addEventListener("pointerdown", event => {
+  function onDocumentFocusPointerDown(event) {
     if (!workspace.contains(event.target) && document.activeElement === workspace) {
       workspace.blur();
     }
-  }, true);
+  }
+  document.addEventListener("pointerdown", onDocumentFocusPointerDown, true);
 
   const keyboardShortcuts = window.RobotProgrammerCore.KeyboardShortcuts.create({
     documentRef: document,
@@ -658,7 +660,7 @@
     list: () => worldSessions.list()
   });
 
-  worldSelect?.addEventListener("change", () => {
+  function onWorldSelectChange() {
     const nextId = worldSelect.value;
     try {
       worldSessions.setActive(nextId);
@@ -670,7 +672,8 @@
       if (status) status.textContent = error.message;
       refreshWorldOptions();
     }
-  });
+  }
+  worldSelect?.addEventListener("change", onWorldSelectChange);
 
   function syncEdgesFromModel() {
     if (!programmerController) return;
@@ -737,7 +740,7 @@
     }
   }
 
-  playButton?.addEventListener("click", async () => {
+  async function onPlayButtonClick() {
     if (programLoopRunning) {
       try {
         await executionController.stop(activeWorldId);
@@ -760,7 +763,8 @@
       renderLoopState({ worldId: activeWorldId, running: false });
       if (status) status.textContent = error.message;
     }
-  });
+  }
+  playButton?.addEventListener("click", onPlayButtonClick);
 
   // One-shot execution uses the same world-aware controller as loop execution.
   const runSinglePass = async () => {
@@ -775,15 +779,20 @@
       if (status) status.textContent = error.message;
     }
   };
-  document.getElementById("programmer-run-once")?.addEventListener("click", runSinglePass);
-  document.getElementById("programmer-run-step")?.addEventListener("click", runSinglePass);
+  const runOnceButton = document.getElementById("programmer-run-once");
+  const runStepButton = document.getElementById("programmer-run-step");
+  runOnceButton?.addEventListener("click", runSinglePass);
+  runStepButton?.addEventListener("click", runSinglePass);
 
   nodes.forEach(registerDynamicNode);
 
+  let resizeObserver = null;
+  function onWindowResize() { draw(); }
   if ("ResizeObserver" in window) {
-    new ResizeObserver(() => draw()).observe(workspace);
+    resizeObserver = new ResizeObserver(onWindowResize);
+    resizeObserver.observe(workspace);
   } else {
-    window.addEventListener("resize", () => draw());
+    window.addEventListener("resize", onWindowResize);
   }
   const fullscreenController = window.RobotProgrammerCore.FullscreenController.create({
     button: fullscreenButton,
@@ -800,4 +809,32 @@
       if (status) status.textContent = "Не удалось открыть редактор на весь экран";
     }
   });
+
+  let uiDestroyed = false;
+  async function destroyProgrammerUI() {
+    if (uiDestroyed) return;
+    uiDestroyed = true;
+    save();
+    workspace.removeEventListener("pointerdown", onWorkspaceFocusPointerDown, true);
+    document.removeEventListener("pointerdown", onDocumentFocusPointerDown, true);
+    worldSelect?.removeEventListener("change", onWorldSelectChange);
+    playButton?.removeEventListener("click", onPlayButtonClick);
+    runOnceButton?.removeEventListener("click", runSinglePass);
+    runStepButton?.removeEventListener("click", runSinglePass);
+    resizeObserver?.disconnect();
+    if (!resizeObserver) window.removeEventListener("resize", onWindowResize);
+    worldStateUnsubscribe?.();
+    worldStateUnsubscribe = null;
+    graphInteraction.destroy();
+    radialMenuController.destroy();
+    keyboardShortcuts.destroy();
+    programFileController.destroy();
+    viewportController.destroy();
+    fullscreenController.destroy();
+    await worldSessions.disconnectAll();
+    delete window.RobotProgrammerWorldRuntime;
+    delete window.RobotProgrammerUI;
+  }
+
+  window.RobotProgrammerUI = Object.freeze({ destroy: destroyProgrammerUI });
 })();

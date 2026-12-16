@@ -257,6 +257,14 @@
       save();
     } catch (error) {
       if (status) status.textContent = error.message;
+      if (programmerController) {
+        try {
+          selectedNodes.clear();
+          applyCanonicalProgram(programmerController.getProgram());
+          renderNodeSelection();
+          draw();
+        } catch (_) {}
+      }
       return false;
     }
     if (status) status.textContent = created.filter(Boolean).length === 1

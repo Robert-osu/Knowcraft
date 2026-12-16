@@ -37,10 +37,7 @@ const definitions = [
       height: 128
     },
     appearance: {
-      style: "raised-tapered",
-      lift: 7,
-      topScale: 0.72,
-      baseScale: 0.94
+      elevation: 23
     },
     properties: {
       walkable: true,

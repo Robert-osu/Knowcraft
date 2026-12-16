@@ -52,6 +52,18 @@ test("keeps one-shot execution active until the target world reports completion"
   assert.equal(target.getListenerCount(), 0);
 });
 
+test("destroy removes active execution subscriptions without stopping unrelated worlds", async () => {
+  const target = world("destroy-world");
+  const manager = { get: () => target, getActive: () => target };
+  const controller = controllerModule.createExecutionController(manager);
+  await controller.startLoop(program(), "destroy-world");
+  assert.equal(target.getListenerCount(), 1);
+  controller.destroy();
+  assert.equal(target.getListenerCount(), 0);
+  assert.equal(controller.getState("destroy-world").running, false);
+  assert.equal(target.stopped, 0);
+});
+
 test("blocks execution when the target world lacks a required capability", async () => {
   const manager = { get: () => world("no-turn", ["movement.basic"]), getActive: () => null };
   const controller = controllerModule.createExecutionController(manager);

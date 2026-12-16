@@ -1,0 +1,64 @@
+/**
+ * World Entities
+ *
+ * Describes semantic entities that occupy world tiles.
+ * This module deliberately contains no movement, rendering, or input logic.
+ */
+
+const definitions = [
+  {
+    id: "earth-gravel",
+    name: "Земля",
+    description: "Плотный слой сухой земли с мелкими камнями.",
+    category: "terrain",
+    properties: {
+      walkable: true,
+      mineable: true,
+      buildable: true
+    }
+  },
+  {
+    id: "earth-warm",
+    name: "Земля",
+    description: "Плотная земля с тёплым оттенком.",
+    category: "terrain",
+    properties: { walkable: true, mineable: true, buildable: true }
+  },
+  {
+    id: "earth-dark",
+    name: "Тёмная земля",
+    description: "Тёмный и плотный слой грунта.",
+    category: "terrain",
+    properties: { walkable: true, mineable: true, buildable: true }
+  },
+  {
+    id: "earth-rocky",
+    name: "Каменистая земля",
+    description: "Земля с большим количеством камней.",
+    category: "terrain",
+    properties: { walkable: true, mineable: true, buildable: true }
+  }
+];
+
+export function createWorldEntityRegistry() {
+  const entities = new Map();
+
+  for (const definition of definitions) {
+    entities.set(definition.id, Object.freeze({
+      ...definition,
+      properties: Object.freeze({ ...definition.properties })
+    }));
+  }
+
+  return Object.freeze({
+    get(id) {
+      return entities.get(id) || null;
+    },
+    has(id) {
+      return entities.has(id);
+    },
+    list() {
+      return [...entities.values()];
+    }
+  });
+}

@@ -40,7 +40,7 @@ const definitions = [
       elevation: 23
     },
     properties: {
-      walkable: true,
+      walkable: false,
       mineable: true,
       buildable: false
     }

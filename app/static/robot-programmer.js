@@ -12,19 +12,14 @@
   if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode) return;
 
   function cloneNode(source, suffix, left) {
-    const clone = source.cloneNode(true);
-    clone.hidden = false;
-    clone.id = source.id + "-" + suffix;
-    clone.querySelectorAll("[id]").forEach(field => {
-      field.id = field.id.replace(source.id, clone.id);
+    const factory = window.RobotProgrammerCore?.DomNodeFactory;
+    if (!factory) throw new Error("Фабрика DOM-нод не загружена");
+    return factory.cloneTemplate(source, {
+      suffix,
+      left,
+      top: 210,
+      workspace
     });
-    clone.querySelectorAll("[for]").forEach(field => {
-      field.htmlFor = field.htmlFor.replace(source.id, clone.id);
-    });
-    clone.style.left = left + "px";
-    clone.style.top = "210px";
-    workspace.appendChild(clone);
-    return clone;
   }
 
   startNode.style.left = "20px";

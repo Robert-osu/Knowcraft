@@ -8,6 +8,8 @@ on:
     paths:
       - "app/static/robot-programmer/**"
       - "app/static/robot-programmer.js"
+      - "app/static/index.html"
+      - "app/static/island.js"
       - "tests/robot-programmer/**"
       - ".github/workflows/robot-programmer-browser.yml"
 

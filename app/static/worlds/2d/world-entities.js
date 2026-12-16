@@ -36,6 +36,12 @@ const definitions = [
       width: 128,
       height: 128
     },
+    appearance: {
+      renderMode: "prop",
+      width: 48,
+      height: 48,
+      offsetY: -10
+    },
     properties: {
       walkable: false,
       mineable: true,

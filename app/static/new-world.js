@@ -105,6 +105,24 @@
       context.drawImage(explorerImage, -size / 2, -size / 2, size, size);
       context.restore();
     }
+
+    // Show the robot's current tile coordinates in the bottom-left corner.
+    const tileX = Math.floor(player.x / TILE_SIZE);
+    const tileY = Math.floor(player.y / TILE_SIZE);
+    const coordinateText = `${tileX}:${tileY}`;
+    context.save();
+    context.font = "600 12px system-ui, sans-serif";
+    context.textBaseline = "middle";
+    const textWidth = context.measureText(coordinateText).width;
+    const panelX = 10;
+    const panelY = height - 30;
+    context.fillStyle = "rgba(15, 20, 24, 0.72)";
+    context.beginPath();
+    context.roundRect(panelX, panelY, textWidth + 18, 20, 6);
+    context.fill();
+    context.fillStyle = "#e8f7fa";
+    context.fillText(coordinateText, panelX + 9, panelY + 10);
+    context.restore();
   }
 
   function drawTrail(width, height) {

@@ -14,6 +14,7 @@
     const worldId = options.id || "current-island";
     const label = options.label || "Текущий остров";
     let connected = false;
+    const subscriptions = new Set();
 
     function robot() {
       return typeof window !== "undefined" ? window.DevRoadmapRobot || null : null;
@@ -33,7 +34,15 @@
       if (typeof window === "undefined" || typeof listener !== "function") return () => {};
       const handler = event => listener({ ...(event.detail || {}), worldId });
       window.addEventListener("devroadmap:program-loop-state", handler);
-      return () => window.removeEventListener("devroadmap:program-loop-state", handler);
+      let active = true;
+      const unsubscribe = () => {
+        if (!active) return;
+        active = false;
+        window.removeEventListener("devroadmap:program-loop-state", handler);
+        subscriptions.delete(unsubscribe);
+      };
+      subscriptions.add(unsubscribe);
+      return unsubscribe;
     }
 
     return Object.freeze({
@@ -48,8 +57,12 @@
       },
       async disconnect() {
         const instance = robot();
-        if (connected && instance?.stopProgramLoop) instance.stopProgramLoop();
-        connected = false;
+        try {
+          if (connected && instance?.stopProgramLoop) instance.stopProgramLoop();
+        } finally {
+          connected = false;
+          [...subscriptions].forEach(unsubscribe => unsubscribe());
+        }
       },
       async run(plan) {
         if (!connected) throw new Error("World is not connected: " + worldId);

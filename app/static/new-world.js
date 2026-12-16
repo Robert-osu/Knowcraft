@@ -16,6 +16,7 @@
   let resizeObserver = null;
   let hostResizeObserver = null;
   let tileWorld = null;
+  let explorerImage = null;
 
   function isActive() {
     try { return localStorage.getItem(STORAGE_KEY) !== "island-3d"; }
@@ -51,6 +52,18 @@
       defaultTileId: "earth-gravel",
       variationProvider: tileWorld.variationProvider
     });
+
+    // The player stays at the viewport center; the world will scroll around it later.
+    if (explorerImage?.complete && explorerImage.naturalWidth > 0) {
+      const size = TILE_SIZE;
+      context.drawImage(
+        explorerImage,
+        Math.round((width - size) / 2),
+        Math.round((height - size) / 2),
+        size,
+        size
+      );
+    }
   }
 
   async function initializeTileWorld() {
@@ -60,6 +73,9 @@
     }
     const loader = api.TextureLoader.createTextureLoader();
     const texture = await loader.load("/static/worlds/2d/underground-earth-atlas.webp?v=earth-variation-1");
+    explorerImage = new Image();
+    explorerImage.onload = resize;
+    explorerImage.src = "/static/worlds/2d/characters/explorer.svg?v=explorer-topdown-1";
     const registry = api.TileRegistry.createRegistry();
     const definitions = [
       { id: "earth-warm", sourceX: 0, sourceY: 0 },

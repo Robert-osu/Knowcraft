@@ -38,6 +38,7 @@
 
     return Object.freeze({
       id: worldId,
+      exclusive: true,
       getInfo,
       getCapabilities: () => [...CAPABILITIES],
       async connect() {

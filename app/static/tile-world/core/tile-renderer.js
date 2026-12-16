@@ -36,6 +36,32 @@
       context.restore();
     }
 
+    function drawProp(context, definition, screenX, screenY, tileWidth, tileHeight) {
+      const appearance = definition.appearance || {};
+      const source = definition.getSourceRect
+        ? definition.getSourceRect()
+        : { x: definition.sourceX || 0, y: definition.sourceY || 0,
+            width: definition.width, height: definition.height };
+      const scaleX = tileWidth / 32;
+      const scaleY = tileHeight / 32;
+      const width = (Number.isFinite(appearance.width) ? appearance.width : 48) * scaleX;
+      const height = (Number.isFinite(appearance.height) ? appearance.height : 48) * scaleY;
+      const offsetX = (Number.isFinite(appearance.offsetX) ? appearance.offsetX : 0) * scaleX;
+      const offsetY = (Number.isFinite(appearance.offsetY) ? appearance.offsetY : -10) * scaleY;
+      const centerX = screenX + tileWidth / 2 + offsetX;
+      const baseY = screenY + tileHeight + offsetY;
+
+      context.save();
+      context.fillStyle = appearance.shadowColor || "rgba(8, 10, 12, 0.34)";
+      context.beginPath();
+      context.ellipse(centerX, screenY + tileHeight * 0.82, width * 0.34, tileHeight * 0.13, 0, 0, Math.PI * 2);
+      context.fill();
+      context.imageSmoothingEnabled = true;
+      context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+        centerX - width / 2, baseY - height, width, height);
+      context.restore();
+    }
+
     function getElevation(definition) {
       const value = Number(definition?.appearance?.elevation);
       return Number.isFinite(value) && value > 0 ? value : 0;
@@ -272,6 +298,11 @@
             if (typeof view.tileFilter === "function" && !view.tileFilter(definition, cell, x, y, layerName)) return;
             if (getElevation(definition) > 0) {
               rockCells.push({ x, y, cell, definition, layerName, elevation: getElevation(definition) });
+              return;
+            }
+            if (definition.appearance?.renderMode === "prop") {
+              if (defaultTile) drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, null);
+              drawProp(context, definition, screenX, screenY, tileWidth, tileHeight);
               return;
             }
             drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform);

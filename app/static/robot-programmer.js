@@ -140,19 +140,6 @@
     updateQuickNodeMenuSelection(clientX, clientY);
   }
 
-  function configureTestNode(node, number) {
-    node.classList.remove("program-node-action");
-    node.classList.add("program-node-test");
-    const icon = node.querySelector(".program-node-icon");
-    const title = node.querySelector(".program-node-header span:not(.program-node-icon)");
-    const bodyTitle = node.querySelector(".program-node-body strong");
-    const bodyHint = node.querySelector(".program-node-body small");
-    if (icon) icon.textContent = number;
-    if (title) title.textContent = "Тест " + number;
-    if (bodyTitle) bodyTitle.textContent = "Тестовая нода " + number;
-    if (bodyHint) bodyHint.textContent = "Демонстрационный элемент";
-  }
-
   function addQuickNode(kind) {
     if (!quickMenu || !quickMenuPosition) return;
     const point = { ...quickMenuPosition };
@@ -766,18 +753,12 @@
 
     data.nodes.forEach(saved => {
       if (!saved || typeof saved.id !== "string" || nodeById.has(saved.id)) return;
-      const testMatch = saved.id.match(/^program-node-test-([1-5])-quick-(\d+)$/);
-      const template = testMatch ? moveNode :
-        saved.id.startsWith(moveNode.id + "-quick-") ? moveNode :
+      const template = saved.id.startsWith(moveNode.id + "-quick-") ? moveNode :
         saved.id.startsWith(turnNode.id + "-quick-") ? turnNode :
         saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
       if (!template) return;
-      const suffix = testMatch ? "quick-" + testMatch[2] : saved.id.slice(template.id.length + 1);
+      const suffix = saved.id.slice(template.id.length + 1);
       const dynamicNode = cloneNode(template, suffix, 0);
-      if (testMatch) {
-        dynamicNode.id = saved.id;
-        configureTestNode(dynamicNode, testMatch[1]);
-      }
       nodes.push(dynamicNode);
       nodeById.set(dynamicNode.id, dynamicNode);
       registerDynamicNode(dynamicNode);
@@ -1229,35 +1210,41 @@
     importInput.value = "";
   });
 
-  function buildCommands() {
-    const commands = [];
-    const visited = new Set([startNode.id]);
-    let current = startNode.id;
-    while (true) {
-      const edge = edges.find(item => item.from === current);
-      if (!edge) break;
-      if (visited.has(edge.to)) throw new Error("В программе обнаружен цикл");
-      visited.add(edge.to);
-      current = edge.to;
-      const node = nodeById.get(current);
-      if (!node) break;
-      if (node.classList.contains("program-node-turn")) {
-        const direction = node.querySelector("select")?.value === "left" ? "left" : "right";
-        commands.push({ type: "turn", direction });
-      } else if (node.classList.contains("program-node-action")) {
-        const field = node.querySelector('input[type="number"]');
-        const parsed = Number.parseInt(field?.value || "1", 10);
-        const count = Number.isFinite(parsed) ? Math.max(1, Math.min(99, parsed)) : 1;
-        if (field) field.value = String(count);
-        const previous = commands[commands.length - 1];
-        if (previous?.type === "move") {
-          previous.count += count;
-        } else {
-          commands.push({ type: "move", count });
-        }
-      }
+  function buildProgramGraph() {
+    const core = window.RobotProgrammerCore;
+    if (!core?.ProgramModel || !core?.NodeRegistry || !core?.GraphValidator || !core?.CommandCompiler) {
+      throw new Error("Архитектурные модули программатора не загружены");
     }
-    return commands;
+    const program = core.ProgramModel.createProgram({ startNodeId: startNode.id });
+    program.nodes = nodes.map(node => {
+      const type = node === startNode ? "start" :
+        node.classList.contains("program-node-turn") ? "turn" :
+        node.classList.contains("program-node-empty") ? "empty" :
+        node.classList.contains("program-node-action") ? "move" : "unknown";
+      const params = type === "move"
+        ? { count: node.querySelector('input[type="number"]')?.value ?? 1 }
+        : type === "turn"
+          ? { direction: node.querySelector("select")?.value || "right" }
+          : {};
+      return {
+        id: node.id,
+        type,
+        position: { x: node.offsetLeft, y: node.offsetTop },
+        params
+      };
+    });
+    program.edges = edges.map((edge, index) => ({
+      id: "editor-edge-" + index,
+      from: edge.from,
+      to: edge.to
+    }));
+    program.requiredCapabilities = core.NodeRegistry.requiredCapabilities(program.nodes);
+    return program;
+  }
+
+  function buildCommands() {
+    const program = buildProgramGraph();
+    return window.RobotProgrammerCore.CommandCompiler.compile(program).commands;
   }
 
   const playButton = document.getElementById("programmer-play");

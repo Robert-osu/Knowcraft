@@ -317,6 +317,48 @@ async function loadSubjects() {
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
   updateStageFilterLabels();
 }
+const CURRENT_WORLD_KEY = "knowcraft-current-world";
+const CURRENT_WORLD_IDS = ["topdown-2d", "island-3d"];
+function readCurrentWorld() {
+  try {
+    const saved = localStorage.getItem(CURRENT_WORLD_KEY);
+    return CURRENT_WORLD_IDS.includes(saved) ? saved : "topdown-2d";
+  } catch (_) {
+    return "topdown-2d";
+  }
+}
+function applyCurrentWorld(worldId, persist = false) {
+  const selected = CURRENT_WORLD_IDS.includes(worldId) ? worldId : "topdown-2d";
+  const viewport = document.querySelector(".sidebar-island");
+  if (viewport) {
+    viewport.classList.toggle("is-2d-world", selected === "topdown-2d");
+    viewport.classList.toggle("is-3d-world", selected === "island-3d");
+    viewport.setAttribute("aria-label", selected === "topdown-2d" ? "Новый мир, вид сверху" : "Остров, трёхмерный мир");
+  }
+  const select = $("current-world-select");
+  if (select) select.value = selected;
+  const expand = document.querySelector(".sidebar-island-expand");
+  if (expand) {
+    expand.setAttribute("aria-label", selected === "topdown-2d" ? "Увеличить мир" : "Увеличить остров");
+    expand.title = selected === "topdown-2d" ? "Увеличить мир" : "Увеличить остров";
+  }
+  if (persist) {
+    try {
+      localStorage.setItem(CURRENT_WORLD_KEY, selected);
+      $("font-settings-status").textContent = "Текущий мир сохранён на этом устройстве.";
+    } catch (_) {
+      $("font-settings-status").textContent = "Браузер не разрешил сохранить выбранный мир.";
+    }
+  }
+  window.dispatchEvent(new CustomEvent("knowcraft:current-world-change", { detail: { worldId: selected } }));
+}
+let currentWorld = readCurrentWorld();
+applyCurrentWorld(currentWorld);
+$("current-world-select")?.addEventListener("change", event => {
+  currentWorld = event.target.value;
+  applyCurrentWorld(currentWorld, true);
+});
+
 const THEME_SETTINGS_KEY = "knowcraft-theme";
 function readThemeSetting() {
   try {

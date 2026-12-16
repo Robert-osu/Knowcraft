@@ -114,25 +114,19 @@
 
     const obstacleDepth = (definition, tileY) =>
       tileY * TILE_SIZE + (definition.id === "stone-cliff" ? TILE_SIZE * 0.43 : TILE_SIZE * 0.5);
-    const firstObstacleRow = Math.floor(worldTop / TILE_SIZE) - 1;
-    const lastObstacleRow = Math.ceil((worldTop + height) / TILE_SIZE) + 1;
     const drawObstacleRows = (isBehindPlayer) => {
-      // Draw both obstacle types in the same back-to-front row order.
-      // This prevents a crystal on a lower row from being painted underneath
-      // a rock on an upper row just because rocks use a separate render pass.
-      for (let row = firstObstacleRow; row <= lastObstacleRow; row += 1) {
-        const hasMatchingObstacle = (definition) =>
+      // Render each depth side in one pass. This lets the renderer discover
+      // complete connected rock clusters across multiple rows, so their tops
+      // and cast shadows are continuous instead of being split row by row.
+      tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
+        ...renderOptions,
+        clearBackground: false,
+        deferredOverlays: [],
+        flushDeferredOverlays: true,
+        tileFilter: definition =>
           (definition.id === "stone-cliff" || definition.id === "crystal-cluster") &&
-          (obstacleDepth(definition, row) <= player.y) === isBehindPlayer;
-        tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
-          ...renderOptions,
-          clearBackground: false,
-          deferredOverlays: [],
-          flushDeferredOverlays: true,
-          tileFilter: (definition, cell, tileX, tileY) =>
-            tileY === row && hasMatchingObstacle(definition)
-        });
-      }
+          (obstacleDepth(definition, Math.floor(player.y / TILE_SIZE)) <= player.y) === isBehindPlayer
+      });
     };
 
     // Obstacles behind the explorer are painted in increasing world Y.

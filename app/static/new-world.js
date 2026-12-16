@@ -123,9 +123,15 @@
         clearBackground: false,
         deferredOverlays: [],
         flushDeferredOverlays: true,
+        // Crystals are individual props; rocks are filtered only after
+        // the renderer has assembled their complete connected clusters.
         tileFilter: (definition, cell, tileX, tileY) =>
-          (definition.id === "stone-cliff" || definition.id === "crystal-cluster") &&
-          (obstacleDepth(definition, tileY) <= player.y) === isBehindPlayer
+          definition.id === "crystal-cluster" &&
+          (obstacleDepth(definition, tileY) <= player.y) === isBehindPlayer,
+        clusterFilter: cluster => {
+          const depthRow = Math.max(...cluster.cells.map(cell => cell.y));
+          return (obstacleDepth(cluster.definition, depthRow) <= player.y) === isBehindPlayer;
+        }
       });
     };
 

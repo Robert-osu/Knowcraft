@@ -52,23 +52,10 @@
 
   function updateQuickNodeMenuSelection(clientX, clientY) {
     if (!quickMenu || !quickMenuOptions.length) return;
+    const radialMenu = window.RobotProgrammerCore?.RadialMenu;
+    if (!radialMenu) return;
     const rect = quickMenu.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    const dx = clientX - centerX;
-    const dy = clientY - centerY;
-    const distance = Math.hypot(dx, dy);
-    const radius = Math.min(rect.width, rect.height) / 2;
-    let nextIndex = -1;
-
-    if (quickMenuOptions.length === 1 && distance <= radius) {
-      nextIndex = 0;
-    } else if (distance >= 18 && distance <= radius) {
-      const step = (Math.PI * 2) / quickMenuOptions.length;
-      const angle = Math.atan2(dy, dx);
-      const relativeAngle = (angle + Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
-      nextIndex = Math.min(quickMenuOptions.length - 1, Math.floor(relativeAngle / step));
-    }
+    const nextIndex = radialMenu.getSelectionIndex(rect, clientX, clientY, quickMenuOptions.length);
 
     if (nextIndex === quickMenuActiveIndex) return;
     quickMenuActiveIndex = nextIndex;
@@ -101,12 +88,7 @@
       console.error("NodeRegistry не загружен");
       return;
     }
-    const options = registry.getPaletteEntries().map(definition => ({
-      kind: definition.type,
-      icon: definition.icon,
-      label: definition.label,
-      className: "is-" + definition.type
-    }));
+    const options = window.RobotProgrammerCore.RadialMenu.getOptions(registry);
     quickMenuOptions = options;
 
     const diameter = 320;

@@ -29,5 +29,7 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Run browser smoke tests
-        run: node tests/robot-programmer/browser-smoke.mjs
+      - name: Run browser smoke and full-page E2E tests
+        run: |
+          node tests/robot-programmer/browser-smoke.mjs
+          node tests/robot-programmer/app-e2e.mjs

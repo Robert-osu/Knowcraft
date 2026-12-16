@@ -23,12 +23,12 @@ try {
         <svg id="minimap-svg" width="180" height="112"></svg>
       </div>
     </div>
-    <button id="zoom-slider" type="range"></button>
+    <input id="zoom-slider" type="range">
     <span id="zoom-value"></span>
   `);
 
   await page.addStyleTag({ path: path.join(root, "app/static/robot-programmer.css") });
-  const scripts = [
+  for (const script of [
     "core/node-registry.js",
     "ui/selection-geometry.js",
     "ui/viewport-geometry.js",
@@ -36,14 +36,13 @@ try {
     "ui/graph-interaction-controller.js",
     "ui/radial-menu-controller.js",
     "ui/viewport-controller.js"
-  ];
-  for (const script of scripts) {
+  ]) {
     await page.addScriptTag({
       path: path.join(root, "app/static/robot-programmer", script)
     });
   }
 
-  const interaction = await page.evaluate(() => {
+  await page.evaluate(() => {
     const workspace = document.getElementById("workspace");
     const viewport = document.getElementById("viewport");
     const start = document.getElementById("start");
@@ -81,44 +80,36 @@ try {
     });
     controller.registerNode(start);
     controller.registerNode(move);
-    return { controller, calls };
+    window.__graphTest = { controller, calls, getEdges: () => edges };
   });
 
-  const startPort = page.locator("#start .program-node-port-output");
-  const targetPort = page.locator("#move .program-node-port-input");
-  const sourceBox = await startPort.boundingBox();
-  const targetBox = await targetPort.boundingBox();
-  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+  const sourcePort = await page.locator("#start .program-node-port-output").boundingBox();
+  const targetPort = await page.locator("#move .program-node-port-input").boundingBox();
+  await page.mouse.move(sourcePort.x + sourcePort.width / 2, sourcePort.y + sourcePort.height / 2);
   await page.mouse.down();
-  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2);
+  await page.mouse.move(targetPort.x + targetPort.width / 2, targetPort.y + targetPort.height / 2);
   await page.mouse.up();
 
-  const connectionCalls = await page.evaluate(() => window.__unused || null);
+  const header = await page.locator("#move .program-node-header").boundingBox();
+  await page.mouse.move(header.x + header.width / 2, header.y + header.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(header.x + header.width / 2 + 35, header.y + header.height / 2 + 25);
+  await page.mouse.up();
+  await page.locator("#move-count").fill("4");
+
   const graphResult = await page.evaluate(() => ({
-    edges: window.__graphEdges || null,
-    moveLeft: document.getElementById("start").style.left
+    calls: window.__graphTest.calls,
+    edges: window.__graphTest.getEdges(),
+    left: document.getElementById("move").style.left,
+    top: document.getElementById("move").style.top
   }));
-  // The callbacks are captured in the object returned above; invoke the same DOM events
-  // through a fresh evaluate handle to verify the browser event path and node movement.
-  const result = await page.evaluate(() => {
-    const move = document.getElementById("move");
-    const header = move.querySelector(".program-node-header");
-    header.dispatchEvent(new PointerEvent("pointerdown", {
-      bubbles: true, button: 0, pointerId: 33, clientX: 350, clientY: 60
-    }));
-    document.dispatchEvent(new PointerEvent("pointermove", {
-      bubbles: true, pointerId: 33, clientX: 380, clientY: 80
-    }));
-    document.dispatchEvent(new PointerEvent("pointerup", {
-      bubbles: true, pointerId: 33, clientX: 380, clientY: 80
-    }));
-    return { left: move.style.left, top: move.style.top };
-  });
-  assert.ok(result.left);
-  assert.ok(result.top);
-  assert.equal(interaction.calls.length >= 2, true);
-  assert.ok(connectionCalls === null);
-  assert.ok(graphResult);
+  assert.deepEqual(graphResult.edges, [{ from: "start", to: "move" }]);
+  assert.ok(graphResult.calls.some(call => call[0] === "disconnect"));
+  assert.ok(graphResult.calls.some(call => call[0] === "connect"));
+  assert.ok(graphResult.calls.some(call => call[0] === "move"));
+  assert.ok(graphResult.calls.some(call => call[0] === "params"));
+  assert.ok(Number.parseFloat(graphResult.left) > 300);
+  assert.ok(Number.parseFloat(graphResult.top) > 40);
 
   const radial = await page.evaluate(() => {
     let pointer = { x: 400, y: 300 };
@@ -146,9 +137,9 @@ try {
     return result;
   });
   assert.equal(radial.closed, true);
-  assert.ok(radial.selected?.kind);
+  assert.equal(radial.selected?.kind, "move");
 
-  const viewport = await page.evaluate(async () => {
+  const viewport = await page.evaluate(() => {
     const workspace = document.getElementById("workspace");
     const viewport = document.getElementById("viewport");
     let zoom = 1;
@@ -164,10 +155,7 @@ try {
       setZoomValue: value => { zoom = value; },
       draw() {},
       renderMinimap() {},
-      storage: {
-        getItem: () => null,
-        setItem() {}
-      }
+      storage: { getItem: () => null, setItem() {} }
     });
     controller.setZoom(1.25);
     const result = { zoom, style: workspace.style.zoom };
@@ -177,7 +165,7 @@ try {
   assert.equal(viewport.zoom, 1.25);
   assert.equal(viewport.style, "1.25");
 
-  interaction.controller.destroy();
+  await page.evaluate(() => window.__graphTest.controller.destroy());
   console.log("Robot programmer browser smoke tests passed");
 } finally {
   await browser.close();

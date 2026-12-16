@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/static/knowledge-grid.css?v=spider-restore-unique-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
   <link rel="stylesheet" href="/static/island.css?v=island-initial-state-5">
-  <link rel="stylesheet" href="/static/robot-programmer.css?v=programmer-help-tooltip-1">
+  <link rel="stylesheet" href="/static/robot-programmer.css?v=help-at-hsplit-1">
   <link rel="stylesheet" href="/static/design-system.css?v=mail-badge-anchor-1">
   <script>
     // Accept at most one real user click every 300 ms across the whole interface.
@@ -243,7 +243,6 @@
           <output id="programmer-zoom-value" for="programmer-zoom">100%</output>
         </div>
         <button class="programmer-play-button primary-button" id="programmer-play" type="button" aria-pressed="false">▶ Плей</button>
-        <button class="programmer-help-button" id="programmer-help" type="button" aria-label="Как пользоваться программатором" title="Пробел — открой круговое меню у курсора: удерживай клавишу, наведи на тип ноды и отпусти, чтобы добавить её. Перетаскивай ноды за заголовок; соединяй выход и вход кружками. Колесо — масштаб, правая кнопка мыши — перемещение холста. Delete — удалить выбранное, Ctrl+C / Ctrl+V — копировать и вставить. «Шаг» выполняет программу один раз, «Плей» запускает повтор." data-help="Пробел — открой круговое меню у курсора: удерживай клавишу, наведи на тип ноды и отпусти, чтобы добавить её. Перетаскивай ноды за заголовок; соединяй выход и вход кружками. Колесо — масштаб, правая кнопка мыши — перемещение холста. Delete — удалить выбранное, Ctrl+C / Ctrl+V — копировать и вставить. «Шаг» выполняет программу один раз, «Плей» запускает повтор.">?</button>
         <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
         <div class="programmer-viewport" id="programmer-viewport">
         <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство программы робота">
@@ -274,6 +273,7 @@
           <div class="programmer-workspace-hint">Потяни ноду, чтобы изменить расположение. Соединение перестроится автоматически.</div>
         </div>
         </div>
+        <button class="programmer-help-button" id="programmer-help" type="button" aria-label="Как пользоваться программатором" title="Пробел — открой круговое меню у курсора: удерживай клавишу, наведи на тип ноды и отпусти, чтобы добавить её. Перетаскивай ноды за заголовок; соединяй выход и вход кружками. Колесо — масштаб, правая кнопка мыши — перемещение холста. Delete — удалить выбранное, Ctrl+C / Ctrl+V — копировать и вставить. «Шаг» выполняет программу один раз, «Плей» запускает повтор." data-help="Пробел — открой круговое меню у курсора: удерживай клавишу, наведи на тип ноды и отпусти, чтобы добавить её. Перетаскивай ноды за заголовок; соединяй выход и вход кружками. Колесо — масштаб, правая кнопка мыши — перемещение холста. Delete — удалить выбранное, Ctrl+C / Ctrl+V — копировать и вставить. «Шаг» выполняет программу один раз, «Плей» запускает повтор.">?</button>
         <div class="programmer-island-splitter" id="programmer-island-splitter" role="separator" aria-orientation="vertical" aria-label="Изменить ширину редактора и острова" aria-valuemin="30" aria-valuemax="75" aria-valuenow="55" tabindex="0"></div>
         <aside class="programmer-island-pane" id="programmer-island-pane" aria-label="Проверка программы на острове">
           <div class="programmer-island-canvas-host" id="programmer-island-canvas-host"></div>

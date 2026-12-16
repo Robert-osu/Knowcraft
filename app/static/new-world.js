@@ -210,49 +210,27 @@
   }
 
   function drawFlashlight(width, height) {
+    // The camera is centered on the robot, so the circular clear area stays
+    // attached to the player while the surrounding edges remain dark.
     const centerX = width / 2;
     const centerY = height / 2;
+    const innerRadius = Math.min(width, height) * 0.19;
+    const outerRadius = Math.max(width, height) * 0.76;
 
     context.save();
-    // A restrained night tint; the beam below uses screen blending so it
-    // genuinely lifts the scene brightness instead of painting a dark shape.
     context.globalCompositeOperation = "source-over";
-    context.fillStyle = "rgba(4, 7, 15, 0.58)";
+
+    const vignette = context.createRadialGradient(
+      centerX, centerY, innerRadius,
+      centerX, centerY, outerRadius
+    );
+    vignette.addColorStop(0, "rgba(4, 7, 15, 0.02)");
+    vignette.addColorStop(0.38, "rgba(4, 7, 15, 0.16)");
+    vignette.addColorStop(0.72, "rgba(4, 7, 15, 0.48)");
+    vignette.addColorStop(1, "rgba(4, 7, 15, 0.72)");
+
+    context.fillStyle = vignette;
     context.fillRect(0, 0, width, height);
-
-    context.translate(centerX, centerY);
-    context.rotate(player.facingAngle);
-
-    // The robot faces local +Y (the same convention used by movement).
-    // Clip the light to a widening cone that starts at the robot's front.
-    context.save();
-    context.beginPath();
-    context.moveTo(-7, 7);
-    context.lineTo(-112, 286);
-    context.quadraticCurveTo(0, 326, 112, 286);
-    context.closePath();
-    context.clip();
-
-    context.globalCompositeOperation = "screen";
-    const beam = context.createRadialGradient(0, 10, 8, 0, 120, 310);
-    beam.addColorStop(0, "rgba(255, 231, 177, 0.90)");
-    beam.addColorStop(0.28, "rgba(255, 218, 151, 0.62)");
-    beam.addColorStop(0.68, "rgba(255, 202, 128, 0.24)");
-    beam.addColorStop(1, "rgba(255, 190, 110, 0)");
-    context.fillStyle = beam;
-    context.fillRect(-125, 0, 250, 330);
-    context.restore();
-
-    // Close-range spill around the lamp, separate from the forward cone.
-    context.globalCompositeOperation = "screen";
-    const spill = context.createRadialGradient(0, 0, 2, 0, 0, 58);
-    spill.addColorStop(0, "rgba(255, 235, 190, 0.72)");
-    spill.addColorStop(0.45, "rgba(255, 213, 151, 0.30)");
-    spill.addColorStop(1, "rgba(255, 195, 120, 0)");
-    context.fillStyle = spill;
-    context.beginPath();
-    context.arc(0, 0, 58, 0, Math.PI * 2);
-    context.fill();
     context.restore();
   }
 

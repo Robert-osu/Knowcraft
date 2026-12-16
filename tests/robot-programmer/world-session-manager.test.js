@@ -61,3 +61,43 @@ test("rejects duplicate connected world ids", async () => {
   await manager.connect("mock", { id: "same" });
   await assert.rejects(() => manager.connect("mock", { id: "same" }), /already connected/);
 });
+
+
+test("prevents multiple connections to an exclusive singleton world type", async () => {
+  const registry = registryModule.createRegistry();
+  registry.register("singleton", config => ({
+    id: config.id,
+    exclusive: true,
+    getInfo: () => ({ id: config.id, type: "singleton" }),
+    getCapabilities: () => [],
+    async connect() {},
+    async disconnect() {},
+    async run() {},
+    async startLoop() {},
+    async stop() {},
+    subscribe() { return () => {}; }
+  }));
+  const manager = sessionsModule.createSessionManager({ registry });
+  await manager.connect("singleton", { id: "island-a" });
+  await assert.rejects(() => manager.connect("singleton", { id: "island-b" }), /Only one session/);
+});
+
+test("cleans up a failed connection attempt", async () => {
+  let disconnected = 0;
+  const registry = registryModule.createRegistry();
+  registry.register("broken", config => ({
+    id: config.id,
+    getInfo: () => ({ id: config.id, type: "broken" }),
+    getCapabilities: () => [],
+    async connect() { throw new Error("connect failed"); },
+    async disconnect() { disconnected++; },
+    async run() {},
+    async startLoop() {},
+    async stop() {},
+    subscribe() { return () => {}; }
+  }));
+  const manager = sessionsModule.createSessionManager({ registry });
+  await assert.rejects(() => manager.connect("broken", { id: "broken-1" }), /connect failed/);
+  assert.equal(disconnected, 1);
+  assert.equal(manager.list().length, 0);
+});

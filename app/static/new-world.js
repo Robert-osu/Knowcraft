@@ -23,6 +23,10 @@
   let movementFrame = 0;
   let previousFrameTime = 0;
   let movementPhase = 0;
+  let trailClock = 0;
+  const trailParticles = [];
+  let trailImage = null;
+  const TRAIL_LIFETIME = 0.42;
 
   function isActive() {
     try { return localStorage.getItem(STORAGE_KEY) !== "island-3d"; }
@@ -65,6 +69,8 @@
       variationProvider: tileWorld.variationProvider
     });
 
+    drawTrail(width, height);
+
     if (explorerImage?.complete && explorerImage.naturalWidth > 0) {
       const size = TILE_SIZE;
       const centerX = width / 2;
@@ -83,6 +89,37 @@
     }
   }
 
+  function drawTrail(width, height) {
+    if (!trailImage?.complete || !trailImage.naturalWidth) return;
+    const worldLeft = player.x - width / 2;
+    const worldTop = player.y - height / 2;
+    for (const particle of trailParticles) {
+      const progress = Math.min(particle.age / TRAIL_LIFETIME, 1);
+      const alpha = (1 - progress) * 0.72;
+      const size = particle.size * (0.72 + progress * 0.5);
+      const x = particle.x - worldLeft;
+      const y = particle.y - worldTop;
+      context.save();
+      context.globalAlpha = alpha;
+      context.translate(x, y);
+      context.rotate(particle.angle);
+      context.drawImage(trailImage, -size * 0.38, -size * 0.8, size * 0.76, size * 1.6);
+      context.restore();
+    }
+  }
+
+  function emitTrail(dx, dy) {
+    if (!trailImage) return;
+    trailParticles.push({
+      x: player.x - dx * 15,
+      y: player.y - dy * 15,
+      angle: player.facingAngle,
+      age: 0,
+      size: 8 + Math.random() * 5
+    });
+    if (trailParticles.length > 24) trailParticles.shift();
+  }
+
   async function initializeTileWorld() {
     const api = window.KnowcraftTileWorld;
     if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator) {
@@ -90,6 +127,9 @@
     }
     const loader = api.TextureLoader.createTextureLoader();
     const texture = await loader.load("/static/worlds/2d/underground-earth-atlas.webp?v=earth-variation-1");
+    trailImage = new Image();
+    trailImage.src = "/static/worlds/2d/characters/movement-trail.svg?v=trail-glow-1";
+    trailImage.onload = resize;
     explorerImage = new Image();
     explorerImage.onload = resize;
     explorerImage.src = "/static/worlds/2d/characters/explorer.svg?v=explorer-topdown-1";
@@ -148,7 +188,12 @@
 
   function movementTick(timestamp) {
     movementFrame = 0;
-    if (!isActive() || pressedKeys.size === 0) {
+    if (!isActive()) {
+      trailParticles.length = 0;
+      previousFrameTime = 0;
+      return;
+    }
+    if (pressedKeys.size === 0 && trailParticles.length === 0) {
       previousFrameTime = 0;
       return;
     }
@@ -160,6 +205,10 @@
     if (pressedKeys.has("d")) dx += 1;
     if (pressedKeys.has("w")) dy -= 1;
     if (pressedKeys.has("s")) dy += 1;
+    for (let i = trailParticles.length - 1; i >= 0; i -= 1) {
+      trailParticles[i].age += delta;
+      if (trailParticles[i].age >= TRAIL_LIFETIME) trailParticles.splice(i, 1);
+    }
     if (dx || dy) {
       const length = Math.hypot(dx, dy);
       dx /= length;
@@ -168,13 +217,20 @@
       player.x += dx * MOVE_SPEED * delta;
       player.y += dy * MOVE_SPEED * delta;
       player.facingAngle = Math.atan2(-dx, dy);
+      trailClock += delta;
+      while (trailClock >= 0.055) {
+        emitTrail(dx, dy);
+        trailClock -= 0.055;
+      }
+      resize();
+    } else if (trailParticles.length) {
       resize();
     }
     movementFrame = requestAnimationFrame(movementTick);
   }
 
   function startMovementLoop() {
-    if (!movementFrame && pressedKeys.size && isActive()) {
+    if (!movementFrame && (pressedKeys.size || trailParticles.length) && isActive()) {
       movementFrame = requestAnimationFrame(movementTick);
     }
   }
@@ -203,7 +259,7 @@
     const key = movementKey(event);
     if (!key) return;
     pressedKeys.delete(key);
-    if (!pressedKeys.size) stopMovementLoop();
+    if (!pressedKeys.size && trailParticles.length === 0) stopMovementLoop();
   }, true);
 
   window.addEventListener("blur", () => {

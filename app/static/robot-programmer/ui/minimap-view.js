@@ -42,7 +42,7 @@
       while (edgePaths.length < edges.length) {
         const line = documentRef.createElementNS(svgNS, "path");
         line.setAttribute("class", "programmer-minimap-edge");
-        svg.insertBefore(line, nodeRects[0] || viewportRect);
+        svg.insertBefore(line, nodeRects[0] || viewportRect || null);
         edgePaths.push(line);
       }
       while (edgePaths.length > edges.length) edgePaths.pop()?.remove();
@@ -67,7 +67,7 @@
       while (nodeRects.length < nodes.length) {
         const rect = documentRef.createElementNS(svgNS, "rect");
         rect.setAttribute("rx", "2");
-        svg.insertBefore(rect, viewportRect);
+        svg.insertBefore(rect, viewportRect || null);
         nodeRects.push(rect);
       }
       while (nodeRects.length > nodes.length) nodeRects.pop()?.remove();

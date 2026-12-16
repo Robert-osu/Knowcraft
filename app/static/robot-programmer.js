@@ -653,6 +653,7 @@
       }
     } catch (error) {
       console.warn("Не удалось сохранить программу робота:", error);
+      if (status) status.textContent = "Сохранение отменено: " + error.message;
     }
   }
 

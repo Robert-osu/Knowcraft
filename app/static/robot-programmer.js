@@ -655,6 +655,7 @@
   }
 
   async function connectWorld(type, config = {}) {
+    if (uiDestroyed) throw new Error("Программатор уже закрыт");
     const info = await worldSessions.connect(type, config);
     if (uiDestroyed) {
       await worldSessions.disconnect(info.id);

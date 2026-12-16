@@ -131,6 +131,10 @@
       context.closePath();
       context.fill();
 
+      // The lower ledge is a separate silhouette beneath the textured face.
+      const baseLeft = { x: points[3].x, y: points[3].y - tileHeight * 0.12 };
+      const baseRight = { x: points[2].x, y: points[2].y - tileHeight * 0.12 };
+
       context.save();
       context.beginPath();
       context.moveTo(points[0].x, points[0].y);
@@ -150,10 +154,7 @@
         -source.width / 2, -source.height / 2, source.width, source.height);
       context.restore();
 
-      // Build the lower protruding base first, behind the textured upper face.
-      // Its profile follows the same trapezoid as drawRaisedRock().
-      const baseLeft = { x: points[3].x, y: points[3].y - tileHeight * 0.12 };
-      const baseRight = { x: points[2].x, y: points[2].y - tileHeight * 0.12 };
+      // Draw the lower protruding ledge over the bottom edge of the texture.
       if (!neighbors.south) {
         const lipDepth = tileHeight * 0.16;
         const center = (baseLeft.x + baseRight.x) / 2;

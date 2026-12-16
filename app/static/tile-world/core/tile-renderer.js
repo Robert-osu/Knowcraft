@@ -11,13 +11,22 @@
     const config = options || {};
     const background = config.background || "#78945f";
     const imageSmoothing = config.imageSmoothing !== false;
-    function drawTile(context, definition, screenX, screenY, tileWidth, tileHeight) {
+
+    function drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform) {
       const source = definition.getSourceRect
         ? definition.getSourceRect()
         : { x: definition.sourceX || 0, y: definition.sourceY || 0, width: definition.width, height: definition.height };
+      const variation = transform || {};
+      const turns = Number.isInteger(variation.quarterTurns) ? variation.quarterTurns % 4 : 0;
+      context.save();
+      context.translate(screenX + tileWidth / 2, screenY + tileHeight / 2);
+      if (turns) context.rotate(turns * Math.PI / 2);
+      context.scale(variation.flipX ? -1 : 1, 1);
       context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
-        screenX, screenY, tileWidth, tileHeight);
+        -tileWidth / 2, -tileHeight / 2, tileWidth, tileHeight);
+      context.restore();
     }
+
     function render(context, map, registry, viewport) {
       if (!context || !map || !registry) throw new TypeError("Canvas context, tile map and registry are required");
       const view = viewport || {};
@@ -30,6 +39,14 @@
       const worldY = Number(view.worldY) || 0;
       const offsetX = Number(view.offsetX) || 0;
       const offsetY = Number(view.offsetY) || 0;
+      const variationProvider = view.variationProvider || null;
+
+      function transformFor(x, y) {
+        return variationProvider && typeof variationProvider.getTransform === "function"
+          ? variationProvider.getTransform(x, y, map.tileWidth, map.tileHeight)
+          : null;
+      }
+
       context.save();
       context.fillStyle = view.background || background;
       context.fillRect(0, 0, width, height);
@@ -44,16 +61,20 @@
       const layerNames = map.getLayers();
       const defaultTileId = view.defaultTileId || null;
       const defaultTile = defaultTileId ? registry.get(defaultTileId) : null;
+
       for (let y = startY; y < endY; y += 1) {
         for (let x = startX; x < endX; x += 1) {
           const screenX = (x * map.tileWidth - worldX) * zoom + offsetX;
           const screenY = (y * map.tileHeight - worldY) * zoom + offsetY;
-          if (defaultTile && !map.getTile(x, y, "ground")) drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight);
+          const transform = transformFor(x, y);
+          if (defaultTile && !map.getTile(x, y, "ground")) {
+            drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, transform);
+          }
           layerNames.forEach(layerName => {
             const cell = map.getTile(x, y, layerName);
             if (!cell) return;
             const definition = registry.get(cell.tileId);
-            if (definition) drawTile(context, definition, screenX, screenY, tileWidth, tileHeight);
+            if (definition) drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform);
           });
         }
       }

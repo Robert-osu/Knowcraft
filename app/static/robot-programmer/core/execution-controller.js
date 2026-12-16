@@ -28,13 +28,23 @@
       if (!world) throw new Error("Selected world is not connected");
       if (activeRuns.has(world.id)) throw new Error("World is already executing a program");
       const plan = compileFor(world, program);
-      activeRuns.set(world.id, { mode: "once", plan });
+      let unsubscribe = () => {};
+      activeRuns.set(world.id, { mode: "once", plan, unsubscribe });
       try {
+        unsubscribe = world.subscribe(event => {
+          if (event?.mode === "once" && event.running === false) {
+            activeRuns.delete(world.id);
+            unsubscribe();
+          }
+        });
+        activeRuns.set(world.id, { mode: "once", plan, unsubscribe });
         const result = await world.run(plan);
         if (!result?.accepted) throw new Error("World rejected the program");
         return { ...result, plan };
-      } finally {
+      } catch (error) {
+        unsubscribe();
         activeRuns.delete(world.id);
+        throw error;
       }
     }
 
@@ -47,7 +57,8 @@
       activeRuns.set(world.id, { mode: "loop", plan, unsubscribe });
       try {
         unsubscribe = world.subscribe(event => {
-          if (event?.running === false || ["stopped", "blocked", "fall"].includes(event?.reason)) {
+          if ((event?.mode === "loop" || event?.mode === undefined) &&
+              (event?.running === false || ["stopped", "blocked", "fall"].includes(event?.reason))) {
             activeRuns.delete(world.id);
             unsubscribe();
           }

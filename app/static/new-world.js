@@ -28,6 +28,9 @@
   const TRAIL_LIFETIME = 0.62;
   const scanRipples = [];
   const SCAN_LIFETIME = 0.52;
+  const SCAN_INTERVAL = 0.11;
+  let scanHeld = false;
+  let scanClock = 0;
 
   function isActive() {
     try { return localStorage.getItem(STORAGE_KEY) !== "island-3d"; }
@@ -162,8 +165,6 @@
       });
     }
     if (scanRipples.length > 32) scanRipples.splice(0, scanRipples.length - 32);
-    startMovementLoop();
-    resize();
   }
 
   function emitTrail(dx, dy) {
@@ -248,7 +249,7 @@
       previousFrameTime = 0;
       return;
     }
-    if (pressedKeys.size === 0 && trailParticles.length === 0 && scanRipples.length === 0) {
+    if (pressedKeys.size === 0 && !scanHeld && trailParticles.length === 0 && scanRipples.length === 0) {
       previousFrameTime = 0;
       return;
     }
@@ -263,6 +264,13 @@
     for (let i = trailParticles.length - 1; i >= 0; i -= 1) {
       trailParticles[i].age += delta;
       if (trailParticles[i].age >= TRAIL_LIFETIME) trailParticles.splice(i, 1);
+    }
+    if (scanHeld) {
+      scanClock += delta;
+      while (scanClock >= SCAN_INTERVAL) {
+        emitScan();
+        scanClock -= SCAN_INTERVAL;
+      }
     }
     for (let i = scanRipples.length - 1; i >= 0; i -= 1) {
       scanRipples[i].age += delta;
@@ -289,7 +297,7 @@
   }
 
   function startMovementLoop() {
-    if (!movementFrame && (pressedKeys.size || trailParticles.length || scanRipples.length) && isActive()) {
+    if (!movementFrame && (pressedKeys.size || scanHeld || trailParticles.length || scanRipples.length) && isActive()) {
       movementFrame = requestAnimationFrame(movementTick);
     }
   }
@@ -308,7 +316,11 @@
     if (!zoomed || !isActive() || isTypingTarget(event.target)) return;
     if (event.code === "KeyE") {
       event.preventDefault();
-      if (!event.repeat) emitScan();
+      if (!event.repeat) {
+        scanHeld = true;
+        scanClock = SCAN_INTERVAL;
+        startMovementLoop();
+      }
       return;
     }
     const key = movementKey(event);
@@ -320,6 +332,12 @@
 
   window.addEventListener("keyup", event => {
     if (!zoomed) return;
+    if (event.code === "KeyE") {
+      scanHeld = false;
+      scanClock = 0;
+      if (!pressedKeys.size && trailParticles.length === 0 && scanRipples.length === 0) stopMovementLoop();
+      return;
+    }
     const key = movementKey(event);
     if (!key) return;
     pressedKeys.delete(key);
@@ -328,12 +346,16 @@
 
   window.addEventListener("blur", () => {
     pressedKeys.clear();
+    scanHeld = false;
+    scanClock = 0;
     stopMovementLoop();
   });
 
   window.addEventListener("knowcraft:current-world-change", event => {
     if (event.detail?.worldId !== "topdown-2d") {
       pressedKeys.clear();
+      scanHeld = false;
+      scanClock = 0;
       stopMovementLoop();
     }
   });
@@ -380,6 +402,8 @@
   function closeZoom() {
     if (!zoomed || !overlay) return;
     pressedKeys.clear();
+    scanHeld = false;
+    scanClock = 0;
     stopMovementLoop();
     zoomed = false;
     holder.insertBefore(canvas, originalNextSibling);

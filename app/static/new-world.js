@@ -28,7 +28,7 @@
   const TRAIL_LIFETIME = 0.62;
   const scanRipples = [];
   const SCAN_LIFETIME = TRAIL_LIFETIME;
-  const SCAN_INTERVAL = 0.055;
+  const SCAN_INTERVAL = SCAN_LIFETIME;
   let scanHeld = false;
   let scanClock = 0;
 
@@ -133,8 +133,9 @@
       const radius = 3.5 + progress * 18;
       const alpha = (1 - progress) * 0.58;
       const lineWidth = 1.8 * (1 - progress) + 0.35;
-      const x = ripple.x - worldLeft;
-      const y = ripple.y - worldTop;
+      const travel = 17 * progress;
+      const x = ripple.startX + ripple.directionX * travel - worldLeft;
+      const y = ripple.startY + ripple.directionY * travel - worldTop;
 
       context.save();
       context.globalAlpha = alpha;
@@ -162,8 +163,10 @@
     const dx = -Math.sin(player.facingAngle);
     const dy = Math.cos(player.facingAngle);
     scanRipples.push({
-      x: player.x + dx * 31,
-      y: player.y + dy * 31,
+      startX: player.x + dx * 14,
+      startY: player.y + dy * 14,
+      directionX: dx,
+      directionY: dy,
       age: 0,
       radius: 3.5
     });
@@ -336,7 +339,8 @@
       event.preventDefault();
       if (!event.repeat) {
         scanHeld = true;
-        scanClock = SCAN_INTERVAL;
+        scanClock = 0;
+        emitScan();
         startMovementLoop();
       }
       return;

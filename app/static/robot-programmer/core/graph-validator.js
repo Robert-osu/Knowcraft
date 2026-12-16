@@ -119,7 +119,7 @@
       )));
     }
 
-    if (program.requiredCapabilities !== undefined) {
+    if (Array.isArray(program.requiredCapabilities)) {
       const declared = new Set(program.requiredCapabilities);
       requiredCapabilities.forEach(capability => {
         if (!declared.has(capability)) {

@@ -71,6 +71,11 @@ test("rejects unsupported schema versions", () => {
 
 test("rejects malformed canonical graph data", () => {
   const program = model.createProgram();
-  program.nodes[0].type = "ghost";
+  program.nodes.push({
+    id: "unknown",
+    type: "ghost",
+    position: { x: 180, y: 40 },
+    params: {}
+  });
   assert.throws(() => schema.normalize(program), /Unknown node type/);
 });

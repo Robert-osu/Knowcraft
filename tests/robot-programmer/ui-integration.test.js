@@ -59,3 +59,12 @@ test("execution and persistence go through the application controller and world 
   assert.match(programmerJs, /executionController\.runOnce/);
   assert.match(programmerJs, /executionController\.startLoop/);
 });
+
+
+test("initializes minimap state before constructing the minimap and viewport controllers", () => {
+  const declaration = programmerJs.indexOf("let minimapView = null");
+  const assignment = programmerJs.indexOf("minimapView = window.RobotProgrammerCore.MinimapView.create");
+  const viewport = programmerJs.indexOf("ViewportController.create");
+  assert.ok(declaration >= 0 && declaration < assignment);
+  assert.ok(assignment < viewport);
+});

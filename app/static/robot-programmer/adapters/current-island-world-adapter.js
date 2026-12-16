@@ -31,7 +31,7 @@
 
     function subscribe(listener) {
       if (typeof window === "undefined" || typeof listener !== "function") return () => {};
-      const handler = event => listener({ worldId, ...event.detail });
+      const handler = event => listener({ ...(event.detail || {}), worldId });
       window.addEventListener("devroadmap:program-loop-state", handler);
       return () => window.removeEventListener("devroadmap:program-loop-state", handler);
     }

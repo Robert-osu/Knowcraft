@@ -184,7 +184,7 @@ GraphValidator уже вызывается из CommandCompiler и ProgrammerCon
 
 Пункты меню формируются из метаданных реестра. Стартовая нода не показывается как добавляемая, потому что это единственная точка входа программы. Тестовые типы не регистрируются. Пустая нода имеет вход и выход и помечена как pass-through; она не требует возможностей мира.
 
-Реестр не создаёт DOM и не вызывает runtime мира. Он содержит DOM metadata (template id, classes, selectors) только как описание представления; сопоставление элементов и модели выполняет отдельный DomEditorBridge. Радиальное меню, создание, копирование/вставка, восстановление и сборка графа используют единые определения реестра. Компилятор и контроллер работают с типами нод и параметрами, не читая CSS-классы.
+Реестр не создаёт DOM, не хранит CSS-классы и не вызывает runtime мира. Legacy template IDs, CSS classes и field selectors принадлежат только DomEditorBridge. Радиальное меню получает типы/названия из NodeRegistry, а создание, копирование/вставка, восстановление и сборка графа используют bridge для перехода между DOM и моделью. Компилятор и контроллер работают с типами нод и параметрами, не читая CSS-классы.
 
 ### WorldPort
 
@@ -353,8 +353,8 @@ WorldInfo содержит стабильный ID, отображаемое и�
 | Слой | Файл | Состояние |
 |---|---|---|
 | Модель | core/program-model.js | Иммутабельные операции над графом и базовые инварианты |
-| Реестр нод | core/node-registry.js | Четыре реальные ноды, defaults, параметры, порты, DOM metadata и capabilities |
-| DOM bridge | adapters/dom-editor-bridge.js | Читает текущие элементы редактора в каноническую модель; сопоставляет типы и шаблоны через registry |
+| Реестр нод | core/node-registry.js | Четыре реальные ноды, defaults, параметры, порты и capabilities; не зависит от DOM |
+| DOM bridge | adapters/dom-editor-bridge.js | Изолирует legacy HTML IDs, CSS-классы и поля; читает DOM в каноническую модель |
 | Валидатор | core/graph-validator.js | Проверяет структуру, параметры, порты, циклы, старт и возможности мира |
 | Компилятор | core/command-compiler.js | Строит portable command plan; объединяет последовательные move и пропускает empty |
 | Формат | core/program-schema.js | Каноническая схема, экспорт/импорт, миграция legacy JSON версий 1–5 |
@@ -365,12 +365,16 @@ WorldInfo содержит стабильный ID, отображаемое и�
 | Выполнение | core/execution-controller.js | Явная цель, проверка capabilities, отдельное состояние запусков и остановка |
 | Адаптер острова | adapters/current-island-world-adapter.js | Единственная точка доступа к legacy robot API |
 | Host острова | adapters/current-island-host-adapter.js | Изолированное fullscreen-размещение canvas |
+| DOM node factory | adapters/dom-node-factory.js | Унифицированное клонирование HTML-шаблонов нод |
+| Radial menu | ui/radial-menu.js | Формирование пунктов и геометрия выбора сектора |
+| Connection geometry | ui/connection-geometry.js | Чистая маршрутизация SVG-соединений |
+| Selection geometry | ui/selection-geometry.js | Чистая геометрия рамочного выделения |
 | UI bridge | app/static/robot-programmer.js | Подключает редактор к application/core; прямых вызовов robot runtime больше нет |
 
 ### Текущие ограничения, которые остаются
 
-- Визуальный редактор (drag, selection, wires, SVG, minimap, zoom/pan, fullscreen) пока остаётся в одном robot-programmer.js. Его разделение на самостоятельные UI-модули — отдельная миграционная работа.
-- DOM пока является оперативным источником пользовательских действий. DomEditorBridge преобразует его в каноническую модель при сохранении/запуске; полноценное переключение на model-first rendering ещё не завершено.
+- Визуальный редактор (drag, selection, wires, SVG, minimap, zoom/pan, fullscreen) пока остаётся в одном robot-programmer.js. Чистая геометрия selection/connections и radial menu уже выделена в ui-модули, но DOM event lifecycle и viewport ещё не полностью разделены.
+- DOM пока остаётся оперативным источником пользовательских действий. На каждом сохранении committed UI state передаётся в ProgrammerController; выполнение и persistence читают его каноническую модель, а не обходят DOM. Полноценный model-first rendering ещё не завершён.
 - В текущей сборке зарегистрирован только один тип мира — текущий остров. Реестр и менеджер поддерживают подключение нескольких разных сессий; второй реальный адаптер появится вместе со вторым типом мира.
 - Текущий остров — singleton-ресурс, поэтому его адаптер запрещает несколько сессий одного типа. Другие адаптеры могут создавать несколько независимых экземпляров.
 - Unit-тесты выполняются в GitHub Actions через Node.js. Браузерные регрессионные сценарии drag/drop, fullscreen и живой runtime требуют отдельного smoke-тестирования в браузере.

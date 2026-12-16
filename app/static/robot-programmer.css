@@ -493,3 +493,34 @@ body:has(#programmer-view:not(.hidden)){
   left: calc(100% + 10px);
   right: auto;
 }
+
+
+/* World target selector belongs to the ordinary robot programmer toolbar. */
+.programmer-world-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted, #777);
+  font-size: 0.82rem;
+}
+.programmer-world-target select {
+  max-width: 190px;
+  min-width: 120px;
+  padding: 7px 28px 7px 10px;
+  border: 1px solid var(--border, #d7d7d7);
+  border-radius: 9px;
+  background: var(--surface, #fff);
+  color: var(--text, #222);
+  font: inherit;
+}
+@media (max-width: 760px) {
+  .programmer-world-target {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .programmer-world-target select {
+    flex: 1;
+    max-width: 220px;
+  }
+}

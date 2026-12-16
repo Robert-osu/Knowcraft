@@ -13,16 +13,20 @@
   <link rel="stylesheet" href="/static/styles.css?v=brand-reach-16-1">
   <link rel="stylesheet" href="/static/knowledge-grid.css?v=spider-restore-unique-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
-  <link rel="stylesheet" href="/static/island.css?v=island-initial-state-5">
-  <link rel="stylesheet" href="/static/robot-programmer.css?v=help-single-tooltip-1">
+  <link rel="stylesheet" href="/static/island.css?v=unified-world-zoom-1">
+  <link rel="stylesheet" href="/static/robot-programmer.css?v=node-header-contrast-1">
   <link rel="stylesheet" href="/static/design-system.css?v=loading-theme-1">
   <script>
-    // Accept at most one real user click every 300 ms across the whole interface.
+    // Rate-limit ordinary real clicks; critical toggles can opt out with data-allow-rapid-click.
     // Ignore synthetic clicks used internally (for example, opening a file picker).
     (() => {
       let lastAcceptedClickAt = Number.NEGATIVE_INFINITY;
       document.addEventListener("click", event => {
         if (!event.isTrusted) return;
+        const rapidClickTarget = event.target instanceof Element
+          ? event.target.closest("[data-allow-rapid-click]")
+          : null;
+        if (rapidClickTarget) return;
         const now = performance.now();
         if (now - lastAcceptedClickAt < 300) {
           event.preventDefault();
@@ -64,8 +68,45 @@
   <script src="/static/knowledge-grid.js?v=bootstrap-6" defer></script>
   <script src="/static/spider-taunts.js?v=taunts-module-1" defer></script>
   <script src="/static/spider.js?v=taunts-module-1" defer></script>
-  <script src="/static/island.js?v=programmer-fullscreen-lifecycle-1" defer></script>
-  <script src="/static/robot-programmer.js?v=drag-coordinate-anchor-fix-1" defer></script>
+  <script src="/static/island.js?v=robot-program-state-events-2" defer></script>
+  <script src="/static/tile-world/core/tile-definition.js?v=tile-core-1" defer></script>
+  <script src="/static/tile-world/core/texture-loader.js?v=tile-core-1" defer></script>
+  <script src="/static/tile-world/core/tile-registry.js?v=tile-core-1" defer></script>
+  <script src="/static/tile-world/core/tile-map.js?v=tile-core-1" defer></script>
+  <script src="/static/tile-world/core/tile-navigation.js?v=tile-navigation-1" defer></script>
+  <script src="/static/tile-world/core/tile-variation-generator.js?v=tile-variation-1" defer></script>
+  <script src="/static/tile-world/core/tile-renderer.js?v=crystal-props-1" defer></script>
+  <script src="/static/new-world.js?v=depth-sort-2" defer></script>
+  <script src="/static/robot-programmer/core/program-model.js?v=core-model-1" defer></script>
+  <script src="/static/robot-programmer/core/node-registry.js?v=node-registry-1" defer></script>
+  <script src="/static/robot-programmer/core/graph-validator.js?v=graph-validator-2" defer></script>
+  <script src="/static/robot-programmer/core/command-compiler.js?v=command-compiler-boundaries-2" defer></script>
+  <script src="/static/robot-programmer/core/program-schema.js?v=program-schema-legacy-warnings-3" defer></script>
+  <script src="/static/robot-programmer/core/program-storage.js?v=program-storage-list-2" defer></script>
+  <script src="/static/robot-programmer/application/programmer-controller.js?v=programmer-controller-1" defer></script>
+  <script src="/static/robot-programmer/core/world-registry.js?v=world-registry-identity-2" defer></script>
+  <script src="/static/robot-programmer/core/world-session-manager.js?v=world-sessions-lifecycle-2" defer></script>
+  <script src="/static/robot-programmer/core/execution-controller.js?v=execution-controller-events-2" defer></script>
+  <script src="/static/robot-programmer/adapters/current-island-world-adapter.js?v=current-island-adapter-events-2" defer></script>
+  <script src="/static/robot-programmer/adapters/current-island-host-adapter.js?v=selected-world-host-2" defer></script>
+  <script src="/static/robot-programmer/adapters/dom-editor-bridge.js?v=dom-editor-bridge-1" defer></script>
+  <script src="/static/robot-programmer/adapters/dom-node-factory.js?v=dom-node-factory-1" defer></script>
+  <script src="/static/robot-programmer/adapters/legacy-program-dom-adapter.js?v=legacy-program-dom-adapter-1" defer></script>
+  <script src="/static/robot-programmer/ui/radial-menu.js?v=radial-menu-1" defer></script>
+  <script src="/static/robot-programmer/ui/radial-menu-controller.js?v=radial-menu-controller-1" defer></script>
+  <script src="/static/robot-programmer/ui/keyboard-shortcuts.js?v=keyboard-shortcuts-1" defer></script>
+  <script src="/static/robot-programmer/ui/program-file-controller.js?v=program-file-lifecycle-2" defer></script>
+  <script src="/static/robot-programmer/ui/connection-geometry.js?v=connection-geometry-1" defer></script>
+  <script src="/static/robot-programmer/ui/connection-layer.js?v=connection-layer-1" defer></script>
+  <script src="/static/robot-programmer/ui/selection-geometry.js?v=selection-geometry-1" defer></script>
+  <script src="/static/robot-programmer/ui/viewport-geometry.js?v=viewport-geometry-1" defer></script>
+  <script src="/static/robot-programmer/ui/viewport-controller.js?v=viewport-lifecycle-2" defer></script>
+
+  <script src="/static/robot-programmer/ui/minimap-view.js?v=minimap-view-1" defer></script>
+  <script src="/static/robot-programmer/ui/fullscreen-controller.js?v=fullscreen-lifecycle-2" defer></script>
+  <script src="/static/robot-programmer/ui/graph-interaction-controller.js?v=graph-interaction-lifecycle-2" defer></script>
+
+  <script src="/static/robot-programmer.js?v=programmer-import-restore-lifecycle-2" defer></script>
 </head>
 <body>
   <canvas id="knowledge-grid-background" aria-hidden="true"></canvas>
@@ -131,18 +172,19 @@
     </script>
     <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small><a class="github-link sidebar-github-link" href="https://github.com/Robert-osu/Knowcraft" target="_blank" rel="noreferrer">↗ Knowcraft на GitHub</a></div>
     <div class="sidebar-island-shell">
-      <section class="sidebar-island" aria-label="Декоративный трёхмерный остров">
+      <section class="sidebar-island" aria-label="Текущий мир">
         <canvas id="sidebar-island-canvas" aria-hidden="true"></canvas>
+        <canvas id="sidebar-world-canvas" aria-label="Новый мир, вид сверху" hidden></canvas>
         <button class="sidebar-island-expand" type="button" aria-label="Увеличить остров" title="Увеличить остров">⛶</button>
       </section>
-      <button class="sidebar-island-toggle" type="button" aria-label="Скрыть остров" aria-expanded="true" title="Скрыть остров">‹</button>
+      <button class="sidebar-island-toggle" type="button" aria-label="Скрыть мир" aria-expanded="true" title="Скрыть мир">‹</button>
       <script>
         if (document.documentElement.classList.contains("island-state-restoring")) {
           const toggle = document.currentScript.previousElementSibling;
           toggle.textContent = "›";
           toggle.setAttribute("aria-expanded", "false");
-          toggle.setAttribute("aria-label", "Показать остров");
-          toggle.title = "Показать остров";
+          toggle.setAttribute("aria-label", "Показать мир");
+          toggle.title = "Показать мир";
         }
       </script>
     </div>
@@ -234,7 +276,7 @@
     <section class="content-section hidden" id="programmer-view">
       <div class="section-heading programmer-heading">
         <div><div class="eyebrow">ROBOT CONTROL</div><h2>Программатор робота</h2><p class="muted">Собирай последовательность действий из нод. Перетаскивай блоки за заголовок, а соединения — между круглыми портами.</p></div>
-        <div class="programmer-controls"><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Готов к запуску</span><button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button><button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button><input id="programmer-import-file" type="file" accept="application/json,.json" hidden><button class="secondary-button" id="programmer-run-once" type="button">▷ Шаг</button><button id="programmer-run-step" type="button" hidden>Выполнить один проход</button></div>
+        <div class="programmer-controls"><label class="programmer-world-target" for="programmer-world-select">Мир <select id="programmer-world-select" aria-label="Мир для запуска программы"><option value="current-island">Текущий остров</option></select></label><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Готов к запуску</span><button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button><button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button><input id="programmer-import-file" type="file" accept="application/json,.json" hidden><button class="secondary-button" id="programmer-run-once" type="button">▷ Шаг</button><button id="programmer-run-step" type="button" hidden>Выполнить один проход</button></div>
       </div>
       <div class="programmer-workspace-shell">
         <div class="programmer-zoom-control" id="programmer-zoom-control">
@@ -242,7 +284,7 @@
           <input id="programmer-zoom" type="range" min="40" max="150" step="5" value="100" aria-label="Масштаб рабочей области">
           <output id="programmer-zoom-value" for="programmer-zoom">100%</output>
         </div>
-        <button class="programmer-play-button primary-button" id="programmer-play" type="button" aria-pressed="false">▶ Плей</button>
+        <button class="programmer-play-button primary-button" id="programmer-play" type="button" aria-pressed="false" data-allow-rapid-click>▶ Плей</button>
         <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
         <div class="programmer-viewport" id="programmer-viewport">
         <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство программы робота">
@@ -286,6 +328,14 @@
     <section class="content-section hidden" id="settings-view">
       <div class="section-heading"><div><div class="eyebrow">PREFERENCES</div><h2>Настройки</h2></div></div>
       <div class="settings-panel">
+        <div class="settings-group current-world-settings-group">
+          <label class="field-label" for="current-world-select">Текущий мир</label>
+          <select id="current-world-select" class="full-input">
+            <option value="topdown-2d">Новый мир · 2D сверху</option>
+            <option value="island-3d">Остров · 3D</option>
+          </select>
+          <p class="settings-help">Выбери мир, который отображается в боковой панели. Выбор сохраняется на этом устройстве.</p>
+        </div>
         <div class="settings-group theme-settings-group">
           <span class="field-label" id="theme-choice-label">Тема оформления</span>
           <div class="theme-preview-row" role="group" aria-labelledby="theme-choice-label">

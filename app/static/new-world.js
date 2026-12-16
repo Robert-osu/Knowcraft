@@ -196,7 +196,7 @@
       context.save();
       context.fillStyle = "rgba(15, 20, 24, 0.88)";
       context.beginPath();
-      context.roundRect(panelX, panelY, panelWidth, 72, 10);
+      context.roundRect(panelX, panelY, panelWidth, 90, 10);
       context.fill();
       context.strokeStyle = "rgba(140, 239, 255, 0.55)";
       context.lineWidth = 1;
@@ -205,13 +205,21 @@
       context.textBaseline = "middle";
       context.fillStyle = "#8cefff";
       context.font = "600 13px system-ui, sans-serif";
-      context.fillText(`Перед тобой: ${inspectedEntity.name}`, width / 2, panelY + 17, panelWidth - 24);
+      context.fillText(`Перед тобой: ${inspectedEntity.name}`, width / 2, panelY + 15, panelWidth - 24);
       context.fillStyle = "#e8f7fa";
       context.font = "12px system-ui, sans-serif";
-      context.fillText(`Клетка: X: ${inspectedEntity.tileX} · Y: ${inspectedEntity.tileY}`, width / 2, panelY + 36, panelWidth - 24);
+      context.fillText(`Клетка: X: ${inspectedEntity.tileX} · Y: ${inspectedEntity.tileY}`, width / 2, panelY + 34, panelWidth - 24);
+      context.fillStyle = inspectedEntity.maxHitPoints
+        ? (inspectedEntity.currentHitPoints <= 1 ? "#ff987f" : "#ffd15a")
+        : "#c6d5da";
+      context.font = "600 12px system-ui, sans-serif";
+      const durabilityText = inspectedEntity.maxHitPoints
+        ? `Прочность: ${inspectedEntity.currentHitPoints}/${inspectedEntity.maxHitPoints}`
+        : "Прочность: не ограничена";
+      context.fillText(durabilityText, width / 2, panelY + 53, panelWidth - 24);
       context.fillStyle = "#c6d5da";
       context.font = "11px system-ui, sans-serif";
-      context.fillText(inspectedEntity.description, width / 2, panelY + 53, panelWidth - 24);
+      context.fillText(inspectedEntity.description, width / 2, panelY + 73, panelWidth - 24);
       context.restore();
     }
   }
@@ -786,7 +794,12 @@
       name: "Неизвестная сущность",
       description: "Для этого участка мира пока нет описания."
     };
-    inspectedEntity = { ...entity, tileX, tileY };
+    const maxHitPoints = Number(entity.properties?.durability) || 0;
+    const durabilityKey = `${tileX}:${tileY}`;
+    const currentHitPoints = maxHitPoints
+      ? (entityDurability.has(durabilityKey) ? entityDurability.get(durabilityKey) : maxHitPoints)
+      : 0;
+    inspectedEntity = { ...entity, tileX, tileY, maxHitPoints, currentHitPoints };
     if (inspectTimeout) window.clearTimeout(inspectTimeout);
     resize();
     inspectTimeout = window.setTimeout(() => {

@@ -73,6 +73,7 @@
       programVersion: program.version || 1,
       targetWorldId: options.targetWorldId || null,
       requiredCapabilities: [...validation.requiredCapabilities],
+      warnings: [...validation.warnings],
       sourceNodeIds,
       commands: publicCommands
     });

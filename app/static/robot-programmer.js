@@ -1265,9 +1265,7 @@
     fullscreenButton.setAttribute("aria-label", active ? "Выйти из полноэкранного режима" : "На весь экран");
     fullscreenButton.title = active ? "Выйти из полноэкранного режима" : "На весь экран";
     fullscreenButton.setAttribute("aria-pressed", String(active));
-    if (window.DevRoadmapIsland?.setProgrammerHost) {
-      window.DevRoadmapIsland.setProgrammerHost(active ? islandPane : null);
-    }
+    window.RobotProgrammerCore?.CurrentIslandHostAdapter?.setHost(active ? islandPane : null);
     applySplitRatio();
     centerViewportAfterLayout();
   }

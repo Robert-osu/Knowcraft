@@ -36,6 +36,8 @@
   let pollen = [];
   let rafId = 0;
   let visible = true;
+  // The island simulation runs while the sidebar island is expanded, while hosted by the programmer, or in fullscreen.
+  let programmerHostActive = false;
   let sidebarCollapsed = false;
   try { sidebarCollapsed = localStorage.getItem("devroadmap:sidebar-island-collapsed:v1") === "1"; } catch (_) {}
   let modalPaused = false;
@@ -257,7 +259,7 @@
   }
 
   function startLoop() {
-    if (disposed || rafId || document.hidden || !visible || modalPaused || (sidebarCollapsed && !zoomed)) return;
+    if (disposed || !(programmerHostActive || zoomed || !sidebarCollapsed) || rafId || document.hidden || !visible || modalPaused) return;
     lastFrame = 0;
     if (reducedMotion.matches) {
       render(performance.now() * 0.001);
@@ -291,7 +293,7 @@
 
   function frame(timestamp) {
     rafId = 0;
-    if (disposed || document.hidden || !visible || (sidebarCollapsed && !zoomed)) return;
+    if (disposed || !(programmerHostActive || zoomed || !sidebarCollapsed) || document.hidden || !visible) return;
     // Render at the display refresh rate up to 60 FPS. A 32 ms gate
     // forced 30 FPS on common 60 Hz screens and made motion visibly stutter.
     if (lastFrame && timestamp - lastFrame < 16.5) {
@@ -1273,6 +1275,11 @@
       else zoomOverlay.hidden = false;
       document.body.classList.add("island-zoom-open");
       activeViewport = zoomOverlay;
+      if (canvasResizeObserver) canvasResizeObserver.unobserve(holder);
+      if (islandVisibilityObserver) islandVisibilityObserver.unobserve(holder);
+      if (canvasResizeObserver) canvasResizeObserver.observe(zoomOverlay);
+      if (islandVisibilityObserver) islandVisibilityObserver.observe(zoomOverlay);
+      visible = !document.hidden;
       updatePixelRatio(true);
       zoomOverlay.append(canvas);
       resize();
@@ -1289,6 +1296,11 @@
     else zoomOverlay.hidden = true;
     document.body.classList.remove("island-zoom-open");
     activeViewport = holder;
+    if (canvasResizeObserver) canvasResizeObserver.unobserve(zoomOverlay);
+    if (islandVisibilityObserver) islandVisibilityObserver.unobserve(zoomOverlay);
+    if (canvasResizeObserver) canvasResizeObserver.observe(holder);
+    if (islandVisibilityObserver) islandVisibilityObserver.observe(holder);
+    visible = !document.hidden;
     updatePixelRatio(false);
     resize();
     const expandButton = holder.querySelector(".sidebar-island-expand");
@@ -1299,6 +1311,13 @@
   window.DevRoadmapIsland.setProgrammerHost = (host) => {
     if (zoomed) closeZoom();
     const nextViewport = host instanceof HTMLElement ? host : holder;
+    const shouldRun = nextViewport !== holder;
+
+    // Stop first, before moving the canvas. This prevents an already queued
+    // animation frame from continuing in the sidebar or during layout changes.
+    stopLoop();
+    programmerHostActive = shouldRun;
+    if (!shouldRun) haltProgramLoop("stopped");
     if (canvasResizeObserver && activeViewport) canvasResizeObserver.unobserve(activeViewport);
     if (islandVisibilityObserver && activeViewport) islandVisibilityObserver.unobserve(activeViewport);
 
@@ -1315,7 +1334,7 @@
     if (islandVisibilityObserver) islandVisibilityObserver.observe(activeViewport);
     visible = !document.hidden;
     resize();
-    if (visible) startLoop();
+    if (programmerHostActive && visible) startLoop();
   };
 
   const expandButton = holder.querySelector(".sidebar-island-expand");
@@ -1394,7 +1413,7 @@
   });
   reducedMotion.addEventListener("change", () => {
     stopLoop();
-    if (!sidebarCollapsed || zoomed) render(performance.now() * 0.001);
+    if ((programmerHostActive || zoomed || !sidebarCollapsed) && !document.hidden) render(performance.now() * 0.001);
     startLoop();
   });
   let canvasResizeObserver = null;
@@ -1414,6 +1433,9 @@
     islandVisibilityObserver.observe(activeViewport);
   }
   window.addEventListener("pagehide", () => {
+    // A closed/navigated-away page must never leave a program marked as running.
+    programmerHostActive = false;
+    haltProgramLoop("stopped");
     savePetPositions(true);
     saveRobotPosition(true);
     saveDayPhase(true);

@@ -1,12 +1,18 @@
-# DevRoadmap
+# Knowcraft
 
-Локальное веб-приложение для развития Backend-компетенций. Roadmap объединяет теорию, задания для закрепления знаний и ссылки на код, подтверждающие практический опыт.
+<p align="center">
+  <img src="docs/images/2026-12-15_18-56-45.gif" alt="Демонстрация приложения" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://knowcraft.up.railway.app/">Открыть Knowcraft</a>
+</p>
 
 ## Запуск
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate       # Windows: .venv\Scripts\activate
+source .venv/bin/activate       # Windows: .venv\\Scripts\\activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
@@ -15,68 +21,32 @@ uvicorn app.main:app --reload
 
 Swagger UI: http://127.0.0.1:8000/docs
 
-## Режим запуска и APKG-импорт
+## Механики
 
-Приложение рассчитано на **один процесс Uvicorn (один worker)**. Не запускайте его
-с `--workers 2` и выше: состояние многочастной загрузки APKG хранится в памяти
-процесса, поэтому запросы одного импорта могут попасть в разные workers.
+В приложении есть и вспомогательные инструменты, которые делают обучение более разнообразным и помогают поддерживать вовлечённость:
 
-Для локального запуска используйте:
+- **Карточки с интервальным повторением (FSRS)** — дополнительный способ возвращаться к понятиям и фактам.
+- **Островок и интерактивный персонаж** — игровой слой, который добавляет небольшие активности и визуальную обратную связь.
+- **Паук** в качестве маскота, мб интерактивного помощника
 
-```bash
-uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
+Карточки и островок — это дополнительный, условно «СДВГ-контент» для переключения внимания и поддержания интереса. Они не заменяют основной процесс обучения и не являются центральной целью приложения. В центре остаются Roadmap, практические действия и доказательства выполненной работы.
 
-Для разработки допустим обычный запуск с `--reload`, но не включайте одновременно
-несколько workers. Сейчас сервер ограничивает число активных APKG-загрузок тремя
-на процесс. Поддержка нескольких workers потребует переноса состояния загрузок
-в общее хранилище (например, SQLite).
+## Важное замечание о прогрессе
 
-## Что реализовано
+Проценты и статусы показывают состояние пунктов выбранного учебного плана. Они помогают
+отслеживать обучение, но не являются объективной оценкой глубины знаний и не гарантируют
+полного освоения темы. Отметка и приложенное доказательство помогают зафиксировать
+результат и вернуться к нему.
 
-- FastAPI backend
-- SQLite через SQLAlchemy
-- Начальный roadmap Backend Developer
-- Статусы тем: `not_started`, `learning`, `practice`, `verified`
-- Задания и критерии выполнения встроены в описание каждой темы Roadmap
-- Сохранение заметок и ссылок на файлы или коммиты GitHub для подтверждения выполненной работы
-- Дашборд с прогрессом по этапам
-- Интерфейс на обычных HTML/CSS/JavaScript без отдельной сборки frontend
+## Карточки и повторение
 
-## Важно
+Модуль карточек — вспомогательный инструмент для повторения терминов, концепций и
+фактов. Расписание повторений рассчитывается FSRS. Карточки дополняют практику,
+но не подменяют выполнение задач и создание собственных проектов.
 
-Проценты отражают состояние учебных пунктов, а не объективную вероятность стать Senior.
-Статус `verified` выставляется после проверки результата. Ссылка на конкретный файл или коммит GitHub помогает подтвердить выполненную работу и связать изученную тему с реальным кодом.
+FSRS (Free Spaced Repetition Scheduler) — алгоритм интервального повторения, который рассчитывает, когда лучше всего повторить карточку, чтобы надолго сохранить информацию в памяти и не тратить время на слишком частые повторы.
 
-
-## Flashcards (FSRS)
-
-The app includes a small spaced-repetition system powered by FSRS.
-
-Install/update dependencies in the project virtual environment:
-
-\`\`\`bash
-uv pip install --python .venv/bin/python -r requirements.txt
-\`\`\`
-
-Start the app as usual:
-
-\`\`\`bash
-uv run --python .venv/bin/python uvicorn app.main:app --reload
-\`\`\`
-
-Open the floating **Повторение** button in the bottom-right corner to study cards.
-Create cards with a question, answer, example, category, optional roadmap topic,
-stage, and GitHub link. Reviews are scheduled by FSRS; the three review buttons
-map to Again, Good, and Easy.
-
-Flashcard API:
-- \`GET /api/flashcards\` — list cards
-- \`GET /api/flashcards/due\` — cards due now
-- \`GET /api/flashcards/summary\` — counts
-- \`POST /api/flashcards\` — create a card
-- \`PATCH /api/flashcards/{id}\` — edit a card
-- \`DELETE /api/flashcards/{id}\` — delete a card and its review history
-- \`POST /api/flashcards/{id}/review\` — submit \`again\`, \`good\`, or \`easy\`
-
-Existing SQLite data is preserved. New tables are created automatically on startup.
+Для импорта колод поддерживается формат APKG. Также доступны операции работы с
+карточками через интерфейс приложения и API.
+Вставка через Ctrl+V со следующим форматом: "Вопрос1: ответ1"
+Каждая карточка с новой строки.  

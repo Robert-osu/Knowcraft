@@ -372,20 +372,20 @@ function readFontSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(FONT_SETTINGS_KEY) || "{}");
     return {
-      interface: ["mixed", "true", "system"].includes(saved.interface) ? saved.interface : "mixed",
-      cards: ["mixed", "true", "system"].includes(saved.cards) ? saved.cards : "mixed",
+      interface: ["mixed", "true", "system"].includes(saved.interface) ? saved.interface : "system",
+      cards: ["mixed", "true", "system"].includes(saved.cards) ? saved.cards : "system",
       scale: Number.isFinite(Number(saved.scale)) && Number(saved.scale) >= 80 && Number(saved.scale) <= 150
         ? Math.round(Number(saved.scale) / 5) * 5
         : 100
     };
   } catch (_) {
-    return {interface: "mixed", cards: "mixed", scale: 100};
+    return {interface: "system", cards: "system", scale: 100};
   }
 }
 function applyFontSettings(settings, persist = false) {
   const root = document.documentElement;
-  const interfaceStack = FONT_STACKS[settings.interface] || FONT_STACKS.mixed;
-  const cardsStack = FONT_STACKS[settings.cards] || FONT_STACKS.mixed;
+  const interfaceStack = FONT_STACKS[settings.interface] || FONT_STACKS.system;
+  const cardsStack = FONT_STACKS[settings.cards] || FONT_STACKS.system;
   root.style.setProperty("--font-main", interfaceStack);
   root.style.setProperty("--font-headings", interfaceStack);
   root.style.setProperty("--font-review-card", cardsStack);

@@ -39,8 +39,8 @@
   --ui-font-scale: 1;
   --font-main: system-ui, sans-serif;
   --font-headings: system-ui, sans-serif;
-  --font-review-card: "Comic Cards", monospace;
-  --font-card-list: "Comic Cards", monospace;
+  --font-review-card: system-ui, sans-serif;
+  --font-card-list: system-ui, sans-serif;
   --font-statistics: system-ui, sans-serif;
   --font-progress: system-ui, sans-serif;
 }

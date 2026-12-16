@@ -110,7 +110,7 @@
     });
     // Robot effects belong to the ground layer: obstacles must occlude them.
     drawTrail(width, height);
-    drawScan(width, height);
+    drawScan(width, height, false);
 
     const obstacleDepth = (definition, tileY) =>
       tileY * TILE_SIZE + (definition.id === "stone-cliff" ? TILE_SIZE * 0.43 : TILE_SIZE * 0.5);
@@ -157,6 +157,10 @@
 
     // Foreground obstacles use the exact same combined depth order.
     drawObstacleRows(false);
+
+    // An upward scan travels from the near side of an obstacle toward its far
+    // side, so its wave is drawn above rocks and crystals instead of being occluded.
+    drawScan(width, height, true);
 
     // Show the robot's current tile coordinates in the bottom-left corner.
     const tileX = Math.floor(player.x / TILE_SIZE);
@@ -240,10 +244,11 @@
     context.restore();
   }
 
-  function drawScan(width, height) {
+  function drawScan(width, height, aboveObstacles) {
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
     for (const ripple of scanRipples) {
+      if ((ripple.directionY < -0.25) !== aboveObstacles) continue;
       const progress = Math.min(ripple.age / SCAN_LIFETIME, 1);
       const radius = 3.5 + progress * 18;
       const alpha = (1 - progress) * 0.58;

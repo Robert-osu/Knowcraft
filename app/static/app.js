@@ -331,9 +331,20 @@ function applyCurrentWorld(worldId, persist = false) {
   const selected = CURRENT_WORLD_IDS.includes(worldId) ? worldId : "topdown-2d";
   const viewport = document.querySelector(".sidebar-island");
   if (viewport) {
-    viewport.classList.toggle("is-2d-world", selected === "topdown-2d");
-    viewport.classList.toggle("is-3d-world", selected === "island-3d");
-    viewport.setAttribute("aria-label", selected === "topdown-2d" ? "Новый мир, вид сверху" : "Остров, трёхмерный мир");
+    const isTopDown = selected === "topdown-2d";
+    viewport.classList.toggle("is-2d-world", isTopDown);
+    viewport.classList.toggle("is-3d-world", !isTopDown);
+    viewport.setAttribute("aria-label", isTopDown ? "Новый мир, вид сверху" : "Остров, трёхмерный мир");
+    const islandCanvas = $("sidebar-island-canvas");
+    const worldCanvas = $("sidebar-world-canvas");
+    if (islandCanvas) {
+      islandCanvas.hidden = isTopDown;
+      islandCanvas.style.display = isTopDown ? "none" : "block";
+    }
+    if (worldCanvas) {
+      worldCanvas.hidden = !isTopDown;
+      worldCanvas.style.display = isTopDown ? "block" : "none";
+    }
   }
   const select = $("current-world-select");
   if (select) select.value = selected;
@@ -342,15 +353,18 @@ function applyCurrentWorld(worldId, persist = false) {
     expand.setAttribute("aria-label", selected === "topdown-2d" ? "Увеличить мир" : "Увеличить остров");
     expand.title = selected === "topdown-2d" ? "Увеличить мир" : "Увеличить остров";
   }
+  // Notify both renderers even if the optional settings status element is absent.
+  window.dispatchEvent(new CustomEvent("knowcraft:current-world-change", { detail: { worldId: selected } }));
   if (persist) {
+    let message = "Текущий мир сохранён на этом устройстве.";
     try {
       localStorage.setItem(CURRENT_WORLD_KEY, selected);
-      $("font-settings-status").textContent = "Текущий мир сохранён на этом устройстве.";
     } catch (_) {
-      $("font-settings-status").textContent = "Браузер не разрешил сохранить выбранный мир.";
+      message = "Браузер не разрешил сохранить выбранный мир.";
     }
+    const status = $("font-settings-status");
+    if (status) status.textContent = message;
   }
-  window.dispatchEvent(new CustomEvent("knowcraft:current-world-change", { detail: { worldId: selected } }));
 }
 let currentWorld = readCurrentWorld();
 applyCurrentWorld(currentWorld);

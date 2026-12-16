@@ -1283,43 +1283,6 @@
     importInput.value = "";
   });
 
-  function buildProgramGraph() {
-    const core = window.RobotProgrammerCore;
-    if (!core?.ProgramModel || !core?.NodeRegistry || !core?.GraphValidator || !core?.CommandCompiler) {
-      throw new Error("Архитектурные модули программатора не загружены");
-    }
-    const program = core.ProgramModel.createProgram({ startNodeId: startNode.id });
-    program.nodes = nodes.map(node => {
-      const type = node === startNode ? "start" :
-        node.classList.contains("program-node-turn") ? "turn" :
-        node.classList.contains("program-node-empty") ? "empty" :
-        node.classList.contains("program-node-action") ? "move" : "unknown";
-      const params = type === "move"
-        ? { count: node.querySelector('input[type="number"]')?.value ?? 1 }
-        : type === "turn"
-          ? { direction: node.querySelector("select")?.value || "right" }
-          : {};
-      return {
-        id: node.id,
-        type,
-        position: { x: node.offsetLeft, y: node.offsetTop },
-        params
-      };
-    });
-    program.edges = edges.map((edge, index) => ({
-      id: "editor-edge-" + index,
-      from: edge.from,
-      to: edge.to
-    }));
-    program.requiredCapabilities = core.NodeRegistry.requiredCapabilities(program.nodes);
-    return program;
-  }
-
-  function buildCommands() {
-    const program = buildProgramGraph();
-    return window.RobotProgrammerCore.CommandCompiler.compile(program).commands;
-  }
-
   const playButton = document.getElementById("programmer-play");
   const worldSelect = document.getElementById("programmer-world-select");
   let programLoopRunning = false;

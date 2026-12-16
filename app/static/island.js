@@ -1155,7 +1155,8 @@
       robot.switchAnimation("idle");
       window.DevRoadmapRobot = {
         runProgram(commands = []) {
-          if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
+          if (!robot || robot.programLoop || robot.programRunningOnce ||
+              robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
           if (!Array.isArray(commands) || !commands.length) return false;
           const validCommands = commands.filter(command =>
             command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
@@ -1169,7 +1170,8 @@
         },
         startProgramLoop(commands = []) {
           // A leftover queued command must not prevent a fresh Play press once the robot is idle.
-          if (!robot || robot.programLoop || robot.walking || robot.falling || robot.turning) return false;
+          if (!robot || robot.programLoop || robot.programRunningOnce ||
+              robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
           if (!Array.isArray(commands) || !commands.length) return false;
           const validCommands = commands.filter(command =>
             command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
@@ -1187,7 +1189,8 @@
           return haltProgramLoop("stopped");
         },
         runSteps(count = 1) {
-          if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
+          if (!robot || robot.programLoop || robot.programRunningOnce ||
+              robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
           const total = Math.max(1, Math.min(99, Math.floor(Number(count) || 1)));
           robot.stepsRemaining = total;
           startRobotStep();

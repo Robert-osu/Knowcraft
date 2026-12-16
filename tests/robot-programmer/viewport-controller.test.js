@@ -87,6 +87,27 @@ test("releases viewport and minimap pointer captures on destroy", () => {
   assert.equal(minimap.captures.size, 0);
 });
 
+test("ignores queued layout callbacks after destroy", () => {
+  const workspace = fakeElement(), viewport = fakeElement();
+  const frames = [];
+  let draws = 0;
+  const windowRef = {
+    requestAnimationFrame: callback => frames.push(callback),
+    addEventListener() {}, removeEventListener() {},
+    setTimeout: () => 1, clearTimeout() {}
+  };
+  const controller = viewportModule.create({
+    workspace, viewport, getNodes: () => [],
+    getZoom: () => 1, setZoomValue() {},
+    draw() { draws++; }, renderMinimap() {},
+    documentRef: { addEventListener() {}, removeEventListener() {}, querySelector: () => null },
+    windowRef, storage: { getItem: () => null, setItem() {} }
+  });
+  controller.destroy();
+  while (frames.length) frames.shift()();
+  assert.equal(draws, 0);
+});
+
 test("clamps zoom and persists the camera center", () => {
   const workspace = fakeElement(), viewport = fakeElement();
   const values = new Map();

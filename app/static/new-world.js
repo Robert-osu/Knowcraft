@@ -167,7 +167,7 @@
       movementPhase += delta * 11;
       player.x += dx * MOVE_SPEED * delta;
       player.y += dy * MOVE_SPEED * delta;
-      player.facingAngle = Math.atan2(dx, dy);
+      player.facingAngle = Math.atan2(-dx, dy);
       resize();
     }
     movementFrame = requestAnimationFrame(movementTick);

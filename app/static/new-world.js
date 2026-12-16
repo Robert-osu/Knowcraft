@@ -558,6 +558,9 @@
           // Keep the attempted direction latched until the player releases or changes it.
           const tileCenterX = currentTileX * TILE_SIZE + TILE_SIZE / 2;
           const tileCenterY = currentTileY * TILE_SIZE + TILE_SIZE / 2;
+          // Lock the robot's facing to the attempted direction at impact.
+          // The recoil phase must not rotate it back toward the tile center.
+          player.facingAngle = Math.atan2(-dx, dy);
           collisionBlockedDirection = { x: dx, y: dy };
           collisionReturn = { x: tileCenterX, y: tileCenterY };
           settling = false;

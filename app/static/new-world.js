@@ -106,6 +106,10 @@
       ...renderOptions,
       tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster"
     });
+    // Robot effects belong to the ground layer: obstacles must occlude them.
+    drawTrail(width, height);
+    drawScan(width, height);
+
     const crystalDepth = tileY => tileY * TILE_SIZE + TILE_SIZE * 0.5;
     tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
       ...renderOptions,
@@ -122,9 +126,6 @@
       tileFilter: (definition, cell, tileX, tileY) =>
         definition.id === "stone-cliff" && tileY * TILE_SIZE + TILE_SIZE * 0.43 <= player.y
     });
-
-    drawTrail(width, height);
-    drawScan(width, height);
 
     if (explorerImage?.complete && explorerImage.naturalWidth > 0) {
       const size = TILE_SIZE;

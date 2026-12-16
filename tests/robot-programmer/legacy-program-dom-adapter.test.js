@@ -82,7 +82,7 @@ test("renders a canonical graph into legacy DOM nodes and restores its connectio
     documentRef: {},
     escapeSelector: value => value
   });
-  adapter.applyCanonicalProgram({
+  const restored = adapter.applyCanonicalProgram({
     version: 1,
     startNodeId: "start",
     requiredCapabilities: ["movement.basic"],
@@ -93,6 +93,15 @@ test("renders a canonical graph into legacy DOM nodes and restores its connectio
     edges: [{ id: "edge-1", from: "start", to: "move-1" }]
   });
   assert.deepEqual(nodes.map(item => item.id), ["program-node-start", "program-node-move-quick-import-1"]);
+  assert.equal(restored.startNodeId, "program-node-start");
+  assert.deepEqual(restored.nodes.map(item => item.id), [
+    "program-node-start",
+    "program-node-move-quick-import-1"
+  ]);
+  assert.deepEqual(restored.edges.map(edge => [edge.from, edge.to]), [[
+    "program-node-start",
+    "program-node-move-quick-import-1"
+  ]]);
   assert.equal(dynamic.style.left, "250px");
   assert.equal(dynamic.style.top, "70px");
   assert.equal(dynamicFields[0].value, "4");

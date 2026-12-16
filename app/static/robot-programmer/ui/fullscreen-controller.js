@@ -11,9 +11,8 @@
   function create(options = {}) {
     const {
       button, shell, islandPane, splitter,
-      documentRef = document,
-      windowRef = window,
-      storage = window.localStorage,
+      documentRef = typeof document !== "undefined" ? document : null,
+      storage = typeof window !== "undefined" ? window.localStorage : null,
       storageKey = "knowcraft:programmer-split:v1",
       setHost = () => false,
       onLayout = () => {},

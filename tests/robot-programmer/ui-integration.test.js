@@ -161,6 +161,7 @@ test("exposes deterministic teardown for all controllers and observers", () => {
     "viewportController.destroy()",
     "fullscreenController.destroy()",
     "resizeObserver?.disconnect()",
+    "executionController.destroy()",
     "worldSessions.disconnectAll()"
   ]) {
     assert.ok(programmerJs.includes(marker), "Missing teardown: " + marker);

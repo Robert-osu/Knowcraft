@@ -1,0 +1,482 @@
+((root, factory) => {
+  const api = factory();
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  if (root) {
+    root.KnowcraftTileWorld = root.KnowcraftTileWorld || {};
+    root.KnowcraftTileWorld.TileRenderer = api;
+  }
+})(typeof window !== "undefined" ? window : globalThis, function () {
+  "use strict";
+  function createRenderer(options) {
+    const config = options || {};
+    const background = config.background || "#78945f";
+    const imageSmoothing = config.imageSmoothing !== false;
+    const silhouetteCache = new WeakMap();
+
+    function getSilhouette(texture, source) {
+      if (!texture || typeof texture !== "object") return null;
+      let entries = silhouetteCache.get(texture);
+      if (!entries) {
+        entries = new Map();
+        silhouetteCache.set(texture, entries);
+      }
+      const key = [source.x, source.y, source.width, source.height].join(":");
+      if (entries.has(key)) return entries.get(key);
+      const canvas = typeof OffscreenCanvas !== "undefined"
+        ? new OffscreenCanvas(source.width, source.height)
+        : (typeof document !== "undefined" ? document.createElement("canvas") : null);
+      if (!canvas) return null;
+      canvas.width = source.width;
+      canvas.height = source.height;
+      const silhouetteContext = canvas.getContext("2d");
+      if (!silhouetteContext) return null;
+      silhouetteContext.drawImage(texture, source.x, source.y, source.width, source.height,
+        0, 0, source.width, source.height);
+      silhouetteContext.globalCompositeOperation = "source-in";
+      silhouetteContext.fillStyle = "#171a20";
+      silhouetteContext.fillRect(0, 0, source.width, source.height);
+      entries.set(key, canvas);
+      return canvas;
+    }
+
+    function drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform) {
+      const source = definition.getSourceRect
+        ? definition.getSourceRect()
+        : { x: definition.sourceX || 0, y: definition.sourceY || 0, width: definition.width, height: definition.height };
+      const variation = transform || {};
+      const turns = Number.isInteger(variation.quarterTurns) ? variation.quarterTurns % 4 : 0;
+      context.save();
+      context.translate(screenX + tileWidth / 2, screenY + tileHeight / 2);
+      if (turns) context.rotate(turns * Math.PI / 2);
+      context.scale(variation.flipX ? -1 : 1, 1);
+      const repeat = Number.isInteger(definition.repeat) ? Math.max(1, Math.min(4, definition.repeat)) : 1;
+      const patchWidth = tileWidth / repeat;
+      const patchHeight = tileHeight / repeat;
+      for (let row = 0; row < repeat; row += 1) {
+        for (let column = 0; column < repeat; column += 1) {
+          context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+            -tileWidth / 2 + column * patchWidth,
+            -tileHeight / 2 + row * patchHeight,
+            patchWidth, patchHeight);
+        }
+      }
+      context.restore();
+    }
+
+    function drawProp(context, definition, screenX, screenY, tileWidth, tileHeight) {
+      const appearance = definition.appearance || {};
+      const source = definition.getSourceRect
+        ? definition.getSourceRect()
+        : { x: definition.sourceX || 0, y: definition.sourceY || 0,
+            width: definition.width, height: definition.height };
+      const scaleX = tileWidth / 32;
+      const scaleY = tileHeight / 32;
+      const width = (Number.isFinite(appearance.width) ? appearance.width : 48) * scaleX;
+      const height = (Number.isFinite(appearance.height) ? appearance.height : 48) * scaleY;
+      const offsetX = (Number.isFinite(appearance.offsetX) ? appearance.offsetX : 0) * scaleX;
+      const offsetY = (Number.isFinite(appearance.offsetY) ? appearance.offsetY : -10) * scaleY;
+      const centerX = screenX + tileWidth / 2 + offsetX;
+      const baseY = screenY + tileHeight + offsetY;
+
+      context.save();
+      const shadow = getSilhouette(definition.texture, source);
+      if (shadow) {
+        const shadowX = centerX - width / 2 + width * 0.30;
+        const shadowY = baseY - height * 0.54 - height * 0.42;
+        const shadowWidth = width * 1.02;
+        const shadowHeight = height * 0.72;
+        // Layered crisp silhouettes create a directional shadow, not an oval.
+        for (let step = 4; step >= 1; step -= 1) {
+          context.globalAlpha = 0.045 + (5 - step) * 0.018;
+          context.drawImage(shadow, shadowX + step * width * 0.105,
+            shadowY - step * height * 0.035, shadowWidth, shadowHeight);
+        }
+        context.globalAlpha = 1;
+      }
+      context.imageSmoothingEnabled = true;
+      context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+        centerX - width / 2, baseY - height, width, height);
+      context.restore();
+    }
+
+    function getElevation(definition) {
+      const value = Number(definition?.appearance?.elevation);
+      return Number.isFinite(value) && value > 0 ? value : 0;
+    }
+
+    function stableEdgeNoise(x, y, salt) {
+      let hash = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b);
+      hash ^= Math.imul(y ^ (salt || 0xc2b2ae35), 0x27d4eb2f);
+      hash ^= hash >>> 15;
+      hash = Math.imul(hash, 0x2c1b3c6d);
+      hash ^= hash >>> 12;
+      return (hash >>> 0) / 4294967295;
+    }
+
+    function drawRockClusterShadow(context, cluster, tileWidth, tileHeight,
+      zoom, worldX, worldY, offsetX, offsetY) {
+      const elevation = cluster[0]?.elevation || 0;
+      if (!cluster.length || elevation <= 0) return;
+      context.save();
+      for (let step = 5; step >= 1; step -= 1) {
+        context.globalAlpha = 0.035 + (6 - step) * 0.018;
+        context.fillStyle = "#171a20";
+        context.beginPath();
+        for (const cell of cluster) {
+          const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX
+            + elevation * zoom * 0.48 + step * tileWidth * 0.13;
+          const y = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY
+            - elevation * zoom * 0.28 - step * tileHeight * 0.075;
+          context.rect(x, y, tileWidth, tileHeight);
+        }
+        context.fill();
+      }
+      context.restore();
+    }
+
+    function drawRockSideFaces(context, cluster, definition, source, tileWidth, tileHeight,
+      zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor) {
+      const edges = [];
+      for (const cell of cluster) {
+        const lowerElevation = elevationAt(cell.x, cell.y + 1, cell.layerName);
+        const depth = cell.elevation - lowerElevation;
+        if (depth > 0) edges.push({ cell, depth });
+      }
+      if (!edges.length) return;
+
+      const rows = new Map();
+      for (const edge of edges) {
+        const key = edge.cell.y + ":" + edge.depth;
+        if (!rows.has(key)) rows.set(key, []);
+        rows.get(key).push(edge.cell);
+      }
+
+      for (const row of rows.values()) {
+        row.sort((a, b) => a.x - b.x);
+        let run = [];
+        const paintRun = () => {
+          if (!run.length) return;
+          const first = run[0];
+          const last = run[run.length - 1];
+          const left = (first.x * tileWidth / zoom - worldX) * zoom + offsetX;
+          const right = ((last.x + 1) * tileWidth / zoom - worldX) * zoom + offsetX;
+          const groundY = (first.y * tileHeight / zoom - worldY) * zoom + offsetY;
+          const top = groundY + tileHeight - first.elevation * zoom;
+          const faceHeight = (first.elevation - elevationAt(first.x, first.y + 1, first.layerName)) * zoom;
+          const transform = transformFor(first.x, first.y) || {};
+          const turns = Number.isInteger(transform.quarterTurns) ? transform.quarterTurns % 4 : 0;
+
+          // A stable, low-amplitude contour breaks the perfectly rectangular
+          // cliff silhouette without introducing frame-to-frame flicker.
+          const contour = [{ x: left, y: top + faceHeight * (0.72 + stableEdgeNoise(first.x, first.y, 17) * 0.12) }];
+          for (const cell of run) {
+            const cellLeft = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
+            const cellRight = ((cell.x + 1) * tileWidth / zoom - worldX) * zoom + offsetX;
+            const n1 = stableEdgeNoise(cell.x, cell.y, 31);
+            const n2 = stableEdgeNoise(cell.x + 1, cell.y, 31);
+            contour.push({ x: (cellLeft + cellRight) / 2, y: top + faceHeight * (0.76 + n1 * 0.16) });
+            contour.push({ x: cellRight, y: top + faceHeight * (0.72 + n2 * 0.12) });
+          }
+
+          context.save();
+          context.beginPath();
+          context.moveTo(left, top);
+          context.lineTo(right, top);
+          context.lineTo(contour[contour.length - 1].x, contour[contour.length - 1].y);
+          for (let i = contour.length - 2; i >= 0; i -= 1) {
+            context.lineTo(contour[i].x, contour[i].y);
+          }
+          context.closePath();
+          context.clip();
+
+          context.translate((left + right) / 2, top + faceHeight / 2);
+          context.scale((right - left) / source.width, faceHeight / source.height);
+          if (turns) context.rotate(turns * Math.PI / 2);
+          context.scale(transform.flipX ? -1 : 1, 1);
+          const cropHeight = Math.max(1, Math.floor(source.height * 0.38));
+          context.drawImage(definition.texture,
+            source.x, source.y + source.height - cropHeight, source.width, cropHeight,
+            -source.width / 2, -source.height / 2, source.width, source.height);
+          context.restore();
+
+          // Darken toward the foot of the cliff; the gradient gives the face
+          // depth while retaining detail from the original rock texture.
+          context.save();
+          context.beginPath();
+          context.moveTo(left, top);
+          context.lineTo(right, top);
+          context.lineTo(contour[contour.length - 1].x, contour[contour.length - 1].y);
+          for (let i = contour.length - 2; i >= 0; i -= 1) context.lineTo(contour[i].x, contour[i].y);
+          context.closePath();
+          context.clip();
+          const shade = context.createLinearGradient(0, top, 0, top + faceHeight);
+          shade.addColorStop(0, "rgba(15, 13, 12, 0.10)");
+          shade.addColorStop(0.58, "rgba(15, 13, 12, 0.22)");
+          shade.addColorStop(1, "rgba(8, 7, 6, 0.52)");
+          context.fillStyle = shade;
+          context.fillRect(left, top, right - left, faceHeight);
+          context.restore();
+
+          // Thin ledge shadow and a restrained highlight separate the upper
+          // plane from the vertical face.
+          context.strokeStyle = "rgba(12, 10, 9, 0.48)";
+          context.lineWidth = Math.max(1, tileWidth * 0.045);
+          context.beginPath();
+          context.moveTo(left, top + 1);
+          context.lineTo(right, top + 1);
+          context.stroke();
+          context.strokeStyle = "rgba(231, 218, 187, 0.28)";
+          context.lineWidth = Math.max(0.7, tileWidth * 0.018);
+          context.beginPath();
+          context.moveTo(left, top - 0.5);
+          context.lineTo(right, top - 0.5);
+          context.stroke();
+
+          // Small, deterministic cracks at cell joins add scale without
+          // drawing seams between neighboring top surfaces.
+          context.strokeStyle = "rgba(12, 10, 9, 0.16)";
+          context.lineWidth = Math.max(0.6, tileWidth * 0.012);
+          for (let i = 1; i < run.length; i += 1) {
+            const cell = run[i];
+            if (stableEdgeNoise(cell.x, cell.y, 53) < 0.42) continue;
+            const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
+            const y1 = top + faceHeight * 0.28;
+            const y2 = top + faceHeight * (0.58 + stableEdgeNoise(cell.x, cell.y, 71) * 0.18);
+            context.beginPath();
+            context.moveTo(x, y1);
+            context.lineTo(x + tileWidth * 0.025, y2);
+            context.stroke();
+          }
+          run = [];
+        };
+
+        for (const cell of row) {
+          const previous = run[run.length - 1];
+          if (previous && (cell.x !== previous.x + 1 ||
+              cell.elevation - elevationAt(cell.x, cell.y + 1, cell.layerName) !==
+              previous.elevation - elevationAt(previous.x, previous.y + 1, previous.layerName))) {
+            paintRun();
+          }
+          run.push(cell);
+        }
+        paintRun();
+      }
+    }
+
+    function drawRockTop(context, cluster, definition, source, tileWidth, tileHeight,
+      zoom, worldX, worldY, offsetX, offsetY) {
+      const elevation = cluster[0].elevation;
+      const rectangles = cluster.map(cell => {
+        const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
+        const groundY = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY;
+        return { x, y: groundY - elevation * zoom };
+      });
+
+      const bounds = rectangles.reduce((result, rect) => ({
+        left: Math.min(result.left, rect.x),
+        top: Math.min(result.top, rect.y),
+        right: Math.max(result.right, rect.x + tileWidth),
+        bottom: Math.max(result.bottom, rect.y + tileHeight)
+      }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+
+      context.save();
+      context.beginPath();
+      rectangles.forEach(rect => context.rect(rect.x, rect.y, tileWidth, tileHeight));
+      context.clip();
+
+      // Tile the source at a fixed world-space scale and origin. Neither the
+      // cluster bounds nor its elevation can change the texture's size/phase.
+      const patternWidth = source.width;
+      const patternHeight = source.height;
+      const firstWorldX = Math.floor((worldX + (bounds.left - offsetX) / zoom) / patternWidth) * patternWidth;
+      const firstWorldY = Math.floor((worldY + (bounds.top - offsetY) / zoom) / patternHeight) * patternHeight;
+      const lastWorldX = worldX + (bounds.right - offsetX) / zoom;
+      const lastWorldY = worldY + (bounds.bottom - offsetY) / zoom;
+      for (let y = firstWorldY; y < lastWorldY; y += patternHeight) {
+        for (let x = firstWorldX; x < lastWorldX; x += patternWidth) {
+          const screenX = (x - worldX) * zoom + offsetX;
+          const screenY = (y - worldY) * zoom + offsetY;
+          context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+            screenX, screenY, patternWidth * zoom, patternHeight * zoom);
+        }
+      }
+      context.restore();
+    }
+
+    function render(context, map, registry, viewport) {
+      if (!context || !map || !registry) throw new TypeError("Canvas context, tile map and registry are required");
+      const view = viewport || {};
+      const zoom = Number.isFinite(view.zoom) && view.zoom > 0 ? view.zoom : 1;
+      const tileWidth = map.tileWidth * zoom;
+      const tileHeight = map.tileHeight * zoom;
+      const width = Math.max(0, Number(view.width) || 0);
+      const height = Math.max(0, Number(view.height) || 0);
+      const worldX = Number(view.worldX) || 0;
+      const worldY = Number(view.worldY) || 0;
+      const offsetX = Number(view.offsetX) || 0;
+      const offsetY = Number(view.offsetY) || 0;
+      const variationProvider = view.variationProvider || null;
+
+      function transformFor(x, y) {
+        return variationProvider && typeof variationProvider.getTransform === "function"
+          ? variationProvider.getTransform(x, y, map.tileWidth, map.tileHeight)
+          : null;
+      }
+
+      context.save();
+      if (view.clearBackground !== false) {
+        context.fillStyle = view.background || background;
+        context.fillRect(0, 0, width, height);
+      }
+      context.imageSmoothingEnabled = imageSmoothing;
+      if (imageSmoothing && "imageSmoothingQuality" in context) context.imageSmoothingQuality = "high";
+      const startX = map.width === null ? Math.floor(worldX / map.tileWidth) : Math.max(0, Math.floor(worldX / map.tileWidth));
+      const startY = map.height === null ? Math.floor(worldY / map.tileHeight) : Math.max(0, Math.floor(worldY / map.tileHeight));
+      const endX = map.width === null ? Math.ceil((worldX + width / zoom) / map.tileWidth)
+        : Math.min(map.width, Math.ceil((worldX + width / zoom) / map.tileWidth));
+      const endY = map.height === null ? Math.ceil((worldY + height / zoom) / map.tileHeight)
+        : Math.min(map.height, Math.ceil((worldY + height / zoom) / map.tileHeight));
+      const layerNames = map.getLayers();
+      const defaultTileId = view.defaultTileId || null;
+      const defaultTile = defaultTileId ? registry.get(defaultTileId) : null;
+      const rockCells = [];
+      const propCells = [];
+      for (let y = startY; y < endY; y += 1) {
+        for (let x = startX; x < endX; x += 1) {
+          const screenX = (x * map.tileWidth - worldX) * zoom + offsetX;
+          const screenY = (y * map.tileHeight - worldY) * zoom + offsetY;
+          const transform = transformFor(x, y);
+          if (defaultTile && !map.getTile(x, y, "ground")) {
+            drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, transform);
+          }
+          layerNames.forEach(layerName => {
+            const cell = map.getTile(x, y, layerName);
+            if (!cell) return;
+            const definition = registry.get(cell.tileId);
+            if (!definition) return;
+            if (getElevation(definition) > 0) {
+              // Keep every visible rock tile until connected clusters are built.
+              // Filtering individual tiles here splits a merged cliff whenever
+              // the explorer crosses its depth boundary, changing its texture
+              // mask and making the surface appear to flicker.
+              rockCells.push({ x, y, cell, definition, layerName, elevation: getElevation(definition) });
+              return;
+            }
+            if (typeof view.tileFilter === "function" && !view.tileFilter(definition, cell, x, y, layerName)) return;
+            if (definition.appearance?.renderMode === "prop") {
+              propCells.push({ x, y, definition, screenX, screenY, layerName });
+              return;
+            }
+            drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform);
+          });
+        }
+      }
+
+      const elevationAt = (x, y, layerName) => {
+        const neighbor = map.getTile(x, y, layerName);
+        if (!neighbor) return 0;
+        return getElevation(registry.get(neighbor.tileId));
+      };
+      const pending = new Map(rockCells.map(item => [item.x + "," + item.y + "," + item.layerName, item]));
+      const clusters = [];
+      while (pending.size) {
+        const first = pending.values().next().value;
+        pending.delete(first.x + "," + first.y + "," + first.layerName);
+        const cluster = [first];
+        const queue = [first];
+        while (queue.length) {
+          const current = queue.pop();
+          for (const [nx, ny] of [[current.x + 1, current.y], [current.x - 1, current.y], [current.x, current.y + 1], [current.x, current.y - 1]]) {
+            const key = nx + "," + ny + "," + current.layerName;
+            const neighbor = pending.get(key);
+            if (neighbor && neighbor.cell.tileId === first.cell.tileId &&
+                neighbor.elevation === first.elevation) {
+              pending.delete(key);
+              cluster.push(neighbor);
+              queue.push(neighbor);
+            }
+          }
+        }
+        const grouped = { cells: cluster, definition: first.definition };
+        if (typeof view.clusterFilter !== "function" || view.clusterFilter(grouped)) {
+          clusters.push(grouped);
+        }
+      }
+
+      // Shadows use 8-way connectivity so rocks touching diagonally cast
+      // one continuous silhouette. The actual rock tops remain 4-way clustered
+      // above, preserving their existing texture and geometry rules.
+      const shadowPending = new Map();
+      for (const cluster of clusters) {
+        for (const cell of cluster.cells) {
+          shadowPending.set(cell.x + "," + cell.y + "," + cell.layerName, cell);
+        }
+      }
+      while (shadowPending.size) {
+        const first = shadowPending.values().next().value;
+        shadowPending.delete(first.x + "," + first.y + "," + first.layerName);
+        const shadowGroup = [first];
+        const queue = [first];
+        while (queue.length) {
+          const current = queue.pop();
+          for (let dy = -1; dy <= 1; dy += 1) {
+            for (let dx = -1; dx <= 1; dx += 1) {
+              if (dx === 0 && dy === 0) continue;
+              const key = (current.x + dx) + "," + (current.y + dy) + "," + current.layerName;
+              const neighbor = shadowPending.get(key);
+              if (neighbor && neighbor.cell.tileId === first.cell.tileId &&
+                  neighbor.elevation === first.elevation) {
+                shadowPending.delete(key);
+                shadowGroup.push(neighbor);
+                queue.push(neighbor);
+              }
+            }
+          }
+        }
+        drawRockClusterShadow(context, shadowGroup, tileWidth, tileHeight,
+          zoom, worldX, worldY, offsetX, offsetY);
+      }
+
+      // Elevation is real geometry: exposed south edges become vertical faces
+      // between the raised top and the lower neighboring surface. Faces are
+      // painted first; continuous top textures are painted afterward.
+      // Paint rocks and tall props in one back-to-front depth order.
+      // Previously props were drawn during tile traversal and every rock top
+      // was painted afterward, so even a rock farther down-screen could cover
+      // a crystal located behind it.
+      const drawables = [
+        ...clusters.map(cluster => ({
+          type: "rock",
+          depth: Math.max(...cluster.cells.map(cell => cell.y)) * tileHeight + tileHeight * 0.43,
+          cluster
+        })),
+        ...propCells.map(prop => ({
+          type: "prop",
+          depth: prop.y * tileHeight + tileHeight * 0.5,
+          prop
+        }))
+      ].sort((a, b) => a.depth - b.depth);
+
+      for (const item of drawables) {
+        if (item.type === "prop") {
+          const prop = item.prop;
+          drawProp(context, prop.definition, prop.screenX, prop.screenY, tileWidth, tileHeight);
+          continue;
+        }
+        const cluster = item.cluster;
+        const source = cluster.definition.getSourceRect
+          ? cluster.definition.getSourceRect()
+          : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
+              width: cluster.definition.width, height: cluster.definition.height };
+        drawRockSideFaces(context, cluster.cells, cluster.definition, source,
+          tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
+        drawRockTop(context, cluster.cells, cluster.definition, source,
+          tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
+      }
+      context.restore();
+      return { startX, startY, endX, endY };
+    }
+    return Object.freeze({ render });
+  }
+  return Object.freeze({ createRenderer });
+});

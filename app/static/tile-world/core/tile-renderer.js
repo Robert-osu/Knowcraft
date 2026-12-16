@@ -182,9 +182,9 @@
     function drawRockTop(context, cluster, definition, source, tileWidth, tileHeight,
       zoom, worldX, worldY, offsetX, offsetY, transformFor) {
       const elevation = cluster[0].elevation;
-      // Keep the texture transform anchored to the ground-grid coordinates.
-      // Elevation moves only the clipping mask; it must not move or rescale
-      // the texture pattern across a connected rock formation.
+      // Use the raised top geometry for both clipping and texture bounds.
+      // This keeps the texture mapped to the visible top surface without
+      // offsetting the source image into the cliff face.
       const rectangles = cluster.map(cell => {
         const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
         const groundY = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY;
@@ -192,9 +192,9 @@
       });
       const textureBounds = rectangles.reduce((result, rect) => ({
         left: Math.min(result.left, rect.x),
-        top: Math.min(result.top, rect.textureY),
+        top: Math.min(result.top, rect.y),
         right: Math.max(result.right, rect.x + tileWidth),
-        bottom: Math.max(result.bottom, rect.textureY + tileHeight)
+        bottom: Math.max(result.bottom, rect.y + tileHeight)
       }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
       const transform = transformFor(cluster[0].x, cluster[0].y) || {};
       const turns = Number.isInteger(transform.quarterTurns) ? transform.quarterTurns % 4 : 0;

@@ -51,3 +51,24 @@ test("resolves the DOM template through the node registry", () => {
   assert.equal(bridge.templateForType("turn", fakeDocument).id, "program-node-turn");
   assert.equal(bridge.templateForType("missing", fakeDocument), null);
 });
+
+
+test("maps legacy dynamic node ids back to registry types without leaking DOM data into core", () => {
+  const fakeDocument = {
+    getElementById(id) { return { id }; }
+  };
+  const match = bridge.templateForSavedId("program-node-turn-quick-14", fakeDocument);
+  assert.equal(match.type, "turn");
+  assert.equal(match.template.id, "program-node-turn");
+  assert.equal(match.suffix, "quick-14");
+  assert.deepEqual(bridge.getLegacyParameters("move", "program-node-move-quick-1", { count: 6 }), {
+    "program-node-move-quick-1-count": "6"
+  });
+});
+
+test("keeps presentation selectors outside core node definitions", () => {
+  const registry = require("../../app/static/robot-programmer/core/node-registry.js");
+  assert.equal("domTemplateId" in registry.get("move"), false);
+  assert.equal("domClasses" in registry.get("move"), false);
+  assert.equal("domFields" in registry.get("move"), false);
+});

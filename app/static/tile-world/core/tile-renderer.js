@@ -22,8 +22,17 @@
       context.translate(screenX + tileWidth / 2, screenY + tileHeight / 2);
       if (turns) context.rotate(turns * Math.PI / 2);
       context.scale(variation.flipX ? -1 : 1, 1);
-      context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
-        -tileWidth / 2, -tileHeight / 2, tileWidth, tileHeight);
+      const repeat = Number.isInteger(definition.repeat) ? Math.max(1, Math.min(4, definition.repeat)) : 1;
+      const patchWidth = tileWidth / repeat;
+      const patchHeight = tileHeight / repeat;
+      for (let row = 0; row < repeat; row += 1) {
+        for (let column = 0; column < repeat; column += 1) {
+          context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+            -tileWidth / 2 + column * patchWidth,
+            -tileHeight / 2 + row * patchHeight,
+            patchWidth, patchHeight);
+        }
+      }
       context.restore();
     }
 

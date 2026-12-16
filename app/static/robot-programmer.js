@@ -928,7 +928,13 @@
       try {
         const data = JSON.parse(String(reader.result || ""));
         const normalized = window.RobotProgrammerCore.ProgramSchema.normalize(data);
-        applyCanonicalProgram(normalized.program);
+        if (data && Array.isArray(data.connections) && [1, 2, 3, 4].includes(data.version)) {
+          // Legacy versions 1–4 store normalized percentage coordinates.
+          // Let the legacy importer restore those positions before writing the new canonical format.
+          applyProgram(data);
+        } else {
+          applyCanonicalProgram(normalized.program);
+        }
         save();
         draw();
         if (status) status.textContent = normalized.warnings.length

@@ -383,7 +383,8 @@ WorldInfo содержит стабильный ID, отображаемое и�
 | Адаптер острова | adapters/current-island-world-adapter.js | Единственная точка доступа к legacy robot API |
 | Host острова | adapters/current-island-host-adapter.js | Изолированное fullscreen-размещение canvas |
 | DOM node factory | adapters/dom-node-factory.js | Унифицированное клонирование HTML-шаблонов нод |
-| Radial menu | ui/radial-menu.js | Формирование пунктов и геометрия выбора сектора |
+| Radial menu core | ui/radial-menu.js | Пункты меню и чистая геометрия выбора сектора |
+| Radial menu controller | ui/radial-menu-controller.js | DOM меню, Space/Escape, выбор сектора и destroy() |
 | Connection geometry | ui/connection-geometry.js | Чистая маршрутизация SVG-соединений |
 | Connection layer | ui/connection-layer.js | SVG-отрисовка рёбер и временного соединения |
 | Minimap view | ui/minimap-view.js | SVG-отрисовка нод, рёбер и области просмотра |
@@ -395,7 +396,7 @@ WorldInfo содержит стабильный ID, отображаемое и�
 
 ### Текущие ограничения, которые остаются
 
-- В robot-programmer.js ещё остаются клавиатурные shortcuts, radial menu orchestration и bootstrap редактора. Drag, multi-select, wiring, fullscreen/split-pane, camera/zoom/pan, SVG-соединения, minimap и чистая геометрия вынесены в ui-модули.
+- В robot-programmer.js ещё остаются clipboard shortcuts, импорт/экспорт, legacy snapshot bridge и bootstrap редактора. Space/radial menu, drag, multi-select, wiring, fullscreen/split-pane, camera/zoom/pan, SVG-соединения, minimap и чистая геометрия вынесены в ui-модули.
 - DOM пока остаётся оперативным источником пользовательских действий. На каждом сохранении committed UI state передаётся в ProgrammerController; выполнение и persistence читают его каноническую модель, а не обходят DOM. Полноценный model-first rendering ещё не завершён.
 - В текущей сборке зарегистрирован только один тип мира — текущий остров. Реестр и менеджер поддерживают подключение нескольких разных сессий; второй реальный адаптер появится вместе со вторым типом мира.
 - Текущий остров — singleton-ресурс, поэтому его адаптер запрещает несколько сессий одного типа. Другие адаптеры могут создавать несколько независимых экземпляров.

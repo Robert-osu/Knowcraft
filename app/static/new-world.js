@@ -105,8 +105,6 @@
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
     const latest = trailParticles[trailParticles.length - 1];
-    const oldest = trailParticles[0];
-    const trailFade = Math.max(0, 1 - oldest.age / TRAIL_LIFETIME);
     const sideX = -latest.dy;
     const sideY = latest.dx;
     const rearX = player.x - latest.dx * 15 - worldLeft;
@@ -133,7 +131,7 @@
         const y = particle.y - worldTop + spreadY * side * 7;
         context.lineTo(x, y);
       }
-      context.globalAlpha = 0.58 * trailFade;
+      context.globalAlpha = 0.58;
       context.stroke();
     }
     context.restore();

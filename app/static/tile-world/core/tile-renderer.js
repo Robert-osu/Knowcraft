@@ -47,7 +47,7 @@
 
     function drawRaisedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation) {
       const appearance = definition.appearance || {};
-      const lift = Math.max(0, Math.min(tileHeight * 0.45, Number(appearance.lift) || 6));
+      const lift = Math.max(0, Math.min(tileHeight * 0.9, (Number(appearance.lift) || 6) + tileHeight * 0.5));
       const topScale = Math.max(0.45, Math.min(1, Number(appearance.topScale) || 0.72));
       const baseScale = Math.max(topScale, Math.min(1, Number(appearance.baseScale) || 0.94));
       const turns = Number.isInteger(variation?.quarterTurns) ? variation.quarterTurns % 4 : 0;
@@ -103,12 +103,14 @@
     function drawConnectedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation, neighbors) {
       // Each cell contributes one piece of a shared silhouette. Edges facing
       // another rock reach the tile boundary; only exposed edges are tapered.
+      const appearance = definition.appearance || {};
+      const lift = Math.max(0, Math.min(tileHeight * 0.9, (Number(appearance.lift) || 6) + tileHeight * 0.5));
       const insetX = tileWidth * 0.16;
       const insetTop = tileHeight * 0.17;
       const insetBottom = tileHeight * 0.08;
       const left = screenX;
       const right = screenX + tileWidth;
-      const top = screenY;
+      const top = screenY - lift;
       const bottom = screenY + tileHeight;
       const points = [
         { x: left + (neighbors.west ? 0 : insetX), y: top + (neighbors.north ? 0 : insetTop) },
@@ -135,11 +137,11 @@
       context.clip();
 
       const turns = Number.isInteger(variation?.quarterTurns) ? variation.quarterTurns % 4 : 0;
-      context.translate(screenX + tileWidth / 2, screenY + tileHeight / 2);
+      context.translate(screenX + tileWidth / 2, screenY + tileHeight / 2 - lift / 2);
       if (turns) context.rotate(turns * Math.PI / 2);
       context.scale(variation?.flipX ? -1 : 1, 1);
       context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
-        -tileWidth / 2, -tileHeight / 2, tileWidth, tileHeight);
+        -tileWidth / 2, -tileHeight / 2, tileWidth, tileHeight + lift);
       context.restore();
 
       // Shade and highlight only the exposed perimeter. Shared edges are

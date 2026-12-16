@@ -180,21 +180,31 @@
     }
   }
 
-  document.addEventListener("keydown", event => {
+  function movementKey(event) {
+    const codeMap = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" };
+    if (codeMap[event.code]) return codeMap[event.code];
+    const key = String(event.key || "").toLowerCase();
+    return ["w", "a", "s", "d"].includes(key) ? key : "";
+  }
+
+  // Capture at window level so the expanded overlay and its focused close button
+  // cannot prevent the game from receiving movement keys. Use physical key codes
+  // so WASD also works with non-English keyboard layouts.
+  window.addEventListener("keydown", event => {
     if (!isActive() || isTypingTarget(event.target)) return;
-    const key = event.key.toLowerCase();
-    if (!["w", "a", "s", "d"].includes(key)) return;
+    const key = movementKey(event);
+    if (!key) return;
     event.preventDefault();
     pressedKeys.add(key);
     startMovementLoop();
-  });
+  }, true);
 
-  document.addEventListener("keyup", event => {
-    const key = event.key.toLowerCase();
-    if (!["w", "a", "s", "d"].includes(key)) return;
+  window.addEventListener("keyup", event => {
+    const key = movementKey(event);
+    if (!key) return;
     pressedKeys.delete(key);
     if (!pressedKeys.size) stopMovementLoop();
-  });
+  }, true);
 
   window.addEventListener("blur", () => {
     pressedKeys.clear();

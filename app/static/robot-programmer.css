@@ -2,16 +2,16 @@
 .programmer-heading .muted{margin:8px 0 0}
 .programmer-status{flex-shrink:0;padding:7px 10px;border:1px solid #dfe5f1;border-radius:999px;background:#fff;color:#778397;font-size:var(--font-sm);font-weight:700}
 .programmer-workspace-shell{position:relative;overflow:auto;border:1px solid #e1e6ef;border-radius:16px;background:#f8f9fc;box-shadow:0 8px 28px rgba(28,36,48,.045)}
-.programmer-workspace{position:relative;isolation:isolate;min-width:1720px;height:540px;overflow:hidden;background-color:#f8f9fc;background-image:radial-gradient(#d7ddea 1px,transparent 1px);background-size:20px 20px}
+.programmer-workspace{position:relative;isolation:isolate;min-width:1720px;height:540px;overflow:hidden;background-color:#f8f9fc;background-image:radial-gradient(#cbd4e3 1.35px,transparent 1.45px);background-size:20px 20px}
 .programmer-connections{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1;pointer-events:none}
 .programmer-connections path{fill:none;stroke:#8998c9;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 1px 1px #fff)}
 .program-node{position:absolute;z-index:2;width:220px;min-height:116px;border:1px solid #dce2ee;border-radius:12px;background:#fff;box-shadow:0 8px 22px rgba(38,51,82,.09);user-select:none;touch-action:pan-y}
 .program-node.is-dragging{z-index:4;box-shadow:0 14px 32px rgba(38,51,82,.18);cursor:grabbing}
 .program-node.is-selected{border-color:#667be0;box-shadow:0 0 0 2px rgba(83,105,220,.22),0 8px 22px rgba(38,51,82,.12)}
-.program-node.is-selected .program-node-header{background:#edf0ff}
+.program-node.is-selected .program-node-header{background:#e3e9ff;border-bottom-color:#cbd5fb}
 .program-node.is-dragging{z-index:5}
 .programmer-selection-box{position:absolute;z-index:20;border:1px solid #667be0;border-radius:4px;background:rgba(83,105,220,.12);pointer-events:none}
-.program-node-header{height:36px;display:flex;align-items:center;gap:8px;padding:0 11px;border-bottom:1px solid #edf0f5;border-radius:11px 11px 0 0;background:#f4f6fb;color:#748099;font-size:var(--font-sm);font-weight:700;cursor:grab;touch-action:none}
+.program-node-header{height:36px;display:flex;align-items:center;gap:8px;padding:0 11px;border-bottom:1px solid #d5ddeb;border-radius:11px 11px 0 0;background:#e5eaf4;color:#34415b;font-size:var(--font-sm);font-weight:700;cursor:grab;touch-action:none}
 .program-node-icon{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#e7ebff;color:#586bd6;font-size:12px}
 .program-node-menu{margin-left:auto;letter-spacing:2px;color:#a1a9b7}
 .program-node-body{display:grid;gap:7px;padding:13px 14px 15px}
@@ -118,7 +118,7 @@
 /* Быстрое меню добавления нод вокруг курсора */
 .programmer-pie-menu{position:absolute;z-index:30;width:320px;height:320px;cursor:pointer;box-sizing:border-box;border:0;border-radius:50%;background:transparent;box-shadow:none;pointer-events:none}
 
-.programmer-pie-option{position:absolute;display:flex;align-items:center;justify-content:center;gap:5px;width:90px;min-height:42px;padding:6px 7px;box-sizing:border-box;border:1px solid #dce3f1;border-radius:11px;background:rgba(255,255,255,.97);box-shadow:0 5px 14px rgba(38,51,82,.12);color:#34415b;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;transform:translate(-50%,-50%);transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}
+.programmer-pie-option{pointer-events:auto;position:absolute;display:flex;align-items:center;justify-content:center;gap:5px;width:90px;min-height:42px;padding:6px 7px;box-sizing:border-box;border:1px solid #dce3f1;border-radius:11px;background:rgba(255,255,255,.97);box-shadow:0 5px 14px rgba(38,51,82,.12);color:#34415b;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;transform:translate(-50%,-50%);transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}
 .programmer-pie-option:hover,.programmer-pie-option:focus-visible{outline:none}
 .programmer-pie-option.is-active{transform:translate(-50%,-50%) scale(1.12);border-color:#5369dc;background:#eef1ff;box-shadow:0 0 0 3px rgba(83,105,220,.22),0 8px 20px rgba(38,51,82,.24);outline:none}
 .programmer-pie-option.is-move .programmer-pie-icon{background:#dff2e7;color:#28845a}
@@ -492,4 +492,61 @@ body:has(#programmer-view:not(.hidden)){
   top: 0;
   left: calc(100% + 10px);
   right: auto;
+}
+
+
+/* World target selector belongs to the ordinary robot programmer toolbar. */
+.programmer-world-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted, #777);
+  font-size: 0.82rem;
+}
+.programmer-world-target select {
+  max-width: 190px;
+  min-width: 120px;
+  padding: 7px 28px 7px 10px;
+  border: 1px solid var(--border, #d7d7d7);
+  border-radius: 9px;
+  background: var(--surface, #fff);
+  color: var(--text, #222);
+  font: inherit;
+}
+@media (max-width: 760px) {
+  .programmer-world-target {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .programmer-world-target select {
+    flex: 1;
+    max-width: 220px;
+  }
+}
+
+/* Selection marquee: keep the canvas readable while dragging across nodes. */
+.programmer-selection-box {
+  border: 1px dashed rgba(76, 99, 205, .95);
+  border-radius: 3px;
+  background: rgba(83, 105, 220, .035);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .55) inset;
+  pointer-events: none;
+}
+
+/* The minimap viewport is a locator frame, not a filled overlay over nodes. */
+.programmer-minimap-viewport {
+  fill: none;
+  fill-opacity: 0;
+  stroke: rgba(65, 86, 190, .95);
+  stroke-width: 1.7;
+  stroke-dasharray: none;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+/* Selection should be outline-only: no translucent filled rectangle. */
+.programmer-selection-box {
+  background: transparent !important;
+  box-shadow: none !important;
 }

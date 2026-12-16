@@ -75,3 +75,23 @@ test("initializes minimap state before constructing the minimap and viewport con
   assert.ok(declaration >= 0 && declaration < assignment);
   assert.ok(assignment < viewport);
 });
+
+
+test("composes the modular editor, world runtime, and file controllers", () => {
+  for (const marker of [
+    "GraphInteractionController.create",
+    "RadialMenuController.create",
+    "KeyboardShortcuts.create",
+    "ProgramFileController.create",
+    "LegacyProgramDomAdapter.create",
+    "ViewportController.create",
+    "FullscreenController.create",
+    "WorldRegistry.createRegistry",
+    "CurrentIslandWorldAdapter.create",
+    "createExecutionController(worldSessions)"
+  ]) {
+    assert.ok(programmerJs.includes(marker), "Missing integration: " + marker);
+  }
+  assert.doesNotMatch(programmerJs, /function startWire|function finishWire|function finishNodeDrag/);
+  assert.doesNotMatch(programmerJs, /legacyLayoutCollapsed/);
+});

@@ -95,3 +95,23 @@ test("composes the modular editor, world runtime, and file controllers", () => {
   assert.doesNotMatch(programmerJs, /function startWire|function finishWire|function finishNodeDrag/);
   assert.doesNotMatch(programmerJs, /legacyLayoutCollapsed/);
 });
+
+
+test("commits editor operations through ProgrammerController instead of rebuilding on every save", () => {
+  for (const marker of [
+    "programmerController?.addNode",
+    "programmerController?.removeNodes",
+    "programmerController?.moveNodes",
+    "programmerController?.connectNodes",
+    "programmerController?.disconnectNodeOutput",
+    "programmerController?.updateNodeParams"
+  ]) {
+    assert.ok(programmerJs.includes(marker), "Missing model operation: " + marker);
+  }
+  const saveStart = programmerJs.indexOf("function save()");
+  const saveEnd = programmerJs.indexOf("function applyProgram", saveStart);
+  assert.ok(saveStart >= 0 && saveEnd > saveStart);
+  assert.doesNotMatch(programmerJs.slice(saveStart, saveEnd), /buildProgramGraph/);
+  assert.match(programmerJs, /const currentProgram = programmerController/);
+  assert.match(programmerJs, /invalidDraftNodes\.size/);
+});

@@ -28,6 +28,7 @@
     let cameraSaveTimer = null;
     let panState = null;
     let minimapDragging = false;
+    let minimapPointerId = null;
 
     try {
       const raw = storage?.getItem(storageKey);
@@ -208,18 +209,23 @@
 
     function onMinimapPointerDown(event) {
       minimapDragging = true;
+      minimapPointerId = event.pointerId;
       minimap.setPointerCapture(event.pointerId);
       moveViewportFromMinimap(event);
     }
     function onMinimapPointerMove(event) {
-      if (minimapDragging) moveViewportFromMinimap(event);
+      if (minimapDragging && minimapPointerId === event.pointerId) moveViewportFromMinimap(event);
     }
-    function onMinimapPointerUp() {
+    function onMinimapPointerUp(event) {
+      if (!minimapDragging || minimapPointerId !== event.pointerId) return;
       minimapDragging = false;
+      minimapPointerId = null;
       saveCameraState();
     }
-    function onMinimapPointerCancel() {
+    function onMinimapPointerCancel(event) {
+      if (!minimapDragging || minimapPointerId !== event.pointerId) return;
       minimapDragging = false;
+      minimapPointerId = null;
     }
 
     function centerAfterLayout() {
@@ -269,8 +275,16 @@
       minimap?.removeEventListener("pointercancel", onMinimapPointerCancel);
       windowRef?.removeEventListener("devroadmap:view-changed", onViewChanged);
       navItem?.removeEventListener("click", centerAfterLayout);
+      if (panState && viewport?.hasPointerCapture?.(panState.pointerId)) {
+        try { viewport.releasePointerCapture(panState.pointerId); } catch (_) {}
+      }
+      if (minimapPointerId !== null && minimap?.hasPointerCapture?.(minimapPointerId)) {
+        try { minimap.releasePointerCapture(minimapPointerId); } catch (_) {}
+      }
+      viewport?.classList.remove("is-panning");
       panState = null;
       minimapDragging = false;
+      minimapPointerId = null;
     }
 
     return Object.freeze({

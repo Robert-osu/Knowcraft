@@ -53,16 +53,16 @@
 
       // Light comes from the lower-left, so the cast shadow stretches up-right.
       context.save();
-      context.fillStyle = appearance.shadowColor || "rgba(8, 10, 12, 0.38)";
-      context.shadowColor = "rgba(5, 8, 12, 0.28)";
-      context.shadowBlur = Math.max(1.5, tileWidth * 0.09);
+      context.fillStyle = appearance.shadowColor || "rgba(8, 10, 12, 0.34)";
+      context.shadowColor = "rgba(5, 8, 12, 0.30)";
+      context.shadowBlur = Math.max(2.5, tileWidth * 0.14);
       context.beginPath();
       context.ellipse(
-        centerX + width * 0.14,
-        screenY + tileHeight * 0.67,
-        width * 0.39,
-        tileHeight * 0.15,
-        -0.18, 0, Math.PI * 2
+        centerX + width * 0.34,
+        screenY + tileHeight * 0.48,
+        width * 0.56,
+        tileHeight * 0.20,
+        -0.32, 0, Math.PI * 2
       );
       context.fill();
       context.shadowBlur = 0;
@@ -91,12 +91,12 @@
       const elevation = cluster[0]?.elevation || 0;
       if (elevation <= 0) return;
       // A lower-left light source projects the raised silhouette toward upper-right.
-      const shiftX = elevation * zoom * 0.72;
-      const shiftY = -elevation * zoom * 0.42;
+      const shiftX = elevation * zoom * 1.35;
+      const shiftY = -elevation * zoom * 0.82;
       context.save();
-      context.fillStyle = "rgba(8, 10, 15, 0.30)";
-      context.shadowColor = "rgba(5, 8, 12, 0.22)";
-      context.shadowBlur = Math.max(2, tileWidth * 0.11);
+      context.fillStyle = "rgba(8, 10, 15, 0.27)";
+      context.shadowColor = "rgba(5, 8, 12, 0.26)";
+      context.shadowBlur = Math.max(3, tileWidth * 0.16);
       context.beginPath();
       for (const cell of cluster) {
         const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX + shiftX;

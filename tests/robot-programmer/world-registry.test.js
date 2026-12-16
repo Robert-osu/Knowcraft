@@ -1,0 +1,34 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const moduleApi = require("../../app/static/robot-programmer/core/world-registry.js");
+
+test("registers and creates world adapters by type", () => {
+  const registry = moduleApi.createRegistry();
+  registry.register("mock", config => ({
+    id: config.id,
+    getInfo() {}, getCapabilities() {}, connect() {}, disconnect() {},
+    run() {}, startLoop() {}, stop() {}, subscribe() {}
+  }), { label: "Mock" });
+  assert.equal(registry.has("mock"), true);
+  assert.equal(registry.create("mock", { id: "world-a" }).id, "world-a");
+  assert.equal(registry.list()[0].metadata.label, "Mock");
+});
+
+test("rejects duplicate adapter registrations and unknown types", () => {
+  const registry = moduleApi.createRegistry();
+  const factory = config => ({
+    id: config.id, getInfo() {}, getCapabilities() {}, connect() {}, disconnect() {},
+    run() {}, startLoop() {}, stop() {}, subscribe() {}
+  });
+  registry.register("mock", factory);
+  assert.throws(() => registry.register("mock", factory), /already registered/);
+  assert.throws(() => registry.create("missing"), /Unknown world adapter/);
+});
+
+test("rejects adapters that do not implement the WorldPort contract", () => {
+  const registry = moduleApi.createRegistry();
+  registry.register("broken", () => ({ id: "broken" }));
+  assert.throws(() => registry.create("broken"), /missing methods/);
+});

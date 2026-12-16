@@ -790,19 +790,5 @@
       if (status) status.textContent = "Не удалось открыть редактор на весь экран";
     }
   });
-  const fullscreenController = window.RobotProgrammerCore.FullscreenController.create({
-    button: fullscreenButton,
-    shell: workspaceShell,
-    islandPane,
-    splitter: islandSplitter,
-    documentRef: document,
-    storage: localStorage,
-    storageKey: "devroadmap:programmer-split:v1",
-    setHost: element => window.RobotProgrammerCore.CurrentIslandHostAdapter?.setHost(element),
-    onLayout: centerViewportAfterLayout,
-    onError: error => {
-      console.warn("Не удалось переключить полноэкранный режим:", error);
-      if (status) status.textContent = "Не удалось открыть редактор на весь экран";
-    }
-  });
+
 })();

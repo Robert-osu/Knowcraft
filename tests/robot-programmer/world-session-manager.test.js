@@ -82,6 +82,32 @@ test("prevents multiple connections to an exclusive singleton world type", async
   await assert.rejects(() => manager.connect("singleton", { id: "island-b" }), /Only one session/);
 });
 
+test("disconnectAll waits for in-flight world connections before cleanup", async () => {
+  const registry = registryModule.createRegistry();
+  let releaseConnect;
+  let disconnectCalls = 0;
+  registry.register("slow", config => ({
+    id: config.id,
+    getInfo: () => ({ id: config.id, type: "slow" }),
+    getCapabilities: () => [],
+    async connect() { await new Promise(resolve => { releaseConnect = resolve; }); },
+    async disconnect() { disconnectCalls++; },
+    async run() {},
+    async startLoop() {},
+    async stop() {},
+    subscribe() { return () => {}; }
+  }));
+  const manager = sessionsModule.createSessionManager({ registry });
+  const connecting = manager.connect("slow", { id: "slow-world" });
+  await Promise.resolve();
+  const closing = manager.disconnectAll();
+  releaseConnect();
+  await connecting;
+  await closing;
+  assert.equal(manager.get("slow-world"), null);
+  assert.equal(disconnectCalls, 1);
+});
+
 test("coalesces concurrent disconnect requests for one world", async () => {
   const registry = registryModule.createRegistry();
   let stopCalls = 0;

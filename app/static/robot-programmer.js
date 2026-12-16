@@ -417,10 +417,12 @@
   }
 
   function applyProgram(data) {
+    invalidDraftNodes.clear();
     return legacyDomAdapter.applyProgram(data);
   }
 
   function applyCanonicalProgram(program) {
+    invalidDraftNodes.clear();
     return legacyDomAdapter.applyCanonicalProgram(program);
   }
 

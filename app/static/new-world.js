@@ -297,7 +297,7 @@
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-2");
     const entityRegistry = entityModule.createWorldEntityRegistry();
     const api = window.KnowcraftTileWorld;
-    if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator) {
+    if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator || !api?.TileNavigation) {
       throw new Error("Tile World Core modules are not available");
     }
     const loader = api.TextureLoader.createTextureLoader();
@@ -331,12 +331,18 @@
     const map = api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
     // Keep the explorer on the original earth tile, away from scattered rock.
     map.setTile(0, 0, "earth", "ground");
+    const navigation = api.TileNavigation.createNavigation({
+      map,
+      entityRegistry,
+      defaultTileIdAt: tileIdFor
+    });
     tileWorld = {
       map,
       registry,
       variationProvider: api.TileVariationGenerator.create({ seed: 20261216 }),
       renderer: api.TileRenderer.createRenderer({ background: GROUND_COLOR }),
-      entityRegistry
+      entityRegistry,
+      navigation
     };
     resize();
   }
@@ -379,6 +385,12 @@
     };
     settleTargetX = centerFor(player.x, lastMoveDx);
     settleTargetY = centerFor(player.y, lastMoveDy);
+    if (tileWorld?.navigation && !tileWorld.navigation.isTileWalkable(
+      Math.floor(settleTargetX / TILE_SIZE), Math.floor(settleTargetY / TILE_SIZE)
+    )) {
+      settleTargetX = Math.floor(player.x / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
+      settleTargetY = Math.floor(player.y / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
+    }
     settling = Math.hypot(settleTargetX - player.x, settleTargetY - player.y) > 0.75;
     if (!settling) {
       player.x = settleTargetX;
@@ -458,9 +470,24 @@
       const travel = settling
         ? Math.min(MOVE_SPEED * delta, settleDistance)
         : MOVE_SPEED * delta;
-      player.x += dx * travel;
-      player.y += dy * travel;
-      player.facingAngle = Math.atan2(-dx, dy);
+      const nextX = player.x + dx * travel;
+      const nextY = player.y + dy * travel;
+      const nextTileX = Math.floor(nextX / TILE_SIZE);
+      const nextTileY = Math.floor(nextY / TILE_SIZE);
+      const currentTileX = Math.floor(player.x / TILE_SIZE);
+      const currentTileY = Math.floor(player.y / TILE_SIZE);
+      const entersAnotherTile = nextTileX !== currentTileX || nextTileY !== currentTileY;
+      if (entersAnotherTile && tileWorld?.navigation &&
+          !tileWorld.navigation.isTileWalkable(nextTileX, nextTileY)) {
+        // Keep the robot on the edge of the current tile; never enter an obstacle.
+        settling = false;
+        dx = 0;
+        dy = 0;
+      } else {
+        player.x = nextX;
+        player.y = nextY;
+        player.facingAngle = Math.atan2(-dx, dy);
+      }
       try { localStorage.setItem(DIRECTION_STORAGE_KEY, String(player.facingAngle)); }
       catch (_) { /* Storage may be unavailable. */ }
       trailClock += delta;

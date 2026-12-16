@@ -203,6 +203,8 @@
       const insetX = tileWidth * 0.16;
       const insetTop = tileHeight * 0.17;
       const insetBottom = tileHeight * 0.08;
+      const lipDepth = tileHeight * 0.18;
+      const lipTopOffset = tileHeight * 0.12;
       const byKey = new Map(cells.map(cell => [cell.x + "," + cell.y, cell]));
       const has = (x, y) => byKey.has(x + "," + y);
       const screen = cell => ({
@@ -217,28 +219,27 @@
         b.bottom = Math.max(b.bottom, p.y + tileHeight);
         return b;
       }, { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+      const firstTransform = transformFor(cells[0].x, cells[0].y) || {};
+      const turns = Number.isInteger(firstTransform.quarterTurns) ? firstTransform.quarterTurns % 4 : 0;
 
       context.save();
-      // One combined silhouette: adjacent cells share a continuous outline.
+      // The top plane stops exactly where the front ledge begins. This is a
+      // separate clip, so the top texture can never paint over the protrusion.
       context.beginPath();
       for (const cell of cells) {
         const p = screen(cell);
         const l = p.x + (has(cell.x - 1, cell.y) ? 0 : insetX);
         const r = p.x + tileWidth - (has(cell.x + 1, cell.y) ? 0 : insetX);
         const t = p.y - lift + (has(cell.x, cell.y - 1) ? 0 : insetTop);
-        const b = p.y + tileHeight - (has(cell.x, cell.y + 1) ? 0 : insetBottom);
+        const bottom = p.y + tileHeight - insetBottom - lipTopOffset;
         context.moveTo(l, t);
         context.lineTo(r, t);
-        context.lineTo(r, b - tileHeight * 0.12);
-        context.lineTo(l, b - tileHeight * 0.12);
+        context.lineTo(r, bottom);
+        context.lineTo(l, bottom);
         context.closePath();
       }
       context.save();
       context.clip();
-
-      // Draw the source once over the whole formation, not once per tile.
-      const firstTransform = transformFor(cells[0].x, cells[0].y) || {};
-      const turns = Number.isInteger(firstTransform.quarterTurns) ? firstTransform.quarterTurns % 4 : 0;
       context.translate((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2 - lift / 2);
       context.scale((bounds.right - bounds.left) / source.width, (bounds.bottom - bounds.top + lift) / source.height);
       if (turns) context.rotate(turns * Math.PI / 2);
@@ -247,15 +248,15 @@
         -source.width / 2, -source.height / 2, source.width, source.height);
       context.restore();
 
-      // Draw a continuous lower lip for every horizontal run on the exposed
-      // south edge of the formation. The top texture ends above this lip.
+      // Build one continuous front face for each exposed horizontal run.
+      // Its own texture crop is drawn after the top plane and therefore
+      // physically covers the edge instead of being hidden beneath it.
       const bottomCells = cells.filter(cell => !has(cell.x, cell.y + 1));
       const rows = new Map();
       for (const cell of bottomCells) {
         if (!rows.has(cell.y)) rows.set(cell.y, []);
         rows.get(cell.y).push(cell);
       }
-      context.fillStyle = "rgba(20, 18, 16, 0.62)";
       for (const rowCells of rows.values()) {
         rowCells.sort((a, b) => a.x - b.x);
         let run = [];
@@ -265,18 +266,40 @@
           const last = screen(run[run.length - 1]);
           const left = first.x + (has(run[0].x - 1, run[0].y) ? 0 : insetX);
           const right = last.x + tileWidth - (has(run[run.length - 1].x + 1, run[0].y) ? 0 : insetX);
-          const y = first.y + tileHeight - insetBottom - tileHeight * 0.12;
+          const top = first.y + tileHeight - insetBottom - lipTopOffset;
           const half = (right - left) / 2;
           const center = (left + right) / 2;
-          const depth = tileHeight * 0.16;
+          const bottomLeft = center - half * 0.82;
+          const bottomRight = center + half * 0.82;
+
+          context.save();
           context.beginPath();
-          context.moveTo(left, y);
-          context.lineTo(right, y);
-          context.lineTo(center + half * 0.82, y + depth);
-          context.lineTo(center - half * 0.82, y + depth);
+          context.moveTo(left, top);
+          context.lineTo(right, top);
+          context.lineTo(bottomRight, top + lipDepth);
+          context.lineTo(bottomLeft, top + lipDepth);
+          context.closePath();
+          context.clip();
+          context.translate(center, top + lipDepth / 2);
+          context.scale((right - left) / source.width, lipDepth / source.height);
+          if (turns) context.rotate(turns * Math.PI / 2);
+          context.scale(firstTransform.flipX ? -1 : 1, 1);
+          const faceHeight = Math.max(1, Math.floor(source.height * 0.28));
+          context.drawImage(definition.texture,
+            source.x, source.y + source.height - faceHeight, source.width, faceHeight,
+            -source.width / 2, -source.height / 2, source.width, source.height);
+          context.restore();
+
+          // Darken the lower bevel while retaining the rock texture.
+          context.fillStyle = "rgba(20, 18, 16, 0.42)";
+          context.beginPath();
+          context.moveTo(left, top);
+          context.lineTo(right, top);
+          context.lineTo(bottomRight, top + lipDepth);
+          context.lineTo(bottomLeft, top + lipDepth);
           context.closePath();
           context.fill();
-          context.strokeStyle = "rgba(20, 18, 16, 0.52)";
+          context.strokeStyle = "rgba(20, 18, 16, 0.72)";
           context.lineWidth = Math.max(1, tileWidth * 0.035);
           context.stroke();
           run = [];
@@ -287,8 +310,6 @@
         }
         paintRun();
       }
-
-      // Highlight only the outer north edge of each exposed top run.
       context.restore();
     }
 

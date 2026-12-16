@@ -22,15 +22,8 @@
     catch (_) { return true; }
   }
 
-  function tileIdFor(x, y) {
-    let hash = (Math.imul(x + 1, 374761393) + Math.imul(y + 1, 668265263)) | 0;
-    hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
-    hash ^= hash >>> 16;
-    const value = (hash >>> 0) / 4294967296;
-    if (value < 0.035) return "earth-rocky";
-    if (value < 0.13) return "earth-gravel";
-    if (value < 0.36) return "earth-dark";
-    return "earth-warm";
+  function tileIdFor() {
+    return "earth-gravel";
   }
 
   function ensureVisibleTiles(width, height) {
@@ -55,7 +48,7 @@
     tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
       width,
       height,
-      defaultTileId: "earth-warm"
+      defaultTileId: "earth-gravel"
     });
   }
 

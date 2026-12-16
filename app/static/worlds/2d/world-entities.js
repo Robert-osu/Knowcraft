@@ -29,18 +29,18 @@ const definitions = [
   {
     id: "crystal-cluster",
     name: "Кристаллы",
-    description: "Выступающие кристаллические образования. Занимают клетку и не позволяют пройти сквозь них.",
+    description: "Скопление многогранных кристаллов на каменном основании. Занимает клетку и не позволяет пройти сквозь него.",
     category: "resource",
     texture: {
-      src: "/static/worlds/2d/textures/special_crystal_cave_psx.png",
+      src: "/static/worlds/2d/props/crystal-cluster.svg",
       width: 128,
       height: 128
     },
     appearance: {
       renderMode: "prop",
-      width: 48,
-      height: 48,
-      offsetY: -10
+      width: 56,
+      height: 60,
+      offsetY: -12
     },
     properties: {
       walkable: false,
@@ -76,7 +76,8 @@ export function createWorldEntityRegistry() {
     entities.set(definition.id, Object.freeze({
       ...definition,
       properties: Object.freeze({ ...definition.properties }),
-      texture: definition.texture ? Object.freeze({ ...definition.texture }) : null
+      texture: definition.texture ? Object.freeze({ ...definition.texture }) : null,
+      appearance: definition.appearance ? Object.freeze({ ...definition.appearance }) : null
     }));
   }
 

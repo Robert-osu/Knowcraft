@@ -411,10 +411,11 @@
     if (!isActive()) {
       trailParticles.length = 0;
       scanRipples.length = 0;
+      collisionReturn = null;
       previousFrameTime = 0;
       return;
     }
-    if (pressedKeys.size === 0 && !settling && !scanHeld && trailParticles.length === 0 && scanRipples.length === 0) {
+    if (pressedKeys.size === 0 && !settling && !collisionReturn && !scanHeld && trailParticles.length === 0 && scanRipples.length === 0) {
       previousFrameTime = 0;
       return;
     }
@@ -554,7 +555,7 @@
   }
 
   function startMovementLoop() {
-    if (!movementFrame && (pressedKeys.size || settling || scanHeld || trailParticles.length || scanRipples.length) && isActive()) {
+    if (!movementFrame && (pressedKeys.size || settling || collisionReturn || scanHeld || trailParticles.length || scanRipples.length) && isActive()) {
       movementFrame = requestAnimationFrame(movementTick);
     }
   }

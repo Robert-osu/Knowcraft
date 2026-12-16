@@ -41,6 +41,47 @@ test("registers node interaction controller with explicit lifecycle cleanup", ()
   assert.equal(documentListeners.size, 0);
 });
 
+test("releases an active wire pointer capture when destroyed", () => {
+  const captures = new Set();
+  const workspace = {
+    addEventListener() {}, removeEventListener() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0 }),
+    setPointerCapture: id => captures.add(id),
+    hasPointerCapture: id => captures.has(id),
+    releasePointerCapture: id => captures.delete(id)
+  };
+  const output = {
+    listener: null,
+    addEventListener(name, fn) { if (name === "pointerdown") this.listener = fn; },
+    removeEventListener() {}
+  };
+  const source = {
+    id: "source",
+    querySelector: selector => selector === ".program-node-header" ? null : null,
+    querySelectorAll: () => []
+  };
+  let wire = null;
+  const controller = controllerModule.create({
+    workspace,
+    documentRef: { addEventListener() {}, removeEventListener() {} },
+    getNodes: () => [source], getEdges: () => [], setEdges() {},
+    selectedNodes: new Set(), renderNodeSelection() {},
+    getPort: () => output,
+    workspacePointFromClient: (x, y) => ({ x, y }),
+    getWorkspaceZoom: () => 1, getWireState: () => wire,
+    setWireState: value => { wire = value; }, draw() {}, save() {}
+  });
+  controller.registerNode(source);
+  output.listener({
+    button: 0, pointerId: 17, clientX: 10, clientY: 20,
+    preventDefault() {}, stopPropagation() {}
+  });
+  assert.equal(captures.has(17), true);
+  controller.destroy();
+  assert.equal(captures.size, 0);
+  assert.equal(wire, null);
+});
+
 test("registers each node only once", () => {
   const portListeners = [];
   const headerListeners = [];

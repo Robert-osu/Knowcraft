@@ -30,7 +30,7 @@
         throw new Error("Only one session of this world adapter can be connected");
       }
       connecting.set(world.id, world);
-      const task = (async () => {
+      const task = Promise.resolve().then(async () => {
         try {
           await world.connect();
           const info = world.getInfo();
@@ -47,7 +47,7 @@
           connecting.delete(world.id);
           connectingTasks.delete(world.id);
         }
-      })();
+      });
       connectingTasks.set(world.id, task);
       return task;
     }

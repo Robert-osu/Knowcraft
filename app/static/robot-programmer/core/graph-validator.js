@@ -30,6 +30,29 @@
       .map(([capability]) => capability));
   }
 
+  function reachableNodeIds(program) {
+    const adjacency = new Map();
+    program.nodes.forEach(node => {
+      if (node && typeof node.id === "string") adjacency.set(node.id, []);
+    });
+    program.edges.forEach(edge => {
+      if (edge && adjacency.has(edge.from) && adjacency.has(edge.to)) {
+        adjacency.get(edge.from).push(edge.to);
+      }
+    });
+    const start = program.nodes.find(node => node && node.type === "start");
+    const reachable = new Set();
+    if (!start || typeof start.id !== "string") return reachable;
+    const pending = [start.id];
+    while (pending.length) {
+      const id = pending.pop();
+      if (reachable.has(id)) continue;
+      reachable.add(id);
+      (adjacency.get(id) || []).forEach(next => pending.push(next));
+    }
+    return reachable;
+  }
+
   function validateProgram(program, options = {}) {
     const errors = [];
     const warnings = [];
@@ -105,7 +128,12 @@
       }
     }
 
-    const requiredCapabilities = NodeRegistry.requiredCapabilities(program.nodes);
+    // Only nodes reachable from the program entry point can be executed.
+    // Detached palette nodes must not make an otherwise compatible world fail.
+    const reachable = reachableNodeIds(program);
+    const requiredCapabilities = NodeRegistry.requiredCapabilities(
+      program.nodes.filter(node => node && reachable.has(node.id))
+    );
     const unsupportedCapabilities = [];
     if (options.worldCapabilities !== undefined && options.worldCapabilities !== null) {
       const available = normalizeCapabilities(options.worldCapabilities);
@@ -132,26 +160,6 @@
       });
     }
 
-    const reachable = new Set();
-    const adjacency = new Map();
-    program.nodes.forEach(node => {
-      if (node && typeof node.id === "string") adjacency.set(node.id, []);
-    });
-    program.edges.forEach(edge => {
-      if (edge && adjacency.has(edge.from) && adjacency.has(edge.to)) {
-        adjacency.get(edge.from).push(edge.to);
-      }
-    });
-    const start = startNodes[0];
-    if (start && typeof start.id === "string") {
-      const pending = [start.id];
-      while (pending.length) {
-        const id = pending.pop();
-        if (reachable.has(id)) continue;
-        reachable.add(id);
-        (adjacency.get(id) || []).forEach(next => pending.push(next));
-      }
-    }
     program.nodes.forEach(node => {
       if (node && typeof node.id === "string" && !reachable.has(node.id)) {
         warnings.push(issue(

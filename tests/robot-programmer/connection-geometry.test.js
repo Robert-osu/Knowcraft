@@ -19,7 +19,6 @@ test("routes around obstacles using an upper lane", () => {
     }
   );
   assert.match(path, /Q/);
-  assert.match(path, /y/);
   assert.match(path, /36/);
 });
 

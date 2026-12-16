@@ -405,10 +405,10 @@ WorldInfo содержит стабильный ID, отображаемое и�
 - Текущий остров — singleton-ресурс, поэтому его адаптер запрещает несколько сессий одного типа. Другие адаптеры могут создавать несколько независимых экземпляров.
 - Unit-тесты выполняются в GitHub Actions через Node.js. Браузерные регрессионные сценарии drag/drop, fullscreen и живой runtime требуют отдельного smoke-тестирования в браузере.
 
-### Условия завершения полной миграции UI
+### Статус миграции UI
 
-1. Выделить редактор графа, взаимодействия нод, SVG-соединения, radial menu, viewport/minimap и fullscreen в отдельные UI-модули.
-2. Перевести редактирование на model-first: операции идут через ProgrammerController/ProgramModel, DOM только отображает состояние.
-3. Добавить browser-level regression tests на сохранение, импорт/экспорт, несколько миров, переключение цели и stop.
-4. Удалить временный legacy snapshot path после подтверждения миграции всех старых версий.
-5. Убедиться, что все UI-подписки и observers имеют управляемый lifecycle и destroy().
+1. <badge color="success">Готово</badge> Редактор графа разделён по ответственности: graph interactions, radial menu, keyboard shortcuts, SVG connections, minimap, viewport, fullscreen/split-pane и file IO находятся в отдельных UI-модулях.
+2. <badge color="success">Готово</badge> Committed state стал model-first: add/delete/move/connect/disconnect/parameter changes идут через ProgrammerController. DOM используется как legacy view и временная область редактирования/preview; сохранение и запуск читают каноническую модель. Некорректные незакоммиченные параметры блокируют сохранение, экспорт и запуск.
+3. <badge color="warning">Осталось</badge> Нужен browser-level regression suite для реальной страницы: restore, импорт/экспорт, несколько миров, переключение target, stop, fullscreen и повторное открытие редактора. Сейчас есть 121 Node unit/integration test и проверка script bootstrap, но это не заменяет браузерный прогон.
+4. <badge color="warning">Отложено намеренно</badge> Legacy snapshot path остаётся для восстановления старых пользовательских сохранений и rollback. Удалять его можно только после отдельной миграции/проверки реальных данных; сейчас это compatibility adapter, а не источник истины.
+5. <badge color="success">Готово</badge> UI controllers и ResizeObserver имеют управляемый destroy lifecycle. Полный teardown доступен через window.RobotProgrammerUI.destroy(); он снимает listeners, отключает observer, отписывается от мира и отключает подключённые world sessions.

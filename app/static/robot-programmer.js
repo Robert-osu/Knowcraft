@@ -35,92 +35,10 @@
   const nodes = [startNode, moveNode, turnNode, moveNode2, turnNode2, moveNode3, turnNode3];
   const actionNodes = nodes.filter(node => node !== startNode);
   let quickNodeSequence = 0;
-  let quickMenu = null;
-  let quickMenuPosition = null;
-  let quickMenuOptions = [];
-  let quickMenuActiveIndex = -1;
   let lastWorkspacePointer = null;
 
-  function closeQuickNodeMenu() {
-    if (!quickMenu) return;
-    quickMenu.remove();
-    quickMenu = null;
-    quickMenuPosition = null;
-    quickMenuOptions = [];
-    quickMenuActiveIndex = -1;
-  }
-
-  function updateQuickNodeMenuSelection(clientX, clientY) {
-    if (!quickMenu || !quickMenuOptions.length) return;
-    const radialMenu = window.RobotProgrammerCore?.RadialMenu;
-    if (!radialMenu) return;
-    const rect = quickMenu.getBoundingClientRect();
-    const nextIndex = radialMenu.getSelectionIndex(rect, clientX, clientY, quickMenuOptions.length);
-
-    if (nextIndex === quickMenuActiveIndex) return;
-    quickMenuActiveIndex = nextIndex;
-    quickMenu.querySelectorAll(".programmer-pie-option").forEach((button, index) => {
-      button.classList.toggle("is-active", index === nextIndex);
-    });
-
-  }
-
-  function openQuickNodeMenu(clientX, clientY) {
-    closeQuickNodeMenu();
-    const viewportRect = workspaceViewport.getBoundingClientRect();
-    // Convert screen coordinates through the viewport scroll offset. Using
-    // workspace.getBoundingClientRect() here double-counts the pan offset,
-    // which sends the radial menu toward the far edge after panning.
-    const point = {
-      x: Math.max(0, Math.min(workspace.offsetWidth,
-        (workspaceViewport.scrollLeft + clientX - viewportRect.left) / workspaceZoom)),
-      y: Math.max(0, Math.min(workspace.offsetHeight,
-        (workspaceViewport.scrollTop + clientY - viewportRect.top) / workspaceZoom))
-    };
-    quickMenuPosition = point;
-    const menu = document.createElement("div");
-    menu.className = "programmer-pie-menu";
-    menu.setAttribute("role", "group");
-    menu.setAttribute("aria-label", "Добавить ноду");
-
-    const registry = window.RobotProgrammerCore?.NodeRegistry;
-    if (!registry) {
-      console.error("NodeRegistry не загружен");
-      return;
-    }
-    const options = window.RobotProgrammerCore.RadialMenu.getOptions(registry);
-    quickMenuOptions = options;
-
-    const diameter = 320;
-    const radius = options.length === 1 ? 0 : 132;
-    const sectorAngle = (Math.PI * 2) / options.length;
-    options.forEach((option, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "programmer-pie-option " + option.className;
-      button.dataset.nodeKind = option.kind;
-      button.innerHTML = '<span class="programmer-pie-icon">' + option.icon + '</span><span>' + option.label + '</span>';
-      button.setAttribute("aria-label", "Добавить ноду " + option.label.toLowerCase());
-      const angle = -Math.PI / 2 + (index + 0.5) * sectorAngle;
-      button.style.left = (50 + Math.cos(angle) * radius / diameter * 100) + "%";
-      button.style.top = (50 + Math.sin(angle) * radius / diameter * 100) + "%";
-      menu.appendChild(button);
-    });
-
-    const left = Math.max(8, Math.min(workspace.offsetWidth - diameter - 8, point.x - diameter / 2));
-    const top = Math.max(8, Math.min(workspace.offsetHeight - diameter - 8, point.y - diameter / 2));
-    menu.style.left = left + "px";
-    menu.style.top = top + "px";
-    workspace.appendChild(menu);
-    quickMenu = menu;
-    quickMenuActiveIndex = -2;
-    updateQuickNodeMenuSelection(clientX, clientY);
-  }
-
-  function addQuickNode(kind) {
-    if (!quickMenu || !quickMenuPosition) return;
-    const point = { ...quickMenuPosition };
-    closeQuickNodeMenu();
+  function addQuickNode(kind, point) {
+    if (!point) return;
     const registry = window.RobotProgrammerCore?.NodeRegistry;
     if (!registry?.has(kind)) return;
     const source = window.RobotProgrammerCore?.DomEditorBridge?.templateForType(kind);
@@ -138,62 +56,6 @@
     draw();
     save();
   }
-
-  document.addEventListener("pointermove", event => {
-    lastWorkspacePointer = { x: event.clientX, y: event.clientY };
-    updateQuickNodeMenuSelection(event.clientX, event.clientY);
-  }, { passive: true });
-
-  document.addEventListener("keydown", event => {
-    if (event.code !== "Space") return;
-    const target = event.target;
-    const editable = target instanceof HTMLElement &&
-      (target.isContentEditable || target.matches("input, textarea, select"));
-    if (editable) return;
-
-    // Always suppress the browser's Space scrolling, including repeated
-    // keydown events while the key is held after opening the radial menu.
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
-
-    const pointerInsideViewport = workspaceViewport && lastWorkspacePointer && (() => {
-      const rect = workspaceViewport.getBoundingClientRect();
-      return lastWorkspacePointer.x >= rect.left && lastWorkspacePointer.x <= rect.right &&
-        lastWorkspacePointer.y >= rect.top && lastWorkspacePointer.y <= rect.bottom;
-    })();
-
-    if (quickMenu || !pointerInsideViewport) return;
-    openQuickNodeMenu(lastWorkspacePointer.x, lastWorkspacePointer.y);
-  }, true);
-
-  // Выбор фиксируется только при отпускании пробела: пока клавиша зажата,
-  // курсор свободно перемещается между пунктами кругового меню.
-  document.addEventListener("keyup", event => {
-    if (event.code !== "Space") return;
-    const target = event.target;
-    const editable = target instanceof HTMLElement &&
-      (target.isContentEditable || target.matches("input, textarea, select"));
-    if (editable) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (!quickMenu) return;
-    const selectedOption = quickMenuOptions[quickMenuActiveIndex];
-    if (selectedOption) addQuickNode(selectedOption.kind);
-    else closeQuickNodeMenu();
-  }, true);
-
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && quickMenu) closeQuickNodeMenu();
-  });
-  document.addEventListener("pointerdown", event => {
-    if (quickMenu && !quickMenu.contains(event.target)) closeQuickNodeMenu();
-  });
-  // Clicking the empty center of the radial menu dismisses it without adding a node.
-  document.addEventListener("click", event => {
-    if (quickMenu && event.target === quickMenu) closeQuickNodeMenu();
-  });
 
   const nodeById = new Map(nodes.map(node => [node.id, node]));
   const storageKey = "devroadmap.robot-programmer.v1";
@@ -736,6 +598,16 @@
   const fullscreenButton = document.getElementById("programmer-fullscreen");
   const workspaceShell = workspace.closest(".programmer-workspace-shell");
   workspaceViewport = document.getElementById("programmer-viewport");
+  const radialMenuController = window.RobotProgrammerCore.RadialMenuController.create({
+    workspace,
+    viewport: workspaceViewport,
+    getZoom: () => workspaceZoom,
+    getRegistry: () => window.RobotProgrammerCore.NodeRegistry,
+    getLastPointer: () => lastWorkspacePointer,
+    onPointer: point => { lastWorkspacePointer = point; },
+    onSelect: (kind, point) => addQuickNode(kind, point),
+    documentRef: document
+  });
   minimap = document.getElementById("programmer-minimap");
   minimapSvg = document.getElementById("programmer-minimap-svg");
   let minimapView = null;

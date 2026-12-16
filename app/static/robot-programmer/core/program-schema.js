@@ -99,7 +99,7 @@
     const program = {
       version: ProgramModel.VERSION,
       startNodeId: start.id,
-      requiredCapabilities: [] ,
+      requiredCapabilities: [],
       nodes,
       edges
     };

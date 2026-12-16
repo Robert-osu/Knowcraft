@@ -81,6 +81,7 @@ try {
     localStorage.setItem("devroadmap.robot-programmer.v1", JSON.stringify(legacy));
 
     window.__robotCalls = [];
+    window.__robotStopCalls = 0;
     let activeMode = null;
     window.__robotActiveMode = null;
     const emit = detail => window.dispatchEvent(new CustomEvent(
@@ -102,6 +103,7 @@ try {
         return true;
       },
       stopProgramLoop() {
+        window.__robotStopCalls++;
         const mode = activeMode || "loop";
         activeMode = null;
         window.__robotActiveMode = null;
@@ -153,6 +155,12 @@ try {
     window.__robotCalls.some(call => call.mode === "loop")
   );
   assert.match(await page.locator("#programmer-play").textContent(), /Стоп/);
+  await page.evaluate(() => {
+    window.__playClickCount = 0;
+    document.getElementById("programmer-play").addEventListener("click", () => {
+      window.__playClickCount++;
+    });
+  });
   await page.locator("#programmer-play").click();
   await page.waitForTimeout(250);
   const stoppedUI = await page.evaluate(() => ({
@@ -160,6 +168,8 @@ try {
     status: document.getElementById("programmer-run-status").textContent,
     state: window.RobotProgrammerWorldRuntime.execution.getState("current-island"),
     activeMode: window.__robotActiveMode,
+    stopCalls: window.__robotStopCalls,
+    playClicks: window.__playClickCount,
     calls: window.__robotCalls
   }));
   assert.equal(stoppedUI.state.running, false, JSON.stringify(stoppedUI));

@@ -6,7 +6,8 @@
   if (!canvas || !holder) return;
 
   const STORAGE_KEY = "knowcraft-current-world";
-  const GROUND_COLOR = "#78945f";
+  const GROUND_COLOR = "#5b3b28";
+  const TILE_SIZE = 32;
   const context = canvas.getContext("2d", { alpha: false });
   const originalNextSibling = canvas.nextSibling;
   let activeViewport = holder;
@@ -14,10 +15,78 @@
   let zoomed = false;
   let resizeObserver = null;
   let hostResizeObserver = null;
+  let tileWorld = null;
 
   function isActive() {
     try { return localStorage.getItem(STORAGE_KEY) !== "island-3d"; }
     catch (_) { return true; }
+  }
+
+  function tileIdFor(x, y) {
+    let hash = (Math.imul(x + 1, 374761393) + Math.imul(y + 1, 668265263)) | 0;
+    hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
+    hash ^= hash >>> 16;
+    const value = (hash >>> 0) / 4294967296;
+    if (value < 0.035) return "earth-rocky";
+    if (value < 0.13) return "earth-gravel";
+    if (value < 0.36) return "earth-dark";
+    return "earth-warm";
+  }
+
+  function ensureVisibleTiles(width, height) {
+    if (!tileWorld) return;
+    const columns = Math.ceil(width / TILE_SIZE) + 1;
+    const rows = Math.ceil(height / TILE_SIZE) + 1;
+    for (let y = 0; y < rows; y += 1) {
+      for (let x = 0; x < columns; x += 1) {
+        if (!tileWorld.map.getTile(x, y, "ground")) {
+          tileWorld.map.setTile(x, y, tileIdFor(x, y), "ground");
+        }
+      }
+    }
+  }
+
+  function drawGround(width, height) {
+    if (!context) return;
+    context.fillStyle = GROUND_COLOR;
+    context.fillRect(0, 0, width, height);
+    if (!tileWorld) return;
+    ensureVisibleTiles(width, height);
+    tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
+      width,
+      height,
+      defaultTileId: "earth-warm"
+    });
+  }
+
+  async function initializeTileWorld() {
+    const api = window.KnowcraftTileWorld;
+    if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer) {
+      throw new Error("Tile World Core modules are not available");
+    }
+    const loader = api.TextureLoader.createTextureLoader();
+    const texture = await loader.load("/static/worlds/2d/underground-earth-atlas.webp?v=stylized-earth-1");
+    const registry = api.TileRegistry.createRegistry();
+    const definitions = [
+      { id: "earth-warm", sourceX: 0, sourceY: 0 },
+      { id: "earth-dark", sourceX: 128, sourceY: 0 },
+      { id: "earth-gravel", sourceX: 0, sourceY: 128 },
+      { id: "earth-rocky", sourceX: 128, sourceY: 128 }
+    ];
+    definitions.forEach(item => registry.register(api.TileDefinition.create({
+      id: item.id,
+      texture,
+      sourceX: item.sourceX,
+      sourceY: item.sourceY,
+      width: 128,
+      height: 128
+    })));
+    tileWorld = {
+      map: api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE }),
+      registry,
+      renderer: api.TileRenderer.createRenderer({ background: GROUND_COLOR })
+    };
+    resize();
   }
 
   function resize() {
@@ -33,8 +102,7 @@
       canvas.height = pixelHeight;
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.fillStyle = GROUND_COLOR;
-    context.fillRect(0, 0, width, height);
+    drawGround(width, height);
   }
 
   function createOverlay() {
@@ -133,4 +201,8 @@
   canvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());
   requestAnimationFrame(resize);
+
+  initializeTileWorld().catch(error => {
+    console.warn("[TileWorld] Could not load underground earth textures:", error);
+  });
 })();

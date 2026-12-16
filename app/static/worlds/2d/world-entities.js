@@ -40,7 +40,7 @@ const definitions = [
       renderMode: "prop",
       width: 56,
       height: 60,
-      offsetY: -12
+      offsetY: 0
     },
     properties: {
       walkable: false,

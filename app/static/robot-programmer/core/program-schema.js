@@ -111,6 +111,7 @@
         validation.errors.map(item => item.message).join("; "));
     }
     program.requiredCapabilities = validation.requiredCapabilities;
+    warnings.push(...validation.warnings);
     return { program, warnings };
   }
 

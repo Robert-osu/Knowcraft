@@ -854,3 +854,38 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
 .notifications-button .notifications-badge[hidden] {
   display: none;
 }
+
+/* Loading placeholders follow the selected theme from the first paint. */
+:root {
+  --color-skeleton-base: #e9edf3;
+  --color-skeleton-highlight: #f8f9fb;
+}
+:root[data-theme="neural"] {
+  --color-skeleton-base: #10283c;
+  --color-skeleton-highlight: #1b3a50;
+}
+.skeleton-block {
+  background: linear-gradient(
+    90deg,
+    var(--color-skeleton-base) 0%,
+    var(--color-skeleton-highlight) 45%,
+    var(--color-skeleton-base) 90%
+  );
+  background-size: 200% 100%;
+}
+.skeleton-topic,
+.skeleton-progress,
+.skeleton-card {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+.flashcard-stats-loading {
+  color: var(--color-text-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block {
+    animation: none;
+    background: var(--color-skeleton-base);
+  }
+}

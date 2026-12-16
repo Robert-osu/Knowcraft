@@ -43,6 +43,18 @@
   const scanRipples = [];
   const miningEffects = [];
   const entityDurability = new Map();
+  const entityMaxDurability = new Map();
+
+  function getTileMaxDurability(tileX, tileY, entityId, entity) {
+    const key = `${tileX}:${tileY}`;
+    if (entityMaxDurability.has(key)) return entityMaxDurability.get(key);
+    const range = entityId === "crystal-cluster" ? 100
+      : entityId === "stone-cliff" ? 200
+      : Math.max(0, Number(entity?.properties?.durability) || 0);
+    const value = Math.floor(Math.random() * (range + 1));
+    entityMaxDurability.set(key, value);
+    return value;
+  }
   const MINING_EFFECT_LIFETIME = 0.72;
   const SCAN_LIFETIME = 0.62;
   const SCAN_COUNT = 5;
@@ -386,16 +398,16 @@
     if (!entity?.properties?.mineable || !["stone-cliff", "crystal-cluster"].includes(entityId)) return;
 
     const durabilityKey = `${tileX}:${tileY}`;
-    const maxHitPoints = Math.max(1, Number(entity.properties.durability) || 1);
+    const maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
     const currentHitPoints = entityDurability.has(durabilityKey)
       ? entityDurability.get(durabilityKey)
       : maxHitPoints;
-    if (currentHitPoints <= 0) return;
     const remainingHitPoints = Math.max(0, currentHitPoints - 1);
     entityDurability.set(durabilityKey, remainingHitPoints);
     if (remainingHitPoints === 0) {
       tileWorld.map.setTile(tileX, tileY, "earth", "ground");
       entityDurability.delete(durabilityKey);
+      entityMaxDurability.delete(durabilityKey);
     }
 
     miningEffects.push({
@@ -433,7 +445,7 @@
       const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
       const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
       const entity = tileWorld.entityRegistry.get(entityId);
-      const maxHitPoints = Math.max(1, Number(entity?.properties?.durability) || 1);
+      const maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
       const barWidth = 24;
       const barX = centerX - barWidth / 2;
       const barY = centerY - 23;
@@ -838,11 +850,11 @@
       name: "Неизвестная сущность",
       description: "Для этого участка мира пока нет описания."
     };
-    const maxHitPoints = Number(entity.properties?.durability) || 0;
+    const maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
     const durabilityKey = `${tileX}:${tileY}`;
-    const currentHitPoints = maxHitPoints
-      ? (entityDurability.has(durabilityKey) ? entityDurability.get(durabilityKey) : maxHitPoints)
-      : 0;
+    const currentHitPoints = entityDurability.has(durabilityKey)
+      ? entityDurability.get(durabilityKey)
+      : maxHitPoints;
     return { ...entity, tileX, tileY, maxHitPoints, currentHitPoints };
   }
 

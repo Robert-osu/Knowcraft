@@ -20,7 +20,7 @@
     const layers = new Map();
     function validatePosition(x, y) {
       if (!Number.isInteger(x) || !Number.isInteger(y)) throw new TypeError("Tile coordinates must be integers");
-      if (x < 0 || y < 0 || (width !== null && x >= width) || (height !== null && y >= height)) {
+      if ((width !== null && (x < 0 || x >= width)) || (height !== null && (y < 0 || y >= height))) {
         throw new RangeError("Tile coordinates are outside map bounds");
       }
     }

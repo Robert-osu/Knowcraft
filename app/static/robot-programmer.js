@@ -78,6 +78,7 @@
   const svgNS = "http://www.w3.org/2000/svg";
   const edgePaths = [visiblePath];
   const selectedNodes = new Set();
+  const invalidDraftNodes = new Set();
 
   function renderNodeSelection() {
     nodes.forEach(node => node.classList.toggle("is-selected", selectedNodes.has(node)));
@@ -345,16 +346,18 @@
   }
 
   function save() {
+    if (invalidDraftNodes.size) {
+      if (status) status.textContent = "Исправь параметры нод с ошибками перед сохранением";
+      return false;
+    }
     try {
       localStorage.setItem(storageKey, JSON.stringify(snapshot()));
-      if (programmerController) {
-        const program = buildProgramGraph();
-        programmerController.replaceProgram(program);
-        programmerController.save();
-      }
+      programmerController?.save();
+      return true;
     } catch (error) {
       console.warn("Не удалось сохранить программу робота:", error);
       if (status) status.textContent = "Сохранение отменено: " + error.message;
+      return false;
     }
   }
 
@@ -401,13 +404,9 @@
     importButton: document.getElementById("programmer-import-json"),
     fileInput: document.getElementById("programmer-import-file"),
     serialize: () => {
-      save();
-      const program = buildProgramGraph();
-      if (programmerController) {
-        programmerController.replaceProgram(program);
-        return programmerController.exportData();
-      }
-      return window.RobotProgrammerCore.ProgramSchema.serialize(program);
+      if (!save()) throw new Error("Есть ноды с некорректными параметрами");
+      if (programmerController) return programmerController.exportData();
+      return window.RobotProgrammerCore.ProgramSchema.serialize(buildProgramGraph());
     },
     importData: data => {
       const normalized = programmerController
@@ -624,18 +623,19 @@
   }
 
   function getProgramGraph() {
-    if (!edges.some(edge => edge.from === startNode.id)) {
+    if (invalidDraftNodes.size) {
+      if (status) status.textContent = "Исправь параметры нод с ошибками перед запуском";
+      return null;
+    }
+    const currentProgram = programmerController
+      ? programmerController.getProgram()
+      : buildProgramGraph();
+    if (!currentProgram.edges.some(edge => edge.from === currentProgram.startNodeId)) {
       if (status) status.textContent = "Сначала соедини ноды";
       return null;
     }
     try {
-      // Read the committed editor controls before execution so invalid unsaved
-      // field values cannot fall back to an older valid controller snapshot.
-      const editedProgram = buildProgramGraph();
-      if (programmerController) programmerController.replaceProgram(editedProgram);
-      const program = programmerController
-        ? programmerController.getProgram()
-        : editedProgram;
+      const program = currentProgram;
       const validation = window.RobotProgrammerCore.GraphValidator.validateProgram(program);
       if (!validation.valid) {
         throw new Error(validation.errors.map(item => item.message).join("; "));

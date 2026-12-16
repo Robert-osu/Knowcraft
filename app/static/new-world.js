@@ -137,7 +137,7 @@
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
     for (const ripple of scanRipples) {
-      const progress = Math.min(ripple.age / TRAIL_LIFETIME, 1);
+      const progress = Math.min(ripple.age / SCAN_LIFETIME, 1);
       const radius = 3.5 + progress * 18;
       const alpha = (1 - progress) * 0.58;
       const lineWidth = 1.8 * (1 - progress) + 0.35;
@@ -382,7 +382,10 @@
     if (event.code === "KeyE") {
       scanHeld = false;
       scanClock = 0;
-      if (!pressedKeys.size && trailParticles.length === 0 && scanRipples.length === 0) stopMovementLoop();
+      if (!pressedKeys.size) {
+        settling = true;
+        startMovementLoop();
+      }
       return;
     }
     const key = movementKey(event);

@@ -44,8 +44,9 @@
       for (let index = 0; index < storage.length; index++) {
         const storageKey = storage.key(index);
         if (!storageKey || !storageKey.startsWith(prefix)) continue;
-        const id = decodeURIComponent(storageKey.slice(prefix.length));
+        let id = storageKey.slice(prefix.length);
         try {
+          id = decodeURIComponent(id);
           const result = load(id);
           if (result) items.push({ id, program: result.program, warnings: result.warnings });
         } catch (error) {

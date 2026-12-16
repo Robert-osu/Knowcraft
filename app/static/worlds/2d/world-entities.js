@@ -36,6 +36,12 @@ const definitions = [
       width: 128,
       height: 128
     },
+    appearance: {
+      style: "raised-tapered",
+      lift: 7,
+      topScale: 0.72,
+      baseScale: 0.94
+    },
     properties: {
       walkable: true,
       mineable: true,

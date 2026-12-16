@@ -62,8 +62,8 @@
     hash = Math.imul(hash, 0x2c1b3c6d);
     hash ^= hash >>> 12;
     const roll = (hash >>> 0) % 1000;
-    if (roll < 80) return "stone-cliff";
-    if (roll < 108) return "crystal-cluster";
+    if (roll < 140) return "stone-cliff";
+    if (roll < 190) return "crystal-cluster";
     return "earth";
   }
 

@@ -17,6 +17,11 @@
   let hostResizeObserver = null;
   let tileWorld = null;
   let explorerImage = null;
+  const player = { x: 0, y: 0, facing: "down" };
+  const pressedKeys = new Set();
+  const MOVE_SPEED = 150;
+  let movementFrame = 0;
+  let previousFrameTime = 0;
 
   function isActive() {
     try { return localStorage.getItem(STORAGE_KEY) !== "island-3d"; }
@@ -27,12 +32,14 @@
     return "earth-gravel";
   }
 
-  function ensureVisibleTiles(width, height) {
+  function ensureVisibleTiles(width, height, worldLeft, worldTop) {
     if (!tileWorld) return;
-    const columns = Math.ceil(width / TILE_SIZE) + 1;
-    const rows = Math.ceil(height / TILE_SIZE) + 1;
-    for (let y = 0; y < rows; y += 1) {
-      for (let x = 0; x < columns; x += 1) {
+    const startX = Math.floor(worldLeft / TILE_SIZE) - 1;
+    const startY = Math.floor(worldTop / TILE_SIZE) - 1;
+    const endX = Math.ceil((worldLeft + width) / TILE_SIZE) + 1;
+    const endY = Math.ceil((worldTop + height) / TILE_SIZE) + 1;
+    for (let y = startY; y < endY; y += 1) {
+      for (let x = startX; x < endX; x += 1) {
         if (!tileWorld.map.getTile(x, y, "ground")) {
           tileWorld.map.setTile(x, y, tileIdFor(x, y), "ground");
         }
@@ -45,24 +52,28 @@
     context.fillStyle = GROUND_COLOR;
     context.fillRect(0, 0, width, height);
     if (!tileWorld) return;
-    ensureVisibleTiles(width, height);
+    const worldLeft = player.x - width / 2;
+    const worldTop = player.y - height / 2;
+    ensureVisibleTiles(width, height, worldLeft, worldTop);
     tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
       width,
       height,
+      worldX: worldLeft,
+      worldY: worldTop,
       defaultTileId: "earth-gravel",
       variationProvider: tileWorld.variationProvider
     });
 
-    // The player stays at the viewport center; the world will scroll around it later.
     if (explorerImage?.complete && explorerImage.naturalWidth > 0) {
       const size = TILE_SIZE;
-      context.drawImage(
-        explorerImage,
-        Math.round((width - size) / 2),
-        Math.round((height - size) / 2),
-        size,
-        size
-      );
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const angles = { up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 };
+      context.save();
+      context.translate(centerX, centerY);
+      context.rotate(angles[player.facing] || 0);
+      context.drawImage(explorerImage, -size / 2, -size / 2, size, size);
+      context.restore();
     }
   }
 
@@ -115,6 +126,80 @@
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawGround(width, height);
   }
+
+  function isTypingTarget(target) {
+    return target instanceof HTMLElement && (
+      target.isContentEditable ||
+      /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName)
+    );
+  }
+
+  function stopMovementLoop() {
+    if (movementFrame) cancelAnimationFrame(movementFrame);
+    movementFrame = 0;
+    previousFrameTime = 0;
+  }
+
+  function movementTick(timestamp) {
+    movementFrame = 0;
+    if (!isActive() || pressedKeys.size === 0) {
+      previousFrameTime = 0;
+      return;
+    }
+    const delta = previousFrameTime ? Math.min((timestamp - previousFrameTime) / 1000, 0.05) : 0;
+    previousFrameTime = timestamp;
+    let dx = 0;
+    let dy = 0;
+    if (pressedKeys.has("a")) dx -= 1;
+    if (pressedKeys.has("d")) dx += 1;
+    if (pressedKeys.has("w")) dy -= 1;
+    if (pressedKeys.has("s")) dy += 1;
+    if (dx || dy) {
+      const length = Math.hypot(dx, dy);
+      dx /= length;
+      dy /= length;
+      player.x += dx * MOVE_SPEED * delta;
+      player.y += dy * MOVE_SPEED * delta;
+      if (Math.abs(dx) > Math.abs(dy)) player.facing = dx > 0 ? "right" : "left";
+      else player.facing = dy > 0 ? "down" : "up";
+      resize();
+    }
+    movementFrame = requestAnimationFrame(movementTick);
+  }
+
+  function startMovementLoop() {
+    if (!movementFrame && pressedKeys.size && isActive()) {
+      movementFrame = requestAnimationFrame(movementTick);
+    }
+  }
+
+  document.addEventListener("keydown", event => {
+    if (!isActive() || isTypingTarget(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (!["w", "a", "s", "d"].includes(key)) return;
+    event.preventDefault();
+    pressedKeys.add(key);
+    startMovementLoop();
+  });
+
+  document.addEventListener("keyup", event => {
+    const key = event.key.toLowerCase();
+    if (!["w", "a", "s", "d"].includes(key)) return;
+    pressedKeys.delete(key);
+    if (!pressedKeys.size) stopMovementLoop();
+  });
+
+  window.addEventListener("blur", () => {
+    pressedKeys.clear();
+    stopMovementLoop();
+  });
+
+  window.addEventListener("knowcraft:current-world-change", event => {
+    if (event.detail?.worldId !== "topdown-2d") {
+      pressedKeys.clear();
+      stopMovementLoop();
+    }
+  });
 
   function createOverlay() {
     overlay = document.createElement("div");

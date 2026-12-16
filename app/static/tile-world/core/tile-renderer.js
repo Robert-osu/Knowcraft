@@ -52,8 +52,8 @@
       context.fillRect(0, 0, width, height);
       context.imageSmoothingEnabled = imageSmoothing;
       if (imageSmoothing && "imageSmoothingQuality" in context) context.imageSmoothingQuality = "high";
-      const startX = Math.max(0, Math.floor(worldX / map.tileWidth));
-      const startY = Math.max(0, Math.floor(worldY / map.tileHeight));
+      const startX = map.width === null ? Math.floor(worldX / map.tileWidth) : Math.max(0, Math.floor(worldX / map.tileWidth));
+      const startY = map.height === null ? Math.floor(worldY / map.tileHeight) : Math.max(0, Math.floor(worldY / map.tileHeight));
       const endX = map.width === null ? Math.ceil((worldX + width / zoom) / map.tileWidth)
         : Math.min(map.width, Math.ceil((worldX + width / zoom) / map.tileWidth));
       const endY = map.height === null ? Math.ceil((worldY + height / zoom) / map.tileHeight)

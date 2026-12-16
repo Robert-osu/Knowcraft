@@ -794,8 +794,9 @@
     try {
       await ensureActiveWorld();
       const result = await executionController.startLoop(program, activeWorldId);
-      programLoopRunning = true;
-      renderLoopState({ worldId: activeWorldId, running: true });
+      const running = executionController.getState(activeWorldId).running;
+      programLoopRunning = running;
+      renderLoopState({ worldId: activeWorldId, running, mode: "loop" });
       if (!result.accepted && status) status.textContent = "Мир отклонил программу";
       save();
     } catch (error) {
@@ -813,7 +814,11 @@
     try {
       await ensureActiveWorld();
       const result = await executionController.runOnce(program, activeWorldId);
-      if (status) status.textContent = result.accepted ? "Программа выполняется…" : "Мир отклонил программу";
+      if (!result.accepted && status) {
+        status.textContent = "Мир отклонил программу";
+      } else if (status && executionController.getState(activeWorldId).running) {
+        status.textContent = "Программа выполняется…";
+      }
       save();
     } catch (error) {
       if (status) status.textContent = error.message;

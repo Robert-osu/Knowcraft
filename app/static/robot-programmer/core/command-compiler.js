@@ -47,13 +47,10 @@
 
       if (node.type === "move") {
         const count = NodeRegistry.normalizeParams("move", node.params || {}).params.count;
-        const previous = commands[commands.length - 1];
-        if (previous?.type === "move") {
-          previous.count += count;
-          previous.sourceNodeIds.push(node.id);
-        } else {
-          commands.push({ type: "move", count, sourceNodeIds: [node.id] });
-        }
+        // Keep each movement node as a separate command. Worlds may stop a
+        // command at an obstacle while continuing with the following node;
+        // merging adjacent moves would change that observable behavior.
+        commands.push({ type: "move", count, sourceNodeIds: [node.id] });
       } else if (node.type === "turn") {
         const direction = NodeRegistry.normalizeParams("turn", node.params || {}).params.direction;
         commands.push({ type: "turn", direction, sourceNodeIds: [node.id] });

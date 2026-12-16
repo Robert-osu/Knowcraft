@@ -821,3 +821,36 @@ input[type="range"],input[type="checkbox"],input[type="radio"],progress { accent
   opacity:1;
   text-shadow:none;
 }
+
+
+/* Keep the unread counter anchored to the mail icon, not below the button. */
+.notifications-button {
+  position: relative;
+  overflow: visible;
+}
+.notifications-button .notifications-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border: 2px solid var(--color-surface-raised);
+  border-radius: 999px;
+  background: #df5368;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -.15px;
+  text-align: center;
+  box-shadow: 0 2px 5px rgba(20, 25, 40, .2);
+  pointer-events: none;
+}
+.notifications-button .notifications-badge[hidden] {
+  display: none;
+}

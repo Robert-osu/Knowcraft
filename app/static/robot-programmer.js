@@ -416,14 +416,19 @@
       return false;
     }
     try {
-      localStorage.setItem(storageKey, JSON.stringify(snapshot()));
       programmerController?.save();
-      return true;
     } catch (error) {
-      console.warn("Не удалось сохранить программу робота:", error);
+      console.warn("Не удалось сохранить каноническую программу:", error);
       if (status) status.textContent = "Сохранение отменено: " + error.message;
       return false;
     }
+    try {
+      // Legacy snapshot is a rollback aid, never a prerequisite for canonical persistence.
+      localStorage.setItem(storageKey, JSON.stringify(snapshot()));
+    } catch (error) {
+      console.warn("Не удалось обновить legacy snapshot:", error);
+    }
+    return true;
   }
 
   function applyProgram(data) {

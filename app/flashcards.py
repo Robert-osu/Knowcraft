@@ -23,6 +23,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .database import SessionLocal, get_db
+from .storage import ANKI_MEDIA_DIR
 from .models import DailyNewCardUsage, Flashcard, FlashcardReview, FlashcardSession, Topic
 from .schemas import (
     FlashcardCreate,
@@ -33,7 +34,6 @@ from .schemas import (
 )
 
 router = APIRouter(prefix="/api/flashcards", tags=["flashcards"])
-ANKI_MEDIA_DIR = Path(__file__).resolve().parent.parent / "data" / "anki_media"
 ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 AUDIO_EXTENSIONS = {".mp3", ".ogg", ".oga", ".opus", ".wav", ".m4a", ".aac", ".flac"}
 MAX_APKG_SIZE = 200 * 1024 * 1024

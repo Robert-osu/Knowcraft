@@ -544,26 +544,36 @@
   window.DevRoadmapTopDownWorld = window.DevRoadmapTopDownWorld || {};
   window.DevRoadmapTopDownWorld.setProgrammerHost = setProgrammerHost;
 
+  function shouldRestoreExpandedView() {
+    try { return localStorage.getItem(ZOOM_STORAGE_KEY) === "true"; }
+    catch (_) { return false; }
+  }
+
+  function restoreExpandedView() {
+    if (!shouldRestoreExpandedView() || !isActive() || zoomed) return;
+    requestAnimationFrame(() => {
+      // The selected world can be restored after this module initializes.
+      // Re-check both conditions in the animation frame before opening.
+      if (shouldRestoreExpandedView() && isActive() && !zoomed) openZoom();
+    });
+  }
+
   window.addEventListener("knowcraft:current-world-change", event => {
     const active = event.detail?.worldId === "topdown-2d";
     canvas.hidden = !active;
     if (zoomed && !active) closeZoom();
-    if (active && !zoomed) requestAnimationFrame(resize);
+    if (active) {
+      if (!zoomed) requestAnimationFrame(resize);
+      restoreExpandedView();
+    }
   });
   canvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());
   requestAnimationFrame(resize);
 
-  // Restore the expanded game view after a page reload when the 2D world
-  // was active and the player had left its overlay open.
-  let restoreExpandedView = false;
-  try { restoreExpandedView = localStorage.getItem(ZOOM_STORAGE_KEY) === "true"; }
-  catch (_) { /* Storage may be unavailable. */ }
-  if (restoreExpandedView && isActive()) {
-    requestAnimationFrame(() => {
-      if (isActive() && !zoomed) openZoom();
-    });
-  }
+  // The selected world may be restored asynchronously by the application.
+  // Try immediately and again when the 2D-world change event arrives.
+  restoreExpandedView();
 
   initializeTileWorld().catch(error => {
     console.warn("[TileWorld] Could not load underground earth textures:", error);

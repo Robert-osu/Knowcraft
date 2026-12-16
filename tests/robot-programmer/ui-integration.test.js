@@ -69,6 +69,19 @@ test("execution and persistence go through the application controller and world 
 });
 
 
+test("declares viewport and minimap state before programmer bootstrap uses it", () => {
+  const restoreCall = programmerJs.indexOf("  restore();");
+  for (const declaration of [
+    "let workspaceViewport = null",
+    "let minimap = null",
+    "let minimapSvg = null",
+    "let minimapView = null"
+  ]) {
+    const position = programmerJs.indexOf(declaration);
+    assert.ok(position >= 0 && position < restoreCall, "Missing early declaration: " + declaration);
+  }
+});
+
 test("declares restore status before restoring saved data", () => {
   const statusDeclaration = programmerJs.indexOf('const status = document.getElementById("programmer-run-status")');
   const restoreCall = programmerJs.indexOf("  restore();");

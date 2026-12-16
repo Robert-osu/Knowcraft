@@ -157,9 +157,16 @@ try {
   assert.match(await page.locator("#programmer-play").textContent(), /Стоп/);
   await page.evaluate(() => {
     window.__playClickCount = 0;
-    document.getElementById("programmer-play").addEventListener("click", () => {
+    window.__playButtonRef = document.getElementById("programmer-play");
+    window.__playEvents = [];
+    window.__playButtonRef.addEventListener("click", () => {
       window.__playClickCount++;
     });
+    for (const type of ["pointerdown", "pointerup", "click"]) {
+      document.addEventListener(type, event => {
+        window.__playEvents.push({ type, target: event.target?.id || event.target?.tagName });
+      }, true);
+    }
   });
   await page.locator("#programmer-play").click();
   await page.waitForTimeout(250);
@@ -170,6 +177,8 @@ try {
     activeMode: window.__robotActiveMode,
     stopCalls: window.__robotStopCalls,
     playClicks: window.__playClickCount,
+    sameButton: window.__playButtonRef === document.getElementById("programmer-play"),
+    playEvents: window.__playEvents,
     button: (() => {
       const button = document.getElementById("programmer-play");
       const rect = button.getBoundingClientRect();

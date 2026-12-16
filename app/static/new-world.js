@@ -87,13 +87,27 @@
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
     ensureVisibleTiles(width, height, worldLeft, worldTop);
-    tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
+    const renderOptions = {
       width,
       height,
       worldX: worldLeft,
       worldY: worldTop,
       defaultTileId: "earth",
       variationProvider: tileWorld.variationProvider
+    };
+
+    // Draw the ground first, then sort rock outcrops by their lower contact
+    // edge relative to the explorer. Rocks farther up the screen stay behind
+    // the player; rocks farther down the screen are drawn in front.
+    tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
+      ...renderOptions,
+      tileFilter: definition => definition.id !== "stone-cliff"
+    });
+    tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
+      ...renderOptions,
+      clearBackground: false,
+      tileFilter: (definition, cell, tileX, tileY) =>
+        definition.id === "stone-cliff" && tileY * TILE_SIZE + TILE_SIZE * 0.43 <= player.y
     });
 
     drawTrail(width, height);
@@ -114,6 +128,21 @@
       context.scale(stretch, 1 / stretch);
       context.drawImage(explorerImage, -size / 2, -size / 2, size, size);
       context.restore();
+    }
+
+    // Foreground rocks overlap the lower part of the explorer, creating the
+    // impression that the outcrop has height and the robot is behind it.
+    if (tileWorld) {
+      tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
+        width,
+        height,
+        worldX: player.x - width / 2,
+        worldY: player.y - height / 2,
+        variationProvider: tileWorld.variationProvider,
+        clearBackground: false,
+        tileFilter: (definition, cell, tileX, tileY) =>
+          definition.id === "stone-cliff" && tileY * TILE_SIZE + TILE_SIZE * 0.43 > player.y
+      });
     }
 
     // Show the robot's current tile coordinates in the bottom-left corner.

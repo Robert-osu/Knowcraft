@@ -99,12 +99,18 @@
     const program = {
       version: ProgramModel.VERSION,
       startNodeId: start.id,
-      requiredCapabilities: NodeRegistry.requiredCapabilities(nodes),
+      requiredCapabilities: [] ,
       nodes,
       edges
     };
     const structuralErrors = ProgramModel.validateProgram(program);
     if (structuralErrors.length) throw new Error("Legacy program cannot be migrated: " + structuralErrors.join("; "));
+    const validation = GraphValidator.validateProgram(program);
+    if (!validation.valid) {
+      throw new Error("Legacy program cannot be migrated: " +
+        validation.errors.map(item => item.message).join("; "));
+    }
+    program.requiredCapabilities = validation.requiredCapabilities;
     return { program, warnings };
   }
 

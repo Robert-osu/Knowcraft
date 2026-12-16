@@ -112,3 +112,23 @@ test("normalizes capability sets from arrays and capability objects", () => {
   assert.deepEqual([...validator.normalizeCapabilities(["a", "b"])], ["a", "b"]);
   assert.deepEqual([...validator.normalizeCapabilities({ a: true, b: false })], ["a"]);
 });
+
+
+test("ignores capabilities of action nodes that are not reachable from the start", () => {
+  let program = makeProgram(["move"]);
+  program = model.addNode(program, {
+    id: "unused-turn",
+    type: "turn",
+    position: { x: 420, y: 40 },
+    params: { direction: "left" }
+  });
+  const result = validator.validateProgram(program, {
+    worldCapabilities: ["movement.basic"]
+  });
+  assert.equal(result.valid, true);
+  assert.deepEqual(result.requiredCapabilities, ["movement.basic"]);
+  assert.deepEqual(result.unsupportedCapabilities, []);
+  assert.ok(result.warnings.some(warning =>
+    warning.code === "UNREACHABLE_NODE" && warning.nodeId === "unused-turn"
+  ));
+});

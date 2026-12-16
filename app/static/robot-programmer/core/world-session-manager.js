@@ -15,6 +15,7 @@
     const registry = options.registry || WorldRegistryModule.createRegistry();
     const sessions = new Map();
     const connecting = new Map();
+    const connectingTasks = new Map();
     const disconnecting = new Map();
     let activeWorldId = null;
 
@@ -29,21 +30,26 @@
         throw new Error("Only one session of this world adapter can be connected");
       }
       connecting.set(world.id, world);
-      try {
-        await world.connect();
-        const info = world.getInfo();
-        if (!info || info.id !== world.id || info.type !== type) {
-          throw new Error("Connected world returned inconsistent identity metadata");
+      const task = (async () => {
+        try {
+          await world.connect();
+          const info = world.getInfo();
+          if (!info || info.id !== world.id || info.type !== type) {
+            throw new Error("Connected world returned inconsistent identity metadata");
+          }
+          sessions.set(world.id, world);
+          if (!activeWorldId) activeWorldId = world.id;
+          return info;
+        } catch (error) {
+          try { await world.disconnect(); } catch (_) {}
+          throw error;
+        } finally {
+          connecting.delete(world.id);
+          connectingTasks.delete(world.id);
         }
-        sessions.set(world.id, world);
-        if (!activeWorldId) activeWorldId = world.id;
-        return info;
-      } catch (error) {
-        try { await world.disconnect(); } catch (_) {}
-        throw error;
-      } finally {
-        connecting.delete(world.id);
-      }
+      })();
+      connectingTasks.set(world.id, task);
+      return task;
     }
 
     async function disconnect(worldId) {
@@ -99,9 +105,10 @@
     }
 
     async function disconnectAll() {
+      // Wait for in-flight handshakes before taking the final session snapshot.
+      await Promise.allSettled([...connectingTasks.values()]);
       const ids = [...sessions.keys()];
-      const results = await Promise.allSettled(ids.map(disconnect));
-      return results;
+      return Promise.allSettled(ids.map(disconnect));
     }
 
     return Object.freeze({

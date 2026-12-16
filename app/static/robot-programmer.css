@@ -467,8 +467,13 @@ body:has(#programmer-view:not(.hidden)){
 }
 
 
-/* Pin the help control to the editor side of the HSplit divider. */
-.programmer-help-button { display: none; }
+/* Keep help beside Play in the compact editor, and just left of HSplit fullscreen. */
+.programmer-help-button {
+  display: grid;
+  position: absolute;
+  top: 14px;
+  right: 158px;
+}
 .programmer-workspace-shell:fullscreen .programmer-help-button {
   display: grid;
   position: relative;
@@ -481,7 +486,7 @@ body:has(#programmer-view:not(.hidden)){
   z-index: 13;
   width: 34px;
   height: 34px;
-  margin-left: -17px;
+  margin-left: -50px;
 }
 .programmer-workspace-shell:fullscreen .programmer-help-button::after {
   top: 0;

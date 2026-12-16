@@ -123,8 +123,23 @@
       ];
 
       context.save();
-      // A single soft shadow under the connected mass replaces the dark rims
-      // that would otherwise make every tile look like a separate rock.
+      // Give the exposed lower edge of a connected formation the same raised
+      // stone lip as an isolated rock. Adjacent bottom-edge segments meet
+      // cleanly, while internal shared edges remain free of seams.
+      if (!neighbors.south) {
+        const lipDepth = tileHeight * 0.16;
+        const lipInset = tileWidth * 0.08;
+        context.fillStyle = "rgba(20, 18, 16, 0.62)";
+        context.beginPath();
+        context.moveTo(points[3].x + lipInset, points[3].y);
+        context.lineTo(points[2].x - lipInset, points[2].y);
+        context.lineTo(points[2].x - lipInset * 0.55, points[2].y + lipDepth);
+        context.lineTo(points[3].x + lipInset * 0.55, points[3].y + lipDepth);
+        context.closePath();
+        context.fill();
+      }
+
+      // A single soft shadow under the connected mass anchors it to the ground.
       context.fillStyle = "rgba(0, 0, 0, 0.28)";
       context.beginPath();
       context.moveTo(points[0].x, points[0].y + 2);

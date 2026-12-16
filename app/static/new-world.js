@@ -69,7 +69,7 @@
       const size = TILE_SIZE;
       const centerX = width / 2;
       const centerY = height / 2;
-      const angles = { up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 };
+      const angles = { down: 0, left: Math.PI / 2, up: Math.PI, right: -Math.PI / 2 };
       context.save();
       const walking = pressedKeys.size > 0 && isActive();
       const bob = walking ? Math.sin(movementPhase * 2) * 1.15 : 0;

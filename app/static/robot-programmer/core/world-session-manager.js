@@ -19,6 +19,9 @@
     async function connect(type, config = {}) {
       const world = registry.create(type, config);
       if (sessions.has(world.id)) throw new Error("World is already connected: " + world.id);
+      if (world.exclusive && [...sessions.values()].some(item => item.getInfo().type === world.getInfo().type)) {
+        throw new Error("Only one session of this world adapter can be connected");
+      }
       await world.connect();
       sessions.set(world.id, world);
       if (!activeWorldId) activeWorldId = world.id;

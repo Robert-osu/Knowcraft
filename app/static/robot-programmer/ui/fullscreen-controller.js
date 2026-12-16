@@ -20,6 +20,8 @@
     } = options;
 
     let splitRatio = 0.55;
+    let splitterPointerId = null;
+    let destroyed = false;
     try {
       const saved = Number(storage.getItem(storageKey));
       if (Number.isFinite(saved) && saved >= 0.30 && saved <= 0.75) splitRatio = saved;
@@ -35,8 +37,8 @@
       if (!shell) return;
       const rect = shell.getBoundingClientRect();
       if (rect.width <= 0) return;
-      const minRatio = Math.max(320 / rect.width, 0.30);
-      const maxRatio = Math.min(1 - 288 / rect.width, 0.75);
+      const minRatio = Math.min(0.75, Math.max(320 / rect.width, 0.30));
+      const maxRatio = Math.max(minRatio, Math.min(1 - 288 / rect.width, 0.75));
       splitRatio = Math.max(minRatio, Math.min(maxRatio, (event.clientX - rect.left) / rect.width));
       applySplitRatio();
     }
@@ -48,6 +50,7 @@
     function onSplitterPointerDown(event) {
       if (documentRef.fullscreenElement !== shell || event.button !== 0) return;
       splitter.setPointerCapture(event.pointerId);
+      splitterPointerId = event.pointerId;
       updateSplitFromPointer(event);
       event.preventDefault();
     }
@@ -59,6 +62,7 @@
     function onSplitterPointerEnd(event) {
       if (!splitter?.hasPointerCapture(event.pointerId)) return;
       splitter.releasePointerCapture(event.pointerId);
+      splitterPointerId = null;
       saveSplitRatio();
     }
 
@@ -72,6 +76,7 @@
     }
 
     async function onButtonClick() {
+      if (destroyed) return;
       try {
         if (documentRef.fullscreenElement === shell) {
           await documentRef.exitFullscreen();
@@ -84,6 +89,7 @@
     }
 
     function sync() {
+      if (destroyed) return;
       const active = documentRef.fullscreenElement === shell;
       if (button) {
         button.innerHTML = active
@@ -109,6 +115,12 @@
     sync();
 
     function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (splitterPointerId !== null && splitter?.hasPointerCapture?.(splitterPointerId)) {
+        try { splitter.releasePointerCapture(splitterPointerId); } catch (_) {}
+      }
+      splitterPointerId = null;
       button?.removeEventListener("click", onButtonClick);
       documentRef.removeEventListener("fullscreenchange", sync);
       splitter?.removeEventListener("pointerdown", onSplitterPointerDown);
@@ -117,6 +129,14 @@
       splitter?.removeEventListener("pointercancel", onSplitterPointerEnd);
       splitter?.removeEventListener("keydown", onSplitterKeyDown);
       setHost(null);
+      if (documentRef.fullscreenElement === shell && typeof documentRef.exitFullscreen === "function") {
+        try {
+          const exit = documentRef.exitFullscreen();
+          exit?.catch?.(onError);
+        } catch (error) {
+          onError(error);
+        }
+      }
     }
 
     return Object.freeze({

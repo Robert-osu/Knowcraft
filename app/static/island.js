@@ -36,8 +36,7 @@
   let pollen = [];
   let rafId = 0;
   let visible = true;
-  // The island simulation is active only while hosted by the expanded programmer.
-  // The small sidebar preview is a passive placeholder and must never restart it.
+  // The island simulation runs while the sidebar island is expanded, while hosted by the programmer, or in fullscreen.
   let programmerHostActive = false;
   let sidebarCollapsed = false;
   try { sidebarCollapsed = localStorage.getItem("devroadmap:sidebar-island-collapsed:v1") === "1"; } catch (_) {}
@@ -260,7 +259,7 @@
   }
 
   function startLoop() {
-    if (disposed || !(programmerHostActive || zoomed) || rafId || document.hidden || !visible || modalPaused) return;
+    if (disposed || !(programmerHostActive || zoomed || !sidebarCollapsed) || rafId || document.hidden || !visible || modalPaused) return;
     lastFrame = 0;
     if (reducedMotion.matches) {
       render(performance.now() * 0.001);
@@ -294,7 +293,7 @@
 
   function frame(timestamp) {
     rafId = 0;
-    if (disposed || !(programmerHostActive || zoomed) || document.hidden || !visible) return;
+    if (disposed || !(programmerHostActive || zoomed || !sidebarCollapsed) || document.hidden || !visible) return;
     // Render at the display refresh rate up to 60 FPS. A 32 ms gate
     // forced 30 FPS on common 60 Hz screens and made motion visibly stutter.
     if (lastFrame && timestamp - lastFrame < 16.5) {
@@ -1414,7 +1413,7 @@
   });
   reducedMotion.addEventListener("change", () => {
     stopLoop();
-    if ((programmerHostActive || zoomed) && !document.hidden) render(performance.now() * 0.001);
+    if ((programmerHostActive || zoomed || !sidebarCollapsed) && !document.hidden) render(performance.now() * 0.001);
     startLoop();
   });
   let canvasResizeObserver = null;

@@ -528,7 +528,15 @@
   window.addEventListener("resize", resize, { passive: true });
 
   function setProgrammerHost(host) {
-    if (zoomed) closeZoom();
+    // The programmer initializes its host with null on page load. Do not
+    // interpret that layout reset as a request to close the player's zoomed world.
+    if (zoomed) {
+      if (host instanceof HTMLElement) closeZoom();
+      else {
+        resize();
+        return;
+      }
+    }
     const nextViewport = host instanceof HTMLElement ? host : holder;
     if (hostResizeObserver && activeViewport) hostResizeObserver.unobserve(activeViewport);
     activeViewport = nextViewport;
@@ -572,8 +580,10 @@
   requestAnimationFrame(resize);
 
   // The selected world may be restored asynchronously by the application.
-  // Try immediately and again when the 2D-world change event arrives.
+  // Try immediately, on world selection, and after the browser finishes restoring
+  // the page (deferred scripts and layout initializers may run in between).
   restoreExpandedView();
+  window.addEventListener("pageshow", restoreExpandedView);
 
   initializeTileWorld().catch(error => {
     console.warn("[TileWorld] Could not load underground earth textures:", error);

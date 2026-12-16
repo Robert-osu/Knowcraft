@@ -35,6 +35,8 @@
   let settleTargetY = 0;
   let lastMoveDx = 0;
   let lastMoveDy = 1;
+  let collisionReturn = null;
+  let collisionBlockedDirection = null;
   let trailClock = 0;
   const trailParticles = [];
   const TRAIL_LIFETIME = 0.48;
@@ -426,12 +428,32 @@
     if (pressedKeys.has("s")) dy += 1;
 
     let settleDistance = 0;
-    if (dx || dy) {
+    const collisionReturning = Boolean(collisionReturn);
+    if (collisionReturning) {
+      dx = collisionReturn.x - player.x;
+      dy = collisionReturn.y - player.y;
+      settleDistance = Math.hypot(dx, dy);
+    } else if (dx || dy) {
+      const inputLength = Math.hypot(dx, dy);
+      const inputX = dx / inputLength;
+      const inputY = dy / inputLength;
+      if (collisionBlockedDirection &&
+          inputX * collisionBlockedDirection.x + inputY * collisionBlockedDirection.y > 0.98) {
+        dx = 0;
+        dy = 0;
+      } else {
+        collisionBlockedDirection = null;
+      }
+    } else {
+      collisionBlockedDirection = null;
+    }
+
+    if (!collisionReturning && (dx || dy)) {
       settling = false;
       const inputLength = Math.hypot(dx, dy);
       lastMoveDx = dx / inputLength;
       lastMoveDy = dy / inputLength;
-    } else if (!scanHeld && settling) {
+    } else if (!collisionReturning && !scanHeld && settling) {
       // Keep the snap target fixed: move forward into the next tile,
       // while correcting only the sideways offset toward its center.
       dx = settleTargetX - player.x;
@@ -473,26 +495,43 @@
       dx /= length;
       dy /= length;
       movementPhase += delta * 11;
-      const travel = settling
-        ? Math.min(MOVE_SPEED * delta, settleDistance)
-        : MOVE_SPEED * delta;
+      const travel = collisionReturning
+        ? Math.min(MOVE_SPEED * delta * 1.35, settleDistance)
+        : settling
+          ? Math.min(MOVE_SPEED * delta, settleDistance)
+          : MOVE_SPEED * delta;
       const nextX = player.x + dx * travel;
       const nextY = player.y + dy * travel;
-      const nextTileX = Math.floor(nextX / TILE_SIZE);
-      const nextTileY = Math.floor(nextY / TILE_SIZE);
-      const currentTileX = Math.floor(player.x / TILE_SIZE);
-      const currentTileY = Math.floor(player.y / TILE_SIZE);
-      const entersAnotherTile = nextTileX !== currentTileX || nextTileY !== currentTileY;
-      if (entersAnotherTile && tileWorld?.navigation &&
-          !tileWorld.navigation.isTileWalkable(nextTileX, nextTileY)) {
-        // Keep the robot on the edge of the current tile; never enter an obstacle.
-        settling = false;
-        dx = 0;
-        dy = 0;
-      } else {
+
+      if (collisionReturning) {
+        // Recoil smoothly to the center of the tile without changing facing.
         player.x = nextX;
         player.y = nextY;
-        player.facingAngle = Math.atan2(-dx, dy);
+        if (travel >= settleDistance - 0.001) {
+          player.x = collisionReturn.x;
+          player.y = collisionReturn.y;
+          collisionReturn = null;
+        }
+      } else {
+        const nextTileX = Math.floor(nextX / TILE_SIZE);
+        const nextTileY = Math.floor(nextY / TILE_SIZE);
+        const currentTileX = Math.floor(player.x / TILE_SIZE);
+        const currentTileY = Math.floor(player.y / TILE_SIZE);
+        const entersAnotherTile = nextTileX !== currentTileX || nextTileY !== currentTileY;
+        if (entersAnotherTile && tileWorld?.navigation &&
+            !tileWorld.navigation.isTileWalkable(nextTileX, nextTileY)) {
+          // Bump into the obstacle, then recoil to the center of this tile.
+          // Keep the attempted direction latched until the player releases or changes it.
+          const tileCenterX = currentTileX * TILE_SIZE + TILE_SIZE / 2;
+          const tileCenterY = currentTileY * TILE_SIZE + TILE_SIZE / 2;
+          collisionBlockedDirection = { x: dx, y: dy };
+          collisionReturn = { x: tileCenterX, y: tileCenterY };
+          settling = false;
+        } else {
+          player.x = nextX;
+          player.y = nextY;
+          player.facingAngle = Math.atan2(-dx, dy);
+        }
       }
       try { localStorage.setItem(DIRECTION_STORAGE_KEY, String(player.facingAngle)); }
       catch (_) { /* Storage may be unavailable. */ }
@@ -501,7 +540,7 @@
         emitTrail(dx, dy);
         trailClock -= 0.055;
       }
-      if (settling && travel >= settleDistance) {
+      if (!collisionReturning && settling && travel >= settleDistance) {
         player.x = settleTargetX;
         player.y = settleTargetY;
         settling = false;

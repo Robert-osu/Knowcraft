@@ -22,7 +22,7 @@
 
   function resize() {
     if (!context || !activeViewport) return;
-    const rect = activeViewport.getBoundingClientRect();
+    const rect = canvas.getBoundingClientRect();
     const width = Math.max(1, Math.floor(rect.width));
     const height = Math.max(1, Math.floor(rect.height));
     const ratio = Math.min(window.devicePixelRatio || 1, 2);

@@ -203,7 +203,7 @@ try {
     mimeType: "application/json",
     buffer: Buffer.from('{"version":1,"nodes":[]}'),
   });
-  await page.waitForFunction(() => window.__fileState.imported !== null);
+  await page.waitForFunction(() => window.__fileState.imported !== null && document.getElementById("import-file").value === "");
   const importedData = await page.evaluate(() => ({
     value: document.getElementById("import-file").value,
     payload: window.__fileState.imported

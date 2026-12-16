@@ -31,6 +31,7 @@ test("loads core, application, adapters, and UI modules before the legacy editor
     "/static/robot-programmer/adapters/current-island-host-adapter.js",
     "/static/robot-programmer/adapters/dom-editor-bridge.js",
     "/static/robot-programmer/adapters/dom-node-factory.js",
+    "/static/robot-programmer/adapters/legacy-program-dom-adapter.js",
     "/static/robot-programmer/ui/radial-menu.js",
     "/static/robot-programmer/ui/radial-menu-controller.js",
     "/static/robot-programmer/ui/keyboard-shortcuts.js",

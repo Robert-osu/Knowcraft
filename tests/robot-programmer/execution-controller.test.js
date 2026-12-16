@@ -39,6 +39,18 @@ test("compiles and executes only against the explicitly selected world", async (
   assert.equal(result.plan.commands[0].count, 2);
 });
 
+test("keeps one-shot execution active until the target world reports completion", async () => {
+  const target = world("once-world");
+  const manager = { get: () => target, getActive: () => target };
+  const controller = controllerModule.createExecutionController(manager);
+  await controller.runOnce(program(), "once-world");
+  assert.equal(controller.getState("once-world").running, true);
+  assert.equal(controller.getState("once-world").mode, "once");
+  target.emit({ mode: "once", running: false, reason: "completed" });
+  assert.equal(controller.getState("once-world").running, false);
+  assert.equal(target.listeners.size, 0);
+});
+
 test("blocks execution when the target world lacks a required capability", async () => {
   const manager = { get: () => world("no-turn", ["movement.basic"]), getActive: () => null };
   const controller = controllerModule.createExecutionController(manager);

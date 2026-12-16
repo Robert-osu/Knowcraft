@@ -36,6 +36,16 @@ test("lists programs and reports malformed saved entries", () => {
   assert.ok(items.some(item => item.id === "broken" && item.error));
 });
 
+test("reports malformed encoded IDs without aborting the storage listing", () => {
+  const raw = memoryStorage();
+  raw.setItem("test:%E0%A4%A", "{");
+  const storage = storageModule.createStorageAdapter({ storage: raw, prefix: "test:" });
+  const items = storage.list();
+  assert.equal(items.length, 1);
+  assert.ok(items[0].error);
+  assert.equal(items[0].id, "%E0%A4%A");
+});
+
 test("removes only the requested program", () => {
   const storage = storageModule.createStorageAdapter({ storage: memoryStorage() });
   storage.save("one", model.createProgram());

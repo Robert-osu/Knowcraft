@@ -61,7 +61,10 @@
     hash ^= hash >>> 15;
     hash = Math.imul(hash, 0x2c1b3c6d);
     hash ^= hash >>> 12;
-    return (hash >>> 0) % 100 < 8 ? "stone-cliff" : "earth";
+    const roll = (hash >>> 0) % 1000;
+    if (roll < 80) return "stone-cliff";
+    if (roll < 108) return "crystal-cluster";
+    return "earth";
   }
 
   function ensureVisibleTiles(width, height, worldLeft, worldTop) {
@@ -294,7 +297,7 @@
   }
 
   async function initializeTileWorld() {
-    const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-3");
+    const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-4");
     const entityRegistry = entityModule.createWorldEntityRegistry();
     const api = window.KnowcraftTileWorld;
     if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator || !api?.TileNavigation) {

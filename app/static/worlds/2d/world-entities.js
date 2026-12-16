@@ -7,14 +7,14 @@
 
 const definitions = [
   {
-    id: "plaster-wall",
-    name: "Штукатурка",
-    description: "Светлая состаренная штукатурка с трещинами и пятнами.",
-    category: "terrain",
+    id: "stone-cliff",
+    name: "Скала",
+    description: "Выступ твёрдой каменной породы. Его можно исследовать и добывать.",
+    category: "rock",
     properties: {
       walkable: true,
       mineable: true,
-      buildable: true
+      buildable: false
     }
   },
   {

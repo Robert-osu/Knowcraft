@@ -68,6 +68,26 @@ test("execution and persistence go through the application controller and world 
 });
 
 
+test("validates imports before mutation and restores the prior model on failure", () => {
+  const importStart = programmerJs.indexOf("importData: data => {");
+  const importEnd = programmerJs.indexOf("\n    },", importStart);
+  const importBlock = programmerJs.slice(importStart, importEnd);
+  assert.ok(importStart >= 0 && importEnd > importStart);
+  assert.ok(importBlock.indexOf("ProgramSchema.normalize(data)") <
+    importBlock.indexOf("applyCanonicalProgram(normalized.program)"));
+  assert.match(importBlock, /previousProgram = programmerController\?\.getProgram\(\)/);
+  assert.match(importBlock, /programmerController\.replaceProgram\(previousProgram\)/);
+  assert.match(importBlock, /applyCanonicalProgram\(previousProgram\)/);
+});
+
+test("keeps one-shot execution active until a matching world completion event", () => {
+  const controller = fs.readFileSync(
+    path.join(root, "app/static/robot-programmer/core/execution-controller.js"), "utf8"
+  );
+  assert.match(controller, /event\?\.mode === "once" && event\.running === false/);
+  assert.match(controller, /activeRuns\.set\(world\.id, \{ mode: "once", plan, unsubscribe \}\)/);
+});
+
 test("initializes minimap state before constructing the minimap and viewport controllers", () => {
   const declaration = programmerJs.indexOf("let minimapView = null");
   const assignment = programmerJs.indexOf("minimapView = window.RobotProgrammerCore.MinimapView.create");

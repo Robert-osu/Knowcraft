@@ -8,6 +8,7 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "../..");
 const indexHtml = fs.readFileSync(path.join(root, "app/static/index.html"), "utf8");
 const programmerJs = fs.readFileSync(path.join(root, "app/static/robot-programmer.js"), "utf8");
+const islandJs = fs.readFileSync(path.join(root, "app/static/island.js"), "utf8");
 
 function scriptPosition(src) {
   const position = indexHtml.indexOf(src);
@@ -84,6 +85,13 @@ test("validates imports before mutation and restores the prior model on failure"
   assert.match(importBlock, /previousProgram = programmerController\?\.getProgram\(\)/);
   assert.match(importBlock, /programmerController\.replaceProgram\(previousProgram\)/);
   assert.match(importBlock, /applyCanonicalProgram\(previousProgram\)/);
+});
+
+test("island runtime reports one-shot lifecycle and prevents overlapping execution", () => {
+  assert.match(islandJs, /programRunningOnce = true/);
+  assert.match(islandJs, /notifyProgramLoopState\(false, "completed", "once"\)/);
+  assert.match(islandJs, /robot\.programLoop \|\| robot\.programRunningOnce/);
+  assert.match(indexHtml, /island\.js\?v=robot-program-state-events-2/);
 });
 
 test("keeps one-shot execution active until a matching world completion event", () => {

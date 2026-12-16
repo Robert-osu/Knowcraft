@@ -939,6 +939,8 @@
       settling = false;
       scanHeld = false;
       scanClock = 0;
+      scanProgress = 0;
+      scanTarget = null;
       stopMovementLoop();
     }
   });
@@ -989,6 +991,8 @@
     settling = false;
     scanHeld = false;
     scanClock = 0;
+    scanProgress = 0;
+    scanTarget = null;
     stopMovementLoop();
     zoomed = false;
     try { localStorage.removeItem(ZOOM_STORAGE_KEY); } catch (_) { /* Storage may be unavailable. */ }

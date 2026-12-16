@@ -79,3 +79,14 @@ test("rejects malformed canonical graph data", () => {
   });
   assert.throws(() => schema.normalize(program), /Unknown node type/);
 });
+
+
+test("accepts every supported legacy snapshot version from 1 through 5", () => {
+  for (const version of [1, 2, 3, 4, 5]) {
+    const data = legacy();
+    data.version = version;
+    const result = schema.normalize(data);
+    assert.equal(result.program.startNodeId, "program-node-start");
+    assert.equal(result.program.nodes.length, 4);
+  }
+});

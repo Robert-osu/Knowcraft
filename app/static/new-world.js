@@ -39,7 +39,7 @@
 
   function createOverlay() {
     overlay = document.createElement("div");
-    overlay.className = "topdown-world-zoom-overlay";
+    overlay.className = "island-zoom-overlay";
     overlay.hidden = true;
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
@@ -67,9 +67,11 @@
     if (!overlay) createOverlay();
     zoomed = true;
     overlay.hidden = false;
+    canvas.style.width = "";
+    canvas.style.height = "";
     overlay.append(canvas);
     activeViewport = overlay;
-    document.body.classList.add("topdown-world-zoom-open");
+    document.body.classList.add("island-zoom-open");
     resize();
     overlay.querySelector("button")?.focus();
   }
@@ -80,7 +82,7 @@
     holder.insertBefore(canvas, originalNextSibling);
     activeViewport = holder;
     overlay.hidden = true;
-    document.body.classList.remove("topdown-world-zoom-open");
+    document.body.classList.remove("island-zoom-open");
     resize();
     holder.querySelector(".sidebar-island-expand")?.focus();
   }

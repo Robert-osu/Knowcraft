@@ -220,6 +220,12 @@
 
   const nodeById = new Map(nodes.map(node => [node.id, node]));
   const storageKey = "devroadmap.robot-programmer.v1";
+  let programStorage = null;
+  try {
+    programStorage = window.RobotProgrammerCore?.ProgramStorage?.createStorageAdapter();
+  } catch (error) {
+    console.warn("Не удалось инициализировать хранилище программ:", error);
+  }
   let dragState = null;
   let wireState = null;
   let edges = [{ from: startNode.id, to: moveNode.id }];
@@ -727,6 +733,10 @@
   function save() {
     try {
       localStorage.setItem(storageKey, JSON.stringify(snapshot()));
+      if (programStorage) {
+        const program = buildProgramGraph();
+        programStorage.save("default", program);
+      }
     } catch (error) {
       console.warn("Не удалось сохранить программу робота:", error);
     }
@@ -831,10 +841,63 @@
     }
   }
 
+  function applyCanonicalProgram(program) {
+    const sequenceByType = { move: 0, turn: 0, empty: 0 };
+    const idMap = new Map();
+    const legacyNodes = program.nodes.map(node => {
+      let domId;
+      if (node.type === "start") {
+        domId = startNode.id;
+      } else {
+        const template = node.type === "move" ? moveNode :
+          node.type === "turn" ? turnNode :
+          node.type === "empty" ? emptyNode : null;
+        if (!template) throw new Error("Неизвестный тип ноды: " + node.type);
+        const prefix = template.id + "-";
+        if (node.id.startsWith(prefix)) {
+          domId = node.id;
+        } else {
+          sequenceByType[node.type] += 1;
+          domId = prefix + "quick-import-" + sequenceByType[node.type];
+        }
+      }
+      idMap.set(node.id, domId);
+      const parameters = {};
+      if (node.type === "move") parameters[domId + "-count"] = String(node.params.count);
+      if (node.type === "turn") parameters[domId + "-direction"] = String(node.params.direction);
+      return {
+        id: domId,
+        x: node.position.x,
+        y: node.position.y,
+        parameters
+      };
+    });
+    const connections = program.edges.map(edge => ({
+      from: idMap.get(edge.from),
+      to: idMap.get(edge.to)
+    })).filter(edge => edge.from && edge.to);
+    applyProgram({ version: 5, nodes: legacyNodes, connections });
+  }
+
   function restore() {
     try {
+      if (programStorage) {
+        const canonical = programStorage.load("default");
+        if (canonical?.program) {
+          applyCanonicalProgram(canonical.program);
+          if (canonical.warnings.length && status) {
+            status.textContent = "Программа восстановлена с предупреждениями: " + canonical.warnings.length;
+          }
+          return;
+        }
+      }
       const raw = localStorage.getItem(storageKey);
-      if (raw) applyProgram(JSON.parse(raw));
+      if (raw) {
+        applyProgram(JSON.parse(raw));
+        if (programStorage) {
+          try { programStorage.save("default", buildProgramGraph()); } catch (_) {}
+        }
+      }
     } catch (error) {
       console.warn("Не удалось восстановить программу робота:", error);
       if (status) status.textContent = "Не удалось прочитать сохранённую программу";
@@ -843,7 +906,14 @@
 
   function exportJson() {
     save();
-    const blob = new Blob([JSON.stringify(snapshot(), null, 2)], { type: "application/json" });
+    let serialized;
+    try {
+      serialized = window.RobotProgrammerCore.ProgramSchema.serialize(buildProgramGraph());
+    } catch (error) {
+      if (status) status.textContent = "Нельзя экспортировать программу: " + error.message;
+      return;
+    }
+    const blob = new Blob([serialized], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -857,10 +927,13 @@
     reader.onload = () => {
       try {
         const data = JSON.parse(String(reader.result || ""));
-        applyProgram(data);
+        const normalized = window.RobotProgrammerCore.ProgramSchema.normalize(data);
+        applyCanonicalProgram(normalized.program);
         save();
         draw();
-        if (status) status.textContent = "Программа загружена из JSON";
+        if (status) status.textContent = normalized.warnings.length
+          ? "Программа загружена с предупреждениями: " + normalized.warnings.length
+          : "Программа загружена из JSON";
       } catch (error) {
         console.warn("Не удалось импортировать программу:", error);
         if (status) status.textContent = "Ошибка JSON: программа не изменена";

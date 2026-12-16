@@ -73,6 +73,13 @@
         button.innerHTML = '<span class="programmer-pie-icon">' + item.icon +
           '</span><span>' + item.label + '</span>';
         button.setAttribute("aria-label", "Добавить ноду " + item.label.toLowerCase());
+        button.addEventListener("click", event => {
+          event.preventDefault();
+          event.stopPropagation();
+          const selectedPoint = menuPosition ? { ...menuPosition } : null;
+          close();
+          if (selectedPoint) onSelect(item.kind, selectedPoint);
+        });
         const angle = -Math.PI / 2 + (index + 0.5) * sectorAngle;
         button.style.left = (50 + Math.cos(angle) * radius / diameter * 100) + "%";
         button.style.top = (50 + Math.sin(angle) * radius / diameter * 100) + "%";

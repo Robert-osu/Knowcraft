@@ -212,6 +212,8 @@ try {
     !window.RobotProgrammerWorldRuntime.execution.getState("current-island").running
   );
 
+  // The application deliberately rate-limits ordinary clicks; wait between import actions.
+  await page.waitForTimeout(350);
   const importJson = await page.evaluate(() => {
     const model = window.RobotProgrammerCore.ProgramModel;
     let program = model.createProgram();
@@ -235,6 +237,7 @@ try {
       .some(node => node.type === "move" && node.params.count === 3)
   );
 
+  await page.waitForTimeout(350);
   await page.locator("#programmer-import-json").click();
   await page.locator("#programmer-import-file").setInputFiles({
     name: "invalid-program.json",

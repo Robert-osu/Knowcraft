@@ -25,6 +25,7 @@ function fakeElement() {
 test("opens a registry-driven menu, selects an option, and commits on Space release", () => {
   const docListeners = new Map();
   const workspace = fakeElement(), viewport = fakeElement();
+  workspace.offsetWidth = 500; workspace.offsetHeight = 500;
   viewport.scrollLeft = 0; viewport.scrollTop = 0;
   let selected = null;
   const documentRef = {

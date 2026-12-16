@@ -66,6 +66,17 @@
     ]));
   }
 
+  function readNodeParams(element) {
+    const type = typeForElement(element);
+    if (!type || !presentation[type]) throw new Error("Unknown legacy DOM node type");
+    const params = {};
+    for (const [key, selector] of Object.entries(presentation[type].fields)) {
+      const field = element.querySelector(selector);
+      if (field) params[key] = field.value;
+    }
+    return { type, params };
+  }
+
   function readProgram(options = {}) {
     const nodes = Array.isArray(options.nodes) ? options.nodes : [];
     const edges = Array.isArray(options.edges) ? options.edges : [];
@@ -100,6 +111,7 @@
     templateForType,
     templateForSavedId,
     getLegacyParameters,
+    readNodeParams,
     readProgram
   });
 });

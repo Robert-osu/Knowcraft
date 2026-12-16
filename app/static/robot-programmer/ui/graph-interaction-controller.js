@@ -232,6 +232,14 @@
     documentRef.addEventListener("pointercancel", finishNodeDrag);
     documentRef.addEventListener("pointercancel", cancelWire);
 
+    function unregisterNode(node) {
+      const listeners = registered.get(node);
+      if (!listeners) return false;
+      listeners.forEach(([element, name, handler]) => element.removeEventListener(name, handler));
+      registered.delete(node);
+      return true;
+    }
+
     function destroy() {
       workspace.removeEventListener("pointerdown", onWorkspacePointerDown);
       workspace.removeEventListener("pointermove", updateSelectionBox);
@@ -242,10 +250,7 @@
       documentRef.removeEventListener("pointerup", finishWire);
       documentRef.removeEventListener("pointercancel", finishNodeDrag);
       documentRef.removeEventListener("pointercancel", cancelWire);
-      for (const listeners of registered.values()) {
-        listeners.forEach(([element, name, handler]) => element.removeEventListener(name, handler));
-      }
-      registered.clear();
+      for (const node of [...registered.keys()]) unregisterNode(node);
       selectionBox?.remove();
       selectionBox = null;
       selectionState = null;
@@ -253,7 +258,7 @@
       setWireState(null);
     }
 
-    return Object.freeze({ registerNode, destroy });
+    return Object.freeze({ registerNode, unregisterNode, destroy });
   }
 
   return Object.freeze({ create });

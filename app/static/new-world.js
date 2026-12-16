@@ -636,6 +636,7 @@
     for (let i = miningEffects.length - 1; i >= 0; i -= 1) {
       const effect = miningEffects[i];
       effect.age += delta;
+      expiredEffects = true;
       if (!effect.destroyed && effect.age >= 0.34) {
         tileWorld.map.setTile(effect.tileX, effect.tileY, "earth", "ground");
         effect.destroyed = true;

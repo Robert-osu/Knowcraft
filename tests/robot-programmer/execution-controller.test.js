@@ -17,12 +17,15 @@ function program(type = "move") {
 }
 
 function world(id, capabilities = ["movement.basic", "rotation.basic"]) {
+  const listeners = new Set();
   return {
     id,
     getCapabilities: () => capabilities,
     async run(plan) { return { accepted: true, worldId: id, plan }; },
     async startLoop(plan) { return { accepted: true, worldId: id, plan }; },
-    async stop() { return { stopped: true, worldId: id }; }
+    async stop() { return { stopped: true, worldId: id }; },
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    emit(event) { listeners.forEach(listener => listener(event)); }
   };
 }
 
@@ -58,4 +61,14 @@ test("stops only the selected target world", async () => {
   await controller.stop("b");
   assert.equal(stoppedA, 0);
   assert.equal(stoppedB, 1);
+});
+
+test("clears loop execution state when the world emits a stop event", async () => {
+  const target = world("loop-world");
+  const manager = { get: () => target, getActive: () => target };
+  const controller = controllerModule.createExecutionController(manager);
+  await controller.startLoop(program(), "loop-world");
+  assert.equal(controller.getState("loop-world").running, true);
+  target.emit({ running: false, reason: "blocked" });
+  assert.equal(controller.getState("loop-world").running, false);
 });

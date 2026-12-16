@@ -66,6 +66,7 @@ test("execution and persistence go through the application controller and world 
   assert.match(programmerJs, /programmerController\.getProgram\(\)/);
   assert.match(programmerJs, /executionController\.runOnce/);
   assert.match(programmerJs, /executionController\.startLoop/);
+  assert.match(programmerJs, /executionController\.getState\(activeWorldId\)\.running/);
 });
 
 

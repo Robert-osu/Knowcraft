@@ -18,6 +18,10 @@
         : { x: definition.sourceX || 0, y: definition.sourceY || 0, width: definition.width, height: definition.height };
       const variation = transform || {};
       const turns = Number.isInteger(variation.quarterTurns) ? variation.quarterTurns % 4 : 0;
+      if (definition.appearance?.style === "raised-tapered") {
+        drawRaisedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation);
+        return;
+      }
       context.save();
       context.translate(screenX + tileWidth / 2, screenY + tileHeight / 2);
       if (turns) context.rotate(turns * Math.PI / 2);
@@ -33,6 +37,61 @@
             patchWidth, patchHeight);
         }
       }
+      context.restore();
+    }
+
+    function drawRaisedRock(context, definition, source, screenX, screenY, tileWidth, tileHeight, variation) {
+      const appearance = definition.appearance || {};
+      const lift = Math.max(0, Math.min(tileHeight * 0.45, Number(appearance.lift) || 6));
+      const topScale = Math.max(0.45, Math.min(1, Number(appearance.topScale) || 0.72));
+      const baseScale = Math.max(topScale, Math.min(1, Number(appearance.baseScale) || 0.94));
+      const turns = Number.isInteger(variation?.quarterTurns) ? variation.quarterTurns % 4 : 0;
+      const left = screenX + tileWidth / 2;
+      const bottom = screenY + tileHeight * 0.43;
+      const top = screenY - lift;
+      const halfTop = tileWidth * topScale / 2;
+      const halfBase = tileWidth * baseScale / 2;
+
+      context.save();
+      // Ground shadow anchors the raised rock to the tile.
+      context.fillStyle = "rgba(0, 0, 0, 0.34)";
+      context.beginPath();
+      context.ellipse(left, bottom + 1, halfBase * 0.94, tileHeight * 0.17, 0, 0, Math.PI * 2);
+      context.fill();
+
+      // Dark lower rim gives the outcrop visible thickness.
+      context.fillStyle = "rgba(20, 18, 16, 0.62)";
+      context.beginPath();
+      context.moveTo(left - halfBase, bottom - tileHeight * 0.12);
+      context.lineTo(left + halfBase, bottom - tileHeight * 0.12);
+      context.lineTo(left + halfBase * 0.82, bottom + tileHeight * 0.04);
+      context.lineTo(left - halfBase * 0.82, bottom + tileHeight * 0.04);
+      context.closePath();
+      context.fill();
+
+      // Clip the source texture to a narrower crown and a broad lower base.
+      context.save();
+      context.beginPath();
+      context.moveTo(left - halfBase, bottom - tileHeight * 0.12);
+      context.lineTo(left - halfTop, top + tileHeight * 0.06);
+      context.lineTo(left + halfTop, top + tileHeight * 0.06);
+      context.lineTo(left + halfBase, bottom - tileHeight * 0.12);
+      context.closePath();
+      context.clip();
+      context.translate(left, screenY + tileHeight / 2 - lift / 2);
+      if (turns) context.rotate(turns * Math.PI / 2);
+      context.scale(variation?.flipX ? -1 : 1, 1);
+      context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+        -tileWidth / 2, -tileHeight / 2, tileWidth, tileHeight + lift);
+      context.restore();
+
+      // Subtle highlight along the upper edge makes the crown read as elevated.
+      context.strokeStyle = "rgba(225, 218, 198, 0.28)";
+      context.lineWidth = Math.max(0.7, tileWidth * 0.025);
+      context.beginPath();
+      context.moveTo(left - halfTop, top + tileHeight * 0.06);
+      context.lineTo(left + halfTop, top + tileHeight * 0.06);
+      context.stroke();
       context.restore();
     }
 

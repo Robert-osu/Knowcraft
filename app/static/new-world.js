@@ -13,6 +13,7 @@
   let overlay = null;
   let zoomed = false;
   let resizeObserver = null;
+  let hostResizeObserver = null;
 
   function isActive() {
     try { return localStorage.getItem(STORAGE_KEY) !== "island-3d"; }
@@ -95,12 +96,29 @@
   }, true);
 
   if ("ResizeObserver" in window) {
+    hostResizeObserver = new ResizeObserver(resize);
+    hostResizeObserver.observe(holder);
     const observer = new ResizeObserver(() => {
       if (!zoomed) resize();
     });
     observer.observe(holder);
   }
   window.addEventListener("resize", resize, { passive: true });
+
+  function setProgrammerHost(host) {
+    if (zoomed) closeZoom();
+    const nextViewport = host instanceof HTMLElement ? host : holder;
+    if (hostResizeObserver && activeViewport) hostResizeObserver.unobserve(activeViewport);
+    activeViewport = nextViewport;
+    if (nextViewport === holder) holder.insertBefore(canvas, originalNextSibling);
+    else nextViewport.append(canvas);
+    if (hostResizeObserver) hostResizeObserver.observe(activeViewport);
+    resize();
+  }
+
+  window.DevRoadmapTopDownWorld = window.DevRoadmapTopDownWorld || {};
+  window.DevRoadmapTopDownWorld.setProgrammerHost = setProgrammerHost;
+
   window.addEventListener("knowcraft:current-world-change", event => {
     const active = event.detail?.worldId === "topdown-2d";
     canvas.hidden = !active;

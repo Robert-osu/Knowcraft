@@ -11,7 +11,7 @@ function makeWorld(id) {
   const listeners = new Set();
   return {
     id,
-    getInfo: () => ({ id, connected }),
+    getInfo: () => ({ id, type: "mock", connected }),
     getCapabilities: () => ["movement.basic"],
     async connect() { connected = true; },
     async disconnect() { connected = false; },

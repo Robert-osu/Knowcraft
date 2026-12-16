@@ -8,10 +8,32 @@
     root.RobotProgrammerCore.CurrentIslandHostAdapter = api;
   }
 })(typeof window !== "undefined" ? window : globalThis, function () {
-  function setHost(element) {
+  let activeHost = null;
+  let selectedWorldId = "topdown-2d";
+
+  function syncHost() {
     const island = typeof window !== "undefined" ? window.DevRoadmapIsland : null;
-    if (typeof island?.setProgrammerHost !== "function") return false;
-    island.setProgrammerHost(element || null);
+    const topDown = typeof window !== "undefined" ? window.DevRoadmapTopDownWorld : null;
+    if (typeof island?.setProgrammerHost === "function") {
+      island.setProgrammerHost(selectedWorldId === "island-3d" ? activeHost : null);
+    }
+    if (typeof topDown?.setProgrammerHost === "function") {
+      topDown.setProgrammerHost(selectedWorldId === "topdown-2d" ? activeHost : null);
+    }
+  }
+
+  if (typeof window !== "undefined") {
+    const select = window.document?.getElementById("current-world-select");
+    selectedWorldId = select?.value || "topdown-2d";
+    window.addEventListener("knowcraft:current-world-change", event => {
+      selectedWorldId = event.detail?.worldId === "island-3d" ? "island-3d" : "topdown-2d";
+      syncHost();
+    });
+  }
+
+  function setHost(element) {
+    activeHost = typeof HTMLElement !== "undefined" && element instanceof HTMLElement ? element : null;
+    syncHost();
     return true;
   }
 

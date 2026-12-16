@@ -319,9 +319,13 @@
       }
     }
 
+    let expiredEffects = false;
     for (let i = trailParticles.length - 1; i >= 0; i -= 1) {
       trailParticles[i].age += delta;
-      if (trailParticles[i].age >= TRAIL_LIFETIME) trailParticles.splice(i, 1);
+      if (trailParticles[i].age >= TRAIL_LIFETIME) {
+        trailParticles.splice(i, 1);
+        expiredEffects = true;
+      }
     }
     if (scanHeld) {
       scanClock += delta;
@@ -332,7 +336,10 @@
     }
     for (let i = scanRipples.length - 1; i >= 0; i -= 1) {
       scanRipples[i].age += delta;
-      if (scanRipples[i].age >= SCAN_LIFETIME) scanRipples.splice(i, 1);
+      if (scanRipples[i].age >= SCAN_LIFETIME) {
+        scanRipples.splice(i, 1);
+        expiredEffects = true;
+      }
     }
     if (dx || dy) {
       const length = Math.hypot(dx, dy);
@@ -356,7 +363,8 @@
         settling = false;
       }
       resize();
-    } else if (trailParticles.length || scanRipples.length) {
+    } else if (trailParticles.length || scanRipples.length || expiredEffects) {
+      // Redraw once after the final effect expires so stale pixels are cleared.
       resize();
     }
     movementFrame = requestAnimationFrame(movementTick);
@@ -402,10 +410,8 @@
     if (event.code === "KeyE") {
       scanHeld = false;
       scanClock = 0;
-      if (!pressedKeys.size) {
-        prepareTileSnap();
-        startMovementLoop();
-      }
+      // Scanning is a visual action only; it must never move or snap the robot.
+      startMovementLoop();
       return;
     }
     const key = movementKey(event);

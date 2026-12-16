@@ -29,7 +29,14 @@ try {
 
   await page.addStyleTag({ path: path.join(root, "app/static/robot-programmer.css") });
   for (const script of [
+    "core/program-model.js",
     "core/node-registry.js",
+    "core/program-schema.js",
+    "core/graph-validator.js",
+    "core/command-compiler.js",
+    "core/world-registry.js",
+    "core/world-session-manager.js",
+    "core/execution-controller.js",
     "ui/selection-geometry.js",
     "ui/viewport-geometry.js",
     "ui/radial-menu.js",
@@ -164,6 +171,56 @@ try {
   });
   assert.equal(viewport.zoom, 1.25);
   assert.equal(viewport.style, "1.25");
+
+  const multiWorld = await page.evaluate(async () => {
+    const registry = RobotProgrammerCore.WorldRegistry.createRegistry();
+    const records = new Map();
+    registry.register("mock-world", config => {
+      const record = { runs: [], loop: false, stopped: false };
+      records.set(config.id, record);
+      return {
+        id: config.id,
+        getInfo: () => ({ id: config.id, type: "mock-world", name: config.id }),
+        getCapabilities: () => ["movement.basic", "rotation.basic"],
+        connect: async () => {},
+        disconnect: async () => {},
+        run: async plan => { record.runs.push(plan); return { accepted: true }; },
+        startLoop: async plan => { record.runs.push(plan); record.loop = true; return { accepted: true }; },
+        stop: async () => { record.loop = false; record.stopped = true; },
+        subscribe: () => () => {}
+      };
+    });
+    const sessions = RobotProgrammerCore.WorldSessionManager.createSessionManager({ registry });
+    await sessions.connect("mock-world", { id: "world-a" });
+    await sessions.connect("mock-world", { id: "world-b" });
+    let program = RobotProgrammerCore.ProgramModel.createProgram();
+    program = RobotProgrammerCore.ProgramModel.addNode(program, {
+      id: "move-1", type: "move", position: { x: 200, y: 40 }, params: { count: 2 }
+    });
+    program = RobotProgrammerCore.ProgramModel.connectNodes(program, "start", "move-1");
+    const execution = RobotProgrammerCore.ExecutionController.createExecutionController(sessions);
+    const once = await execution.runOnce(program, "world-a");
+    const loop = await execution.startLoop(program, "world-b");
+    await execution.stop("world-a");
+    const secondStillRunning = execution.getState("world-b").running;
+    await execution.stop("world-b");
+    return {
+      onceAccepted: once.accepted,
+      loopAccepted: loop.accepted,
+      targetA: records.get("world-a").runs[0]?.targetWorldId,
+      targetB: records.get("world-b").runs[0]?.targetWorldId,
+      secondStillRunning,
+      stoppedA: records.get("world-a").stopped,
+      stoppedB: records.get("world-b").stopped
+    };
+  });
+  assert.equal(multiWorld.onceAccepted, true);
+  assert.equal(multiWorld.loopAccepted, true);
+  assert.equal(multiWorld.targetA, "world-a");
+  assert.equal(multiWorld.targetB, "world-b");
+  assert.equal(multiWorld.secondStillRunning, true);
+  assert.equal(multiWorld.stoppedA, true);
+  assert.equal(multiWorld.stoppedB, true);
 
   await page.evaluate(() => window.__graphTest.controller.destroy());
   console.log("Robot programmer browser smoke tests passed");

@@ -27,8 +27,8 @@
   const trailParticles = [];
   const TRAIL_LIFETIME = 0.62;
   const scanRipples = [];
-  const SCAN_LIFETIME = 0.52;
-  const SCAN_INTERVAL = 0.11;
+  const SCAN_LIFETIME = TRAIL_LIFETIME;
+  const SCAN_INTERVAL = 0.055;
   let scanHeld = false;
   let scanClock = 0;
 
@@ -129,27 +129,45 @@
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
     for (const ripple of scanRipples) {
-      const progress = Math.min(ripple.age / SCAN_LIFETIME, 1);
-      const radius = 1.5 + progress * 7;
-      const alpha = (1 - progress) * 0.9;
+      const progress = Math.min(ripple.age / TRAIL_LIFETIME, 1);
+      const radius = 3.5 + progress * 18;
+      const alpha = (1 - progress) * 0.58;
+      const lineWidth = 1.8 * (1 - progress) + 0.35;
       const x = ripple.x - worldLeft;
       const y = ripple.y - worldTop;
+
       context.save();
       context.globalAlpha = alpha;
-      context.strokeStyle = "#9af7ff";
-      context.lineWidth = 1.35 * (1 - progress) + 0.35;
-      context.shadowColor = "#42dfff";
-      context.shadowBlur = 9 * (1 - progress);
+      context.strokeStyle = "#8cefff";
+      context.lineWidth = lineWidth;
+      context.shadowColor = "#43dfff";
+      context.shadowBlur = 7 * (1 - progress);
       context.beginPath();
       context.arc(x, y, radius, 0, Math.PI * 2);
       context.stroke();
-      context.globalAlpha = alpha * 0.72;
-      context.fillStyle = "#c8ffff";
+
+      context.globalAlpha = alpha * 0.42;
+      context.shadowBlur = 0;
+      context.lineWidth = Math.max(0.45, lineWidth * 0.55);
       context.beginPath();
-      context.arc(x, y, 1.15 * (1 - progress * 0.35), 0, Math.PI * 2);
-      context.fill();
+      context.arc(x, y, radius * 0.72, 0, Math.PI * 2);
+      context.stroke();
       context.restore();
     }
+  }
+
+  function emitScan() {
+    // Emit the same expanding ring used by the movement trail,
+    // positioned ahead of the robot and spaced along the next tile.
+    const dx = -Math.sin(player.facingAngle);
+    const dy = Math.cos(player.facingAngle);
+    scanRipples.push({
+      x: player.x + dx * 31,
+      y: player.y + dy * 31,
+      age: 0,
+      radius: 3.5
+    });
+    if (scanRipples.length > 12) scanRipples.shift();
   }
 
   function emitScan() {

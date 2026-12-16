@@ -52,8 +52,16 @@
     catch (_) { return true; }
   }
 
-  function tileIdFor() {
-    return "plaster-wall";
+  function tileIdFor(x, y) {
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return "earth-warm";
+    // Stable coordinate hash: a light scatter of rock outcrops, identical
+    // after moving around the world or reopening the page.
+    let hash = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b);
+    hash ^= Math.imul(y ^ 0xc2b2ae35, 0x27d4eb2f);
+    hash ^= hash >>> 15;
+    hash = Math.imul(hash, 0x2c1b3c6d);
+    hash ^= hash >>> 12;
+    return (hash >>> 0) % 100 < 8 ? "stone-cliff" : "earth-warm";
   }
 
   function ensureVisibleTiles(width, height, worldLeft, worldTop) {
@@ -84,7 +92,7 @@
       height,
       worldX: worldLeft,
       worldY: worldTop,
-      defaultTileId: "plaster-wall",
+      defaultTileId: "earth-warm",
       variationProvider: tileWorld.variationProvider
     });
 
@@ -259,9 +267,9 @@
       throw new Error("Tile World Core modules are not available");
     }
     const loader = api.TextureLoader.createTextureLoader();
-    const [texture, plasterTexture] = await Promise.all([
+    const [texture, rockTexture] = await Promise.all([
       loader.load("/static/worlds/2d/underground-earth-atlas.webp?v=earth-variation-1"),
-      loader.load("/static/worlds/2d/textures/build_plaster_wall_psx.png?v=plaster-variation-1")
+      loader.load("/static/worlds/2d/textures/stone_cliff_rock_psx.png?v=rock-scatter-1")
     ]);
     explorerImage = new Image();
     explorerImage.onload = resize;
@@ -282,14 +290,13 @@
       height: 128
     })));
     registry.register(api.TileDefinition.create({
-      id: "plaster-wall",
-      texture: plasterTexture,
+      id: "stone-cliff",
+      texture: rockTexture,
       width: 128,
-      height: 128,
-      repeat: 1
+      height: 128
     }));
     const map = api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
-    // Keep the explorer on the original earth tile, not on the plaster surface.
+    // Keep the explorer on the original earth tile, away from scattered rock.
     map.setTile(0, 0, "earth-gravel", "ground");
     tileWorld = {
       map,

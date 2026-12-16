@@ -44,7 +44,7 @@ test("allows multiple incoming edges but only one outgoing edge per node", () =>
   program = model.connectNodes(program, "move-1", "turn-1");
   const secondIncoming = model.connectNodes(program, "move-2", "turn-1");
   assert.equal(secondIncoming.edges.filter(edge => edge.to === "turn-1").length, 2);
-  assert.throws(() => model.connectNodes(secondIncoming, "move-1", "move-2"), /cycle|outgoing/i);
+  assert.throws(() => model.connectNodes(secondIncoming, "turn-1", "move-1"), /cycle/i);
 });
 
 test("reconnecting an output replaces its previous edge", () => {

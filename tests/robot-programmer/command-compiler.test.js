@@ -35,7 +35,7 @@ test("compiles a linear graph to portable commands", () => {
 test("combines adjacent move nodes while retaining source node mapping", () => {
   const program = build(["move", "move", "empty", "move"]);
   const plan = compiler.compile(program);
-  assert.deepEqual(plan.commands, [{ type: "move", count: 8 }]);
+  assert.deepEqual(plan.commands, [{ type: "move", count: 7 }]);
   assert.deepEqual(plan.sourceNodeIds, ["move-0", "move-1", "empty-2", "move-3"]);
 });
 

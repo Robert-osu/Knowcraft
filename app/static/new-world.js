@@ -96,41 +96,40 @@
   }
 
   function drawTrail(width, height) {
+    if (!trailParticles.length) return;
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
-    for (const particle of trailParticles) {
-      const progress = Math.min(particle.age / TRAIL_LIFETIME, 1);
-      const alpha = (1 - progress) * 0.62;
-      const drift = 15 * progress;
-      const x = particle.x - particle.dx * drift - worldLeft;
-      const y = particle.y - particle.dy * drift - worldTop;
-      const sideX = -particle.dy;
-      const sideY = particle.dx;
-      const spread = 2.5 + progress * 5;
-      const rear = 5 + progress * 7;
+    const latest = trailParticles[trailParticles.length - 1];
+    const sideX = -latest.dy;
+    const sideY = latest.dx;
+    const rearX = player.x - latest.dx * 15 - worldLeft;
+    const rearY = player.y - latest.dy * 15 - worldTop;
 
-      // Two matching streaks fan out symmetrically behind the robot.
-      context.save();
-      context.globalAlpha = alpha;
-      context.strokeStyle = "#8cefff";
-      context.lineWidth = 2.1 * (1 - progress) + 0.45;
-      context.lineCap = "round";
-      context.shadowColor = "#43dfff";
-      context.shadowBlur = 6 * (1 - progress);
-      for (const side of [-1, 1]) {
-        context.beginPath();
-        context.moveTo(
-          x - particle.dx * 1.5 + sideX * side * 1.5,
-          y - particle.dy * 1.5 + sideY * side * 1.5
-        );
-        context.lineTo(
-          x - particle.dx * rear + sideX * side * spread,
-          y - particle.dy * rear + sideY * side * spread
-        );
-        context.stroke();
+    // Draw two continuous, wide trails from the robot's rear edges,
+    // following the recorded path of its previous movement.
+    context.save();
+    context.strokeStyle = "#8cefff";
+    context.lineWidth = 2.2;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.shadowColor = "#43dfff";
+    context.shadowBlur = 6;
+
+    for (const side of [-1, 1]) {
+      context.beginPath();
+      context.moveTo(rearX + sideX * side * 7, rearY + sideY * side * 7);
+      for (let i = trailParticles.length - 1; i >= 0; i -= 1) {
+        const particle = trailParticles[i];
+        const spreadX = -particle.dy;
+        const spreadY = particle.dx;
+        const x = particle.x - worldLeft + spreadX * side * 7;
+        const y = particle.y - worldTop + spreadY * side * 7;
+        context.lineTo(x, y);
       }
-      context.restore();
+      context.globalAlpha = 0.58;
+      context.stroke();
     }
+    context.restore();
   }
 
   function drawScan(width, height) {

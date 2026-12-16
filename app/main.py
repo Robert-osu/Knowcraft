@@ -3,7 +3,6 @@ from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import json
 import logging
-from pathlib import Path
 import uuid
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -16,9 +15,9 @@ from .flashcards import router as flashcards_router
 from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, Topic, TopicProgressEvent
 from .schemas import TopicOut, TopicUpdate
 from .startup import initialize_database
+from .storage import ANKI_MEDIA_DIR, SUBJECTS_DIR
 
-BASE_DIR = Path(__file__).resolve().parent
-ANKI_MEDIA_DIR = BASE_DIR.parent / "data" / "anki_media"
+BASE_DIR = __import__("pathlib").Path(__file__).resolve().parent
 ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -72,7 +71,7 @@ logger = logging.getLogger(__name__)
 
 @app.get("/api/subjects")
 def list_subjects():
-    subjects_dir = BASE_DIR.parent / "data" / "subjects"
+    subjects_dir = SUBJECTS_DIR
     subjects = []
     for curriculum_path in sorted(subjects_dir.glob("*.json")):
         if curriculum_path.name.startswith("_"):
@@ -129,7 +128,7 @@ def list_subjects():
 
 @app.post("/api/subjects", status_code=201)
 def create_subject(payload: SubjectCreate):
-    subjects_dir = BASE_DIR.parent / "data" / "subjects"
+    subjects_dir = SUBJECTS_DIR
     subjects_dir.mkdir(parents=True, exist_ok=True)
 
     existing_titles = set()

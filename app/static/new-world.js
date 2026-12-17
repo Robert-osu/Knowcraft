@@ -348,12 +348,6 @@
 
   const GROUND_CHUNK_TILES = 32;
   const GROUND_CHUNK_SIZE = GROUND_CHUNK_TILES * TILE_SIZE;
-  // Keep the shared terrain cache bounded by actual backing-store pixels,
-  // not by chunk count (one large chunk can cost several MiB).
-  const GROUND_CHUNK_CACHE_PIXEL_BUDGET = 8000000;
-  const groundChunkCache = new Map();
-  let groundChunkCachePixels = 0;
-  let groundChunkUseClock = 0;
 
   function releaseCanvas(canvas) {
     if (!canvas) return;
@@ -361,73 +355,29 @@
     canvas.height = 0;
   }
 
-  function removeGroundChunkCacheEntry(key) {
-    const entry = groundChunkCache.get(key);
-    if (!entry) return;
-    groundChunkCachePixels = Math.max(0,
-      groundChunkCachePixels - entry.canvas.width * entry.canvas.height);
-    groundChunkCache.delete(key);
-    releaseCanvas(entry.canvas);
-  }
-
-  function groundChunkKey(chunkX, chunkY, scale) {
-    return `${chunkX},${chunkY}:${scale.toFixed(3)}`;
-  }
-
-  function getGroundChunk(chunkX, chunkY, scale) {
-    const key = groundChunkKey(chunkX, chunkY, scale);
-    const cached = groundChunkCache.get(key);
-    if (cached) {
-      cached.lastUsed = ++groundChunkUseClock;
-      return cached.canvas;
+  const groundChunkCache = window.KnowcraftTileWorld?.GroundChunkCache?.create({
+    tileSize: TILE_SIZE,
+    chunkTiles: GROUND_CHUNK_TILES,
+    pixelBudget: 8000000,
+    groundColor: GROUND_COLOR,
+    createCanvas: () => document.createElement("canvas"),
+    renderChunk: (chunkContext, worldLeft, worldTop, chunkSize) => {
+      ensureVisibleTiles(chunkSize, chunkSize, worldLeft, worldTop);
+      tileWorld.renderer.render(chunkContext, tileWorld.map, tileWorld.registry, {
+        width: chunkSize,
+        height: chunkSize,
+        worldX: worldLeft,
+        worldY: worldTop,
+        defaultTileId: "earth",
+        variationProvider: tileWorld.variationProvider,
+        tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster",
+        skipElevated: true,
+        clearBackground: false
+      });
     }
-
-    const worldLeft = chunkX * GROUND_CHUNK_SIZE;
-    const worldTop = chunkY * GROUND_CHUNK_SIZE;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.ceil(GROUND_CHUNK_SIZE * scale));
-    canvas.height = Math.max(1, Math.ceil(GROUND_CHUNK_SIZE * scale));
-    const chunkContext = canvas.getContext("2d", { alpha: false });
-    if (!chunkContext) return null;
-
-    chunkContext.setTransform(scale, 0, 0, scale, 0, 0);
-    chunkContext.fillStyle = GROUND_COLOR;
-    chunkContext.fillRect(0, 0, GROUND_CHUNK_SIZE, GROUND_CHUNK_SIZE);
-
-    // Each chunk owns its terrain render. Neighboring chunks remain reusable
-    // when the camera moves or a different chunk becomes dirty.
-    ensureVisibleTiles(GROUND_CHUNK_SIZE, GROUND_CHUNK_SIZE, worldLeft, worldTop);
-    tileWorld.renderer.render(chunkContext, tileWorld.map, tileWorld.registry, {
-      width: GROUND_CHUNK_SIZE,
-      height: GROUND_CHUNK_SIZE,
-      worldX: worldLeft,
-      worldY: worldTop,
-      defaultTileId: "earth",
-      variationProvider: tileWorld.variationProvider,
-      tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster",
-      skipElevated: true,
-      clearBackground: false
-    });
-
-    const pixelCount = canvas.width * canvas.height;
-    // Oversized chunks are still usable for this draw, but are not retained.
-    if (pixelCount <= GROUND_CHUNK_CACHE_PIXEL_BUDGET) {
-      groundChunkCache.set(key, { canvas, lastUsed: ++groundChunkUseClock });
-      groundChunkCachePixels += pixelCount;
-      while (groundChunkCachePixels > GROUND_CHUNK_CACHE_PIXEL_BUDGET) {
-        let oldestKey = null;
-        let oldestUse = Infinity;
-        for (const [entryKey, entry] of groundChunkCache) {
-          if (entry.lastUsed < oldestUse) {
-            oldestUse = entry.lastUsed;
-            oldestKey = entryKey;
-          }
-        }
-        if (oldestKey === null) break;
-        removeGroundChunkCacheEntry(oldestKey);
-      }
-    }
-    return canvas;
+  });
+  if (!groundChunkCache) {
+    throw new Error("Ground chunk cache module must load before the game renderer");
   }
 
   function drawGroundChunkRegion(bufferContext, region, bufferWorldLeft, bufferWorldTop, scale) {
@@ -438,7 +388,7 @@
 
     for (let chunkY = firstChunkY; chunkY <= lastChunkY; chunkY += 1) {
       for (let chunkX = firstChunkX; chunkX <= lastChunkX; chunkX += 1) {
-        const chunkCanvas = getGroundChunk(chunkX, chunkY, scale);
+        const chunkCanvas = groundChunkCache.get(chunkX, chunkY, scale);
         if (!chunkCanvas) continue;
         // Adjacent chunks can land on fractional backing-store pixels when
         // the large viewport uses an adaptive render scale. Extend each opaque
@@ -456,12 +406,7 @@
   }
 
   function invalidateGroundChunk(tileX, tileY) {
-    const chunkX = Math.floor(tileX / GROUND_CHUNK_TILES);
-    const chunkY = Math.floor(tileY / GROUND_CHUNK_TILES);
-    const prefix = `${chunkX},${chunkY}:`;
-    for (const key of [...groundChunkCache.keys()]) {
-      if (key.startsWith(prefix)) removeGroundChunkCacheEntry(key);
-    }
+    groundChunkCache.invalidateTile(tileX, tileY);
     // Recompose every viewport buffer from cached chunks on its next frame.
     // The compact canvas and expanded modal keep independent compositing
     // surfaces, so clearing only the currently active one leaves stale terrain.

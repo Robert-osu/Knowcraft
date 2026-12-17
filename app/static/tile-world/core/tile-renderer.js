@@ -12,6 +12,7 @@
     const background = config.background || "#78945f";
     const imageSmoothing = config.imageSmoothing !== false;
     const silhouetteCache = new WeakMap();
+    const preparedSceneCaches = new WeakMap();
 
     function getSilhouette(texture, source) {
       if (!texture || typeof texture !== "object") return null;
@@ -348,91 +349,111 @@
       const layerNames = map.getLayers();
       const defaultTileId = view.defaultTileId || null;
       const defaultTile = defaultTileId ? registry.get(defaultTileId) : null;
-      const rockCells = [];
-      const propCells = [];
-      for (let y = startY; y < endY; y += 1) {
-        for (let x = startX; x < endX; x += 1) {
-          const screenX = (x * map.tileWidth - worldX) * zoom + offsetX;
-          const screenY = (y * map.tileHeight - worldY) * zoom + offsetY;
-          const transform = transformFor(x, y);
-          if (defaultTile && !map.getTile(x, y, "ground")) {
-            drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, transform);
-          }
-          layerNames.forEach(layerName => {
-            const cell = map.getTile(x, y, layerName);
-            if (!cell) return;
-            const definition = registry.get(cell.tileId);
-            if (!definition) return;
-            if (getElevation(definition) > 0) {
-              if (view.skipElevated) return;
-              // Keep every visible rock tile until connected clusters are built.
-              // Filtering individual tiles here splits a merged cliff whenever
-              // the explorer crosses its depth boundary, changing its texture
-              // mask and making the surface appear to flicker.
-              rockCells.push({ x, y, cell, definition, layerName, elevation: getElevation(definition) });
-              return;
-            }
-            if (typeof view.tileFilter === "function" && !view.tileFilter(definition, cell, x, y, layerName)) return;
-            if (definition.appearance?.renderMode === "prop") {
-              propCells.push({ x, y, definition, screenX, screenY, layerName });
-              return;
-            }
-            drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform);
-          });
-        }
+      const sceneCacheEnabled = typeof view.sceneCacheKey === "string" && view.sceneCacheKey.length > 0;
+      const cacheStartX = sceneCacheEnabled ? Math.floor((startX - 32) / 32) * 32 : startX;
+      const cacheStartY = sceneCacheEnabled ? Math.floor((startY - 32) / 32) * 32 : startY;
+      const cacheEndX = sceneCacheEnabled ? Math.ceil((endX + 32) / 32) * 32 : endX;
+      const cacheEndY = sceneCacheEnabled ? Math.ceil((endY + 32) / 32) * 32 : endY;
+      const cacheKey = [
+        view.sceneCacheKey || "uncached",
+        Number(map.revision) || 0,
+        cacheStartX, cacheStartY, cacheEndX, cacheEndY,
+        zoom
+      ].join(":");
+      let mapSceneCaches = sceneCacheEnabled ? preparedSceneCaches.get(map) : null;
+      if (sceneCacheEnabled && !mapSceneCaches) {
+        mapSceneCaches = new Map();
+        preparedSceneCaches.set(map, mapSceneCaches);
       }
+      let scene = sceneCacheEnabled ? mapSceneCaches.get(cacheKey) : null;
 
       const elevationAt = (x, y, layerName) => {
         const neighbor = map.getTile(x, y, layerName);
         if (!neighbor) return 0;
         return getElevation(registry.get(neighbor.tileId));
       };
-      const pending = new Map(rockCells.map(item => [item.x + "," + item.y + "," + item.layerName, item]));
-      const clusters = [];
-      while (pending.size) {
-        const first = pending.values().next().value;
-        pending.delete(first.x + "," + first.y + "," + first.layerName);
-        const cluster = [first];
-        const queue = [first];
-        while (queue.length) {
-          const current = queue.pop();
-          for (const [nx, ny] of [[current.x + 1, current.y], [current.x - 1, current.y], [current.x, current.y + 1], [current.x, current.y - 1]]) {
-            const key = nx + "," + ny + "," + current.layerName;
-            const neighbor = pending.get(key);
-            if (neighbor && neighbor.cell.tileId === first.cell.tileId &&
-                neighbor.elevation === first.elevation) {
-              pending.delete(key);
-              cluster.push(neighbor);
-              queue.push(neighbor);
+
+      if (!scene) {
+        const rockCells = [];
+        const propCells = [];
+        const scanStartX = sceneCacheEnabled ? cacheStartX : startX;
+        const scanStartY = sceneCacheEnabled ? cacheStartY : startY;
+        const scanEndX = sceneCacheEnabled ? cacheEndX : endX;
+        const scanEndY = sceneCacheEnabled ? cacheEndY : endY;
+
+        for (let y = scanStartY; y < scanEndY; y += 1) {
+          for (let x = scanStartX; x < scanEndX; x += 1) {
+            const screenX = (x * map.tileWidth - worldX) * zoom + offsetX;
+            const screenY = (y * map.tileHeight - worldY) * zoom + offsetY;
+            const transform = transformFor(x, y);
+            if (!sceneCacheEnabled && defaultTile && !map.getTile(x, y, "ground")) {
+              drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, transform);
             }
+            layerNames.forEach(layerName => {
+              const cell = map.getTile(x, y, layerName);
+              if (!cell) return;
+              const definition = registry.get(cell.tileId);
+              if (!definition) return;
+              const elevation = getElevation(definition);
+              if (elevation > 0) {
+                if (view.skipElevated) return;
+                rockCells.push({ x, y, cell, definition, layerName, elevation });
+                return;
+              }
+              if (typeof view.tileFilter === "function" && !view.tileFilter(definition, cell, x, y, layerName)) return;
+              if (definition.appearance?.renderMode === "prop") {
+                propCells.push({ x, y, definition, layerName });
+                return;
+              }
+              if (!sceneCacheEnabled) {
+                drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform);
+              }
+            });
           }
         }
-        const grouped = { cells: cluster, definition: first.definition };
-        if (typeof view.clusterFilter !== "function" || view.clusterFilter(grouped)) {
-          clusters.push(grouped);
-        }
-      }
 
-      // Shadows use 8-way connectivity so rocks touching diagonally cast
-      // one continuous silhouette. The actual rock tops remain 4-way clustered
-      // above, preserving their existing texture and geometry rules.
-      const shadowPending = new Map();
-      for (const cluster of clusters) {
-        for (const cell of cluster.cells) {
-          shadowPending.set(cell.x + "," + cell.y + "," + cell.layerName, cell);
+        const pending = new Map(rockCells.map(item => [item.x + "," + item.y + "," + item.layerName, item]));
+        const clusters = [];
+        while (pending.size) {
+          const first = pending.values().next().value;
+          pending.delete(first.x + "," + first.y + "," + first.layerName);
+          const cluster = [first];
+          const queue = [first];
+          while (queue.length) {
+            const current = queue.pop();
+            for (const [nx, ny] of [[current.x + 1, current.y], [current.x - 1, current.y], [current.x, current.y + 1], [current.x, current.y - 1]]) {
+              const key = nx + "," + ny + "," + current.layerName;
+              const neighbor = pending.get(key);
+              if (neighbor && neighbor.cell.tileId === first.cell.tileId &&
+                  neighbor.elevation === first.elevation) {
+                pending.delete(key);
+                cluster.push(neighbor);
+                queue.push(neighbor);
+              }
+            }
+          }
+          const grouped = { cells: cluster, definition: first.definition };
+          if (typeof view.clusterFilter !== "function" || view.clusterFilter(grouped)) {
+            const clusterIndex = clusters.length;
+            for (const cell of cluster) cell.clusterIndex = clusterIndex;
+            grouped.depth = Math.max(...cluster.map(cell => cell.y)) * tileHeight + tileHeight * 0.43;
+            clusters.push(grouped);
+          }
         }
-      }
-      const drawShadowGroups = (sourceClusters, targetContext) => {
+
+        // Pre-group diagonal shadow silhouettes. During movement, groups are
+        // only split into back/front cell lists; no flood-fill is repeated.
         const shadowPending = new Map();
-        for (const cluster of sourceClusters) {
+        for (const cluster of clusters) {
           for (const cell of cluster.cells) {
             shadowPending.set(cell.x + "," + cell.y + "," + cell.layerName, cell);
           }
         }
+        const shadowGroups = [];
         while (shadowPending.size) {
           const first = shadowPending.values().next().value;
           shadowPending.delete(first.x + "," + first.y + "," + first.layerName);
-          const shadowGroup = [first];
+          const group = [first];
           const queue = [first];
           while (queue.length) {
             const current = queue.pop();
@@ -444,48 +465,66 @@
                 if (neighbor && neighbor.cell.tileId === first.cell.tileId &&
                     neighbor.elevation === first.elevation) {
                   shadowPending.delete(key);
-                  shadowGroup.push(neighbor);
+                  group.push(neighbor);
                   queue.push(neighbor);
                 }
               }
             }
           }
-          drawRockClusterShadow(targetContext, shadowGroup, tileWidth, tileHeight,
-            zoom, worldX, worldY, offsetX, offsetY);
+          shadowGroups.push(group);
         }
-      };
-      if (depthSplit) {
-        const splitDepth = Number(depthSplit.splitY) || 0;
-        const behindClusters = clusters.filter(cluster =>
-          Math.max(...cluster.cells.map(cell => cell.y)) * map.tileHeight + map.tileHeight * 0.43 <= splitDepth);
-        const frontClusters = clusters.filter(cluster =>
-          Math.max(...cluster.cells.map(cell => cell.y)) * map.tileHeight + map.tileHeight * 0.43 > splitDepth);
-        drawShadowGroups(behindClusters, context);
-        drawShadowGroups(frontClusters, frontContext);
-      } else {
-        drawShadowGroups(clusters, context);
+
+        const drawables = [
+          ...clusters.map(cluster => ({ type: "rock", depth: cluster.depth, cluster })),
+          ...propCells.map(prop => ({
+            type: "prop",
+            depth: prop.y * tileHeight + tileHeight * 0.5,
+            prop
+          }))
+        ].sort((a, b) => a.depth - b.depth);
+
+        scene = { clusters, propCells, shadowGroups, drawables };
+        if (sceneCacheEnabled) {
+          mapSceneCaches.set(cacheKey, scene);
+          while (mapSceneCaches.size > 4) {
+            mapSceneCaches.delete(mapSceneCaches.keys().next().value);
+          }
+        }
       }
 
-      // Elevation is real geometry: exposed south edges become vertical faces
-      // between the raised top and the lower neighboring surface. Faces are
-      // painted first; continuous top textures are painted afterward.
-      // Paint rocks and tall props in one back-to-front depth order.
-      // Previously props were drawn during tile traversal and every rock top
-      // was painted afterward, so even a rock farther down-screen could cover
-      // a crystal located behind it.
-      const drawables = [
-        ...clusters.map(cluster => ({
-          type: "rock",
-          depth: Math.max(...cluster.cells.map(cell => cell.y)) * tileHeight + tileHeight * 0.43,
-          cluster
-        })),
-        ...propCells.map(prop => ({
-          type: "prop",
-          depth: prop.y * tileHeight + tileHeight * 0.5,
-          prop
-        }))
-      ].sort((a, b) => a.depth - b.depth);
+      const { clusters, propCells, shadowGroups, drawables } = scene;
+      if (depthSplit) {
+        const splitDepth = Number(depthSplit.splitY) || 0;
+        const behindCellsByGroup = [];
+        const frontCellsByGroup = [];
+        for (const shadowGroup of shadowGroups) {
+          const behindCells = [];
+          const frontCells = [];
+          for (const cell of shadowGroup) {
+            const cluster = clusters[cell.clusterIndex];
+            if (cluster && cluster.depth <= splitDepth) behindCells.push(cell);
+            else if (cluster) frontCells.push(cell);
+          }
+          if (behindCells.length) behindCellsByGroup.push(behindCells);
+          if (frontCells.length) frontCellsByGroup.push(frontCells);
+        }
+        for (const group of behindCellsByGroup) {
+          drawRockClusterShadow(context, group, tileWidth, tileHeight,
+            zoom, worldX, worldY, offsetX, offsetY);
+        }
+        for (const group of frontCellsByGroup) {
+          drawRockClusterShadow(frontContext, group, tileWidth, tileHeight,
+            zoom, worldX, worldY, offsetX, offsetY);
+        }
+      } else {
+        for (const group of shadowGroups) {
+          drawRockClusterShadow(context, group, tileWidth, tileHeight,
+            zoom, worldX, worldY, offsetX, offsetY);
+        }
+      }
 
+      // Static depth order is prepared with the obstacle scene, not sorted
+      // again on every animation frame.
       for (const item of drawables) {
         const depth = item.depth;
         const targetContext = depthSplit && depth > (Number(depthSplit.splitY) || 0)
@@ -493,7 +532,9 @@
           : context;
         if (item.type === "prop") {
           const prop = item.prop;
-          drawProp(targetContext, prop.definition, prop.screenX, prop.screenY, tileWidth, tileHeight);
+          const propScreenX = (prop.x * map.tileWidth - worldX) * zoom + offsetX;
+          const propScreenY = (prop.y * map.tileHeight - worldY) * zoom + offsetY;
+          drawProp(targetContext, prop.definition, propScreenX, propScreenY, tileWidth, tileHeight);
           continue;
         }
         const cluster = item.cluster;

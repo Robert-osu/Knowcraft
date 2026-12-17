@@ -9,11 +9,13 @@ use crate::geometry::{build_chunk_mesh, decode_tile_records, Vertex, CHUNK_TILES
 const SHADER: &str = include_str!("shaders/world.wgsl");
 const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 2] =
     wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2];
+const MAX_GPU_CHUNKS: usize = 256;
 
 struct GpuChunk {
     revision: u32,
     vertex_buffer: wgpu::Buffer,
     vertex_count: u32,
+    last_used: u64,
 }
 
 /// Long-lived WebGPU renderer. Device, atlas, pipeline and chunk buffers survive
@@ -32,6 +34,7 @@ pub struct WebGpuRenderer {
     atlas_bind_group: wgpu::BindGroup,
     atlas_rects: Vec<f32>,
     chunks: HashMap<(i32, i32), GpuChunk>,
+    use_clock: u64,
 }
 
 #[wasm_bindgen]
@@ -212,6 +215,7 @@ impl WebGpuRenderer {
             atlas_bind_group,
             atlas_rects: atlas_rects.to_vec(),
             chunks: HashMap::new(),
+            use_clock: 0,
         })
     }
 
@@ -223,8 +227,18 @@ impl WebGpuRenderer {
         revision: u32,
         tile_records: &[u8],
     ) -> Result<bool, JsValue> {
-        if self.chunks.get(&(chunk_x, chunk_y)).is_some_and(|chunk| chunk.revision == revision) {
-            return Ok(false);
+        self.use_clock = self.use_clock.wrapping_add(1);
+        if let Some(chunk) = self.chunks.get_mut(&(chunk_x, chunk_y)) {
+            if chunk.revision == revision {
+                chunk.last_used = self.use_clock;
+                return Ok(false);
+            }
+        } else if self.chunks.len() >= MAX_GPU_CHUNKS {
+            if let Some(oldest_key) = self.chunks.iter()
+                .min_by_key(|(_, chunk)| chunk.last_used)
+                .map(|(key, _)| *key) {
+                self.chunks.remove(&oldest_key);
+            }
         }
         let tiles = decode_tile_records(tile_records)
             .map_err(|error| JsValue::from_str(error))?;
@@ -246,6 +260,7 @@ impl WebGpuRenderer {
             revision,
             vertex_buffer,
             vertex_count,
+            last_used: self.use_clock,
         });
         Ok(true)
     }
@@ -273,7 +288,7 @@ impl WebGpuRenderer {
         let camera = CameraUniform::fit_viewport(world_left, world_top, world_width, world_height);
         self.queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&camera));
 
-        let frame = self.surface.get_current_texture()
+        let view_right = world_left + world_width.max(1.0);\n        let view_bottom = world_top + world_height.max(1.0);\n        self.use_clock = self.use_clock.wrapping_add(1);\n\n        let frame = self.surface.get_current_texture()
             .map_err(|error| JsValue::from_str(&format!("Could not acquire WebGPU frame: {error}")))?;
         let view = frame.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -297,8 +312,16 @@ impl WebGpuRenderer {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.camera_bind_group, &[]);
             pass.set_bind_group(1, &self.atlas_bind_group, &[]);
-            for chunk in self.chunks.values() {
-                if chunk.vertex_count == 0 { continue; }
+            for ((chunk_x, chunk_y), chunk) in self.chunks.iter_mut() {
+                let chunk_left = *chunk_x as f32 * CHUNK_TILES as f32 * TILE_SIZE;
+                let chunk_top = *chunk_y as f32 * CHUNK_TILES as f32 * TILE_SIZE;
+                let chunk_right = chunk_left + CHUNK_TILES as f32 * TILE_SIZE;
+                let chunk_bottom = chunk_top + CHUNK_TILES as f32 * TILE_SIZE;
+                if chunk_right <= world_left || chunk_left >= view_right ||
+                    chunk_bottom <= world_top || chunk_top >= view_bottom || chunk.vertex_count == 0 {
+                    continue;
+                }
+                chunk.last_used = self.use_clock;
                 pass.set_vertex_buffer(0, chunk.vertex_buffer.slice(..));
                 pass.draw(0..chunk.vertex_count, 0..1);
             }

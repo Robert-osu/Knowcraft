@@ -157,8 +157,6 @@
   const player = { x: TILE_SIZE / 2, y: TILE_SIZE / 2, facingAngle: savedFacingAngle };
   const pressedKeys = new Set();
   const MOVE_SPEED = 150;
-  let movementFrame = 0;
-  let previousFrameTime = 0;
   let fpsTimer = 0;
   let fpsLastSample = 0;
   let fpsSampleFrames = 0;
@@ -685,10 +683,26 @@
     resize();
   }
 
+  const worldLoop = window.KnowcraftTileWorld?.WorldLoop?.create({
+    isPaused: () => modalPaused,
+    isActive,
+    hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanHeld ||
+      miningMode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 || miningEffects.length > 0,
+    onFrame: delta => updateWorldFrame(delta),
+    onInactive: () => {
+      trailParticles.length = 0;
+      scanRipples.length = 0;
+      collisionReturn = null;
+    }
+  });
+  if (!worldLoop) throw new Error("World loop module must load before the game renderer");
+
   function stopMovementLoop() {
-    if (movementFrame) cancelAnimationFrame(movementFrame);
-    movementFrame = 0;
-    previousFrameTime = 0;
+    worldLoop.stop();
+  }
+
+  function startMovementLoop() {
+    worldLoop.start();
   }
 
   const playerControllerState = {
@@ -728,26 +742,8 @@
   });
   if (!playerController) throw new Error("Player controller module must load before the game renderer");
 
-  function movementTick(timestamp) {
-    movementFrame = 0;
+  function updateWorldFrame(delta) {
     fpsSampleFrames += 1;
-    if (modalPaused) {
-      previousFrameTime = 0;
-      return;
-    }
-    if (!isActive()) {
-      trailParticles.length = 0;
-      scanRipples.length = 0;
-      collisionReturn = null;
-      previousFrameTime = 0;
-      return;
-    }
-    if (pressedKeys.size === 0 && !settling && !collisionReturn && !scanHeld && miningMode === "off" && trailParticles.length === 0 && scanRipples.length === 0 && miningEffects.length === 0) {
-      previousFrameTime = 0;
-      return;
-    }
-    const delta = previousFrameTime ? Math.min((timestamp - previousFrameTime) / 1000, 0.05) : 0;
-    previousFrameTime = timestamp;
     const miningNow = Date.now();
     if ((miningMode === "preparing" || miningMode === "disabling") && miningNow >= miningTransitionEndsAt) {
       if (miningMode === "preparing") {
@@ -865,15 +861,6 @@
       // Progress-only UI frames update the transparent overlay without repainting the world.
       resizeUI();
     }
-    movementFrame = requestAnimationFrame(movementTick);
-  }
-
-  function startMovementLoop() {
-    if (!modalPaused && !movementFrame && (pressedKeys.size || settling || collisionReturn || scanHeld || miningMode !== "off" || trailParticles.length || scanRipples.length || miningEffects.length) && isActive()) {
-      movementFrame = requestAnimationFrame(movementTick);
-    }
-  }
-
   function inspectCurrentTile() {
     if (!tileWorld?.entityRegistry) return null;
 
@@ -997,7 +984,7 @@
       stopMovementLoop();
       stopFpsCounter();
     } else {
-      previousFrameTime = 0;
+      worldLoop.resetClock();
       startFpsCounter();
     }
   }

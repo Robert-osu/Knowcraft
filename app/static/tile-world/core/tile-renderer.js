@@ -374,6 +374,9 @@
       for (const bitmap of bitmaps) {
         const screenX = (bitmap.originX - worldX) * zoom + offsetX;
         const screenY = (bitmap.originY - worldY) * zoom + offsetY;
+        // Skip cached spatial groups that do not intersect this viewport.
+        if (screenX >= width || screenY >= height ||
+            screenX + bitmap.width <= 0 || screenY + bitmap.height <= 0) continue;
         context.drawImage(bitmap.canvas, screenX, screenY, bitmap.width, bitmap.height);
       }
     }

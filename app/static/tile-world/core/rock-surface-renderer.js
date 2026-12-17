@@ -65,7 +65,6 @@
           rows.push({
             y: row.y,
             depth: row.depth,
-            rowDepth: row.y * 0 + row.y,
             runs
           });
         }

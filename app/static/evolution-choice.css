@@ -1,4 +1,4 @@
-/* Full-screen first-form selection */
+/* Initial-form selection modal, constrained to the playable canvas frame. */
 body.evolution-choice-open {
   overflow: hidden;
 }
@@ -10,6 +10,7 @@ body.evolution-choice-open {
   place-items: center;
   padding: clamp(18px, 4vw, 64px);
   overflow: auto;
+  border-radius: 18px;
   color: #edf4ff;
   background: #07111f;
   opacity: 1;

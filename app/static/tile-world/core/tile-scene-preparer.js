@@ -23,13 +23,11 @@
       const scratch = scene.drawableQueryScratch || (scene.drawableQueryScratch = []);
       const sources = scene.drawableQuerySources || (scene.drawableQuerySources = []);
       const offsets = scene.drawableQueryOffsets || (scene.drawableQueryOffsets = []);
-      const heap = scene.drawableQueryHeap || (scene.drawableQueryHeap = []);
       const stamp = (scene.drawableQueryStamp || 0) + 1;
       scene.drawableQueryStamp = stamp;
       scratch.length = 0;
       sources.length = 0;
       offsets.length = 0;
-      heap.length = 0;
 
       const addSource = source => {
         if (!source || source.length === 0) return;
@@ -44,58 +42,21 @@
         }
       }
 
-      // Merge the already depth-sorted chunk lists with a min-heap.
-      // This reduces the per-item source scan from O(chunks) to O(log(chunks)).
-      // Source index breaks equal-depth ties exactly like the former linear scan.
-      const less = (leftIndex, rightIndex) => {
-        const left = sources[leftIndex][offsets[leftIndex]];
-        const right = sources[rightIndex][offsets[rightIndex]];
-        return left.depth < right.depth ||
-          (left.depth === right.depth && leftIndex < rightIndex);
-      };
-      const pushSource = sourceIndex => {
-        let index = heap.length;
-        heap.push(sourceIndex);
-        while (index > 0) {
-          const parent = (index - 1) >>> 1;
-          if (!less(heap[index], heap[parent])) break;
-          const value = heap[index];
-          heap[index] = heap[parent];
-          heap[parent] = value;
-          index = parent;
-        }
-      };
-      const siftRootDown = () => {
-        let index = 0;
-        while (true) {
-          const left = index * 2 + 1;
-          if (left >= heap.length) break;
-          const right = left + 1;
-          let smallest = left;
-          if (right < heap.length && less(heap[right], heap[left])) smallest = right;
-          if (!less(heap[smallest], heap[index])) break;
-          const value = heap[index];
-          heap[index] = heap[smallest];
-          heap[smallest] = value;
-          index = smallest;
-        }
-      };
-
-      for (let sourceIndex = 0; sourceIndex < sources.length; sourceIndex += 1) {
-        if (sources[sourceIndex].length) pushSource(sourceIndex);
-      }
-      while (heap.length) {
-        const sourceIndex = heap[0];
-        const bestItem = sources[sourceIndex][offsets[sourceIndex]++];
-        if (offsets[sourceIndex] >= sources[sourceIndex].length) {
-          const last = heap.pop();
-          if (heap.length) {
-            heap[0] = last;
-            siftRootDown();
+      // Each spatial chunk is populated from the globally depth-sorted drawable
+      // list. Merge those already-sorted lists instead of sorting all candidates
+      // again on every fallback frame.
+      while (true) {
+        let bestSource = -1;
+        let bestItem = null;
+        for (let sourceIndex = 0; sourceIndex < sources.length; sourceIndex += 1) {
+          const item = sources[sourceIndex][offsets[sourceIndex]];
+          if (item && (!bestItem || item.depth < bestItem.depth)) {
+            bestItem = item;
+            bestSource = sourceIndex;
           }
-        } else {
-          siftRootDown();
         }
+        if (bestSource < 0) break;
+        offsets[bestSource] += 1;
         if (bestItem.drawableQueryStamp === stamp) continue;
         bestItem.drawableQueryStamp = stamp;
         const bounds = bestItem.bounds;

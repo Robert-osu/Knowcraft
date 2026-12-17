@@ -1,10 +1,24 @@
 /* Sidebar voxel island canvas. */
 .sidebar-island { contain: layout paint; position: relative; }
 .sidebar-island canvas { outline: none; }
+#sidebar-world-ground-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  pointer-events: none;
+}
+#sidebar-world-ground-canvas[hidden] { display: none !important; }
 .sidebar-world-ui-canvas {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   display: block;
   width: 100%;
   height: 100%;
@@ -15,10 +29,12 @@
   pointer-events: none;
 }
 .sidebar-world-ui-canvas[hidden] { display: none !important; }
-#sidebar-world-canvas { position: relative; z-index: 0; }
+#sidebar-world-canvas { position: relative; z-index: 1; background: transparent; }
 .island-game-frame, .programmer-island-canvas-host { position: relative; }
 .island-game-frame #sidebar-world-canvas,
-.programmer-island-canvas-host #sidebar-world-canvas { position: relative; z-index: 0; }
+.programmer-island-canvas-host #sidebar-world-canvas { position: relative; z-index: 1; background: transparent; }
+.island-game-frame #sidebar-world-ground-canvas,
+.programmer-island-canvas-host #sidebar-world-ground-canvas { position: absolute; inset: 0; z-index: 0; background: transparent; }
 
 
 /* Centered, full-window island view. The existing WebGL canvas is moved,
@@ -60,11 +76,17 @@
 
 /* The UI canvas must stay transparent above the world canvas.
    The generic game-canvas background below would otherwise tint the whole viewport. */
+.island-game-frame canvas#sidebar-world-ground-canvas,
+.island-game-frame canvas#sidebar-world-ground-canvas:active,
+.island-game-frame canvas#sidebar-world-canvas,
+.island-game-frame canvas#sidebar-world-canvas:active {
+  background: transparent;
+}
 .island-game-frame canvas.sidebar-world-ui-canvas,
 .island-game-frame canvas.sidebar-world-ui-canvas:active {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   background: transparent;
   cursor: default;
   pointer-events: none;

@@ -744,6 +744,9 @@
     miningTransitionEndsAt = 0;
     miningTransitionDuration = MINING_TRANSITION_DURATION;
     nextMiningAt = 0;
+    // Clear the previous mining status immediately; otherwise the canvas can
+    // retain the last "disabling" frame after the mode has switched off.
+    resize();
   }
 
   function stopMovementLoop() {

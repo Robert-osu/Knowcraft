@@ -91,7 +91,7 @@
 
       if (state.scanHeld && state.scanTarget && !state.inspectedEntity) {
         const progress = Math.min(1, state.scanProgress / state.scanDuration);
-        const centerX = width / 2;
+        const centerX = viewWidth / 2;
         const centerY = 64;
         context.save();
         context.fillStyle = "rgba(15, 20, 24, 0.9)";

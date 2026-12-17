@@ -10,6 +10,7 @@
     "/static/tile-world/core/tile-variation-generator.js?v=tile-variation-1",
     "/static/tile-world/core/tile-distribution.js?v=tile-distribution-1",
     "/static/tile-world/core/world-durability.js?v=world-durability-1",
+    "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",
     "/static/tile-world/core/tile-renderer.js?v=rock-drawable-fragments-1"
   ];
 

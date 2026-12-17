@@ -88,7 +88,7 @@ body.evolution-choice-open { overflow: hidden; }
   font-family: 'Roboto Condensed', sans-serif;
   margin: 0;
   color: #c8eafa;
-  font-size: calc(clamp(9px, 1.05vw, 13px) + 4px);
+  font-size: calc(clamp(9px, 1.05vw, 13px) + 2px);
   line-height: 1.25;
 }
 .evolution-choice-options {
@@ -252,7 +252,7 @@ body.evolution-choice-open { overflow: hidden; }
   .evolution-choice-heading { width: 70%; }
   .evolution-choice-eyebrow { font-size: 6px; }
   .evolution-choice-heading h1 { font-size: clamp(13px, 3.5vw, 19px); }
-  .evolution-choice-description { font-size: calc(clamp(7px, 2vw, 10px) + 4px); }
+  .evolution-choice-description { font-size: calc(clamp(7px, 2vw, 10px) + 2px); }
   .evolution-choice-options { width: 100%; gap: 6px; }
   .evolution-choice-card-content { left: 9%; right: 9%; top: 57%; bottom: 7%; }
   .evolution-choice-status { font-size: 6px; margin-bottom: 4px; }

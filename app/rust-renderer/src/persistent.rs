@@ -332,7 +332,7 @@ impl WebGpuRenderer {
     }
 
     #[wasm_bindgen(getter, js_name = chunkCount)]
-    pub fn chunk_count(&self) -> usize {
-        self.chunks.len()
+    pub fn chunk_count(&self) -> u32 {
+        self.chunks.len() as u32
     }
 }

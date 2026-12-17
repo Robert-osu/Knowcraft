@@ -1532,13 +1532,25 @@
     zoomed = true;
     try { localStorage.setItem(ZOOM_STORAGE_KEY, "true"); } catch (_) { /* Storage may be unavailable. */ }
     overlay.hidden = false;
+    overlay.setAttribute("aria-modal", "true");
     canvas.style.width = "";
     canvas.style.height = "";
     gameFrame.append(groundCanvas, canvas, uiCanvas);
     activeViewport = gameFrame;
     if (window.AppModalManager) window.AppModalManager.open(overlay);
     document.body.classList.add("island-zoom-open");
+
+    // The modal can be restored during startup while the page is still
+    // applying its persisted layout. Redraw after the frame has a real size,
+    // not only during the synchronous open call.
     resize();
+    requestAnimationFrame(() => {
+      if (!zoomed || !gameFrame?.isConnected) return;
+      resize();
+      requestAnimationFrame(() => {
+        if (zoomed && gameFrame?.isConnected) resize();
+      });
+    });
     overlay.querySelector("button")?.focus();
   }
 

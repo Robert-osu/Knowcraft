@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knowcraft — Rust + WebGPU test</title>
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #10182b; color: #edf2ff; }
+    body { max-width: 900px; margin: 32px auto; padding: 0 20px; }
+    canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid #52617d; border-radius: 12px; background: #111b35; }
+    #status { min-height: 3em; color: #b9c8e8; }
+    a { color: #9bc8ff; }
+  </style>
+</head>
+<body>
+  <h1>Rust + WebAssembly + WebGPU</h1>
+  <p>Изолированная проверка нового GPU-пути. Игровой Canvas 2D-рендерер не используется и не изменяется.</p>
+  <canvas id="rust-webgpu-canvas" width="1280" height="720"></canvas>
+  <p id="status" role="status">Загрузка WASM-модуля…</p>
+  <p><a href="/">Вернуться в Knowcraft</a></p>
+  <script type="module">
+    const status = document.getElementById("status");
+    const canvas = document.getElementById("rust-webgpu-canvas");
+    if (!("gpu" in navigator)) {
+      status.textContent = "WebGPU недоступен в этом браузере. Основная игра продолжает использовать Canvas 2D.";
+    } else {
+      try {
+        const wasm = await import("/static/rust-renderer/pkg/rust_renderer.js");
+        await wasm.default();
+        await wasm.start(canvas.id);
+        status.textContent = "Успешно: тестовый треугольник отрисован через Rust/WASM + WebGPU.";
+      } catch (error) {
+        console.error("Rust WebGPU test failed:", error);
+        status.textContent = "Не удалось запустить WebGPU-прототип: " + (error?.message || String(error));
+      }
+    }
+  </script>
+</body>
+</html>

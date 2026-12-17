@@ -1559,6 +1559,14 @@
       holder.insertBefore(canvas, originalNextSibling);
       holder.insertBefore(uiCanvas, canvas.nextSibling);
       activeViewport = holder;
+
+      // openZoom() removes the inline sizing so the canvas can fill the
+      // expanded frame. Restore the compact viewport sizing before measuring
+      // it again; otherwise the intrinsic expanded bitmap size can become the
+      // small canvas's CSS size and be enlarged on the next open.
+      canvas.style.display = "block";
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
     } catch (error) {
       console.error("[2D world] Failed to restore game canvases:", error);
     }

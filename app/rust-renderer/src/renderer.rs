@@ -1,6 +1,7 @@
 use wasm_bindgen::JsValue;
 use wgpu::util::DeviceExt;
 
+use crate::camera::CameraUniform;
 use crate::chunks::ChunkCache;
 use crate::geometry::{TileInstance, Vertex, CHUNK_TILES};
 
@@ -74,6 +75,13 @@ pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<
         label: Some("Knowcraft terrain chunk vertex buffer"),
         contents: bytemuck::cast_slice(&mesh.vertices),
         usage: wgpu::BufferUsages::VERTEX,
+    });
+
+    let camera = CameraUniform::fit_world((CHUNK_TILES as f32) * 32.0, (CHUNK_TILES as f32) * 32.0);
+    let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("Knowcraft camera uniform"),
+        contents: bytemuck::bytes_of(&camera),
+        usage: wgpu::BufferUsages::UNIFORM,
     });
 
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {

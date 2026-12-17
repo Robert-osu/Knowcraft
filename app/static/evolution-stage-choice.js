@@ -4,6 +4,14 @@
   const INDEX_URL = "/static/worlds/2d/evolution/choices/index.json";
   const ASSET_ROOT = "/static/worlds/2d/ui/";
 
+  if (!document.querySelector('link[data-evolution-stage-choice-style]')) {
+    const style = document.createElement("link");
+    style.rel = "stylesheet";
+    style.href = "/static/evolution-stage-choice.css?v=evolution-stage-choice-1";
+    style.dataset.evolutionStageChoiceStyle = "";
+    document.head.append(style);
+  }
+
   const element = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;

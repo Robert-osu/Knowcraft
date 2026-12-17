@@ -127,7 +127,10 @@
     // the player; rocks farther down the screen are drawn in front.
     tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
       ...renderOptions,
-      tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster"
+      tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster",
+      // Elevated obstacles are rendered in the two depth-sorted passes below.
+      // Skip them here so the base-ground pass does not rebuild/draw rock clusters.
+      skipElevated: true
     });
     // Robot effects belong to the ground layer: obstacles must occlude them.
     drawTrail(width, height);

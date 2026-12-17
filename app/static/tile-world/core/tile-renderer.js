@@ -436,14 +436,25 @@
           continue;
         }
         const cluster = item.cluster;
+        // Large connected formations can contain thousands of cells even when
+        // only a small part is on screen. Keep a small border for cliff faces,
+        // but avoid rebuilding paths and texture clips for off-screen cells.
+        let visibleCluster = cluster;
+        if (cluster.cells.length > 128) {
+          const cells = cluster.cells.filter(cell =>
+            cell.x >= viewLeft - 1 && cell.x <= viewRight + 1 &&
+            cell.y >= viewTop - 1 && cell.y <= viewBottom + 1);
+          if (!cells.length) continue;
+          visibleCluster = { ...cluster, cells };
+        }
         const source = cluster.definition.getSourceRect
           ? cluster.definition.getSourceRect()
           : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
               width: cluster.definition.width, height: cluster.definition.height };
-        drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
+        drawRockSideFaces(targetContext, visibleCluster.cells, cluster.definition, source,
           map.tileWidth * zoom, map.tileHeight * zoom, zoom, worldX, worldY,
           offsetX, offsetY, elevationAt, transformFor);
-        drawRockTop(targetContext, cluster.cells, cluster.definition, source,
+        drawRockTop(targetContext, visibleCluster.cells, cluster.definition, source,
           map.tileWidth * zoom, map.tileHeight * zoom, zoom, worldX, worldY, offsetX, offsetY);
       }
     }

@@ -1191,6 +1191,29 @@
       entityRegistry,
       navigation
     };
+
+    // Expose read-only world data to the experimental Rust renderer without
+    // changing the production Canvas 2D render path.
+    const rustTileAdapter = window.KnowcraftRustTileAdapter;
+    if (rustTileAdapter) {
+      let rustTextureAtlas = null;
+      window.KnowcraftGameRustBridge = Object.freeze({
+        getTextureAtlas() {
+          if (!rustTextureAtlas) rustTextureAtlas = rustTileAdapter.createTextureAtlas(tileWorld.registry);
+          return rustTextureAtlas;
+        },
+        collectGroundChunk(chunkX, chunkY) {
+          return rustTileAdapter.collectChunk(tileWorld.map, chunkX, chunkY, {
+            layerName: "ground",
+            defaultTileId: "earth",
+            seed: 20261216
+          });
+        },
+        getMapRevision() {
+          return tileWorld.map.revision;
+        }
+      });
+    }
     resize();
   }
 

@@ -112,10 +112,7 @@
     drawWorld: drawGround,
     drawUI,
     getVisibleCanvas: () => zoomed && zoomCanvas ? zoomCanvas : canvas,
-    recordRender: elapsed => {
-      renderSampleDuration += elapsed;
-      renderSampleFrames += 1;
-    },
+    recordRender: elapsed => performanceMonitor.recordRender(elapsed),
     releaseCanvas,
     unregisterSurface: surface => {
       renderSurfaceSet.delete(surface);
@@ -154,67 +151,15 @@
   const player = { x: TILE_SIZE / 2, y: TILE_SIZE / 2, facingAngle: savedFacingAngle };
   const pressedKeys = new Set();
   const MOVE_SPEED = 150;
-  let fpsTimer = 0;
-  let fpsLastSample = 0;
-  let fpsSampleFrames = 0;
-  let currentFps = 0;
-  let renderSampleFrames = 0;
-  let renderSampleDuration = 0;
-  let renderFps = 0;
-  let renderTimeMs = 0;
-  let renderSampleHasFrames = false;
-
-  // Sample with a low-frequency timer. A dedicated RAF sampler would itself
-  // keep scheduling frames while the world is idle, hiding the true idle cost.
-  function samplePerformance() {
-    if (modalPaused || !isActive()) {
-      fpsLastSample = 0;
-      fpsSampleFrames = 0;
-      renderSampleFrames = 0;
-      renderSampleDuration = 0;
-      renderSampleHasFrames = false;
-      currentFps = 0;
-      renderFps = 0;
-      renderTimeMs = 0;
-      return;
-    }
-    const timestamp = performance.now();
-    if (!fpsLastSample) fpsLastSample = timestamp;
-    const elapsed = timestamp - fpsLastSample;
-    if (elapsed < 500) return;
-    currentFps = Math.round(fpsSampleFrames * 1000 / elapsed);
-    renderFps = Math.round(renderSampleFrames * 1000 / elapsed);
-    renderTimeMs = renderSampleFrames ? renderSampleDuration / renderSampleFrames : 0;
-    renderSampleHasFrames = renderSampleFrames > 0;
-    fpsLastSample = timestamp;
-    fpsSampleFrames = 0;
-    renderSampleFrames = 0;
-    renderSampleDuration = 0;
-    if (zoomed && zoomViewport) zoomViewport.renderUI();
-    else resizeUI();
-  }
-
-  function startFpsCounter() {
-    if (!fpsTimer && !modalPaused && isActive()) {
-      fpsLastSample = performance.now();
-      fpsSampleFrames = 0;
-      fpsTimer = window.setInterval(samplePerformance, 500);
-    }
-  }
-
-  function stopFpsCounter() {
-    if (fpsTimer) window.clearInterval(fpsTimer);
-    fpsTimer = 0;
-    fpsLastSample = 0;
-    fpsSampleFrames = 0;
-    currentFps = 0;
-    renderFps = 0;
-    renderTimeMs = 0;
-    renderSampleFrames = 0;
-    renderSampleDuration = 0;
-    renderSampleHasFrames = false;
-  }
   let modalPaused = false;
+  const performanceMonitorApi = window.KnowcraftTileWorld?.WorldPerformanceMonitor;
+  if (!performanceMonitorApi) throw new Error("World performance monitor module must load before the game renderer");
+  const performanceMonitor = performanceMonitorApi.create({
+    isPaused: () => modalPaused, isActive,
+    isZoomed: () => zoomed, getZoomViewport: () => zoomViewport,
+    renderUI: () => resizeUI()
+  });
+
   let movementPhase = 0;
   let settling = false;
   let settleTargetX = 0;
@@ -545,10 +490,7 @@
 
   function drawUI(width, height) {
     worldHudRenderer.render(uiContext, width, height, {
-      currentFps,
-      renderFps,
-      renderTimeMs,
-      renderSampleHasFrames,
+      ...performanceMonitor.getSnapshot(),
       lastObstacleRenderStats,
       player,
       tileSize: TILE_SIZE,
@@ -677,7 +619,7 @@
   if (!playerController) throw new Error("Player controller module must load before the game renderer");
 
   function updateWorldFrame(delta) {
-    fpsSampleFrames += 1;
+    performanceMonitor.recordWorldFrame();
     miningController.update(Date.now());
     let dx = 0;
     let dy = 0;
@@ -805,10 +747,10 @@
       scanRipples.length = 0;
       miningEffects.length = 0;
       stopMovementLoop();
-      stopFpsCounter();
+      performanceMonitor.stop();
     } else {
       worldLoop.resetClock();
-      startFpsCounter();
+      performanceMonitor.start();
     }
   }
 
@@ -856,15 +798,15 @@
     const { active, zoomed: expanded } = viewportLifecycle.handleWorldChange(event);
     if (active) {
       if (!expanded) requestAnimationFrame(resize);
-      startFpsCounter();
+      performanceMonitor.start();
       viewportLifecycle.restoreExpandedView();
-    } else stopFpsCounter();
+    } else performanceMonitor.stop();
   });
   canvas.hidden = !isActive();
   uiCanvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());
   requestAnimationFrame(resize);
-  startFpsCounter();
+  performanceMonitor.start();
 
   // The selected world may be restored asynchronously by the application.
   // Try immediately, on world selection, and after the browser finishes restoring

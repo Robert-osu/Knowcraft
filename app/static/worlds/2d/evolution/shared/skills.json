@@ -1,0 +1,33 @@
+{
+  "status": "draft",
+  "skills": [
+    {
+      "id": "mining",
+      "name": "Добыча",
+      "status": "draft",
+      "actions": [
+        "mine"
+      ],
+      "experience_rule_ref": null
+    },
+    {
+      "id": "construction",
+      "name": "Строительство",
+      "status": "draft",
+      "actions": [
+        "build"
+      ],
+      "experience_rule_ref": null
+    },
+    {
+      "id": "demolition",
+      "name": "Разрушение",
+      "status": "draft",
+      "actions": [
+        "destroy"
+      ],
+      "experience_rule_ref": null
+    }
+  ],
+  "notes": "Навыки развиваются от фактически выполненных действий. Формулы и ограничения пока не определены."
+}

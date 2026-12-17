@@ -281,7 +281,9 @@
     const modals = Array.isArray(detail.modals)
       ? detail.modals
       : (open && window.AppModalManager ? window.AppModalManager.getOpenModals() : []);
-    const shouldPause = Boolean(open && modals.some((modal) => modal !== zoomOverlay));
+    const shouldPause = Boolean(open && (window.AppModalManager?.hasBlockingModal
+      ? window.AppModalManager.hasBlockingModal(canvas, modals)
+      : modals.some((modal) => modal !== canvas && !modal.contains(canvas))));
     if (shouldPause === modalPaused) return;
     modalPaused = shouldPause;
     if (modalPaused) stopLoop();
@@ -1289,6 +1291,9 @@
       if (!zoomOverlay) createZoomOverlay();
       zoomed = true;
       decorationAccumulator = 0;
+      // Put the renderer inside its modal before publishing the modal state.
+      // Background renderers pause, while this modal-owned canvas stays active.
+      zoomOverlay.append(canvas);
       if (window.AppModalManager) window.AppModalManager.open(zoomOverlay);
       else zoomOverlay.hidden = false;
       document.body.classList.add("island-zoom-open");
@@ -1299,7 +1304,6 @@
       if (islandVisibilityObserver) islandVisibilityObserver.observe(zoomOverlay);
       visible = !document.hidden;
       updatePixelRatio(true);
-      zoomOverlay.append(canvas);
       resize();
       zoomOverlay.querySelector(".island-zoom-close").focus();
     }

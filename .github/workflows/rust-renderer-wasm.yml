@@ -1,0 +1,52 @@
+name: Rust renderer WASM check
+
+on:
+  push:
+    paths:
+      - "app/rust-renderer/**"
+      - "app/static/rust-renderer/**"
+      - "app/static/rust-renderer-test.html"
+      - "app/static/new-world.js"
+      - ".github/workflows/rust-renderer-wasm.yml"
+  pull_request:
+    paths:
+      - "app/rust-renderer/**"
+      - "app/static/rust-renderer/**"
+      - "app/static/rust-renderer-test.html"
+      - "app/static/new-world.js"
+      - ".github/workflows/rust-renderer-wasm.yml"
+
+jobs:
+  tile-adapter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test TileMap and texture atlas adapter
+        run: node --test app/rust-renderer/tests/*.test.cjs
+      - name: Check game and adapter JavaScript syntax
+        run: node --check app/static/new-world.js && node --check app/static/rust-renderer/tile-adapter.js
+
+  native-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run renderer unit tests
+        working-directory: app/rust-renderer
+        run: cargo test --lib
+
+  wasm-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Check Rust WASM target
+        working-directory: app/rust-renderer
+        run: cargo check --target wasm32-unknown-unknown

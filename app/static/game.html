@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru" class="standalone-game">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#edf4ff">
+  <title>Knowcraft — Игра</title>
+  <link rel="icon" type="image/svg+xml" href="/static/knowcraft-mark.svg?v=1">
+  <script>
+    try {
+      document.documentElement.dataset.theme =
+        localStorage.getItem("knowcraft-theme") === "neural" ? "neural" : "light";
+    } catch (_) { document.documentElement.dataset.theme = "light"; }
+  </script>
+  <link rel="stylesheet" href="/static/island.css?v=standalone-game-route-2">
+  <link rel="stylesheet" href="/static/game.css?v=standalone-game-entry-1">
+  <script src="/static/game-entry.js?v=game-renderer-cleanup-1" defer></script>
+</head>
+<body>
+  <!-- The shared world engine bootstraps from this host, then creates its
+       independent full-viewport canvas using the same world state. -->
+  <main class="game-bootstrap-host" aria-hidden="true">
+    <section class="sidebar-island is-2d-world" aria-label="Игровой мир">
+      <canvas id="sidebar-world-canvas" aria-label="Игровой мир, вид сверху"></canvas>
+    </section>
+  </main>
+  <noscript>Для запуска игры необходимо включить JavaScript.</noscript>
+</body>
+</html>

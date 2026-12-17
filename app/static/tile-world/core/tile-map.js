@@ -18,6 +18,20 @@
     if (!Number.isInteger(tileWidth) || tileWidth <= 0) throw new TypeError("Tile width must be a positive integer");
     if (!Number.isInteger(tileHeight) || tileHeight <= 0) throw new TypeError("Tile height must be a positive integer");
     const layers = new Map();
+    let revision = 0;
+    let epoch = 0;
+    const regionRevisions = new Map();
+    const REGION_REVISION_SIZE = 16;
+    function touchRegion(x, y) {
+      const key = Math.floor(x / REGION_REVISION_SIZE) + ":" + Math.floor(y / REGION_REVISION_SIZE);
+      regionRevisions.set(key, revision);
+    }
+    function getRegionRevision(x, y, size) {
+      const regionSize = Number.isInteger(size) && size > 0 ? size : REGION_REVISION_SIZE;
+      if (regionSize !== REGION_REVISION_SIZE) return epoch + ":" + revision;
+      const key = Math.floor(x / regionSize) + ":" + Math.floor(y / regionSize);
+      return epoch + ":" + (regionRevisions.get(key) || 0);
+    }
     function validatePosition(x, y) {
       if (!Number.isInteger(x) || !Number.isInteger(y)) throw new TypeError("Tile coordinates must be integers");
       if ((width !== null && (x < 0 || x >= width)) || (height !== null && (y < 0 || y >= height))) {
@@ -34,10 +48,17 @@
       validatePosition(x, y);
       const layer = getLayer(layerName, true);
       const key = cellKey(x, y);
-      if (tileId === null || tileId === undefined || tileId === "") { layer.delete(key); return null; }
+      const existing = layer.get(key);
+      if (tileId === null || tileId === undefined || tileId === "") {
+        if (layer.delete(key)) { revision += 1; touchRegion(x, y); }
+        return null;
+      }
       if (typeof tileId !== "string" || !tileId.trim()) throw new TypeError("Tile id must be a non-empty string");
+      if (existing?.tileId === tileId) return existing;
       const cell = Object.freeze({ x, y, tileId });
       layer.set(key, cell);
+      revision += 1;
+      touchRegion(x, y);
       return cell;
     }
     function getTile(x, y, layerName) {
@@ -48,12 +69,23 @@
     function removeTile(x, y, layerName) {
       validatePosition(x, y);
       const layer = getLayer(layerName, false);
-      return layer ? layer.delete(cellKey(x, y)) : false;
+      const removed = layer ? layer.delete(cellKey(x, y)) : false;
+      if (removed) { revision += 1; touchRegion(x, y); }
+      return removed;
     }
     function clear(layerName) {
-      if (layerName === undefined) { layers.clear(); return; }
+      if (layerName === undefined) {
+        if (layers.size) { revision += 1; epoch = revision; regionRevisions.clear(); }
+        layers.clear();
+        return;
+      }
       const layer = getLayer(layerName, false);
-      if (layer) layer.clear();
+      if (layer?.size) {
+        layer.clear();
+        revision += 1;
+        epoch = revision;
+        regionRevisions.clear();
+      }
     }
     function getLayers() { return Array.from(layers.keys()); }
     function forEachCell(callback, layerName) {
@@ -61,7 +93,10 @@
       const selected = layerName === undefined ? Array.from(layers.entries()) : [[layerName, getLayer(layerName, false)]];
       selected.forEach(([name, layer]) => { if (layer) layer.forEach(cell => callback(cell, name)); });
     }
-    return Object.freeze({ width, height, tileWidth, tileHeight, setTile, getTile, removeTile, clear, getLayers, forEachCell });
+    return Object.freeze({
+      width, height, tileWidth, tileHeight, setTile, getTile, removeTile, clear, getLayers, forEachCell, getRegionRevision,
+      get revision() { return revision; }
+    });
   }
   return Object.freeze({ create });
 });

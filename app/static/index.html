@@ -3,6 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    if (window.location.pathname === "/game") {
+      document.documentElement.classList.add("standalone-game");
+    }
+  </script>
   <title>Knowcraft</title>
   <meta name="theme-color" content="#111b54">
   <link rel="icon" type="image/svg+xml" href="/static/knowcraft-mark.svg?v=1">
@@ -13,7 +18,8 @@
   <link rel="stylesheet" href="/static/styles.css?v=brand-reach-16-1">
   <link rel="stylesheet" href="/static/knowledge-grid.css?v=spider-restore-unique-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
-  <link rel="stylesheet" href="/static/island.css?v=unified-world-zoom-1">
+  <link rel="stylesheet" href="/static/island.css?v=standalone-game-route-1">
+  <link rel="stylesheet" href="/static/evolution-choice.css?v=initial-form-screen-1">
   <link rel="stylesheet" href="/static/robot-programmer.css?v=node-header-contrast-1">
   <link rel="stylesheet" href="/static/design-system.css?v=loading-theme-1">
   <script>
@@ -72,11 +78,37 @@
   <script src="/static/tile-world/core/tile-definition.js?v=tile-core-1" defer></script>
   <script src="/static/tile-world/core/texture-loader.js?v=tile-core-1" defer></script>
   <script src="/static/tile-world/core/tile-registry.js?v=tile-core-1" defer></script>
-  <script src="/static/tile-world/core/tile-map.js?v=tile-core-1" defer></script>
+  <script src="/static/tile-world/core/tile-map.js?v=tile-map-revision-2" defer></script>
   <script src="/static/tile-world/core/tile-navigation.js?v=tile-navigation-1" defer></script>
   <script src="/static/tile-world/core/tile-variation-generator.js?v=tile-variation-1" defer></script>
-  <script src="/static/tile-world/core/tile-renderer.js?v=crystal-props-1" defer></script>
-  <script src="/static/new-world.js?v=depth-sort-2" defer></script>
+  <script src="/static/tile-world/core/tile-distribution.js?v=tile-distribution-1" defer></script>
+  <script src="/static/tile-world/core/world-durability.js?v=world-durability-1" defer></script>
+  <script src="/static/tile-world/core/mining-effects-renderer.js?v=mining-effects-renderer-1" defer></script>
+  <script src="/static/tile-world/core/mining-action.js?v=mining-action-1" defer></script>
+  <script src="/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1" defer></script>
+  <script src="/static/tile-world/core/ground-chunk-cache.js?v=ground-chunk-cache-1" defer></script>
+  <script src="/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-renderer-1" defer></script>
+  <script src="/static/tile-world/core/obstacle-layer-renderer.js?v=obstacle-layer-renderer-1" defer></script>
+  <script src="/static/tile-world/core/rock-surface-renderer.js?v=rock-surface-renderer-1" defer></script>
+  <script src="/static/tile-world/core/shadow-renderer.js?v=shadow-renderer-1" defer></script>
+  <script src="/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1" defer></script>
+  <script src="/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-renderer-1" defer></script>
+  <script src="/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-1" defer></script>
+  <script src="/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1" defer></script>
+  <script src="/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-1" defer></script>
+  <script src="/static/tile-world/core/world-hud.js?v=world-hud-1" defer></script>
+  <script src="/static/tile-world/core/player-controller.js?v=player-controller-1" defer></script>
+  <script src="/static/tile-world/core/world-input.js?v=world-input-1" defer></script>
+  <script src="/static/tile-world/core/world-loop.js?v=world-loop-1" defer></script>
+  <script src="/static/tile-world/core/tile-scene-preparer.js?v=tile-scene-preparer-1" defer></script>
+  <script src="/static/tile-world/core/world-mining-controller.js?v=world-mining-controller-1" defer></script>
+  <script src="/static/tile-world/core/world-scan-controller.js?v=world-scan-controller-1" defer></script>
+  <script src="/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1" defer></script>
+  <script src="/static/tile-world/core/ground-terrain-manager.js?v=ground-terrain-manager-1" defer></script>
+  <script src="/static/tile-world/core/tile-renderer.js?v=tile-renderer-2" defer></script>
+  <script src="/static/rust-renderer/tile-adapter.js?v=tile-map-bridge-1" defer></script>
+  <script src="/static/new-world.js?v=mining-action-1" defer></script>
+  <script src="/static/evolution-choice.js?v=initial-form-screen-1" defer></script>
   <script src="/static/robot-programmer/core/program-model.js?v=core-model-1" defer></script>
   <script src="/static/robot-programmer/core/node-registry.js?v=node-registry-1" defer></script>
   <script src="/static/robot-programmer/core/graph-validator.js?v=graph-validator-2" defer></script>

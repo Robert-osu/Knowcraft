@@ -1,23 +1,147 @@
 (() => {
   "use strict";
 
-  const canvas = document.getElementById("sidebar-world-canvas");
+  let canvas = document.getElementById("sidebar-world-canvas");
   const holder = canvas?.closest(".sidebar-island");
   if (!canvas || !holder) return;
 
+  const IS_STANDALONE_GAME = window.location.pathname === "/game";
   const STORAGE_KEY = "knowcraft-current-world";
   const ZOOM_STORAGE_KEY = "knowcraft-topdown-2d-expanded";
   const DIRECTION_STORAGE_KEY = "knowcraft-topdown-2d-direction";
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
-  const context = canvas.getContext("2d", { alpha: false });
+  let context = canvas.getContext("2d", { alpha: true });
+  let obstacleBackCanvas = document.createElement("canvas");
+  let obstacleFrontCanvas = document.createElement("canvas");
+  let obstacleBackContext = obstacleBackCanvas.getContext("2d", { alpha: true });
+  let obstacleFrontContext = obstacleFrontCanvas.getContext("2d", { alpha: true });
+  let uiCanvas = document.createElement("canvas");
+  uiCanvas.className = "sidebar-world-ui-canvas";
+  uiCanvas.setAttribute("aria-hidden", "true");
   const originalNextSibling = canvas.nextSibling;
+  holder.insertBefore(uiCanvas, originalNextSibling);
+  let uiContext = uiCanvas.getContext("2d", { alpha: true });
+  // Render surfaces are destinations only. World data, simulation and terrain
+  // chunk cache are shared; each viewport owns its compositing canvases.
+  const renderSurfaces = new WeakMap();
+  // Keep iterable references so terrain edits invalidate every viewport's
+  // composed ground buffer, not only whichever surface is active right now.
+  const renderSurfaceSet = new Set();
+  const primaryRenderSurface = {
+    canvas, context, obstacleBackCanvas, obstacleFrontCanvas,
+    obstacleBackContext, obstacleFrontContext, uiCanvas, uiContext,
+    ownsUiCanvas: false, groundLayerState: { buffer: null, bounds: null, scale: 1 }
+  };
+  renderSurfaces.set(canvas, primaryRenderSurface);
+  renderSurfaceSet.add(primaryRenderSurface);
+
+  function createRenderSurface(targetCanvas, options = {}) {
+    if (!(targetCanvas instanceof HTMLCanvasElement)) throw new TypeError("A target HTMLCanvasElement is required");
+    const cached = renderSurfaces.get(targetCanvas);
+    if (cached) return cached;
+    const backCanvas = document.createElement("canvas");
+    const frontCanvas = document.createElement("canvas");
+    const backContext = backCanvas.getContext("2d", { alpha: true });
+    const frontContext = frontCanvas.getContext("2d", { alpha: true });
+    const suppliedUiCanvas = options.uiCanvas instanceof HTMLCanvasElement ? options.uiCanvas : null;
+    const nextUiCanvas = options.uiCanvas === false ? null : suppliedUiCanvas || document.createElement("canvas");
+    const ownsUiCanvas = Boolean(nextUiCanvas && !suppliedUiCanvas);
+    const nextUiContext = nextUiCanvas?.getContext("2d", { alpha: true }) || null;
+    const parent = targetCanvas.parentElement;
+    const ownsParentPosition = Boolean(ownsUiCanvas && parent && getComputedStyle(parent).position === "static");
+    const originalParentPosition = ownsParentPosition ? parent.style.position : null;
+    if (ownsParentPosition) parent.style.position = "relative";
+    if (ownsUiCanvas) {
+      nextUiCanvas.className = "sidebar-world-ui-canvas";
+      nextUiCanvas.setAttribute("aria-hidden", "true");
+      targetCanvas.insertAdjacentElement("afterend", nextUiCanvas);
+    }
+    const surface = {
+      canvas: targetCanvas, context: targetCanvas.getContext("2d", { alpha: true }),
+      obstacleBackCanvas: backCanvas, obstacleFrontCanvas: frontCanvas,
+      obstacleBackContext: backContext, obstacleFrontContext: frontContext,
+      uiCanvas: nextUiCanvas, uiContext: nextUiContext, ownsUiCanvas,
+      parent, ownsParentPosition, originalParentPosition,
+      groundLayerState: { buffer: null, bounds: null, scale: 1 }
+    };
+    if (!surface.context || !backContext || !frontContext) {
+      if (ownsUiCanvas) nextUiCanvas?.remove();
+      throw new Error("Could not create all canvas rendering contexts");
+    }
+    renderSurfaces.set(targetCanvas, surface);
+    renderSurfaceSet.add(surface);
+    return surface;
+  }
+
+  function withRenderSurface(surface, callback) {
+    const previous = {
+      canvas, context, obstacleBackCanvas, obstacleFrontCanvas,
+      obstacleBackContext, obstacleFrontContext, uiCanvas, uiContext,
+      groundLayerState
+    };
+    canvas = surface.canvas;
+    context = surface.context;
+    obstacleBackCanvas = surface.obstacleBackCanvas;
+    obstacleFrontCanvas = surface.obstacleFrontCanvas;
+    obstacleBackContext = surface.obstacleBackContext;
+    obstacleFrontContext = surface.obstacleFrontContext;
+    uiCanvas = surface.uiCanvas;
+    uiContext = surface.uiContext;
+    groundLayerState = surface.groundLayerState;
+    try {
+      return callback();
+    } finally {
+      surface.groundLayerState = groundLayerState;
+      canvas = previous.canvas;
+      context = previous.context;
+      obstacleBackCanvas = previous.obstacleBackCanvas;
+      obstacleFrontCanvas = previous.obstacleFrontCanvas;
+      obstacleBackContext = previous.obstacleBackContext;
+      obstacleFrontContext = previous.obstacleFrontContext;
+      uiCanvas = previous.uiCanvas;
+      uiContext = previous.uiContext;
+      groundLayerState = previous.groundLayerState;
+    }
+  }
+
+  const viewportRenderer = window.KnowcraftTileWorld?.WorldViewportRenderer?.create({
+    isStandalone: IS_STANDALONE_GAME,
+    createSurface: createRenderSurface,
+    withSurface: withRenderSurface,
+    drawWorld: drawGround,
+    drawUI,
+    getVisibleCanvas: () => zoomed && zoomCanvas ? zoomCanvas : canvas,
+    recordRender: elapsed => performanceMonitor.recordRender(elapsed),
+    releaseCanvas,
+    unregisterSurface: surface => {
+      renderSurfaceSet.delete(surface);
+      renderSurfaces.delete(surface.canvas);
+    }
+  });
+  if (!viewportRenderer) {
+    throw new Error("World viewport renderer module must load before the game renderer");
+  }
+  const getViewportPixelRatio = viewportRenderer.getPixelRatio;
+
+  function createViewport(targetCanvas, options = {}) {
+    return viewportRenderer.createViewport(targetCanvas, options);
+  }
+
+  function renderTo(targetCanvas, options = {}) {
+    return viewportRenderer.renderTo(targetCanvas, options);
+  }
+
   let activeViewport = holder;
-  let overlay = null;
+  let zoomCanvas = null;
+  let zoomViewport = null;
   let zoomed = false;
-  let resizeObserver = null;
-  let hostResizeObserver = null;
+  let viewportLifecycle = null;
   let tileWorld = null;
+  // Changes only when a rock/crystal obstacle is mined or otherwise edited.
+  let obstacleSceneRevision = 0;
+  let lastObstacleRenderStats = null;
+  let groundLayerState = { buffer: null, bounds: null, scale: 1 };
   let explorerImage = null;
   let savedFacingAngle = 0;
   try {
@@ -27,8 +151,19 @@
   const player = { x: TILE_SIZE / 2, y: TILE_SIZE / 2, facingAngle: savedFacingAngle };
   const pressedKeys = new Set();
   const MOVE_SPEED = 150;
-  let movementFrame = 0;
-  let previousFrameTime = 0;
+  let modalPaused = false;
+  const worldHudApi = window.KnowcraftTileWorld?.WorldHud;
+  if (!worldHudApi) throw new Error("World HUD module must load before the game renderer");
+  const worldHudRenderer = worldHudApi.create();
+
+  const performanceMonitorApi = window.KnowcraftTileWorld?.WorldPerformanceMonitor;
+  if (!performanceMonitorApi) throw new Error("World performance monitor module must load before the game renderer");
+  const performanceMonitor = performanceMonitorApi.create({
+    isPaused: () => modalPaused, isActive,
+    isZoomed: () => zoomed, getZoomViewport: () => zoomViewport,
+    renderUI: () => resizeUI()
+  });
+
   let movementPhase = 0;
   let settling = false;
   let settleTargetX = 0;
@@ -42,497 +177,218 @@
   const TRAIL_LIFETIME = 0.48;
   const scanRipples = [];
   const miningEffects = [];
-  const entityDurability = new Map();
-  const entityMaxDurability = new Map();
-
-  function getTileMaxDurability(tileX, tileY, entityId, entity) {
-    const key = `${tileX}:${tileY}`;
-    if (entityMaxDurability.has(key)) return entityMaxDurability.get(key);
-    const min = entityId === "crystal-cluster" ? 3
-      : entityId === "stone-cliff" ? 5
-      : 0;
-    const max = entityId === "crystal-cluster" ? 100
-      : entityId === "stone-cliff" ? 200
-      : Math.max(0, Number(entity?.properties?.durability) || 0);
-    const value = min + Math.floor(Math.random() * (max - min + 1));
-    entityMaxDurability.set(key, value);
-    return value;
+  const MINING_INTERVAL = 3;
+  const MINING_TRANSITION_DURATION = 3;
+  const miningState = { mode: "off", transitionEndsAt: 0, transitionDuration: MINING_TRANSITION_DURATION, nextMiningAt: 0 };
+  const durabilityState = window.KnowcraftTileWorld?.WorldDurability?.create({
+    chunkTiles: 16
+  });
+  if (!durabilityState) {
+    throw new Error("World durability module must load before the game renderer");
   }
   const MINING_EFFECT_LIFETIME = 0.72;
+  const miningEffectsRenderer = window.KnowcraftTileWorld?.MiningEffectsRenderer?.create({
+    tileSize: TILE_SIZE,
+    effectLifetime: MINING_EFFECT_LIFETIME
+  });
+  if (!miningEffectsRenderer) {
+    throw new Error("Mining effects renderer module must load before the game renderer");
+  }
+  const miningAction = window.KnowcraftTileWorld?.MiningAction?.create({
+    tileSize: TILE_SIZE,
+    mineableIds: ["stone-cliff", "crystal-cluster"]
+  });
+  if (!miningAction) {
+    throw new Error("Mining action module must load before the game renderer");
+  }
+  const worldEffectsRenderer = window.KnowcraftTileWorld?.WorldEffectsRenderer?.create();
+  if (!worldEffectsRenderer) {
+    throw new Error("World effects renderer module must load before the game renderer");
+  }
   const SCAN_LIFETIME = 0.62;
-  const SCAN_COUNT = 5;
-  const SCAN_INTERVAL = SCAN_LIFETIME / SCAN_COUNT;
   const SCAN_DURATION = 2.0;
-  let scanHeld = false;
-  let scanClock = 0;
-  let scanProgress = 0;
-  let scanTarget = null;
-  let inspectedEntity = null;
-  let inspectTimeout = 0;
+  const scanState = { held: false, clock: 0, progress: 0, target: null, inspectedEntity: null };
 
   function isActive() {
+    if (IS_STANDALONE_GAME) return true;
     try { return localStorage.getItem(STORAGE_KEY) !== "island-3d"; }
     catch (_) { return true; }
   }
 
-  function tileIdFor(x, y) {
-    if (!Number.isInteger(x) || !Number.isInteger(y)) return "earth";
-    // Stable coordinate hash: a light scatter of rock outcrops, identical
-    // after moving around the world or reopening the page.
-    let hash = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b);
-    hash ^= Math.imul(y ^ 0xc2b2ae35, 0x27d4eb2f);
-    hash ^= hash >>> 15;
-    hash = Math.imul(hash, 0x2c1b3c6d);
-    hash ^= hash >>> 12;
-    const roll = (hash >>> 0) % 1000;
-    if (roll < 140) return "stone-cliff";
-    if (roll < 190) return "crystal-cluster";
-    return "earth";
+  const tileDistribution = window.KnowcraftTileWorld?.TileDistribution;
+  if (!tileDistribution) {
+    throw new Error("Tile distribution module must load before the game renderer");
+  }
+  const tileIdFor = tileDistribution.getTileId;
+
+  function releaseCanvas(canvas) {
+    if (!canvas) return;
+    canvas.width = 0;
+    canvas.height = 0;
   }
 
-  function ensureVisibleTiles(width, height, worldLeft, worldTop) {
-    if (!tileWorld) return;
-    const startX = Math.floor(worldLeft / TILE_SIZE) - 1;
-    const startY = Math.floor(worldTop / TILE_SIZE) - 1;
-    const endX = Math.ceil((worldLeft + width) / TILE_SIZE) + 1;
-    const endY = Math.ceil((worldTop + height) / TILE_SIZE) + 1;
-    for (let y = startY; y < endY; y += 1) {
-      for (let x = startX; x < endX; x += 1) {
-        if (!tileWorld.map.getTile(x, y, "ground")) {
-          tileWorld.map.setTile(x, y, tileIdFor(x, y), "ground");
-        }
-      }
+  // The cache renderer calls back into the terrain manager after initialization.
+  // Cache creation itself is lazy, so the manager exists before the first chunk render.
+  let groundTerrainManager = null;
+  const groundChunkCache = window.KnowcraftTileWorld?.GroundChunkCache?.create({
+    tileSize: TILE_SIZE,
+    chunkTiles: 32,
+    pixelBudget: 8000000,
+    groundColor: GROUND_COLOR,
+    createCanvas: () => document.createElement("canvas"),
+    renderChunk: (chunkContext, worldLeft, worldTop, chunkSize) => {
+      groundTerrainManager.ensureVisibleTiles(chunkSize, chunkSize, worldLeft, worldTop);
+      tileWorld.renderer.render(chunkContext, tileWorld.map, tileWorld.registry, {
+        width: chunkSize,
+        height: chunkSize,
+        worldX: worldLeft,
+        worldY: worldTop,
+        defaultTileId: "earth",
+        variationProvider: tileWorld.variationProvider,
+        tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster",
+        skipElevated: true,
+        clearBackground: false
+      });
     }
+  });
+  if (!groundChunkCache) {
+    throw new Error("Ground chunk cache module must load before the game renderer");
   }
+  const groundTerrainApi = window.KnowcraftTileWorld?.GroundTerrainManager;
+  if (!groundTerrainApi) {
+    throw new Error("Ground terrain manager module must load before the game renderer");
+  }
+  groundTerrainManager = groundTerrainApi.create({
+    tileSize: TILE_SIZE,
+    chunkTiles: 32,
+    getTileWorld: () => tileWorld,
+    tileIdFor,
+    getObstacleSceneRevision: () => obstacleSceneRevision,
+    setObstacleSceneRevision: value => { obstacleSceneRevision = value; },
+    groundChunkCache,
+    getRenderSurfaces: () => renderSurfaceSet,
+    getGroundLayerState: () => groundLayerState,
+    releaseCanvas
+  });
+  const drawGroundChunkRegion = groundTerrainManager.drawChunkRegion;
+  const invalidateGroundChunk = groundTerrainManager.invalidateChunk;
+  const ensureVisibleTiles = groundTerrainManager.ensureVisibleTiles;
+
+  const obstacleLayerRenderer = window.KnowcraftTileWorld?.ObstacleLayerRenderer?.create();
+  if (!obstacleLayerRenderer) {
+    throw new Error("Obstacle layer renderer module must load before the game renderer");
+  }
+
+  const groundLayerRenderer = window.KnowcraftTileWorld?.GroundLayerRenderer?.create({
+    createCanvas: () => document.createElement("canvas"),
+    releaseCanvas,
+    groundColor: GROUND_COLOR,
+    pixelBudget: 8000000,
+    drawChunkRegion: drawGroundChunkRegion
+  });
+  if (!groundLayerRenderer) {
+    throw new Error("Ground layer renderer module must load before the game renderer");
+  }
+
+  function updateGroundLayer(width, height, worldLeft, worldTop) {
+    return groundLayerRenderer.update(groundLayerState, {
+      width, height, worldLeft, worldTop,
+      ratio: getViewportPixelRatio(width, height),
+      playerX: player.x, playerY: player.y,
+      tileSize: TILE_SIZE
+    });
+  }
+
+  const worldSceneRenderer = window.KnowcraftTileWorld?.WorldSceneRenderer?.create();
+  if (!worldSceneRenderer) {
+    throw new Error("World scene renderer module must load before the game renderer");
+  }
+  const scanControllerApi = window.KnowcraftTileWorld?.WorldScanController;
+  if (!scanControllerApi) throw new Error("World scan controller module must load before the game renderer");
+  const scanController = scanControllerApi.create({
+    state: scanState, player, getTileWorld: () => tileWorld,
+    canScan: () => miningState.mode === "off" && pressedKeys.size === 0 && !settling && !collisionReturn,
+    tileSize: TILE_SIZE, tileIdFor, durabilityState,
+    scanDuration: SCAN_DURATION, scanLifetime: SCAN_LIFETIME,
+    scanRipples, startMovementLoop: () => startMovementLoop(), resize: () => resize()
+  });
+
+  const sceneFrameState = {
+    tileWorld: null,
+    groundColor: GROUND_COLOR,
+    player,
+    updateGroundLayer,
+    groundLayerRenderer,
+    groundLayerState,
+    obstacleSceneRevision: 0,
+    worldEffectsRenderer,
+    trailParticles,
+    scanRipples,
+    scanLifetime: SCAN_LIFETIME,
+    obstacleLayerRenderer,
+    obstacleBackContext,
+    obstacleFrontContext,
+    obstacleBackCanvas,
+    obstacleFrontCanvas,
+    onObstacleRenderStats: stats => { lastObstacleRenderStats = stats; },
+    explorerImage: null,
+    tileSize: TILE_SIZE,
+    pressedKeys,
+    settling: false,
+    isActive,
+    movementPhase: 0,
+    drawMiningEffects,
+    drawDurabilityBars,
+    scanHeld: scanState.held,
+    scanTarget: scanState.target,
+    scanProgress: scanState.progress,
+    scanDuration: SCAN_DURATION,
+    inspectedEntity: scanState.inspectedEntity
+  };
 
   function drawGround(width, height) {
-    if (!context) return;
-    context.fillStyle = GROUND_COLOR;
-    context.fillRect(0, 0, width, height);
-    if (!tileWorld) return;
-    const worldLeft = player.x - width / 2;
-    const worldTop = player.y - height / 2;
-    ensureVisibleTiles(width, height, worldLeft, worldTop);
-    const renderOptions = {
-      width,
-      height,
-      worldX: worldLeft,
-      worldY: worldTop,
-      defaultTileId: "earth",
-      variationProvider: tileWorld.variationProvider
-    };
-
-    // Draw the ground first, then sort rock outcrops by their lower contact
-    // edge relative to the explorer. Rocks farther up the screen stay behind
-    // the player; rocks farther down the screen are drawn in front.
-    tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
-      ...renderOptions,
-      tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster"
-    });
-    // Robot effects belong to the ground layer: obstacles must occlude them.
-    drawTrail(width, height);
-    drawScan(width, height, false);
-
-    const obstacleDepth = (definition, tileY) =>
-      tileY * TILE_SIZE + (definition.id === "stone-cliff" ? TILE_SIZE * 0.43 : TILE_SIZE * 0.5);
-    const drawObstacleRows = (isBehindPlayer) => {
-      // Render each depth side in one pass. This lets the renderer discover
-      // complete connected rock clusters across multiple rows, so their tops
-      // and cast shadows are continuous instead of being split row by row.
-      tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
-        ...renderOptions,
-        clearBackground: false,
-        deferredOverlays: [],
-        flushDeferredOverlays: true,
-        // Crystals are individual props; rocks are filtered only after
-        // the renderer has assembled their complete connected clusters.
-        tileFilter: (definition, cell, tileX, tileY) =>
-          definition.id === "crystal-cluster" &&
-          (obstacleDepth(definition, tileY) <= player.y) === isBehindPlayer,
-        clusterFilter: cluster => {
-          const depthRow = Math.max(...cluster.cells.map(cell => cell.y));
-          return (obstacleDepth(cluster.definition, depthRow) <= player.y) === isBehindPlayer;
-        }
-      });
-    };
-
-    // Obstacles behind the explorer are painted in increasing world Y.
-    drawObstacleRows(true);
-
-    if (explorerImage?.complete && explorerImage.naturalWidth > 0) {
-      const size = TILE_SIZE;
-      const centerX = width / 2;
-      const centerY = height / 2;
-
-      context.save();
-      const walking = (pressedKeys.size > 0 || settling) && isActive();
-      const bob = walking ? Math.sin(movementPhase * 2) * 1.15 : 0;
-      const gait = walking ? Math.sin(movementPhase) * 0.045 : 0;
-      const stretch = walking ? 1 + Math.sin(movementPhase * 2) * 0.025 : 1;
-      context.translate(centerX, centerY + bob);
-      context.rotate(player.facingAngle + gait);
-      context.scale(stretch, 1 / stretch);
-      context.drawImage(explorerImage, -size / 2, -size / 2, size, size);
-      context.restore();
-    }
-
-    // Foreground obstacles use the exact same combined depth order.
-    drawObstacleRows(false);
-
-    // An upward scan travels from the near side of an obstacle toward its far
-    // side, so its wave is drawn above rocks and crystals instead of being occluded.
-    drawScan(width, height, true);
-
-    // Mining lightning is deliberately drawn above every rock and crystal.
-    drawMiningEffects(width, height);
-    drawDurabilityBars(width, height);
-
-    drawFlashlight(width, height);
-
-    // Show the robot's current tile coordinates in the bottom-left corner.
-    const tileX = Math.floor(player.x / TILE_SIZE);
-    const tileY = Math.floor(player.y / TILE_SIZE);
-    const coordinateText = `${tileX}:${tileY}`;
-    context.save();
-    context.font = "600 12px system-ui, sans-serif";
-    context.textBaseline = "middle";
-    const textWidth = context.measureText(coordinateText).width;
-    const panelX = 10;
-    const panelY = height - 30;
-    context.fillStyle = "rgba(15, 20, 24, 0.72)";
-    context.beginPath();
-    context.roundRect(panelX, panelY, textWidth + 18, 20, 6);
-    context.fill();
-    context.fillStyle = "#e8f7fa";
-    context.fillText(coordinateText, panelX + 9, panelY + 10);
-    context.restore();
-
-    if (scanHeld && scanTarget && !inspectedEntity) {
-      const progress = Math.min(1, scanProgress / SCAN_DURATION);
-      const centerX = width / 2;
-      const centerY = 64;
-      context.save();
-      context.fillStyle = "rgba(15, 20, 24, 0.9)";
-      context.beginPath();
-      context.arc(centerX, centerY, 29, 0, Math.PI * 2);
-      context.fill();
-      context.lineWidth = 4;
-      context.strokeStyle = "rgba(140, 239, 255, 0.22)";
-      context.beginPath();
-      context.arc(centerX, centerY, 21, 0, Math.PI * 2);
-      context.stroke();
-      context.strokeStyle = "#8cefff";
-      context.lineCap = "round";
-      context.beginPath();
-      context.arc(centerX, centerY, 21, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-      context.stroke();
-      context.fillStyle = "#e8f7fa";
-      context.font = "600 10px system-ui, sans-serif";
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillText("SCAN", centerX, centerY);
-      context.fillStyle = "#c6d5da";
-      context.font = "11px system-ui, sans-serif";
-      context.fillText("Сканирование породы...", centerX, centerY + 43);
-      context.restore();
-    }
-
-    if (inspectedEntity) {
-      const panelWidth = Math.min(width - 32, 320);
-      const panelX = (width - panelWidth) / 2;
-      const panelY = 18;
-      context.save();
-      context.fillStyle = "rgba(15, 20, 24, 0.88)";
-      context.beginPath();
-      context.roundRect(panelX, panelY, panelWidth, 90, 10);
-      context.fill();
-      context.strokeStyle = "rgba(140, 239, 255, 0.55)";
-      context.lineWidth = 1;
-      context.stroke();
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillStyle = "#8cefff";
-      context.font = "600 13px system-ui, sans-serif";
-      context.fillText(`Перед тобой: ${inspectedEntity.name}`, width / 2, panelY + 15, panelWidth - 24);
-      context.fillStyle = "#e8f7fa";
-      context.font = "12px system-ui, sans-serif";
-      context.fillText(`Клетка: X: ${inspectedEntity.tileX} · Y: ${inspectedEntity.tileY}`, width / 2, panelY + 34, panelWidth - 24);
-      context.fillStyle = inspectedEntity.maxHitPoints
-        ? (inspectedEntity.currentHitPoints <= 1 ? "#ff987f" : "#ffd15a")
-        : "#c6d5da";
-      context.font = "600 12px system-ui, sans-serif";
-      const durabilityText = inspectedEntity.maxHitPoints
-        ? `Прочность: ${inspectedEntity.currentHitPoints}/${inspectedEntity.maxHitPoints}`
-        : "Прочность: не ограничена";
-      context.fillText(durabilityText, width / 2, panelY + 53, panelWidth - 24);
-      context.fillStyle = "#c6d5da";
-      context.font = "11px system-ui, sans-serif";
-      context.fillText(inspectedEntity.description, width / 2, panelY + 73, panelWidth - 24);
-      context.restore();
-    }
+    // The standalone /game route renders into the expanded viewport's own
+    // canvas surface. Keep the scene state synchronized with the surface that
+    // WorldViewportRenderer has activated for this frame.
+    sceneFrameState.groundLayerState = groundLayerState;
+    sceneFrameState.obstacleBackContext = obstacleBackContext;
+    sceneFrameState.obstacleFrontContext = obstacleFrontContext;
+    sceneFrameState.obstacleBackCanvas = obstacleBackCanvas;
+    sceneFrameState.obstacleFrontCanvas = obstacleFrontCanvas;
+    sceneFrameState.tileWorld = tileWorld;
+    sceneFrameState.obstacleSceneRevision = obstacleSceneRevision;
+    sceneFrameState.explorerImage = explorerImage;
+    sceneFrameState.settling = settling;
+    sceneFrameState.movementPhase = movementPhase;
+    sceneFrameState.scanHeld = scanState.held;
+    sceneFrameState.scanTarget = scanState.target;
+    sceneFrameState.scanProgress = scanState.progress;
+    sceneFrameState.inspectedEntity = scanState.inspectedEntity;
+    worldSceneRenderer.render(context, width, height, sceneFrameState);
   }
 
-  function drawFlashlight(width, height) {
-    // The camera is centered on the robot, so the circular clear area stays
-    // attached to the player while the surrounding edges remain dark.
-    const centerX = width / 2;
-    const centerY = height / 2;
-    const innerRadius = Math.min(width, height) * 0.19;
-    const outerRadius = Math.max(width, height) * 0.76;
-
-    context.save();
-    context.globalCompositeOperation = "source-over";
-
-    const vignette = context.createRadialGradient(
-      centerX, centerY, innerRadius,
-      centerX, centerY, outerRadius
-    );
-    vignette.addColorStop(0, "rgba(4, 7, 15, 0.02)");
-    vignette.addColorStop(0.38, "rgba(4, 7, 15, 0.16)");
-    vignette.addColorStop(0.72, "rgba(4, 7, 15, 0.48)");
-    vignette.addColorStop(1, "rgba(4, 7, 15, 0.72)");
-
-    context.fillStyle = vignette;
-    context.fillRect(0, 0, width, height);
-    context.restore();
-  }
-
-  function drawTrail(width, height) {
-    if (!trailParticles.length) return;
-    const worldLeft = player.x - width / 2;
-    const worldTop = player.y - height / 2;
-    const latest = trailParticles[trailParticles.length - 1];
-    const sideX = -latest.dy;
-    const sideY = latest.dx;
-    const rearX = player.x - latest.dx * 15 - worldLeft;
-    const rearY = player.y - latest.dy * 15 - worldTop;
-
-    // Draw two continuous, wide trails from the robot's rear edges,
-    // following the recorded path of its previous movement.
-    context.save();
-    context.strokeStyle = "#8cefff";
-    context.lineWidth = 2.2;
-    context.lineCap = "round";
-    context.lineJoin = "round";
-    context.shadowColor = "#43dfff";
-    context.shadowBlur = 6;
-
-    for (const side of [-1, 1]) {
-      context.beginPath();
-      context.moveTo(rearX + sideX * side * 7, rearY + sideY * side * 7);
-      for (let i = trailParticles.length - 1; i >= 0; i -= 1) {
-        const particle = trailParticles[i];
-        const spreadX = -particle.dy;
-        const spreadY = particle.dx;
-        const x = particle.x - worldLeft + spreadX * side * 7;
-        const y = particle.y - worldTop + spreadY * side * 7;
-        context.lineTo(x, y);
-      }
-      context.globalAlpha = 0.58;
-      context.stroke();
-    }
-    context.restore();
-  }
-
-  function drawScan(width, height, aboveObstacles) {
-    const worldLeft = player.x - width / 2;
-    const worldTop = player.y - height / 2;
-    for (const ripple of scanRipples) {
-      const travelsOverObstacle = ripple.directionY < -0.25 || Math.abs(ripple.directionX) > 0.25;
-      if (travelsOverObstacle !== aboveObstacles) continue;
-      const progress = Math.min(ripple.age / SCAN_LIFETIME, 1);
-      const radius = 3.5 + progress * 18;
-      const alpha = (1 - progress) * 0.58;
-      const lineWidth = 1.8 * (1 - progress) + 0.35;
-      const travel = 31 * progress;
-      const x = ripple.startX + ripple.directionX * travel - worldLeft;
-      const y = ripple.startY + ripple.directionY * travel - worldTop;
-
-      context.save();
-      context.globalAlpha = alpha;
-      context.strokeStyle = "#8cefff";
-      context.lineWidth = lineWidth;
-      context.shadowColor = "#43dfff";
-      context.shadowBlur = 7 * (1 - progress);
-      context.beginPath();
-      context.arc(x, y, radius, 0, Math.PI * 2);
-      context.stroke();
-
-      context.globalAlpha = alpha * 0.42;
-      context.shadowBlur = 0;
-      context.lineWidth = Math.max(0.45, lineWidth * 0.55);
-      context.beginPath();
-      context.arc(x, y, radius * 0.72, 0, Math.PI * 2);
-      context.stroke();
-      context.restore();
-    }
-  }
-
-  function emitScan() {
-    // Emit the same expanding ring used by the movement trail,
-    // positioned ahead of the robot and spaced along the next tile.
-    const dx = -Math.sin(player.facingAngle);
-    const dy = Math.cos(player.facingAngle);
-    scanRipples.push({
-      // Start beneath the robot so the wave emerges from under its body.
-      startX: player.x,
-      startY: player.y,
-      directionX: dx,
-      directionY: dy,
-      age: 0,
-      radius: 3.5
-    });
-    if (scanRipples.length > 12) scanRipples.shift();
-  }
 
   function startMining() {
-    if (!tileWorld?.map || !tileWorld?.entityRegistry) return;
-    const forwardX = -Math.sin(player.facingAngle);
-    const forwardY = Math.cos(player.facingAngle);
-    const directionX = Math.abs(forwardX) > 0.25 ? Math.sign(forwardX) : 0;
-    const directionY = Math.abs(forwardY) > 0.25 ? Math.sign(forwardY) : 0;
-    if (!directionX && !directionY) return;
-
-    const tileX = Math.floor(player.x / TILE_SIZE) + directionX;
-    const tileY = Math.floor(player.y / TILE_SIZE) + directionY;
-    const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
-    const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
-    const entity = tileWorld.entityRegistry.get(entityId);
-    if (!entity?.properties?.mineable || !["stone-cliff", "crystal-cluster"].includes(entityId)) return;
-
-    const durabilityKey = `${tileX}:${tileY}`;
-    const maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
-    const currentHitPoints = entityDurability.has(durabilityKey)
-      ? entityDurability.get(durabilityKey)
-      : maxHitPoints;
-    const remainingHitPoints = Math.max(0, currentHitPoints - 1);
-    entityDurability.set(durabilityKey, remainingHitPoints);
-    if (remainingHitPoints === 0) {
-      tileWorld.map.setTile(tileX, tileY, "earth", "ground");
-      entityDurability.delete(durabilityKey);
-      entityMaxDurability.delete(durabilityKey);
-    }
-
-    miningEffects.push({
-      x: tileX * TILE_SIZE + TILE_SIZE / 2,
-      y: tileY * TILE_SIZE + TILE_SIZE / 2,
-      tileX,
-      tileY,
-      angle: player.facingAngle,
-      age: 0,
-      breaks: remainingHitPoints === 0,
-      applied: false,
-      remainingHitPoints,
-      maxHitPoints,
-      seed: (tileX * 73856093) ^ (tileY * 19349663)
+    miningAction.strike({
+      player,
+      tileWorld,
+      tileIdFor,
+      durabilityState,
+      effects: miningEffects,
+      onObstacleChanged: () => { obstacleSceneRevision += 1; },
+      invalidateGroundChunk
     });
-    if (miningEffects.length > 8) miningEffects.shift();
-    startMovementLoop();
   }
 
+
   function drawDurabilityBars(width, height) {
-    if (!entityDurability.size) return;
-    const worldLeft = player.x - width / 2;
-    const worldTop = player.y - height / 2;
-    context.save();
-    context.font = "600 9px system-ui, sans-serif";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-
-    for (const [key, hitPoints] of entityDurability) {
-      if (hitPoints <= 0) continue;
-      const [tileX, tileY] = key.split(":").map(Number);
-      const centerX = tileX * TILE_SIZE + TILE_SIZE / 2 - worldLeft;
-      const centerY = tileY * TILE_SIZE + TILE_SIZE / 2 - worldTop;
-      if (centerX < -24 || centerX > width + 24 || centerY < -32 || centerY > height + 24) continue;
-      const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
-      const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
-      const entity = tileWorld.entityRegistry.get(entityId);
-      const maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
-      const barWidth = 24;
-      const barX = centerX - barWidth / 2;
-      const barY = centerY - 23;
-
-      context.fillStyle = "rgba(12, 16, 20, 0.82)";
-      context.fillRect(barX - 1, barY - 1, barWidth + 2, 5);
-      context.fillStyle = hitPoints <= 1 ? "#ff765e" : "#ffd15a";
-      context.fillRect(barX, barY, barWidth * hitPoints / maxHitPoints, 3);
-    }
-    context.restore();
+    miningEffectsRenderer.drawDurabilityBars(
+      context, durabilityState, player, tileWorld, tileIdFor, width, height
+    );
   }
 
   function drawMiningEffects(width, height) {
-    if (!miningEffects.length) return;
-    const worldLeft = player.x - width / 2;
-    const worldTop = player.y - height / 2;
-    context.save();
-    context.lineCap = "round";
-    context.lineJoin = "round";
-
-    for (const effect of miningEffects) {
-      const progress = Math.min(effect.age / 0.34, 1);
-      const fade = Math.max(0, 1 - effect.age / MINING_EFFECT_LIFETIME);
-      const cx = effect.x - worldLeft;
-      const cy = effect.y - worldTop;
-      const reach = TILE_SIZE * (0.3 + progress * 0.42);
-
-      // Orient the strike along the robot's facing direction.
-      context.save();
-      context.translate(cx, cy);
-      context.rotate(effect.angle);
-
-      for (let bolt = 0; bolt < 3; bolt += 1) {
-        const side = bolt - 1;
-        const startX = side * 7;
-        const endX = side * 5 + Math.sin(effect.age * 42 + bolt * 2) * 4;
-        const startY = -reach * 0.75;
-        const endY = reach * 0.7;
-        context.beginPath();
-        context.moveTo(startX, startY);
-        for (let step = 1; step < 6; step += 1) {
-          const t = step / 6;
-          const jitter = Math.sin(effect.age * 55 + bolt * 9 + step * 13) * (5 + progress * 3);
-          context.lineTo(startX + (endX - startX) * t + jitter, startY + (endY - startY) * t);
-        }
-        context.lineTo(endX, endY);
-        context.globalAlpha = fade * (0.72 + 0.28 * Math.sin(effect.age * 38 + bolt));
-        context.strokeStyle = "#ffbd32";
-        context.shadowColor = "#ff9d16";
-        context.shadowBlur = 13;
-        context.lineWidth = 3.2;
-        context.stroke();
-        context.shadowBlur = 0;
-        context.strokeStyle = "#fff4b0";
-        context.lineWidth = 1.05;
-        context.stroke();
-      }
-
-      const burst = Math.min(effect.age / 0.12, 1);
-      context.globalAlpha = fade;
-      context.fillStyle = "#fff2a0";
-      context.shadowColor = "#ffb51f";
-      context.shadowBlur = 16;
-      context.beginPath();
-      context.arc(0, 0, 3 + Math.sin(effect.age * 45) * 1.5, 0, Math.PI * 2);
-      context.fill();
-      context.shadowBlur = 0;
-
-      for (let shard = 0; shard < 9; shard += 1) {
-        const shardAngle = (Math.PI * 2 * shard) / 9 + (effect.seed % 17) * 0.04;
-        const distance = 5 + burst * 18 + (shard % 3) * 3;
-        const sx = Math.cos(shardAngle) * distance;
-        const sy = Math.sin(shardAngle) * distance;
-        context.beginPath();
-        context.moveTo(sx, sy);
-        context.lineTo(sx - Math.cos(shardAngle) * 3, sy - Math.sin(shardAngle) * 3);
-        context.strokeStyle = "#ffd34e";
-        context.lineWidth = 1.8;
-        context.globalAlpha = fade * (0.9 - burst * 0.25);
-        context.stroke();
-      }
-      context.restore();
-    }
-    context.restore();
+    miningEffectsRenderer.drawMiningEffects(context, miningEffects, player, width, height);
   }
 
   function emitTrail(dx, dy) {
@@ -598,23 +454,66 @@
       entityRegistry,
       navigation
     };
+
     resize();
   }
 
-  function resize() {
-    if (!context || !activeViewport) return;
-    const rect = canvas.getBoundingClientRect();
-    const width = Math.max(1, Math.floor(rect.width));
-    const height = Math.max(1, Math.floor(rect.height));
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const pixelWidth = Math.round(width * ratio);
-    const pixelHeight = Math.round(height * ratio);
-    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-      canvas.width = pixelWidth;
-      canvas.height = pixelHeight;
+  function drawUI(width, height) {
+    worldHudRenderer.render(uiContext, width, height, {
+      ...performanceMonitor.getSnapshot(),
+      lastObstacleRenderStats,
+      player,
+      tileSize: TILE_SIZE,
+      miningMode: miningState.mode,
+      miningTransitionEndsAt: miningState.transitionEndsAt,
+      miningTransitionDuration: miningState.transitionDuration,
+      miningInterval: MINING_INTERVAL,
+      nextMiningAt: miningState.nextMiningAt
+    });
+  }
+
+  let miningUiFrameId = 0;
+
+  function renderActiveUI() {
+    if (zoomed && zoomViewport) {
+      zoomViewport.renderUI();
+      return;
     }
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawGround(width, height);
+    if (primaryRenderSurface) viewportRenderer.renderUI(primaryRenderSurface);
+  }
+
+  function updateMiningUI() {
+    miningUiFrameId = 0;
+    if (miningState.mode === "off" || !activeViewport) {
+      renderActiveUI();
+      return;
+    }
+    renderActiveUI();
+    miningUiFrameId = requestAnimationFrame(updateMiningUI);
+  }
+
+  function resizeUI() {
+    if (!activeViewport) return;
+    if (miningState.mode !== "off") {
+      if (!miningUiFrameId) miningUiFrameId = requestAnimationFrame(updateMiningUI);
+      return;
+    }
+    if (miningUiFrameId) {
+      cancelAnimationFrame(miningUiFrameId);
+      miningUiFrameId = 0;
+    }
+    renderActiveUI();
+  }
+
+  function resize() {
+    if (zoomed && zoomViewport) {
+      zoomViewport.render();
+      resizeUI();
+      return;
+    }
+    if (!activeViewport || !primaryRenderSurface) return;
+    viewportRenderer.render(primaryRenderSurface);
+    resizeUI();
   }
 
   function isTypingTarget(target) {
@@ -624,49 +523,84 @@
     );
   }
 
-  function stopMovementLoop() {
-    if (movementFrame) cancelAnimationFrame(movementFrame);
-    movementFrame = 0;
-    previousFrameTime = 0;
-  }
+  const miningControllerApi = window.KnowcraftTileWorld?.WorldMiningController;
+  if (!miningControllerApi) throw new Error("World mining controller module must load before the game renderer");
+  const miningController = miningControllerApi.create({
+    state: miningState,
+    transitionDuration: MINING_TRANSITION_DURATION,
+    interval: MINING_INTERVAL,
+    freezeMovement: () => {
+      pressedKeys.clear();
+      settling = false;
+      collisionReturn = null;
+    },
+    startMining,
+    startMovementLoop: () => startMovementLoop(),
+    resize: () => resize()
+  });
 
-  function prepareTileSnap() {
-    const centerFor = (position, direction) => {
-      const tilePosition = (position - TILE_SIZE / 2) / TILE_SIZE;
-      if (direction > 0.001) return (Math.floor(tilePosition) + 1) * TILE_SIZE + TILE_SIZE / 2;
-      if (direction < -0.001) return (Math.ceil(tilePosition) - 1) * TILE_SIZE + TILE_SIZE / 2;
-      return Math.round(tilePosition) * TILE_SIZE + TILE_SIZE / 2;
-    };
-    settleTargetX = centerFor(player.x, lastMoveDx);
-    settleTargetY = centerFor(player.y, lastMoveDy);
-    if (tileWorld?.navigation && !tileWorld.navigation.isTileWalkable(
-      Math.floor(settleTargetX / TILE_SIZE), Math.floor(settleTargetY / TILE_SIZE)
-    )) {
-      settleTargetX = Math.floor(player.x / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
-      settleTargetY = Math.floor(player.y / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
-    }
-    settling = Math.hypot(settleTargetX - player.x, settleTargetY - player.y) > 0.75;
-    if (!settling) {
-      player.x = settleTargetX;
-      player.y = settleTargetY;
-    }
-  }
-
-  function movementTick(timestamp) {
-    movementFrame = 0;
-    if (!isActive()) {
+  const worldLoop = window.KnowcraftTileWorld?.WorldLoop?.create({
+    isPaused: () => modalPaused,
+    isActive,
+    hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
+      miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 || miningEffects.length > 0,
+    onFrame: delta => updateWorldFrame(delta),
+    onInactive: () => {
       trailParticles.length = 0;
       scanRipples.length = 0;
       collisionReturn = null;
-      previousFrameTime = 0;
-      return;
     }
-    if (pressedKeys.size === 0 && !settling && !collisionReturn && !scanHeld && trailParticles.length === 0 && scanRipples.length === 0 && miningEffects.length === 0) {
-      previousFrameTime = 0;
-      return;
-    }
-    const delta = previousFrameTime ? Math.min((timestamp - previousFrameTime) / 1000, 0.05) : 0;
-    previousFrameTime = timestamp;
+  });
+  if (!worldLoop) throw new Error("World loop module must load before the game renderer");
+
+  function stopMovementLoop() {
+    worldLoop.stop();
+  }
+
+  function startMovementLoop() {
+    worldLoop.start();
+  }
+
+  const playerControllerState = {
+    get player() { return player; },
+    set player(value) { player = value; },
+    get pressedKeys() { return pressedKeys; },
+    set pressedKeys(value) { pressedKeys = value; },
+    get tileWorld() { return tileWorld; },
+    set tileWorld(value) { tileWorld = value; },
+    get settling() { return settling; },
+    set settling(value) { settling = value; },
+    get settleTargetX() { return settleTargetX; },
+    set settleTargetX(value) { settleTargetX = value; },
+    get settleTargetY() { return settleTargetY; },
+    set settleTargetY(value) { settleTargetY = value; },
+    get lastMoveDx() { return lastMoveDx; },
+    set lastMoveDx(value) { lastMoveDx = value; },
+    get lastMoveDy() { return lastMoveDy; },
+    set lastMoveDy(value) { lastMoveDy = value; },
+    get collisionReturn() { return collisionReturn; },
+    set collisionReturn(value) { collisionReturn = value; },
+    get collisionBlockedDirection() { return collisionBlockedDirection; },
+    set collisionBlockedDirection(value) { collisionBlockedDirection = value; },
+    get movementPhase() { return movementPhase; },
+    set movementPhase(value) { movementPhase = value; },
+    get trailClock() { return trailClock; },
+    set trailClock(value) { trailClock = value; }
+  };
+  const playerController = window.KnowcraftTileWorld?.PlayerController?.create({
+    state: playerControllerState,
+    tileSize: TILE_SIZE,
+    moveSpeed: MOVE_SPEED,
+    directionStorageKey: DIRECTION_STORAGE_KEY,
+    onMovementLoop: () => startMovementLoop(),
+    onResize: () => resize(),
+    emitTrail: (dx, dy) => emitTrail(dx, dy)
+  });
+  if (!playerController) throw new Error("Player controller module must load before the game renderer");
+
+  function updateWorldFrame(delta) {
+    performanceMonitor.recordWorldFrame();
+    miningController.update(Date.now());
     let dx = 0;
     let dy = 0;
     if (pressedKeys.has("a")) dx -= 1;
@@ -701,7 +635,7 @@
       const inputLength = Math.hypot(dx, dy);
       lastMoveDx = dx / inputLength;
       lastMoveDy = dy / inputLength;
-    } else if (!collisionReturning && !scanHeld && settling) {
+    } else if (!collisionReturning && !scanState.held && settling) {
       // Keep the snap target fixed: move forward into the next tile,
       // while correcting only the sideways offset toward its center.
       dx = settleTargetX - player.x;
@@ -724,24 +658,7 @@
         expiredEffects = true;
       }
     }
-    if (scanHeld) {
-      scanProgress = Math.min(SCAN_DURATION, scanProgress + delta);
-      if (scanProgress >= SCAN_DURATION && scanTarget) {
-        inspectedEntity = scanTarget;
-        scanTarget = null;
-        if (inspectTimeout) window.clearTimeout(inspectTimeout);
-        inspectTimeout = window.setTimeout(() => {
-          inspectedEntity = null;
-          inspectTimeout = 0;
-          resize();
-        }, 3600);
-      }
-      scanClock += delta;
-      while (scanClock >= SCAN_INTERVAL) {
-        emitScan();
-        scanClock -= SCAN_INTERVAL;
-      }
-    }
+    scanController.update(delta);
     for (let i = scanRipples.length - 1; i >= 0; i -= 1) {
       scanRipples[i].age += delta;
       if (scanRipples[i].age >= SCAN_LIFETIME) {
@@ -760,342 +677,121 @@
         expiredEffects = true;
       }
     }
-    if (dx || dy) {
-      const length = Math.hypot(dx, dy);
-      dx /= length;
-      dy /= length;
-      movementPhase += delta * 11;
-      const travel = collisionReturning
-        ? Math.min(MOVE_SPEED * delta * 1.35, settleDistance)
-        : settling
-          ? Math.min(MOVE_SPEED * delta, settleDistance)
-          : MOVE_SPEED * delta;
-      const nextX = player.x + dx * travel;
-      const nextY = player.y + dy * travel;
-
-      if (collisionReturning) {
-        // Recoil smoothly to the center of the tile without changing facing.
-        player.x = nextX;
-        player.y = nextY;
-        if (travel >= settleDistance - 0.001) {
-          player.x = collisionReturn.x;
-          player.y = collisionReturn.y;
-          collisionReturn = null;
-        }
-      } else {
-        const nextTileX = Math.floor(nextX / TILE_SIZE);
-        const nextTileY = Math.floor(nextY / TILE_SIZE);
-        const currentTileX = Math.floor(player.x / TILE_SIZE);
-        const currentTileY = Math.floor(player.y / TILE_SIZE);
-        const entersAnotherTile = nextTileX !== currentTileX || nextTileY !== currentTileY;
-        if (entersAnotherTile && tileWorld?.navigation &&
-            !tileWorld.navigation.isTileWalkable(nextTileX, nextTileY)) {
-          // Bump into the obstacle, then recoil to the center of this tile.
-          // Keep the attempted direction latched until the player releases or changes it.
-          const tileCenterX = currentTileX * TILE_SIZE + TILE_SIZE / 2;
-          const tileCenterY = currentTileY * TILE_SIZE + TILE_SIZE / 2;
-          // Preserve the last valid facing direction while recoiling from the obstacle.
-          collisionBlockedDirection = { x: dx, y: dy };
-          collisionReturn = { x: tileCenterX, y: tileCenterY };
-          settling = false;
-        } else {
-          player.x = nextX;
-          player.y = nextY;
-          if (hasMovementInput) {
-            player.facingAngle = Math.atan2(-dx, dy);
-          }
-        }
-      }
-      try { localStorage.setItem(DIRECTION_STORAGE_KEY, String(player.facingAngle)); }
-      catch (_) { /* Storage may be unavailable. */ }
-      trailClock += delta;
-      while (trailClock >= 0.055) {
-        emitTrail(dx, dy);
-        trailClock -= 0.055;
-      }
-      if (!collisionReturning && settling && travel >= settleDistance) {
-        player.x = settleTargetX;
-        player.y = settleTargetY;
-        settling = false;
-      }
+    const movement = playerController.advance({
+      dx, dy, delta, collisionReturning, hasMovementInput, settleDistance
+    });
+    if (movement.moved) {
       resize();
-    } else if (trailParticles.length || scanRipples.length || expiredEffects) {
-      // Redraw once after the final effect expires so stale pixels are cleared.
+    } else if (trailParticles.length || scanRipples.length || miningEffects.length || expiredEffects) {
+      // World effects still require a world redraw; the mining indicator does not.
       resize();
-    }
-    movementFrame = requestAnimationFrame(movementTick);
-  }
-
-  function startMovementLoop() {
-    if (!movementFrame && (pressedKeys.size || settling || collisionReturn || scanHeld || trailParticles.length || scanRipples.length || miningEffects.length) && isActive()) {
-      movementFrame = requestAnimationFrame(movementTick);
+    } else if (miningState.mode !== "off") {
+      // Progress-only UI frames update the transparent overlay without repainting the world.
+      resizeUI();
     }
   }
 
-  function inspectCurrentTile() {
-    if (!tileWorld?.entityRegistry) return null;
-
-    // The robot's forward vector follows the same angle convention as its sprite
-    // and scan animation. Inspect the adjacent tile in that direction, including
-    // diagonal neighbors when the robot is facing diagonally.
-    const forwardX = -Math.sin(player.facingAngle);
-    const forwardY = Math.cos(player.facingAngle);
-    const directionX = Math.abs(forwardX) > 0.25 ? Math.sign(forwardX) : 0;
-    const directionY = Math.abs(forwardY) > 0.25 ? Math.sign(forwardY) : 0;
-    const tileX = Math.floor(player.x / TILE_SIZE) + directionX;
-    const tileY = Math.floor(player.y / TILE_SIZE) + directionY;
-
-    const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
-    const entityId = typeof storedTile === "string"
-      ? storedTile
-      : storedTile?.id || storedTile?.tileId || tileIdFor(tileX, tileY);
-    const entity = tileWorld.entityRegistry.get(entityId) || {
-      name: "Неизвестная сущность",
-      description: "Для этого участка мира пока нет описания."
-    };
-    const maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
-    const durabilityKey = `${tileX}:${tileY}`;
-    const currentHitPoints = entityDurability.has(durabilityKey)
-      ? entityDurability.get(durabilityKey)
-      : maxHitPoints;
-    return { ...entity, tileX, tileY, maxHitPoints, currentHitPoints };
-  }
-
-  function movementKey(event) {
-    const codeMap = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" };
-    if (codeMap[event.code]) return codeMap[event.code];
-    const key = String(event.key || "").toLowerCase();
-    return ["w", "a", "s", "d"].includes(key) ? key : "";
-  }
-
-  // Capture at window level so the expanded overlay and its focused close button
-  // cannot prevent the game from receiving movement keys. Use physical key codes
-  // so WASD also works with non-English keyboard layouts.
-  window.addEventListener("keydown", event => {
-    if (!zoomed || !isActive() || isTypingTarget(event.target)) return;
-    if (event.code === "KeyZ") {
-      event.preventDefault();
-      if (!event.repeat) startMining();
-      return;
-    }
-    if (event.code === "KeyE") {
-      event.preventDefault();
-      if (!event.repeat) {
-        scanHeld = true;
-        scanClock = 0;
-        scanProgress = 0;
-        inspectedEntity = null;
-        scanTarget = inspectCurrentTile();
-        if (inspectTimeout) {
-          window.clearTimeout(inspectTimeout);
-          inspectTimeout = 0;
-        }
-        emitScan();
-        startMovementLoop();
-      }
-      return;
-    }
-    const key = movementKey(event);
-    if (!key) return;
-    event.preventDefault();
-    pressedKeys.add(key);
-    // Turn immediately on input, even if the key is released before the next
-    // animation frame or the attempted step is blocked by an obstacle.
-    let facingX = 0;
-    let facingY = 0;
-    if (pressedKeys.has("a")) facingX -= 1;
-    if (pressedKeys.has("d")) facingX += 1;
-    if (pressedKeys.has("w")) facingY -= 1;
-    if (pressedKeys.has("s")) facingY += 1;
-    if (facingX || facingY) {
-      const facingLength = Math.hypot(facingX, facingY);
-      lastMoveDx = facingX / facingLength;
-      lastMoveDy = facingY / facingLength;
-      player.facingAngle = Math.atan2(-facingX, facingY);
-      try { localStorage.setItem(DIRECTION_STORAGE_KEY, String(player.facingAngle)); }
-      catch (_) { /* Storage may be unavailable. */ }
-    }
-    startMovementLoop();
-  }, true);
-
-  window.addEventListener("keyup", event => {
-    if (!zoomed) return;
-    if (event.code === "KeyE") {
-      scanHeld = false;
-      scanClock = 0;
-      scanProgress = 0;
-      scanTarget = null;
-      // Scanning is a visual action only; it must never move or snap the robot.
-      startMovementLoop();
-      return;
-    }
-    const key = movementKey(event);
-    if (!key) return;
-    pressedKeys.delete(key);
-    if (!pressedKeys.size) {
-      prepareTileSnap();
-      startMovementLoop();
-    }
-  }, true);
-
-  window.addEventListener("blur", () => {
-    pressedKeys.clear();
-    settling = false;
-    scanHeld = false;
-    scanClock = 0;
-    scanProgress = 0;
-    scanTarget = null;
-    stopMovementLoop();
-  });
-
-  window.addEventListener("knowcraft:current-world-change", event => {
-    if (event.detail?.worldId !== "topdown-2d") {
+  const worldInput = window.KnowcraftTileWorld?.WorldInput?.create({
+    playerController,
+    isEnabled: () => zoomed && isActive(),
+    isZoomed: () => zoomed,
+    isTypingTarget,
+    getMiningMode: () => miningState.mode,
+    toggleMiningMode: () => miningController.toggleMode(),
+    onScanStart: () => scanController.start(),
+    onScanEnd: () => scanController.stop(),
+    onReset: () => {
       pressedKeys.clear();
       settling = false;
-      scanHeld = false;
-      scanClock = 0;
-      scanProgress = 0;
-      scanTarget = null;
+      collisionReturn = null;
+      miningController.stopImmediately();
+      scanController.reset();
       stopMovementLoop();
     }
   });
+  if (!worldInput) throw new Error("World input module must load before the game renderer");
 
-  function createOverlay() {
-    overlay = document.createElement("div");
-    overlay.className = "island-zoom-overlay";
-    overlay.hidden = true;
-    overlay.setAttribute("role", "dialog");
-    overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-label", "Новый мир");
-    const close = document.createElement("button");
-    close.className = "island-zoom-close";
-    close.type = "button";
-    close.setAttribute("aria-label", "Закрыть мир");
-    overlay.append(close);
-    document.body.append(overlay);
-    close.addEventListener("click", closeZoom);
-    overlay.addEventListener("pointerdown", event => {
-      if (event.target === overlay) closeZoom();
-    });
-    document.addEventListener("keydown", event => {
-      if (event.key === "Escape" && zoomed) closeZoom();
-    });
-    if ("ResizeObserver" in window) {
-      resizeObserver = new ResizeObserver(resize);
-      resizeObserver.observe(overlay);
+  function syncModalPause(open, detail = {}) {
+    const modals = Array.isArray(detail.modals)
+      ? detail.modals
+      : (open && window.AppModalManager ? window.AppModalManager.getOpenModals() : []);
+    const modalContent = viewportLifecycle?.getGameFrame() || canvas;
+    const nextPaused = Boolean(open && (window.AppModalManager?.hasBlockingModal
+      ? window.AppModalManager.hasBlockingModal(modalContent, modals)
+      : modals.some(modal => modal !== modalContent && !modal.contains(modalContent))));
+    if (nextPaused === modalPaused) return;
+    modalPaused = nextPaused;
+    if (modalPaused) {
+      worldInput.reset();
+      trailParticles.length = 0;
+      scanRipples.length = 0;
+      miningEffects.length = 0;
+      stopMovementLoop();
+      performanceMonitor.stop();
+    } else {
+      worldLoop.resetClock();
+      performanceMonitor.start();
     }
   }
 
-  function openZoom() {
-    if (!overlay) createOverlay();
-    zoomed = true;
-    try { localStorage.setItem(ZOOM_STORAGE_KEY, "true"); } catch (_) { /* Storage may be unavailable. */ }
-    overlay.hidden = false;
-    canvas.style.width = "";
-    canvas.style.height = "";
-    overlay.append(canvas);
-    activeViewport = overlay;
-    document.body.classList.add("island-zoom-open");
-    resize();
-    overlay.querySelector("button")?.focus();
+  if (window.AppModalManager) {
+    window.AppModalManager.subscribe(syncModalPause);
+    syncModalPause(window.AppModalManager.isOpen());
   }
 
-  function closeZoom() {
-    if (!zoomed || !overlay) return;
-    pressedKeys.clear();
-    settling = false;
-    scanHeld = false;
-    scanClock = 0;
-    scanProgress = 0;
-    scanTarget = null;
-    stopMovementLoop();
-    zoomed = false;
-    try { localStorage.removeItem(ZOOM_STORAGE_KEY); } catch (_) { /* Storage may be unavailable. */ }
-    holder.insertBefore(canvas, originalNextSibling);
-    activeViewport = holder;
-    overlay.hidden = true;
-    document.body.classList.remove("island-zoom-open");
-    resize();
-    holder.querySelector(".sidebar-island-expand")?.focus();
-  }
-
-  document.addEventListener("click", event => {
-    const button = event.target instanceof Element
-      ? event.target.closest(".sidebar-island-expand")
-      : null;
-    if (!button || !isActive()) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    openZoom();
-  }, true);
-
-  if ("ResizeObserver" in window) {
-    hostResizeObserver = new ResizeObserver(resize);
-    hostResizeObserver.observe(holder);
-    const observer = new ResizeObserver(() => {
-      if (!zoomed) resize();
-    });
-    observer.observe(holder);
-  }
-  window.addEventListener("resize", resize, { passive: true });
-
-  function setProgrammerHost(host) {
-    // The programmer initializes its host with null on page load. Do not
-    // interpret that layout reset as a request to close the player's zoomed world.
-    if (zoomed) {
-      if (host instanceof HTMLElement) closeZoom();
-      else {
-        resize();
-        return;
-      }
-    }
-    const nextViewport = host instanceof HTMLElement ? host : holder;
-    if (hostResizeObserver && activeViewport) hostResizeObserver.unobserve(activeViewport);
-    activeViewport = nextViewport;
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    if (nextViewport === holder) holder.insertBefore(canvas, originalNextSibling);
-    else nextViewport.append(canvas);
-    if (hostResizeObserver) hostResizeObserver.observe(activeViewport);
-    resize();
-  }
-
-  window.DevRoadmapTopDownWorld = window.DevRoadmapTopDownWorld || {};
-  window.DevRoadmapTopDownWorld.setProgrammerHost = setProgrammerHost;
-
-  function shouldRestoreExpandedView() {
-    try { return localStorage.getItem(ZOOM_STORAGE_KEY) === "true"; }
-    catch (_) { return false; }
-  }
-
-  function restoreExpandedView() {
-    if (!shouldRestoreExpandedView() || !isActive() || zoomed) return;
-    requestAnimationFrame(() => {
-      // The selected world can be restored after this module initializes.
-      // Re-check both conditions in the animation frame before opening.
-      if (shouldRestoreExpandedView() && isActive() && !zoomed) openZoom();
-    });
-  }
-
-  window.addEventListener("knowcraft:current-world-change", event => {
-    const active = event.detail?.worldId === "topdown-2d";
-    canvas.hidden = !active;
-    if (zoomed && !active) closeZoom();
-    if (active) {
-      if (!zoomed) requestAnimationFrame(resize);
-      restoreExpandedView();
+  viewportLifecycle = window.KnowcraftTileWorld?.WorldViewportLifecycle?.create({
+    holder,
+    canvas,
+    uiCanvas,
+    originalNextSibling,
+    createViewport,
+    resize,
+    isActive,
+    isStandalone: IS_STANDALONE_GAME,
+    zoomStorageKey: ZOOM_STORAGE_KEY,
+    onZoomStateChange: value => { zoomed = value; },
+    onActiveViewportChange: value => { activeViewport = value; },
+    onZoomViewportCreated: (nextCanvas, viewport) => {
+      zoomCanvas = nextCanvas;
+      zoomViewport = viewport;
+    },
+    onClose: () => {
+      pressedKeys.clear();
+      settling = false;
+      collisionReturn = null;
+      miningState.mode = "off";
+      miningState.transitionEndsAt = 0;
+      miningState.transitionDuration = MINING_TRANSITION_DURATION;
+      miningState.nextMiningAt = 0;
+      scanController.reset({ clearInspected: true });
+      stopMovementLoop();
     }
   });
+  if (!viewportLifecycle) throw new Error("World viewport lifecycle module must load before the game renderer");
+
+  window.DevRoadmapTopDownWorld = window.DevRoadmapTopDownWorld || {};
+  window.DevRoadmapTopDownWorld.setProgrammerHost = viewportLifecycle.setProgrammerHost;
+  window.DevRoadmapTopDownWorld.createViewport = createViewport;
+  window.DevRoadmapTopDownWorld.renderTo = renderTo;
+
+  window.addEventListener("knowcraft:current-world-change", event => {
+    const { active, zoomed: expanded } = viewportLifecycle.handleWorldChange(event);
+    if (active) {
+      if (!expanded) requestAnimationFrame(resize);
+      performanceMonitor.start();
+      viewportLifecycle.restoreExpandedView();
+    } else performanceMonitor.stop();
+  });
   canvas.hidden = !isActive();
+  uiCanvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());
   requestAnimationFrame(resize);
+  performanceMonitor.start();
 
   // The selected world may be restored asynchronously by the application.
   // Try immediately, on world selection, and after the browser finishes restoring
   // the page (deferred scripts and layout initializers may run in between).
-  restoreExpandedView();
-  window.addEventListener("pageshow", restoreExpandedView);
+  viewportLifecycle.restoreExpandedView();
 
   initializeTileWorld().catch(error => {
     console.warn("[TileWorld] Could not load 2D world textures:", error);

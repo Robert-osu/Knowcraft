@@ -1,0 +1,67 @@
+(() => {
+  "use strict";
+
+  const versionedScripts = [
+    "/static/tile-world/core/tile-definition.js?v=tile-core-1",
+    "/static/tile-world/core/texture-loader.js?v=tile-core-1",
+    "/static/tile-world/core/tile-registry.js?v=tile-core-1",
+    "/static/tile-world/core/tile-map.js?v=tile-map-revision-2",
+    "/static/tile-world/core/tile-navigation.js?v=tile-navigation-1",
+    "/static/tile-world/core/tile-variation-generator.js?v=tile-variation-1",
+    "/static/tile-world/core/tile-distribution.js?v=tile-distribution-1",
+    "/static/tile-world/core/world-durability.js?v=world-durability-1",
+    "/static/tile-world/core/mining-effects-renderer.js?v=mining-effects-renderer-1",
+    "/static/tile-world/core/mining-action.js?v=mining-action-1",
+    "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",
+    "/static/tile-world/core/ground-chunk-cache.js?v=ground-chunk-cache-1",
+    "/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-renderer-1",
+    "/static/tile-world/core/obstacle-layer-renderer.js?v=obstacle-layer-renderer-1",
+    "/static/tile-world/core/rock-surface-renderer.js?v=rock-surface-renderer-1",
+    "/static/tile-world/core/shadow-renderer.js?v=shadow-renderer-1",
+    "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
+    "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-renderer-1",
+    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-1",
+    "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
+    "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-4",
+    "/static/tile-world/core/world-hud.js?v=world-hud-1",
+    "/static/tile-world/core/player-controller.js?v=player-controller-1",
+    "/static/tile-world/core/world-input.js?v=world-input-1",
+    "/static/tile-world/core/world-loop.js?v=world-loop-1",
+    "/static/tile-world/core/tile-scene-preparer.js?v=tile-scene-preparer-1",
+    "/static/tile-world/core/world-mining-controller.js?v=world-mining-controller-1",
+    "/static/tile-world/core/world-scan-controller.js?v=world-scan-controller-1",
+    "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
+    "/static/tile-world/core/ground-terrain-manager.js?v=ground-terrain-manager-1",
+    "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"
+  ];
+
+  versionedScripts.push("/static/new-world.js?v=mining-action-1");
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = src;
+      script.async = false;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("Не удалось загрузить игровой модуль: " + src));
+      document.head.append(script);
+    });
+  }
+
+  async function start() {
+    try {
+      for (const src of versionedScripts) await loadScript(src);
+      document.documentElement.dataset.gameReady = "true";
+      window.dispatchEvent(new Event("knowcraft:game-ready"));
+    } catch (error) {
+      console.error("[Knowcraft game] Startup failed:", error);
+      const notice = document.createElement("div");
+      notice.id = "game-load-error";
+      notice.setAttribute("role", "alert");
+      notice.textContent = error.message || "Не удалось запустить игру.";
+      document.body.append(notice);
+    }
+  }
+
+  start();
+})();

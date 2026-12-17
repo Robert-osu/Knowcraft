@@ -1,0 +1,14 @@
+{
+  "status": "placeholder",
+  "effects": [],
+  "effect_schema": {
+    "id": "",
+    "name": "",
+    "description": "",
+    "target": "",
+    "operation": "",
+    "value": null,
+    "stacking_rule": null
+  },
+  "notes": "Общий каталог эффектов эволюции и навыков. Список операций будет определён при проектировании механик."
+}

@@ -769,8 +769,12 @@
     previousFrameTime = timestamp;
     const miningNow = Date.now();
     if ((miningMode === "preparing" || miningMode === "disabling") && miningNow >= miningTransitionEndsAt) {
-      if (miningMode === "preparing") setMiningMode("active");
-      else stopMiningImmediately();
+      if (miningMode === "preparing") {
+        miningMode = "active";
+        miningTransitionEndsAt = 0;
+        startMining();
+        nextMiningAt = miningNow + MINING_INTERVAL * 1000;
+      } else stopMiningImmediately();
     } else if ((miningMode === "active" || miningMode === "disabling") && miningNow >= nextMiningAt) {
       startMining();
       nextMiningAt = miningNow + MINING_INTERVAL * 1000;

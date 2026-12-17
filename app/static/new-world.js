@@ -206,7 +206,9 @@
     groundBufferScale = bufferScale;
   }
 
-  function drawCachedGround(width, height, worldLeft, worldTop, targetContext) {
+  let groundLayerBuffer = null;
+
+  function updateGroundLayer(width, height, worldLeft, worldTop) {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const expectedScale = Math.min(ratio, Math.sqrt(8000000 / (width * 3 * height * 3)));
     const bounds = groundBufferBounds;
@@ -214,32 +216,51 @@
       worldLeft < bounds.left || worldTop < bounds.top ||
       worldLeft + width > bounds.left + bounds.width ||
       worldTop + height > bounds.top + bounds.height;
+
     if (needsRebuild) rebuildGroundBuffer(width, height, ratio);
-    if (!groundBuffer || !groundBufferBounds) {
-      targetContext.fillStyle = GROUND_COLOR;
-      targetContext.fillRect(0, 0, width, height);
-      return;
+    if (!groundBuffer || !groundBufferBounds || !groundContext) return;
+
+    // Copy the immutable terrain bitmap to the visible layer only when the
+    // cache itself changes. Camera movement updates CSS position, not pixels.
+    if (groundLayerBuffer !== groundBuffer) {
+      groundCanvas.width = groundBuffer.width;
+      groundCanvas.height = groundBuffer.height;
+      groundContext.setTransform(1, 0, 0, 1, 0, 0);
+      groundContext.clearRect(0, 0, groundCanvas.width, groundCanvas.height);
+      groundContext.drawImage(groundBuffer, 0, 0);
+      groundLayerBuffer = groundBuffer;
+      groundCanvas.style.width = `${groundBufferBounds.width}px`;
+      groundCanvas.style.height = `${groundBufferBounds.height}px`;
     }
-    const sourceX = Math.round((worldLeft - groundBufferBounds.left) * groundBufferScale);
-    const sourceY = Math.round((worldTop - groundBufferBounds.top) * groundBufferScale);
-    targetContext.drawImage(
-      groundBuffer,
-      sourceX, sourceY, Math.round(width * groundBufferScale), Math.round(height * groundBufferScale),
-      0, 0, width, height
-    );
+
+    groundCanvas.style.left = `${groundBufferBounds.left - worldLeft}px`;
+    groundCanvas.style.top = `${groundBufferBounds.top - worldTop}px`;
+    groundCanvas.style.right = "auto";
+    groundCanvas.style.bottom = "auto";
   }
 
   function drawGround(width, height) {
     if (!context || !groundContext) return;
     context.clearRect(0, 0, width, height);
     if (!tileWorld) {
-      groundContext.fillStyle = GROUND_COLOR;
-      groundContext.fillRect(0, 0, width, height);
+      if (!groundLayerBuffer) {
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        groundCanvas.width = Math.ceil(width * ratio);
+        groundCanvas.height = Math.ceil(height * ratio);
+        groundContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+        groundContext.fillStyle = GROUND_COLOR;
+        groundContext.fillRect(0, 0, width, height);
+        groundCanvas.style.left = "0px";
+        groundCanvas.style.top = "0px";
+        groundCanvas.style.width = `${width}px`;
+        groundCanvas.style.height = `${height}px`;
+        groundLayerBuffer = groundCanvas;
+      }
       return;
     }
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
-    drawCachedGround(width, height, worldLeft, worldTop, groundContext);
+    updateGroundLayer(width, height, worldLeft, worldTop);
     const renderOptions = {
       width,
       height,
@@ -858,10 +879,6 @@
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const pixelWidth = Math.round(width * ratio);
     const pixelHeight = Math.round(height * ratio);
-    if (groundCanvas.width !== pixelWidth || groundCanvas.height !== pixelHeight) {
-      groundCanvas.width = pixelWidth;
-      groundCanvas.height = pixelHeight;
-    }
     if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
@@ -870,7 +887,6 @@
       uiCanvas.width = pixelWidth;
       uiCanvas.height = pixelHeight;
     }
-    if (groundContext) groundContext.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     if (uiContext) uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
     const renderStartedAt = performance.now();

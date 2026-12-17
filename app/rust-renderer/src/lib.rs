@@ -12,7 +12,7 @@ pub fn initialize() {
 /// Initializes WebGPU on the supplied canvas and draws a deterministic terrain chunk.
 /// This entry point is deliberately separate from the production game renderer.
 #[wasm_bindgen]
-pub async fn start(canvas_id: &str) -> Result<(), JsValue> {
+pub async fn start(canvas_id: &str, tile_records: &[u8]) -> Result<(), JsValue> {
     let window = web_sys::window().ok_or_else(|| JsValue::from_str("Window is unavailable"))?;
     let document = window
         .document()
@@ -24,5 +24,5 @@ pub async fn start(canvas_id: &str) -> Result<(), JsValue> {
         .dyn_into::<web_sys::HtmlCanvasElement>()
         .map_err(|_| JsValue::from_str("The selected element is not a canvas"))?;
 
-    renderer::render_test_triangle(canvas).await
+    renderer::render_test_triangle(canvas, tile_records).await
 }

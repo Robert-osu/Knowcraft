@@ -111,14 +111,23 @@
     }
   }
 
+  const MAX_VIEWPORT_LAYER_PIXELS = 8000000;
+
+  function getViewportPixelRatio(width, height, requestedRatio) {
+    const deviceRatio = Number.isFinite(requestedRatio) && requestedRatio > 0
+      ? requestedRatio : window.devicePixelRatio || 1;
+    const pixelBudgetRatio = Math.sqrt(MAX_VIEWPORT_LAYER_PIXELS /
+      Math.max(1, width * height));
+    return Math.min(deviceRatio, 2, pixelBudgetRatio);
+  }
+
   function renderViewport(surface, options = {}) {
     if (!surface?.canvas || !surface.context) return false;
     const rect = surface.canvas.getBoundingClientRect();
     const width = Math.max(1, Math.floor(Number(options.width) || rect.width));
     const height = Math.max(1, Math.floor(Number(options.height) || rect.height));
     const requestedRatio = Number(options.pixelRatio);
-    const ratio = Math.min(Number.isFinite(requestedRatio) && requestedRatio > 0
-      ? requestedRatio : window.devicePixelRatio || 1, 2);
+    const ratio = getViewportPixelRatio(width, height, requestedRatio);
     const pixelWidth = Math.max(1, Math.round(width * ratio));
     const pixelHeight = Math.max(1, Math.round(height * ratio));
     for (const layerCanvas of [surface.canvas, surface.obstacleBackCanvas, surface.obstacleFrontCanvas, surface.uiCanvas]) {
@@ -148,7 +157,7 @@
     const rect = surface.canvas.getBoundingClientRect();
     const width = Math.max(1, Math.floor(rect.width));
     const height = Math.max(1, Math.floor(rect.height));
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = getViewportPixelRatio(width, height);
     const pixelWidth = Math.round(width * ratio);
     const pixelHeight = Math.round(height * ratio);
     if (surface.uiCanvas.width !== pixelWidth || surface.uiCanvas.height !== pixelHeight) {
@@ -459,12 +468,16 @@
       for (let chunkX = firstChunkX; chunkX <= lastChunkX; chunkX += 1) {
         const chunkCanvas = getGroundChunk(chunkX, chunkY, scale);
         if (!chunkCanvas) continue;
+        // Adjacent chunks can land on fractional backing-store pixels when
+        // the large viewport uses an adaptive render scale. Extend each opaque
+        // edge by one physical pixel so rasterization cannot expose hairline gaps.
+        const bleed = 1 / scale;
         bufferContext.drawImage(
           chunkCanvas,
-          chunkX * GROUND_CHUNK_SIZE - bufferWorldLeft,
-          chunkY * GROUND_CHUNK_SIZE - bufferWorldTop,
-          GROUND_CHUNK_SIZE,
-          GROUND_CHUNK_SIZE
+          chunkX * GROUND_CHUNK_SIZE - bufferWorldLeft - bleed,
+          chunkY * GROUND_CHUNK_SIZE - bufferWorldTop - bleed,
+          GROUND_CHUNK_SIZE + bleed * 2,
+          GROUND_CHUNK_SIZE + bleed * 2
         );
       }
     }

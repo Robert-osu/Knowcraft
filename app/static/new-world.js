@@ -46,7 +46,7 @@
   const miningEffects = [];
   const MINING_COOLDOWN = 3;
   let miningHeld = false;
-  let miningCooldown = 0;
+  let miningReadyAt = 0;
   const entityDurability = new Map();
   const entityMaxDurability = new Map();
 
@@ -453,7 +453,8 @@
     const centerX = width / 2;
     const centerY = Math.max(42, height * 0.16);
     const radius = 17;
-    const progress = Math.max(0, Math.min(1, 1 - miningCooldown / MINING_COOLDOWN));
+    const remaining = Math.max(0, miningReadyAt - Date.now()) / 1000;
+    const progress = Math.max(0, Math.min(1, 1 - remaining / MINING_COOLDOWN));
 
     context.save();
     context.fillStyle = "rgba(15, 20, 24, 0.88)";
@@ -722,12 +723,9 @@
     }
     const delta = previousFrameTime ? Math.min((timestamp - previousFrameTime) / 1000, 0.05) : 0;
     previousFrameTime = timestamp;
-    if (miningHeld) {
-      miningCooldown -= delta;
-      if (miningCooldown <= 0) {
-        startMining();
-        miningCooldown = MINING_COOLDOWN;
-      }
+    if (miningHeld && Date.now() >= miningReadyAt) {
+      startMining();
+      miningReadyAt = Date.now() + MINING_COOLDOWN * 1000;
     }
     let dx = 0;
     let dy = 0;
@@ -939,9 +937,12 @@
       event.preventDefault();
       if (!event.repeat && !miningHeld) {
         miningHeld = true;
-        startMining();
-        miningCooldown = MINING_COOLDOWN;
+        if (Date.now() >= miningReadyAt) {
+          startMining();
+          miningReadyAt = Date.now() + MINING_COOLDOWN * 1000;
+        }
         startMovementLoop();
+        resize();
       }
       return;
     }
@@ -989,7 +990,6 @@
     if (!zoomed) return;
     if (event.code === "KeyZ") {
       miningHeld = false;
-      miningCooldown = 0;
       resize();
       return;
     }
@@ -1028,7 +1028,6 @@
       pressedKeys.clear();
       settling = false;
       miningHeld = false;
-      miningCooldown = 0;
       scanHeld = false;
       scanClock = 0;
       scanProgress = 0;
@@ -1046,7 +1045,6 @@
       settling = false;
       collisionReturn = null;
       miningHeld = false;
-      miningCooldown = 0;
       scanHeld = false;
       scanClock = 0;
       scanProgress = 0;

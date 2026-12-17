@@ -323,13 +323,22 @@
           : null;
       }
 
+      const depthSplit = view.depthSplit && view.depthSplit.frontContext
+        ? view.depthSplit
+        : null;
+      const frontContext = depthSplit ? depthSplit.frontContext : context;
       context.save();
+      if (frontContext !== context) frontContext.save();
       if (view.clearBackground !== false) {
         context.fillStyle = view.background || background;
         context.fillRect(0, 0, width, height);
       }
       context.imageSmoothingEnabled = imageSmoothing;
       if (imageSmoothing && "imageSmoothingQuality" in context) context.imageSmoothingQuality = "high";
+      if (frontContext !== context) {
+        frontContext.imageSmoothingEnabled = imageSmoothing;
+        if (imageSmoothing && "imageSmoothingQuality" in frontContext) frontContext.imageSmoothingQuality = "high";
+      }
       const startX = map.width === null ? Math.floor(worldX / map.tileWidth) : Math.max(0, Math.floor(worldX / map.tileWidth));
       const startY = map.height === null ? Math.floor(worldY / map.tileHeight) : Math.max(0, Math.floor(worldY / map.tileHeight));
       const endX = map.width === null ? Math.ceil((worldX + width / zoom) / map.tileWidth)
@@ -413,29 +422,48 @@
           shadowPending.set(cell.x + "," + cell.y + "," + cell.layerName, cell);
         }
       }
-      while (shadowPending.size) {
-        const first = shadowPending.values().next().value;
-        shadowPending.delete(first.x + "," + first.y + "," + first.layerName);
-        const shadowGroup = [first];
-        const queue = [first];
-        while (queue.length) {
-          const current = queue.pop();
-          for (let dy = -1; dy <= 1; dy += 1) {
-            for (let dx = -1; dx <= 1; dx += 1) {
-              if (dx === 0 && dy === 0) continue;
-              const key = (current.x + dx) + "," + (current.y + dy) + "," + current.layerName;
-              const neighbor = shadowPending.get(key);
-              if (neighbor && neighbor.cell.tileId === first.cell.tileId &&
-                  neighbor.elevation === first.elevation) {
-                shadowPending.delete(key);
-                shadowGroup.push(neighbor);
-                queue.push(neighbor);
+      const drawShadowGroups = (sourceClusters, targetContext) => {
+        const shadowPending = new Map();
+        for (const cluster of sourceClusters) {
+          for (const cell of cluster.cells) {
+            shadowPending.set(cell.x + "," + cell.y + "," + cell.layerName, cell);
+          }
+        }
+        while (shadowPending.size) {
+          const first = shadowPending.values().next().value;
+          shadowPending.delete(first.x + "," + first.y + "," + first.layerName);
+          const shadowGroup = [first];
+          const queue = [first];
+          while (queue.length) {
+            const current = queue.pop();
+            for (let dy = -1; dy <= 1; dy += 1) {
+              for (let dx = -1; dx <= 1; dx += 1) {
+                if (dx === 0 && dy === 0) continue;
+                const key = (current.x + dx) + "," + (current.y + dy) + "," + current.layerName;
+                const neighbor = shadowPending.get(key);
+                if (neighbor && neighbor.cell.tileId === first.cell.tileId &&
+                    neighbor.elevation === first.elevation) {
+                  shadowPending.delete(key);
+                  shadowGroup.push(neighbor);
+                  queue.push(neighbor);
+                }
               }
             }
           }
+          drawRockClusterShadow(targetContext, shadowGroup, tileWidth, tileHeight,
+            zoom, worldX, worldY, offsetX, offsetY);
         }
-        drawRockClusterShadow(context, shadowGroup, tileWidth, tileHeight,
-          zoom, worldX, worldY, offsetX, offsetY);
+      };
+      if (depthSplit) {
+        const splitDepth = Number(depthSplit.splitY) || 0;
+        const behindClusters = clusters.filter(cluster =>
+          Math.max(...cluster.cells.map(cell => cell.y)) * map.tileHeight + map.tileHeight * 0.43 <= splitDepth);
+        const frontClusters = clusters.filter(cluster =>
+          Math.max(...cluster.cells.map(cell => cell.y)) * map.tileHeight + map.tileHeight * 0.43 > splitDepth);
+        drawShadowGroups(behindClusters, context);
+        drawShadowGroups(frontClusters, frontContext);
+      } else {
+        drawShadowGroups(clusters, context);
       }
 
       // Elevation is real geometry: exposed south edges become vertical faces
@@ -459,9 +487,13 @@
       ].sort((a, b) => a.depth - b.depth);
 
       for (const item of drawables) {
+        const depth = item.depth;
+        const targetContext = depthSplit && depth > (Number(depthSplit.splitY) || 0)
+          ? frontContext
+          : context;
         if (item.type === "prop") {
           const prop = item.prop;
-          drawProp(context, prop.definition, prop.screenX, prop.screenY, tileWidth, tileHeight);
+          drawProp(targetContext, prop.definition, prop.screenX, prop.screenY, tileWidth, tileHeight);
           continue;
         }
         const cluster = item.cluster;
@@ -469,11 +501,12 @@
           ? cluster.definition.getSourceRect()
           : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
               width: cluster.definition.width, height: cluster.definition.height };
-        drawRockSideFaces(context, cluster.cells, cluster.definition, source,
+        drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
           tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
-        drawRockTop(context, cluster.cells, cluster.definition, source,
+        drawRockTop(targetContext, cluster.cells, cluster.definition, source,
           tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
       }
+      if (frontContext !== context) frontContext.restore();
       context.restore();
       return { startX, startY, endX, endY };
     }

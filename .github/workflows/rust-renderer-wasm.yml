@@ -20,6 +20,8 @@ jobs:
           node-version: 22
       - name: Test TileMap and texture atlas adapter
         run: node --test app/rust-renderer/tests/*.test.cjs
+      - name: Check game and adapter JavaScript syntax
+        run: node --check app/static/new-world.js && node --check app/static/rust-renderer/tile-adapter.js
 
   native-tests:
     runs-on: ubuntu-latest

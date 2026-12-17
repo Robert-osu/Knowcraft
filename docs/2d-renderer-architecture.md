@@ -22,13 +22,14 @@ This document describes the current 2D game runtime and the boundaries introduce
 - `world-durability.js`: mining hit points, stable per-tile maximum durability, and chunk-indexed lookup for visible durability bars.
 - `ground-chunk-cache.js`: terrain chunk canvases, pixel-budgeted LRU retention, and tile-to-chunk invalidation. It receives canvas creation and terrain rendering callbacks; it does not own world state.
 - `ground-layer-renderer.js`: per-viewport ground-buffer rebuild/extension, overlap preservation, exposed-region redraw, and terrain-buffer compositing. It receives the chunk drawing callback and explicit per-surface state; it does not own camera, player, or world data.
+- `obstacle-layer-renderer.js`: clears and prepares the back/front obstacle canvases in one tile-renderer pass, applies the crystal filter and player depth split, and composites each side at the caller-selected point around player drawing.
 
 These modules own data/rules. They must not draw to a canvas or depend on viewport state.
 
 ### Rendering
 
 - `bitmap-cache.js`: renderer-wide pixel budget, LRU eviction, and disposal of cached offscreen canvases.
-- `tile-renderer.js`: scene preparation, tile/prop drawing, rock clusters, shadows, drawable bitmap variants, culling, and depth splitting.
+- `tile-renderer.js`: scene preparation, tile/prop drawing, rock clusters, shadows, drawable bitmap variants, and culling. Depth partition policy is coordinated by `obstacle-layer-renderer.js` through the renderer depth-split interface.
 
 The bitmap cache is deliberately separate from rendering algorithms. It owns cache lifecycle and memory accounting; the renderer decides what should be cached.
 
@@ -60,7 +61,7 @@ The bitmap cache is deliberately separate from rendering algorithms. It owns cac
 The next safe candidates are orchestration boundaries in `new-world.js`:
 
 1. Viewport/render-surface lifecycle.
-2. Obstacle-layer rendering and depth compositing.
+2. Mining interaction/effects.
 3. Obstacle-layer rendering and depth compositing.
 4. Mining interaction/effects.
 5. Movement and input lifecycle.

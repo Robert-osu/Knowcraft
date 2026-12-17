@@ -322,6 +322,13 @@
   if (!miningEffectsRenderer) {
     throw new Error("Mining effects renderer module must load before the game renderer");
   }
+  const miningAction = window.KnowcraftTileWorld?.MiningAction?.create({
+    tileSize: TILE_SIZE,
+    mineableIds: ["stone-cliff", "crystal-cluster"]
+  });
+  if (!miningAction) {
+    throw new Error("Mining action module must load before the game renderer");
+  }
   const SCAN_LIFETIME = 0.62;
   const SCAN_COUNT = 5;
   const SCAN_INTERVAL = SCAN_LIFETIME / SCAN_COUNT;
@@ -740,58 +747,15 @@
   }
 
   function startMining() {
-    const forwardX = -Math.sin(player.facingAngle);
-    const forwardY = Math.cos(player.facingAngle);
-    const directionX = Math.abs(forwardX) > 0.25 ? Math.sign(forwardX) : 0;
-    const directionY = Math.abs(forwardY) > 0.25 ? Math.sign(forwardY) : 0;
-    if (!directionX && !directionY) return;
-
-    const tileX = Math.floor(player.x / TILE_SIZE) + directionX;
-    const tileY = Math.floor(player.y / TILE_SIZE) + directionY;
-    const targetX = tileX * TILE_SIZE + TILE_SIZE / 2;
-    const targetY = tileY * TILE_SIZE + TILE_SIZE / 2;
-    let breaks = false;
-    let remainingHitPoints = null;
-    let maxHitPoints = null;
-
-    // Damage is applied only to mineable rocks and crystals. The strike
-    // animation itself is always emitted, including when the tile is empty.
-    if (tileWorld?.map && tileWorld?.entityRegistry) {
-      const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
-      const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
-      const entity = tileWorld.entityRegistry.get(entityId);
-      if (entity?.properties?.mineable && ["stone-cliff", "crystal-cluster"].includes(entityId)) {
-        const durabilityKey = `${tileX}:${tileY}`;
-        maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);
-        const currentHitPoints = durabilityState.getHitPoints(tileX, tileY, maxHitPoints);
-        remainingHitPoints = Math.max(0, currentHitPoints - 1);
-        durabilityState.setHitPoints(tileX, tileY, remainingHitPoints);
-        breaks = remainingHitPoints === 0;
-        if (breaks) {
-          tileWorld.map.setTile(tileX, tileY, "earth", "ground");
-          obstacleSceneRevision += 1;
-          // Only this terrain chunk becomes dirty. Other chunk bitmaps survive
-          // and are reused when the viewport buffer is composed again.
-          invalidateGroundChunk(tileX, tileY);
-          durabilityState.clearTile(tileX, tileY);
-        }
-      }
-    }
-
-    miningEffects.push({
-      x: targetX,
-      y: targetY,
-      tileX,
-      tileY,
-      angle: player.facingAngle,
-      age: 0,
-      breaks,
-      applied: false,
-      remainingHitPoints,
-      maxHitPoints,
-      seed: (tileX * 73856093) ^ (tileY * 19349663)
+    miningAction.strike({
+      player,
+      tileWorld,
+      tileIdFor,
+      durabilityState,
+      effects: miningEffects,
+      onObstacleChanged: () => { obstacleSceneRevision += 1; },
+      invalidateGroundChunk
     });
-    if (miningEffects.length > 8) miningEffects.shift();
   }
 
   function drawMiningStatus(width, height) {

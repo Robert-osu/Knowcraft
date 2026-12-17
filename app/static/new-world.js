@@ -377,9 +377,9 @@
     movementPhase: 0,
     drawMiningEffects,
     drawDurabilityBars,
-    held: false,
-    target: null,
-    progress: 0,
+    scanHeld: scanState.held,
+    scanTarget: scanState.target,
+    scanProgress: scanState.progress,
     scanDuration: SCAN_DURATION,
     inspectedEntity: scanState.inspectedEntity
   };

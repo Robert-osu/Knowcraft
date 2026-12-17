@@ -1015,7 +1015,6 @@
     pressedKeys.clear();
     settling = false;
     miningHeld = false;
-    miningCooldown = 0;
     scanHeld = false;
     scanClock = 0;
     scanProgress = 0;
@@ -1113,7 +1112,6 @@
     pressedKeys.clear();
     settling = false;
     miningHeld = false;
-    miningCooldown = 0;
     scanHeld = false;
     scanClock = 0;
     scanProgress = 0;

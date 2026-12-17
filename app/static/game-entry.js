@@ -11,10 +11,10 @@
     "/static/tile-world/core/tile-distribution.js?v=tile-distribution-1",
     "/static/tile-world/core/world-durability.js?v=world-durability-1",
     "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",
-    "/static/tile-world/core/tile-renderer.js?v=rock-drawable-fragments-1"
+    "/static/tile-world/core/tile-renderer.js?v=bitmap-cache-module-1"
   ];
 
-  versionedScripts.push("/static/new-world.js?v=game-renderer-cleanup-1");
+  versionedScripts.push("/static/new-world.js?v=world-state-modules-1");
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {

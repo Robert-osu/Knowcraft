@@ -776,19 +776,31 @@
       const top = Math.floor(worldTop / chunkSize);
       const right = Math.floor(worldRight / chunkSize);
       const bottom = Math.floor(worldBottom / chunkSize);
-      const visible = new Set(scene.largeDrawableItems || []);
+      const scratch = scene.drawableQueryScratch || (scene.drawableQueryScratch = []);
+      const stamp = (scene.drawableQueryStamp || 0) + 1;
+      scene.drawableQueryStamp = stamp;
+      scratch.length = 0;
+
+      const addVisible = item => {
+        if (item.drawableQueryStamp === stamp) return;
+        item.drawableQueryStamp = stamp;
+        const bounds = item.bounds;
+        if (bounds && bounds.maxX >= worldLeft && bounds.minX <= worldRight &&
+            bounds.maxY >= worldTop && bounds.minY <= worldBottom) {
+          scratch.push(item);
+        }
+      };
+
+      for (const item of scene.largeDrawableItems || []) addVisible(item);
       for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
         for (let chunkX = left; chunkX <= right; chunkX += 1) {
           const chunk = scene.drawableChunks?.get(chunkX + ":" + chunkY);
           if (!chunk) continue;
-          for (const item of chunk) visible.add(item);
+          for (const item of chunk) addVisible(item);
         }
       }
-      return Array.from(visible).filter(item => {
-        const bounds = item.bounds;
-        return bounds && bounds.maxX >= worldLeft && bounds.minX <= worldRight &&
-          bounds.maxY >= worldTop && bounds.minY <= worldBottom;
-      }).sort((a, b) => a.depth - b.depth);
+      scratch.sort((a, b) => a.depth - b.depth);
+      return scratch;
     }
 
     function drawVisibleShadowChunks(context, frontContext, scene, clusters,
@@ -798,8 +810,26 @@
       const top = Math.floor((worldY - 2) / chunkSize);
       const right = Math.floor((worldX + width / zoom + 2) / chunkSize);
       const bottom = Math.floor((worldY + height / zoom + 2) / chunkSize);
-      const behindByCluster = new Map();
-      const frontByCluster = new Map();
+      const scratch = scene.shadowDrawScratch || (scene.shadowDrawScratch = {
+        behindByCluster: new Map(),
+        frontByCluster: new Map(),
+        behindGroups: [],
+        frontGroups: [],
+        behindPool: [],
+        frontPool: []
+      });
+      const behindByCluster = scratch.behindByCluster;
+      const frontByCluster = scratch.frontByCluster;
+      const behindGroups = scratch.behindGroups;
+      const frontGroups = scratch.frontGroups;
+      const behindPool = scratch.behindPool;
+      const frontPool = scratch.frontPool;
+      behindByCluster.clear();
+      frontByCluster.clear();
+      behindGroups.length = 0;
+      frontGroups.length = 0;
+      let behindPoolIndex = 0;
+      let frontPoolIndex = 0;
 
       for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
         for (let chunkX = left; chunkX <= right; chunkX += 1) {
@@ -810,23 +840,28 @@
                 cell.y < worldY - 2 || cell.y > worldY + height / zoom + 2) continue;
             const cluster = clusters[cell.clusterIndex];
             if (!cluster) continue;
-            const target = splitDepth !== null && cluster.depth > splitDepth
-              ? frontByCluster : behindByCluster;
+            const isFront = splitDepth !== null && cluster.depth > splitDepth;
+            const target = isFront ? frontByCluster : behindByCluster;
+            const groups = isFront ? frontGroups : behindGroups;
+            const pool = isFront ? frontPool : behindPool;
             let group = target.get(cell.clusterIndex);
             if (!group) {
-              group = [];
+              const poolIndex = isFront ? frontPoolIndex++ : behindPoolIndex++;
+              group = pool[poolIndex] || (pool[poolIndex] = []);
+              group.length = 0;
               target.set(cell.clusterIndex, group);
+              groups.push(group);
             }
             group.push(cell);
           }
         }
       }
 
-      for (const group of behindByCluster.values()) {
+      for (const group of behindGroups) {
         drawRockClusterShadow(context, group, tileWidth, tileHeight,
           zoom, worldX, worldY, offsetX, offsetY);
       }
-      for (const group of frontByCluster.values()) {
+      for (const group of frontGroups) {
         drawRockClusterShadow(frontContext, group, tileWidth, tileHeight,
           zoom, worldX, worldY, offsetX, offsetY);
       }

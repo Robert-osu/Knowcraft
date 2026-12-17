@@ -114,19 +114,6 @@
           remainingText.slice(match.position, match.position + match.term.length)));
         remainingText = remainingText.slice(match.position + match.term.length);
       }
-      cardContent.append(state, name, copy);")).join("|") + ")", "gi")
-        : null;
-      if (termPattern) {
-        copyText.split(termPattern).forEach(part => {
-          if (highlightedTerms.some(term => term.toLowerCase() === part.toLowerCase())) {
-            copy.append(element("span", "evolution-choice-highlight", part));
-          } else {
-            copy.append(document.createTextNode(part));
-          }
-        });
-      } else {
-        copy.textContent = copyText;
-      }
       cardContent.append(state, name, copy);
       card.append(cardContent);
 

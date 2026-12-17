@@ -2075,7 +2075,25 @@
     const stats = lastObstacleRenderStats || {};
     return {
       capturedAt: new Date().toISOString(),
-      route: window.location.pathname,
+      route: window.location.pathname + window.location.search,
+      rustPreview: {
+        requested: new URLSearchParams(window.location.search).get("rust-preview") === "1",
+        webGpuAvailable: Boolean(window.navigator?.gpu),
+        status: document.querySelector("#knowcraft-rust-preview div:last-child")?.textContent || "preview panel not created",
+        canvas: (() => {
+          const previewCanvas = document.getElementById("knowcraft-rust-preview-canvas");
+          return previewCanvas ? {
+            width: previewCanvas.width,
+            height: previewCanvas.height,
+            cssWidth: Math.round(previewCanvas.getBoundingClientRect().width),
+            cssHeight: Math.round(previewCanvas.getBoundingClientRect().height)
+          } : null;
+        })(),
+        rendererReady: Boolean(window.KnowcraftRustPreview),
+        rendererProperties: window.KnowcraftRustPreview
+          ? Object.keys(window.KnowcraftRustPreview)
+          : []
+      },
       metrics: {
         loopFps: currentFps,
         worldFps: renderFps,

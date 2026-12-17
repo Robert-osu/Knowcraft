@@ -128,7 +128,8 @@
       const startedAt = performance.now();
       drawGround(width, height);
       if (uiContext) drawUI(width, height);
-      if (surface === primaryRenderSurface) {
+      const visibleCanvas = zoomed && zoomCanvas ? zoomCanvas : canvas;
+      if (surface.canvas === visibleCanvas) {
         renderSampleDuration += performance.now() - startedAt;
         renderSampleFrames += 1;
       }
@@ -203,6 +204,7 @@
   let renderSampleDuration = 0;
   let renderFps = 0;
   let renderTimeMs = 0;
+  let renderSampleHasFrames = false;
 
   // Sample with a low-frequency timer. A dedicated RAF sampler would itself
   // keep scheduling frames while the world is idle, hiding the true idle cost.
@@ -210,6 +212,12 @@
     if (modalPaused || !isActive()) {
       fpsLastSample = 0;
       fpsSampleFrames = 0;
+      renderSampleFrames = 0;
+      renderSampleDuration = 0;
+      renderSampleHasFrames = false;
+      currentFps = 0;
+      renderFps = 0;
+      renderTimeMs = 0;
       return;
     }
     const timestamp = performance.now();
@@ -219,6 +227,7 @@
     currentFps = Math.round(fpsSampleFrames * 1000 / elapsed);
     renderFps = Math.round(renderSampleFrames * 1000 / elapsed);
     renderTimeMs = renderSampleFrames ? renderSampleDuration / renderSampleFrames : 0;
+    renderSampleHasFrames = renderSampleFrames > 0;
     fpsLastSample = timestamp;
     fpsSampleFrames = 0;
     renderSampleFrames = 0;
@@ -241,6 +250,11 @@
     fpsLastSample = 0;
     fpsSampleFrames = 0;
     currentFps = 0;
+    renderFps = 0;
+    renderTimeMs = 0;
+    renderSampleFrames = 0;
+    renderSampleDuration = 0;
+    renderSampleHasFrames = false;
   }
   let modalPaused = false;
   let movementPhase = 0;
@@ -1065,9 +1079,9 @@
     uiContext.textAlign = "left";
     uiContext.textBaseline = "middle";
     const performanceMetrics = [
-      { text: `RAF: ${currentFps}`, color: currentFps >= 50 ? "#65e6a1" : currentFps >= 30 ? "#ffd166" : "#ff6b6b" },
+      { text: `LOOP: ${currentFps}`, color: currentFps >= 50 ? "#65e6a1" : currentFps >= 30 ? "#ffd166" : "#ff6b6b" },
       { text: `WORLD: ${renderFps}`, color: renderFps === 0 ? "#aab7c4" : renderFps >= 50 ? "#65e6a1" : renderFps >= 30 ? "#ffd166" : "#ff6b6b" },
-      { text: `DRAW: ${renderTimeMs.toFixed(1)} ms`, color: renderSampleFrames === 0 ? "#aab7c4" : renderTimeMs <= 8 ? "#65e6a1" : renderTimeMs <= 16.7 ? "#ffd166" : "#ff6b6b" }
+      { text: `DRAW: ${renderTimeMs.toFixed(1)} ms`, color: !renderSampleHasFrames ? "#aab7c4" : renderTimeMs <= 8 ? "#65e6a1" : renderTimeMs <= 16.7 ? "#ffd166" : "#ff6b6b" }
     ];
     const metricGap = 12;
     const metricsWidth = performanceMetrics.reduce((total, metric) =>

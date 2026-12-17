@@ -1707,11 +1707,8 @@
     inspectedEntity = null;
     stopMovementLoop();
 
-    // The next render composes the compact viewport directly from cached
-    // terrain chunks and the current world data.
-    // Redraw after the modal is hidden and the canvases have returned to the
-    // sidebar. Repeat after layout settles so the compact canvas is measured
-    // at its actual dimensions rather than the former expanded dimensions.
+    // Redraw the compact viewport from the same world state. The modal's
+    // independent canvas remains mounted and is not moved or resized.
     try {
       resize();
     } catch (error) {

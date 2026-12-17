@@ -27,6 +27,11 @@
     root.tabIndex = -1;
 
     const backdrop = element("div", "evolution-choice-backdrop");
+    const artwork = element("img", "evolution-choice-art");
+    artwork.src = "/static/worlds/2d/ui/evolution-choice.png";
+    artwork.alt = "";
+    artwork.draggable = false;
+    artwork.setAttribute("aria-hidden", "true");
     const content = element("div", "evolution-choice-content");
     const eyebrow = element("div", "evolution-choice-eyebrow", "KNOWCRAFT · ЭВОЛЮЦИЯ");
     const title = element("h1", "", "Выберите направление эволюции");
@@ -113,7 +118,7 @@
     });
 
     content.append(eyebrow, title, description, optionsGrid, confirm, footer);
-    backdrop.append(content);
+    backdrop.append(artwork, content);
     root.append(backdrop);
     gameViewport.append(root);
     document.body.classList.add("evolution-choice-open");

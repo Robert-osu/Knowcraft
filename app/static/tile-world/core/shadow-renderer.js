@@ -168,19 +168,7 @@
           fallbackFront: frontResult.fallbackGroups,
           pixelCount
         };
-        if (!bitmapCache.retain(scene, "shadowBitmapCache", cacheKey, cached)) {
-          // The shared pixel budget rejected this variant. Release the temporary
-          // surfaces and remember the fallback decision without retaining pixels.
-          for (const bitmap of [...behindBitmaps, ...frontBitmaps]) {
-            if (bitmap.canvas) {
-              bitmap.canvas.width = 0;
-              bitmap.canvas.height = 0;
-            }
-          }
-          const fallback = { overflow: true, pixelCount: 0 };
-          bitmapCache.retain(scene, "shadowBitmapCache", cacheKey, fallback);
-          return { ...fallback, cacheHit: false };
-        }
+        bitmapCache.retain(scene, "shadowBitmapCache", cacheKey, cached);
         return { ...cached, cacheHit: false };
       }
 

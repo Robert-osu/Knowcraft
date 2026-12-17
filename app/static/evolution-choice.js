@@ -1,7 +1,6 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY = "knowcraft-initial-form-choice";
   const REGISTRY_URL = "/static/worlds/2d/evolution/index.json";
 
   const element = (tag, className, text) => {
@@ -15,15 +14,6 @@
     const response = await fetch(url, { cache: "no-store" });
     if (!response.ok) throw new Error("Не удалось загрузить " + url);
     return response.json();
-  }
-
-  function readSavedChoice(options) {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return options.some(option => option.id === saved) ? saved : null;
-    } catch (_) {
-      return null;
-    }
   }
 
   function createScreen(registry, branches, forms, gameViewport) {
@@ -55,7 +45,7 @@
     footer.append(
       element("span", "evolution-choice-step", "ПЕРВЫЙ ШАГ"),
       element("span", "evolution-choice-footnote",
-        "Выбор будет сохраняться в этом браузере до появления полноценной системы сохранений.")
+        "Тестовый режим: выбор начальной формы сбрасывается после каждого открытия игры.")
     );
 
     let selectedId = null;
@@ -114,7 +104,6 @@
 
     confirm.addEventListener("click", () => {
       if (!selectedId) return;
-      try { localStorage.setItem(STORAGE_KEY, selectedId); } catch (_) {}
       root.classList.add("is-closing");
       window.setTimeout(() => {
         if (window.AppModalManager) window.AppModalManager.close(root);
@@ -157,7 +146,7 @@
     try {
       const registry = await loadJson(REGISTRY_URL);
       const options = registry.initial_choice?.options || [];
-      if (!options.length || readSavedChoice(options.map(id => ({ id })))) return;
+      if (!options.length) return;
 
       const branches = await Promise.all(options.map(async id => {
         const entry = registry.initial_branches?.find(item => item.id === id);

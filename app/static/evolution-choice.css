@@ -160,6 +160,9 @@ body.evolution-choice-open { overflow: hidden; }
   color: #59e5ff;
   font-weight: 700;
 }
+.evolution-choice-card-copy.is-second-card {
+  margin-top: 10px;
+}
 .evolution-choice-card-copy {
   display: -webkit-box;
   width: 90%;

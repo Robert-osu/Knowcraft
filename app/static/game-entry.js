@@ -11,12 +11,7 @@
     "/static/tile-world/core/tile-renderer.js?v=rock-drawable-fragments-1"
   ];
 
-  // The experimental renderer bridge is opt-in and is not downloaded by the
-  // normal game route. It is kept only for the explicit diagnostic preview.
-  if (new URLSearchParams(window.location.search).get("rust-preview") === "1") {
-    versionedScripts.push("/static/rust-renderer/tile-adapter.js?v=tile-map-bridge-1");
-  }
-  versionedScripts.push("/static/new-world.js?v=rust-preview-diagnostics-2");
+  versionedScripts.push("/static/new-world.js?v=game-renderer-cleanup-1");
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {

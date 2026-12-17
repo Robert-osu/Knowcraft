@@ -44,6 +44,9 @@
         onScanEnd();
         return;
       }
+      // Mining freezes movement and clears pressed keys. Ignore late keyup events
+      // from keys held before mining started, otherwise they can start tile snapping.
+      if (getMiningMode() !== "off") return;
       playerController.handleKeyUp(event);
     }
 

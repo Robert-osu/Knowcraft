@@ -7,12 +7,12 @@
       "id": "square-titan",
       "name": "Титан",
       "description": "Тяжёлая машина с упором на максимальную прочность, мощность и устойчивость.",
-      "image": "/static/worlds/2d/ui/Armored%20Mech%20Core%20in%20Holographic%20Frame-Photoroom(1).png",
-      "image_alt": "Конечная форма квадратного робота — Титан",
+      "image": "/static/worlds/2d/ui/square-titan.svg",
+      "image_alt": "Тяжёлая бронированная форма робота — Титан",
       "status": "ДОСТУПНА",
       "available": true,
       "target_evolution_id": "square-titan",
-      "image_scale": 0.8,
+      "image_scale": 1,
       "image_offset_y": -8
     },
     {

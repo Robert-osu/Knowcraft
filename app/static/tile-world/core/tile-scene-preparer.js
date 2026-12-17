@@ -9,6 +9,7 @@
   "use strict";
 
   function createScenePreparer() {
+    const regionFeatureCaches = new WeakMap();
     function getElevation(definition) {
       const value = Number(definition?.appearance?.elevation);
       return Number.isFinite(value) && value > 0 ? value : 0;
@@ -87,34 +88,89 @@
         const scanEndX = sceneCacheEnabled ? cacheEndX : endX;
         const scanEndY = sceneCacheEnabled ? cacheEndY : endY;
 
-        for (let y = scanStartY; y < scanEndY; y += 1) {
-          for (let x = scanStartX; x < scanEndX; x += 1) {
+        const collectCell = (x, y, layerName, cell, target) => {
+          const definition = registry.get(cell.tileId);
+          if (!definition) return;
+          const elevation = getElevation(definition);
+          if (elevation > 0) {
+            if (!view.skipElevated) target.rockCells.push({ x, y, cell, definition, layerName, elevation });
+            return;
+          }
+          if (typeof view.tileFilter === "function" && !view.tileFilter(definition, cell, x, y, layerName)) return;
+          if (definition.appearance?.renderMode === "prop") {
+            target.propCells.push({ x, y, definition, layerName });
+            return;
+          }
+          if (!sceneCacheEnabled) {
             const screenX = (x * map.tileWidth - worldX) * zoom + offsetX;
             const screenY = (y * map.tileHeight - worldY) * zoom + offsetY;
-            const transform = transformFor(x, y);
-            if (!sceneCacheEnabled && defaultTile && !map.getTile(x, y, "ground")) {
-              drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, transform);
+            drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transformFor(x, y));
+          }
+        };
+
+        if (sceneCacheEnabled && typeof map.getRegionRevision === "function") {
+          let mapCache = regionFeatureCaches.get(map);
+          if (!mapCache) {
+            mapCache = new Map();
+            regionFeatureCaches.set(map, mapCache);
+          }
+          const REGION_SIZE = 16;
+          const layerKey = layerNames.join("|");
+          for (let regionY = Math.floor(scanStartY / REGION_SIZE); regionY < Math.ceil(scanEndY / REGION_SIZE); regionY += 1) {
+            for (let regionX = Math.floor(scanStartX / REGION_SIZE); regionX < Math.ceil(scanEndX / REGION_SIZE); regionX += 1) {
+              const regionStartX = regionX * REGION_SIZE;
+              const regionStartY = regionY * REGION_SIZE;
+              const regionKey = layerKey + ":" + regionX + ":" + regionY;
+              const regionRevision = map.getRegionRevision(regionStartX, regionStartY, REGION_SIZE);
+              let features = mapCache.get(regionKey);
+              if (!features || features.revision !== regionRevision) {
+                const nextFeatures = { revision: regionRevision, rockCells: [], propCells: [] };
+                const regionEndX = regionStartX + REGION_SIZE;
+                const regionEndY = regionStartY + REGION_SIZE;
+                for (let y = regionStartY; y < regionEndY; y += 1) {
+                  for (let x = regionStartX; x < regionEndX; x += 1) {
+                    layerNames.forEach(layerName => {
+                      const cell = map.getTile(x, y, layerName);
+                      if (!cell) return;
+                      const definition = registry.get(cell.tileId);
+                      if (!definition) return;
+                      const elevation = getElevation(definition);
+                      if (elevation > 0) nextFeatures.rockCells.push({ x, y, cell, definition, layerName, elevation });
+                      else if (definition.appearance?.renderMode === "prop") nextFeatures.propCells.push({ x, y, definition, layerName });
+                    });
+                  }
+                }
+                features = nextFeatures;
+                mapCache.set(regionKey, features);
+              }
+              for (const item of features.rockCells) {
+                if (!view.skipElevated) rockCells.push(item);
+              }
+              for (const item of features.propCells) {
+                const cell = item.cell || map.getTile(item.x, item.y, item.layerName);
+                if (typeof view.tileFilter !== "function" ||
+                    view.tileFilter(item.definition, cell, item.x, item.y, item.layerName)) {
+                  propCells.push(item);
+                }
+              }
             }
-            layerNames.forEach(layerName => {
-              const cell = map.getTile(x, y, layerName);
-              if (!cell) return;
-              const definition = registry.get(cell.tileId);
-              if (!definition) return;
-              const elevation = getElevation(definition);
-              if (elevation > 0) {
-                if (view.skipElevated) return;
-                rockCells.push({ x, y, cell, definition, layerName, elevation });
-                return;
+          }
+          while (mapCache.size > 256) mapCache.delete(mapCache.keys().next().value);
+        } else {
+          for (let y = scanStartY; y < scanEndY; y += 1) {
+            for (let x = scanStartX; x < scanEndX; x += 1) {
+              const screenX = (x * map.tileWidth - worldX) * zoom + offsetX;
+              const screenY = (y * map.tileHeight - worldY) * zoom + offsetY;
+              const transform = transformFor(x, y);
+              if (!sceneCacheEnabled && defaultTile && !map.getTile(x, y, "ground")) {
+                drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, transform);
               }
-              if (typeof view.tileFilter === "function" && !view.tileFilter(definition, cell, x, y, layerName)) return;
-              if (definition.appearance?.renderMode === "prop") {
-                propCells.push({ x, y, definition, layerName });
-                return;
-              }
-              if (!sceneCacheEnabled) {
-                drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform);
-              }
-            });
+              layerNames.forEach(layerName => {
+                const cell = map.getTile(x, y, layerName);
+                if (!cell) return;
+                collectCell(x, y, layerName, cell, { rockCells, propCells });
+              });
+            }
           }
         }
 

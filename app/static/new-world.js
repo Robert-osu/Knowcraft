@@ -158,6 +158,99 @@
     return "earth";
   }
 
+  const GROUND_CHUNK_TILES = 32;
+  const GROUND_CHUNK_SIZE = GROUND_CHUNK_TILES * TILE_SIZE;
+  const GROUND_CHUNK_CACHE_LIMIT = 32;
+  const groundChunkCache = new Map();
+  let groundChunkUseClock = 0;
+
+  function groundChunkKey(chunkX, chunkY, scale) {
+    return `${chunkX},${chunkY}:${scale.toFixed(3)}`;
+  }
+
+  function getGroundChunk(chunkX, chunkY, scale) {
+    const key = groundChunkKey(chunkX, chunkY, scale);
+    const cached = groundChunkCache.get(key);
+    if (cached) {
+      cached.lastUsed = ++groundChunkUseClock;
+      return cached.canvas;
+    }
+
+    const worldLeft = chunkX * GROUND_CHUNK_SIZE;
+    const worldTop = chunkY * GROUND_CHUNK_SIZE;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.ceil(GROUND_CHUNK_SIZE * scale));
+    canvas.height = Math.max(1, Math.ceil(GROUND_CHUNK_SIZE * scale));
+    const chunkContext = canvas.getContext("2d", { alpha: false });
+    if (!chunkContext) return null;
+
+    chunkContext.setTransform(scale, 0, 0, scale, 0, 0);
+    chunkContext.fillStyle = GROUND_COLOR;
+    chunkContext.fillRect(0, 0, GROUND_CHUNK_SIZE, GROUND_CHUNK_SIZE);
+
+    // Each chunk owns its terrain render. Neighboring chunks remain reusable
+    // when the camera moves or a different chunk becomes dirty.
+    ensureVisibleTiles(GROUND_CHUNK_SIZE, GROUND_CHUNK_SIZE, worldLeft, worldTop);
+    tileWorld.renderer.render(chunkContext, tileWorld.map, tileWorld.registry, {
+      width: GROUND_CHUNK_SIZE,
+      height: GROUND_CHUNK_SIZE,
+      worldX: worldLeft,
+      worldY: worldTop,
+      defaultTileId: "earth",
+      variationProvider: tileWorld.variationProvider,
+      tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster",
+      skipElevated: true,
+      clearBackground: false
+    });
+
+    groundChunkCache.set(key, { canvas, lastUsed: ++groundChunkUseClock });
+    if (groundChunkCache.size > GROUND_CHUNK_CACHE_LIMIT) {
+      let oldestKey = null;
+      let oldestUse = Infinity;
+      for (const [entryKey, entry] of groundChunkCache) {
+        if (entry.lastUsed < oldestUse) {
+          oldestUse = entry.lastUsed;
+          oldestKey = entryKey;
+        }
+      }
+      if (oldestKey !== null) groundChunkCache.delete(oldestKey);
+    }
+    return canvas;
+  }
+
+  function drawGroundChunkRegion(bufferContext, region, bufferWorldLeft, bufferWorldTop, scale) {
+    const firstChunkX = Math.floor(region.x / GROUND_CHUNK_SIZE);
+    const firstChunkY = Math.floor(region.y / GROUND_CHUNK_SIZE);
+    const lastChunkX = Math.floor((region.x + region.width - 0.001) / GROUND_CHUNK_SIZE);
+    const lastChunkY = Math.floor((region.y + region.height - 0.001) / GROUND_CHUNK_SIZE);
+
+    for (let chunkY = firstChunkY; chunkY <= lastChunkY; chunkY += 1) {
+      for (let chunkX = firstChunkX; chunkX <= lastChunkX; chunkX += 1) {
+        const chunkCanvas = getGroundChunk(chunkX, chunkY, scale);
+        if (!chunkCanvas) continue;
+        bufferContext.drawImage(
+          chunkCanvas,
+          chunkX * GROUND_CHUNK_SIZE - bufferWorldLeft,
+          chunkY * GROUND_CHUNK_SIZE - bufferWorldTop,
+          GROUND_CHUNK_SIZE,
+          GROUND_CHUNK_SIZE
+        );
+      }
+    }
+  }
+
+  function invalidateGroundChunk(tileX, tileY) {
+    const chunkX = Math.floor(tileX / GROUND_CHUNK_TILES);
+    const chunkY = Math.floor(tileY / GROUND_CHUNK_TILES);
+    const prefix = `${chunkX},${chunkY}:`;
+    for (const key of groundChunkCache.keys()) {
+      if (key.startsWith(prefix)) groundChunkCache.delete(key);
+    }
+    // Recompose the viewport buffer from cached chunks on the next frame.
+    groundBuffer = null;
+    groundBufferBounds = null;
+  }
+
   function ensureVisibleTiles(width, height, worldLeft, worldTop) {
     if (!tileWorld) return;
     const startX = Math.floor(worldLeft / TILE_SIZE) - 1;
@@ -213,7 +306,6 @@
       bufferContext.drawImage(previousBuffer, offsetX, offsetY);
     }
 
-    ensureVisibleTiles(bufferWidth, bufferHeight, worldLeft, worldTop);
     const exposed = hasOverlap ? [
       ...(overlapTop > worldTop ? [{ x: worldLeft, y: worldTop, width: bufferWidth, height: overlapTop - worldTop }] : []),
       ...(overlapBottom < worldTop + bufferHeight ? [{ x: worldLeft, y: overlapBottom, width: bufferWidth, height: worldTop + bufferHeight - overlapBottom }] : []),
@@ -231,17 +323,7 @@
         region.height
       );
       bufferContext.clip();
-      tileWorld.renderer.render(bufferContext, tileWorld.map, tileWorld.registry, {
-        width: bufferWidth,
-        height: bufferHeight,
-        worldX: worldLeft,
-        worldY: worldTop,
-        defaultTileId: "earth",
-        variationProvider: tileWorld.variationProvider,
-        tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster",
-        skipElevated: true,
-        clearBackground: false
-      });
+      drawGroundChunkRegion(bufferContext, region, worldLeft, worldTop, bufferScale);
       bufferContext.restore();
     }
 
@@ -589,10 +671,9 @@
         breaks = remainingHitPoints === 0;
         if (breaks) {
           tileWorld.map.setTile(tileX, tileY, "earth", "ground");
-          // A mined obstacle reveals earth beneath it; rebuild the affected
-          // cached terrain buffer on the next world frame.
-          groundBuffer = null;
-          groundBufferBounds = null;
+          // Only this terrain chunk becomes dirty. Other chunk bitmaps survive
+          // and are reused when the viewport buffer is composed again.
+          invalidateGroundChunk(tileX, tileY);
           entityDurability.delete(durabilityKey);
           entityMaxDurability.delete(durabilityKey);
         }

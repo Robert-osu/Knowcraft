@@ -179,11 +179,21 @@
     function getCachedShadowBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom) {
       const behindGroups = [];
       const frontGroups = [];
-      const behindIds = [];
-      for (let index = 0; index < scene.clusters.length; index += 1) {
-        if (scene.clusters[index].depth <= splitDepth) behindIds.push(index);
+      // A sorted depth index makes the per-frame cache lookup logarithmic.
+      // Cluster order itself is retained for cell.clusterIndex references.
+      if (!scene.sortedClusterDepths) {
+        scene.sortedClusterDepths = scene.clusters
+          .map(cluster => cluster.depth)
+          .sort((a, b) => a - b);
       }
-      const cacheKey = behindIds.join(",");
+      let low = 0;
+      let high = scene.sortedClusterDepths.length;
+      while (low < high) {
+        const middle = (low + high) >>> 1;
+        if (scene.sortedClusterDepths[middle] <= splitDepth) low = middle + 1;
+        else high = middle;
+      }
+      const cacheKey = String(low);
       if (!scene.shadowBitmapCache) scene.shadowBitmapCache = new Map();
       let cached = scene.shadowBitmapCache.get(cacheKey);
       if (cached) {
@@ -214,12 +224,25 @@
       return cached;
     }
 
-    function drawShadowBitmap(context, bitmap, zoom, worldX, worldY, offsetX, offsetY) {
+    function drawShadowBitmap(context, bitmap, width, height, zoom,
+      worldX, worldY, offsetX, offsetY) {
       if (!context || !bitmap) return;
+      // Composite only the part intersecting the viewport. Shadow bitmaps can
+      // cover a much larger world region than the current screen.
+      const viewportLeft = worldX * zoom;
+      const viewportTop = worldY * zoom;
+      const sourceLeft = Math.max(0, viewportLeft - bitmap.left);
+      const sourceTop = Math.max(0, viewportTop - bitmap.top);
+      const sourceRight = Math.min(bitmap.width, viewportLeft + width - bitmap.left);
+      const sourceBottom = Math.min(bitmap.height, viewportTop + height - bitmap.top);
+      const sourceWidth = sourceRight - sourceLeft;
+      const sourceHeight = sourceBottom - sourceTop;
+      if (sourceWidth <= 0 || sourceHeight <= 0) return;
       context.drawImage(bitmap.canvas,
-        bitmap.left - worldX * zoom + offsetX,
-        bitmap.top - worldY * zoom + offsetY,
-        bitmap.width, bitmap.height);
+        sourceLeft, sourceTop, sourceWidth, sourceHeight,
+        offsetX + sourceLeft - (viewportLeft - bitmap.left),
+        offsetY + sourceTop - (viewportTop - bitmap.top),
+        sourceWidth, sourceHeight);
     }
 
     function createDrawableBitmap(items, tileWidth, tileHeight, zoom, map,
@@ -725,9 +748,11 @@
       if (sceneCacheEnabled) {
         const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
         const bitmaps = getCachedShadowBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom);
-        drawShadowBitmap(context, bitmaps.behind || bitmaps.all, zoom, worldX, worldY, offsetX, offsetY);
+        drawShadowBitmap(context, bitmaps.behind || bitmaps.all, width, height, zoom,
+          worldX, worldY, offsetX, offsetY);
         if (depthSplit) {
-          drawShadowBitmap(frontContext, bitmaps.front, zoom, worldX, worldY, offsetX, offsetY);
+          drawShadowBitmap(frontContext, bitmaps.front, width, height, zoom,
+            worldX, worldY, offsetX, offsetY);
         }
       } else if (depthSplit) {
         const splitDepth = Number(depthSplit.splitY) || 0;

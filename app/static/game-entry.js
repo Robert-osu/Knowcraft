@@ -11,6 +11,7 @@
     "/static/tile-world/core/tile-distribution.js?v=tile-distribution-1",
     "/static/tile-world/core/world-durability.js?v=world-durability-1",
     "/static/tile-world/core/mining-effects-renderer.js?v=mining-effects-renderer-1",
+    "/static/tile-world/core/mining-action.js?v=mining-action-1",
     "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",
     "/static/tile-world/core/ground-chunk-cache.js?v=ground-chunk-cache-1",
     "/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-renderer-1",
@@ -18,7 +19,7 @@
     "/static/tile-world/core/tile-renderer.js?v=bitmap-cache-module-1"
   ];
 
-  versionedScripts.push("/static/new-world.js?v=mining-effects-renderer-1");
+  versionedScripts.push("/static/new-world.js?v=mining-action-1");
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {

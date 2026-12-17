@@ -29,6 +29,7 @@
   const MOVE_SPEED = 150;
   let movementFrame = 0;
   let previousFrameTime = 0;
+  let modalPaused = false;
   let movementPhase = 0;
   let settling = false;
   let settleTargetX = 0;
@@ -657,6 +658,10 @@
 
   function movementTick(timestamp) {
     movementFrame = 0;
+    if (modalPaused) {
+      previousFrameTime = 0;
+      return;
+    }
     if (!isActive()) {
       trailParticles.length = 0;
       scanRipples.length = 0;
@@ -830,7 +835,7 @@
   }
 
   function startMovementLoop() {
-    if (!movementFrame && (pressedKeys.size || settling || collisionReturn || scanHeld || trailParticles.length || scanRipples.length || miningEffects.length) && isActive()) {
+    if (!modalPaused && !movementFrame && (pressedKeys.size || settling || collisionReturn || scanHeld || trailParticles.length || scanRipples.length || miningEffects.length) && isActive()) {
       movementFrame = requestAnimationFrame(movementTick);
     }
   }
@@ -962,6 +967,32 @@
       stopMovementLoop();
     }
   });
+
+  function syncModalPause(open) {
+    const nextPaused = Boolean(open);
+    if (nextPaused === modalPaused) return;
+    modalPaused = nextPaused;
+    if (modalPaused) {
+      pressedKeys.clear();
+      settling = false;
+      collisionReturn = null;
+      scanHeld = false;
+      scanClock = 0;
+      scanProgress = 0;
+      scanTarget = null;
+      trailParticles.length = 0;
+      scanRipples.length = 0;
+      miningEffects.length = 0;
+      stopMovementLoop();
+    } else {
+      previousFrameTime = 0;
+    }
+  }
+
+  if (window.AppModalManager) {
+    window.AppModalManager.subscribe(syncModalPause);
+    syncModalPause(window.AppModalManager.isOpen());
+  }
 
   function createOverlay() {
     overlay = document.createElement("div");

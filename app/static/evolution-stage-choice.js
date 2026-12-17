@@ -153,6 +153,14 @@
     confirm.addEventListener("click", () => {
       const option = stage.options?.find(item => item.id === selectedId);
       if (!option) return;
+      if (option.player_sprite) {
+        const spriteSize = Number(option.player_sprite_size) || 32;
+        window.KnowcraftSelectedPlayerSprite = option.player_sprite;
+        window.KnowcraftSelectedPlayerSpriteSize = spriteSize;
+        window.dispatchEvent(new CustomEvent("knowcraft:player-sprite-change", {
+          detail: { sprite: option.player_sprite, spriteSize }
+        }));
+      }
       window.dispatchEvent(new CustomEvent("knowcraft:evolution-choice-selected", {
         detail: {
           stageId: stage.id,

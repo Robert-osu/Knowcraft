@@ -257,15 +257,8 @@
     throw new Error("World effects renderer module must load before the game renderer");
   }
   const SCAN_LIFETIME = 0.62;
-  const SCAN_COUNT = 5;
-  const SCAN_INTERVAL = SCAN_LIFETIME / SCAN_COUNT;
   const SCAN_DURATION = 2.0;
-  let scanHeld = false;
-  let scanClock = 0;
-  let scanProgress = 0;
-  let scanTarget = null;
-  let inspectedEntity = null;
-  let inspectTimeout = 0;
+  const scanState = { held: false, clock: 0, progress: 0, target: null, inspectedEntity: null };
 
   function isActive() {
     if (IS_STANDALONE_GAME) return true;
@@ -404,6 +397,15 @@
   if (!worldSceneRenderer) {
     throw new Error("World scene renderer module must load before the game renderer");
   }
+  const scanControllerApi = window.KnowcraftTileWorld?.WorldScanController;
+  if (!scanControllerApi) throw new Error("World scan controller module must load before the game renderer");
+  const scanController = scanControllerApi.create({
+    state: scanState, player, getTileWorld: () => tileWorld,
+    tileSize: TILE_SIZE, tileIdFor, durabilityState,
+    scanDuration: SCAN_DURATION, scanLifetime: SCAN_LIFETIME,
+    scanRipples, startMovementLoop: () => startMovementLoop(), resize: () => resize()
+  });
+
   const sceneFrameState = {
     tileWorld: null,
     groundColor: GROUND_COLOR,
@@ -430,11 +432,11 @@
     movementPhase: 0,
     drawMiningEffects,
     drawDurabilityBars,
-    scanHeld: false,
-    scanTarget: null,
-    scanProgress: 0,
+    held: false,
+    target: null,
+    progress: 0,
     scanDuration: SCAN_DURATION,
-    inspectedEntity: null
+    inspectedEntity: scanState.inspectedEntity
   };
 
   function drawGround(width, height) {
@@ -443,30 +445,13 @@
     sceneFrameState.explorerImage = explorerImage;
     sceneFrameState.settling = settling;
     sceneFrameState.movementPhase = movementPhase;
-    sceneFrameState.scanHeld = scanHeld;
-    sceneFrameState.scanTarget = scanTarget;
-    sceneFrameState.scanProgress = scanProgress;
-    sceneFrameState.inspectedEntity = inspectedEntity;
+    sceneFrameState.scanHeld = scanState.held;
+    sceneFrameState.scanTarget = scanState.target;
+    sceneFrameState.scanProgress = scanState.progress;
+    sceneFrameState.inspectedEntity = scanState.inspectedEntity;
     worldSceneRenderer.render(context, width, height, sceneFrameState);
   }
 
-
-  function emitScan() {
-    // Emit the same expanding ring used by the movement trail,
-    // positioned ahead of the robot and spaced along the next tile.
-    const dx = -Math.sin(player.facingAngle);
-    const dy = Math.cos(player.facingAngle);
-    scanRipples.push({
-      // Start beneath the robot so the wave emerges from under its body.
-      startX: player.x,
-      startY: player.y,
-      directionX: dx,
-      directionY: dy,
-      age: 0,
-      radius: 3.5
-    });
-    if (scanRipples.length > 12) scanRipples.shift();
-  }
 
   function startMining() {
     miningAction.strike({
@@ -635,7 +620,7 @@
   const worldLoop = window.KnowcraftTileWorld?.WorldLoop?.create({
     isPaused: () => modalPaused,
     isActive,
-    hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanHeld ||
+    hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
       miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 || miningEffects.length > 0,
     onFrame: delta => updateWorldFrame(delta),
     onInactive: () => {
@@ -728,7 +713,7 @@
       const inputLength = Math.hypot(dx, dy);
       lastMoveDx = dx / inputLength;
       lastMoveDy = dy / inputLength;
-    } else if (!collisionReturning && !scanHeld && settling) {
+    } else if (!collisionReturning && !scanState.held && settling) {
       // Keep the snap target fixed: move forward into the next tile,
       // while correcting only the sideways offset toward its center.
       dx = settleTargetX - player.x;
@@ -751,24 +736,7 @@
         expiredEffects = true;
       }
     }
-    if (scanHeld) {
-      scanProgress = Math.min(SCAN_DURATION, scanProgress + delta);
-      if (scanProgress >= SCAN_DURATION && scanTarget) {
-        inspectedEntity = scanTarget;
-        scanTarget = null;
-        if (inspectTimeout) window.clearTimeout(inspectTimeout);
-        inspectTimeout = window.setTimeout(() => {
-          inspectedEntity = null;
-          inspectTimeout = 0;
-          resize();
-        }, 3600);
-      }
-      scanClock += delta;
-      while (scanClock >= SCAN_INTERVAL) {
-        emitScan();
-        scanClock -= SCAN_INTERVAL;
-      }
-    }
+    scanController.update(delta);
     for (let i = scanRipples.length - 1; i >= 0; i -= 1) {
       scanRipples[i].age += delta;
       if (scanRipples[i].age >= SCAN_LIFETIME) {
@@ -801,32 +769,6 @@
     }
   }
 
-  function inspectCurrentTile() {
-    if (!tileWorld?.entityRegistry) return null;
-
-    // The robot's forward vector follows the same angle convention as its sprite
-    // and scan animation. Inspect the adjacent tile in that direction, including
-    // diagonal neighbors when the robot is facing diagonally.
-    const forwardX = -Math.sin(player.facingAngle);
-    const forwardY = Math.cos(player.facingAngle);
-    const directionX = Math.abs(forwardX) > 0.25 ? Math.sign(forwardX) : 0;
-    const directionY = Math.abs(forwardY) > 0.25 ? Math.sign(forwardY) : 0;
-    const tileX = Math.floor(player.x / TILE_SIZE) + directionX;
-    const tileY = Math.floor(player.y / TILE_SIZE) + directionY;
-
-    const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
-    const entityId = typeof storedTile === "string"
-      ? storedTile
-      : storedTile?.id || storedTile?.tileId || tileIdFor(tileX, tileY);
-    const entity = tileWorld.entityRegistry.get(entityId) || {
-      name: "Неизвестная сущность",
-      description: "Для этого участка мира пока нет описания."
-    };
-    const maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);
-    const currentHitPoints = durabilityState.getHitPoints(tileX, tileY, maxHitPoints);
-    return { ...entity, tileX, tileY, maxHitPoints, currentHitPoints };
-  }
-
   const worldInput = window.KnowcraftTileWorld?.WorldInput?.create({
     playerController,
     isEnabled: () => zoomed && isActive(),
@@ -834,36 +776,14 @@
     isTypingTarget,
     getMiningMode: () => miningState.mode,
     toggleMiningMode: () => miningController.toggleMode(),
-    onScanStart: () => {
-      scanHeld = true;
-      scanClock = 0;
-      scanProgress = 0;
-      inspectedEntity = null;
-      scanTarget = inspectCurrentTile();
-      if (inspectTimeout) {
-        window.clearTimeout(inspectTimeout);
-        inspectTimeout = 0;
-      }
-      emitScan();
-      startMovementLoop();
-    },
-    onScanEnd: () => {
-      scanHeld = false;
-      scanClock = 0;
-      scanProgress = 0;
-      scanTarget = null;
-      // Scanning is a visual action only; it must never move or snap the robot.
-      startMovementLoop();
-    },
+    onScanStart: () => scanController.start(),
+    onScanEnd: () => scanController.stop(),
     onReset: () => {
       pressedKeys.clear();
       settling = false;
       collisionReturn = null;
       miningController.stopImmediately();
-      scanHeld = false;
-      scanClock = 0;
-      scanProgress = 0;
-      scanTarget = null;
+      scanController.reset();
       stopMovementLoop();
     }
   });
@@ -921,11 +841,7 @@
       miningState.transitionEndsAt = 0;
       miningState.transitionDuration = MINING_TRANSITION_DURATION;
       miningState.nextMiningAt = 0;
-      scanHeld = false;
-      scanClock = 0;
-      scanProgress = 0;
-      scanTarget = null;
-      inspectedEntity = null;
+      scanController.reset({ clearInspected: true });
       stopMovementLoop();
     }
   });

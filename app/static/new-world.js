@@ -346,6 +346,14 @@
   };
 
   function drawGround(width, height) {
+    // The standalone /game route renders into the expanded viewport's own
+    // canvas surface. Keep the scene state synchronized with the surface that
+    // WorldViewportRenderer has activated for this frame.
+    sceneFrameState.groundLayerState = groundLayerState;
+    sceneFrameState.obstacleBackContext = obstacleBackContext;
+    sceneFrameState.obstacleFrontContext = obstacleFrontContext;
+    sceneFrameState.obstacleBackCanvas = obstacleBackCanvas;
+    sceneFrameState.obstacleFrontCanvas = obstacleFrontCanvas;
     sceneFrameState.tileWorld = tileWorld;
     sceneFrameState.obstacleSceneRevision = obstacleSceneRevision;
     sceneFrameState.explorerImage = explorerImage;

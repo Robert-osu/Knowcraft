@@ -260,3 +260,9 @@ html.island-state-restoring .sidebar-island-shell {
 .sidebar-island.is-3d-world #sidebar-world-canvas { display: none !important; }
 .sidebar-island.is-2d-world #sidebar-island-canvas { display: none !important; }
 .sidebar-island.is-2d-world #sidebar-world-canvas { display: block !important; }
+
+/* The foreground canvas is transparent so the dedicated ground layer remains visible. */
+.sidebar-island.is-2d-world #sidebar-world-canvas,
+.island-zoom-overlay canvas#sidebar-world-canvas {
+  background: transparent;
+}

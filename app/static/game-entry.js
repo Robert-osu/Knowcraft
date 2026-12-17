@@ -35,7 +35,7 @@
     "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"
   ];
 
-  versionedScripts.push("/static/new-world.js?v=playable-titan-1");
+  versionedScripts.push("/static/new-world.js?v=playable-titan-2");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");
 

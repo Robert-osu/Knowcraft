@@ -49,7 +49,7 @@ app/rust-renderer/
   README.md
 ```
 
-The module is not scaffolded yet. Dependency versions and the WASM build toolchain will be selected when the minimal WebGPU proof-of-concept is implemented, rather than adding unused dependencies during architecture preparation.
+The Rust crate and WASM build pipeline are scaffolded under `app/rust-renderer/`. The implementation remains an isolated prototype and is not part of the live game's runtime.
 
 ## JavaScript/WASM interface proposal
 
@@ -170,9 +170,9 @@ The current test page is a technical proof of the GPU path, not a game renderer.
 - Added a JavaScript adapter for the existing `KnowcraftTileWorld.TileMap`. It exports 32×32 ground chunks as compact four-byte tile records and computes a per-chunk fingerprint so unrelated map edits do not invalidate every chunk.
 - The adapter recognizes `earth`, `stone-cliff`, and `crystal-cluster`. It emits compact `[local_x, local_y, tile_kind, flags]` byte records and packs the real definitions into an RGBA texture atlas with UV rectangles; Rust validates and decodes the ABI before generating textured chunk geometry.
 - The WASM `start(canvas_id, tile_records)` API now accepts a `Uint8Array` from JavaScript. The standalone test page sends a 32×32 byte-packed chunk through this API.
-- The game loads the lightweight JS TileMap adapter before `new-world.js`; it does not yet initialize the Rust renderer or change `/game` rendering.
-- `/game` now exposes a read-only bridge to the live TileMap: it lazily builds/caches the real texture atlas and exports ground chunks using the same deterministic `tileIdFor` generator as the Canvas renderer. This does not start WebGPU or alter the existing render loop.
-- Added an opt-in diagnostic preview to the ordinary game route: open `/game?rust-preview=1` to render a moving 3×3 window of live 32×32 ground chunks in a separate WebGPU canvas. It follows the player, uploads only chunks whose revisions changed, and drops chunks outside the window. It leaves the production Canvas 2D world, controls, and UI untouched; normal `/game` has no preview panel or extra render loop.
+- The Rust TileMap adapter is used by the isolated test page only; it is not loaded by `/game`.
+- The live game has no Rust preview flag, no Rust-to-game bridge, and no WebGPU render loop. `/game` continues to use the production Canvas 2D renderer exclusively.
+- The standalone `/static/rust-renderer-test.html` page is the place to validate the Rust/WASM + WebGPU prototype independently of gameplay.
 - CI run 10 confirmed the initial WASM target build after fixing the `wgpu 24` `request_device` call. Run 16 confirmed the camera uniform pipeline; run 25 confirmed the texture upload and atlas sampling compile for WASM. Node adapter tests passed in runs 29, 32, and 42. The browser-only surface code is gated to WASM; native Rust unit tests passed in run 42. The persistent renderer's WASM compile also passed in runs 38 and 42. A new build covering the packed tile-data ABI is queued.
 
 ### Integration constraint
@@ -188,4 +188,4 @@ The production game obtains a 2D context from its existing canvas during startup
 - Added a long-lived `WebGpuRenderer` WASM class: WebGPU device, surface, pipeline, camera uniform, texture atlas, and per-chunk vertex buffers survive across calls. `upsertChunk` skips unchanged revisions, `removeChunk` releases chunks, and rendering culls chunks outside the viewport. GPU chunk storage is capped at 256 entries with least-recently-used eviction.
 - Chunk geometry now carries UVs instead of placeholder material colors. The standalone test page builds a test map from the real world entity definitions and passes its atlas and chunk to WASM.
 
-This milestone establishes the real-texture data path. The persistent renderer now has a bounded GPU chunk cache, but the live game bridge is not yet wired to its update/render calls. Rock depth ordering, shadows, character/UI compositing, and device-loss recovery remain future work.
+This milestone establishes the real-texture data path in an isolated test page. The persistent renderer has a bounded GPU chunk cache. There is intentionally no live-game bridge: rock depth ordering, shadows, character/UI compositing, device-loss recovery, and parity/performance validation must be completed before any production integration is attempted.

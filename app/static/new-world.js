@@ -48,6 +48,7 @@
   const MINING_TRANSITION_DURATION = 3;
   let miningMode = "off";
   let miningTransitionEndsAt = 0;
+  let miningTransitionDuration = MINING_TRANSITION_DURATION;
   let nextMiningAt = 0;
   const entityDurability = new Map();
   const entityMaxDurability = new Map();
@@ -459,7 +460,7 @@
     const transitioning = miningMode === "preparing" || miningMode === "disabling";
     const transitionRemaining = Math.max(0, miningTransitionEndsAt - now);
     const progress = transitioning
-      ? Math.max(0, Math.min(1, 1 - transitionRemaining / (MINING_TRANSITION_DURATION * 1000)))
+      ? Math.max(0, Math.min(1, 1 - transitionRemaining / (miningTransitionDuration * 1000)))
       : 1;
     const labels = { preparing: "ПОДГОТОВКА", active: "ДОБЫЧА", disabling: "ОТКЛЮЧЕНИЕ" };
     const glyphs = { preparing: "◷", active: "⛏", disabling: "⏻" };
@@ -688,6 +689,7 @@
     miningMode = nextMode;
     const now = Date.now();
     if (nextMode === "preparing" || nextMode === "disabling") {
+      miningTransitionDuration = MINING_TRANSITION_DURATION;
       miningTransitionEndsAt = now + MINING_TRANSITION_DURATION * 1000;
     } else if (nextMode === "active") {
       miningTransitionEndsAt = 0;
@@ -705,8 +707,20 @@
     if (miningMode === "off") {
       setMiningMode("preparing");
     } else if (miningMode === "preparing") {
-      setMiningMode("disabling");
-      nextMiningAt = Number.POSITIVE_INFINITY;
+      const preparedSeconds = Math.max(0, Math.min(
+        MINING_TRANSITION_DURATION,
+        (Date.now() - (miningTransitionEndsAt - MINING_TRANSITION_DURATION * 1000)) / 1000
+      ));
+      if (preparedSeconds === 0) {
+        stopMiningImmediately();
+      } else {
+        miningMode = "disabling";
+        miningTransitionDuration = preparedSeconds;
+        miningTransitionEndsAt = Date.now() + preparedSeconds * 1000;
+        nextMiningAt = Number.POSITIVE_INFINITY;
+        startMovementLoop();
+        resize();
+      }
     } else if (miningMode === "active") {
       setMiningMode("disabling");
     } else {
@@ -717,6 +731,7 @@
   function stopMiningImmediately() {
     miningMode = "off";
     miningTransitionEndsAt = 0;
+    miningTransitionDuration = MINING_TRANSITION_DURATION;
     nextMiningAt = 0;
   }
 

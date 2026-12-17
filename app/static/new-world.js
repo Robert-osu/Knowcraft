@@ -230,10 +230,7 @@
   const miningEffects = [];
   const MINING_INTERVAL = 3;
   const MINING_TRANSITION_DURATION = 3;
-  let miningMode = "off";
-  let miningTransitionEndsAt = 0;
-  let miningTransitionDuration = MINING_TRANSITION_DURATION;
-  let nextMiningAt = 0;
+  const miningState = { mode: "off", transitionEndsAt: 0, transitionDuration: MINING_TRANSITION_DURATION, nextMiningAt: 0 };
   const durabilityState = window.KnowcraftTileWorld?.WorldDurability?.create({
     chunkTiles: 16
   });
@@ -570,11 +567,11 @@
       lastObstacleRenderStats,
       player,
       tileSize: TILE_SIZE,
-      miningMode,
-      miningTransitionEndsAt,
-      miningTransitionDuration,
+      miningMode: miningState.mode,
+      miningTransitionEndsAt: miningState.transitionEndsAt,
+      miningTransitionDuration: miningState.transitionDuration,
       miningInterval: MINING_INTERVAL,
-      nextMiningAt
+      nextMiningAt: miningState.nextMiningAt
     });
   }
 
@@ -619,72 +616,27 @@
     );
   }
 
-  function freezeMovementForMining() {
-    pressedKeys.clear();
-    settling = false;
-    collisionReturn = null;
-  }
-
-  function setMiningMode(nextMode) {
-    if (nextMode !== "off") freezeMovementForMining();
-    miningMode = nextMode;
-    const now = Date.now();
-    if (nextMode === "preparing" || nextMode === "disabling") {
-      miningTransitionDuration = MINING_TRANSITION_DURATION;
-      miningTransitionEndsAt = now + MINING_TRANSITION_DURATION * 1000;
-    } else if (nextMode === "active") {
-      miningTransitionEndsAt = 0;
-      startMining();
-      nextMiningAt = now + MINING_INTERVAL * 1000;
-    } else {
-      miningTransitionEndsAt = 0;
-      nextMiningAt = 0;
-    }
-    startMovementLoop();
-    resize();
-  }
-
-  function toggleMiningMode() {
-    if (miningMode === "off") {
-      setMiningMode("preparing");
-    } else if (miningMode === "preparing") {
-      const preparedSeconds = Math.max(0, Math.min(
-        MINING_TRANSITION_DURATION,
-        (Date.now() - (miningTransitionEndsAt - MINING_TRANSITION_DURATION * 1000)) / 1000
-      ));
-      if (preparedSeconds === 0) {
-        stopMiningImmediately();
-      } else {
-        freezeMovementForMining();
-        miningMode = "disabling";
-        miningTransitionDuration = preparedSeconds;
-        miningTransitionEndsAt = Date.now() + preparedSeconds * 1000;
-        nextMiningAt = Number.POSITIVE_INFINITY;
-        startMovementLoop();
-        resize();
-      }
-    } else if (miningMode === "active") {
-      setMiningMode("disabling");
-    } else {
-      setMiningMode("preparing");
-    }
-  }
-
-  function stopMiningImmediately() {
-    miningMode = "off";
-    miningTransitionEndsAt = 0;
-    miningTransitionDuration = MINING_TRANSITION_DURATION;
-    nextMiningAt = 0;
-    // Clear the previous mining status immediately; otherwise the canvas can
-    // retain the last "disabling" frame after the mode has switched off.
-    resize();
-  }
+  const miningControllerApi = window.KnowcraftTileWorld?.WorldMiningController;
+  if (!miningControllerApi) throw new Error("World mining controller module must load before the game renderer");
+  const miningController = miningControllerApi.create({
+    state: miningState,
+    transitionDuration: MINING_TRANSITION_DURATION,
+    interval: MINING_INTERVAL,
+    freezeMovement: () => {
+      pressedKeys.clear();
+      settling = false;
+      collisionReturn = null;
+    },
+    startMining,
+    startMovementLoop: () => startMovementLoop(),
+    resize: () => resize()
+  });
 
   const worldLoop = window.KnowcraftTileWorld?.WorldLoop?.create({
     isPaused: () => modalPaused,
     isActive,
     hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanHeld ||
-      miningMode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 || miningEffects.length > 0,
+      miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 || miningEffects.length > 0,
     onFrame: delta => updateWorldFrame(delta),
     onInactive: () => {
       trailParticles.length = 0;
@@ -741,18 +693,7 @@
 
   function updateWorldFrame(delta) {
     fpsSampleFrames += 1;
-    const miningNow = Date.now();
-    if ((miningMode === "preparing" || miningMode === "disabling") && miningNow >= miningTransitionEndsAt) {
-      if (miningMode === "preparing") {
-        miningMode = "active";
-        miningTransitionEndsAt = 0;
-        startMining();
-        nextMiningAt = miningNow + MINING_INTERVAL * 1000;
-      } else stopMiningImmediately();
-    } else if (miningMode === "active" && miningNow >= nextMiningAt) {
-      startMining();
-      nextMiningAt = miningNow + MINING_INTERVAL * 1000;
-    }
+    miningController.update(Date.now());
     let dx = 0;
     let dy = 0;
     if (pressedKeys.has("a")) dx -= 1;
@@ -854,7 +795,7 @@
     } else if (trailParticles.length || scanRipples.length || miningEffects.length || expiredEffects) {
       // World effects still require a world redraw; the mining indicator does not.
       resize();
-    } else if (miningMode !== "off") {
+    } else if (miningState.mode !== "off") {
       // Progress-only UI frames update the transparent overlay without repainting the world.
       resizeUI();
     }
@@ -891,8 +832,8 @@
     isEnabled: () => zoomed && isActive(),
     isZoomed: () => zoomed,
     isTypingTarget,
-    getMiningMode: () => miningMode,
-    toggleMiningMode,
+    getMiningMode: () => miningState.mode,
+    toggleMiningMode: () => miningController.toggleMode(),
     onScanStart: () => {
       scanHeld = true;
       scanClock = 0;
@@ -918,7 +859,7 @@
       pressedKeys.clear();
       settling = false;
       collisionReturn = null;
-      stopMiningImmediately();
+      miningController.stopImmediately();
       scanHeld = false;
       scanClock = 0;
       scanProgress = 0;
@@ -976,10 +917,10 @@
       pressedKeys.clear();
       settling = false;
       collisionReturn = null;
-      miningMode = "off";
-      miningTransitionEndsAt = 0;
-      miningTransitionDuration = MINING_TRANSITION_DURATION;
-      nextMiningAt = 0;
+      miningState.mode = "off";
+      miningState.transitionEndsAt = 0;
+      miningState.transitionDuration = MINING_TRANSITION_DURATION;
+      miningState.nextMiningAt = 0;
       scanHeld = false;
       scanClock = 0;
       scanProgress = 0;

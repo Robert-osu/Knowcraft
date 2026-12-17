@@ -15,7 +15,7 @@ body.evolution-choice-open {
   overflow: hidden;
   border-radius: 18px;
   color: #edf4ff;
-  background: #07111f;
+  background: transparent;
   opacity: 1;
   transition: opacity .22s ease;
 }
@@ -29,22 +29,15 @@ body.evolution-choice-open {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at 50% 8%, rgba(59, 111, 174, .24), transparent 48%),
-    radial-gradient(ellipse at 85% 90%, rgba(34, 112, 126, .12), transparent 38%),
-    linear-gradient(145deg, #0b192b 0%, #07111f 55%, #0b1726 100%);
+  background: transparent;
 }
 .evolution-choice-backdrop::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: .2;
-  background-image:
-    linear-gradient(rgba(133, 170, 207, .08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(133, 170, 207, .08) 1px, transparent 1px);
-  background-size: 42px 42px;
-  mask-image: linear-gradient(to bottom, black, transparent 88%);
+  opacity: 0;
+  background: none;
 }
 .evolution-choice-content {
   position: relative;

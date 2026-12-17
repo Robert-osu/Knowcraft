@@ -77,7 +77,6 @@
       return withSurface(surface, () => {
         const startedAt = performance.now();
         drawWorld(width, height);
-        if (surface.uiContext) drawUI(width, height);
         if (surface.canvas === getVisibleCanvas()) {
           recordRender(performance.now() - startedAt);
         }

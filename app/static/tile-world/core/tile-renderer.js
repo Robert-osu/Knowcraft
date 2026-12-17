@@ -365,6 +365,41 @@
       return { canvas, originX, originY, width: pixelWidth, height: pixelHeight };
     }
 
+    function drawDrawableItems(context, items, splitSide, splitDepth, width, height, zoom,
+      worldX, worldY, offsetX, offsetY, map, elevationAt, transformFor) {
+      if (!context || !items?.length) return;
+      const viewLeft = worldX - 2;
+      const viewTop = worldY - 2;
+      const viewRight = worldX + width / zoom + 2;
+      const viewBottom = worldY + height / zoom + 2;
+      const visible = items.filter(item => {
+        const bounds = item.bounds;
+        return bounds && bounds.maxX >= viewLeft && bounds.minX <= viewRight &&
+          bounds.maxY >= viewTop && bounds.minY <= viewBottom;
+      }).sort((a, b) => a.depth - b.depth);
+      for (const item of visible) {
+        const targetContext = splitSide && item.depth > splitDepth ? splitSide : context;
+        if (item.type === "prop") {
+          const prop = item.prop;
+          drawProp(targetContext, prop.definition,
+            (prop.x * map.tileWidth - worldX) * zoom + offsetX,
+            (prop.y * map.tileHeight - worldY) * zoom + offsetY,
+            map.tileWidth * zoom, map.tileHeight * zoom);
+          continue;
+        }
+        const cluster = item.cluster;
+        const source = cluster.definition.getSourceRect
+          ? cluster.definition.getSourceRect()
+          : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
+              width: cluster.definition.width, height: cluster.definition.height };
+        drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
+          map.tileWidth * zoom, map.tileHeight * zoom, zoom, worldX, worldY,
+          offsetX, offsetY, elevationAt, transformFor);
+        drawRockTop(targetContext, cluster.cells, cluster.definition, source,
+          map.tileWidth * zoom, map.tileHeight * zoom, zoom, worldX, worldY, offsetX, offsetY);
+      }
+    }
+
     function getCachedDrawableBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom,
       map, elevationAt, transformFor) {
       // Keep the depth lookup logarithmic, then build compact spatial groups.
@@ -422,6 +457,7 @@
       let totalPixels = 0;
       const buildSide = side => {
         const bitmaps = [];
+        const fallbackItems = [];
         for (const group of groups[side].values()) {
           const originX = (group.minX - 2) * map.tileWidth;
           const originY = (group.minY - 2) * map.tileHeight - group.maxElevation;
@@ -430,46 +466,42 @@
             ((group.maxY - group.minY + 5) * map.tileHeight + group.maxElevation) * zoom
           ));
           const pixels = pixelWidth * pixelHeight;
+          // Keep every group that fits. A single oversized or over-budget
+          // group must not discard the bitmaps already built for this side.
           if (pixels > MAX_BITMAP_PIXELS || totalPixels + pixels > MAX_VARIANT_PIXELS) {
-            for (const bitmap of bitmaps) {
-              bitmap.canvas.width = 0;
-              bitmap.canvas.height = 0;
-            }
-            return null;
+            fallbackItems.push(...group.items);
+            continue;
           }
           const bitmap = createDrawableBitmap(group.items, tileWidth, tileHeight, zoom, map,
             originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor);
           if (!bitmap) {
-            for (const previous of bitmaps) {
-              previous.canvas.width = 0;
-              previous.canvas.height = 0;
-            }
-            return null;
+            fallbackItems.push(...group.items);
+            continue;
           }
           bitmaps.push(bitmap);
           totalPixels += pixels;
         }
-        return bitmaps;
+        return { bitmaps, fallbackItems };
       };
-      const behind = buildSide("behind");
-      if (!behind) return null;
-      const front = buildSide("front");
-      if (!front) {
-        for (const bitmap of behind) {
-          bitmap.canvas.width = 0;
-          bitmap.canvas.height = 0;
-        }
-        return null;
-      }
-
-      const result = { behind, front, pixelCount: totalPixels };
+      const behindResult = buildSide("behind");
+      const frontResult = buildSide("front");
+      const result = {
+        behind: behindResult.bitmaps,
+        front: frontResult.bitmaps,
+        fallbackBehind: behindResult.fallbackItems,
+        fallbackFront: frontResult.fallbackItems,
+        pixelCount: totalPixels
+      };
       touchSceneBitmapEntry(scene, result);
-      if (totalPixels > 0 && enforceBitmapCacheBudget(totalPixels)) {
+      // Even a fully direct-drawn variant is cached as a decision, preventing
+      // repeated bitmap allocation attempts for the same depth split.
+      if (enforceBitmapCacheBudget(totalPixels)) {
         scene.drawableBitmapCache.set(cacheKey, result);
         scene.bitmapCachePixels = (scene.bitmapCachePixels || 0) + totalPixels;
         bitmapCachePixels += totalPixels;
       } else {
-        // The just-built bitmaps remain valid for this frame, but are not retained.
+        // If the renderer-wide budget cannot retain this variant, keep this
+        // frame's partial bitmaps but avoid destroying valid cached groups.
       }
       return result;
     }
@@ -1059,6 +1091,14 @@
           if (depthSplit) {
             drawDrawableBitmap(frontContext, bitmaps.front, width, height, zoom,
               worldX, worldY, offsetX, offsetY);
+          }
+          drawDrawableItems(context, bitmaps.fallbackBehind, frontContext,
+            splitDepth, width, height, zoom, worldX, worldY, offsetX, offsetY,
+            map, elevationAt, transformFor);
+          if (depthSplit) {
+            drawDrawableItems(context, bitmaps.fallbackFront, frontContext,
+              splitDepth, width, height, zoom, worldX, worldY, offsetX, offsetY,
+              map, elevationAt, transformFor);
           }
         } else {
           // Oversized scenes stay correct: render directly instead of allocating

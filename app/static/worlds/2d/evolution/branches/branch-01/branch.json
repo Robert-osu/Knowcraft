@@ -1,0 +1,10 @@
+{
+  "id": "branch-01",
+  "name": "",
+  "status": "placeholder",
+  "description": "",
+  "entry_node_id": "",
+  "node_ids": [],
+  "design_goals": [],
+  "notes": "Первый вариант начального выбора. Название и направление будут определены отдельно."
+}

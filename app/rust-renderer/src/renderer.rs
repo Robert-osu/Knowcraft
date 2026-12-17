@@ -118,6 +118,15 @@ pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<
         cache: None,
     });
 
+    let camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("Knowcraft camera bind group"),
+        layout: &pipeline.get_bind_group_layout(0),
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: camera_buffer.as_entire_binding(),
+        }],
+    });
+
     let frame = surface
         .get_current_texture()
         .map_err(|error| JsValue::from_str(&format!("Could not acquire WebGPU frame: {error}")))?;
@@ -143,6 +152,7 @@ pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<
             occlusion_query_set: None,
         });
         pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &camera_bind_group, &[]);
         pass.set_vertex_buffer(0, vertex_buffer.slice(..));
         pass.draw(0..mesh.vertices.len() as u32, 0..1);
     }

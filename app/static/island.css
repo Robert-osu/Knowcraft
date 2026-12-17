@@ -1,6 +1,24 @@
 /* Sidebar voxel island canvas. */
-.sidebar-island { contain: layout paint; }
+.sidebar-island { contain: layout paint; position: relative; }
 .sidebar-island canvas { outline: none; }
+.sidebar-world-ui-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  pointer-events: none;
+}
+.sidebar-world-ui-canvas[hidden] { display: none !important; }
+#sidebar-world-canvas { position: relative; z-index: 0; }
+.island-game-frame, .programmer-island-canvas-host { position: relative; }
+.island-game-frame #sidebar-world-canvas,
+.programmer-island-canvas-host #sidebar-world-canvas { position: relative; z-index: 0; }
 
 
 /* Centered, full-window island view. The existing WebGL canvas is moved,

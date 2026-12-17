@@ -97,9 +97,15 @@
         character.alt = option.image_alt || option.name || "";
         character.draggable = false;
         const imageScale = Number(option.image_scale);
-        if (Number.isFinite(imageScale) && imageScale > 0 && imageScale <= 1) {
-          character.style.transform = "scale(" + imageScale + ")";
+        const imageOffsetY = Number(option.image_offset_y);
+        const imageTransforms = [];
+        if (Number.isFinite(imageOffsetY)) {
+          imageTransforms.push("translateY(" + imageOffsetY + "px)");
         }
+        if (Number.isFinite(imageScale) && imageScale > 0 && imageScale <= 1) {
+          imageTransforms.push("scale(" + imageScale + ")");
+        }
+        if (imageTransforms.length) character.style.transform = imageTransforms.join(" ");
         character.onerror = () => {
           character.remove();
           characterArea.classList.add("is-image-missing");

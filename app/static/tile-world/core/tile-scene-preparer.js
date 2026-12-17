@@ -174,45 +174,62 @@
           }
         }
 
-        const pending = new Map(rockCells.map(item => [item.x + "," + item.y + "," + item.layerName, item]));
-        const clusters = [];
-        while (pending.size) {
-          const first = pending.values().next().value;
-          pending.delete(first.x + "," + first.y + "," + first.layerName);
-          const cluster = [first];
-          const queue = [first];
-          while (queue.length) {
-            const current = queue.pop();
-            for (let direction = 0; direction < 4; direction += 1) {
-              let nx = current.x;
-              let ny = current.y;
-              if (direction === 0) nx += 1;
-              else if (direction === 1) nx -= 1;
-              else if (direction === 2) ny += 1;
-              else ny -= 1;
-              const key = nx + "," + ny + "," + current.layerName;
-              const neighbor = pending.get(key);
-              if (neighbor && neighbor.cell.tileId === first.cell.tileId &&
-                  neighbor.elevation === first.elevation) {
-                pending.delete(key);
-                cluster.push(neighbor);
-                queue.push(neighbor);
-              }
+        if (!sceneCacheEnabled && rockCells.length) {
+          localRockComponents.push(...buildRockComponents(rockCells));
+        }
+
+        // Region-local flood fills are cached. Join only components that touch
+        // across region borders; cached region interiors are never flood-filled again.
+        const componentCount = localRockComponents.length;
+        const parent = new Int32Array(componentCount);
+        const rank = new Uint8Array(componentCount);
+        for (let i = 0; i < componentCount; i += 1) parent[i] = i;
+        const findRoot = value => {
+          let root = value;
+          while (parent[root] !== root) root = parent[root];
+          while (parent[value] !== value) { const next = parent[value]; parent[value] = root; value = next; }
+          return root;
+        };
+        const union = (a, b) => {
+          let rootA = findRoot(a); let rootB = findRoot(b);
+          if (rootA === rootB) return;
+          if (rank[rootA] < rank[rootB]) { const swap = rootA; rootA = rootB; rootB = swap; }
+          parent[rootB] = rootA;
+          if (rank[rootA] === rank[rootB]) rank[rootA] += 1;
+        };
+        const cellOwners = new Map();
+        for (let componentIndex = 0; componentIndex < componentCount; componentIndex += 1) {
+          const component = localRockComponents[componentIndex];
+          for (const cell of component.cells) cellOwners.set(cell.x + ',' + cell.y + ',' + cell.layerName, { componentIndex, cell });
+        }
+        for (const owner of cellOwners.values()) {
+          const cell = owner.cell;
+          const right = cellOwners.get((cell.x + 1) + ',' + cell.y + ',' + cell.layerName);
+          const down = cellOwners.get(cell.x + ',' + (cell.y + 1) + ',' + cell.layerName);
+          for (const neighbor of [right, down]) {
+            if (neighbor && neighbor.componentIndex !== owner.componentIndex &&
+                neighbor.cell.cell.tileId === cell.cell.tileId && neighbor.cell.elevation === cell.elevation) {
+              union(owner.componentIndex, neighbor.componentIndex);
             }
           }
-          const grouped = { cells: cluster, definition: first.definition };
-          if (typeof view.clusterFilter !== "function" || view.clusterFilter(grouped)) {
+        }
+        const mergedComponents = new Map();
+        for (let i = 0; i < componentCount; i += 1) {
+          const rootIndex = findRoot(i);
+          let merged = mergedComponents.get(rootIndex);
+          if (!merged) { merged = { cells: [], definition: localRockComponents[i].definition }; mergedComponents.set(rootIndex, merged); }
+          merged.cells.push(...localRockComponents[i].cells);
+        }
+        const clusters = [];
+        for (const grouped of mergedComponents.values()) {
+          if (typeof view.clusterFilter !== 'function' || view.clusterFilter(grouped)) {
             const clusterIndex = clusters.length;
             let maxY = -Infinity;
-            for (const cell of cluster) {
-              cell.clusterIndex = clusterIndex;
-              if (cell.y > maxY) maxY = cell.y;
-            }
+            for (const cell of grouped.cells) { cell.clusterIndex = clusterIndex; if (cell.y > maxY) maxY = cell.y; }
             grouped.depth = maxY * map.tileHeight + map.tileHeight * 0.43;
             clusters.push(grouped);
           }
         }
-
         // Pre-group diagonal shadow silhouettes. During movement, groups are
         // only split into back/front cell lists; no flood-fill is repeated.
         const shadowPending = new Map();

@@ -24,6 +24,7 @@
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-1",
     "/static/tile-world/core/world-hud.js?v=world-hud-1",
     "/static/tile-world/core/player-controller.js?v=player-controller-1",
+    "/static/tile-world/core/world-loop.js?v=world-loop-1",
     "/static/tile-world/core/tile-renderer.js?v=drawable-renderer-1"
   ];
 

@@ -2148,22 +2148,6 @@
     };
   }
 
-  const diagnosticsButton = document.getElementById("game-copy-diagnostics");
-  if (diagnosticsButton) {
-    diagnosticsButton.addEventListener("click", async () => {
-      const originalLabel = diagnosticsButton.textContent;
-      try {
-        const report = JSON.stringify(collectGameDiagnostics(), null, 2);
-        await navigator.clipboard.writeText(report);
-        diagnosticsButton.textContent = "Скопировано!";
-      } catch (error) {
-        diagnosticsButton.textContent = "Не удалось скопировать";
-        console.warn("[Knowcraft diagnostics] Clipboard copy failed:", error);
-      }
-      window.setTimeout(() => { diagnosticsButton.textContent = originalLabel; }, 1800);
-    });
-  }
-
   window.DevRoadmapTopDownWorld = window.DevRoadmapTopDownWorld || {};
   window.DevRoadmapTopDownWorld.setProgrammerHost = setProgrammerHost;
   window.DevRoadmapTopDownWorld.createViewport = createViewport;

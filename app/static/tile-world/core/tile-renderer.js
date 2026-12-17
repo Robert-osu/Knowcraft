@@ -258,6 +258,41 @@
         width: pixelWidth, height: pixelHeight };
     }
 
+    function createShadowBitmaps(groups, tileWidth, tileHeight, zoom) {
+      const buckets = new Map();
+      for (const group of groups) {
+        if (!group.length) continue;
+        let centerX = 0;
+        let centerY = 0;
+        for (const cell of group) {
+          centerX += cell.x;
+          centerY += cell.y;
+        }
+        centerX /= group.length;
+        centerY /= group.length;
+        const key = Math.floor(centerX / 16) + ":" + Math.floor(centerY / 16);
+        let bucket = buckets.get(key);
+        if (!bucket) {
+          bucket = [];
+          buckets.set(key, bucket);
+        }
+        bucket.push(group);
+      }
+      const bitmaps = [];
+      for (const bucket of buckets.values()) {
+        const bitmap = createShadowBitmap(bucket, tileWidth, tileHeight, zoom);
+        if (!bitmap) {
+          for (const previous of bitmaps) {
+            previous.canvas.width = 0;
+            previous.canvas.height = 0;
+          }
+          return null;
+        }
+        bitmaps.push(bitmap);
+      }
+      return bitmaps;
+    }
+
     function getCachedShadowBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom) {
       const behindGroups = [];
       const frontGroups = [];
@@ -296,13 +331,20 @@
         if (behind.length) behindGroups.push(behind);
         if (front.length) frontGroups.push(front);
       }
-      const behindBitmap = createShadowBitmap(behindGroups, tileWidth, tileHeight, zoom);
-      const frontBitmap = createShadowBitmap(frontGroups, tileWidth, tileHeight, zoom);
-      const pixelCount = (behindBitmap?.width || 0) * (behindBitmap?.height || 0) +
-        (frontBitmap?.width || 0) * (frontBitmap?.height || 0);
-      cached = { behind: behindBitmap, front: frontBitmap, pixelCount };
+      const behindBitmaps = createShadowBitmaps(behindGroups, tileWidth, tileHeight, zoom);
+      const frontBitmaps = createShadowBitmaps(frontGroups, tileWidth, tileHeight, zoom);
+      if (!behindBitmaps || !frontBitmaps) {
+        for (const bitmap of [...(behindBitmaps || []), ...(frontBitmaps || [])]) {
+          bitmap.canvas.width = 0;
+          bitmap.canvas.height = 0;
+        }
+        return { behind: null, front: null, pixelCount: 0 };
+      }
+      const pixelCount = [...behindBitmaps, ...frontBitmaps]
+        .reduce((total, bitmap) => total + bitmap.width * bitmap.height, 0);
+      cached = { behind: behindBitmaps, front: frontBitmaps, pixelCount };
       touchSceneBitmapEntry(scene, cached);
-      if (pixelCount > 0 && enforceBitmapCacheBudget(pixelCount)) {
+      if (enforceBitmapCacheBudget(pixelCount)) {
         scene.shadowBitmapCache.set(cacheKey, cached);
         scene.bitmapCachePixels = (scene.bitmapCachePixels || 0) + pixelCount;
         bitmapCachePixels += pixelCount;
@@ -1059,12 +1101,16 @@
       if (sceneCacheEnabled) {
         const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
         const bitmaps = getCachedShadowBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom);
-        if ((bitmaps.behind || bitmaps.all) && (!depthSplit || bitmaps.front || !frontContext)) {
-          drawShadowBitmap(context, bitmaps.behind || bitmaps.all, width, height, zoom,
-            worldX, worldY, offsetX, offsetY);
-          if (depthSplit) {
-            drawShadowBitmap(frontContext, bitmaps.front, width, height, zoom,
+        if (bitmaps.behind && (!depthSplit || bitmaps.front || !frontContext)) {
+          for (const bitmap of bitmaps.behind) {
+            drawShadowBitmap(context, bitmap, width, height, zoom,
               worldX, worldY, offsetX, offsetY);
+          }
+          if (depthSplit) {
+            for (const bitmap of bitmaps.front) {
+              drawShadowBitmap(frontContext, bitmap, width, height, zoom,
+                worldX, worldY, offsetX, offsetY);
+            }
           }
         } else {
           // Oversized shadow surfaces use the spatial index, not a full-world scan.

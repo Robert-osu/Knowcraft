@@ -914,7 +914,7 @@
       return;
     }
     if (!activeViewport || !primaryRenderSurface) return;
-    renderViewport(primaryRenderSurface);
+    viewportRenderer.render(primaryRenderSurface);
   }
 
   function isTypingTarget(target) {

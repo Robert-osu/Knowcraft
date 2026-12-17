@@ -219,7 +219,31 @@
         // repeated bitmap allocation attempts for the same depth split.
         // If the renderer-wide budget is full, keep this frame's partial bitmaps
         // without retaining the variant.
-        bitmapCache.retain(scene, "drawableBitmapCache", cacheKey, result);
+        if (!bitmapCache.retain(scene, "drawableBitmapCache", cacheKey, result)) {
+          // Do not recreate large offscreen canvases every frame when the shared
+          // cache cannot retain this depth variant. Keep a lightweight direct-
+          // draw decision in the scene cache instead.
+          for (const bitmap of [...result.behind, ...result.front]) {
+            bitmap.canvas.width = 0;
+            bitmap.canvas.height = 0;
+          }
+          const behindItems = scene.drawables.slice(0, splitIndex);
+          const frontItems = scene.drawables.slice(splitIndex);
+          result = {
+            behind: [],
+            front: [],
+            fallbackBehind: behindItems,
+            fallbackFront: frontItems,
+            behindOps: behindItems.length
+              ? [{ items: behindItems, depth: behindItems[0].depth }]
+              : [],
+            frontOps: frontItems.length
+              ? [{ items: frontItems, depth: frontItems[0].depth }]
+              : [],
+            pixelCount: 0
+          };
+          scene.drawableBitmapCache.set(cacheKey, result);
+        }
         return { ...result, cacheHit: false };
       }
 

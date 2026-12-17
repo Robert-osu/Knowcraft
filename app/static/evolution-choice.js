@@ -88,8 +88,29 @@
       const state = element("span", "evolution-choice-status", isAvailable ? "ДОСТУПНА" : "СКОРО");
       const name = element("span", "evolution-choice-card-title",
         form?.name || branch.name || "Новая форма");
-      const copy = element("span", "evolution-choice-card-copy",
+      const copyText = form?.description || branch.description || "Описание этой формы пока не добавлено.";
+      const copy = element("span", "evolution-choice-card-copy");
+      const highlightedTerms = index === 0
+        ? ["высокой скорости", "автономности"]
+        : index === 1
+          ? ["силе", "защите", "преобразованию"]
+          : [];
+      const termPattern = highlightedTerms.length
+        ? new RegExp("(" + highlightedTerms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, "\\      const copy = element("span", "evolution-choice-card-copy",
         form?.description || branch.description || "Описание этой формы пока не добавлено.");
+      cardContent.append(state, name, copy);")).join("|") + ")", "gi")
+        : null;
+      if (termPattern) {
+        copyText.split(termPattern).forEach(part => {
+          if (highlightedTerms.some(term => term.toLowerCase() === part.toLowerCase())) {
+            copy.append(element("span", "evolution-choice-highlight", part));
+          } else {
+            copy.append(document.createTextNode(part));
+          }
+        });
+      } else {
+        copy.textContent = copyText;
+      }
       cardContent.append(state, name, copy);
       card.append(cardContent);
 

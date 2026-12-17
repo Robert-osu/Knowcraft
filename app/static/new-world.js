@@ -562,6 +562,7 @@
       deferredOverlays: [],
       flushDeferredOverlays: true,
       tileFilter: definition => definition.id === "crystal-cluster",
+      sceneCacheKey: "topdown-obstacles-v1",
       depthSplit: {
         frontContext: obstacleFrontContext,
         splitY: player.y

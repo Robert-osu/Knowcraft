@@ -718,9 +718,15 @@
     uiContext.save();
     uiContext.font = "600 11px system-ui, sans-serif";
     uiContext.textAlign = "left";
-    uiContext.textBaseline = "top";
-    uiContext.fillStyle = "rgba(8, 15, 22, 0.72)";
-    uiContext.fillText(`FPS: ${currentFps}`, 10, 10);
+    uiContext.textBaseline = "middle";
+    const fpsText = `FPS: ${currentFps}`;
+    const fpsTextWidth = uiContext.measureText(fpsText).width;
+    uiContext.fillStyle = "rgba(8, 15, 22, 0.82)";
+    uiContext.beginPath();
+    uiContext.roundRect(7, 7, fpsTextWidth + 16, 23, 6);
+    uiContext.fill();
+    uiContext.fillStyle = "#ffffff";
+    uiContext.fillText(fpsText, 15, 18.5);
     uiContext.restore();
 
     // Keep world coordinates on the independent UI canvas.

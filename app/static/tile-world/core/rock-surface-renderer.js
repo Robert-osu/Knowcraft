@@ -74,7 +74,8 @@
       }
 
       function drawRockSideFaces(context, frontContext, splitDepth, cluster, definition, source, tileWidth, tileHeight,
-        zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor) {
+        zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor,
+        viewportWidth = Infinity, viewportHeight = Infinity) {
         const rows = prepareSideGeometry(cluster, elevationAt);
         if (!rows.length) return;
 
@@ -89,9 +90,11 @@
             const last = run.last;
             const left = (first.x * tileWidth / zoom - worldX) * zoom + offsetX;
             const right = ((last.x + 1) * tileWidth / zoom - worldX) * zoom + offsetX;
+            if (right < 0 || left > viewportWidth) continue;
             const groundY = (first.y * tileHeight / zoom - worldY) * zoom + offsetY;
             const top = groundY + tileHeight - first.elevation * zoom;
             const faceHeight = run.depth * zoom;
+            if (top + faceHeight < 0 || top > viewportHeight) continue;
             const transform = transformFor(first.x, first.y) || {};
             const turns = Number.isInteger(transform.quarterTurns) ? transform.quarterTurns % 4 : 0;
 

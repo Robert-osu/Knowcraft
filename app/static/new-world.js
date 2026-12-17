@@ -24,6 +24,9 @@
   let resizeObserver = null;
   let hostResizeObserver = null;
   let tileWorld = null;
+  let groundBuffer = null;
+  let groundBufferBounds = null;
+  let groundBufferScale = 1;
   let explorerImage = null;
   let savedFacingAngle = 0;
   try {
@@ -157,14 +160,69 @@
     }
   }
 
+  function rebuildGroundBuffer(width, height, ratio) {
+    const bufferWidth = Math.max(1, Math.ceil(width * 3));
+    const bufferHeight = Math.max(1, Math.ceil(height * 3));
+    const worldLeft = Math.floor((player.x - bufferWidth / 2) / TILE_SIZE) * TILE_SIZE;
+    const worldTop = Math.floor((player.y - bufferHeight / 2) / TILE_SIZE) * TILE_SIZE;
+    const pixelWidth = Math.ceil(bufferWidth * ratio);
+    const pixelHeight = Math.ceil(bufferHeight * ratio);
+    const buffer = document.createElement("canvas");
+    buffer.width = pixelWidth;
+    buffer.height = pixelHeight;
+    const bufferContext = buffer.getContext("2d", { alpha: false });
+    if (!bufferContext) return;
+    bufferContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    bufferContext.fillStyle = GROUND_COLOR;
+    bufferContext.fillRect(0, 0, bufferWidth, bufferHeight);
+    ensureVisibleTiles(bufferWidth, bufferHeight, worldLeft, worldTop);
+    tileWorld.renderer.render(bufferContext, tileWorld.map, tileWorld.registry, {
+      width: bufferWidth,
+      height: bufferHeight,
+      worldX: worldLeft,
+      worldY: worldTop,
+      defaultTileId: "earth",
+      variationProvider: tileWorld.variationProvider,
+      tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster",
+      skipElevated: true
+    });
+    groundBuffer = buffer;
+    groundBufferBounds = { left: worldLeft, top: worldTop, width: bufferWidth, height: bufferHeight };
+    groundBufferScale = ratio;
+  }
+
+  function drawCachedGround(width, height, worldLeft, worldTop) {
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const bounds = groundBufferBounds;
+    const needsRebuild = !groundBuffer || !bounds || groundBufferScale !== ratio ||
+      worldLeft < bounds.left || worldTop < bounds.top ||
+      worldLeft + width > bounds.left + bounds.width ||
+      worldTop + height > bounds.top + bounds.height;
+    if (needsRebuild) rebuildGroundBuffer(width, height, ratio);
+    if (!groundBuffer || !groundBufferBounds) {
+      context.fillStyle = GROUND_COLOR;
+      context.fillRect(0, 0, width, height);
+      return;
+    }
+    const sourceX = Math.round((worldLeft - groundBufferBounds.left) * ratio);
+    const sourceY = Math.round((worldTop - groundBufferBounds.top) * ratio);
+    context.drawImage(
+      groundBuffer,
+      sourceX, sourceY, Math.round(width * ratio), Math.round(height * ratio),
+      0, 0, width, height
+    );
+  }
+
   function drawGround(width, height) {
     if (!context) return;
-    context.fillStyle = GROUND_COLOR;
-    context.fillRect(0, 0, width, height);
-    if (!tileWorld) return;
+    if (!tileWorld) {
+      context.fillStyle = GROUND_COLOR;
+      context.fillRect(0, 0, width, height);
+      return;
+    }
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
-    ensureVisibleTiles(width, height, worldLeft, worldTop);
+    drawCachedGround(width, height, worldLeft, worldTop);
     const renderOptions = {
       width,
       height,
@@ -177,13 +235,8 @@
     // Draw the ground first, then sort rock outcrops by their lower contact
     // edge relative to the explorer. Rocks farther up the screen stay behind
     // the player; rocks farther down the screen are drawn in front.
-    tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
-      ...renderOptions,
-      tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster",
-      // Elevated obstacles are rendered in the two depth-sorted passes below.
-      // Skip them here so the base-ground pass does not rebuild/draw rock clusters.
-      skipElevated: true
-    });
+    // The immutable base terrain is composited from its cached zero layer.
+    // Only the camera crop changes while the explorer moves.
     // Robot effects belong to the ground layer: obstacles must occlude them.
     drawTrail(width, height);
     drawScan(width, height, false);
@@ -454,6 +507,10 @@
         breaks = remainingHitPoints === 0;
         if (breaks) {
           tileWorld.map.setTile(tileX, tileY, "earth", "ground");
+          // A mined obstacle reveals earth beneath it; rebuild the affected
+          // cached terrain buffer on the next world frame.
+          groundBuffer = null;
+          groundBufferBounds = null;
           entityDurability.delete(durabilityKey);
           entityMaxDurability.delete(durabilityKey);
         }

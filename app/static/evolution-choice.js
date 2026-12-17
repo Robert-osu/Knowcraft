@@ -27,31 +27,36 @@
     root.tabIndex = -1;
 
     const backdrop = element("div", "evolution-choice-backdrop");
-    const artwork = element("img", "evolution-choice-art");
-    artwork.src = "/static/worlds/2d/ui/evolution-choice.png";
-    artwork.alt = "";
-    artwork.draggable = false;
-    artwork.setAttribute("aria-hidden", "true");
     const content = element("div", "evolution-choice-content");
+
+    const header = element("header", "evolution-choice-header");
+    const headerArtwork = element("img", "evolution-choice-header-art");
+    headerArtwork.src = "/static/worlds/2d/ui/header.png";
+    headerArtwork.alt = "";
+    headerArtwork.draggable = false;
+    headerArtwork.setAttribute("aria-hidden", "true");
+
+    const heading = element("div", "evolution-choice-heading");
     const eyebrow = element("div", "evolution-choice-eyebrow", "KNOWCRAFT · ЭВОЛЮЦИЯ");
     const title = element("h1", "", "Выберите направление эволюции");
     title.id = "evolution-choice-title";
     const description = element("p", "evolution-choice-description",
       "Ваш робот обладает уникальным потенциалом. Кем он станет?");
     description.id = "evolution-choice-description";
+    heading.append(eyebrow, title, description);
+    header.append(headerArtwork, heading);
 
     const optionsGrid = element("div", "evolution-choice-options");
     const optionCards = [];
-    const confirm = element("button", "evolution-choice-confirm", "Сделайте выбор");
+    const confirm = element("button", "evolution-choice-confirm");
     confirm.type = "button";
     confirm.disabled = true;
-
-    const footer = element("div", "evolution-choice-footer");
-    footer.append(
-      element("span", "evolution-choice-step", "НАПРАВЛЕНИЕ РАЗВИТИЯ"),
-      element("span", "evolution-choice-footnote",
-        "Выберите форму, чтобы определить дальнейший путь развития робота.")
-    );
+    const buttonArtwork = element("img", "evolution-choice-button-art");
+    buttonArtwork.src = "/static/worlds/2d/ui/button.png";
+    buttonArtwork.alt = "";
+    buttonArtwork.draggable = false;
+    const confirmLabel = element("span", "evolution-choice-confirm-label", "Сделайте выбор");
+    confirm.append(buttonArtwork, confirmLabel);
 
     let selectedId = null;
     const options = Array.isArray(registry.initial_choice?.options)
@@ -61,36 +66,35 @@
     options.forEach((branchId, index) => {
       const branch = branches[index];
       if (!branch) return;
+
       const card = element("button", "evolution-choice-card");
       card.type = "button";
       card.dataset.optionId = branch.id;
       const form = branch.form_id ? forms[branch.form_id] : null;
       const isAvailable = branch.status !== "placeholder" && !!form;
+      const cardArtwork = element("img", "evolution-choice-card-art");
+      cardArtwork.src = "/static/worlds/2d/ui/choice" + (index + 1) + ".png";
+      cardArtwork.alt = "";
+      cardArtwork.draggable = false;
+      cardArtwork.setAttribute("aria-hidden", "true");
+      card.append(cardArtwork);
+
+      const cardContent = element("span", "evolution-choice-card-content");
+      const state = element("span", "evolution-choice-status", isAvailable ? "ДОСТУПНА" : "СКОРО");
+      const name = element("span", "evolution-choice-card-title",
+        form?.name || branch.name || "Новая форма");
+      const copy = element("span", "evolution-choice-card-copy",
+        form?.description || branch.description || "Описание этой формы пока не добавлено.");
+      cardContent.append(state, name, copy);
+      card.append(cardContent);
 
       if (!isAvailable) {
         card.classList.add("is-unavailable");
         card.disabled = true;
         card.setAttribute("aria-label", "Альтернативная форма. Пока проектируется.");
-        const silhouette = element("div", "evolution-choice-placeholder");
-        silhouette.append(element("span", "", "＋"));
-        const name = element("h2", "", form?.name || branch.name || "Новая форма");
-        const state = element("span", "evolution-choice-status", "СКОРО");
-        const copy = element("p", "evolution-choice-card-copy",
-          form?.description || branch.description || "Описание этой формы пока не добавлено.");
-        card.append(silhouette, name, state, copy);
       } else {
         card.setAttribute("aria-pressed", "false");
-        const preview = element("div", "evolution-choice-preview");
-        const image = element("img", "evolution-choice-character");
-        image.src = form.implementation?.sprite || "/static/worlds/2d/characters/explorer.svg";
-        image.alt = form.name || branch.name || "Начальный персонаж";
-        image.draggable = false;
-        preview.append(image);
-        const tag = element("span", "evolution-choice-status", "ДОСТУПНА");
-        const name = element("h2", "", form.name || branch.name || "Начальная форма");
-        const copy = element("p", "evolution-choice-card-copy",
-          form.description || branch.description || "Текущая конструкция персонажа.");
-        card.append(preview, tag, name, copy);
+        card.setAttribute("aria-label", (form.name || branch.name) + ". " + (form.description || ""));
         card.addEventListener("click", () => {
           selectedId = branch.id;
           optionCards.forEach(item => {
@@ -99,9 +103,10 @@
             item.setAttribute("aria-pressed", String(active));
           });
           confirm.disabled = false;
-          confirm.textContent = "Подтвердить выбор";
+          confirmLabel.textContent = "Подтвердить выбор";
         });
       }
+
       optionCards.push(card);
       optionsGrid.append(card);
     });
@@ -117,8 +122,8 @@
       }, 220);
     });
 
-    content.append(eyebrow, title, description, optionsGrid, confirm, footer);
-    backdrop.append(artwork, content);
+    content.append(header, optionsGrid, confirm);
+    backdrop.append(content);
     root.append(backdrop);
     gameViewport.append(root);
     document.body.classList.add("evolution-choice-open");

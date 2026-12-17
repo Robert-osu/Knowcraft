@@ -102,6 +102,21 @@
           .map(term => ({ term, position: lowerText.indexOf(term.toLowerCase()) }))
           .filter(match => match.position >= 0)
           .sort((a, b) => a.position - b.position);
+        const breakPosition = index === 1 ? lowerText.indexOf("и преобразованию") : -1;
+        if (breakPosition >= 0 && (!matches.length || breakPosition <= matches[0].position)) {
+          if (breakPosition > 0) {
+            copy.append(document.createTextNode(remainingText.slice(0, breakPosition)));
+          }
+          copy.append(document.createElement("br"));
+          remainingText = remainingText.slice(breakPosition);
+          // Prevent repeatedly matching the same line break phrase.
+          if (remainingText.toLowerCase().startsWith("и преобразованию")) {
+            const conjunction = remainingText.slice(0, 2);
+            copy.append(document.createTextNode(conjunction));
+            remainingText = remainingText.slice(2);
+          }
+          continue;
+        }
         if (!matches.length) {
           copy.append(document.createTextNode(remainingText));
           break;

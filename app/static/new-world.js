@@ -670,6 +670,28 @@
     resize();
   }
 
+  function drawUI(width, height) {
+    if (!uiContext) return;
+    uiContext.clearRect(0, 0, width, height);
+    drawMiningStatus(width, height);
+  }
+
+  function resizeUI() {
+    if (!uiContext || !activeViewport) return;
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(1, Math.floor(rect.width));
+    const height = Math.max(1, Math.floor(rect.height));
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelWidth = Math.round(width * ratio);
+    const pixelHeight = Math.round(height * ratio);
+    if (uiCanvas.width !== pixelWidth || uiCanvas.height !== pixelHeight) {
+      uiCanvas.width = pixelWidth;
+      uiCanvas.height = pixelHeight;
+    }
+    uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    drawUI(width, height);
+  }
+
   function resize() {
     if (!context || !activeViewport) return;
     const rect = canvas.getBoundingClientRect();
@@ -678,7 +700,7 @@
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const pixelWidth = Math.round(width * ratio);
     const pixelHeight = Math.round(height * ratio);
-    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    if (canvas.width !== pixelWidth || canvas.height !== pixelWidth) {
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
     }
@@ -687,12 +709,9 @@
       uiCanvas.height = pixelHeight;
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (uiContext) {
-      uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-      uiContext.clearRect(0, 0, width, height);
-    }
+    if (uiContext) uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawGround(width, height);
-    drawMiningStatus(width, height);
+    drawUI(width, height);
   }
 
   function isTypingTarget(target) {
@@ -974,9 +993,12 @@
         settling = false;
       }
       resize();
-    } else if (miningMode !== "off" || trailParticles.length || scanRipples.length || expiredEffects) {
-      // Redraw once after the final effect expires so stale pixels are cleared.
+    } else if (trailParticles.length || scanRipples.length || miningEffects.length || expiredEffects) {
+      // World effects still require a world redraw; the mining indicator does not.
       resize();
+    } else if (miningMode !== "off") {
+      // Progress-only UI frames update the transparent overlay without repainting the world.
+      resizeUI();
     }
     movementFrame = requestAnimationFrame(movementTick);
   }

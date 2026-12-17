@@ -1,11 +1,36 @@
 {
-  "status": "placeholder",
-  "progression_type": "incremental",
+  "status": "draft",
+  "progression_type": "power",
   "award_conditions": [],
   "formulas": {
     "experience_per_action": null,
-    "experience_required_for_next_level": null
+    "experience_required_for_next_level": {
+      "formula": "A * level^B",
+      "base_xp": 100,
+      "exponent": 1.5,
+      "rounding": "nearest_integer",
+      "description": "Опыт, необходимый для перехода с текущего уровня навыка на следующий. Уровень навыка и накопленный опыт учитываются отдельно для каждого навыка."
+    },
+    "skill_bonus": {
+      "formula": "C * level^D",
+      "unit": "percent",
+      "base_coefficient": 2,
+      "exponent": 0.5,
+      "stacking": "additive",
+      "application": "base_stat * (1 + total_bonus_percent / 100)",
+      "rounding": "unrounded",
+      "description": "Базовый процентный бонус к характеристике от соответствующего навыка. При уровне L бонус равен 2 * sqrt(L) процентов."
+    },
+    "skill_bonus_milestones": {
+      "levels": [5, 10, 20, 30, 50, 75, 100],
+      "bonus_per_milestone_percent": 5,
+      "counting": "cumulative",
+      "formula": "2 * sqrt(level) + 5 * count(reached_milestones(level))",
+      "unit": "percent",
+      "level_100_total_bonus_percent": 55,
+      "description": "За каждую достигнутую контрольную точку навык получает дополнительный постоянный бонус +5 процентных пунктов. Бонусы контрольных точек суммируются с базовым бонусом и учитываются после достижения соответствующего уровня."
+    }
   },
   "anti_exploit_rules": [],
-  "notes": "Опыт начисляется за действия с миром. Точные формулы, масштабирование и защита от повторного фарма ещё не согласованы."
+  "notes": "Согласована прогрессия опыта навыков: XP(L) = 100 * L^1.5, где L — текущий уровень навыка перед переходом на следующий. Базовый бонус навыка: 2 * sqrt(L) процентов. Контрольные уровни: 5, 10, 20, 30, 50, 75 и 100; каждая достигнутая точка добавляет +5 процентных пунктов к бонусу навыка. На уровне 100 итоговый бонус одного навыка составляет 55%. Бонусы разных навыков к одной характеристике складываются и применяются к её базовому значению. Начисление опыта за действия, распределение влияния навыков на характеристики и защита от повторного фарма ещё не согласованы."
 }

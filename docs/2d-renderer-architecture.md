@@ -24,7 +24,7 @@ This document describes the current 2D game runtime and the boundaries introduce
 - `ground-layer-renderer.js`: per-viewport ground-buffer rebuild/extension, overlap preservation, exposed-region redraw, and terrain-buffer compositing. It receives the chunk drawing callback and explicit per-surface state; it does not own camera, player, or world data.
 - `obstacle-layer-renderer.js`: clears and prepares the back/front obstacle canvases in one tile-renderer pass, applies the crystal filter and player depth split, and composites each side at the caller-selected point around player drawing.
 
-These modules own data/rules. They must not draw to a canvas or depend on viewport state.
+The data/rule modules in this section do not draw to a canvas. The cache and layer-renderer modules are rendering infrastructure and receive their viewport/canvas state explicitly.
 
 ### Rendering
 
@@ -35,7 +35,7 @@ The bitmap cache is deliberately separate from rendering algorithms. It owns cac
 
 ### World coordinator (still being decomposed)
 
-- `new-world.js` currently coordinates viewport surfaces, camera/zoom, ground chunk caching, render ordering, obstacle compositing, movement, mining actions/effects, UI, resize observers, and host integration.
+- `new-world.js` currently coordinates viewport surfaces, camera/zoom, ground chunk caching, render ordering, obstacle compositing, movement, mining actions and effect lifetimes, UI, resize observers, and host integration. Mining visuals are delegated to `mining-effects-renderer.js`.
 - It calls `tile-renderer.js` for the static ground layer and the dynamic obstacle layer.
 - The standalone `/game` route and the embedded island share this world coordinator, but each viewport owns its own compositing surfaces.
 

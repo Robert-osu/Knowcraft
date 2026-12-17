@@ -135,14 +135,21 @@
     const ratio = getViewportPixelRatio(width, height, requestedRatio);
     const pixelWidth = Math.max(1, Math.round(width * ratio));
     const pixelHeight = Math.max(1, Math.round(height * ratio));
+    let backingStoreChanged = surface.renderScale !== ratio;
     for (const layerCanvas of [surface.canvas, surface.obstacleBackCanvas, surface.obstacleFrontCanvas, surface.uiCanvas]) {
       if (layerCanvas && (layerCanvas.width !== pixelWidth || layerCanvas.height !== pixelHeight)) {
         layerCanvas.width = pixelWidth;
         layerCanvas.height = pixelHeight;
+        backingStoreChanged = true;
       }
     }
-    for (const layerContext of [surface.context, surface.obstacleBackContext, surface.obstacleFrontContext, surface.uiContext]) {
-      layerContext?.setTransform(ratio, 0, 0, ratio, 0, 0);
+    // Resizing a canvas resets its context state. On ordinary movement frames,
+    // keep the existing transform instead of reapplying it to every layer.
+    if (backingStoreChanged) {
+      for (const layerContext of [surface.context, surface.obstacleBackContext, surface.obstacleFrontContext, surface.uiContext]) {
+        layerContext?.setTransform(ratio, 0, 0, ratio, 0, 0);
+      }
+      surface.renderScale = ratio;
     }
     return withRenderSurface(surface, () => {
       const startedAt = performance.now();
@@ -165,11 +172,16 @@
     const ratio = getViewportPixelRatio(width, height);
     const pixelWidth = Math.round(width * ratio);
     const pixelHeight = Math.round(height * ratio);
+    const backingStoreChanged = surface.uiCanvas.width !== pixelWidth ||
+      surface.uiCanvas.height !== pixelHeight || surface.uiRenderScale !== ratio;
     if (surface.uiCanvas.width !== pixelWidth || surface.uiCanvas.height !== pixelHeight) {
       surface.uiCanvas.width = pixelWidth;
       surface.uiCanvas.height = pixelHeight;
     }
-    surface.uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (backingStoreChanged) {
+      surface.uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+      surface.uiRenderScale = ratio;
+    }
     return withRenderSurface(surface, () => drawUI(width, height));
   }
 
@@ -1341,19 +1353,20 @@
     const ratio = getViewportPixelRatio(width, height);
     const pixelWidth = Math.round(width * ratio);
     const pixelHeight = Math.round(height * ratio);
-    for (const layerCanvas of [obstacleBackCanvas, obstacleFrontCanvas]) {
+    let backingStoreChanged = primaryRenderSurface.uiRenderScale !== ratio;
+    for (const layerCanvas of [obstacleBackCanvas, obstacleFrontCanvas, uiCanvas]) {
       if (layerCanvas.width !== pixelWidth || layerCanvas.height !== pixelHeight) {
         layerCanvas.width = pixelWidth;
         layerCanvas.height = pixelHeight;
+        backingStoreChanged = true;
       }
     }
-    if (obstacleBackContext) obstacleBackContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (obstacleFrontContext) obstacleFrontContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (uiCanvas.width !== pixelWidth || uiCanvas.height !== pixelHeight) {
-      uiCanvas.width = pixelWidth;
-      uiCanvas.height = pixelHeight;
+    if (backingStoreChanged) {
+      if (obstacleBackContext) obstacleBackContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+      if (obstacleFrontContext) obstacleFrontContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+      uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+      primaryRenderSurface.uiRenderScale = ratio;
     }
-    uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawUI(width, height);
   }
 

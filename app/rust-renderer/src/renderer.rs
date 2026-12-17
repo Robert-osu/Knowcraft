@@ -3,7 +3,7 @@ use wgpu::util::DeviceExt;
 
 use crate::camera::CameraUniform;
 use crate::chunks::ChunkCache;
-use crate::geometry::{decode_tile_records, TileInstance, Vertex, CHUNK_TILES};
+use crate::geometry::{decode_tile_records, Vertex, CHUNK_TILES};
 
 const SHADER: &str = include_str!("shaders/world.wgsl");
 const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 2] =
@@ -91,14 +91,14 @@ pub async fn render_test_triangle(
         view_formats: &[],
     });
     queue.write_texture(
-        wgpu::ImageCopyTexture {
+        wgpu::TexelCopyTextureInfo {
             texture: &atlas_texture,
             mip_level: 0,
             origin: wgpu::Origin3d::ZERO,
             aspect: wgpu::TextureAspect::All,
         },
         atlas_pixels,
-        wgpu::ImageDataLayout {
+        wgpu::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(atlas_width * 4),
             rows_per_image: Some(atlas_height),

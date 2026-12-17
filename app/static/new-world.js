@@ -1258,6 +1258,14 @@
             seed: 20261216
           });
         },
+        collectSceneChunk(chunkX, chunkY) {
+          return rustTileAdapter.collectSceneChunk(tileWorld.map, chunkX, chunkY, {
+            layerName: "ground",
+            defaultTileId: "earth",
+            defaultTileIdAt: tileIdFor,
+            seed: 20261216
+          });
+        },
         getMapRevision() {
           return tileWorld.map.revision;
         }
@@ -1360,8 +1368,8 @@
           const chunkX = centerX + offsetX;
           const chunkY = centerY + offsetY;
           const key = chunkX + ":" + chunkY;
-          const chunk = bridge.collectGroundChunk(chunkX, chunkY);
-          rustPreviewRenderer.upsertChunk(chunkX, chunkY, chunk.revision, chunk.tiles);
+          const chunk = bridge.collectSceneChunk(chunkX, chunkY);
+          rustPreviewRenderer.upsertSceneChunk(chunkX, chunkY, chunk.revision, chunk.records);
           nextKeys.add(key);
         }
       }

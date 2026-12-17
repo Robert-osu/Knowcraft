@@ -1107,8 +1107,36 @@
           shadowGroups.push(group);
         }
 
+        // A connected rock formation may span hundreds of tiles. Keeping it
+        // as one drawable makes its bounding box enormous, so the bitmap cache
+        // rejects it and redraws the whole visible formation on every frame.
+        // Split only the drawable representation into spatial pieces; the
+        // original clusters remain intact for shadow grouping and depth logic.
+        const DRAWABLE_FRAGMENT_TILES = 12;
+        const rockDrawables = [];
+        for (const cluster of clusters) {
+          const fragments = new Map();
+          for (const cell of cluster.cells) {
+            const chunkX = Math.floor(cell.x / DRAWABLE_FRAGMENT_TILES);
+            const chunkY = Math.floor(cell.y / DRAWABLE_FRAGMENT_TILES);
+            const key = chunkX + ":" + chunkY;
+            let cells = fragments.get(key);
+            if (!cells) {
+              cells = [];
+              fragments.set(key, cells);
+            }
+            cells.push(cell);
+          }
+          for (const cells of fragments.values()) {
+            rockDrawables.push({
+              type: "rock",
+              depth: cluster.depth * zoom,
+              cluster: { ...cluster, cells }
+            });
+          }
+        }
         const drawables = [
-          ...clusters.map(cluster => ({ type: "rock", depth: cluster.depth * zoom, cluster })),
+          ...rockDrawables,
           ...propCells.map(prop => ({
             type: "prop",
             depth: (prop.y * map.tileHeight + map.tileHeight * 0.5) * zoom,

@@ -36,6 +36,9 @@
         if (Array.isArray(entry.front)) entry.front.forEach(release);
         else release(entry.front);
       }
+      // Current obstacle caches store depth-independent bitmaps in one array;
+      // release them on eviction just like the legacy behind/front variants.
+      if (Array.isArray(entry.bitmaps)) entry.bitmaps.forEach(release);
     }
 
     function touch(entry) {

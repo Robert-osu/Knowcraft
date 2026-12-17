@@ -159,6 +159,9 @@
       const pixelTop = Math.floor(top);
       const pixelWidth = Math.max(1, Math.ceil(right) - pixelLeft);
       const pixelHeight = Math.max(1, Math.ceil(bottom) - pixelTop);
+      // Keep shadow surfaces under the same memory ceiling as drawable caches.
+      // The caller falls back to direct, viewport-clipped drawing when exceeded.
+      if (pixelWidth * pixelHeight > 4000000) return null;
       const canvas = typeof OffscreenCanvas !== "undefined"
         ? new OffscreenCanvas(pixelWidth, pixelHeight)
         : (typeof document !== "undefined" ? document.createElement("canvas") : null);
@@ -718,21 +721,29 @@
           maxElevation: 0
         };
         for (const item of drawables) {
+          const itemBounds = {
+            minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity,
+            maxElevation: 0
+          };
           if (item.type === "prop") {
             const prop = item.prop;
-            drawableBounds.minX = Math.min(drawableBounds.minX, prop.x);
-            drawableBounds.minY = Math.min(drawableBounds.minY, prop.y);
-            drawableBounds.maxX = Math.max(drawableBounds.maxX, prop.x);
-            drawableBounds.maxY = Math.max(drawableBounds.maxY, prop.y);
-            continue;
+            itemBounds.minX = itemBounds.maxX = prop.x;
+            itemBounds.minY = itemBounds.maxY = prop.y;
+          } else {
+            for (const cell of item.cluster.cells) {
+              itemBounds.minX = Math.min(itemBounds.minX, cell.x);
+              itemBounds.minY = Math.min(itemBounds.minY, cell.y);
+              itemBounds.maxX = Math.max(itemBounds.maxX, cell.x);
+              itemBounds.maxY = Math.max(itemBounds.maxY, cell.y);
+              itemBounds.maxElevation = Math.max(itemBounds.maxElevation, cell.elevation || 0);
+            }
           }
-          for (const cell of item.cluster.cells) {
-            drawableBounds.minX = Math.min(drawableBounds.minX, cell.x);
-            drawableBounds.minY = Math.min(drawableBounds.minY, cell.y);
-            drawableBounds.maxX = Math.max(drawableBounds.maxX, cell.x);
-            drawableBounds.maxY = Math.max(drawableBounds.maxY, cell.y);
-            drawableBounds.maxElevation = Math.max(drawableBounds.maxElevation, cell.elevation || 0);
-          }
+          item.bounds = itemBounds;
+          drawableBounds.minX = Math.min(drawableBounds.minX, itemBounds.minX);
+          drawableBounds.minY = Math.min(drawableBounds.minY, itemBounds.minY);
+          drawableBounds.maxX = Math.max(drawableBounds.maxX, itemBounds.maxX);
+          drawableBounds.maxY = Math.max(drawableBounds.maxY, itemBounds.maxY);
+          drawableBounds.maxElevation = Math.max(drawableBounds.maxElevation, itemBounds.maxElevation);
         }
         scene = { clusters, propCells, shadowGroups, drawables, drawableBounds };
         if (sceneCacheEnabled) {
@@ -752,11 +763,38 @@
       if (sceneCacheEnabled) {
         const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
         const bitmaps = getCachedShadowBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom);
-        drawShadowBitmap(context, bitmaps.behind || bitmaps.all, width, height, zoom,
-          worldX, worldY, offsetX, offsetY);
-        if (depthSplit) {
-          drawShadowBitmap(frontContext, bitmaps.front, width, height, zoom,
+        if ((bitmaps.behind || bitmaps.all) && (!depthSplit || bitmaps.front || !frontContext)) {
+          drawShadowBitmap(context, bitmaps.behind || bitmaps.all, width, height, zoom,
             worldX, worldY, offsetX, offsetY);
+          if (depthSplit) {
+            drawShadowBitmap(frontContext, bitmaps.front, width, height, zoom,
+              worldX, worldY, offsetX, offsetY);
+          }
+        } else {
+          // Oversized shadow groups avoid allocating a huge canvas. Clip work
+          // to the viewport and preserve the same behind/front depth split.
+          const viewportLeft = worldX - 2;
+          const viewportTop = worldY - 2;
+          const viewportRight = worldX + width / zoom + 2;
+          const viewportBottom = worldY + height / zoom + 2;
+          for (const group of shadowGroups) {
+            const visible = group.filter(cell =>
+              cell.x >= viewportLeft && cell.x <= viewportRight &&
+              cell.y >= viewportTop && cell.y <= viewportBottom
+            );
+            if (!visible.length) continue;
+            const behind = [];
+            const front = [];
+            for (const cell of visible) {
+              const cluster = clusters[cell.clusterIndex];
+              if (!cluster) continue;
+              (depthSplit && cluster.depth > splitDepth ? front : behind).push(cell);
+            }
+            if (behind.length) drawRockClusterShadow(context, behind, tileWidth, tileHeight,
+              zoom, worldX, worldY, offsetX, offsetY);
+            if (front.length) drawRockClusterShadow(frontContext, front, tileWidth, tileHeight,
+              zoom, worldX, worldY, offsetX, offsetY);
+          }
         }
       } else if (depthSplit) {
         const splitDepth = Number(depthSplit.splitY) || 0;
@@ -804,7 +842,14 @@
         } else {
           // Oversized scenes stay correct: render directly instead of allocating
           // an unbounded offscreen surface or silently omitting obstacles.
+          const viewLeft = worldX - 2;
+          const viewTop = worldY - 2;
+          const viewRight = worldX + width / zoom + 2;
+          const viewBottom = worldY + height / zoom + 2;
           for (const item of drawables) {
+            const bounds = item.bounds;
+            if (bounds && (bounds.maxX < viewLeft || bounds.minX > viewRight ||
+                bounds.maxY < viewTop || bounds.minY > viewBottom)) continue;
             const targetContext = depthSplit && item.depth > splitDepth ? frontContext : context;
             if (item.type === "prop") {
               const prop = item.prop;

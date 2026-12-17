@@ -801,7 +801,7 @@
         startMining();
         nextMiningAt = miningNow + MINING_INTERVAL * 1000;
       } else stopMiningImmediately();
-    } else if ((miningMode === "active" || miningMode === "disabling") && miningNow >= nextMiningAt) {
+    } else if (miningMode === "active" && miningNow >= nextMiningAt) {
       startMining();
       nextMiningAt = miningNow + MINING_INTERVAL * 1000;
     }

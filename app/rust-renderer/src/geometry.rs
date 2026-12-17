@@ -171,12 +171,11 @@ fn append_quad_tinted(
     }));
 }
 
-/// Builds terrain, elevated cliff tops/faces, and oversized crystal props.
-/// Shadow geometry is intentionally a separate pass and is not included here.
+/// Builds independent ground, translucent shadow, and depth-ordered drawable meshes.
 pub fn build_scene_mesh(
     tiles: &[SceneTileInstance],
     atlas_rects: &[f32],
-) -> Result<Mesh, &'static str> {
+) -> Result<SceneMesh, &'static str> {
     if atlas_rects.len() % 4 != 0 {
         return Err("Texture atlas rectangles must contain four floats each");
     }

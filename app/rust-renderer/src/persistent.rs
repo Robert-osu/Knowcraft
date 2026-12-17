@@ -288,7 +288,11 @@ impl WebGpuRenderer {
         let camera = CameraUniform::fit_viewport(world_left, world_top, world_width, world_height);
         self.queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&camera));
 
-        let view_right = world_left + world_width.max(1.0);\n        let view_bottom = world_top + world_height.max(1.0);\n        self.use_clock = self.use_clock.wrapping_add(1);\n\n        let frame = self.surface.get_current_texture()
+        let view_right = world_left + world_width.max(1.0);
+        let view_bottom = world_top + world_height.max(1.0);
+        self.use_clock = self.use_clock.wrapping_add(1);
+
+        let frame = self.surface.get_current_texture()
             .map_err(|error| JsValue::from_str(&format!("Could not acquire WebGPU frame: {error}")))?;
         let view = frame.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {

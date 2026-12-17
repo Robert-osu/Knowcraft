@@ -4,7 +4,7 @@ use wasm_bindgen::prelude::*;
 use wgpu::util::DeviceExt;
 
 use crate::camera::CameraUniform;
-use crate::geometry::{build_chunk_mesh, decode_tile_records, Vertex, CHUNK_TILES, TILE_SIZE};
+use crate::geometry::{build_chunk_mesh, build_scene_mesh, decode_scene_records, decode_tile_records, Vertex, CHUNK_TILES, TILE_SIZE};
 
 const SHADER: &str = include_str!("shaders/world.wgsl");
 const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 2] =
@@ -263,6 +263,63 @@ impl WebGpuRenderer {
             vertex_buffer,
             vertex_count,
             last_used: self.use_clock,
+        });
+        Ok(true)
+    }
+
+
+    /// Uploads a full scene chunk containing ground, elevated rock faces/tops,
+    /// and oversized crystal props. The six-byte record ABI is revision-aware.
+    #[wasm_bindgen(js_name = upsertSceneChunk)]
+    pub fn upsert_scene_chunk(
+        &mut self,
+        chunk_x: i32,
+        chunk_y: i32,
+        revision: u32,
+        scene_records: &[u8],
+    ) -> Result<bool, JsValue> {
+        self.use_clock = self.use_clock.wrapping_add(1);
+        if let Some(chunk) = self.chunks.get_mut(&(chunk_x, chunk_y)) {
+            if chunk.revision == revision {
+                chunk.last_used = self.use_clock;
+                return Ok(false);
+            }
+        }
+        let is_new_chunk = !self.chunks.contains_key(&(chunk_x, chunk_y));
+        let tiles = decode_scene_records(scene_records)
+            .map_err(|error| JsValue::from_str(error))?;
+        let mut mesh = build_scene_mesh(&tiles, &self.atlas_rects)
+            .map_err(|error| JsValue::from_str(error))?;
+        let world_offset_x = chunk_x as f32 * CHUNK_TILES as f32 * TILE_SIZE;
+        let world_offset_y = chunk_y as f32 * CHUNK_TILES as f32 * TILE_SIZE;
+        for vertex in &mut mesh.vertices {
+            vertex.position[0] += world_offset_x;
+            vertex.position[1] += world_offset_y;
+        }
+        let vertex_count = mesh.vertices.len() as u32;
+        let vertex_buffer = if mesh.vertices.is_empty() {
+            self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("Knowcraft empty scene chunk buffer"),
+                size: 4,
+                usage: wgpu::BufferUsages::VERTEX,
+                mapped_at_creation: false,
+            })
+        } else {
+            self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Knowcraft elevated scene chunk buffer"),
+                contents: bytemuck::cast_slice(&mesh.vertices),
+                usage: wgpu::BufferUsages::VERTEX,
+            })
+        };
+        if is_new_chunk && self.chunks.len() >= MAX_GPU_CHUNKS {
+            if let Some(oldest_key) = self.chunks.iter()
+                .min_by_key(|(_, chunk)| chunk.last_used)
+                .map(|(key, _)| *key) {
+                self.chunks.remove(&oldest_key);
+            }
+        }
+        self.chunks.insert((chunk_x, chunk_y), GpuChunk {
+            revision, vertex_buffer, vertex_count, last_used: self.use_clock,
         });
         Ok(true)
     }

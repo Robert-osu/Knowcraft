@@ -27,7 +27,7 @@ Run the application as usual and open:
 
 `/static/rust-renderer-test.html`
 
-The page checks WebGPU support, loads the actual world entity textures, builds an RGBA atlas and a deterministic 32×32 chunk, then creates a persistent `WebGpuRenderer` instance. The normal game remains on Canvas 2D. For an opt-in integration preview using the live game's TileMap, open `/game?rust-preview=1`; it adds a small diagnostic canvas without replacing the main scene or adding a background render loop.
+The page checks WebGPU support, loads the actual world entity textures, builds an RGBA atlas and a deterministic 32×32 chunk, then creates a persistent `WebGpuRenderer` instance. The normal game remains on Canvas 2D. For an opt-in integration preview using the live game's TileMap, open `/game?rust-preview=1`; it streams a moving 3×3 window of live ground chunks into a small diagnostic canvas, updating only changed chunk revisions and without replacing the main scene or adding a background render loop.
 
 ## Current scope
 

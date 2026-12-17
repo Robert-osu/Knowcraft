@@ -317,7 +317,15 @@ impl WebGpuRenderer {
             .map_err(|error| JsValue::from_str(error))?;
         let world_offset_x = chunk_x as f32 * CHUNK_TILES as f32 * TILE_SIZE;
         let world_offset_y = chunk_y as f32 * CHUNK_TILES as f32 * TILE_SIZE;
-        for vertex in &mut mesh.vertices {
+        for vertex in &mut mesh.ground.vertices {
+            vertex.position[0] += world_offset_x;
+            vertex.position[1] += world_offset_y;
+        }
+        for vertex in &mut mesh.shadows.vertices {
+            vertex.position[0] += world_offset_x;
+            vertex.position[1] += world_offset_y;
+        }
+        for vertex in &mut mesh.drawables.vertices {
             vertex.position[0] += world_offset_x;
             vertex.position[1] += world_offset_y;
         }

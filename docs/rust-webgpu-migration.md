@@ -163,3 +163,14 @@ Only make WebGPU the default after parity, performance, and fallback gates pass.
 - Compare the exact same in-game scenes and DRAW metric before considering WebGPU as the default.
 
 The current test page is a technical proof of the GPU path, not a game renderer. No production rendering code has been changed and no performance improvement is claimed.
+
+## Renderer implementation progress
+
+- The WebGPU terrain pipeline now uses an explicit camera uniform instead of hard-coded clip-space conversion in the shader.
+- Added a JavaScript adapter for the existing `KnowcraftTileWorld.TileMap`. It exports 32×32 ground chunks as compact four-byte tile records and computes a per-chunk fingerprint so unrelated map edits do not invalidate every chunk.
+- The adapter currently recognizes `earth`, `stone-cliff`, and `crystal-cluster`. This is a data bridge only; the current game still renders through Canvas 2D.
+- CI run 10 confirmed the earlier WASM target build after fixing the `wgpu 24` `request_device` call. A newer build including the camera pipeline is running separately.
+
+### Integration constraint
+
+The production game obtains a 2D context from its existing canvas during startup. A canvas cannot later be switched from a 2D context to WebGPU. Therefore integration into `/game` must introduce a separate WebGPU canvas/surface and deliberately coordinate compositing with the existing UI and world layers; simply changing the context request would break the game. Do not enable the new renderer as the default until the Rust renderer can consume real tile data and reproduce the current terrain, obstacle depth ordering, shadows, and character layers.

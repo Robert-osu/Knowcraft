@@ -68,10 +68,10 @@
         card.setAttribute("aria-label", "Альтернативная форма. Пока проектируется.");
         const silhouette = element("div", "evolution-choice-placeholder");
         silhouette.append(element("span", "", "＋"));
-        const name = element("h2", "", "Новая форма");
+        const name = element("h2", "", form?.name || branch.name || "Новая форма");
         const state = element("span", "evolution-choice-status", "СКОРО");
         const copy = element("p", "evolution-choice-card-copy",
-          "Альтернативная конструкция появится здесь после проектирования.");
+          form?.description || branch.description || "Описание этой формы пока не добавлено.");
         card.append(silhouette, name, state, copy);
       } else {
         card.setAttribute("aria-pressed", "false");
@@ -85,8 +85,7 @@
         const name = element("h2", "", form.name || branch.name || "Начальная форма");
         const copy = element("p", "evolution-choice-card-copy",
           form.description || branch.description || "Текущая конструкция персонажа.");
-        const detail = element("span", "evolution-choice-card-detail", "Существующий персонаж 2D-мира");
-        card.append(preview, tag, name, copy, detail);
+        card.append(preview, tag, name, copy);
         card.addEventListener("click", () => {
           selectedId = branch.id;
           optionCards.forEach(item => {

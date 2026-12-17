@@ -7,8 +7,8 @@ use crate::camera::CameraUniform;
 use crate::geometry::{build_chunk_mesh, build_scene_mesh, decode_scene_records, decode_tile_records, Vertex, CHUNK_TILES, TILE_SIZE};
 
 const SHADER: &str = include_str!("shaders/world.wgsl");
-const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 2] =
-    wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2];
+const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 3] =
+    wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4];
 const MAX_GPU_CHUNKS: usize = 256;
 
 struct GpuChunk {
@@ -177,7 +177,7 @@ impl WebGpuRenderer {
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format,
-                    blend: Some(wgpu::BlendState::REPLACE),
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),

@@ -471,38 +471,48 @@
     });
   }
 
+  let miningUiFrameId = 0;
+
+  function renderActiveUI() {
+    if (zoomed && zoomViewport) {
+      zoomViewport.renderUI();
+      return;
+    }
+    if (primaryRenderSurface) viewportRenderer.renderUI(primaryRenderSurface);
+  }
+
+  function updateMiningUI() {
+    miningUiFrameId = 0;
+    if (miningState.mode === "off" || !activeViewport) {
+      renderActiveUI();
+      return;
+    }
+    renderActiveUI();
+    miningUiFrameId = requestAnimationFrame(updateMiningUI);
+  }
+
   function resizeUI() {
-    if (!uiContext || !activeViewport) return;
-    const rect = canvas.getBoundingClientRect();
-    const width = Math.max(1, Math.floor(rect.width));
-    const height = Math.max(1, Math.floor(rect.height));
-    const ratio = getViewportPixelRatio(width, height);
-    const pixelWidth = Math.round(width * ratio);
-    const pixelHeight = Math.round(height * ratio);
-    let backingStoreChanged = primaryRenderSurface.uiRenderScale !== ratio;
-    for (const layerCanvas of [obstacleBackCanvas, obstacleFrontCanvas, uiCanvas]) {
-      if (layerCanvas.width !== pixelWidth || layerCanvas.height !== pixelHeight) {
-        layerCanvas.width = pixelWidth;
-        layerCanvas.height = pixelHeight;
-        backingStoreChanged = true;
-      }
+    if (!activeViewport) return;
+    if (miningState.mode !== "off") {
+      if (!miningUiFrameId) miningUiFrameId = requestAnimationFrame(updateMiningUI);
+      return;
     }
-    if (backingStoreChanged) {
-      if (obstacleBackContext) obstacleBackContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-      if (obstacleFrontContext) obstacleFrontContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-      uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-      primaryRenderSurface.uiRenderScale = ratio;
+    if (miningUiFrameId) {
+      cancelAnimationFrame(miningUiFrameId);
+      miningUiFrameId = 0;
     }
-    drawUI(width, height);
+    renderActiveUI();
   }
 
   function resize() {
     if (zoomed && zoomViewport) {
       zoomViewport.render();
+      resizeUI();
       return;
     }
     if (!activeViewport || !primaryRenderSurface) return;
     viewportRenderer.render(primaryRenderSurface);
+    resizeUI();
   }
 
   function isTypingTarget(target) {

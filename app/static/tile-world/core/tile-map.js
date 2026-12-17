@@ -58,6 +58,7 @@
       const cell = Object.freeze({ x, y, tileId });
       layer.set(key, cell);
       revision += 1;
+      touchRegion(x, y);
       return cell;
     }
     function getTile(x, y, layerName) {
@@ -74,7 +75,7 @@
     }
     function clear(layerName) {
       if (layerName === undefined) {
-        if (layers.size) revision += 1;
+        if (layers.size) { revision += 1; epoch = revision; regionRevisions.clear(); }
         layers.clear();
         return;
       }
@@ -82,6 +83,8 @@
       if (layer?.size) {
         layer.clear();
         revision += 1;
+        epoch = revision;
+        regionRevisions.clear();
       }
     }
     function getLayers() { return Array.from(layers.keys()); }

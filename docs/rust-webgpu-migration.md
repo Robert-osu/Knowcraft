@@ -184,6 +184,7 @@ The production game obtains a 2D context from its existing canvas during startup
 - The JS adapter now packs those three definitions into one RGBA atlas and exports normalized UV rectangles.
 - Each 32×32 chunk record includes the deterministic variation flags generated from world coordinates (quarter-turn and horizontal flip).
 - Rust validates atlas dimensions and pixel-buffer length, uploads the RGBA atlas to a WebGPU texture, and samples it in the world shader using nearest-neighbor filtering.
+- Added a long-lived `WebGpuRenderer` WASM class: WebGPU device, surface, pipeline, camera uniform, texture atlas, and per-chunk vertex buffers survive across calls. `upsertChunk` skips unchanged revisions, `removeChunk` releases chunks, and rendering culls chunks outside the viewport. GPU chunk storage is capped at 256 entries with least-recently-used eviction.
 - Chunk geometry now carries UVs instead of placeholder material colors. The standalone test page builds a test map from the real world entity definitions and passes its atlas and chunk to WASM.
 
-This milestone establishes the real-texture data path. It is still a one-shot test renderer: persistent GPU chunk buffers, live game chunk streaming, rock depth ordering, shadows, and /game surface compositing remain future work.
+This milestone establishes the real-texture data path. The persistent renderer now has a bounded GPU chunk cache, but the live game bridge is not yet wired to its update/render calls. Rock depth ordering, shadows, character/UI compositing, and device-loss recovery remain future work.

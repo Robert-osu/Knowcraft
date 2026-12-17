@@ -4,6 +4,11 @@ mod chunks;
 mod geometry;
 #[cfg(target_arch = "wasm32")]
 mod renderer;
+#[cfg(target_arch = "wasm32")]
+mod persistent;
+
+#[cfg(target_arch = "wasm32")]
+pub use persistent::WebGpuRenderer;
 
 #[wasm_bindgen(start)]
 pub fn initialize() {

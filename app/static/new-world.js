@@ -588,7 +588,7 @@
   }
 
   function updateGroundLayer(width, height, worldLeft, worldTop) {
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = getViewportPixelRatio(width, height);
     const expectedScale = Math.min(ratio, Math.sqrt(8000000 / (width * 3 * height * 3)));
     const bounds = groundBufferBounds;
     const needsRebuild = !groundBuffer || !bounds || Math.abs(groundBufferScale - expectedScale) > 0.001 ||
@@ -1250,7 +1250,7 @@
     const rect = canvas.getBoundingClientRect();
     const width = Math.max(1, Math.floor(rect.width));
     const height = Math.max(1, Math.floor(rect.height));
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = getViewportPixelRatio(width, height);
     const pixelWidth = Math.round(width * ratio);
     const pixelHeight = Math.round(height * ratio);
     for (const layerCanvas of [obstacleBackCanvas, obstacleFrontCanvas]) {

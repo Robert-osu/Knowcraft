@@ -140,12 +140,12 @@
   }
 
   async function getGameViewport() {
-    let viewport = document.querySelector(".island-zoom-overlay");
+    let viewport = document.querySelector('[data-world-viewport="topdown-2d"]');
     if (!viewport || viewport.hidden) {
       document.querySelector(".sidebar-island-expand")?.click();
       await nextFrame();
       await nextFrame();
-      viewport = document.querySelector(".island-zoom-overlay");
+      viewport = document.querySelector('[data-world-viewport="topdown-2d"]');
     }
     if (!viewport || viewport.hidden) {
       throw new Error("Не удалось открыть игровую область 2D-мира.");

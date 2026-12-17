@@ -136,7 +136,7 @@
           scene.drawableBitmapCache.delete(cacheKey);
           scene.drawableBitmapCache.set(cacheKey, cached);
           bitmapCache.touch(cached);
-          return cached.overflow ? null : { ...cached, cacheHit: true };
+          return { ...cached, cacheHit: true };
         }
   
         const CHUNK_TILES = 16;
@@ -219,19 +219,7 @@
         // repeated bitmap allocation attempts for the same depth split.
         // If the renderer-wide budget is full, keep this frame's partial bitmaps
         // without retaining the variant.
-        if (!bitmapCache.retain(scene, "drawableBitmapCache", cacheKey, result)) {
-          // Do not keep temporary canvases alive when the shared budget rejects
-          // this variant. Cache a zero-pixel fallback decision instead.
-          for (const bitmap of [...result.behind, ...result.front]) {
-            if (bitmap.canvas) {
-              bitmap.canvas.width = 0;
-              bitmap.canvas.height = 0;
-            }
-          }
-          const fallback = { overflow: true, pixelCount: 0 };
-          bitmapCache.retain(scene, "drawableBitmapCache", cacheKey, fallback);
-          return null;
-        }
+        bitmapCache.retain(scene, "drawableBitmapCache", cacheKey, result);
         return { ...result, cacheHit: false };
       }
 

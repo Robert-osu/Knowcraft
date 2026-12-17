@@ -1,0 +1,11 @@
+{
+  "status": "placeholder",
+  "progression_type": "incremental",
+  "award_conditions": [],
+  "formulas": {
+    "experience_per_action": null,
+    "experience_required_for_next_level": null
+  },
+  "anti_exploit_rules": [],
+  "notes": "Опыт начисляется за действия с миром. Точные формулы, масштабирование и защита от повторного фарма ещё не согласованы."
+}

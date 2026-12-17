@@ -322,7 +322,7 @@
         scene.shadowBitmapCache.delete(cacheKey);
         scene.shadowBitmapCache.set(cacheKey, cached);
         touchSceneBitmapEntry(scene, cached);
-        return cached;
+        return { ...cached, cacheHit: true };
       }
 
       for (const shadowGroup of scene.shadowGroups) {
@@ -355,7 +355,7 @@
         scene.bitmapCachePixels = (scene.bitmapCachePixels || 0) + pixelCount;
         bitmapCachePixels += pixelCount;
       }
-      return cached;
+      return { ...cached, cacheHit: false };
     }
 
     function drawShadowBitmap(context, bitmap, width, height, zoom,
@@ -495,7 +495,7 @@
         scene.drawableBitmapCache.delete(cacheKey);
         scene.drawableBitmapCache.set(cacheKey, cached);
         touchSceneBitmapEntry(scene, cached);
-        return cached;
+        return { ...cached, cacheHit: true };
       }
 
       const CHUNK_TILES = 16;
@@ -585,7 +585,7 @@
         // If the renderer-wide budget cannot retain this variant, keep this
         // frame's partial bitmaps but avoid destroying valid cached groups.
       }
-      return result;
+      return { ...result, cacheHit: false };
     }
 
     function drawDrawableBitmap(context, bitmaps, width, height, zoom,
@@ -975,6 +975,12 @@
       const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
       const renderStats = {
         cacheHit: Boolean(scene),
+        shadowCacheHit: false,
+        drawableCacheHit: false,
+        shadowFallbackGroups: 0,
+        drawableFallbackItems: 0,
+        shadowBitmapCount: 0,
+        drawableBitmapCount: 0,
         prepareMs: 0,
         shadowMs: 0,
         drawableMs: 0,
@@ -1213,6 +1219,9 @@
       if (sceneCacheEnabled) {
         const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
         const bitmaps = getCachedShadowBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom);
+        renderStats.shadowCacheHit = bitmaps.cacheHit;
+        renderStats.shadowFallbackGroups = bitmaps.fallbackBehind.length + bitmaps.fallbackFront.length;
+        renderStats.shadowBitmapCount = bitmaps.behind.length + bitmaps.front.length;
         if (bitmaps.behind && (!depthSplit || bitmaps.front || !frontContext)) {
           for (const bitmap of bitmaps.behind) {
             drawShadowBitmap(context, bitmap, width, height, zoom,
@@ -1252,6 +1261,9 @@
         const bitmaps = getCachedDrawableBitmaps(scene, splitDepth, tileWidth, tileHeight,
           zoom, map, elevationAt, transformFor);
         if (bitmaps) {
+          renderStats.drawableCacheHit = bitmaps.cacheHit;
+          renderStats.drawableFallbackItems = bitmaps.fallbackBehind.length + bitmaps.fallbackFront.length;
+          renderStats.drawableBitmapCount = bitmaps.behind.length + bitmaps.front.length;
           drawDrawableOperations(context, bitmaps.behindOps, frontContext,
             splitDepth, width, height, zoom, worldX, worldY, offsetX, offsetY,
             map, elevationAt, transformFor);

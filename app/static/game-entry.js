@@ -36,6 +36,7 @@
   ];
 
   versionedScripts.push("/static/new-world.js?v=mining-action-1");
+  versionedScripts.push("/static/evolution-choice.js?v=initial-form-screen-2");
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {

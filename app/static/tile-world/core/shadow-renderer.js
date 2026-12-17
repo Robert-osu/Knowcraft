@@ -300,10 +300,18 @@
       function drawVisibleShadowChunks(context, frontContext, scene, clusters,
         tileWidth, tileHeight, zoom, worldX, worldY, width, height, offsetX, offsetY, splitDepth) {
         const chunkSize = 16;
-        const left = Math.floor((worldX - 2) / chunkSize);
-        const top = Math.floor((worldY - 2) / chunkSize);
-        const right = Math.floor((worldX + width / zoom + 2) / chunkSize);
-        const bottom = Math.floor((worldY + height / zoom + 2) / chunkSize);
+        // Spatial shadow chunks and cell positions are in tiles, while camera
+        // offsets are pixels and tileWidth/tileHeight already include zoom.
+        const baseTileWidth = tileWidth / zoom;
+        const baseTileHeight = tileHeight / zoom;
+        const worldLeftTile = worldX / baseTileWidth;
+        const worldTopTile = worldY / baseTileHeight;
+        const viewRightTile = worldLeftTile + width / tileWidth;
+        const viewBottomTile = worldTopTile + height / tileHeight;
+        const left = Math.floor((worldLeftTile - 2) / chunkSize);
+        const top = Math.floor((worldTopTile - 2) / chunkSize);
+        const right = Math.floor((viewRightTile + 2) / chunkSize);
+        const bottom = Math.floor((viewBottomTile + 2) / chunkSize);
 
         // Path2D retains shadow geometry in world-tile coordinates. It is not a
         // bitmap cache: camera movement and player depth only affect transforms
@@ -361,8 +369,8 @@
             const chunk = scene.shadowChunks?.get(chunkX + ":" + chunkY);
             if (!chunk) continue;
             for (const cell of chunk.cells) {
-              if (cell.x < worldX - 2 || cell.x > worldX + width / zoom + 2 ||
-                  cell.y < worldY - 2 || cell.y > worldY + height / zoom + 2) continue;
+              if (cell.x < worldLeftTile - 2 || cell.x > viewRightTile + 2 ||
+                  cell.y < worldTopTile - 2 || cell.y > viewBottomTile + 2) continue;
               const cluster = clusters[cell.clusterIndex];
               if (!cluster) continue;
               const isFront = splitDepth !== null && cluster.depth > splitDepth;

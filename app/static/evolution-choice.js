@@ -140,7 +140,7 @@
   }
 
   async function getGameViewport() {
-    let viewport = document.querySelector('[data-world-viewport="topdown-2d"]');
+    let viewport = document.querySelector('[data-game-frame="topdown-2d"]');
     if (!viewport || viewport.hidden) {
       document.querySelector(".sidebar-island-expand")?.click();
       await nextFrame();

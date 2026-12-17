@@ -29,7 +29,7 @@ body.evolution-choice-open {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: transparent;
+  background: rgba(0, 0, 0, .58);
 }
 .evolution-choice-backdrop::before {
   content: "";

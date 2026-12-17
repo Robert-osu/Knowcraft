@@ -1506,12 +1506,19 @@
     close.setAttribute("aria-label", "Закрыть мир");
     overlay.append(close, gameFrame);
     document.body.append(overlay);
-    close.addEventListener("click", closeZoom);
+    close.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      closeZoom();
+    });
     overlay.addEventListener("pointerdown", event => {
       if (event.target === overlay) closeZoom();
     });
     document.addEventListener("keydown", event => {
-      if (event.key === "Escape" && zoomed) closeZoom();
+      if (event.key === "Escape" && zoomed) {
+        event.preventDefault();
+        closeZoom();
+      }
     });
     if ("ResizeObserver" in window) {
       resizeObserver = new ResizeObserver(resize);
@@ -1537,14 +1544,9 @@
 
   function closeZoom() {
     if (!zoomed || !overlay) return;
-    pressedKeys.clear();
-    settling = false;
-    stopMiningImmediately();
-    scanHeld = false;
-    scanClock = 0;
-    scanProgress = 0;
-    scanTarget = null;
-    stopMovementLoop();
+
+    // Close and detach the overlay before triggering any redraw. A rendering
+    // error must never leave the full-screen layer covering the application.
     zoomed = false;
     try { localStorage.removeItem(ZOOM_STORAGE_KEY); } catch (_) { /* Storage may be unavailable. */ }
     holder.insertBefore(groundCanvas, canvas);
@@ -1552,8 +1554,26 @@
     holder.insertBefore(uiCanvas, canvas.nextSibling);
     activeViewport = holder;
     if (window.AppModalManager) window.AppModalManager.close(overlay);
-    else overlay.hidden = true;
+    overlay.classList.remove("is-open");
+    overlay.hidden = true;
+    overlay.removeAttribute("aria-modal");
     document.body.classList.remove("island-zoom-open");
+
+    pressedKeys.clear();
+    settling = false;
+    collisionReturn = null;
+    miningMode = "off";
+    miningTransitionEndsAt = 0;
+    miningTransitionDuration = MINING_TRANSITION_DURATION;
+    nextMiningAt = 0;
+    scanHeld = false;
+    scanClock = 0;
+    scanProgress = 0;
+    scanTarget = null;
+    inspectedEntity = null;
+    stopMovementLoop();
+
+    // Redraw only after the modal is already closed.
     resize();
     holder.querySelector(".sidebar-island-expand")?.focus();
   }

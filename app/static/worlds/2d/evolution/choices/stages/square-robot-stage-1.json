@@ -1,0 +1,29 @@
+{
+  "id": "square-robot-stage-1",
+  "title": "Новая ступень эволюции",
+  "description": "Ваш робот готов стать ещё совершеннее. Какой путь он выберет?",
+  "options": [
+    {
+      "id": "square-titan",
+      "name": "Титан",
+      "description": "Тяжёлая машина с упором на максимальную прочность, мощность и устойчивость.",
+      "image": "/static/worlds/2d/ui/Armored%20Mech%20Core%20in%20Holographic%20Frame-Photoroom(1).png",
+      "image_alt": "Конечная форма квадратного робота — Титан",
+      "status": "ДОСТУПНА",
+      "available": true,
+      "target_evolution_id": "square-titan"
+    },
+    {
+      "id": "unknown-square-evolution",
+      "name": "Неизвестная форма",
+      "description": "Этот путь пока скрыт. Его облик и способности ещё предстоит открыть.",
+      "image": null,
+      "image_alt": "",
+      "status": "НЕИЗВЕСТНО",
+      "available": true,
+      "target_evolution_id": null
+    }
+  ],
+  "selection_limit": 1,
+  "confirm_label": "Подтвердить выбор"
+}

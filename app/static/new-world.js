@@ -35,6 +35,45 @@
   const MOVE_SPEED = 150;
   let movementFrame = 0;
   let previousFrameTime = 0;
+  let fpsFrame = 0;
+  let fpsLastSample = 0;
+  let fpsSampleFrames = 0;
+  let currentFps = 0;
+
+  function fpsTick(timestamp) {
+    fpsFrame = 0;
+    if (!isActive()) {
+      fpsLastSample = 0;
+      fpsSampleFrames = 0;
+      return;
+    }
+    if (!fpsLastSample) fpsLastSample = timestamp;
+    fpsSampleFrames += 1;
+    const elapsed = timestamp - fpsLastSample;
+    if (elapsed >= 500) {
+      currentFps = Math.round(fpsSampleFrames * 1000 / elapsed);
+      fpsLastSample = timestamp;
+      fpsSampleFrames = 0;
+      resizeUI();
+    }
+    fpsFrame = requestAnimationFrame(fpsTick);
+  }
+
+  function startFpsCounter() {
+    if (!fpsFrame && isActive()) {
+      fpsLastSample = 0;
+      fpsSampleFrames = 0;
+      fpsFrame = requestAnimationFrame(fpsTick);
+    }
+  }
+
+  function stopFpsCounter() {
+    if (fpsFrame) cancelAnimationFrame(fpsFrame);
+    fpsFrame = 0;
+    fpsLastSample = 0;
+    fpsSampleFrames = 0;
+    currentFps = 0;
+  }
   let modalPaused = false;
   let movementPhase = 0;
   let settling = false;
@@ -694,6 +733,13 @@
   function drawUI(width, height) {
     if (!uiContext) return;
     uiContext.clearRect(0, 0, width, height);
+    uiContext.save();
+    uiContext.font = "600 11px system-ui, sans-serif";
+    uiContext.textAlign = "left";
+    uiContext.textBaseline = "top";
+    uiContext.fillStyle = "rgba(8, 15, 22, 0.72)";
+    uiContext.fillText(`FPS: ${currentFps}`, 10, 10);
+    uiContext.restore();
     drawMiningStatus(width, height);
   }
 
@@ -1325,13 +1371,15 @@
     if (zoomed && !active) closeZoom();
     if (active) {
       if (!zoomed) requestAnimationFrame(resize);
+      startFpsCounter();
       restoreExpandedView();
-    }
+    } else stopFpsCounter();
   });
   canvas.hidden = !isActive();
   uiCanvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());
   requestAnimationFrame(resize);
+  startFpsCounter();
 
   // The selected world may be restored asynchronously by the application.
   // Try immediately, on world selection, and after the browser finishes restoring

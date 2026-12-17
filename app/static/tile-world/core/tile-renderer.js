@@ -286,8 +286,9 @@
           ? cluster.definition.getSourceRect()
           : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
               width: cluster.definition.width, height: cluster.definition.height };
-        rockSurfaceRenderer.drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
-          tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
+        rockSurfaceRenderer.drawRockSideFaces(context, frontContext, splitDepth, cluster.cells,
+          cluster.definition, source, tileWidth, tileHeight, zoom, worldX, worldY,
+          offsetX, offsetY, elevationAt, transformFor);
         rockSurfaceRenderer.drawRockTop(targetContext, cluster.cells, cluster.definition, source,
           tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
       }

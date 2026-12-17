@@ -2,6 +2,7 @@ use wasm_bindgen::prelude::*;
 mod camera;
 mod chunks;
 mod geometry;
+#[cfg(target_arch = "wasm32")]
 mod renderer;
 
 #[wasm_bindgen(start)]
@@ -11,6 +12,7 @@ pub fn initialize() {
 
 /// Initializes WebGPU on the supplied canvas and draws a deterministic terrain chunk.
 /// This entry point is deliberately separate from the production game renderer.
+#[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 pub async fn start(
     canvas_id: &str,

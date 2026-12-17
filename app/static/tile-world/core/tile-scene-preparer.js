@@ -70,6 +70,46 @@
     }
 
 
+    function buildRockComponents(rockCells) {
+      const pending = new Map();
+      for (const item of rockCells) {
+        pending.set(item.x + "," + item.y + "," + item.layerName, item);
+      }
+
+      const components = [];
+      while (pending.size) {
+        const first = pending.values().next().value;
+        pending.delete(first.x + "," + first.y + "," + first.layerName);
+        const cells = [first];
+        const queue = [first];
+
+        for (let index = 0; index < queue.length; index += 1) {
+          const current = queue[index];
+          const neighbors = [
+            [current.x - 1, current.y],
+            [current.x + 1, current.y],
+            [current.x, current.y - 1],
+            [current.x, current.y + 1]
+          ];
+
+          for (const [x, y] of neighbors) {
+            const key = x + "," + y + "," + current.layerName;
+            const neighbor = pending.get(key);
+            if (!neighbor ||
+                neighbor.cell.tileId !== first.cell.tileId ||
+                neighbor.elevation !== first.elevation) continue;
+
+            pending.delete(key);
+            cells.push(neighbor);
+            queue.push(neighbor);
+          }
+        }
+
+        components.push({ cells, definition: first.definition });
+      }
+      return components;
+    }
+
     function prepare(options) {
       const {
         map, registry, layerNames, sceneCacheEnabled,

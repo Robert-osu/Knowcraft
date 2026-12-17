@@ -1,6 +1,6 @@
 # Rust + WebGPU renderer migration
 
-Status: architecture preparation; the existing Canvas 2D renderer remains authoritative.
+Status: isolated WebGPU prototype implemented; production Canvas 2D renderer remains authoritative.
 
 ## Goals
 
@@ -140,3 +140,26 @@ Only make WebGPU the default after parity, performance, and fallback gates pass.
 - It already uses an adaptive pixel ratio and bounded ground chunk cache; those limits should inform GPU texture/buffer budgets.
 - `tile-renderer.js` already has bounded bitmap caches, depth-aware drawable ordering, and spatially chunked shadow handling. These behaviors are compatibility requirements, not implementation details to discard.
 - The HTML currently loads the Canvas renderer scripts directly. The WebGPU adapter should be introduced as an opt-in path only after the minimal proof-of-concept exists.
+
+## Implementation status (2026-12-17)
+
+### Completed in the experiment branch
+
+- Created the isolated `app/rust-renderer` Rust crate using `wasm-bindgen` and `wgpu 24`.
+- Added a WebGPU canvas surface, adapter/device initialization, WGSL pipeline, render pass, and explicit error propagation.
+- Added a standalone test page at `/static/rust-renderer-test.html`; the production game does not load or initialize this module.
+- Added a revision-aware CPU chunk cache and a packed terrain mesh format.
+- The test renderer now builds a deterministic 32×32 terrain fixture, creates a GPU vertex buffer, and submits it as a single mesh draw.
+- Added a GitHub Actions WASM-target compile check.
+
+### Still required before game integration
+
+- Confirm the WASM compile check is green and build the wasm-pack package.
+- Replace the deterministic fixture with a JS adapter that sends the real terrain chunk data. The current game uses generated `earth` / `stone-cliff` / `crystal-cluster` tile IDs and has a 32×32 tile ground-chunk cache; the exact texture/variation/prop data contract still needs to be mapped.
+- Add camera and viewport uniforms, resize/DPR handling, atlas textures, tile variation transforms, and persistent GPU buffer updates.
+- Port depth-sorted rock/crystal drawables and their mining invalidation.
+- Port spatially chunked shadow geometry/textures and front/back compositing.
+- Port character/effects, then add device-loss handling and a real Canvas fallback selection path.
+- Compare the exact same in-game scenes and DRAW metric before considering WebGPU as the default.
+
+The current test page is a technical proof of the GPU path, not a game renderer. No production rendering code has been changed and no performance improvement is claimed.

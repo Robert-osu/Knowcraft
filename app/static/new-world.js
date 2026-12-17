@@ -997,6 +997,7 @@
   function createOverlay() {
     overlay = document.createElement("div");
     overlay.className = "island-zoom-overlay";
+    overlay.dataset.worldViewport = "topdown-2d";
     overlay.hidden = true;
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");

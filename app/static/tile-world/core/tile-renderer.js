@@ -304,29 +304,9 @@
       const behindItems = scene.drawables.slice(0, splitIndex);
       const frontItems = scene.drawables.slice(splitIndex);
 
-      let minX = Infinity;
-      let minY = Infinity;
-      let maxX = -Infinity;
-      let maxY = -Infinity;
-      let maxElevation = 0;
-      for (const item of scene.drawables) {
-        if (item.type === "prop") {
-          const prop = item.prop;
-          minX = Math.min(minX, prop.x);
-          minY = Math.min(minY, prop.y);
-          maxX = Math.max(maxX, prop.x);
-          maxY = Math.max(maxY, prop.y);
-          continue;
-        }
-        for (const cell of item.cluster.cells) {
-          minX = Math.min(minX, cell.x);
-          minY = Math.min(minY, cell.y);
-          maxX = Math.max(maxX, cell.x);
-          maxY = Math.max(maxY, cell.y);
-          maxElevation = Math.max(maxElevation, cell.elevation || 0);
-        }
-      }
-      if (!Number.isFinite(minX)) return { behind: null, front: null };
+      const bounds = scene.drawableBounds;
+      if (!bounds || !Number.isFinite(bounds.minX)) return { behind: null, front: null };
+      const { minX, minY, maxX, maxY, maxElevation } = bounds;
       const originX = (minX - 2) * map.tileWidth;
       const originY = (minY - 2) * map.tileHeight - maxElevation;
       const pixelWidth = Math.max(1, Math.ceil((maxX - minX + 5) * tileWidth));
@@ -730,7 +710,31 @@
           }))
         ].sort((a, b) => a.depth - b.depth);
 
-        scene = { clusters, propCells, shadowGroups, drawables };
+        // Drawable bounds do not depend on the robot's depth split. Calculate
+        // them once with the prepared scene instead of rescanning every cluster
+        // whenever a new behind/front bitmap variant is needed.
+        const drawableBounds = {
+          minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity,
+          maxElevation: 0
+        };
+        for (const item of drawables) {
+          if (item.type === "prop") {
+            const prop = item.prop;
+            drawableBounds.minX = Math.min(drawableBounds.minX, prop.x);
+            drawableBounds.minY = Math.min(drawableBounds.minY, prop.y);
+            drawableBounds.maxX = Math.max(drawableBounds.maxX, prop.x);
+            drawableBounds.maxY = Math.max(drawableBounds.maxY, prop.y);
+            continue;
+          }
+          for (const cell of item.cluster.cells) {
+            drawableBounds.minX = Math.min(drawableBounds.minX, cell.x);
+            drawableBounds.minY = Math.min(drawableBounds.minY, cell.y);
+            drawableBounds.maxX = Math.max(drawableBounds.maxX, cell.x);
+            drawableBounds.maxY = Math.max(drawableBounds.maxY, cell.y);
+            drawableBounds.maxElevation = Math.max(drawableBounds.maxElevation, cell.elevation || 0);
+          }
+        }
+        scene = { clusters, propCells, shadowGroups, drawables, drawableBounds };
         if (sceneCacheEnabled) {
           mapSceneCaches.set(cacheKey, scene);
           while (mapSceneCaches.size > 4) {

@@ -43,13 +43,12 @@
     headerArtwork.setAttribute("aria-hidden", "true");
 
     const heading = element("div", "evolution-choice-heading");
-    const eyebrow = element("div", "evolution-choice-eyebrow", "KNOWCRAFT · ЭВОЛЮЦИЯ");
     const title = element("h1", "", EVOLUTION_CHOICE_HEADING.title);
     title.id = "evolution-choice-title";
     const description = element("p", "evolution-choice-description",
       EVOLUTION_CHOICE_HEADING.description);
     description.id = "evolution-choice-description";
-    heading.append(eyebrow, title, description);
+    heading.append(title, description);
     header.append(headerArtwork, heading);
 
     const optionsGrid = element("div", "evolution-choice-options");

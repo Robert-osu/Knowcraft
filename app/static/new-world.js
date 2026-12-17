@@ -24,12 +24,16 @@
   // Render surfaces are destinations only. World data, simulation and terrain
   // chunk cache are shared; each viewport owns its compositing canvases.
   const renderSurfaces = new WeakMap();
+  // Keep iterable references so terrain edits invalidate every viewport's
+  // composed ground buffer, not only whichever surface is active right now.
+  const renderSurfaceSet = new Set();
   const primaryRenderSurface = {
     canvas, context, obstacleBackCanvas, obstacleFrontCanvas,
     obstacleBackContext, obstacleFrontContext, uiCanvas, uiContext,
     ownsUiCanvas: false, groundBuffer: null, groundBufferBounds: null, groundBufferScale: 1
   };
   renderSurfaces.set(canvas, primaryRenderSurface);
+  renderSurfaceSet.add(primaryRenderSurface);
 
   function createRenderSurface(targetCanvas, options = {}) {
     if (!(targetCanvas instanceof HTMLCanvasElement)) throw new TypeError("A target HTMLCanvasElement is required");
@@ -65,6 +69,7 @@
       throw new Error("Could not create all canvas rendering contexts");
     }
     renderSurfaces.set(targetCanvas, surface);
+    renderSurfaceSet.add(surface);
     return surface;
   }
 
@@ -415,7 +420,13 @@
     for (const key of groundChunkCache.keys()) {
       if (key.startsWith(prefix)) groundChunkCache.delete(key);
     }
-    // Recompose the viewport buffer from cached chunks on the next frame.
+    // Recompose every viewport buffer from cached chunks on its next frame.
+    // The compact canvas and expanded modal keep independent compositing
+    // surfaces, so clearing only the currently active one leaves stale terrain.
+    for (const surface of renderSurfaceSet) {
+      surface.groundBuffer = null;
+      surface.groundBufferBounds = null;
+    }
     groundBuffer = null;
     groundBufferBounds = null;
   }

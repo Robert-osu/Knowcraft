@@ -76,10 +76,13 @@
         const atlas = window.KnowcraftRustTileAdapter.createTextureAtlas(registry);
         const wasm = await import("/static/rust-renderer/pkg/rust_renderer.js");
         await wasm.default();
-        await wasm.start(canvas.id, chunk.tiles, atlas.pixels,
+        const renderer = await wasm.WebGpuRenderer.create(canvas.id, atlas.pixels,
           atlas.width, atlas.height, atlas.rects);
+        renderer.upsertChunk(0, 0, chunk.revision, chunk.tiles);
+        renderer.render(0, 0, 1024, 1024);
+        window.knowcraftTestRenderer = renderer;
 
-        status.textContent = "Успешно: чанк 32×32 и реальные игровые текстуры отрисованы через Rust/WASM + WebGPU.";
+        status.textContent = "Успешно: постоянный Rust/WASM + WebGPU renderer отрисовал чанк 32×32 с реальными текстурами.";
       } catch (error) {
         console.error("Rust WebGPU test failed:", error);
         status.textContent = "Не удалось запустить WebGPU-прототип: " + (error?.message || String(error));

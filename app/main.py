@@ -59,7 +59,7 @@ class SubjectCreate(BaseModel):
 
 @app.get("/game", include_in_schema=False)
 def standalone_game():
-    return FileResponse(BASE_DIR / "static" / "index.html")
+    return FileResponse(BASE_DIR / "static" / "game.html")
 
 
 @app.get("/", include_in_schema=False)

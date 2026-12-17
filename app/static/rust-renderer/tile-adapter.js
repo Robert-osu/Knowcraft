@@ -92,10 +92,11 @@
       context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
         offsetX, 0, definition.width, definition.height);
       const base = index * 4;
-      rects[base] = offsetX / width;
-      rects[base + 1] = 0;
-      rects[base + 2] = (offsetX + definition.width) / width;
-      rects[base + 3] = definition.height / height;
+      // Half-texel inset prevents nearest sampling from bleeding into a neighbor.
+      rects[base] = (offsetX + 0.5) / width;
+      rects[base + 1] = 0.5 / height;
+      rects[base + 2] = (offsetX + definition.width - 0.5) / width;
+      rects[base + 3] = (definition.height - 0.5) / height;
       offsetX += definition.width;
     });
 

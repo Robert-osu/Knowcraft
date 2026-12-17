@@ -27,7 +27,7 @@ Run the application as usual and open:
 
 `/static/rust-renderer-test.html`
 
-The page checks WebGPU support, loads the generated WASM package, and asks Rust/wgpu to render a deterministic 32×32 terrain chunk. The main game remains on Canvas 2D.
+The page checks WebGPU support, loads the actual world entity textures, builds an RGBA atlas and a deterministic 32×32 chunk, then creates a persistent `WebGpuRenderer` instance. The normal game remains on Canvas 2D. For an opt-in integration preview using the live game's TileMap, open `/game?rust-preview=1`; it adds a small diagnostic canvas without replacing the main scene or adding a background render loop.
 
 ## Current scope
 
@@ -43,7 +43,7 @@ The page checks WebGPU support, loads the generated WASM package, and asks Rust/
 - Viewport culling and bounded 256-chunk LRU GPU cache
 - Camera uniform and WGSL transform
 - Validation of malformed chunk records before mesh generation
-- One-time vertex-buffer upload for the test chunk
+- Revision-aware GPU vertex-buffer upload and replacement for each chunk
 - Explicit error reporting in the test page
 
 Not implemented yet: continuously streaming visible/dirty TileMap chunks into the persistent renderer, entity/depth and shadow pipelines, full camera/DPR synchronization with the game, device-loss recovery, and replacing the production Canvas world with WebGPU while retaining Canvas fallback. These are subsequent migration steps and must be validated against the existing game scene before activation.

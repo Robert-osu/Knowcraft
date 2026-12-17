@@ -10,7 +10,7 @@
   const DIRECTION_STORAGE_KEY = "knowcraft-topdown-2d-direction";
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
-  const context = canvas.getContext("2d", { alpha: false });
+  const context = canvas.getContext("2d", { alpha: true });
   const groundCanvas = document.createElement("canvas");
   groundCanvas.id = "sidebar-world-ground-canvas";
   groundCanvas.setAttribute("aria-hidden", "true");

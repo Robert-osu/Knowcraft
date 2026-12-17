@@ -116,20 +116,12 @@
         }
       }
 
-      function getCachedDrawableBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom,
+      function getCachedDrawableBitmaps(scene, tileWidth, tileHeight, zoom,
         map, elevationAt, transformFor) {
-        // Keep the depth lookup logarithmic, then build compact spatial groups.
-        // A scene-wide bitmap scales with the entire visible world and can exceed
-        // the canvas limit even when each local group is small.
-        let low = 0;
-        let high = scene.drawables.length;
-        while (low < high) {
-          const middle = (low + high) >>> 1;
-          if (scene.drawables[middle].depth <= splitDepth) low = middle + 1;
-          else high = middle;
-        }
-        const splitIndex = low;
-        const cacheKey = String(splitIndex);
+        // Bitmap groups are keyed by the drawable's own depth, never by the
+        // player's current depth split. Moving the player only changes the
+        // destination context used when these static groups are composited.
+        const cacheKey = "static";
         if (!scene.drawableBitmapCache) scene.drawableBitmapCache = new Map();
         const cached = scene.drawableBitmapCache.get(cacheKey);
         if (cached) {
@@ -138,26 +130,31 @@
           bitmapCache.touch(cached);
           return { ...cached, cacheHit: true };
         }
-  
+
         const CHUNK_TILES = 16;
         const MAX_BITMAP_PIXELS = 4000000;
         const MAX_VARIANT_PIXELS = 8000000;
-        const groups = { behind: new Map(), front: new Map() };
-        const addToGroup = (side, item) => {
+        const groupsByDepth = new Map();
+        const addToGroup = item => {
           const bounds = item.bounds;
           if (!bounds || !Number.isFinite(bounds.minX)) return;
+          const depthKey = String(item.depth);
+          let depthGroups = groupsByDepth.get(depthKey);
+          if (!depthGroups) {
+            depthGroups = new Map();
+            groupsByDepth.set(depthKey, depthGroups);
+          }
           const centerX = (bounds.minX + bounds.maxX) * 0.5;
           const centerY = (bounds.minY + bounds.maxY) * 0.5;
-          const chunkX = Math.floor(centerX / CHUNK_TILES);
-          const chunkY = Math.floor(centerY / CHUNK_TILES);
-          const key = chunkX + ":" + chunkY;
-          let group = groups[side].get(key);
+          const key = Math.floor(centerX / CHUNK_TILES) + ":" +
+            Math.floor(centerY / CHUNK_TILES);
+          let group = depthGroups.get(key);
           if (!group) {
             group = {
-              items: [], minX: Infinity, minY: Infinity,
+              depth: item.depth, items: [], minX: Infinity, minY: Infinity,
               maxX: -Infinity, maxY: -Infinity, maxElevation: 0
             };
-            groups[side].set(key, group);
+            depthGroups.set(key, group);
           }
           group.items.push(item);
           group.minX = Math.min(group.minX, bounds.minX);
@@ -166,16 +163,14 @@
           group.maxY = Math.max(group.maxY, bounds.maxY);
           group.maxElevation = Math.max(group.maxElevation, bounds.maxElevation || 0);
         };
-        for (let i = 0; i < scene.drawables.length; i += 1) {
-          addToGroup(i < splitIndex ? "behind" : "front", scene.drawables[i]);
-        }
-  
+        for (const item of scene.drawables) addToGroup(item);
+
         let totalPixels = 0;
-        const buildSide = side => {
-          const bitmaps = [];
-          const fallbackItems = [];
-          const operations = [];
-          for (const group of groups[side].values()) {
+        const operations = [];
+        const bitmaps = [];
+        const fallbackItems = [];
+        for (const depthGroups of groupsByDepth.values()) {
+          for (const group of depthGroups.values()) {
             const originX = (group.minX - 2) * map.tileWidth;
             const originY = (group.minY - 2) * map.tileHeight - group.maxElevation;
             const pixelWidth = Math.max(1, Math.ceil((group.maxX - group.minX + 5) * tileWidth));
@@ -183,65 +178,43 @@
               ((group.maxY - group.minY + 5) * map.tileHeight + group.maxElevation) * zoom
             ));
             const pixels = pixelWidth * pixelHeight;
-            // Keep every group that fits. A single oversized or over-budget
-            // group must not discard the bitmaps already built for this side.
             if (pixels > MAX_BITMAP_PIXELS || totalPixels + pixels > MAX_VARIANT_PIXELS) {
               fallbackItems.push(...group.items);
-              operations.push({ items: group.items, depth: group.items[0]?.depth ?? 0 });
+              operations.push({ items: group.items, depth: group.depth });
               continue;
             }
             const bitmap = createDrawableBitmap(group.items, tileWidth, tileHeight, zoom, map,
               originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor);
             if (!bitmap) {
               fallbackItems.push(...group.items);
-              operations.push({ items: group.items, depth: group.items[0]?.depth ?? 0 });
+              operations.push({ items: group.items, depth: group.depth });
               continue;
             }
+            bitmap.depth = group.depth;
             bitmaps.push(bitmap);
-            operations.push({ bitmap, depth: group.items[0]?.depth ?? 0 });
+            operations.push({ bitmap, depth: group.depth });
             totalPixels += pixels;
           }
-          operations.sort((a, b) => a.depth - b.depth);
-          return { bitmaps, fallbackItems, operations };
-        };
-        const behindResult = buildSide("behind");
-        const frontResult = buildSide("front");
-        const result = {
-          behind: behindResult.bitmaps,
-          front: frontResult.bitmaps,
-          fallbackBehind: behindResult.fallbackItems,
-          fallbackFront: frontResult.fallbackItems,
-          behindOps: behindResult.operations,
-          frontOps: frontResult.operations,
-          pixelCount: totalPixels
-        };
-        // Even a fully direct-drawn variant is cached as a decision, preventing
-        // repeated bitmap allocation attempts for the same depth split.
-        // If the renderer-wide budget is full, keep this frame's partial bitmaps
-        // without retaining the variant.
+        }
+        operations.sort((a, b) => a.depth - b.depth);
+        const result = { bitmaps, fallbackItems, operations, pixelCount: totalPixels };
+        // The scene retains one static set. No new bitmap set is made when the
+        // player crosses another object's depth.
         if (!bitmapCache.retain(scene, "drawableBitmapCache", cacheKey, result)) {
-          // Do not recreate large offscreen canvases every frame when the shared
-          // cache cannot retain this depth variant. Keep a lightweight direct-
-          // draw decision in the scene cache instead.
-          for (const bitmap of [...result.behind, ...result.front]) {
+          for (const bitmap of bitmaps) {
             bitmap.canvas.width = 0;
             bitmap.canvas.height = 0;
           }
-          const behindItems = scene.drawables.slice(0, splitIndex);
-          const frontItems = scene.drawables.slice(splitIndex);
-          result = {
-            behind: [],
-            front: [],
-            fallbackBehind: behindItems,
-            fallbackFront: frontItems,
-            behindOps: behindItems.length
-              ? [{ items: behindItems, depth: behindItems[0].depth }]
-              : [],
-            frontOps: frontItems.length
-              ? [{ items: frontItems, depth: frontItems[0].depth }]
-              : [],
-            pixelCount: 0
-          };
+          result.bitmaps = [];
+          result.pixelCount = 0;
+          result.operations = [];
+          for (const depthGroups of groupsByDepth.values()) {
+            for (const group of depthGroups.values()) {
+              result.operations.push({ items: group.items, depth: group.depth });
+            }
+          }
+          result.operations.sort((a, b) => a.depth - b.depth);
+          result.fallbackItems = scene.drawables.slice();
           scene.drawableBitmapCache.set(cacheKey, result);
         }
         return { ...result, cacheHit: false };

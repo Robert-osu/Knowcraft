@@ -1,7 +1,7 @@
 {
   "id": "square-robot-stage-1",
-  "title": "Новая ступень эволюции",
-  "description": "Ваш робот готов стать ещё совершеннее. Какой путь он выберет?",
+  "title": "Выберите направление эволюции",
+  "description": "Ваш робот обладает уникальным потенциалом. Кем он станет?",
   "options": [
     {
       "id": "square-titan",
@@ -11,7 +11,8 @@
       "image_alt": "Конечная форма квадратного робота — Титан",
       "status": "ДОСТУПНА",
       "available": true,
-      "target_evolution_id": "square-titan"
+      "target_evolution_id": "square-titan",
+      "image_scale": 0.8
     },
     {
       "id": "unknown-square-evolution",

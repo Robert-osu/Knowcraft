@@ -184,6 +184,7 @@
   let tileWorld = null;
   // Changes only when a rock/crystal obstacle is mined or otherwise edited.
   let obstacleSceneRevision = 0;
+  let lastObstacleRenderStats = null;
   let groundBuffer = null;
   let groundBufferBounds = null;
   let groundBufferScale = 1;
@@ -559,7 +560,7 @@
     for (const layerContext of [obstacleBackContext, obstacleFrontContext]) {
       layerContext?.clearRect(0, 0, width, height);
     }
-    tileWorld.renderer.render(obstacleBackContext, tileWorld.map, tileWorld.registry, {
+    const obstacleRenderResult = tileWorld.renderer.render(obstacleBackContext, tileWorld.map, tileWorld.registry, {
       ...renderOptions,
       clearBackground: false,
       deferredOverlays: [],
@@ -571,6 +572,7 @@
         splitY: player.y
       }
     });
+    lastObstacleRenderStats = obstacleRenderResult?.stats || null;
     context.drawImage(obstacleBackCanvas, 0, 0, width, height);
 
     if (explorerImage?.complete && explorerImage.naturalWidth > 0) {
@@ -1085,7 +1087,10 @@
     const performanceMetrics = [
       { text: `LOOP: ${currentFps}`, color: currentFps >= 50 ? "#65e6a1" : currentFps >= 30 ? "#ffd166" : "#ff6b6b" },
       { text: `WORLD: ${renderFps}`, color: renderFps === 0 ? "#aab7c4" : renderFps >= 50 ? "#65e6a1" : renderFps >= 30 ? "#ffd166" : "#ff6b6b" },
-      { text: `DRAW: ${renderTimeMs.toFixed(1)} ms`, color: !renderSampleHasFrames ? "#aab7c4" : renderTimeMs <= 8 ? "#65e6a1" : renderTimeMs <= 16.7 ? "#ffd166" : "#ff6b6b" }
+      { text: `DRAW: ${renderTimeMs.toFixed(1)} ms`, color: !renderSampleHasFrames ? "#aab7c4" : renderTimeMs <= 8 ? "#65e6a1" : renderTimeMs <= 16.7 ? "#ffd166" : "#ff6b6b" },
+      { text: lastObstacleRenderStats
+          ? `OBS: ${lastObstacleRenderStats.cacheHit ? "HIT" : "BUILD"} P${lastObstacleRenderStats.prepareMs.toFixed(1)} S${lastObstacleRenderStats.shadowMs.toFixed(1)} D${lastObstacleRenderStats.drawableMs.toFixed(1)}`
+          : "OBS: --", color: "#9ed8ff" }
     ];
     const metricGap = 12;
     const metricsWidth = performanceMetrics.reduce((total, metric) =>

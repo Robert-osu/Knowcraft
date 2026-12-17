@@ -315,49 +315,13 @@
   let miningTransitionEndsAt = 0;
   let miningTransitionDuration = MINING_TRANSITION_DURATION;
   let nextMiningAt = 0;
-  const entityDurability = new Map();
-  const entityDurabilityChunks = new Map();
-  const DURABILITY_CHUNK_TILES = 16;
+  const durabilityState = window.KnowcraftTileWorld?.WorldDurability?.create({
+    chunkTiles: 16
+  });
+  if (!durabilityState) {
+    throw new Error("World durability module must load before the game renderer");
+  }
   const flashlightOverlayCache = new Map();
-  const entityMaxDurability = new Map();
-
-  function setEntityDurability(key, hitPoints) {
-    entityDurability.set(key, hitPoints);
-    const [tileX, tileY] = key.split(":").map(Number);
-    const chunkKey = Math.floor(tileX / DURABILITY_CHUNK_TILES) + ":" +
-      Math.floor(tileY / DURABILITY_CHUNK_TILES);
-    let chunk = entityDurabilityChunks.get(chunkKey);
-    if (!chunk) {
-      chunk = new Set();
-      entityDurabilityChunks.set(chunkKey, chunk);
-    }
-    chunk.add(key);
-  }
-
-  function deleteEntityDurability(key) {
-    entityDurability.delete(key);
-    const [tileX, tileY] = key.split(":").map(Number);
-    const chunkKey = Math.floor(tileX / DURABILITY_CHUNK_TILES) + ":" +
-      Math.floor(tileY / DURABILITY_CHUNK_TILES);
-    const chunk = entityDurabilityChunks.get(chunkKey);
-    if (!chunk) return;
-    chunk.delete(key);
-    if (!chunk.size) entityDurabilityChunks.delete(chunkKey);
-  }
-
-  function getTileMaxDurability(tileX, tileY, entityId, entity) {
-    const key = `${tileX}:${tileY}`;
-    if (entityMaxDurability.has(key)) return entityMaxDurability.get(key);
-    const min = entityId === "crystal-cluster" ? 3
-      : entityId === "stone-cliff" ? 5
-      : 0;
-    const max = entityId === "crystal-cluster" ? 100
-      : entityId === "stone-cliff" ? 200
-      : Math.max(0, Number(entity?.properties?.durability) || 0);
-    const value = min + Math.floor(Math.random() * (max - min + 1));
-    entityMaxDurability.set(key, value);
-    return value;
-  }
   const MINING_EFFECT_LIFETIME = 0.72;
   const SCAN_LIFETIME = 0.62;
   const SCAN_COUNT = 5;
@@ -922,12 +886,10 @@
       const entity = tileWorld.entityRegistry.get(entityId);
       if (entity?.properties?.mineable && ["stone-cliff", "crystal-cluster"].includes(entityId)) {
         const durabilityKey = `${tileX}:${tileY}`;
-        maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
-        const currentHitPoints = entityDurability.has(durabilityKey)
-          ? entityDurability.get(durabilityKey)
-          : maxHitPoints;
+        maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);
+        const currentHitPoints = durabilityState.getHitPoints(tileX, tileY, maxHitPoints);
         remainingHitPoints = Math.max(0, currentHitPoints - 1);
-        setEntityDurability(durabilityKey, remainingHitPoints);
+        durabilityState.setHitPoints(tileX, tileY, remainingHitPoints);
         breaks = remainingHitPoints === 0;
         if (breaks) {
           tileWorld.map.setTile(tileX, tileY, "earth", "ground");
@@ -935,8 +897,7 @@
           // Only this terrain chunk becomes dirty. Other chunk bitmaps survive
           // and are reused when the viewport buffer is composed again.
           invalidateGroundChunk(tileX, tileY);
-          deleteEntityDurability(durabilityKey);
-          entityMaxDurability.delete(durabilityKey);
+          durabilityState.clearTile(tileX, tileY);
         }
       }
     }
@@ -1023,7 +984,7 @@
   }
 
   function drawDurabilityBars(width, height) {
-    if (!entityDurability.size) return;
+    if (!durabilityState.size) return;
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
     context.save();
@@ -1035,37 +996,24 @@
     const minTileY = Math.floor((worldTop - 32) / TILE_SIZE);
     const maxTileX = Math.ceil((worldLeft + width + 24) / TILE_SIZE);
     const maxTileY = Math.ceil((worldTop + height + 24) / TILE_SIZE);
-    const minChunkX = Math.floor(minTileX / DURABILITY_CHUNK_TILES);
-    const minChunkY = Math.floor(minTileY / DURABILITY_CHUNK_TILES);
-    const maxChunkX = Math.floor(maxTileX / DURABILITY_CHUNK_TILES);
-    const maxChunkY = Math.floor(maxTileY / DURABILITY_CHUNK_TILES);
+    durabilityState.forEachInBounds(minTileX, minTileY, maxTileX, maxTileY,
+      (tileX, tileY, hitPoints) => {
+        if (hitPoints <= 0) return;
+        const centerX = tileX * TILE_SIZE + TILE_SIZE / 2 - worldLeft;
+        const centerY = tileY * TILE_SIZE + TILE_SIZE / 2 - worldTop;
+        const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
+        const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
+        const entity = tileWorld.entityRegistry.get(entityId);
+        const maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);
+        const barWidth = 24;
+        const barX = centerX - barWidth / 2;
+        const barY = centerY - 23;
 
-    for (let chunkY = minChunkY; chunkY <= maxChunkY; chunkY += 1) {
-      for (let chunkX = minChunkX; chunkX <= maxChunkX; chunkX += 1) {
-        const keys = entityDurabilityChunks.get(chunkX + ":" + chunkY);
-        if (!keys) continue;
-        for (const key of keys) {
-          const hitPoints = entityDurability.get(key);
-          if (hitPoints <= 0) continue;
-          const [tileX, tileY] = key.split(":").map(Number);
-          if (tileX < minTileX || tileX > maxTileX || tileY < minTileY || tileY > maxTileY) continue;
-          const centerX = tileX * TILE_SIZE + TILE_SIZE / 2 - worldLeft;
-          const centerY = tileY * TILE_SIZE + TILE_SIZE / 2 - worldTop;
-          const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
-          const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
-          const entity = tileWorld.entityRegistry.get(entityId);
-          const maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
-          const barWidth = 24;
-          const barX = centerX - barWidth / 2;
-          const barY = centerY - 23;
-
-          context.fillStyle = "rgba(12, 16, 20, 0.82)";
-          context.fillRect(barX - 1, barY - 1, barWidth + 2, 5);
-          context.fillStyle = hitPoints <= 1 ? "#ff765e" : "#ffd15a";
-          context.fillRect(barX, barY, barWidth * hitPoints / maxHitPoints, 3);
-        }
-      }
-    }
+        context.fillStyle = "rgba(12, 16, 20, 0.82)";
+        context.fillRect(barX - 1, barY - 1, barWidth + 2, 5);
+        context.fillStyle = hitPoints <= 1 ? "#ff765e" : "#ffd15a";
+        context.fillRect(barX, barY, barWidth * hitPoints / maxHitPoints, 3);
+      });
     context.restore();
   }
 
@@ -1612,11 +1560,8 @@
       name: "Неизвестная сущность",
       description: "Для этого участка мира пока нет описания."
     };
-    const maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
-    const durabilityKey = `${tileX}:${tileY}`;
-    const currentHitPoints = entityDurability.has(durabilityKey)
-      ? entityDurability.get(durabilityKey)
-      : maxHitPoints;
+    const maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);
+    const currentHitPoints = durabilityState.getHitPoints(tileX, tileY, maxHitPoints);
     return { ...entity, tileX, tileY, maxHitPoints, currentHitPoints };
   }
 

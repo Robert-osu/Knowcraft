@@ -263,8 +263,14 @@
       renderStats.drawableFallbackItems = 0;
       renderStats.drawableBitmapCount = 0;
       const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : null;
+      // Spatial drawable indexes use tile coordinates; camera offsets are pixels.
+      const worldLeftTile = worldX / map.tileWidth;
+      const worldTopTile = worldY / map.tileHeight;
+      const viewWidthTiles = width / tileWidth;
+      const viewHeightTiles = height / tileHeight;
       const visibleDrawables = scenePreparer.getVisibleDrawables(scene,
-        worldX - 2, worldY - 2, worldX + width / zoom + 2, worldY + height / zoom + 2);
+        worldLeftTile - 2, worldTopTile - 2,
+        worldLeftTile + viewWidthTiles + 2, worldTopTile + viewHeightTiles + 2);
       for (const item of visibleDrawables) {
         const targetContext = depthSplit && item.depth > splitDepth ? frontContext : context;
         if (item.type === "prop") {

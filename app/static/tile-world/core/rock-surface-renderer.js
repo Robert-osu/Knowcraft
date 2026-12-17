@@ -112,13 +112,13 @@
             rowContext.beginPath();
             rowContext.moveTo(left, top + 1);
             rowContext.lineTo(right, top + 1);
-            context.stroke();
+            rowContext.stroke();
             rowContext.strokeStyle = "rgba(231, 218, 187, 0.28)";
             rowContext.lineWidth = Math.max(0.7, tileWidth * 0.018);
             rowContext.beginPath();
             rowContext.moveTo(left, top - 0.5);
             rowContext.lineTo(right, top - 0.5);
-            context.stroke();
+            rowContext.stroke();
   
             // Small, deterministic cracks at cell joins add scale without
             // drawing seams between neighboring top surfaces.
@@ -133,7 +133,7 @@
               rowContext.beginPath();
               rowContext.moveTo(x, y1);
               rowContext.lineTo(x + tileWidth * 0.025, y2);
-              context.stroke();
+              rowContext.stroke();
             }
             run = [];
           };

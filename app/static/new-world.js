@@ -434,6 +434,11 @@
     if (addedObstacle) obstacleSceneRevision += 1;
   }
 
+  const obstacleLayerRenderer = window.KnowcraftTileWorld?.ObstacleLayerRenderer?.create();
+  if (!obstacleLayerRenderer) {
+    throw new Error("Obstacle layer renderer module must load before the game renderer");
+  }
+
   const groundLayerRenderer = window.KnowcraftTileWorld?.GroundLayerRenderer?.create({
     createCanvas: () => document.createElement("canvas"),
     releaseCanvas,
@@ -488,25 +493,21 @@
     drawTrail(width, height);
     drawScan(width, height, false);
 
-    // Draw obstacles dynamically so the renderer can preserve connected rock
-    // clusters and their exact depth ordering relative to the explorer.
-    for (const layerContext of [obstacleBackContext, obstacleFrontContext]) {
-      layerContext?.clearRect(0, 0, width, height);
-    }
-    const obstacleRenderResult = tileWorld.renderer.render(obstacleBackContext, tileWorld.map, tileWorld.registry, {
-      ...renderOptions,
-      clearBackground: false,
-      deferredOverlays: [],
-      flushDeferredOverlays: true,
-      tileFilter: definition => definition.id === "crystal-cluster",
-      sceneCacheKey: "topdown-obstacles-v1",
-      depthSplit: {
-        frontContext: obstacleFrontContext,
-        splitY: player.y
-      }
+    // Prepare both obstacle depth layers in one renderer pass. The back
+    // layer is composited before the player; the front layer after it.
+    const obstacleRenderResult = obstacleLayerRenderer.render({
+      renderer: tileWorld.renderer,
+      map: tileWorld.map,
+      registry: tileWorld.registry,
+      backContext: obstacleBackContext,
+      frontContext: obstacleFrontContext,
+      width,
+      height,
+      renderOptions,
+      splitY: player.y
     });
     lastObstacleRenderStats = obstacleRenderResult?.stats || null;
-    context.drawImage(obstacleBackCanvas, 0, 0, width, height);
+    obstacleLayerRenderer.drawBack(context, obstacleBackCanvas, width, height);
 
     if (explorerImage?.complete && explorerImage.naturalWidth > 0) {
       const size = TILE_SIZE;
@@ -525,8 +526,8 @@
       context.restore();
     }
 
-    // The foreground layer was prepared during the same renderer pass.
-    context.drawImage(obstacleFrontCanvas, 0, 0, width, height);
+    // Foreground obstacles cover the player, preserving the depth split.
+    obstacleLayerRenderer.drawFront(context, obstacleFrontCanvas, width, height);
 
     // An upward scan travels from the near side of an obstacle toward its far
     // side, so its wave is drawn above rocks and crystals instead of being occluded.

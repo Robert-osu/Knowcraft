@@ -222,6 +222,112 @@
         bitmap.width, bitmap.height);
     }
 
+    function createDrawableBitmap(items, tileWidth, tileHeight, zoom, map,
+      originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor) {
+      if (!items.length || pixelWidth * pixelHeight > 4000000) return null;
+      const canvas = typeof OffscreenCanvas !== "undefined"
+        ? new OffscreenCanvas(pixelWidth, pixelHeight)
+        : (typeof document !== "undefined" ? document.createElement("canvas") : null);
+      if (!canvas) return null;
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+      const bitmapContext = canvas.getContext("2d");
+      if (!bitmapContext) return null;
+      bitmapContext.imageSmoothingEnabled = imageSmoothing;
+
+      for (const item of items) {
+        if (item.type === "prop") {
+          const prop = item.prop;
+          const screenX = (prop.x * map.tileWidth - originX) * zoom;
+          const screenY = (prop.y * map.tileHeight - originY) * zoom;
+          drawProp(bitmapContext, prop.definition, screenX, screenY, tileWidth, tileHeight);
+          continue;
+        }
+        const cluster = item.cluster;
+        const source = cluster.definition.getSourceRect
+          ? cluster.definition.getSourceRect()
+          : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
+              width: cluster.definition.width, height: cluster.definition.height };
+        drawRockSideFaces(bitmapContext, cluster.cells, cluster.definition, source,
+          tileWidth, tileHeight, zoom, originX, originY, 0, 0, elevationAt, transformFor);
+        drawRockTop(bitmapContext, cluster.cells, cluster.definition, source,
+          tileWidth, tileHeight, zoom, originX, originY, 0, 0);
+      }
+      return { canvas, originX, originY, width: pixelWidth, height: pixelHeight };
+    }
+
+    function getCachedDrawableBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom,
+      map, elevationAt, transformFor) {
+      const behindItems = [];
+      const frontItems = [];
+      const behindIds = [];
+      for (let index = 0; index < scene.drawables.length; index += 1) {
+        const item = scene.drawables[index];
+        if (item.depth <= splitDepth) {
+          behindIds.push(index);
+          behindItems.push(item);
+        } else {
+          frontItems.push(item);
+        }
+      }
+      const cacheKey = behindIds.join(",");
+      if (!scene.drawableBitmapCache) scene.drawableBitmapCache = new Map();
+      const cached = scene.drawableBitmapCache.get(cacheKey);
+      if (cached) {
+        scene.drawableBitmapCache.delete(cacheKey);
+        scene.drawableBitmapCache.set(cacheKey, cached);
+        return cached;
+      }
+
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      let maxElevation = 0;
+      for (const item of scene.drawables) {
+        if (item.type === "prop") {
+          const prop = item.prop;
+          minX = Math.min(minX, prop.x);
+          minY = Math.min(minY, prop.y);
+          maxX = Math.max(maxX, prop.x);
+          maxY = Math.max(maxY, prop.y);
+          continue;
+        }
+        for (const cell of item.cluster.cells) {
+          minX = Math.min(minX, cell.x);
+          minY = Math.min(minY, cell.y);
+          maxX = Math.max(maxX, cell.x);
+          maxY = Math.max(maxY, cell.y);
+          maxElevation = Math.max(maxElevation, cell.elevation || 0);
+        }
+      }
+      if (!Number.isFinite(minX)) return { behind: null, front: null };
+      const originX = (minX - 2) * map.tileWidth;
+      const originY = (minY - 2) * map.tileHeight - maxElevation;
+      const pixelWidth = Math.max(1, Math.ceil((maxX - minX + 5) * tileWidth));
+      const pixelHeight = Math.max(1, Math.ceil(((maxY - minY + 5) * map.tileHeight + maxElevation) * zoom));
+      const result = {
+        behind: createDrawableBitmap(behindItems, tileWidth, tileHeight, zoom, map,
+          originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor),
+        front: createDrawableBitmap(frontItems, tileWidth, tileHeight, zoom, map,
+          originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor)
+      };
+      scene.drawableBitmapCache.set(cacheKey, result);
+      while (scene.drawableBitmapCache.size > 2) {
+        scene.drawableBitmapCache.delete(scene.drawableBitmapCache.keys().next().value);
+      }
+      return result;
+    }
+
+    function drawDrawableBitmap(context, bitmap, width, height, zoom,
+      worldX, worldY, offsetX, offsetY) {
+      if (!context || !bitmap) return;
+      const sourceX = (worldX - bitmap.originX) * zoom;
+      const sourceY = (worldY - bitmap.originY) * zoom;
+      context.drawImage(bitmap.canvas, sourceX, sourceY, width, height,
+        offsetX, offsetY, width, height);
+    }
+
     function drawRockSideFaces(context, cluster, definition, source, tileWidth, tileHeight,
       zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor) {
       const edges = [];
@@ -637,29 +743,39 @@
 
       renderStats.shadowMs = clock() - shadowStartedAt;
       const drawableStartedAt = clock();
-      // Static depth order is prepared with the obstacle scene, not sorted
-      // again on every animation frame.
-      for (const item of drawables) {
-        const depth = item.depth;
-        const targetContext = depthSplit && depth > (Number(depthSplit.splitY) || 0)
-          ? frontContext
-          : context;
-        if (item.type === "prop") {
-          const prop = item.prop;
-          const propScreenX = (prop.x * map.tileWidth - worldX) * zoom + offsetX;
-          const propScreenY = (prop.y * map.tileHeight - worldY) * zoom + offsetY;
-          drawProp(targetContext, prop.definition, propScreenX, propScreenY, tileWidth, tileHeight);
-          continue;
+      if (sceneCacheEnabled) {
+        const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
+        const bitmaps = getCachedDrawableBitmaps(scene, splitDepth, tileWidth, tileHeight,
+          zoom, map, elevationAt, transformFor);
+        drawDrawableBitmap(context, bitmaps.behind, width, height, zoom,
+          worldX, worldY, offsetX, offsetY);
+        if (depthSplit) {
+          drawDrawableBitmap(frontContext, bitmaps.front, width, height, zoom,
+            worldX, worldY, offsetX, offsetY);
         }
-        const cluster = item.cluster;
-        const source = cluster.definition.getSourceRect
-          ? cluster.definition.getSourceRect()
-          : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
-              width: cluster.definition.width, height: cluster.definition.height };
-        drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
-          tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
-        drawRockTop(targetContext, cluster.cells, cluster.definition, source,
-          tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
+      } else {
+        // Fallback for uncached renderer callers.
+        for (const item of drawables) {
+          const targetContext = depthSplit && item.depth > (Number(depthSplit.splitY) || 0)
+            ? frontContext
+            : context;
+          if (item.type === "prop") {
+            const prop = item.prop;
+            const propScreenX = (prop.x * map.tileWidth - worldX) * zoom + offsetX;
+            const propScreenY = (prop.y * map.tileHeight - worldY) * zoom + offsetY;
+            drawProp(targetContext, prop.definition, propScreenX, propScreenY, tileWidth, tileHeight);
+            continue;
+          }
+          const cluster = item.cluster;
+          const source = cluster.definition.getSourceRect
+            ? cluster.definition.getSourceRect()
+            : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
+                width: cluster.definition.width, height: cluster.definition.height };
+          drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
+            tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
+          drawRockTop(targetContext, cluster.cells, cluster.definition, source,
+            tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
+        }
       }
       renderStats.drawableMs = clock() - drawableStartedAt;
       if (frontContext !== context) frontContext.restore();

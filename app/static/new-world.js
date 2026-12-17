@@ -313,6 +313,8 @@
   if (!durabilityState) {
     throw new Error("World durability module must load before the game renderer");
   }
+  const flashlightOverlayCache = new Map();
+  const MINING_EFFECT_LIFETIME = 0.72;
   const miningEffectsRenderer = window.KnowcraftTileWorld?.MiningEffectsRenderer?.create({
     tileSize: TILE_SIZE,
     effectLifetime: MINING_EFFECT_LIFETIME
@@ -320,8 +322,6 @@
   if (!miningEffectsRenderer) {
     throw new Error("Mining effects renderer module must load before the game renderer");
   }
-  const flashlightOverlayCache = new Map();
-  const MINING_EFFECT_LIFETIME = 0.72;
   const SCAN_LIFETIME = 0.62;
   const SCAN_COUNT = 5;
   const SCAN_INTERVAL = SCAN_LIFETIME / SCAN_COUNT;

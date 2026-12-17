@@ -1,0 +1,27 @@
+use wasm_bindgen::prelude::*;
+use wgpu::util::DeviceExt;
+
+mod renderer;
+
+#[wasm_bindgen(start)]
+pub fn initialize() {
+    console_error_panic_hook::set_once();
+}
+
+/// Initializes WebGPU on the supplied canvas and draws a test triangle.
+/// This entry point is deliberately separate from the production game renderer.
+#[wasm_bindgen]
+pub async fn start(canvas_id: &str) -> Result<(), JsValue> {
+    let window = web_sys::window().ok_or_else(|| JsValue::from_str("Window is unavailable"))?;
+    let document = window
+        .document()
+        .ok_or_else(|| JsValue::from_str("Document is unavailable"))?;
+    let element = document
+        .get_element_by_id(canvas_id)
+        .ok_or_else(|| JsValue::from_str("WebGPU test canvas was not found"))?;
+    let canvas = element
+        .dyn_into::<web_sys::HtmlCanvasElement>()
+        .map_err(|_| JsValue::from_str("The selected element is not a canvas"))?;
+
+    renderer::render_test_triangle(canvas).await
+}

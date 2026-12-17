@@ -332,8 +332,12 @@
 
   // Obstacle chunks reuse the same 32x32 world partition as the ground.
   // A one-tile visual gutter preserves tall props and rock shadows at edges.
+  // Smaller obstacle subchunks keep the dynamic depth boundary local while
+  // remaining aligned with the 32x32 terrain chunk grid.
+  const OBSTACLE_CHUNK_TILES = 8;
+  const OBSTACLE_CHUNK_SIZE = OBSTACLE_CHUNK_TILES * TILE_SIZE;
   const OBSTACLE_CHUNK_PADDING = TILE_SIZE * 2;
-  const OBSTACLE_CHUNK_CACHE_LIMIT = 8;
+  const OBSTACLE_CHUNK_CACHE_LIMIT = 12;
   const obstacleChunkCache = new Map();
   let obstacleChunkUseClock = 0;
 
@@ -342,10 +346,10 @@
   }
 
   function isInsideObstacleChunk(x, y, chunkX, chunkY) {
-    const startX = chunkX * GROUND_CHUNK_TILES;
-    const startY = chunkY * GROUND_CHUNK_TILES;
-    return x >= startX && x < startX + GROUND_CHUNK_TILES &&
-      y >= startY && y < startY + GROUND_CHUNK_TILES;
+    const startX = chunkX * OBSTACLE_CHUNK_TILES;
+    const startY = chunkY * OBSTACLE_CHUNK_TILES;
+    return x >= startX && x < startX + OBSTACLE_CHUNK_TILES &&
+      y >= startY && y < startY + OBSTACLE_CHUNK_TILES;
   }
 
   function getObstacleChunk(chunkX, chunkY) {
@@ -356,10 +360,10 @@
       return cached.canvas;
     }
 
-    const chunkLeft = chunkX * GROUND_CHUNK_SIZE;
-    const chunkTop = chunkY * GROUND_CHUNK_SIZE;
+    const chunkLeft = chunkX * OBSTACLE_CHUNK_SIZE;
+    const chunkTop = chunkY * OBSTACLE_CHUNK_SIZE;
     const padding = OBSTACLE_CHUNK_PADDING;
-    const renderSize = GROUND_CHUNK_SIZE + padding * 2;
+    const renderSize = OBSTACLE_CHUNK_SIZE + padding * 2;
     const chunkCanvas = document.createElement("canvas");
     chunkCanvas.width = renderSize;
     chunkCanvas.height = renderSize;
@@ -396,8 +400,8 @@
   }
 
   function invalidateObstacleChunks(tileX, tileY) {
-    const chunkX = Math.floor(tileX / GROUND_CHUNK_TILES);
-    const chunkY = Math.floor(tileY / GROUND_CHUNK_TILES);
+    const chunkX = Math.floor(tileX / OBSTACLE_CHUNK_TILES);
+    const chunkY = Math.floor(tileY / OBSTACLE_CHUNK_TILES);
     // A changed rock can join or split a cluster across a chunk edge.
     for (let y = chunkY - 1; y <= chunkY + 1; y += 1) {
       for (let x = chunkX - 1; x <= chunkX + 1; x += 1) {
@@ -407,16 +411,16 @@
   }
 
   function collectStableObstacleChunks(worldLeft, worldTop, width, height) {
-    const firstChunkX = Math.floor(worldLeft / GROUND_CHUNK_SIZE);
-    const firstChunkY = Math.floor(worldTop / GROUND_CHUNK_SIZE);
-    const lastChunkX = Math.floor((worldLeft + width - 0.001) / GROUND_CHUNK_SIZE);
-    const lastChunkY = Math.floor((worldTop + height - 0.001) / GROUND_CHUNK_SIZE);
+    const firstChunkX = Math.floor(worldLeft / OBSTACLE_CHUNK_SIZE);
+    const firstChunkY = Math.floor(worldTop / OBSTACLE_CHUNK_SIZE);
+    const lastChunkX = Math.floor((worldLeft + width - 0.001) / OBSTACLE_CHUNK_SIZE);
+    const lastChunkY = Math.floor((worldTop + height - 0.001) / OBSTACLE_CHUNK_SIZE);
     const chunks = [];
     const keys = new Set();
 
     for (let chunkY = firstChunkY; chunkY <= lastChunkY; chunkY += 1) {
-      const chunkTop = chunkY * GROUND_CHUNK_SIZE;
-      const chunkBottom = chunkTop + GROUND_CHUNK_SIZE;
+      const chunkTop = chunkY * OBSTACLE_CHUNK_SIZE;
+      const chunkBottom = chunkTop + OBSTACLE_CHUNK_SIZE;
       const side = chunkBottom <= player.y ? "back"
         : chunkTop >= player.y ? "front"
         : null;
@@ -431,7 +435,7 @@
           key,
           canvas: chunkCanvas,
           side,
-          x: chunkX * GROUND_CHUNK_SIZE - OBSTACLE_CHUNK_PADDING - worldLeft,
+          x: chunkX * OBSTACLE_CHUNK_SIZE - OBSTACLE_CHUNK_PADDING - worldLeft,
           y: chunkTop - OBSTACLE_CHUNK_PADDING - worldTop
         });
       }
@@ -685,21 +689,21 @@
       tileFilter: (definition, cell, tileX, tileY) =>
         definition.id === "crystal-cluster" &&
         !stableObstacleChunks.keys.has(obstacleChunkKey(
-          Math.floor(tileX / GROUND_CHUNK_TILES),
-          Math.floor(tileY / GROUND_CHUNK_TILES)
+          Math.floor(tileX / OBSTACLE_CHUNK_TILES),
+          Math.floor(tileY / OBSTACLE_CHUNK_TILES)
         )),
       clusterFilter: cluster => {
         if (!cluster.cells.length) return false;
         const first = cluster.cells[0];
         const key = obstacleChunkKey(
-          Math.floor(first.x / GROUND_CHUNK_TILES),
-          Math.floor(first.y / GROUND_CHUNK_TILES)
+          Math.floor(first.x / OBSTACLE_CHUNK_TILES),
+          Math.floor(first.y / OBSTACLE_CHUNK_TILES)
         );
         return !stableObstacleChunks.keys.has(key) ||
           !cluster.cells.every(cell =>
             obstacleChunkKey(
-              Math.floor(cell.x / GROUND_CHUNK_TILES),
-              Math.floor(cell.y / GROUND_CHUNK_TILES)
+              Math.floor(cell.x / OBSTACLE_CHUNK_TILES),
+              Math.floor(cell.y / OBSTACLE_CHUNK_TILES)
             ) === key
           );
       },

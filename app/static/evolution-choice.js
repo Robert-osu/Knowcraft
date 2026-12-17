@@ -28,24 +28,24 @@
 
     const backdrop = element("div", "evolution-choice-backdrop");
     const content = element("div", "evolution-choice-content");
-    const eyebrow = element("div", "evolution-choice-eyebrow", "KNOWCRAFT · НОВОЕ ПРОХОЖДЕНИЕ");
-    const title = element("h1", "", "Выбери свою начальную форму");
+    const eyebrow = element("div", "evolution-choice-eyebrow", "KNOWCRAFT · ЭВОЛЮЦИЯ");
+    const title = element("h1", "", "Выберите направление эволюции");
     title.id = "evolution-choice-title";
     const description = element("p", "evolution-choice-description",
-      "Это решение определит, с какой конструкции начнётся твой путь эволюции.");
+      "Ваш робот обладает уникальным потенциалом. Кем он станет?");
     description.id = "evolution-choice-description";
 
     const optionsGrid = element("div", "evolution-choice-options");
     const optionCards = [];
-    const confirm = element("button", "evolution-choice-confirm", "Продолжить");
+    const confirm = element("button", "evolution-choice-confirm", "Сделайте выбор");
     confirm.type = "button";
     confirm.disabled = true;
 
     const footer = element("div", "evolution-choice-footer");
     footer.append(
-      element("span", "evolution-choice-step", "ПЕРВЫЙ ШАГ"),
+      element("span", "evolution-choice-step", "НАПРАВЛЕНИЕ РАЗВИТИЯ"),
       element("span", "evolution-choice-footnote",
-        "Тестовый режим: выбор начальной формы сбрасывается после каждого открытия игры.")
+        "Выберите форму, чтобы определить дальнейший путь развития робота.")
     );
 
     let selectedId = null;
@@ -94,7 +94,7 @@
             item.setAttribute("aria-pressed", String(active));
           });
           confirm.disabled = false;
-          confirm.textContent = "Продолжить с этой формой";
+          confirm.textContent = "Подтвердить выбор";
         });
       }
       optionCards.push(card);

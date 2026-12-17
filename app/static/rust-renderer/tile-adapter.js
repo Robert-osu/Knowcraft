@@ -68,6 +68,58 @@
     });
   }
 
+  const ELEVATION_BY_ID = Object.freeze({
+    earth: 0,
+    "stone-cliff": 23,
+    "crystal-cluster": 0
+  });
+
+  // Scene records preserve the elevated geometry needed by the Rust renderer:
+  // [local_x, local_y, tile_kind, variation, elevation_px, lower_elevation_px].
+  function collectSceneChunk(map, chunkX, chunkY, options = {}) {
+    if (!map || typeof map.getTile !== "function") {
+      throw new TypeError("A Knowcraft TileMap instance is required");
+    }
+    if (!Number.isInteger(chunkX) || !Number.isInteger(chunkY)) {
+      throw new TypeError("Chunk coordinates must be integers");
+    }
+    const layerName = options.layerName || "ground";
+    const defaultTileId = options.defaultTileId || "earth";
+    const defaultTileIdAt = typeof options.defaultTileIdAt === "function"
+      ? options.defaultTileIdAt : () => defaultTileId;
+    const seed = Number.isInteger(options.seed) ? options.seed : 20261216;
+    const originX = chunkX * CHUNK_TILES;
+    const originY = chunkY * CHUNK_TILES;
+    const records = new Uint8Array(CHUNK_TILES * CHUNK_TILES * 6);
+    let revision = 2166136261;
+    for (let y = 0; y < CHUNK_TILES; y += 1) {
+      for (let x = 0; x < CHUNK_TILES; x += 1) {
+        const worldX = originX + x;
+        const worldY = originY + y;
+        const cell = map.getTile(worldX, worldY, layerName);
+        const tileId = cell?.tileId || defaultTileIdAt(worldX, worldY) || defaultTileId;
+        const kind = TILE_KIND.get(tileId);
+        if (kind === undefined) throw new Error("Unsupported tile id in Rust atlas: " + tileId);
+        const elevation = ELEVATION_BY_ID[tileId] || 0;
+        const below = map.getTile(worldX, worldY + 1, layerName);
+        const belowId = below?.tileId || defaultTileIdAt(worldX, worldY + 1) || defaultTileId;
+        const lowerElevation = Math.min(elevation, ELEVATION_BY_ID[belowId] || 0);
+        const flags = variationFlags(worldX, worldY, map.tileWidth || TILE_SIZE,
+          map.tileHeight || TILE_SIZE, seed);
+        const offset = (y * CHUNK_TILES + x) * 6;
+        records.set([x, y, kind, flags, elevation, lowerElevation], offset);
+        for (const value of [worldX & 0xffff, worldY & 0xffff, kind, flags, elevation, lowerElevation]) {
+          revision ^= value;
+          revision = Math.imul(revision, 16777619);
+        }
+      }
+    }
+    return Object.freeze({
+      chunkX, chunkY, revision: revision >>> 0,
+      tileCount: CHUNK_TILES * CHUNK_TILES, records
+    });
+  }
+
   function createTextureAtlas(registry) {
     if (!registry || typeof registry.get !== "function") {
       throw new TypeError("A Knowcraft TileRegistry instance is required");
@@ -115,6 +167,7 @@
     CHUNK_TILES,
     TILE_IDS,
     collectChunk,
+    collectSceneChunk,
     createTextureAtlas,
     variationFlags
   });

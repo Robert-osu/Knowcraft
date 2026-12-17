@@ -514,6 +514,8 @@
     }
     uiContext.fillStyle = "#fff0c2";
     uiContext.font = "600 10px system-ui, sans-serif";
+    uiContext.textAlign = "center";
+    uiContext.textBaseline = "middle";
     uiContext.fillText(labels[miningMode], centerX, centerY + 37);
     uiContext.restore();
   }

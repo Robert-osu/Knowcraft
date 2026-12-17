@@ -1448,8 +1448,14 @@
     }
   });
 
-  function syncModalPause(open) {
-    const nextPaused = Boolean(open);
+  function syncModalPause(open, detail = {}) {
+    const modals = Array.isArray(detail.modals)
+      ? detail.modals
+      : (open && window.AppModalManager ? window.AppModalManager.getOpenModals() : []);
+    const modalContent = gameFrame || canvas;
+    const nextPaused = Boolean(open && (window.AppModalManager?.hasBlockingModal
+      ? window.AppModalManager.hasBlockingModal(modalContent, modals)
+      : modals.some(modal => modal !== modalContent && !modal.contains(modalContent))));
     if (nextPaused === modalPaused) return;
     modalPaused = nextPaused;
     if (modalPaused) {
@@ -1483,6 +1489,7 @@
     gameFrame = document.createElement("div");
     gameFrame.className = "island-game-frame";
     gameFrame.dataset.gameFrame = "topdown-2d";
+    overlay.dataset.appModal = "";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-label", "Новый мир");
@@ -1515,6 +1522,7 @@
     canvas.style.height = "";
     gameFrame.append(groundCanvas, canvas, uiCanvas);
     activeViewport = gameFrame;
+    if (window.AppModalManager) window.AppModalManager.open(overlay);
     document.body.classList.add("island-zoom-open");
     resize();
     overlay.querySelector("button")?.focus();
@@ -1536,7 +1544,8 @@
     holder.insertBefore(canvas, originalNextSibling);
     holder.insertBefore(uiCanvas, canvas.nextSibling);
     activeViewport = holder;
-    overlay.hidden = true;
+    if (window.AppModalManager) window.AppModalManager.close(overlay);
+    else overlay.hidden = true;
     document.body.classList.remove("island-zoom-open");
     resize();
     holder.querySelector(".sidebar-island-expand")?.focus();

@@ -258,19 +258,18 @@
 
     function getCachedDrawableBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom,
       map, elevationAt, transformFor) {
-      const behindItems = [];
-      const frontItems = [];
-      const behindIds = [];
-      for (let index = 0; index < scene.drawables.length; index += 1) {
-        const item = scene.drawables[index];
-        if (item.depth <= splitDepth) {
-          behindIds.push(index);
-          behindItems.push(item);
-        } else {
-          frontItems.push(item);
-        }
+      // drawables are depth-sorted when the scene is prepared. Find the split
+      // boundary in logarithmic time instead of rebuilding two arrays and a
+      // potentially long comma-separated cache key on every animation frame.
+      let low = 0;
+      let high = scene.drawables.length;
+      while (low < high) {
+        const middle = (low + high) >>> 1;
+        if (scene.drawables[middle].depth <= splitDepth) low = middle + 1;
+        else high = middle;
       }
-      const cacheKey = behindIds.join(",");
+      const splitIndex = low;
+      const cacheKey = String(splitIndex);
       if (!scene.drawableBitmapCache) scene.drawableBitmapCache = new Map();
       const cached = scene.drawableBitmapCache.get(cacheKey);
       if (cached) {
@@ -278,6 +277,9 @@
         scene.drawableBitmapCache.set(cacheKey, cached);
         return cached;
       }
+
+      const behindItems = scene.drawables.slice(0, splitIndex);
+      const frontItems = scene.drawables.slice(splitIndex);
 
       let minX = Infinity;
       let minY = Infinity;

@@ -1,0 +1,19 @@
+{
+  "id": "initial-robot",
+  "name": "Начальный робот",
+  "status": "draft",
+  "kind": "root",
+  "description": "",
+  "outgoing_choices": [
+    "branch-01",
+    "branch-02"
+  ],
+  "requirements": {},
+  "changes": {
+    "attributes": {},
+    "skills": {},
+    "abilities": [],
+    "appearance": {}
+  },
+  "notes": "Исходная форма до первого эволюционного выбора."
+}

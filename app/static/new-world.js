@@ -861,6 +861,8 @@
       // Progress-only UI frames update the transparent overlay without repainting the world.
       resizeUI();
     }
+  }
+
   function inspectCurrentTile() {
     if (!tileWorld?.entityRegistry) return null;
 

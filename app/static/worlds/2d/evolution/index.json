@@ -20,6 +20,20 @@
       "status": "placeholder"
     }
   ],
+  "initial_choice": {
+    "id": "initial-form-choice",
+    "required": true,
+    "trigger": "new_game",
+    "timing": "before_player_spawn",
+    "options": [
+      "branch-01",
+      "branch-02"
+    ],
+    "selection_limit": 1,
+    "persistence": "per_save",
+    "repeat_on_load": false,
+    "block_game_until_selected": true
+  },
   "shared": {
     "attributes": "shared/attributes.json",
     "skills": "shared/skills.json",
@@ -32,6 +46,8 @@
   },
   "notes": [
     "Начальные альтернативы зарезервированы, но пока не названы.",
+    "Первый выбор обязателен для нового прохождения и сохраняется в его сохранении.",
+    "При загрузке существующего прохождения первый выбор не повторяется.",
     "Граф может содержать узлы с несколькими входящими связями.",
     "Структура будет расширяться по мере проектирования веток."
   ]

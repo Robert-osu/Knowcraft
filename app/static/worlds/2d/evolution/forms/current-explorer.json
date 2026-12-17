@@ -3,7 +3,7 @@
   "name": "Круглый робот",
   "status": "draft",
   "kind": "existing_player_character",
-  "description": "Быстрый и манёвренный робот. Может развиться в исследователя, бойца, энергетика или управлять роем дронов.",
+  "description": "Потенциал к высокой скорости, точному управлению, автономности и новым способам взаимодействия.",
   "implementation": {
     "world_script": "app/static/new-world.js",
     "sprite": "/static/worlds/2d/characters/explorer.svg",

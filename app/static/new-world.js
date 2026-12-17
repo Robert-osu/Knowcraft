@@ -11,7 +11,12 @@
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
   const context = canvas.getContext("2d", { alpha: false });
+  const uiCanvas = document.createElement("canvas");
+  uiCanvas.className = "sidebar-world-ui-canvas";
+  uiCanvas.setAttribute("aria-hidden", "true");
   const originalNextSibling = canvas.nextSibling;
+  holder.insertBefore(uiCanvas, originalNextSibling);
+  const uiContext = uiCanvas.getContext("2d", { alpha: true });
   let activeViewport = holder;
   let overlay = null;
   let gameFrame = null;
@@ -197,7 +202,6 @@
     // Mining lightning is deliberately drawn above every rock and crystal.
     drawMiningEffects(width, height);
     drawDurabilityBars(width, height);
-    drawMiningStatus(width, height);
 
     drawFlashlight(width, height);
 
@@ -468,30 +472,31 @@
     const labels = { preparing: "ПОДГОТОВКА", active: `УДАР ЧЕРЕЗ ${(strikeRemaining / 1000).toFixed(1)} С`, disabling: "ОТКЛЮЧЕНИЕ" };
     const glyphs = { preparing: "◷", active: "⛏", disabling: "⏻" };
 
-    context.save();
-    context.fillStyle = "rgba(15, 20, 24, 0.88)";
-    context.beginPath();
-    context.arc(centerX, centerY, 25, 0, Math.PI * 2);
-    context.fill();
-    context.lineWidth = 3;
-    context.strokeStyle = "rgba(255, 209, 90, 0.24)";
-    context.beginPath();
-    context.arc(centerX, centerY, radius, 0, Math.PI * 2);
-    context.stroke();
-    context.strokeStyle = "#ffd15a";
-    context.lineCap = "round";
-    context.beginPath();
-    context.arc(centerX, centerY, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-    context.stroke();
-    context.fillStyle = "#ffd15a";
-    context.font = "600 18px system-ui, sans-serif";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText(glyphs[miningMode], centerX, centerY + 1);
-    context.fillStyle = "#fff0c2";
-    context.font = "600 10px system-ui, sans-serif";
-    context.fillText(labels[miningMode], centerX, centerY + 37);
-    context.restore();
+    if (!uiContext) return;
+    uiContext.save();
+    uiContext.fillStyle = "rgba(15, 20, 24, 0.88)";
+    uiContext.beginPath();
+    uiContext.arc(centerX, centerY, 25, 0, Math.PI * 2);
+    uiContext.fill();
+    uiContext.lineWidth = 3;
+    uiContext.strokeStyle = "rgba(255, 209, 90, 0.24)";
+    uiContext.beginPath();
+    uiContext.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    uiContext.stroke();
+    uiContext.strokeStyle = "#ffd15a";
+    uiContext.lineCap = "round";
+    uiContext.beginPath();
+    uiContext.arc(centerX, centerY, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+    uiContext.stroke();
+    uiContext.fillStyle = "#ffd15a";
+    uiContext.font = "600 18px system-ui, sans-serif";
+    uiContext.textAlign = "center";
+    uiContext.textBaseline = "middle";
+    uiContext.fillText(glyphs[miningMode], centerX, centerY + 1);
+    uiContext.fillStyle = "#fff0c2";
+    uiContext.font = "600 10px system-ui, sans-serif";
+    uiContext.fillText(labels[miningMode], centerX, centerY + 37);
+    uiContext.restore();
   }
 
   function drawDurabilityBars(width, height) {
@@ -677,8 +682,17 @@
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
     }
+    if (uiCanvas.width !== pixelWidth || uiCanvas.height !== pixelHeight) {
+      uiCanvas.width = pixelWidth;
+      uiCanvas.height = pixelHeight;
+    }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (uiContext) {
+      uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+      uiContext.clearRect(0, 0, width, height);
+    }
     drawGround(width, height);
+    drawMiningStatus(width, height);
   }
 
   function isTypingTarget(target) {
@@ -1170,7 +1184,7 @@
     overlay.hidden = false;
     canvas.style.width = "";
     canvas.style.height = "";
-    gameFrame.append(canvas);
+    gameFrame.append(canvas, uiCanvas);
     activeViewport = gameFrame;
     document.body.classList.add("island-zoom-open");
     resize();
@@ -1190,6 +1204,7 @@
     zoomed = false;
     try { localStorage.removeItem(ZOOM_STORAGE_KEY); } catch (_) { /* Storage may be unavailable. */ }
     holder.insertBefore(canvas, originalNextSibling);
+    holder.insertBefore(uiCanvas, canvas.nextSibling);
     activeViewport = holder;
     overlay.hidden = true;
     document.body.classList.remove("island-zoom-open");
@@ -1233,8 +1248,12 @@
     canvas.style.display = "block";
     canvas.style.width = "100%";
     canvas.style.height = "100%";
-    if (nextViewport === holder) holder.insertBefore(canvas, originalNextSibling);
-    else nextViewport.append(canvas);
+    if (nextViewport === holder) {
+      holder.insertBefore(canvas, originalNextSibling);
+      holder.insertBefore(uiCanvas, canvas.nextSibling);
+    } else {
+      nextViewport.append(canvas, uiCanvas);
+    }
     if (hostResizeObserver) hostResizeObserver.observe(activeViewport);
     resize();
   }
@@ -1259,6 +1278,7 @@
   window.addEventListener("knowcraft:current-world-change", event => {
     const active = event.detail?.worldId === "topdown-2d";
     canvas.hidden = !active;
+    uiCanvas.hidden = !active;
     if (zoomed && !active) closeZoom();
     if (active) {
       if (!zoomed) requestAnimationFrame(resize);
@@ -1266,6 +1286,7 @@
     }
   });
   canvas.hidden = !isActive();
+  uiCanvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());
   requestAnimationFrame(resize);
 

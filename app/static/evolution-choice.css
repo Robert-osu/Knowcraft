@@ -156,6 +156,10 @@ body.evolution-choice-open { overflow: hidden; }
   font-weight: 800;
   line-height: 1.15;
 }
+.evolution-choice-highlight {
+  color: #59e5ff;
+  font-weight: 700;
+}
 .evolution-choice-card-copy {
   display: -webkit-box;
   width: 100%;

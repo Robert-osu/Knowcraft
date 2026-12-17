@@ -1776,7 +1776,9 @@
   function openZoom() {
     if (!overlay) createOverlay();
     zoomed = true;
-    try { localStorage.setItem(ZOOM_STORAGE_KEY, "true"); } catch (_) { /* Storage may be unavailable. */ }
+    if (!IS_STANDALONE_GAME) {
+      try { localStorage.setItem(ZOOM_STORAGE_KEY, "true"); } catch (_) { /* Storage may be unavailable. */ }
+    }
     overlay.hidden = false;
     overlay.setAttribute("aria-modal", "true");
     // The compact canvas stays in its own host. The modal gets an independent
@@ -1801,6 +1803,7 @@
 
   function closeZoom() {
     if (IS_STANDALONE_GAME) {
+      try { localStorage.removeItem(ZOOM_STORAGE_KEY); } catch (_) { /* Storage may be unavailable. */ }
       window.location.replace("/");
       return;
     }

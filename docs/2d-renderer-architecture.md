@@ -21,6 +21,7 @@ This document describes the current 2D game runtime and the boundaries introduce
 - `tile-distribution.js`: deterministic world content distribution (earth, cliffs, crystals) from integer world coordinates.
 - `world-durability.js`: mining hit points, stable per-tile maximum durability, and chunk-indexed lookup for visible durability bars.
 - `ground-chunk-cache.js`: terrain chunk canvases, pixel-budgeted LRU retention, and tile-to-chunk invalidation. It receives canvas creation and terrain rendering callbacks; it does not own world state.
+- `ground-layer-renderer.js`: per-viewport ground-buffer rebuild/extension, overlap preservation, exposed-region redraw, and terrain-buffer compositing. It receives the chunk drawing callback and explicit per-surface state; it does not own camera, player, or world data.
 
 These modules own data/rules. They must not draw to a canvas or depend on viewport state.
 
@@ -59,7 +60,7 @@ The bitmap cache is deliberately separate from rendering algorithms. It owns cac
 The next safe candidates are orchestration boundaries in `new-world.js`:
 
 1. Viewport/render-surface lifecycle.
-2. Ground-buffer composition and ground-layer rendering (the individual terrain chunk cache is now isolated).
+2. Obstacle-layer rendering and depth compositing.
 3. Obstacle-layer rendering and depth compositing.
 4. Mining interaction/effects.
 5. Movement and input lifecycle.

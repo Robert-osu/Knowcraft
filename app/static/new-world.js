@@ -489,10 +489,29 @@
     uiContext.arc(centerX, centerY, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
     uiContext.stroke();
     uiContext.fillStyle = "#ffd15a";
-    uiContext.font = "600 18px system-ui, sans-serif";
-    uiContext.textAlign = "center";
-    uiContext.textBaseline = "middle";
-    uiContext.fillText(glyphs[miningMode], centerX, centerY + 1);
+    if (miningMode === "preparing") {
+      // Draw the preparation clock geometrically so its center does not depend
+      // on the font's glyph metrics (the ◷ character is visually offset).
+      uiContext.save();
+      uiContext.translate(centerX, centerY);
+      uiContext.lineWidth = 1.8;
+      uiContext.lineCap = "round";
+      uiContext.beginPath();
+      uiContext.arc(0, 0, 6.5, 0, Math.PI * 2);
+      uiContext.stroke();
+      uiContext.beginPath();
+      uiContext.moveTo(0, 0);
+      uiContext.lineTo(0, -3.8);
+      uiContext.moveTo(0, 0);
+      uiContext.lineTo(3.2, 1.8);
+      uiContext.stroke();
+      uiContext.restore();
+    } else {
+      uiContext.font = "600 18px system-ui, sans-serif";
+      uiContext.textAlign = "center";
+      uiContext.textBaseline = "middle";
+      uiContext.fillText(glyphs[miningMode], centerX, centerY);
+    }
     uiContext.fillStyle = "#fff0c2";
     uiContext.font = "600 10px system-ui, sans-serif";
     uiContext.fillText(labels[miningMode], centerX, centerY + 37);

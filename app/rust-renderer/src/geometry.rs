@@ -99,9 +99,161 @@ pub fn build_chunk_mesh(tiles: &[TileInstance], atlas_rects: &[f32]) -> Result<M
     Ok(mesh)
 }
 
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SceneTileInstance {
+    pub local_x: u8,
+    pub local_y: u8,
+    pub tile_kind: u8,
+    pub flags: u8,
+    pub elevation: u8,
+    pub lower_elevation: u8,
+}
+
+/// Scene ABI: [x, y, kind, variation, elevation_px, lower_elevation_px].
+pub fn decode_scene_records(bytes: &[u8]) -> Result<Vec<SceneTileInstance>, &'static str> {
+    if bytes.len() % 6 != 0 {
+        return Err("Scene chunk data length must be divisible by six");
+    }
+    let mut tiles = Vec::with_capacity(bytes.len() / 6);
+    for record in bytes.chunks_exact(6) {
+        if u32::from(record[0]) >= CHUNK_TILES || u32::from(record[1]) >= CHUNK_TILES {
+            return Err("Scene tile coordinates must be inside the 32x32 chunk");
+        }
+        tiles.push(SceneTileInstance {
+            local_x: record[0], local_y: record[1], tile_kind: record[2],
+            flags: record[3], elevation: record[4], lower_elevation: record[5],
+        });
+    }
+    Ok(tiles)
+}
+
+fn append_quad(
+    mesh: &mut Mesh,
+    positions: [[f32; 2]; 4],
+    uv_rect: [f32; 4],
+    flags: u8,
+) {
+    let corners = [
+        (positions[0], [0.0, 0.0]), (positions[1], [1.0, 0.0]),
+        (positions[2], [0.0, 1.0]), (positions[2], [0.0, 1.0]),
+        (positions[1], [1.0, 0.0]), (positions[3], [1.0, 1.0]),
+    ];
+    mesh.vertices.extend(corners.into_iter().map(|(position, local_uv)| {
+        let uv = transformed_uv(local_uv[0], local_uv[1], flags);
+        Vertex {
+            position,
+            uv: [
+                uv_rect[0] + (uv_rect[2] - uv_rect[0]) * uv[0],
+                uv_rect[1] + (uv_rect[3] - uv_rect[1]) * uv[1],
+            ],
+        }
+    }));
+}
+
+/// Builds terrain, elevated cliff tops/faces, and oversized crystal props.
+/// Shadow geometry is intentionally a separate pass and is not included here.
+pub fn build_scene_mesh(
+    tiles: &[SceneTileInstance],
+    atlas_rects: &[f32],
+) -> Result<Mesh, &'static str> {
+    if atlas_rects.len() % 4 != 0 {
+        return Err("Texture atlas rectangles must contain four floats each");
+    }
+    let rect_for = |kind: u8| -> Result<[f32; 4], &'static str> {
+        let offset = usize::from(kind) * 4;
+        if offset + 3 >= atlas_rects.len() {
+            return Err("Scene tile kind does not have a texture atlas rectangle");
+        }
+        Ok([atlas_rects[offset], atlas_rects[offset + 1],
+            atlas_rects[offset + 2], atlas_rects[offset + 3]])
+    };
+    let mut mesh = Mesh { vertices: Vec::with_capacity(tiles.len() * 18) };
+
+    // Ground is rendered first, matching the Canvas renderer's terrain pass.
+    for tile in tiles.iter().filter(|tile| tile.tile_kind == 0) {
+        let x = f32::from(tile.local_x) * TILE_SIZE;
+        let y = f32::from(tile.local_y) * TILE_SIZE;
+        append_quad(&mut mesh, [[x, y], [x + TILE_SIZE, y],
+            [x, y + TILE_SIZE], [x + TILE_SIZE, y + TILE_SIZE]],
+            rect_for(tile.tile_kind)?, tile.flags);
+    }
+
+    // Depth-sort elevated rocks and props by their ground contact row.
+    let mut drawables: Vec<_> = tiles.iter()
+        .filter(|tile| tile.tile_kind == 1 || tile.tile_kind == 2)
+        .collect();
+    drawables.sort_by(|a, b| {
+        (a.local_y, a.local_x).cmp(&(b.local_y, b.local_x))
+    });
+
+    for tile in drawables {
+        let x = f32::from(tile.local_x) * TILE_SIZE;
+        let y = f32::from(tile.local_y) * TILE_SIZE;
+        let rect = rect_for(tile.tile_kind)?;
+        if tile.tile_kind == 1 {
+            let elevation = f32::from(tile.elevation);
+            let lower = f32::from(tile.lower_elevation).min(elevation);
+            if elevation > 0.0 {
+                // Visible front face: crop the lower 38% of the rock texture.
+                if elevation > lower {
+                    let face_rect = [rect[0], rect[1] + (rect[3] - rect[1]) * 0.62,
+                        rect[2], rect[3]];
+                    append_quad(&mut mesh,
+                        [[x, y - elevation], [x + TILE_SIZE, y - elevation],
+                         [x, y - lower], [x + TILE_SIZE, y - lower]],
+                        face_rect, tile.flags);
+                }
+                // Rock top is raised by its configured appearance elevation.
+                append_quad(&mut mesh,
+                    [[x, y - elevation], [x + TILE_SIZE, y - elevation],
+                     [x, y + TILE_SIZE - elevation],
+                     [x + TILE_SIZE, y + TILE_SIZE - elevation]],
+                    rect, tile.flags);
+            }
+        } else {
+            // Crystal definition: 56x60 px, centered on its tile, base-aligned.
+            let width = 56.0;
+            let height = 60.0;
+            let left = x + (TILE_SIZE - width) * 0.5;
+            let top = y + TILE_SIZE - height;
+            append_quad(&mut mesh,
+                [[left, top], [left + width, top],
+                 [left, top + height], [left + width, top + height]],
+                rect, 0);
+        }
+    }
+    Ok(mesh)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scene_mesh_builds_cliff_faces_tops_and_crystal_props() {
+        let rects = [0.0, 0.0, 0.33, 1.0, 0.33, 0.0, 0.66, 1.0, 0.66, 0.0, 1.0, 1.0];
+        let tiles = [
+            SceneTileInstance { local_x: 0, local_y: 0, tile_kind: 0, flags: 0, elevation: 0, lower_elevation: 0 },
+            SceneTileInstance { local_x: 1, local_y: 0, tile_kind: 1, flags: 0, elevation: 23, lower_elevation: 0 },
+            SceneTileInstance { local_x: 2, local_y: 0, tile_kind: 2, flags: 0, elevation: 0, lower_elevation: 0 },
+        ];
+        let mesh = build_scene_mesh(&tiles, &rects).unwrap();
+        // Earth: 6, cliff face + top: 12, crystal: 6 vertices.
+        assert_eq!(mesh.vertices.len(), 24);
+        assert_eq!(mesh.vertices[6].position, [TILE_SIZE, -23.0]);
+        assert_eq!(mesh.vertices[12].position, [TILE_SIZE, -23.0]);
+        assert_eq!(mesh.vertices[18].position, [2.0 * TILE_SIZE - 12.0, -28.0]);
+    }
+
+    #[test]
+    fn scene_records_validate_six_byte_layout() {
+        let decoded = decode_scene_records(&[1, 2, 1, 5, 23, 0]).unwrap();
+        assert_eq!(decoded[0].elevation, 23);
+        assert_eq!(decoded[0].lower_elevation, 0);
+        assert!(decode_scene_records(&[0, 0, 0, 0, 0]).is_err());
+        assert!(decode_scene_records(&[32, 0, 0, 0, 0, 0]).is_err());
+    }
 
     #[test]
     fn each_tile_produces_two_textured_triangles() {

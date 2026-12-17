@@ -11,6 +11,16 @@ on:
       - ".github/workflows/rust-renderer-wasm.yml"
 
 jobs:
+  tile-adapter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test TileMap and texture atlas adapter
+        run: node --test app/rust-renderer/tests/*.test.cjs
+
   native-tests:
     runs-on: ubuntu-latest
     steps:

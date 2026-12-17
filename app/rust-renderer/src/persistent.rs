@@ -375,18 +375,28 @@ impl WebGpuRenderer {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.camera_bind_group, &[]);
             pass.set_bind_group(1, &self.atlas_bind_group, &[]);
-            for ((chunk_x, chunk_y), chunk) in self.chunks.iter_mut() {
-                let chunk_left = *chunk_x as f32 * CHUNK_TILES as f32 * TILE_SIZE;
-                let chunk_top = *chunk_y as f32 * CHUNK_TILES as f32 * TILE_SIZE;
+            // Sort chunk submissions in world order. Drawables can overhang
+            // their owning chunk, so HashMap iteration would make overlaps flicker.
+            let mut chunk_keys: Vec<_> = self.chunks.keys().copied().collect();
+            chunk_keys.sort_unstable_by_key(|(chunk_x, chunk_y)| (*chunk_y, *chunk_x));
+            const DRAWABLE_OVERHANG: f32 = 64.0;
+            for (chunk_x, chunk_y) in chunk_keys {
+                let chunk_left = chunk_x as f32 * CHUNK_TILES as f32 * TILE_SIZE;
+                let chunk_top = chunk_y as f32 * CHUNK_TILES as f32 * TILE_SIZE;
                 let chunk_right = chunk_left + CHUNK_TILES as f32 * TILE_SIZE;
                 let chunk_bottom = chunk_top + CHUNK_TILES as f32 * TILE_SIZE;
-                if chunk_right <= world_left || chunk_left >= view_right ||
-                    chunk_bottom <= world_top || chunk_top >= view_bottom || chunk.vertex_count == 0 {
+                if chunk_right + DRAWABLE_OVERHANG <= world_left ||
+                    chunk_left - DRAWABLE_OVERHANG >= view_right ||
+                    chunk_bottom + DRAWABLE_OVERHANG <= world_top ||
+                    chunk_top - DRAWABLE_OVERHANG >= view_bottom {
                     continue;
                 }
-                chunk.last_used = self.use_clock;
-                pass.set_vertex_buffer(0, chunk.vertex_buffer.slice(..));
-                pass.draw(0..chunk.vertex_count, 0..1);
+                if let Some(chunk) = self.chunks.get_mut(&(chunk_x, chunk_y)) {
+                    if chunk.vertex_count == 0 { continue; }
+                    chunk.last_used = self.use_clock;
+                    pass.set_vertex_buffer(0, chunk.vertex_buffer.slice(..));
+                    pass.draw(0..chunk.vertex_count, 0..1);
+                }
             }
         }
         self.queue.submit(Some(encoder.finish()));

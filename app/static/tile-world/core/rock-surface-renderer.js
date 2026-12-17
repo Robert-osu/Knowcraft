@@ -18,7 +18,7 @@
         return (hash >>> 0) / 4294967295;
       }
 
-      function drawRockSideFaces(context, cluster, definition, source, tileWidth, tileHeight,
+      function drawRockSideFaces(context, frontContext, splitDepth, cluster, definition, source, tileWidth, tileHeight,
         zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor) {
         const edges = [];
         for (const cell of cluster) {
@@ -37,6 +37,10 @@
   
         for (const row of rows.values()) {
           row.sort((a, b) => a.x - b.x);
+          const rowDepth = (row[0].y * tileHeight / zoom + tileHeight / zoom * 0.43) * zoom;
+          const rowContext = frontContext && splitDepth !== null && rowDepth > splitDepth
+            ? frontContext
+            : context;
           let run = [];
           const paintRun = () => {
             if (!run.length) return;
@@ -62,73 +66,73 @@
               contour.push({ x: cellRight, y: top + faceHeight * (0.72 + n2 * 0.12) });
             }
   
-            context.save();
-            context.beginPath();
-            context.moveTo(left, top);
-            context.lineTo(right, top);
-            context.lineTo(contour[contour.length - 1].x, contour[contour.length - 1].y);
+            rowContext.save();
+            rowContext.beginPath();
+            rowContext.moveTo(left, top);
+            rowContext.lineTo(right, top);
+            rowContext.lineTo(contour[contour.length - 1].x, contour[contour.length - 1].y);
             for (let i = contour.length - 2; i >= 0; i -= 1) {
-              context.lineTo(contour[i].x, contour[i].y);
+              rowContext.lineTo(contour[i].x, contour[i].y);
             }
-            context.closePath();
-            context.clip();
+            rowContext.closePath();
+            rowContext.clip();
   
-            context.translate((left + right) / 2, top + faceHeight / 2);
-            context.scale((right - left) / source.width, faceHeight / source.height);
-            if (turns) context.rotate(turns * Math.PI / 2);
-            context.scale(transform.flipX ? -1 : 1, 1);
+            rowContext.translate((left + right) / 2, top + faceHeight / 2);
+            rowContext.scale((right - left) / source.width, faceHeight / source.height);
+            if (turns) rowContext.rotate(turns * Math.PI / 2);
+            rowContext.scale(transform.flipX ? -1 : 1, 1);
             const cropHeight = Math.max(1, Math.floor(source.height * 0.38));
-            context.drawImage(definition.texture,
+            rowContext.drawImage(definition.texture,
               source.x, source.y + source.height - cropHeight, source.width, cropHeight,
               -source.width / 2, -source.height / 2, source.width, source.height);
-            context.restore();
+            rowContext.restore();
   
             // Darken toward the foot of the cliff; the gradient gives the face
             // depth while retaining detail from the original rock texture.
-            context.save();
-            context.beginPath();
-            context.moveTo(left, top);
-            context.lineTo(right, top);
-            context.lineTo(contour[contour.length - 1].x, contour[contour.length - 1].y);
-            for (let i = contour.length - 2; i >= 0; i -= 1) context.lineTo(contour[i].x, contour[i].y);
-            context.closePath();
-            context.clip();
-            const shade = context.createLinearGradient(0, top, 0, top + faceHeight);
+            rowContext.save();
+            rowContext.beginPath();
+            rowContext.moveTo(left, top);
+            rowContext.lineTo(right, top);
+            rowContext.lineTo(contour[contour.length - 1].x, contour[contour.length - 1].y);
+            for (let i = contour.length - 2; i >= 0; i -= 1) rowContext.lineTo(contour[i].x, contour[i].y);
+            rowContext.closePath();
+            rowContext.clip();
+            const shade = rowContext.createLinearGradient(0, top, 0, top + faceHeight);
             shade.addColorStop(0, "rgba(15, 13, 12, 0.10)");
             shade.addColorStop(0.58, "rgba(15, 13, 12, 0.22)");
             shade.addColorStop(1, "rgba(8, 7, 6, 0.52)");
-            context.fillStyle = shade;
-            context.fillRect(left, top, right - left, faceHeight);
-            context.restore();
+            rowContext.fillStyle = shade;
+            rowContext.fillRect(left, top, right - left, faceHeight);
+            rowContext.restore();
   
             // Thin ledge shadow and a restrained highlight separate the upper
             // plane from the vertical face.
-            context.strokeStyle = "rgba(12, 10, 9, 0.48)";
-            context.lineWidth = Math.max(1, tileWidth * 0.045);
-            context.beginPath();
-            context.moveTo(left, top + 1);
-            context.lineTo(right, top + 1);
+            rowContext.strokeStyle = "rgba(12, 10, 9, 0.48)";
+            rowContext.lineWidth = Math.max(1, tileWidth * 0.045);
+            rowContext.beginPath();
+            rowContext.moveTo(left, top + 1);
+            rowContext.lineTo(right, top + 1);
             context.stroke();
-            context.strokeStyle = "rgba(231, 218, 187, 0.28)";
-            context.lineWidth = Math.max(0.7, tileWidth * 0.018);
-            context.beginPath();
-            context.moveTo(left, top - 0.5);
-            context.lineTo(right, top - 0.5);
+            rowContext.strokeStyle = "rgba(231, 218, 187, 0.28)";
+            rowContext.lineWidth = Math.max(0.7, tileWidth * 0.018);
+            rowContext.beginPath();
+            rowContext.moveTo(left, top - 0.5);
+            rowContext.lineTo(right, top - 0.5);
             context.stroke();
   
             // Small, deterministic cracks at cell joins add scale without
             // drawing seams between neighboring top surfaces.
-            context.strokeStyle = "rgba(12, 10, 9, 0.16)";
-            context.lineWidth = Math.max(0.6, tileWidth * 0.012);
+            rowContext.strokeStyle = "rgba(12, 10, 9, 0.16)";
+            rowContext.lineWidth = Math.max(0.6, tileWidth * 0.012);
             for (let i = 1; i < run.length; i += 1) {
               const cell = run[i];
               if (stableEdgeNoise(cell.x, cell.y, 53) < 0.42) continue;
               const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
               const y1 = top + faceHeight * 0.28;
               const y2 = top + faceHeight * (0.58 + stableEdgeNoise(cell.x, cell.y, 71) * 0.18);
-              context.beginPath();
-              context.moveTo(x, y1);
-              context.lineTo(x + tileWidth * 0.025, y2);
+              rowContext.beginPath();
+              rowContext.moveTo(x, y1);
+              rowContext.lineTo(x + tileWidth * 0.025, y2);
               context.stroke();
             }
             run = [];

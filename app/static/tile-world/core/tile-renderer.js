@@ -246,29 +246,15 @@
       renderStats.shadowGroups = shadowGroups.length;
       renderStats.drawables = drawables.length;
       const shadowStartedAt = clock();
-      if (sceneCacheEnabled) {
-        const bitmaps = shadowRenderer.getCachedShadowBitmaps(scene, tileWidth, tileHeight, zoom);
-        renderStats.shadowCacheHit = bitmaps.cacheHit;
-        renderStats.shadowFallbackGroups = bitmaps.fallbackGroups.length;
-        renderStats.shadowBitmapCount = bitmaps.bitmaps.length;
-        const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
-        for (const operation of bitmaps.operations) {
-          const target = depthSplit && operation.depth > splitDepth ? frontContext : context;
-          if (operation.bitmap) {
-            shadowRenderer.drawShadowBitmap(target, operation.bitmap, width, height, zoom,
-              worldX, worldY, offsetX, offsetY);
-          } else if (operation.group) {
-            shadowRenderer.drawRockClusterShadow(target, operation.group.cells, tileWidth, tileHeight,
-              zoom, worldX, worldY, offsetX, offsetY);
-          }
-        }
-      } else {
-        const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : null;
-        shadowRenderer.drawVisibleShadowChunks(context, frontContext, scene, clusters,
-          tileWidth, tileHeight, zoom, worldX, worldY, width, height,
-          offsetX, offsetY, splitDepth);
-      }
-
+      // Draw shadows directly from visible spatial chunks. Bypass bitmap
+      // preparation/compositing while keeping shadow groups and scene caches.
+      renderStats.shadowCacheHit = false;
+      renderStats.shadowFallbackGroups = 0;
+      renderStats.shadowBitmapCount = 0;
+      const shadowSplitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : null;
+      shadowRenderer.drawVisibleShadowChunks(context, frontContext, scene, clusters,
+        tileWidth, tileHeight, zoom, worldX, worldY, width, height,
+        offsetX, offsetY, shadowSplitDepth);
       renderStats.shadowMs = clock() - shadowStartedAt;
       const drawableStartedAt = clock();
       // Draw rocks and props directly. Keep scene preparation and shadow handling

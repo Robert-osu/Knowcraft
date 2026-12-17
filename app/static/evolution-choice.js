@@ -90,6 +90,7 @@
         form?.name || branch.name || "Новая форма");
       const copyText = form?.description || branch.description || "Описание этой формы пока не добавлено.";
       const copy = element("span", "evolution-choice-card-copy");
+      if (index === 1) copy.classList.add("is-second-card");
       const highlightedTerms = index === 0
         ? ["высокой скорости", "автономности"]
         : index === 1

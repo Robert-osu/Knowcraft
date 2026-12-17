@@ -330,6 +330,120 @@
   const groundChunkCache = new Map();
   let groundChunkUseClock = 0;
 
+  // Obstacle chunks reuse the same 32x32 world partition as the ground.
+  // A one-tile visual gutter preserves tall props and rock shadows at edges.
+  const OBSTACLE_CHUNK_PADDING = TILE_SIZE * 2;
+  const OBSTACLE_CHUNK_CACHE_LIMIT = 8;
+  const obstacleChunkCache = new Map();
+  let obstacleChunkUseClock = 0;
+
+  function obstacleChunkKey(chunkX, chunkY) {
+    return `${chunkX},${chunkY}`;
+  }
+
+  function isInsideObstacleChunk(x, y, chunkX, chunkY) {
+    const startX = chunkX * GROUND_CHUNK_TILES;
+    const startY = chunkY * GROUND_CHUNK_TILES;
+    return x >= startX && x < startX + GROUND_CHUNK_TILES &&
+      y >= startY && y < startY + GROUND_CHUNK_TILES;
+  }
+
+  function getObstacleChunk(chunkX, chunkY) {
+    const key = obstacleChunkKey(chunkX, chunkY);
+    const cached = obstacleChunkCache.get(key);
+    if (cached) {
+      cached.lastUsed = ++obstacleChunkUseClock;
+      return cached.canvas;
+    }
+
+    const chunkLeft = chunkX * GROUND_CHUNK_SIZE;
+    const chunkTop = chunkY * GROUND_CHUNK_SIZE;
+    const padding = OBSTACLE_CHUNK_PADDING;
+    const renderSize = GROUND_CHUNK_SIZE + padding * 2;
+    const chunkCanvas = document.createElement("canvas");
+    chunkCanvas.width = renderSize;
+    chunkCanvas.height = renderSize;
+    const chunkContext = chunkCanvas.getContext("2d", { alpha: true });
+    if (!chunkContext) return null;
+
+    ensureVisibleTiles(renderSize, renderSize, chunkLeft - padding, chunkTop - padding);
+    tileWorld.renderer.render(chunkContext, tileWorld.map, tileWorld.registry, {
+      width: renderSize,
+      height: renderSize,
+      worldX: chunkLeft - padding,
+      worldY: chunkTop - padding,
+      variationProvider: tileWorld.variationProvider,
+      clearBackground: false,
+      tileFilter: (definition, cell, x, y) =>
+        definition.id === "crystal-cluster" && isInsideObstacleChunk(x, y, chunkX, chunkY),
+      clusterFilter: cluster =>
+        cluster.cells.every(cell => isInsideObstacleChunk(cell.x, cell.y, chunkX, chunkY))
+    });
+
+    obstacleChunkCache.set(key, { canvas: chunkCanvas, lastUsed: ++obstacleChunkUseClock });
+    if (obstacleChunkCache.size > OBSTACLE_CHUNK_CACHE_LIMIT) {
+      let oldestKey = null;
+      let oldestUse = Infinity;
+      for (const [entryKey, entry] of obstacleChunkCache) {
+        if (entry.lastUsed < oldestUse) {
+          oldestUse = entry.lastUsed;
+          oldestKey = entryKey;
+        }
+      }
+      if (oldestKey !== null) obstacleChunkCache.delete(oldestKey);
+    }
+    return chunkCanvas;
+  }
+
+  function invalidateObstacleChunks(tileX, tileY) {
+    const chunkX = Math.floor(tileX / GROUND_CHUNK_TILES);
+    const chunkY = Math.floor(tileY / GROUND_CHUNK_TILES);
+    // A changed rock can join or split a cluster across a chunk edge.
+    for (let y = chunkY - 1; y <= chunkY + 1; y += 1) {
+      for (let x = chunkX - 1; x <= chunkX + 1; x += 1) {
+        obstacleChunkCache.delete(obstacleChunkKey(x, y));
+      }
+    }
+  }
+
+  function collectStableObstacleChunks(worldLeft, worldTop, width, height) {
+    const firstChunkX = Math.floor(worldLeft / GROUND_CHUNK_SIZE);
+    const firstChunkY = Math.floor(worldTop / GROUND_CHUNK_SIZE);
+    const lastChunkX = Math.floor((worldLeft + width - 0.001) / GROUND_CHUNK_SIZE);
+    const lastChunkY = Math.floor((worldTop + height - 0.001) / GROUND_CHUNK_SIZE);
+    const chunks = [];
+    const keys = new Set();
+
+    for (let chunkY = firstChunkY; chunkY <= lastChunkY; chunkY += 1) {
+      const chunkTop = chunkY * GROUND_CHUNK_SIZE;
+      const chunkBottom = chunkTop + GROUND_CHUNK_SIZE;
+      const side = chunkBottom <= player.y ? "back"
+        : chunkTop >= player.y ? "front"
+        : null;
+      if (!side) continue;
+
+      for (let chunkX = firstChunkX; chunkX <= lastChunkX; chunkX += 1) {
+        const key = obstacleChunkKey(chunkX, chunkY);
+        const chunkCanvas = getObstacleChunk(chunkX, chunkY);
+        if (!chunkCanvas) continue;
+        keys.add(key);
+        chunks.push({
+          key,
+          canvas: chunkCanvas,
+          side,
+          x: chunkX * GROUND_CHUNK_SIZE - OBSTACLE_CHUNK_PADDING - worldLeft,
+          y: chunkTop - OBSTACLE_CHUNK_PADDING - worldTop
+        });
+      }
+    }
+    chunks.sort((a, b) => a.y - b.y || a.x - b.x);
+    return { chunks, keys };
+  }
+
+  function drawObstacleChunk(context, chunk) {
+    context.drawImage(chunk.canvas, chunk.x, chunk.y);
+  }
+
   function groundChunkKey(chunkX, chunkY, scale) {
     return `${chunkX},${chunkY}:${scale.toFixed(3)}`;
   }
@@ -412,6 +526,7 @@
     for (const key of groundChunkCache.keys()) {
       if (key.startsWith(prefix)) groundChunkCache.delete(key);
     }
+    invalidateObstacleChunks(tileX, tileY);
     // Recompose the viewport buffer from cached chunks on the next frame.
     groundBuffer = null;
     groundBufferBounds = null;
@@ -551,23 +666,54 @@
     drawTrail(width, height);
     drawScan(width, height, false);
 
-    // Clear two transparent obstacle layers, then scan/build connected
-    // clusters and shadows only once. The renderer routes each finished
-    // drawable to the layer behind or in front of the explorer.
+    // Cache obstacle chunks that are wholly on one side of the explorer.
+    // The chunk containing the depth boundary stays dynamic, preserving exact
+    // front/back ordering while the explorer moves inside it.
     for (const layerContext of [obstacleBackContext, obstacleFrontContext]) {
       layerContext?.clearRect(0, 0, width, height);
     }
+    const stableObstacleChunks = collectStableObstacleChunks(worldLeft, worldTop, width, height);
+    for (const chunk of stableObstacleChunks.chunks) {
+      if (chunk.side === "back") drawObstacleChunk(obstacleBackContext, chunk);
+    }
+
     tileWorld.renderer.render(obstacleBackContext, tileWorld.map, tileWorld.registry, {
       ...renderOptions,
       clearBackground: false,
       deferredOverlays: [],
       flushDeferredOverlays: true,
-      tileFilter: definition => definition.id === "crystal-cluster",
+      tileFilter: (definition, cell, tileX, tileY) =>
+        definition.id === "crystal-cluster" &&
+        !stableObstacleChunks.keys.has(obstacleChunkKey(
+          Math.floor(tileX / GROUND_CHUNK_TILES),
+          Math.floor(tileY / GROUND_CHUNK_TILES)
+        )),
+      clusterFilter: cluster => {
+        if (!cluster.cells.length) return false;
+        const first = cluster.cells[0];
+        const key = obstacleChunkKey(
+          Math.floor(first.x / GROUND_CHUNK_TILES),
+          Math.floor(first.y / GROUND_CHUNK_TILES)
+        );
+        return !stableObstacleChunks.keys.has(key) ||
+          !cluster.cells.every(cell =>
+            obstacleChunkKey(
+              Math.floor(cell.x / GROUND_CHUNK_TILES),
+              Math.floor(cell.y / GROUND_CHUNK_TILES)
+            ) === key
+          );
+      },
       depthSplit: {
         frontContext: obstacleFrontContext,
         splitY: player.y
       }
     });
+
+    // Cached foreground chunks are farther down-screen than every dynamic
+    // object in the explorer's chunk, so they are composited after that pass.
+    for (const chunk of stableObstacleChunks.chunks) {
+      if (chunk.side === "front") drawObstacleChunk(obstacleFrontContext, chunk);
+    }
     context.drawImage(obstacleBackCanvas, 0, 0, width, height);
 
     if (explorerImage?.complete && explorerImage.naturalWidth > 0) {

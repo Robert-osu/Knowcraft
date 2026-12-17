@@ -10,8 +10,6 @@
   const DIRECTION_STORAGE_KEY = "knowcraft-topdown-2d-direction";
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
-  const PIXI_GROUND_ENABLED = new URLSearchParams(window.location.search).get("pixi") === "1";
-  let activeRenderSurface = null;
   let context = canvas.getContext("2d", { alpha: true });
   let obstacleBackCanvas = document.createElement("canvas");
   let obstacleFrontCanvas = document.createElement("canvas");
@@ -29,7 +27,7 @@
   const primaryRenderSurface = {
     canvas, context, obstacleBackCanvas, obstacleFrontCanvas,
     obstacleBackContext, obstacleFrontContext, uiCanvas, uiContext,
-    ownsUiCanvas: false, groundBuffer: null, groundBufferBounds: null, groundBufferScale: 1, pixiGround: null
+    ownsUiCanvas: false, groundBuffer: null, groundBufferBounds: null, groundBufferScale: 1
   };
   renderSurfaces.set(canvas, primaryRenderSurface);
 
@@ -60,7 +58,6 @@
       obstacleBackContext: backContext, obstacleFrontContext: frontContext,
       uiCanvas: nextUiCanvas, uiContext: nextUiContext, ownsUiCanvas,
       parent, ownsParentPosition, originalParentPosition,
-      groundBuffer: null, groundBufferBounds: null, groundBufferScale: 1, pixiGround: null
     };
     if (!surface.context || !backContext || !frontContext) {
       if (ownsUiCanvas) nextUiCanvas?.remove();
@@ -165,8 +162,6 @@
       render: renderOptions => renderViewport(surface, renderOptions || {}),
       renderUI: () => renderViewportUI(surface),
       destroy: () => {
-        surface.pixiGround?.api?.destroy();
-        surface.pixiGround?.canvas?.remove();
         if (surface.ownsUiCanvas) surface.uiCanvas?.remove();
         if (surface.ownsParentPosition && surface.parent?.style.position === "relative") {
           surface.parent.style.position = surface.originalParentPosition;
@@ -521,60 +516,6 @@
     return Boolean(groundBuffer && groundBufferBounds);
   }
 
-  function ensurePixiGround(surface) {
-    if (!PIXI_GROUND_ENABLED || !surface) return null;
-    if (surface.pixiGround) return surface.pixiGround;
-    const pixiCanvas = document.createElement("canvas");
-    pixiCanvas.className = "sidebar-world-pixi-ground-canvas";
-    pixiCanvas.setAttribute("aria-hidden", "true");
-    Object.assign(pixiCanvas.style, {
-      position: "absolute", left: "0", top: "0", zIndex: "0",
-      display: "block", width: "100%", height: "100%",
-      pointerEvents: "none", background: "transparent"
-    });
-    surface.canvas.insertAdjacentElement("beforebegin", pixiCanvas);
-    surface.canvas.style.position = "relative";
-    surface.canvas.style.zIndex = "1";
-    const state = { canvas: pixiCanvas, api: null, source: null, ready: false, failed: false };
-    surface.pixiGround = state;
-    if (!window.KnowcraftPixiGround?.create) {
-      state.failed = true;
-      pixiCanvas.remove();
-      return state;
-    }
-    window.KnowcraftPixiGround.create(pixiCanvas).then(api => {
-      state.api = api;
-      state.ready = true;
-      resize();
-    }).catch(error => {
-      state.failed = true;
-      pixiCanvas.remove();
-      console.warn("PixiJS ground renderer unavailable; using Canvas2D fallback.", error);
-    });
-    return state;
-  }
-
-  function renderPixiGround(surface, width, height, ratio, worldLeft, worldTop) {
-    const state = ensurePixiGround(surface);
-    if (!state?.ready || !state.api || !groundBuffer || !groundBufferBounds) return false;
-    const parent = surface.canvas.parentElement;
-    if (parent && state.canvas.parentElement !== parent) {
-      parent.insertBefore(state.canvas, surface.canvas);
-    }
-    if (state.source !== groundBuffer) {
-      state.api.setSource(groundBuffer);
-      state.source = groundBuffer;
-    }
-    state.api.render(
-      width, height, ratio,
-      groundBufferBounds.left - worldLeft,
-      groundBufferBounds.top - worldTop,
-      groundBufferBounds.width,
-      groundBufferBounds.height
-    );
-    return true;
-  }
-
   function drawGround(width, height) {
     if (!context) return;
     context.clearRect(0, 0, width, height);
@@ -586,19 +527,13 @@
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
     if (updateGroundLayer(width, height, worldLeft, worldTop)) {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      // The opt-in PixiJS path composites the immutable terrain buffer on the
-      // GPU. Until its WebGL context is ready (or if it fails), Canvas2D remains
-      // the exact fallback and the game stays fully playable.
-      if (!renderPixiGround(activeRenderSurface, width, height, ratio, worldLeft, worldTop)) {
-        context.drawImage(
-          groundBuffer,
-          groundBufferBounds.left - worldLeft,
-          groundBufferBounds.top - worldTop,
-          groundBufferBounds.width,
-          groundBufferBounds.height
-        );
-      }
+      context.drawImage(
+        groundBuffer,
+        groundBufferBounds.left - worldLeft,
+        groundBufferBounds.top - worldTop,
+        groundBufferBounds.width,
+        groundBufferBounds.height
+      );
     }
     const renderOptions = {
       width,

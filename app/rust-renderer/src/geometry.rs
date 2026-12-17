@@ -266,7 +266,7 @@ pub fn build_scene_mesh(
             let height = 60.0;
             let left = x + (TILE_SIZE - width) * 0.5;
             let top = y + TILE_SIZE - height;
-            append_quad(&mut mesh,
+            append_quad(&mut mesh.drawables,
                 [[left, top], [left + width, top],
                  [left, top + height], [left + width, top + height]],
                 rect, 0);

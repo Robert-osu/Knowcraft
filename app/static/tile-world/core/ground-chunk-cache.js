@@ -22,7 +22,6 @@
     }
     const cache = new Map();
     let cachedPixels = 0;
-    let useClock = 0;
 
     function release(canvas) {
       if (!canvas) return;
@@ -42,7 +41,8 @@
       const key = chunkX + "," + chunkY + ":" + scale.toFixed(3);
       const cached = cache.get(key);
       if (cached) {
-        cached.lastUsed = ++useClock;
+        cache.delete(key);
+        cache.set(key, cached);
         return cached.canvas;
       }
 
@@ -62,18 +62,11 @@
       const pixels = canvas.width * canvas.height;
       // A chunk larger than the budget is returned for this draw but not cached.
       if (pixels <= pixelBudget) {
-        cache.set(key, { canvas, lastUsed: ++useClock });
+        cache.set(key, { canvas });
         cachedPixels += pixels;
         while (cachedPixels > pixelBudget) {
-          let oldestKey = null;
-          let oldestUse = Infinity;
-          for (const [entryKey, entry] of cache) {
-            if (entry.lastUsed < oldestUse) {
-              oldestUse = entry.lastUsed;
-              oldestKey = entryKey;
-            }
-          }
-          if (oldestKey === null) break;
+          const oldestKey = cache.keys().next().value;
+          if (oldestKey === undefined) break;
           remove(oldestKey);
         }
       }
@@ -84,13 +77,13 @@
       const chunkX = Math.floor(tileX / chunkTiles);
       const chunkY = Math.floor(tileY / chunkTiles);
       const prefix = chunkX + "," + chunkY + ":";
-      for (const key of [...cache.keys()]) {
+      for (const key of cache.keys()) {
         if (key.startsWith(prefix)) remove(key);
       }
     }
 
     function clear() {
-      for (const key of [...cache.keys()]) remove(key);
+      for (const key of cache.keys()) remove(key);
     }
 
     return Object.freeze({

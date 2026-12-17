@@ -136,13 +136,10 @@
   }
 
   let activeViewport = holder;
-  let overlay = null;
-  let gameFrame = null;
   let zoomCanvas = null;
   let zoomViewport = null;
   let zoomed = false;
-  let resizeObserver = null;
-  let hostResizeObserver = null;
+  let viewportLifecycle = null;
   let tileWorld = null;
   // Changes only when a rock/crystal obstacle is mined or otherwise edited.
   let obstacleSceneRevision = 0;
@@ -935,7 +932,7 @@
     const modals = Array.isArray(detail.modals)
       ? detail.modals
       : (open && window.AppModalManager ? window.AppModalManager.getOpenModals() : []);
-    const modalContent = gameFrame || canvas;
+    const modalContent = viewportLifecycle?.getGameFrame() || canvas;
     const nextPaused = Boolean(open && (window.AppModalManager?.hasBlockingModal
       ? window.AppModalManager.hasBlockingModal(modalContent, modals)
       : modals.some(modal => modal !== modalContent && !modal.contains(modalContent))));
@@ -959,205 +956,51 @@
     syncModalPause(window.AppModalManager.isOpen());
   }
 
-  function createOverlay() {
-    overlay = document.createElement("div");
-    overlay.className = "island-zoom-overlay";
-    overlay.dataset.worldViewport = "topdown-2d";
-    overlay.hidden = true;
-    gameFrame = document.createElement("div");
-    gameFrame.className = "island-game-frame";
-    gameFrame.dataset.gameFrame = "topdown-2d";
-    zoomCanvas = document.createElement("canvas");
-    zoomCanvas.className = "island-viewport-canvas";
-    zoomCanvas.setAttribute("aria-label", "Новый мир, увеличенный вид сверху");
-    zoomViewport = createViewport(zoomCanvas);
-    overlay.dataset.appModal = "";
-    overlay.setAttribute("role", "dialog");
-    overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-label", "Новый мир");
-    const close = document.createElement("button");
-    close.className = "island-zoom-close";
-    close.type = "button";
-    close.setAttribute("aria-label", IS_STANDALONE_GAME ? "Вернуться на сайт" : "Закрыть мир");
-    if (IS_STANDALONE_GAME) close.textContent = "↩";
-    gameFrame.append(zoomCanvas, zoomViewport.uiCanvas);
-    overlay.append(close, gameFrame);
-    document.body.append(overlay);
-    close.addEventListener("click", event => {
-      event.preventDefault();
-      event.stopPropagation();
-      closeZoom();
-    });
-    overlay.addEventListener("pointerdown", event => {
-      if (event.target === overlay) closeZoom();
-    });
-    document.addEventListener("keydown", event => {
-      if (event.key === "Escape" && zoomed) {
-        event.preventDefault();
-        closeZoom();
-      }
-    });
-    if ("ResizeObserver" in window) {
-      resizeObserver = new ResizeObserver(resize);
-      resizeObserver.observe(overlay);
-      resizeObserver.observe(gameFrame);
+  viewportLifecycle = window.KnowcraftTileWorld?.WorldViewportLifecycle?.create({
+    holder,
+    canvas,
+    uiCanvas,
+    originalNextSibling,
+    createViewport,
+    resize,
+    isActive,
+    isStandalone: IS_STANDALONE_GAME,
+    zoomStorageKey: ZOOM_STORAGE_KEY,
+    onZoomStateChange: value => { zoomed = value; },
+    onActiveViewportChange: value => { activeViewport = value; },
+    onZoomViewportCreated: (nextCanvas, viewport) => {
+      zoomCanvas = nextCanvas;
+      zoomViewport = viewport;
+    },
+    onClose: () => {
+      pressedKeys.clear();
+      settling = false;
+      collisionReturn = null;
+      miningMode = "off";
+      miningTransitionEndsAt = 0;
+      miningTransitionDuration = MINING_TRANSITION_DURATION;
+      nextMiningAt = 0;
+      scanHeld = false;
+      scanClock = 0;
+      scanProgress = 0;
+      scanTarget = null;
+      inspectedEntity = null;
+      stopMovementLoop();
     }
-  }
-
-  function openZoom() {
-    if (!overlay) createOverlay();
-    zoomed = true;
-    if (!IS_STANDALONE_GAME) {
-      try { localStorage.setItem(ZOOM_STORAGE_KEY, "true"); } catch (_) { /* Storage may be unavailable. */ }
-    }
-    overlay.hidden = false;
-    overlay.setAttribute("aria-modal", "true");
-    // The compact canvas stays in its own host. The modal gets an independent
-    // render surface backed by the same world state and shared tile/chunk data.
-    activeViewport = gameFrame;
-    if (window.AppModalManager) window.AppModalManager.open(overlay);
-    document.body.classList.add("island-zoom-open");
-
-    // The modal can be restored during startup while the page is still
-    // applying its persisted layout. Redraw after the frame has a real size,
-    // not only during the synchronous open call.
-    resize();
-    requestAnimationFrame(() => {
-      if (!zoomed || !gameFrame?.isConnected) return;
-      resize();
-      requestAnimationFrame(() => {
-        if (zoomed && gameFrame?.isConnected) resize();
-      });
-    });
-    overlay.querySelector("button")?.focus();
-  }
-
-  function closeZoom() {
-    if (IS_STANDALONE_GAME) {
-      try { localStorage.removeItem(ZOOM_STORAGE_KEY); } catch (_) { /* Storage may be unavailable. */ }
-      window.location.replace("/");
-      return;
-    }
-    if (!zoomed || !overlay) return;
-
-    // Hide the overlay first. Closing must remain visible even if canvas
-    // reparenting, modal-manager notifications, or redraws fail afterwards.
-    zoomed = false;
-    try { localStorage.removeItem(ZOOM_STORAGE_KEY); } catch (_) { /* Storage may be unavailable. */ }
-    overlay.hidden = true;
-    overlay.classList.remove("is-open");
-    overlay.removeAttribute("aria-modal");
-    document.body.classList.remove("island-zoom-open");
-
-    activeViewport = holder;
-
-    // The manager notifies other systems; it must not be able to prevent
-    // the overlay from closing if one of its subscribers throws.
-    try {
-      if (window.AppModalManager) window.AppModalManager.close(overlay);
-    } catch (error) {
-      console.error("[2D world] Modal manager close failed:", error);
-    }
-
-    pressedKeys.clear();
-    settling = false;
-    collisionReturn = null;
-    miningMode = "off";
-    miningTransitionEndsAt = 0;
-    miningTransitionDuration = MINING_TRANSITION_DURATION;
-    nextMiningAt = 0;
-    scanHeld = false;
-    scanClock = 0;
-    scanProgress = 0;
-    scanTarget = null;
-    inspectedEntity = null;
-    stopMovementLoop();
-
-    // Redraw the compact viewport from the same world state. The modal's
-    // independent canvas remains mounted and is not moved or resized.
-    try {
-      resize();
-    } catch (error) {
-      console.error("[2D world] Redraw after closing failed:", error);
-    }
-    holder.querySelector(".sidebar-island-expand")?.focus();
-  }
-
-  document.addEventListener("click", event => {
-    const button = event.target instanceof Element
-      ? event.target.closest(".sidebar-island-expand")
-      : null;
-    if (!button || !isActive()) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    openZoom();
-  }, true);
-
-  if ("ResizeObserver" in window) {
-    hostResizeObserver = new ResizeObserver(resize);
-    hostResizeObserver.observe(holder);
-    const observer = new ResizeObserver(() => {
-      if (!zoomed) resize();
-    });
-    observer.observe(holder);
-  }
-  window.addEventListener("resize", resize, { passive: true });
-
-  function setProgrammerHost(host) {
-    // The programmer initializes its host with null on page load. Do not
-    // interpret that layout reset as a request to close the player's zoomed world.
-    if (zoomed) {
-      if (host instanceof HTMLElement) closeZoom();
-      else {
-        resize();
-        return;
-      }
-    }
-    const nextViewport = host instanceof HTMLElement ? host : holder;
-    if (hostResizeObserver && activeViewport) hostResizeObserver.unobserve(activeViewport);
-    activeViewport = nextViewport;
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-    if (nextViewport === holder) {
-      holder.insertBefore(canvas, originalNextSibling);
-      holder.insertBefore(uiCanvas, canvas.nextSibling);
-    } else {
-      nextViewport.append(canvas, uiCanvas);
-    }
-    if (hostResizeObserver) hostResizeObserver.observe(activeViewport);
-    resize();
-  }
+  });
+  if (!viewportLifecycle) throw new Error("World viewport lifecycle module must load before the game renderer");
 
   window.DevRoadmapTopDownWorld = window.DevRoadmapTopDownWorld || {};
-  window.DevRoadmapTopDownWorld.setProgrammerHost = setProgrammerHost;
+  window.DevRoadmapTopDownWorld.setProgrammerHost = viewportLifecycle.setProgrammerHost;
   window.DevRoadmapTopDownWorld.createViewport = createViewport;
   window.DevRoadmapTopDownWorld.renderTo = renderTo;
 
-  function shouldRestoreExpandedView() {
-    if (IS_STANDALONE_GAME) return true;
-    try { return localStorage.getItem(ZOOM_STORAGE_KEY) === "true"; }
-    catch (_) { return false; }
-  }
-
-  function restoreExpandedView() {
-    if (!shouldRestoreExpandedView() || !isActive() || zoomed) return;
-    requestAnimationFrame(() => {
-      // The selected world can be restored after this module initializes.
-      // Re-check both conditions in the animation frame before opening.
-      if (shouldRestoreExpandedView() && isActive() && !zoomed) openZoom();
-    });
-  }
-
   window.addEventListener("knowcraft:current-world-change", event => {
-    const active = IS_STANDALONE_GAME || event.detail?.worldId === "topdown-2d";
-    canvas.hidden = !active;
-    uiCanvas.hidden = !active;
-    if (zoomed && !active) closeZoom();
+    const { active, zoomed: expanded } = viewportLifecycle.handleWorldChange(event);
     if (active) {
-      if (!zoomed) requestAnimationFrame(resize);
+      if (!expanded) requestAnimationFrame(resize);
       startFpsCounter();
-      restoreExpandedView();
+      viewportLifecycle.restoreExpandedView();
     } else stopFpsCounter();
   });
   canvas.hidden = !isActive();
@@ -1169,8 +1012,7 @@
   // The selected world may be restored asynchronously by the application.
   // Try immediately, on world selection, and after the browser finishes restoring
   // the page (deferred scripts and layout initializers may run in between).
-  restoreExpandedView();
-  window.addEventListener("pageshow", restoreExpandedView);
+  viewportLifecycle.restoreExpandedView();
 
   initializeTileWorld().catch(error => {
     console.warn("[TileWorld] Could not load 2D world textures:", error);

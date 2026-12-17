@@ -7,7 +7,7 @@
   <style>
     :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #10182b; color: #edf2ff; }
     body { max-width: 900px; margin: 32px auto; padding: 0 20px; }
-    canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid #52617d; border-radius: 12px; background: #111b35; }
+    canvas { display: block; width: 100%; aspect-ratio: 1 / 1; border: 1px solid #52617d; border-radius: 12px; background: #111b35; }
     #status { min-height: 3em; color: #b9c8e8; }
     a { color: #9bc8ff; }
   </style>
@@ -15,7 +15,7 @@
 <body>
   <h1>Rust + WebAssembly + WebGPU</h1>
   <p>Изолированная проверка WebGPU-пути на реальных текстурах земли, скал и кристаллов. Игровой Canvas 2D-рендерер не используется и не изменяется.</p>
-  <canvas id="rust-webgpu-canvas" width="1280" height="720"></canvas>
+  <canvas id="rust-webgpu-canvas" width="1024" height="1024"></canvas>
   <p id="status" role="status">Загрузка WASM-модуля и игровых текстур…</p>
   <p><a href="/">Вернуться в Knowcraft</a></p>
 

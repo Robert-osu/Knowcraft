@@ -32,6 +32,8 @@
 
     const layerName = options.layerName || "ground";
     const defaultTileId = options.defaultTileId || "earth";
+    const defaultTileIdAt = typeof options.defaultTileIdAt === "function"
+      ? options.defaultTileIdAt : () => defaultTileId;
     const seed = Number.isInteger(options.seed) ? options.seed : 20261216;
     const originX = chunkX * CHUNK_TILES;
     const originY = chunkY * CHUNK_TILES;
@@ -43,7 +45,7 @@
         const worldX = originX + x;
         const worldY = originY + y;
         const cell = map.getTile(worldX, worldY, layerName);
-        const tileId = cell?.tileId || defaultTileId;
+        const tileId = cell?.tileId || defaultTileIdAt(worldX, worldY) || defaultTileId;
         const kind = TILE_KIND.get(tileId);
         if (kind === undefined) {
           throw new Error("Unsupported tile id in Rust atlas: " + tileId);

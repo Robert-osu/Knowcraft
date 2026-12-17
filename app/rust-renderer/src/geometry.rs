@@ -23,6 +23,27 @@ pub struct Mesh {
     pub vertices: Vec<Vertex>,
 }
 
+
+/// Decodes the shared JS/WASM chunk ABI: [local_x, local_y, tile_kind, flags].
+pub fn decode_tile_records(bytes: &[u8]) -> Result<Vec<TileInstance>, &'static str> {
+    if bytes.len() % 4 != 0 {
+        return Err("Tile chunk data length must be divisible by four");
+    }
+    let mut tiles = Vec::with_capacity(bytes.len() / 4);
+    for record in bytes.chunks_exact(4) {
+        if u32::from(record[0]) >= CHUNK_TILES || u32::from(record[1]) >= CHUNK_TILES {
+            return Err("Tile coordinates must be inside the 32x32 chunk");
+        }
+        tiles.push(TileInstance {
+            local_x: record[0],
+            local_y: record[1],
+            tile_kind: record[2],
+            flags: record[3],
+        });
+    }
+    Ok(tiles)
+}
+
 fn color_for_kind(kind: u8) -> [f32; 3] {
     match kind {
         1 => [0.34, 0.36, 0.39], // stone

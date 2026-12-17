@@ -1,0 +1,27 @@
+{
+  "id": "initial-robot",
+  "name": "Выбор начальной формы",
+  "status": "draft",
+  "kind": "root",
+  "description": "Стартовая точка дерева эволюции. До появления персонажа игрок выбирает одну из двух начальных конструкций.",
+  "outgoing_choices": [
+    "branch-01",
+    "branch-02"
+  ],
+  "initial_choice": {
+    "id": "initial-form-choice",
+    "required": true,
+    "timing": "before_player_spawn",
+    "selection_limit": 1,
+    "persist_to_save": true,
+    "repeat_on_load": false
+  },
+  "requirements": {},
+  "changes": {
+    "attributes": {},
+    "skills": {},
+    "abilities": [],
+    "appearance": {}
+  },
+  "notes": "Этот корневой элемент является точкой выбора, а не отдельной игровой формой. Первая опция использует существующего персонажа из forms/current-explorer.json."
+}

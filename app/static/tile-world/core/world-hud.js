@@ -73,36 +73,6 @@
     function render(context, width, height, state) {
       if (!context) return;
       context.clearRect(0, 0, width, height);
-      context.save();
-      context.font = "600 11px system-ui, sans-serif";
-      context.textAlign = "left";
-      context.textBaseline = "middle";
-      const metrics = [
-        { text: `LOOP: ${state.currentFps}`, color: state.currentFps >= 50 ? "#65e6a1" : state.currentFps >= 30 ? "#ffd166" : "#ff6b6b" },
-        { text: `WORLD: ${state.renderFps}`, color: state.renderFps === 0 ? "#aab7c4" : state.renderFps >= 50 ? "#65e6a1" : state.renderFps >= 30 ? "#ffd166" : "#ff6b6b" },
-        { text: `DRAW: ${state.renderTimeMs.toFixed(1)} ms`, color: !state.renderSampleHasFrames ? "#aab7c4" : state.renderTimeMs <= 8 ? "#65e6a1" : state.renderTimeMs <= 16.7 ? "#ffd166" : "#ff6b6b" },
-        {
-          text: state.lastObstacleRenderStats
-            ? `OBS: ${state.lastObstacleRenderStats.cacheHit ? "SC" : "SB"} SH${state.lastObstacleRenderStats.shadowCacheHit ? "H" : "B"} DR${state.lastObstacleRenderStats.drawableCacheHit ? "H" : "B"} F${state.lastObstacleRenderStats.drawableFallbackItems || 0}/${state.lastObstacleRenderStats.shadowFallbackGroups || 0} P${state.lastObstacleRenderStats.prepareMs.toFixed(1)} S${state.lastObstacleRenderStats.shadowMs.toFixed(1)} D${state.lastObstacleRenderStats.drawableMs.toFixed(1)}`
-            : "OBS: --",
-          color: "#9ed8ff"
-        }
-      ];
-      const metricGap = 12;
-      const metricsWidth = metrics.reduce((total, metric) =>
-        total + context.measureText(metric.text).width, 0) + metricGap * (metrics.length - 1);
-      context.fillStyle = "rgba(8, 15, 22, 0.88)";
-      context.beginPath();
-      context.roundRect(7, 7, metricsWidth + 16, 23, 6);
-      context.fill();
-      let metricX = 15;
-      for (const metric of metrics) {
-        context.fillStyle = metric.color;
-        context.fillText(metric.text, metricX, 18.5);
-        metricX += context.measureText(metric.text).width + metricGap;
-      }
-      context.restore();
-
       const tileX = Math.floor(state.player.x / state.tileSize);
       const tileY = Math.floor(state.player.y / state.tileSize);
       const coordinateText = `${tileX}:${tileY}`;

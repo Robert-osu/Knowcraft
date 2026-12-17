@@ -26,9 +26,10 @@
     }
   }
 
-  function createScreen(registry, branches, forms) {
+  function createScreen(registry, branches, forms, gameViewport) {
     const root = element("section", "evolution-choice-screen");
     root.id = "evolution-choice-screen";
+    root.setAttribute("data-app-modal", "");
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-modal", "true");
     root.setAttribute("aria-labelledby", "evolution-choice-title");
@@ -116,26 +117,40 @@
       try { localStorage.setItem(STORAGE_KEY, selectedId); } catch (_) {}
       root.classList.add("is-closing");
       window.setTimeout(() => {
+        if (window.AppModalManager) window.AppModalManager.close(root);
+        else root.hidden = true;
         root.remove();
         document.body.classList.remove("evolution-choice-open");
-        document.querySelectorAll(".sidebar, .main").forEach(node => {
-          node.inert = false;
-          node.removeAttribute("aria-hidden");
-        });
       }, 220);
     });
 
     content.append(eyebrow, title, description, optionsGrid, confirm, footer);
     backdrop.append(content);
     root.append(backdrop);
-    document.body.append(root);
+    gameViewport.append(root);
     document.body.classList.add("evolution-choice-open");
-    document.querySelectorAll(".sidebar, .main").forEach(node => {
-      node.inert = true;
-      node.setAttribute("aria-hidden", "true");
-    });
+    if (window.AppModalManager) window.AppModalManager.open(root);
+    else root.hidden = false;
     root.focus();
     return root;
+  }
+
+  function nextFrame() {
+    return new Promise(resolve => requestAnimationFrame(() => resolve()));
+  }
+
+  async function getGameViewport() {
+    let viewport = document.querySelector(".island-zoom-overlay");
+    if (!viewport || viewport.hidden) {
+      document.querySelector(".sidebar-island-expand")?.click();
+      await nextFrame();
+      await nextFrame();
+      viewport = document.querySelector(".island-zoom-overlay");
+    }
+    if (!viewport || viewport.hidden) {
+      throw new Error("Не удалось открыть игровую область 2D-мира.");
+    }
+    return viewport;
   }
 
   async function initialize() {
@@ -157,7 +172,8 @@
         if (entry) forms[id] = await loadJson("/static/worlds/2d/evolution/" + entry.file);
       }));
 
-      createScreen(registry, branches, forms);
+      const gameViewport = await getGameViewport();
+      createScreen(registry, branches, forms, gameViewport);
     } catch (error) {
       console.error("[EvolutionChoice] Не удалось открыть экран выбора:", error);
     }

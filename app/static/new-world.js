@@ -2070,6 +2070,63 @@
     resize();
   }
 
+  function collectGameDiagnostics() {
+    const rect = canvas.getBoundingClientRect();
+    const stats = lastObstacleRenderStats || {};
+    return {
+      capturedAt: new Date().toISOString(),
+      route: window.location.pathname,
+      metrics: {
+        loopFps: currentFps,
+        worldFps: renderFps,
+        drawMs: Number(renderTimeMs.toFixed(2)),
+        sampleHasFrames: renderSampleHasFrames
+      },
+      obstacles: {
+        sceneCacheHit: Boolean(stats.cacheHit),
+        shadowCacheHit: Boolean(stats.shadowCacheHit),
+        drawableCacheHit: Boolean(stats.drawableCacheHit),
+        drawableFallbackItems: stats.drawableFallbackItems || 0,
+        shadowFallbackGroups: stats.shadowFallbackGroups || 0,
+        shadowBitmapCount: stats.shadowBitmapCount || 0,
+        drawableBitmapCount: stats.drawableBitmapCount || 0,
+        prepareMs: Number((stats.prepareMs || 0).toFixed(2)),
+        shadowMs: Number((stats.shadowMs || 0).toFixed(2)),
+        drawableMs: Number((stats.drawableMs || 0).toFixed(2)),
+        clusters: stats.clusters || 0,
+        shadowGroups: stats.shadowGroups || 0,
+        drawables: stats.drawables || 0
+      },
+      viewport: {
+        cssWidth: Math.round(rect.width),
+        cssHeight: Math.round(rect.height),
+        pixelWidth: canvas.width,
+        pixelHeight: canvas.height,
+        pixelRatio: rect.width ? Number((canvas.width / rect.width).toFixed(2)) : 0
+      },
+      playerTile: {
+        x: Math.floor(player.x / TILE_SIZE),
+        y: Math.floor(player.y / TILE_SIZE)
+      }
+    };
+  }
+
+  const diagnosticsButton = document.getElementById("game-copy-diagnostics");
+  if (diagnosticsButton) {
+    diagnosticsButton.addEventListener("click", async () => {
+      const originalLabel = diagnosticsButton.textContent;
+      try {
+        const report = JSON.stringify(collectGameDiagnostics(), null, 2);
+        await navigator.clipboard.writeText(report);
+        diagnosticsButton.textContent = "Скопировано!";
+      } catch (error) {
+        diagnosticsButton.textContent = "Не удалось скопировать";
+        console.warn("[Knowcraft diagnostics] Clipboard copy failed:", error);
+      }
+      window.setTimeout(() => { diagnosticsButton.textContent = originalLabel; }, 1800);
+    });
+  }
+
   window.DevRoadmapTopDownWorld = window.DevRoadmapTopDownWorld || {};
   window.DevRoadmapTopDownWorld.setProgrammerHost = setProgrammerHost;
   window.DevRoadmapTopDownWorld.createViewport = createViewport;

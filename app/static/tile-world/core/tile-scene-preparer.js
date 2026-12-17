@@ -39,6 +39,47 @@
       }
       return components;
     }
+    function buildRockComponents(rockCells) {
+      const pending = new Map(rockCells.map(item => [item.x + ',' + item.y + ',' + item.layerName, item]));
+      const components = [];
+      while (pending.size) {
+        const first = pending.values().next().value; pending.delete(first.x + ',' + first.y + ',' + first.layerName);
+        const cells = [first]; const queue = [first];
+        while (queue.length) {
+          const current = queue.pop();
+          for (let direction = 0; direction < 4; direction += 1) {
+            const nx = current.x + (direction === 0 ? 1 : direction === 1 ? -1 : 0);
+            const ny = current.y + (direction === 2 ? 1 : direction === 3 ? -1 : 0);
+            const key = nx + ',' + ny + ',' + current.layerName; const neighbor = pending.get(key);
+            if (neighbor && neighbor.cell.tileId === first.cell.tileId && neighbor.elevation === first.elevation) {
+              pending.delete(key); cells.push(neighbor); queue.push(neighbor);
+            }
+          }
+        }
+        components.push({ cells, tileId: first.cell.tileId, elevation: first.elevation, layerName: first.layerName, definition: first.definition });
+      }
+      return components;
+    }
+    function buildShadowComponents(rockCells) {
+      const pending = new Map(rockCells.map(item => [item.x + ',' + item.y + ',' + item.layerName, item]));
+      const components = [];
+      while (pending.size) {
+        const first = pending.values().next().value; pending.delete(first.x + ',' + first.y + ',' + first.layerName);
+        const cells = [first]; const queue = [first];
+        while (queue.length) {
+          const current = queue.pop();
+          for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+            if (dx === 0 && dy === 0) continue;
+            const key = (current.x + dx) + ',' + (current.y + dy) + ',' + current.layerName; const neighbor = pending.get(key);
+            if (neighbor && neighbor.cell.tileId === first.cell.tileId && neighbor.elevation === first.elevation) {
+              pending.delete(key); cells.push(neighbor); queue.push(neighbor);
+            }
+          }
+        }
+        components.push({ cells, tileId: first.cell.tileId, elevation: first.elevation, layerName: first.layerName });
+      }
+      return components;
+    }
     function getVisibleDrawables(scene, worldLeft, worldTop, worldRight, worldBottom) {
       const chunkSize = 16;
       const left = Math.floor(worldLeft / chunkSize);
@@ -106,6 +147,8 @@
       let scene = null;
       if (!scene) {
         const rockCells = [];
+        const localRockComponents = [];
+        const localShadowComponents = [];
         const propCells = [];
         const scanStartX = sceneCacheEnabled ? cacheStartX : startX;
         const scanStartY = sceneCacheEnabled ? cacheStartY : startY;
@@ -148,7 +191,7 @@
               const regionRevision = map.getRegionRevision(regionStartX, regionStartY, REGION_SIZE);
               let features = mapCache.get(regionKey);
               if (!features || features.revision !== regionRevision) {
-                const nextFeatures = { revision: regionRevision, rockCells: [], propCells: [] };
+                const nextFeatures = { revision: regionRevision, rockCells: [], rockComponents: [], shadowComponents: [], propCells: [] };
                 const regionEndX = regionStartX + REGION_SIZE;
                 const regionEndY = regionStartY + REGION_SIZE;
                 for (let y = regionStartY; y < regionEndY; y += 1) {
@@ -164,11 +207,14 @@
                     });
                   }
                 }
+                nextFeatures.rockComponents = buildRockComponents(nextFeatures.rockCells);
+                nextFeatures.shadowComponents = buildShadowComponents(nextFeatures.rockCells);
                 features = nextFeatures;
                 mapCache.set(regionKey, features);
               }
-              for (const item of features.rockCells) {
-                if (!view.skipElevated) rockCells.push(item);
+              if (!view.skipElevated) {
+                for (const component of features.rockComponents || []) localRockComponents.push(component);
+                for (const component of features.shadowComponents || []) localShadowComponents.push(component);
               }
               for (const item of features.propCells) {
                 const cell = item.cell || map.getTile(item.x, item.y, item.layerName);

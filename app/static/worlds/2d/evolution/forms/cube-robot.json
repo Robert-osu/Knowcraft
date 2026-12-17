@@ -5,10 +5,10 @@
   "kind": "new_player_character",
   "description": "Потенциал к огромной силе, усиленной защите, созданию конструкций и преобразованию ресурсов.",
   "implementation": {
-    "world_script": null,
-    "sprite": null,
-    "sprite_source": null,
-    "sprite_view_box": null
+    "world_script": "app/static/new-world.js",
+    "sprite": "/static/worlds/2d/characters/square-robot.svg",
+    "sprite_source": "app/static/worlds/2d/characters/square-robot.svg",
+    "sprite_view_box": "0 0 32 32"
   },
   "appearance": {
     "style": "top_down_2d",

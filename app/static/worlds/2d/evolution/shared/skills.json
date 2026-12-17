@@ -2,32 +2,32 @@
   "status": "draft",
   "skills": [
     {
-      "id": "mining",
-      "name": "Добыча",
+      "id": "scanning",
+      "name": "Сканирование",
       "status": "draft",
       "actions": [
-        "mine"
+        "scan"
       ],
       "experience_rule_ref": null
     },
     {
-      "id": "construction",
-      "name": "Строительство",
+      "id": "rock_destruction",
+      "name": "Разрушение породы",
       "status": "draft",
       "actions": [
-        "build"
+        "destroy_rock"
       ],
       "experience_rule_ref": null
     },
     {
-      "id": "demolition",
-      "name": "Разрушение",
+      "id": "movement",
+      "name": "Передвижение",
       "status": "draft",
       "actions": [
-        "destroy"
+        "move"
       ],
       "experience_rule_ref": null
     }
   ],
-  "notes": "Навыки развиваются от фактически выполненных действий. Формулы и ограничения пока не определены."
+  "notes": "Каждый навык развивается отдельно и независимо от остальных по мере выполнения роботом соответствующих действий. Опыт одного навыка не повышает другие навыки. Формулы начисления опыта, уровни и ограничения пока не определены."
 }

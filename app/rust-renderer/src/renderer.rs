@@ -23,14 +23,13 @@ pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<
             force_fallback_adapter: false,
         })
         .await
-        .map_err(|error| JsValue::from_str(&format!("No compatible WebGPU adapter: {error}")))?;
+        .ok_or_else(|| JsValue::from_str("No compatible WebGPU adapter was found"))?;
     let (device, queue) = adapter
         .request_device(&wgpu::DeviceDescriptor {
             label: Some("Knowcraft WebGPU device"),
             required_features: wgpu::Features::empty(),
             required_limits: wgpu::Limits::downlevel_defaults(),
             memory_hints: wgpu::MemoryHints::MemoryUsage,
-            trace: wgpu::Trace::Off,
         })
         .await
         .map_err(|error| JsValue::from_str(&format!("Could not request WebGPU device: {error}")))?;

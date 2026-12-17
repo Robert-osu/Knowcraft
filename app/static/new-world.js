@@ -144,6 +144,7 @@
   let lastObstacleRenderStats = null;
   let groundLayerState = { buffer: null, bounds: null, scale: 1 };
   let explorerImage = null;
+  let activePlayerSpriteSize = TILE_SIZE;
   let savedFacingAngle = 0;
   try {
     const storedAngle = Number(localStorage.getItem(DIRECTION_STORAGE_KEY));
@@ -151,10 +152,14 @@
   } catch (_) { /* Storage may be unavailable. */ }
   const player = { x: TILE_SIZE / 2, y: TILE_SIZE / 2, facingAngle: savedFacingAngle };
 
-  function setPlayerSprite(spritePath) {
+  function setPlayerSprite(spritePath, spriteSize = TILE_SIZE) {
     if (typeof spritePath !== "string" || !spritePath.startsWith("/static/worlds/2d/characters/")) {
       spritePath = DEFAULT_PLAYER_SPRITE;
+      spriteSize = TILE_SIZE;
     }
+    activePlayerSpriteSize = Number.isFinite(Number(spriteSize))
+      ? Math.max(TILE_SIZE, Math.min(TILE_SIZE * 2, Number(spriteSize)))
+      : TILE_SIZE;
     if (!explorerImage) explorerImage = new Image();
     explorerImage.onload = resize;
     explorerImage.onerror = () => {
@@ -165,7 +170,13 @@
   }
 
   window.addEventListener("knowcraft:player-sprite-change", event => {
-    setPlayerSprite(event.detail?.sprite || DEFAULT_PLAYER_SPRITE);
+    const sprite = event.detail?.sprite || DEFAULT_PLAYER_SPRITE;
+    const spriteSize = event.detail?.spriteSize || TILE_SIZE;
+    setPlayerSprite(sprite, spriteSize);
+    try {
+      localStorage.setItem("knowcraft-selected-player-sprite", sprite);
+      localStorage.setItem("knowcraft-selected-player-sprite-size", String(spriteSize));
+    } catch (_) { /* Storage may be unavailable. */ }
   });
   const pressedKeys = new Set();
   const MOVE_SPEED = 150;
@@ -376,6 +387,7 @@
     sceneFrameState.tileWorld = tileWorld;
     sceneFrameState.obstacleSceneRevision = obstacleSceneRevision;
     sceneFrameState.explorerImage = explorerImage;
+    sceneFrameState.playerSpriteSize = activePlayerSpriteSize;
     sceneFrameState.settling = settling;
     sceneFrameState.movementPhase = movementPhase;
     sceneFrameState.scanHeld = scanState.held;
@@ -441,9 +453,19 @@
     explorerImage.onload = resize;
     explorerImage.onerror = () => {
       if (explorerImage.src.endsWith(DEFAULT_PLAYER_SPRITE)) return;
-      setPlayerSprite(DEFAULT_PLAYER_SPRITE);
+      setPlayerSprite(DEFAULT_PLAYER_SPRITE, TILE_SIZE);
     };
-    setPlayerSprite(window.KnowcraftSelectedPlayerSprite || DEFAULT_PLAYER_SPRITE);
+    let savedSprite = DEFAULT_PLAYER_SPRITE;
+    let savedSpriteSize = TILE_SIZE;
+    try {
+      savedSprite = window.KnowcraftSelectedPlayerSprite
+        || localStorage.getItem("knowcraft-selected-player-sprite")
+        || DEFAULT_PLAYER_SPRITE;
+      savedSpriteSize = window.KnowcraftSelectedPlayerSpriteSize
+        || Number(localStorage.getItem("knowcraft-selected-player-sprite-size"))
+        || TILE_SIZE;
+    } catch (_) { /* Storage may be unavailable. */ }
+    setPlayerSprite(savedSprite, savedSpriteSize);
     const registry = api.TileRegistry.createRegistry();
     entityDefinitions.forEach(entity => {
       const source = entity.texture;

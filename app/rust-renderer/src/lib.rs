@@ -1,4 +1,5 @@
 use wasm_bindgen::prelude::*;
+mod camera;
 mod chunks;
 mod geometry;
 mod renderer;
@@ -8,7 +9,7 @@ pub fn initialize() {
     console_error_panic_hook::set_once();
 }
 
-/// Initializes WebGPU on the supplied canvas and draws a test triangle.
+/// Initializes WebGPU on the supplied canvas and draws a deterministic terrain chunk.
 /// This entry point is deliberately separate from the production game renderer.
 #[wasm_bindgen]
 pub async fn start(canvas_id: &str) -> Result<(), JsValue> {

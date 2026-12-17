@@ -24,6 +24,13 @@ pub struct Mesh {
     pub vertices: Vec<Vertex>,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct SceneMesh {
+    pub ground: Mesh,
+    pub shadows: Mesh,
+    pub drawables: Mesh,
+}
+
 /// Shared JS/WASM ABI: [local_x, local_y, tile_kind, flags] per tile.
 pub fn decode_tile_records(bytes: &[u8]) -> Result<Vec<TileInstance>, &'static str> {
     if bytes.len() % 4 != 0 {
@@ -181,13 +188,13 @@ pub fn build_scene_mesh(
         Ok([atlas_rects[offset], atlas_rects[offset + 1],
             atlas_rects[offset + 2], atlas_rects[offset + 3]])
     };
-    let mut mesh = Mesh { vertices: Vec::with_capacity(tiles.len() * 18) };
+    let mut mesh = SceneMesh::default();
 
     // Ground is rendered first, matching the Canvas renderer's terrain pass.
     for tile in tiles.iter().filter(|tile| tile.tile_kind == 0) {
         let x = f32::from(tile.local_x) * TILE_SIZE;
         let y = f32::from(tile.local_y) * TILE_SIZE;
-        append_quad(&mut mesh, [[x, y], [x + TILE_SIZE, y],
+        append_quad(&mut mesh.ground, [[x, y], [x + TILE_SIZE, y],
             [x, y + TILE_SIZE], [x + TILE_SIZE, y + TILE_SIZE]],
             rect_for(tile.tile_kind)?, tile.flags);
     }
@@ -203,7 +210,7 @@ pub fn build_scene_mesh(
             let alpha = 0.035 + f32::from(6 - step) * 0.018;
             let shadow_x = x + elevation * 0.48 + f32::from(step) * TILE_SIZE * 0.13;
             let shadow_y = y - elevation * 0.28 - f32::from(step) * TILE_SIZE * 0.075;
-            append_quad_tinted(&mut mesh,
+            append_quad_tinted(&mut mesh.shadows,
                 [[shadow_x, shadow_y], [shadow_x + TILE_SIZE, shadow_y],
                  [shadow_x, shadow_y + TILE_SIZE],
                  [shadow_x + TILE_SIZE, shadow_y + TILE_SIZE]],
@@ -232,7 +239,7 @@ pub fn build_scene_mesh(
                 if elevation > lower {
                     let face_rect = [rect[0], rect[1] + (rect[3] - rect[1]) * 0.62,
                         rect[2], rect[3]];
-                    append_quad(&mut mesh,
+                    append_quad(&mut mesh.drawables,
                         [[x, y - elevation], [x + TILE_SIZE, y - elevation],
                          [x, y - lower], [x + TILE_SIZE, y - lower]],
                         face_rect, tile.flags);
@@ -248,7 +255,7 @@ pub fn build_scene_mesh(
                     rect[0] + (rect[2] - rect[0]) * (phase_x + 0.25),
                     rect[1] + (rect[3] - rect[1]) * (phase_y + 0.25),
                 ];
-                append_quad(&mut mesh,
+                append_quad(&mut mesh.drawables,
                     [[x, y - elevation], [x + TILE_SIZE, y - elevation],
                      [x, y + TILE_SIZE - elevation],
                      [x + TILE_SIZE, y + TILE_SIZE - elevation]],
@@ -284,11 +291,13 @@ mod tests {
         let mesh = build_scene_mesh(&tiles, &rects).unwrap();
         // Earth: 6, five shadow layers: 30, cliff face + top: 12,
         // crystal prop: 6 vertices.
-        assert_eq!(mesh.vertices.len(), 54);
-        assert!((mesh.vertices[6].color[3] - 0.053).abs() < 1e-6);
-        assert_eq!(mesh.vertices[36].position, [TILE_SIZE, -23.0]);
-        assert_eq!(mesh.vertices[42].position, [TILE_SIZE, -23.0]);
-        assert_eq!(mesh.vertices[48].position, [2.0 * TILE_SIZE - 12.0, -28.0]);
+        assert_eq!(mesh.ground.vertices.len(), 6);
+        assert_eq!(mesh.shadows.vertices.len(), 30);
+        assert_eq!(mesh.drawables.vertices.len(), 18);
+        assert!((mesh.shadows.vertices[0].color[3] - 0.053).abs() < 1e-6);
+        assert_eq!(mesh.drawables.vertices[0].position, [TILE_SIZE, -23.0]);
+        assert_eq!(mesh.drawables.vertices[6].position, [TILE_SIZE, -23.0]);
+        assert_eq!(mesh.drawables.vertices[12].position, [2.0 * TILE_SIZE - 12.0, -28.0]);
     }
 
     #[test]

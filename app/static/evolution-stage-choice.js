@@ -85,7 +85,7 @@
       card.dataset.optionId = option.id;
 
       const frame = element("img", "evolution-stage-choice-card-art");
-      frame.src = ASSET_ROOT + "choice" + (index + 1) + ".png";
+      frame.src = ASSET_ROOT + "choice.png";
       frame.alt = "";
       frame.draggable = false;
       card.append(frame);

@@ -488,70 +488,6 @@
     });
   }
 
-  function drawMiningStatus(width, height) {
-    if (miningMode === "off") return;
-    const centerX = width / 2;
-    const centerY = Math.max(42, height * 0.16);
-    const radius = 17;
-    const now = Date.now();
-    const transitioning = miningMode === "preparing" || miningMode === "disabling";
-    const transitionRemaining = Math.max(0, miningTransitionEndsAt - now);
-    const strikeRemaining = Math.max(0, nextMiningAt - now);
-    const progress = transitioning
-      ? Math.max(0, Math.min(1, 1 - transitionRemaining / (miningTransitionDuration * 1000)))
-      : miningMode === "active"
-        ? Math.max(0, Math.min(1, 1 - strikeRemaining / (MINING_INTERVAL * 1000)))
-        : 1;
-    const labels = { preparing: "ПОДГОТОВКА", active: `УДАР ЧЕРЕЗ ${(strikeRemaining / 1000).toFixed(1)} С`, disabling: "ОТКЛЮЧЕНИЕ" };
-    const glyphs = { preparing: "◷", active: "⛏", disabling: "⏻" };
-
-    if (!uiContext) return;
-    uiContext.save();
-    uiContext.fillStyle = "rgba(15, 20, 24, 0.88)";
-    uiContext.beginPath();
-    uiContext.arc(centerX, centerY, 25, 0, Math.PI * 2);
-    uiContext.fill();
-    uiContext.lineWidth = 3;
-    uiContext.strokeStyle = "rgba(255, 209, 90, 0.24)";
-    uiContext.beginPath();
-    uiContext.arc(centerX, centerY, radius, 0, Math.PI * 2);
-    uiContext.stroke();
-    uiContext.strokeStyle = "#ffd15a";
-    uiContext.lineCap = "round";
-    uiContext.beginPath();
-    uiContext.arc(centerX, centerY, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-    uiContext.stroke();
-    uiContext.fillStyle = "#ffd15a";
-    if (miningMode === "preparing") {
-      // Draw the preparation clock geometrically so its center does not depend
-      // on the font's glyph metrics (the ◷ character is visually offset).
-      uiContext.save();
-      uiContext.translate(centerX, centerY);
-      uiContext.lineWidth = 1.8;
-      uiContext.lineCap = "round";
-      uiContext.beginPath();
-      uiContext.arc(0, 0, 6.5, 0, Math.PI * 2);
-      uiContext.stroke();
-      uiContext.beginPath();
-      uiContext.moveTo(0, 0);
-      uiContext.lineTo(0, -3.8);
-      uiContext.moveTo(0, 0);
-      uiContext.lineTo(3.2, 1.8);
-      uiContext.stroke();
-      uiContext.restore();
-    } else {
-      uiContext.font = "600 18px system-ui, sans-serif";
-      uiContext.textAlign = "center";
-      uiContext.textBaseline = "middle";
-      uiContext.fillText(glyphs[miningMode], centerX, centerY);
-    }
-    uiContext.fillStyle = "#fff0c2";
-    uiContext.font = "600 10px system-ui, sans-serif";
-    uiContext.textAlign = "center";
-    uiContext.textBaseline = "middle";
-    uiContext.fillText(labels[miningMode], centerX, centerY + 37);
-    uiContext.restore();
-  }
 
   function drawDurabilityBars(width, height) {
     miningEffectsRenderer.drawDurabilityBars(
@@ -631,54 +567,20 @@
   }
 
   function drawUI(width, height) {
-    if (!uiContext) return;
-    uiContext.clearRect(0, 0, width, height);
-    uiContext.save();
-    uiContext.font = "600 11px system-ui, sans-serif";
-    uiContext.textAlign = "left";
-    uiContext.textBaseline = "middle";
-    const performanceMetrics = [
-      { text: `LOOP: ${currentFps}`, color: currentFps >= 50 ? "#65e6a1" : currentFps >= 30 ? "#ffd166" : "#ff6b6b" },
-      { text: `WORLD: ${renderFps}`, color: renderFps === 0 ? "#aab7c4" : renderFps >= 50 ? "#65e6a1" : renderFps >= 30 ? "#ffd166" : "#ff6b6b" },
-      { text: `DRAW: ${renderTimeMs.toFixed(1)} ms`, color: !renderSampleHasFrames ? "#aab7c4" : renderTimeMs <= 8 ? "#65e6a1" : renderTimeMs <= 16.7 ? "#ffd166" : "#ff6b6b" },
-      { text: lastObstacleRenderStats
-          ? `OBS: ${lastObstacleRenderStats.cacheHit ? "SC" : "SB"} SH${lastObstacleRenderStats.shadowCacheHit ? "H" : "B"} DR${lastObstacleRenderStats.drawableCacheHit ? "H" : "B"} F${lastObstacleRenderStats.drawableFallbackItems || 0}/${lastObstacleRenderStats.shadowFallbackGroups || 0} P${lastObstacleRenderStats.prepareMs.toFixed(1)} S${lastObstacleRenderStats.shadowMs.toFixed(1)} D${lastObstacleRenderStats.drawableMs.toFixed(1)}`
-          : "OBS: --", color: "#9ed8ff" }
-    ];
-    const metricGap = 12;
-    const metricsWidth = performanceMetrics.reduce((total, metric) =>
-      total + uiContext.measureText(metric.text).width, 0) + metricGap * (performanceMetrics.length - 1);
-    uiContext.fillStyle = "rgba(8, 15, 22, 0.88)";
-    uiContext.beginPath();
-    uiContext.roundRect(7, 7, metricsWidth + 16, 23, 6);
-    uiContext.fill();
-    let metricX = 15;
-    for (const metric of performanceMetrics) {
-      uiContext.fillStyle = metric.color;
-      uiContext.fillText(metric.text, metricX, 18.5);
-      metricX += uiContext.measureText(metric.text).width + metricGap;
-    }
-    uiContext.restore();
-
-    // Keep world coordinates on the independent UI canvas.
-    const tileX = Math.floor(player.x / TILE_SIZE);
-    const tileY = Math.floor(player.y / TILE_SIZE);
-    const coordinateText = `${tileX}:${tileY}`;
-    uiContext.save();
-    uiContext.font = "600 12px system-ui, sans-serif";
-    uiContext.textBaseline = "middle";
-    const textWidth = uiContext.measureText(coordinateText).width;
-    const panelX = 10;
-    const panelY = height - 30;
-    uiContext.fillStyle = "rgba(15, 20, 24, 0.72)";
-    uiContext.beginPath();
-    uiContext.roundRect(panelX, panelY, textWidth + 18, 20, 6);
-    uiContext.fill();
-    uiContext.fillStyle = "#e8f7fa";
-    uiContext.fillText(coordinateText, panelX + 9, panelY + 10);
-    uiContext.restore();
-
-    drawMiningStatus(width, height);
+    worldHudRenderer.render(uiContext, width, height, {
+      currentFps,
+      renderFps,
+      renderTimeMs,
+      renderSampleHasFrames,
+      lastObstacleRenderStats,
+      player,
+      tileSize: TILE_SIZE,
+      miningMode,
+      miningTransitionEndsAt,
+      miningTransitionDuration,
+      miningInterval: MINING_INTERVAL,
+      nextMiningAt
+    });
   }
 
   function resizeUI() {

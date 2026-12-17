@@ -8,8 +8,11 @@ body.evolution-choice-open {
   z-index: 20;
   display: grid;
   place-items: center;
-  padding: clamp(18px, 4vw, 64px);
-  overflow: auto;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(10px, 2vh, 20px) clamp(12px, 2vw, 24px);
+  overflow: hidden;
   border-radius: 18px;
   color: #edf4ff;
   background: #07111f;
@@ -25,7 +28,7 @@ body.evolution-choice-open {
   inset: 0;
   display: grid;
   place-items: center;
-  overflow-y: auto;
+  overflow: hidden;
   background:
     radial-gradient(ellipse at 50% 8%, rgba(59, 111, 174, .24), transparent 48%),
     radial-gradient(ellipse at 85% 90%, rgba(34, 112, 126, .12), transparent 38%),
@@ -45,9 +48,12 @@ body.evolution-choice-open {
 }
 .evolution-choice-content {
   position: relative;
-  width: min(1080px, 100%);
+  width: min(1000px, 100%);
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
   margin: auto;
-  padding: clamp(18px, 3vw, 42px) 0;
+  padding: 8px 0;
   text-align: center;
 }
 .evolution-choice-eyebrow {
@@ -57,9 +63,9 @@ body.evolution-choice-open {
   letter-spacing: .24em;
 }
 .evolution-choice-content h1 {
-  margin: 16px 0 10px;
+  margin: 8px 0 6px;
   color: #f3f7ff;
-  font-size: clamp(30px, 5vw, 54px);
+  font-size: clamp(25px, 3.4vw, 40px);
   font-weight: 750;
   letter-spacing: -.045em;
   line-height: 1.08;
@@ -68,23 +74,24 @@ body.evolution-choice-open {
   max-width: 590px;
   margin: 0 auto;
   color: #a8b8ca;
-  font-size: clamp(14px, 1.6vw, 17px);
-  line-height: 1.65;
+  font-size: clamp(12px, 1.25vw, 15px);
+  line-height: 1.4;
 }
 .evolution-choice-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(14px, 2vw, 22px);
-  margin: clamp(28px, 5vh, 48px) auto 26px;
+  gap: clamp(10px, 1.5vw, 18px);
+  margin: clamp(12px, 2vh, 20px) auto 12px;
   text-align: left;
 }
 .evolution-choice-card {
   position: relative;
   display: flex;
-  min-height: 330px;
+  min-height: 0;
+  min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  padding: clamp(20px, 3vw, 30px);
+  padding: clamp(12px, 1.8vw, 20px);
   overflow: hidden;
   border: 1px solid rgba(154, 190, 220, .2);
   border-radius: 20px;
@@ -114,9 +121,11 @@ body.evolution-choice-open {
 .evolution-choice-placeholder {
   display: grid;
   width: 100%;
-  height: 150px;
+  height: clamp(76px, 15vh, 118px);
+  min-height: 0;
+  flex: 0 1 auto;
   place-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 10px;
   border: 1px solid rgba(151, 191, 220, .12);
   border-radius: 13px;
   background:
@@ -124,8 +133,8 @@ body.evolution-choice-open {
     rgba(5, 17, 30, .35);
 }
 .evolution-choice-character {
-  width: 112px;
-  height: 112px;
+  width: min(92px, 70%);
+  height: min(92px, 70%);
   object-fit: contain;
   image-rendering: pixelated;
   filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .42));
@@ -146,12 +155,12 @@ body.evolution-choice-open {
   max-width: 390px;
   margin: 0;
   color: #aabbd0;
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.4;
 }
 .evolution-choice-card-detail {
   margin-top: auto;
-  padding-top: 22px;
+  padding-top: 10px;
   color: #728da6;
   font-size: 11px;
   letter-spacing: .04em;
@@ -181,8 +190,8 @@ body.evolution-choice-open {
 }
 .evolution-choice-confirm {
   min-width: min(310px, 100%);
-  min-height: 52px;
-  padding: 13px 24px;
+  min-height: 44px;
+  padding: 10px 20px;
   border: 1px solid rgba(124, 225, 241, .55);
   border-radius: 12px;
   color: #061622;
@@ -210,7 +219,7 @@ body.evolution-choice-open {
   align-items: center;
   flex-wrap: wrap;
   gap: 12px 18px;
-  margin-top: 28px;
+  margin-top: 12px;
 }
 .evolution-choice-step {
   color: #648ba3;
@@ -223,16 +232,38 @@ body.evolution-choice-open {
   font-size: 11px;
 }
 @media (max-width: 680px) {
-  .evolution-choice-screen { align-items: start; padding: 16px; }
-  .evolution-choice-content { padding: 24px 0; }
-  .evolution-choice-options { grid-template-columns: 1fr; margin-top: 24px; }
-  .evolution-choice-card { min-height: 260px; }
-  .evolution-choice-preview, .evolution-choice-placeholder { height: 110px; margin-bottom: 14px; }
-  .evolution-choice-character { width: 88px; height: 88px; }
-  .evolution-choice-footer { flex-direction: column; gap: 8px; }
+  .evolution-choice-screen { padding: 8px; }
+  .evolution-choice-content { padding: 4px 0; }
+  .evolution-choice-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px auto; }
+  .evolution-choice-card { min-height: 0; padding: 10px; border-radius: 12px; }
+  .evolution-choice-preview, .evolution-choice-placeholder { height: clamp(54px, 10vh, 76px); margin-bottom: 8px; }
+  .evolution-choice-character { width: 58px; height: 58px; }
+  .evolution-choice-card h2 { font-size: 16px; }
+  .evolution-choice-card-copy { font-size: 11px; line-height: 1.3; }
+  .evolution-choice-footer { flex-direction: row; gap: 6px 10px; margin-top: 8px; }
+  .evolution-choice-confirm { min-height: 38px; padding: 8px 14px; }
+  .evolution-choice-step, .evolution-choice-footnote { font-size: 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .evolution-choice-screen,
   .evolution-choice-card,
   .evolution-choice-confirm { transition: none; }
+}
+
+/* Compact layout for shorter game viewports: keep the complete choice visible without scrolling. */
+@container (max-height: 650px) {
+  .evolution-choice-screen { padding: 8px 14px; }
+  .evolution-choice-content { padding: 2px 0; }
+  .evolution-choice-content h1 { margin: 5px 0 4px; font-size: clamp(22px, 3vw, 32px); }
+  .evolution-choice-description { font-size: 12px; line-height: 1.3; }
+  .evolution-choice-options { gap: 10px; margin: 10px auto 8px; }
+  .evolution-choice-card { padding: 10px 12px; border-radius: 13px; }
+  .evolution-choice-preview, .evolution-choice-placeholder { height: clamp(48px, 10cqh, 76px); margin-bottom: 7px; }
+  .evolution-choice-character { width: 58px; height: 58px; }
+  .evolution-choice-status { margin-bottom: 4px; font-size: 9px; }
+  .evolution-choice-card h2 { margin-bottom: 4px; font-size: 17px; }
+  .evolution-choice-card-copy { font-size: 11px; line-height: 1.3; }
+  .evolution-choice-card-detail { padding-top: 6px; font-size: 9px; }
+  .evolution-choice-confirm { min-height: 38px; padding: 8px 16px; }
+  .evolution-choice-footer { gap: 6px 10px; margin-top: 7px; }
 }

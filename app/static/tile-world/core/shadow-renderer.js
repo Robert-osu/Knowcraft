@@ -117,72 +117,104 @@
         return { bitmaps, fallbackGroups };
       }
 
-      function getCachedShadowBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom) {
-        const behindGroups = [];
-        const frontGroups = [];
-        // A sorted depth index makes the per-frame cache lookup logarithmic.
-        // Cluster order itself is retained for cell.clusterIndex references.
-        if (!scene.sortedClusterDepths) {
-          scene.sortedClusterDepths = scene.clusters
-            .map(cluster => cluster.depth)
-            .sort((a, b) => a - b);
-        }
-        let low = 0;
-        let high = scene.sortedClusterDepths.length;
-        while (low < high) {
-          const middle = (low + high) >>> 1;
-          if (scene.sortedClusterDepths[middle] <= splitDepth) low = middle + 1;
-          else high = middle;
-        }
-        const cacheKey = String(low);
+      function getCachedShadowBitmaps(scene, tileWidth, tileHeight, zoom) {
+        // Prepare immutable shadow groups by their source depth. The player's
+        // depth is consulted only while compositing each cached group.
+        const cacheKey = "static";
         if (!scene.shadowBitmapCache) scene.shadowBitmapCache = new Map();
-        let cached = scene.shadowBitmapCache.get(cacheKey);
-        if (cached) {
+        const existing = scene.shadowBitmapCache.get(cacheKey);
+        if (existing) {
           scene.shadowBitmapCache.delete(cacheKey);
-          scene.shadowBitmapCache.set(cacheKey, cached);
-          bitmapCache.touch(cached);
-          return { ...cached, cacheHit: true };
+          scene.shadowBitmapCache.set(cacheKey, existing);
+          bitmapCache.touch(existing);
+          return { ...existing, cacheHit: true };
         }
-  
+
+        const CHUNK_TILES = 16;
+        const bucketsByDepth = new Map();
         for (const shadowGroup of scene.shadowGroups) {
-          const behind = [];
-          const front = [];
+          const depthGroups = new Map();
           for (const cell of shadowGroup) {
             const cluster = scene.clusters[cell.clusterIndex];
             if (!cluster) continue;
-            (cluster.depth <= splitDepth ? behind : front).push(cell);
+            let cells = depthGroups.get(cluster.depth);
+            if (!cells) {
+              cells = [];
+              depthGroups.set(cluster.depth, cells);
+            }
+            cells.push(cell);
           }
-          if (behind.length) behindGroups.push(behind);
-          if (front.length) frontGroups.push(front);
+          for (const [depth, cells] of depthGroups) {
+            const chunkGroups = new Map();
+            for (const cell of cells) {
+              const key = Math.floor(cell.x / CHUNK_TILES) + ":" +
+                Math.floor(cell.y / CHUNK_TILES);
+              let chunk = chunkGroups.get(key);
+              if (!chunk) {
+                chunk = [];
+                chunkGroups.set(key, chunk);
+              }
+              chunk.push(cell);
+            }
+            let buckets = bucketsByDepth.get(depth);
+            if (!buckets) {
+              buckets = new Map();
+              bucketsByDepth.set(depth, buckets);
+            }
+            for (const [key, chunk] of chunkGroups) {
+              let bucket = buckets.get(key);
+              if (!bucket) {
+                bucket = { depth, groups: [] };
+                buckets.set(key, bucket);
+              }
+              // Preserve the original shadow-group boundary: elevation and
+              // silhouette compositing are performed per original group.
+              bucket.groups.push(chunk);
+            }
+          }
         }
-        const behindResult = createShadowBitmaps(behindGroups, tileWidth, tileHeight, zoom);
-        const frontResult = createShadowBitmaps(frontGroups, tileWidth, tileHeight, zoom);
-        const behindBitmaps = behindResult.bitmaps;
-        const frontBitmaps = frontResult.bitmaps;
-        const pixelCount = [...behindBitmaps, ...frontBitmaps]
-          .reduce((total, bitmap) => total + bitmap.width * bitmap.height, 0);
-        cached = {
-          behind: behindBitmaps,
-          front: frontBitmaps,
-          fallbackBehind: behindResult.fallbackGroups,
-          fallbackFront: frontResult.fallbackGroups,
-          pixelCount
-        };
+
+        const operations = [];
+        const bitmaps = [];
+        const fallbackGroups = [];
+        let pixelCount = 0;
+        for (const buckets of bucketsByDepth.values()) {
+          for (const bucket of buckets.values()) {
+            const bitmap = createShadowBitmap(bucket.groups, tileWidth, tileHeight, zoom);
+            if (bitmap) {
+              bitmap.depth = bucket.depth;
+              bitmaps.push(bitmap);
+              operations.push({ bitmap, depth: bucket.depth });
+              pixelCount += bitmap.width * bitmap.height;
+            } else {
+              for (const group of bucket.groups) {
+                const fallback = { cells: group, depth: bucket.depth };
+                fallbackGroups.push(fallback);
+                operations.push({ group: fallback, depth: bucket.depth });
+              }
+            }
+          }
+        }
+        operations.sort((a, b) => a.depth - b.depth);
+        const cached = { bitmaps, fallbackGroups, operations, pixelCount };
         if (!bitmapCache.retain(scene, "shadowBitmapCache", cacheKey, cached)) {
-          // An oversized variant cannot fit the shared bitmap budget. Remember
-          // the direct-draw fallback so we do not rebuild and discard the same
-          // large offscreen canvases on every animation frame.
-          for (const bitmap of [...behindBitmaps, ...frontBitmaps]) {
+          for (const bitmap of bitmaps) {
             bitmap.canvas.width = 0;
             bitmap.canvas.height = 0;
           }
-          cached = {
-            behind: [],
-            front: [],
-            fallbackBehind: behindGroups.flat(),
-            fallbackFront: frontGroups.flat(),
-            pixelCount: 0
-          };
+          cached.bitmaps = [];
+          cached.pixelCount = 0;
+          cached.operations = [];
+          for (const buckets of bucketsByDepth.values()) {
+            for (const bucket of buckets.values()) {
+              for (const group of bucket.groups) {
+                const fallback = { cells: group, depth: bucket.depth };
+                cached.fallbackGroups.push(fallback);
+                cached.operations.push({ group: fallback, depth: bucket.depth });
+              }
+            }
+          }
+          cached.operations.sort((a, b) => a.depth - b.depth);
           scene.shadowBitmapCache.set(cacheKey, cached);
         }
         return { ...cached, cacheHit: false };

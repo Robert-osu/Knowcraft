@@ -182,6 +182,8 @@
   let resizeObserver = null;
   let hostResizeObserver = null;
   let tileWorld = null;
+  // Changes only when a rock/crystal obstacle is mined or otherwise edited.
+  let obstacleSceneRevision = 0;
   let groundBuffer = null;
   let groundBufferBounds = null;
   let groundBufferScale = 1;
@@ -539,7 +541,8 @@
       worldX: worldLeft,
       worldY: worldTop,
       defaultTileId: "earth",
-      variationProvider: tileWorld.variationProvider
+      variationProvider: tileWorld.variationProvider,
+      sceneCacheRevision: obstacleSceneRevision
     };
 
     // Draw the ground first, then sort rock outcrops by their lower contact
@@ -810,6 +813,7 @@
         breaks = remainingHitPoints === 0;
         if (breaks) {
           tileWorld.map.setTile(tileX, tileY, "earth", "ground");
+          obstacleSceneRevision += 1;
           // Only this terrain chunk becomes dirty. Other chunk bitmaps survive
           // and are reused when the viewport buffer is composed again.
           invalidateGroundChunk(tileX, tileY);

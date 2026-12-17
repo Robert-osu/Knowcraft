@@ -1545,19 +1545,31 @@
   function closeZoom() {
     if (!zoomed || !overlay) return;
 
-    // Close and detach the overlay before triggering any redraw. A rendering
-    // error must never leave the full-screen layer covering the application.
+    // Hide the overlay first. Closing must remain visible even if canvas
+    // reparenting, modal-manager notifications, or redraws fail afterwards.
     zoomed = false;
     try { localStorage.removeItem(ZOOM_STORAGE_KEY); } catch (_) { /* Storage may be unavailable. */ }
-    holder.insertBefore(groundCanvas, canvas);
-    holder.insertBefore(canvas, originalNextSibling);
-    holder.insertBefore(uiCanvas, canvas.nextSibling);
-    activeViewport = holder;
-    if (window.AppModalManager) window.AppModalManager.close(overlay);
-    overlay.classList.remove("is-open");
     overlay.hidden = true;
+    overlay.classList.remove("is-open");
     overlay.removeAttribute("aria-modal");
     document.body.classList.remove("island-zoom-open");
+
+    try {
+      holder.insertBefore(groundCanvas, canvas);
+      holder.insertBefore(canvas, originalNextSibling);
+      holder.insertBefore(uiCanvas, canvas.nextSibling);
+      activeViewport = holder;
+    } catch (error) {
+      console.error("[2D world] Failed to restore game canvases:", error);
+    }
+
+    // The manager notifies other systems; it must not be able to prevent
+    // the overlay from closing if one of its subscribers throws.
+    try {
+      if (window.AppModalManager) window.AppModalManager.close(overlay);
+    } catch (error) {
+      console.error("[2D world] Modal manager close failed:", error);
+    }
 
     pressedKeys.clear();
     settling = false;
@@ -1573,8 +1585,12 @@
     inspectedEntity = null;
     stopMovementLoop();
 
-    // Redraw only after the modal is already closed.
-    resize();
+    // Redraw only after the modal is already hidden.
+    try {
+      resize();
+    } catch (error) {
+      console.error("[2D world] Redraw after closing failed:", error);
+    }
     holder.querySelector(".sidebar-island-expand")?.focus();
   }
 

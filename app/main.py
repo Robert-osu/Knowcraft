@@ -57,6 +57,11 @@ class SubjectCreate(BaseModel):
         return value.strip()
 
 
+@app.get("/game", include_in_schema=False)
+def standalone_game():
+    return FileResponse(BASE_DIR / "static" / "index.html")
+
+
 @app.get("/", include_in_schema=False)
 def index():
     return FileResponse(BASE_DIR / "static" / "index.html")

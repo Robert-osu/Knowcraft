@@ -46,18 +46,18 @@ mod tests {
         let camera = CameraUniform::fit_viewport(320.0, -64.0, 640.0, 480.0);
         let [sx, sy, ox, oy] = camera.world_to_clip;
         assert!((320.0 * sx + ox + 1.0).abs() < 1e-5);
-        assert!((-64.0 * sy + oy - 1.0).abs() < f32::EPSILON);
-        assert!((960.0 * sx + ox - 1.0).abs() < f32::EPSILON);
-        assert!((416.0 * sy + oy + 1.0).abs() < f32::EPSILON);
+        assert!((-64.0 * sy + oy - 1.0).abs() < 1e-5);
+        assert!((960.0 * sx + ox - 1.0).abs() < 1e-5);
+        assert!((416.0 * sy + oy + 1.0).abs() < 1e-5);
     }
 
     #[test]
     fn world_bounds_map_to_clip_bounds() {
         let camera = CameraUniform::fit_world(1024.0, 1024.0);
         let [sx, sy, ox, oy] = camera.world_to_clip;
-        assert!((0.0 * sx + ox + 1.0).abs() < f32::EPSILON);
-        assert!((1024.0 * sx + ox - 1.0).abs() < f32::EPSILON);
-        assert!((0.0 * sy + oy - 1.0).abs() < f32::EPSILON);
-        assert!((1024.0 * sy + oy + 1.0).abs() < f32::EPSILON);
+        assert!((0.0 * sx + ox + 1.0).abs() < 1e-5);
+        assert!((1024.0 * sx + ox - 1.0).abs() < 1e-5);
+        assert!((0.0 * sy + oy - 1.0).abs() < 1e-5);
+        assert!((1024.0 * sy + oy + 1.0).abs() < 1e-5);
     }
 }

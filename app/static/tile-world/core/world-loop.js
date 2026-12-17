@@ -1,0 +1,58 @@
+(() => {
+  "use strict";
+
+  const namespace = window.KnowcraftTileWorld || (window.KnowcraftTileWorld = {});
+
+  function create(options = {}) {
+    const isPaused = typeof options.isPaused === "function" ? options.isPaused : () => false;
+    const isActive = typeof options.isActive === "function" ? options.isActive : () => true;
+    const hasWork = typeof options.hasWork === "function" ? options.hasWork : () => false;
+    const onFrame = typeof options.onFrame === "function" ? options.onFrame : () => {};
+    const onInactive = typeof options.onInactive === "function" ? options.onInactive : () => {};
+    let frameId = 0;
+    let previousFrameTime = 0;
+
+    function tick(timestamp) {
+      frameId = 0;
+      if (isPaused()) {
+        previousFrameTime = 0;
+        return;
+      }
+      if (!isActive()) {
+        onInactive();
+        previousFrameTime = 0;
+        return;
+      }
+      if (!hasWork()) {
+        previousFrameTime = 0;
+        return;
+      }
+      const delta = previousFrameTime
+        ? Math.min((timestamp - previousFrameTime) / 1000, 0.05)
+        : 0;
+      previousFrameTime = timestamp;
+      onFrame(delta, timestamp);
+      frameId = requestAnimationFrame(tick);
+    }
+
+    function start() {
+      if (!frameId && !isPaused() && isActive() && hasWork()) {
+        frameId = requestAnimationFrame(tick);
+      }
+    }
+
+    function stop() {
+      if (frameId) cancelAnimationFrame(frameId);
+      frameId = 0;
+      previousFrameTime = 0;
+    }
+
+    function resetClock() {
+      previousFrameTime = 0;
+    }
+
+    return Object.freeze({ start, stop, resetClock });
+  }
+
+  namespace.WorldLoop = Object.freeze({ create });
+})();

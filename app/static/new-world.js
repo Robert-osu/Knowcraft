@@ -285,7 +285,34 @@
   let miningTransitionDuration = MINING_TRANSITION_DURATION;
   let nextMiningAt = 0;
   const entityDurability = new Map();
+  const entityDurabilityChunks = new Map();
+  const DURABILITY_CHUNK_TILES = 16;
+  const flashlightOverlayCache = new Map();
   const entityMaxDurability = new Map();
+
+  function setEntityDurability(key, hitPoints) {
+    entityDurability.set(key, hitPoints);
+    const [tileX, tileY] = key.split(":").map(Number);
+    const chunkKey = Math.floor(tileX / DURABILITY_CHUNK_TILES) + ":" +
+      Math.floor(tileY / DURABILITY_CHUNK_TILES);
+    let chunk = entityDurabilityChunks.get(chunkKey);
+    if (!chunk) {
+      chunk = new Set();
+      entityDurabilityChunks.set(chunkKey, chunk);
+    }
+    chunk.add(key);
+  }
+
+  function deleteEntityDurability(key) {
+    entityDurability.delete(key);
+    const [tileX, tileY] = key.split(":").map(Number);
+    const chunkKey = Math.floor(tileX / DURABILITY_CHUNK_TILES) + ":" +
+      Math.floor(tileY / DURABILITY_CHUNK_TILES);
+    const chunk = entityDurabilityChunks.get(chunkKey);
+    if (!chunk) return;
+    chunk.delete(key);
+    if (!chunk.size) entityDurabilityChunks.delete(chunkKey);
+  }
 
   function getTileMaxDurability(tileX, tileY, entityId, entity) {
     const key = `${tileX}:${tileY}`;
@@ -682,27 +709,39 @@
   }
 
   function drawFlashlight(width, height) {
-    // The camera is centered on the robot, so the circular clear area stays
-    // attached to the player while the surrounding edges remain dark.
-    const centerX = width / 2;
-    const centerY = height / 2;
-    const innerRadius = Math.min(width, height) * 0.19;
-    const outerRadius = Math.max(width, height) * 0.76;
-
+    // The vignette is static for a given viewport size. Build it once on an
+    // offscreen canvas instead of recreating a radial gradient every frame.
+    const cacheKey = width + "x" + height;
+    let overlay = flashlightOverlayCache.get(cacheKey);
+    if (!overlay) {
+      const overlayCanvas = document.createElement("canvas");
+      overlayCanvas.width = width;
+      overlayCanvas.height = height;
+      const overlayContext = overlayCanvas.getContext("2d", { alpha: true });
+      if (!overlayContext) return;
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const innerRadius = Math.min(width, height) * 0.19;
+      const outerRadius = Math.max(width, height) * 0.76;
+      const vignette = overlayContext.createRadialGradient(
+        centerX, centerY, innerRadius,
+        centerX, centerY, outerRadius
+      );
+      vignette.addColorStop(0, "rgba(4, 7, 15, 0.02)");
+      vignette.addColorStop(0.38, "rgba(4, 7, 15, 0.16)");
+      vignette.addColorStop(0.72, "rgba(4, 7, 15, 0.48)");
+      vignette.addColorStop(1, "rgba(4, 7, 15, 0.72)");
+      overlayContext.fillStyle = vignette;
+      overlayContext.fillRect(0, 0, width, height);
+      overlay = overlayCanvas;
+      flashlightOverlayCache.set(cacheKey, overlay);
+      while (flashlightOverlayCache.size > 4) {
+        flashlightOverlayCache.delete(flashlightOverlayCache.keys().next().value);
+      }
+    }
     context.save();
     context.globalCompositeOperation = "source-over";
-
-    const vignette = context.createRadialGradient(
-      centerX, centerY, innerRadius,
-      centerX, centerY, outerRadius
-    );
-    vignette.addColorStop(0, "rgba(4, 7, 15, 0.02)");
-    vignette.addColorStop(0.38, "rgba(4, 7, 15, 0.16)");
-    vignette.addColorStop(0.72, "rgba(4, 7, 15, 0.48)");
-    vignette.addColorStop(1, "rgba(4, 7, 15, 0.72)");
-
-    context.fillStyle = vignette;
-    context.fillRect(0, 0, width, height);
+    context.drawImage(overlay, 0, 0, width, height);
     context.restore();
   }
 
@@ -822,7 +861,7 @@
           ? entityDurability.get(durabilityKey)
           : maxHitPoints;
         remainingHitPoints = Math.max(0, currentHitPoints - 1);
-        entityDurability.set(durabilityKey, remainingHitPoints);
+        setEntityDurability(durabilityKey, remainingHitPoints);
         breaks = remainingHitPoints === 0;
         if (breaks) {
           tileWorld.map.setTile(tileX, tileY, "earth", "ground");
@@ -830,7 +869,7 @@
           // Only this terrain chunk becomes dirty. Other chunk bitmaps survive
           // and are reused when the viewport buffer is composed again.
           invalidateGroundChunk(tileX, tileY);
-          entityDurability.delete(durabilityKey);
+          deleteEntityDurability(durabilityKey);
           entityMaxDurability.delete(durabilityKey);
         }
       }
@@ -926,24 +965,40 @@
     context.textAlign = "center";
     context.textBaseline = "middle";
 
-    for (const [key, hitPoints] of entityDurability) {
-      if (hitPoints <= 0) continue;
-      const [tileX, tileY] = key.split(":").map(Number);
-      const centerX = tileX * TILE_SIZE + TILE_SIZE / 2 - worldLeft;
-      const centerY = tileY * TILE_SIZE + TILE_SIZE / 2 - worldTop;
-      if (centerX < -24 || centerX > width + 24 || centerY < -32 || centerY > height + 24) continue;
-      const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
-      const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
-      const entity = tileWorld.entityRegistry.get(entityId);
-      const maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
-      const barWidth = 24;
-      const barX = centerX - barWidth / 2;
-      const barY = centerY - 23;
+    const minTileX = Math.floor((worldLeft - 24) / TILE_SIZE);
+    const minTileY = Math.floor((worldTop - 32) / TILE_SIZE);
+    const maxTileX = Math.ceil((worldLeft + width + 24) / TILE_SIZE);
+    const maxTileY = Math.ceil((worldTop + height + 24) / TILE_SIZE);
+    const minChunkX = Math.floor(minTileX / DURABILITY_CHUNK_TILES);
+    const minChunkY = Math.floor(minTileY / DURABILITY_CHUNK_TILES);
+    const maxChunkX = Math.floor(maxTileX / DURABILITY_CHUNK_TILES);
+    const maxChunkY = Math.floor(maxTileY / DURABILITY_CHUNK_TILES);
 
-      context.fillStyle = "rgba(12, 16, 20, 0.82)";
-      context.fillRect(barX - 1, barY - 1, barWidth + 2, 5);
-      context.fillStyle = hitPoints <= 1 ? "#ff765e" : "#ffd15a";
-      context.fillRect(barX, barY, barWidth * hitPoints / maxHitPoints, 3);
+    for (let chunkY = minChunkY; chunkY <= maxChunkY; chunkY += 1) {
+      for (let chunkX = minChunkX; chunkX <= maxChunkX; chunkX += 1) {
+        const keys = entityDurabilityChunks.get(chunkX + ":" + chunkY);
+        if (!keys) continue;
+        for (const key of keys) {
+          const hitPoints = entityDurability.get(key);
+          if (hitPoints <= 0) continue;
+          const [tileX, tileY] = key.split(":").map(Number);
+          if (tileX < minTileX || tileX > maxTileX || tileY < minTileY || tileY > maxTileY) continue;
+          const centerX = tileX * TILE_SIZE + TILE_SIZE / 2 - worldLeft;
+          const centerY = tileY * TILE_SIZE + TILE_SIZE / 2 - worldTop;
+          const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
+          const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
+          const entity = tileWorld.entityRegistry.get(entityId);
+          const maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
+          const barWidth = 24;
+          const barX = centerX - barWidth / 2;
+          const barY = centerY - 23;
+
+          context.fillStyle = "rgba(12, 16, 20, 0.82)";
+          context.fillRect(barX - 1, barY - 1, barWidth + 2, 5);
+          context.fillStyle = hitPoints <= 1 ? "#ff765e" : "#ffd15a";
+          context.fillRect(barX, barY, barWidth * hitPoints / maxHitPoints, 3);
+        }
+      }
     }
     context.restore();
   }

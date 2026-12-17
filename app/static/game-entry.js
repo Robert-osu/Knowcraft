@@ -19,6 +19,7 @@
     "/static/tile-world/core/rock-surface-renderer.js?v=rock-surface-renderer-1",
     "/static/tile-world/core/shadow-renderer.js?v=shadow-renderer-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
+    "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-renderer-1",
     "/static/tile-world/core/tile-renderer.js?v=drawable-renderer-1"
   ];
 

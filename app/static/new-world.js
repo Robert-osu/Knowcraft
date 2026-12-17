@@ -16,6 +16,10 @@
   groundCanvas.setAttribute("aria-hidden", "true");
   holder.insertBefore(groundCanvas, canvas);
   const groundContext = groundCanvas.getContext("2d", { alpha: false });
+  const obstacleBackCanvas = document.createElement("canvas");
+  const obstacleFrontCanvas = document.createElement("canvas");
+  const obstacleBackContext = obstacleBackCanvas.getContext("2d", { alpha: true });
+  const obstacleFrontContext = obstacleFrontCanvas.getContext("2d", { alpha: true });
   const uiCanvas = document.createElement("canvas");
   uiCanvas.className = "sidebar-world-ui-canvas";
   uiCanvas.setAttribute("aria-hidden", "true");
@@ -404,31 +408,24 @@
     drawTrail(width, height);
     drawScan(width, height, false);
 
-    const obstacleDepth = (definition, tileY) =>
-      tileY * TILE_SIZE + (definition.id === "stone-cliff" ? TILE_SIZE * 0.43 : TILE_SIZE * 0.5);
-    const drawObstacleRows = (isBehindPlayer) => {
-      // Render each depth side in one pass. This lets the renderer discover
-      // complete connected rock clusters across multiple rows, so their tops
-      // and cast shadows are continuous instead of being split row by row.
-      tileWorld.renderer.render(context, tileWorld.map, tileWorld.registry, {
-        ...renderOptions,
-        clearBackground: false,
-        deferredOverlays: [],
-        flushDeferredOverlays: true,
-        // Crystals are individual props; rocks are filtered only after
-        // the renderer has assembled their complete connected clusters.
-        tileFilter: (definition, cell, tileX, tileY) =>
-          definition.id === "crystal-cluster" &&
-          (obstacleDepth(definition, tileY) <= player.y) === isBehindPlayer,
-        clusterFilter: cluster => {
-          const depthRow = Math.max(...cluster.cells.map(cell => cell.y));
-          return (obstacleDepth(cluster.definition, depthRow) <= player.y) === isBehindPlayer;
-        }
-      });
-    };
-
-    // Obstacles behind the explorer are painted in increasing world Y.
-    drawObstacleRows(true);
+    // Clear two transparent obstacle layers, then scan/build connected
+    // clusters and shadows only once. The renderer routes each finished
+    // drawable to the layer behind or in front of the explorer.
+    for (const layerContext of [obstacleBackContext, obstacleFrontContext]) {
+      layerContext?.clearRect(0, 0, width, height);
+    }
+    tileWorld.renderer.render(obstacleBackContext, tileWorld.map, tileWorld.registry, {
+      ...renderOptions,
+      clearBackground: false,
+      deferredOverlays: [],
+      flushDeferredOverlays: true,
+      tileFilter: definition => definition.id === "crystal-cluster",
+      depthSplit: {
+        frontContext: obstacleFrontContext,
+        splitY: player.y
+      }
+    });
+    context.drawImage(obstacleBackCanvas, 0, 0, width, height);
 
     if (explorerImage?.complete && explorerImage.naturalWidth > 0) {
       const size = TILE_SIZE;
@@ -447,8 +444,8 @@
       context.restore();
     }
 
-    // Foreground obstacles use the exact same combined depth order.
-    drawObstacleRows(false);
+    // The foreground layer was prepared during the same renderer pass.
+    context.drawImage(obstacleFrontCanvas, 0, 0, width, height);
 
     // An upward scan travels from the near side of an obstacle toward its far
     // side, so its wave is drawn above rocks and crystals instead of being occluded.
@@ -987,6 +984,14 @@
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const pixelWidth = Math.round(width * ratio);
     const pixelHeight = Math.round(height * ratio);
+    for (const layerCanvas of [obstacleBackCanvas, obstacleFrontCanvas]) {
+      if (layerCanvas.width !== pixelWidth || layerCanvas.height !== pixelHeight) {
+        layerCanvas.width = pixelWidth;
+        layerCanvas.height = pixelHeight;
+      }
+    }
+    if (obstacleBackContext) obstacleBackContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (obstacleFrontContext) obstacleFrontContext.setTransform(ratio, 0, 0, ratio, 0, 0);
     if (uiCanvas.width !== pixelWidth || uiCanvas.height !== pixelHeight) {
       uiCanvas.width = pixelWidth;
       uiCanvas.height = pixelHeight;

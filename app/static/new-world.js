@@ -218,12 +218,6 @@
   let resizeObserver = null;
   let hostResizeObserver = null;
   let tileWorld = null;
-  let rustPreviewRenderer = null;
-  let rustPreviewStatus = null;
-  let rustPreviewLastMapRevision = -1;
-  let rustPreviewCenterX = null;
-  let rustPreviewCenterY = null;
-  let rustPreviewChunkKeys = new Set();
   // Changes only when a rock/crystal obstacle is mined or otherwise edited.
   let obstacleSceneRevision = 0;
   let lastObstacleRenderStats = null;
@@ -1170,67 +1164,6 @@
     if (trailParticles.length > 12) trailParticles.shift();
   }
 
-  async function initializeRustPreview() {
-    const bridge = window.KnowcraftGameRustBridge;
-    if (!bridge) return;
-
-    const panel = document.createElement("section");
-    panel.id = "knowcraft-rust-preview";
-    panel.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:100000;width:244px;padding:10px;border:1px solid rgba(148,163,184,.45);border-radius:10px;background:rgba(8,15,26,.94);color:#e8eef8;font:12px system-ui,sans-serif;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.35)";
-    const heading = document.createElement("div");
-    heading.textContent = "Rust + WebGPU preview";
-    heading.style.cssText = "font-weight:700;margin-bottom:7px";
-    const toolbar = document.createElement("div");
-    toolbar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px";
-    const diagnosticsButton = document.createElement("button");
-    diagnosticsButton.type = "button";
-    diagnosticsButton.textContent = "Скопировать отчёт";
-    diagnosticsButton.style.cssText = "pointer-events:auto;padding:5px 8px;border:1px solid rgba(148,163,184,.5);border-radius:6px;background:#1d3555;color:#e8eef8;font:600 11px system-ui,sans-serif;cursor:pointer";
-    diagnosticsButton.addEventListener("click", async () => {
-      const originalLabel = diagnosticsButton.textContent;
-      try {
-        const report = JSON.stringify(collectGameDiagnostics(), null, 2);
-        await navigator.clipboard.writeText(report);
-        diagnosticsButton.textContent = "Скопировано!";
-      } catch (error) {
-        diagnosticsButton.textContent = "Ошибка копирования";
-        console.warn("[Knowcraft diagnostics] Clipboard copy failed:", error);
-      }
-      window.setTimeout(() => { diagnosticsButton.textContent = originalLabel; }, 1800);
-    });
-    toolbar.append(diagnosticsButton);
-    const canvas = document.createElement("canvas");
-    canvas.id = "knowcraft-rust-preview-canvas";
-    canvas.width = 256;
-    canvas.height = 256;
-    canvas.style.cssText = "display:block;width:224px;height:224px;image-rendering:pixelated;background:#111b35;border-radius:5px";
-    const status = document.createElement("div");
-    rustPreviewStatus = status;
-    status.textContent = "Подготовка текстур и WASM…";
-    status.style.cssText = "margin-top:7px;line-height:1.4;color:#b9c8e8";
-    panel.append(heading, toolbar, canvas, status);
-    document.body.append(panel);
-
-    if (!window.navigator?.gpu) {
-      status.textContent = "WebGPU недоступен. Основная игра продолжает работать через Canvas 2D.";
-      return;
-    }
-
-    try {
-      const atlas = bridge.getTextureAtlas();
-      const wasm = await import("/static/rust-renderer/pkg/rust_renderer.js");
-      await wasm.default();
-      rustPreviewRenderer = await wasm.WebGpuRenderer.create(
-        canvas.id, atlas.pixels, atlas.width, atlas.height, atlas.rects
-      );
-      window.KnowcraftRustPreview = rustPreviewRenderer;
-      renderRustPreviewFrame();
-    } catch (error) {
-      console.error("Knowcraft Rust preview failed:", error);
-      status.textContent = "Ошибка Rust/WebGPU: " + (error?.message || String(error));
-    }
-  }
-
   async function initializeTileWorld() {
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-6");
     const entityRegistry = entityModule.createWorldEntityRegistry();
@@ -1283,41 +1216,7 @@
       navigation
     };
 
-    // Expose read-only world data to the experimental Rust renderer without
-    // changing the production Canvas 2D render path.
-    const rustTileAdapter = window.KnowcraftRustTileAdapter;
-    if (rustTileAdapter) {
-      let rustTextureAtlas = null;
-      window.KnowcraftGameRustBridge = Object.freeze({
-        getTextureAtlas() {
-          if (!rustTextureAtlas) rustTextureAtlas = rustTileAdapter.createTextureAtlas(tileWorld.registry);
-          return rustTextureAtlas;
-        },
-        collectGroundChunk(chunkX, chunkY) {
-          return rustTileAdapter.collectChunk(tileWorld.map, chunkX, chunkY, {
-            layerName: "ground",
-            defaultTileId: "earth",
-            defaultTileIdAt: tileIdFor,
-            seed: 20261216
-          });
-        },
-        collectSceneChunk(chunkX, chunkY) {
-          return rustTileAdapter.collectSceneChunk(tileWorld.map, chunkX, chunkY, {
-            layerName: "ground",
-            defaultTileId: "earth",
-            defaultTileIdAt: tileIdFor,
-            seed: 20261216
-          });
-        },
-        getMapRevision() {
-          return tileWorld.map.revision;
-        }
-      });
-    }
     resize();
-    if (new URLSearchParams(window.location.search).get("rust-preview") === "1") {
-      void initializeRustPreview();
-    }
   }
 
   function drawUI(width, height) {
@@ -1396,60 +1295,13 @@
     drawUI(width, height);
   }
 
-  function renderRustPreviewFrame() {
-    if (!rustPreviewRenderer) return;
-    const bridge = window.KnowcraftGameRustBridge;
-    if (!bridge) return;
-
-    const centerX = Math.floor(player.x / GROUND_CHUNK_SIZE);
-    const centerY = Math.floor(player.y / GROUND_CHUNK_SIZE);
-    const mapRevision = bridge.getMapRevision();
-    if (centerX !== rustPreviewCenterX || centerY !== rustPreviewCenterY ||
-        mapRevision !== rustPreviewLastMapRevision) {
-      const nextKeys = new Set();
-      for (let offsetY = -1; offsetY <= 1; offsetY += 1) {
-        for (let offsetX = -1; offsetX <= 1; offsetX += 1) {
-          const chunkX = centerX + offsetX;
-          const chunkY = centerY + offsetY;
-          const key = chunkX + ":" + chunkY;
-          const chunk = bridge.collectSceneChunk(chunkX, chunkY);
-          rustPreviewRenderer.upsertSceneChunk(chunkX, chunkY, chunk.revision, chunk.records);
-          nextKeys.add(key);
-        }
-      }
-      for (const key of rustPreviewChunkKeys) {
-        if (nextKeys.has(key)) continue;
-        const [chunkX, chunkY] = key.split(":").map(Number);
-        rustPreviewRenderer.removeChunk(chunkX, chunkY);
-      }
-      rustPreviewChunkKeys = nextKeys;
-      rustPreviewCenterX = centerX;
-      rustPreviewCenterY = centerY;
-      rustPreviewLastMapRevision = mapRevision;
-    }
-
-    const viewSize = GROUND_CHUNK_SIZE * 3;
-    rustPreviewRenderer.render(
-      player.x - viewSize / 2,
-      player.y - viewSize / 2,
-      viewSize,
-      viewSize
-    );
-    if (rustPreviewStatus) {
-      rustPreviewStatus.textContent = "Центр " + centerX + ":" + centerY +
-        " · GPU chunks: " + rustPreviewRenderer.chunkCount;
-    }
-  }
-
   function resize() {
     if (zoomed && zoomViewport) {
       zoomViewport.render();
-      renderRustPreviewFrame();
       return;
     }
     if (!activeViewport || !primaryRenderSurface) return;
     renderViewport(primaryRenderSurface);
-    renderRustPreviewFrame();
   }
 
   function isTypingTarget(target) {
@@ -2087,65 +1939,6 @@
     }
     if (hostResizeObserver) hostResizeObserver.observe(activeViewport);
     resize();
-  }
-
-  function collectGameDiagnostics() {
-    const rect = canvas.getBoundingClientRect();
-    const stats = lastObstacleRenderStats || {};
-    return {
-      capturedAt: new Date().toISOString(),
-      route: window.location.pathname + window.location.search,
-      rustPreview: {
-        requested: new URLSearchParams(window.location.search).get("rust-preview") === "1",
-        webGpuAvailable: Boolean(window.navigator?.gpu),
-        status: document.querySelector("#knowcraft-rust-preview div:last-child")?.textContent || "preview panel not created",
-        canvas: (() => {
-          const previewCanvas = document.getElementById("knowcraft-rust-preview-canvas");
-          return previewCanvas ? {
-            width: previewCanvas.width,
-            height: previewCanvas.height,
-            cssWidth: Math.round(previewCanvas.getBoundingClientRect().width),
-            cssHeight: Math.round(previewCanvas.getBoundingClientRect().height)
-          } : null;
-        })(),
-        rendererReady: Boolean(window.KnowcraftRustPreview),
-        rendererProperties: window.KnowcraftRustPreview
-          ? Object.keys(window.KnowcraftRustPreview)
-          : []
-      },
-      metrics: {
-        loopFps: currentFps,
-        worldFps: renderFps,
-        drawMs: Number(renderTimeMs.toFixed(2)),
-        sampleHasFrames: renderSampleHasFrames
-      },
-      obstacles: {
-        sceneCacheHit: Boolean(stats.cacheHit),
-        shadowCacheHit: Boolean(stats.shadowCacheHit),
-        drawableCacheHit: Boolean(stats.drawableCacheHit),
-        drawableFallbackItems: stats.drawableFallbackItems || 0,
-        shadowFallbackGroups: stats.shadowFallbackGroups || 0,
-        shadowBitmapCount: stats.shadowBitmapCount || 0,
-        drawableBitmapCount: stats.drawableBitmapCount || 0,
-        prepareMs: Number((stats.prepareMs || 0).toFixed(2)),
-        shadowMs: Number((stats.shadowMs || 0).toFixed(2)),
-        drawableMs: Number((stats.drawableMs || 0).toFixed(2)),
-        clusters: stats.clusters || 0,
-        shadowGroups: stats.shadowGroups || 0,
-        drawables: stats.drawables || 0
-      },
-      viewport: {
-        cssWidth: Math.round(rect.width),
-        cssHeight: Math.round(rect.height),
-        pixelWidth: canvas.width,
-        pixelHeight: canvas.height,
-        pixelRatio: rect.width ? Number((canvas.width / rect.width).toFixed(2)) : 0
-      },
-      playerTile: {
-        x: Math.floor(player.x / TILE_SIZE),
-        y: Math.floor(player.y / TILE_SIZE)
-      }
-    };
   }
 
   window.DevRoadmapTopDownWorld = window.DevRoadmapTopDownWorld || {};

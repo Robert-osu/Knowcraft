@@ -1677,6 +1677,10 @@
     if (!key) return;
     pressedKeys.delete(key);
     if (!pressedKeys.size) {
+      // A blocked direction must not remain latched after the player releases
+      // all movement keys; otherwise the next attempt in that direction can
+      // be rejected before the movement loop gets a chance to clear the latch.
+      collisionBlockedDirection = null;
       prepareTileSnap();
       startMovementLoop();
     }

@@ -688,7 +688,14 @@
     );
   }
 
+  function freezeMovementForMining() {
+    pressedKeys.clear();
+    settling = false;
+    collisionReturn = null;
+  }
+
   function setMiningMode(nextMode) {
+    if (nextMode !== "off") freezeMovementForMining();
     miningMode = nextMode;
     const now = Date.now();
     if (nextMode === "preparing" || nextMode === "disabling") {
@@ -717,6 +724,7 @@
       if (preparedSeconds === 0) {
         stopMiningImmediately();
       } else {
+        freezeMovementForMining();
         miningMode = "disabling";
         miningTransitionDuration = preparedSeconds;
         miningTransitionEndsAt = Date.now() + preparedSeconds * 1000;
@@ -1028,6 +1036,7 @@
     const key = movementKey(event);
     if (!key) return;
     event.preventDefault();
+    if (miningMode !== "off") return;
     pressedKeys.add(key);
     // Turn immediately on input, even if the key is released before the next
     // animation frame or the attempted step is blocked by an obstacle.

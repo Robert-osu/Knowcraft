@@ -355,6 +355,7 @@
             const definition = registry.get(cell.tileId);
             if (!definition) return;
             if (getElevation(definition) > 0) {
+              if (view.skipElevated) return;
               // Keep every visible rock tile until connected clusters are built.
               // Filtering individual tiles here splits a merged cliff whenever
               // the explorer crosses its depth boundary, changing its texture

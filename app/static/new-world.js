@@ -5,6 +5,7 @@
   const holder = canvas?.closest(".sidebar-island");
   if (!canvas || !holder) return;
 
+  const IS_STANDALONE_GAME = window.location.pathname === "/game";
   const STORAGE_KEY = "knowcraft-current-world";
   const ZOOM_STORAGE_KEY = "knowcraft-topdown-2d-expanded";
   const DIRECTION_STORAGE_KEY = "knowcraft-topdown-2d-direction";
@@ -344,6 +345,7 @@
   let inspectTimeout = 0;
 
   function isActive() {
+    if (IS_STANDALONE_GAME) return true;
     try { return localStorage.getItem(STORAGE_KEY) !== "island-3d"; }
     catch (_) { return true; }
   }
@@ -1745,7 +1747,8 @@
     const close = document.createElement("button");
     close.className = "island-zoom-close";
     close.type = "button";
-    close.setAttribute("aria-label", "Закрыть мир");
+    close.setAttribute("aria-label", IS_STANDALONE_GAME ? "Вернуться на сайт" : "Закрыть мир");
+    if (IS_STANDALONE_GAME) close.textContent = "↩";
     gameFrame.append(zoomCanvas, zoomViewport.uiCanvas);
     overlay.append(close, gameFrame);
     document.body.append(overlay);
@@ -1797,6 +1800,10 @@
   }
 
   function closeZoom() {
+    if (IS_STANDALONE_GAME) {
+      window.location.replace("/");
+      return;
+    }
     if (!zoomed || !overlay) return;
 
     // Hide the overlay first. Closing must remain visible even if canvas
@@ -1894,6 +1901,7 @@
   window.DevRoadmapTopDownWorld.renderTo = renderTo;
 
   function shouldRestoreExpandedView() {
+    if (IS_STANDALONE_GAME) return true;
     try { return localStorage.getItem(ZOOM_STORAGE_KEY) === "true"; }
     catch (_) { return false; }
   }
@@ -1908,7 +1916,7 @@
   }
 
   window.addEventListener("knowcraft:current-world-change", event => {
-    const active = event.detail?.worldId === "topdown-2d";
+    const active = IS_STANDALONE_GAME || event.detail?.worldId === "topdown-2d";
     canvas.hidden = !active;
     uiCanvas.hidden = !active;
     if (zoomed && !active) closeZoom();

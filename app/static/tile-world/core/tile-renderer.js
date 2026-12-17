@@ -250,16 +250,9 @@
         const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
         const bitmaps = shadowRenderer.getCachedShadowBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom);
         renderStats.shadowCacheHit = bitmaps.cacheHit;
-        if (bitmaps.overflow) {
-          // A rejected bitmap variant stays on the spatially clipped path until
-          // the scene or depth split changes, instead of rebuilding it every frame.
-          shadowRenderer.drawVisibleShadowChunks(context, frontContext, scene, clusters,
-            tileWidth, tileHeight, zoom, worldX, worldY, width, height,
-            offsetX, offsetY, depthSplit ? splitDepth : null);
-        } else {
-          renderStats.shadowFallbackGroups = bitmaps.fallbackBehind.length + bitmaps.fallbackFront.length;
-          renderStats.shadowBitmapCount = bitmaps.behind.length + bitmaps.front.length;
-          if (bitmaps.behind && (!depthSplit || bitmaps.front || !frontContext)) {
+        renderStats.shadowFallbackGroups = bitmaps.fallbackBehind.length + bitmaps.fallbackFront.length;
+        renderStats.shadowBitmapCount = bitmaps.behind.length + bitmaps.front.length;
+        if (bitmaps.behind && (!depthSplit || bitmaps.front || !frontContext)) {
           for (const bitmap of bitmaps.behind) {
             shadowRenderer.drawShadowBitmap(context, bitmap, width, height, zoom,
               worldX, worldY, offsetX, offsetY);
@@ -278,12 +271,11 @@
                 zoom, worldX, worldY, offsetX, offsetY);
             }
           }
-          } else {
-            // Oversized shadow surfaces use the spatial index, not a full-world scan.
-            shadowRenderer.drawVisibleShadowChunks(context, frontContext, scene, clusters,
-              tileWidth, tileHeight, zoom, worldX, worldY, width, height,
-              offsetX, offsetY, depthSplit ? splitDepth : null);
-          }
+        } else {
+          // Oversized shadow surfaces use the spatial index, not a full-world scan.
+          shadowRenderer.drawVisibleShadowChunks(context, frontContext, scene, clusters,
+            tileWidth, tileHeight, zoom, worldX, worldY, width, height,
+            offsetX, offsetY, depthSplit ? splitDepth : null);
         }
       } else {
         const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : null;

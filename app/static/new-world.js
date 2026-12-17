@@ -1016,6 +1016,20 @@
       uiCanvas.width = pixelWidth;
       uiCanvas.height = pixelHeight;
     }
+
+    // The obstacle layers are offscreen canvases, but their backing size and
+    // transform must follow the active viewport too. In particular, closing
+    // the expanded modal changes the viewport back to the compact sidebar
+    // without necessarily starting a movement frame that would resize them.
+    for (const layerCanvas of [obstacleBackCanvas, obstacleFrontCanvas]) {
+      if (layerCanvas.width !== pixelWidth || layerCanvas.height !== pixelHeight) {
+        layerCanvas.width = pixelWidth;
+        layerCanvas.height = pixelHeight;
+      }
+    }
+    obstacleBackContext?.setTransform(ratio, 0, 0, ratio, 0, 0);
+    obstacleFrontContext?.setTransform(ratio, 0, 0, ratio, 0, 0);
+
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     if (uiContext) uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
     const renderStartedAt = performance.now();

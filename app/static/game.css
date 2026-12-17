@@ -59,22 +59,3 @@ html, body {
   font: 14px/1.5 system-ui, sans-serif;
 }
 
-#game-copy-diagnostics {
-  position: fixed;
-  z-index: 9000;
-  top: max(12px, env(safe-area-inset-top));
-  right: max(12px, env(safe-area-inset-right));
-  padding: 9px 12px;
-  border: 1px solid rgba(23, 33, 59, .2);
-  border-radius: 9px;
-  color: #17213b;
-  background: rgba(255, 255, 255, .9);
-  box-shadow: 0 2px 12px rgba(23, 33, 59, .12);
-  font: 600 12px/1.2 system-ui, sans-serif;
-  cursor: pointer;
-}
-#game-copy-diagnostics:hover { background: #fff; }
-#game-copy-diagnostics:focus-visible {
-  outline: 2px solid #3978d4;
-  outline-offset: 2px;
-}

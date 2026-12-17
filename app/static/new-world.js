@@ -244,24 +244,6 @@
 
     drawFlashlight(width, height);
 
-    // Show the robot's current tile coordinates in the bottom-left corner.
-    const tileX = Math.floor(player.x / TILE_SIZE);
-    const tileY = Math.floor(player.y / TILE_SIZE);
-    const coordinateText = `${tileX}:${tileY}`;
-    context.save();
-    context.font = "600 12px system-ui, sans-serif";
-    context.textBaseline = "middle";
-    const textWidth = context.measureText(coordinateText).width;
-    const panelX = 10;
-    const panelY = height - 30;
-    context.fillStyle = "rgba(15, 20, 24, 0.72)";
-    context.beginPath();
-    context.roundRect(panelX, panelY, textWidth + 18, 20, 6);
-    context.fill();
-    context.fillStyle = "#e8f7fa";
-    context.fillText(coordinateText, panelX + 9, panelY + 10);
-    context.restore();
-
     if (scanHeld && scanTarget && !inspectedEntity) {
       const progress = Math.min(1, scanProgress / SCAN_DURATION);
       const centerX = width / 2;
@@ -740,6 +722,25 @@
     uiContext.fillStyle = "rgba(8, 15, 22, 0.72)";
     uiContext.fillText(`FPS: ${currentFps}`, 10, 10);
     uiContext.restore();
+
+    // Keep world coordinates on the independent UI canvas.
+    const tileX = Math.floor(player.x / TILE_SIZE);
+    const tileY = Math.floor(player.y / TILE_SIZE);
+    const coordinateText = `${tileX}:${tileY}`;
+    uiContext.save();
+    uiContext.font = "600 12px system-ui, sans-serif";
+    uiContext.textBaseline = "middle";
+    const textWidth = uiContext.measureText(coordinateText).width;
+    const panelX = 10;
+    const panelY = height - 30;
+    uiContext.fillStyle = "rgba(15, 20, 24, 0.72)";
+    uiContext.beginPath();
+    uiContext.roundRect(panelX, panelY, textWidth + 18, 20, 6);
+    uiContext.fill();
+    uiContext.fillStyle = "#e8f7fa";
+    uiContext.fillText(coordinateText, panelX + 9, panelY + 10);
+    uiContext.restore();
+
     drawMiningStatus(width, height);
   }
 

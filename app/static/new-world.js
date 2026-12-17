@@ -459,10 +459,13 @@
     const now = Date.now();
     const transitioning = miningMode === "preparing" || miningMode === "disabling";
     const transitionRemaining = Math.max(0, miningTransitionEndsAt - now);
+    const strikeRemaining = Math.max(0, nextMiningAt - now);
     const progress = transitioning
       ? Math.max(0, Math.min(1, 1 - transitionRemaining / (miningTransitionDuration * 1000)))
-      : 1;
-    const labels = { preparing: "ПОДГОТОВКА", active: "ДОБЫЧА", disabling: "ОТКЛЮЧЕНИЕ" };
+      : miningMode === "active"
+        ? Math.max(0, Math.min(1, 1 - strikeRemaining / (MINING_INTERVAL * 1000)))
+        : 1;
+    const labels = { preparing: "ПОДГОТОВКА", active: `УДАР ЧЕРЕЗ ${(strikeRemaining / 1000).toFixed(1)} С`, disabling: "ОТКЛЮЧЕНИЕ" };
     const glyphs = { preparing: "◷", active: "⛏", disabling: "⏻" };
 
     context.save();

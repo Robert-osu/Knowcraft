@@ -356,7 +356,9 @@
       const cacheEndY = sceneCacheEnabled ? Math.ceil((endY + 32) / 32) * 32 : endY;
       const cacheKey = [
         view.sceneCacheKey || "uncached",
-        Number(map.revision) || 0,
+        Number.isFinite(Number(view.sceneCacheRevision))
+          ? Number(view.sceneCacheRevision)
+          : (Number(map.revision) || 0),
         cacheStartX, cacheStartY, cacheEndX, cacheEndY,
         zoom
       ].join(":");

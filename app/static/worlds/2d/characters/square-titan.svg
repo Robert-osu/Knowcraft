@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Титан — тяжёлая форма робота</title>
+  <desc id="desc">Массивный бронированный робот с широкими плечами, мощными руками, тяжёлыми ногами и светящимся голубым энергетическим ядром.</desc>
+  <defs>
+    <linearGradient id="armor" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e4f1fa"/>
+      <stop offset=".28" stop-color="#7896ad"/>
+      <stop offset=".62" stop-color="#354d65"/>
+      <stop offset="1" stop-color="#182b40"/>
+    </linearGradient>
+    <linearGradient id="armorLight" x1="0" y1="0" x2="0.9" y2="1">
+      <stop stop-color="#f4fbff"/>
+      <stop offset=".45" stop-color="#91b2c9"/>
+      <stop offset="1" stop-color="#49647c"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#314b63"/>
+      <stop offset="1" stop-color="#101e2d"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#d8ffff"/>
+      <stop offset=".35" stop-color="#55f2ff"/>
+      <stop offset="1" stop-color="#078acb"/>
+    </linearGradient>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="shadow" x="-40%" y="-30%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+  </defs>
+
+  <!-- ground shadow -->
+  <ellipse cx="258" cy="477" rx="142" ry="17" fill="#071522" opacity=".55" filter="url(#shadow)"/>
+
+  <!-- rear armor and backpack -->
+  <path d="M191 151 174 117 194 83 226 102 286 102 318 82 341 119 321 160Z" fill="url(#dark)" stroke="#9bb9ce" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M196 119 216 99 228 139 205 153Z M315 118 295 98 284 139 307 153Z" fill="#55738c" stroke="#b8d1e1" stroke-width="3"/>
+  <path d="M220 113h72v37h-72z" fill="#142a3e" stroke="#6e91a9" stroke-width="4"/>
+  <path d="M234 121h44v8h-44z" fill="#50dff3" opacity=".8"/>
+
+  <!-- legs -->
+  <path d="M196 329 180 365 174 428 193 457 244 457 251 429 246 363 239 330Z" fill="url(#armor)" stroke="#c1d8e7" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M270 330 264 363 261 429 269 457 320 457 339 428 333 365 317 329Z" fill="url(#armor)" stroke="#c1d8e7" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m181 389 60-9 5 28-65 9z M266 380l66 9 1 29-66-9z" fill="#243c53" stroke="#7899b1" stroke-width="3"/>
+  <path d="m190 435 54-4 5 28h-58z M266 431l54 4-1 24h-58z" fill="url(#dark)" stroke="#9bb9ce" stroke-width="4"/>
+  <path d="M178 455h73l-8 18h-71z M263 455h73l6 18h-71z" fill="#172b3e" stroke="#8ca9bd" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M190 464h47 M277 464h45" stroke="#4ce6f7" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- arms -->
+  <path d="m168 176-43 12-28 43 10 79 33 19 35-24 13-79z" fill="url(#armor)" stroke="#c4dbe9" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m344 176 43 12 28 43-10 79-33 19-35-24-13-79z" fill="url(#armor)" stroke="#c4dbe9" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m111 231 51-17 18 27-8 46-49 14-17-22z M401 231l-51-17-18 27 8 46 49 14 17-22z" fill="url(#dark)" stroke="#789bb3" stroke-width="4"/>
+  <path d="m112 267 48-14 7 15-48 16z M400 267l-48-14-7 15 48 16z" fill="#5beafa" opacity=".9"/>
+  <path d="m103 307 34 20-2 47-30 12-19-25 4-42z M409 307l-34 20 2 47 30 12 19-25-4-42z" fill="url(#dark)" stroke="#a9c4d6" stroke-width="4" stroke-linejoin="round"/>
+  <path d="m96 353 35 12-7 15-29-9z M416 353l-35 12 7 15 29-9z" fill="#51dff1"/>
+
+  <!-- torso -->
+  <path d="m184 158 35-20h74l35 20 22 89-24 88-40 24h-60l-40-24-24-88z" fill="url(#armor)" stroke="#d2e4ef" stroke-width="6" stroke-linejoin="round"/>
+  <path d="m197 174 30-17h58l30 17 12 64-24 16h-94l-24-16z" fill="url(#armorLight)" stroke="#7698b1" stroke-width="4"/>
+  <path d="m188 252 68 18 68-18-8 65-28 25h-64l-28-25z" fill="url(#dark)" stroke="#91aec2" stroke-width="4"/>
+  <path d="m211 281 45 12 45-12-9 31-36 16-36-16z" fill="#1b344a" stroke="#6e8da5" stroke-width="3"/>
+  <path d="M222 307h68l-9 18h-50z" fill="#5beafa" opacity=".7"/>
+
+  <!-- shoulder plates -->
+  <path d="m174 166 29-26 35 13 6 41-25 34-52-12-13-27z" fill="url(#armorLight)" stroke="#e0eef6" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m338 166-29-26-35 13-6 41 25 34 52-12 13-27z" fill="url(#armorLight)" stroke="#e0eef6" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m171 178 43-18 16 18-25 24-38-7z M341 178l-43-18-16 18 25 24 38-7z" fill="#36536d" stroke="#8eacc1" stroke-width="3"/>
+  <path d="m178 187 31-13 8 7-27 17z M334 187l-31-13-8 7 27 17z" fill="#59e9fa"/>
+
+  <!-- head -->
+  <path d="m218 91 17-22h42l17 22-7 53-20 20h-22l-20-20z" fill="url(#armorLight)" stroke="#d7e8f2" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m224 108 32-13 32 13-5 29-16 15h-22l-16-15z" fill="url(#dark)" stroke="#9db8ca" stroke-width="4"/>
+  <path d="m234 119 18-6 18 6-4 10h-28z" fill="url(#cyan)" filter="url(#glow)"/>
+  <path d="m211 94 20-25 10 8-12 27z M301 94l-20-25-10 8 12 27z" fill="#607f97" stroke="#c4dbe9" stroke-width="4"/>
+  <path d="M239 151h34l-8 17h-18z" fill="#20384e" stroke="#8ca9bd" stroke-width="3"/>
+
+  <!-- core housing and energy reactor -->
+  <path d="m224 187 32-17 32 17 12 43-44 31-44-31z" fill="#203c54" stroke="#d2e7f2" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m256 185 28 15 8 28-36 24-36-24 8-28z" fill="#0b263a" stroke="#65eafa" stroke-width="4"/>
+  <path d="m256 195 17 10 5 19-22 15-22-15 5-19z" fill="url(#cyan)" filter="url(#glow)"/>
+  <path d="M256 201v31 M241 216h30" stroke="#e7ffff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+
+  <!-- small mechanical details -->
+  <g fill="#10263a" stroke="#9bb8ca" stroke-width="2">
+    <circle cx="184" cy="246" r="7"/><circle cx="328" cy="246" r="7"/>
+    <circle cx="192" cy="350" r="6"/><circle cx="320" cy="350" r="6"/>
+    <path d="M202 347h17v8h-17z M293 347h17v8h-17z"/>
+  </g>
+  <g fill="#54e8f7">
+    <path d="m156 220 12-5 4 9-12 5z M356 220l-12-5-4 9 12 5z"/>
+    <path d="M199 399h27v5h-27z M286 399h27v5h-27z"/>
+  </g>
+  <path d="M183 160 196 148 M329 148l13 12" stroke="#f2fbff" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+</svg>

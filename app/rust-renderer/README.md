@@ -27,13 +27,15 @@ Run the application as usual and open:
 
 `/static/rust-renderer-test.html`
 
-The page checks WebGPU support, loads the generated WASM package, and asks Rust/wgpu to render a test triangle. The main game remains on Canvas 2D.
+The page checks WebGPU support, loads the generated WASM package, and asks Rust/wgpu to render a deterministic 32×32 terrain chunk. The main game remains on Canvas 2D.
 
 ## Current scope
 
 - WebGPU adapter/device initialization
 - Canvas surface configuration
 - WGSL shader and a real GPU render pass
+- Revision-aware CPU chunk cache and generated terrain mesh
+- One-time vertex-buffer upload for the test chunk
 - Explicit error reporting in the test page
 
 Not implemented yet: world/chunk data adapter, terrain and entity buffers, shadow pipelines, camera uniforms, incremental updates, device-loss recovery, or Canvas fallback integration. These are subsequent migration steps and must be validated against the existing game scene before activation.

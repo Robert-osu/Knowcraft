@@ -233,13 +233,8 @@ impl WebGpuRenderer {
                 chunk.last_used = self.use_clock;
                 return Ok(false);
             }
-        } else if self.chunks.len() >= MAX_GPU_CHUNKS {
-            if let Some(oldest_key) = self.chunks.iter()
-                .min_by_key(|(_, chunk)| chunk.last_used)
-                .map(|(key, _)| *key) {
-                self.chunks.remove(&oldest_key);
-            }
         }
+        let is_new_chunk = !self.chunks.contains_key(&(chunk_x, chunk_y));
         let tiles = decode_tile_records(tile_records)
             .map_err(|error| JsValue::from_str(error))?;
         let mut mesh = build_chunk_mesh(&tiles, &self.atlas_rects)
@@ -256,6 +251,13 @@ impl WebGpuRenderer {
             contents: bytemuck::cast_slice(&mesh.vertices),
             usage: wgpu::BufferUsages::VERTEX,
         });
+        if is_new_chunk && self.chunks.len() >= MAX_GPU_CHUNKS {
+            if let Some(oldest_key) = self.chunks.iter()
+                .min_by_key(|(_, chunk)| chunk.last_used)
+                .map(|(key, _)| *key) {
+                self.chunks.remove(&oldest_key);
+            }
+        }
         self.chunks.insert((chunk_x, chunk_y), GpuChunk {
             revision,
             vertex_buffer,

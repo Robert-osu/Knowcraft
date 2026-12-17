@@ -286,20 +286,16 @@
         }
       }
       const bitmaps = [];
+      const fallbackGroups = [];
       for (const bucket of buckets.values()) {
         const bitmap = createShadowBitmap(bucket, tileWidth, tileHeight, zoom);
         if (!bitmap) {
-          // A pathological zoom or device limit must not discard already
-          // prepared neighboring chunks. Those cells can use direct fallback.
-          for (const previous of bitmaps) {
-            previous.canvas.width = 0;
-            previous.canvas.height = 0;
-          }
-          return null;
+          fallbackGroups.push(...bucket);
+          continue;
         }
         bitmaps.push(bitmap);
       }
-      return bitmaps;
+      return { bitmaps, fallbackGroups };
     }
 
     function getCachedShadowBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom) {
@@ -340,18 +336,19 @@
         if (behind.length) behindGroups.push(behind);
         if (front.length) frontGroups.push(front);
       }
-      const behindBitmaps = createShadowBitmaps(behindGroups, tileWidth, tileHeight, zoom);
-      const frontBitmaps = createShadowBitmaps(frontGroups, tileWidth, tileHeight, zoom);
-      if (!behindBitmaps || !frontBitmaps) {
-        for (const bitmap of [...(behindBitmaps || []), ...(frontBitmaps || [])]) {
-          bitmap.canvas.width = 0;
-          bitmap.canvas.height = 0;
-        }
-        return { behind: null, front: null, pixelCount: 0 };
-      }
+      const behindResult = createShadowBitmaps(behindGroups, tileWidth, tileHeight, zoom);
+      const frontResult = createShadowBitmaps(frontGroups, tileWidth, tileHeight, zoom);
+      const behindBitmaps = behindResult.bitmaps;
+      const frontBitmaps = frontResult.bitmaps;
       const pixelCount = [...behindBitmaps, ...frontBitmaps]
         .reduce((total, bitmap) => total + bitmap.width * bitmap.height, 0);
-      cached = { behind: behindBitmaps, front: frontBitmaps, pixelCount };
+      cached = {
+        behind: behindBitmaps,
+        front: frontBitmaps,
+        fallbackBehind: behindResult.fallbackGroups,
+        fallbackFront: frontResult.fallbackGroups,
+        pixelCount
+      };
       touchSceneBitmapEntry(scene, cached);
       if (enforceBitmapCacheBudget(pixelCount)) {
         scene.shadowBitmapCache.set(cacheKey, cached);
@@ -1138,10 +1135,18 @@
             drawShadowBitmap(context, bitmap, width, height, zoom,
               worldX, worldY, offsetX, offsetY);
           }
+          for (const group of bitmaps.fallbackBehind) {
+            drawRockClusterShadow(context, group, tileWidth, tileHeight,
+              zoom, worldX, worldY, offsetX, offsetY);
+          }
           if (depthSplit) {
             for (const bitmap of bitmaps.front) {
               drawShadowBitmap(frontContext, bitmap, width, height, zoom,
                 worldX, worldY, offsetX, offsetY);
+            }
+            for (const group of bitmaps.fallbackFront) {
+              drawRockClusterShadow(frontContext, group, tileWidth, tileHeight,
+                zoom, worldX, worldY, offsetX, offsetY);
             }
           }
         } else {

@@ -8,18 +8,28 @@
   <a href="https://knowcraft.up.railway.app/">Открыть Knowcraft</a>
 </p>
 
-## Запуск
+## Запуск и пересборка одной командой
+
+На Arch Linux для полной сборки Rust/WebAssembly renderer один раз установите системные инструменты:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate       # Windows: .venv\\Scripts\\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+sudo pacman -S rust wasm-pack rust-wasm
 ```
 
-Откройте http://127.0.0.1:8000
+Затем из корня репозитория запускайте:
 
-Swagger UI: http://127.0.0.1:8000/docs
+```bash
+bash dev.sh
+```
+
+Скрипт создаст виртуальное окружение Python при необходимости, установит зависимости из `requirements.txt`, пересоберёт Rust renderer в WebAssembly и запустит сервер с автоматической перезагрузкой Python-кода.
+
+- Приложение: http://127.0.0.1:8000
+- Игра: http://127.0.0.1:8000/game
+- Экспериментальный Rust/WebGPU preview: http://127.0.0.1:8000/game?rust-preview=1
+- Swagger UI: http://127.0.0.1:8000/docs
+
+Для другого адреса можно задать переменные окружения, например `HOST=0.0.0.0 PORT=8080 bash dev.sh`.
 
 ## Механики
 

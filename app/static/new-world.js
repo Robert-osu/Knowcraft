@@ -9,6 +9,8 @@
   const STORAGE_KEY = "knowcraft-current-world";
   const ZOOM_STORAGE_KEY = "knowcraft-topdown-2d-expanded";
   const DIRECTION_STORAGE_KEY = "knowcraft-topdown-2d-direction";
+  const PLAYER_SPRITE_STORAGE_KEY = "knowcraft:initial-evolution-sprite:v1";
+  const DEFAULT_PLAYER_SPRITE = "/static/worlds/2d/characters/explorer.svg";
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
   let context = canvas.getContext("2d", { alpha: true });
@@ -149,6 +151,23 @@
     if (Number.isFinite(storedAngle)) savedFacingAngle = storedAngle;
   } catch (_) { /* Storage may be unavailable. */ }
   const player = { x: TILE_SIZE / 2, y: TILE_SIZE / 2, facingAngle: savedFacingAngle };
+
+  function setPlayerSprite(spritePath) {
+    if (typeof spritePath !== "string" || !spritePath.startsWith("/static/worlds/2d/characters/")) {
+      spritePath = DEFAULT_PLAYER_SPRITE;
+    }
+    if (!explorerImage) explorerImage = new Image();
+    explorerImage.onload = resize;
+    explorerImage.onerror = () => {
+      if (spritePath !== DEFAULT_PLAYER_SPRITE) setPlayerSprite(DEFAULT_PLAYER_SPRITE);
+    };
+    explorerImage.src = spritePath + (spritePath.includes("?") ? "&" : "?") + "v=player-sprite-2";
+    resize();
+  }
+
+  window.addEventListener("knowcraft:player-sprite-change", event => {
+    setPlayerSprite(event.detail?.sprite || DEFAULT_PLAYER_SPRITE);
+  });
   const pressedKeys = new Set();
   const MOVE_SPEED = 150;
   let modalPaused = false;
@@ -421,7 +440,15 @@
     ])));
     explorerImage = new Image();
     explorerImage.onload = resize;
-    explorerImage.src = "/static/worlds/2d/characters/explorer.svg?v=explorer-topdown-1";
+    explorerImage.onerror = () => {
+      if (explorerImage.src.endsWith(DEFAULT_PLAYER_SPRITE)) return;
+      setPlayerSprite(DEFAULT_PLAYER_SPRITE);
+    };
+    let initialSprite = DEFAULT_PLAYER_SPRITE;
+    try {
+      initialSprite = localStorage.getItem(PLAYER_SPRITE_STORAGE_KEY) || DEFAULT_PLAYER_SPRITE;
+    } catch (_) { /* Storage may be unavailable. */ }
+    setPlayerSprite(initialSprite);
     const registry = api.TileRegistry.createRegistry();
     entityDefinitions.forEach(entity => {
       const source = entity.texture;

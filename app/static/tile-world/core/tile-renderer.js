@@ -436,7 +436,7 @@
           if (typeof view.clusterFilter !== "function" || view.clusterFilter(grouped)) {
             const clusterIndex = clusters.length;
             for (const cell of cluster) cell.clusterIndex = clusterIndex;
-            grouped.depth = Math.max(...cluster.map(cell => cell.y)) * tileHeight + tileHeight * 0.43;
+            grouped.depth = Math.max(...cluster.map(cell => cell.y)) * map.tileHeight + map.tileHeight * 0.43;
             clusters.push(grouped);
           }
         }
@@ -475,10 +475,10 @@
         }
 
         const drawables = [
-          ...clusters.map(cluster => ({ type: "rock", depth: cluster.depth, cluster })),
+          ...clusters.map(cluster => ({ type: "rock", depth: cluster.depth * zoom, cluster })),
           ...propCells.map(prop => ({
             type: "prop",
-            depth: prop.y * tileHeight + tileHeight * 0.5,
+            depth: (prop.y * map.tileHeight + map.tileHeight * 0.5) * zoom,
             prop
           }))
         ].sort((a, b) => a.depth - b.depth);

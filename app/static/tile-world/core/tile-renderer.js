@@ -414,10 +414,22 @@
             ((group.maxY - group.minY + 5) * map.tileHeight + group.maxElevation) * zoom
           ));
           const pixels = pixelWidth * pixelHeight;
-          if (pixels > MAX_BITMAP_PIXELS || totalPixels + pixels > MAX_VARIANT_PIXELS) return null;
+          if (pixels > MAX_BITMAP_PIXELS || totalPixels + pixels > MAX_VARIANT_PIXELS) {
+            for (const bitmap of bitmaps) {
+              bitmap.canvas.width = 0;
+              bitmap.canvas.height = 0;
+            }
+            return null;
+          }
           const bitmap = createDrawableBitmap(group.items, tileWidth, tileHeight, zoom, map,
             originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor);
-          if (!bitmap) return null;
+          if (!bitmap) {
+            for (const previous of bitmaps) {
+              previous.canvas.width = 0;
+              previous.canvas.height = 0;
+            }
+            return null;
+          }
           bitmaps.push(bitmap);
           totalPixels += pixels;
         }
@@ -426,7 +438,13 @@
       const behind = buildSide("behind");
       if (!behind) return null;
       const front = buildSide("front");
-      if (!front) return null;
+      if (!front) {
+        for (const bitmap of behind) {
+          bitmap.canvas.width = 0;
+          bitmap.canvas.height = 0;
+        }
+        return null;
+      }
 
       const result = { behind, front, pixelCount: totalPixels };
       touchSceneBitmapEntry(scene, result);

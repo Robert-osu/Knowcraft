@@ -186,3 +186,65 @@ body.evolution-choice-open { overflow: hidden; }
   .evolution-choice-confirm { min-height: 36px; padding: 7px 14px; }
   .evolution-choice-footer { gap: 5px 9px; margin-top: 6px; }
 }
+
+
+/* Transparent artwork is the visual shell; real controls stay above it. */
+.evolution-choice-backdrop {
+  background: rgba(2, 9, 20, .64);
+}
+.evolution-choice-art {
+  position: absolute;
+  z-index: 0;
+  inset: 50% auto auto 50%;
+  display: block;
+  width: min(100%, 1120px);
+  height: min(100%, 760px);
+  object-fit: contain;
+  object-position: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  user-select: none;
+}
+.evolution-choice-content {
+  z-index: 1;
+}
+.evolution-choice-card {
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  clip-path: none;
+}
+.evolution-choice-card::before {
+  display: none;
+}
+.evolution-choice-card:not(:disabled):hover {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  filter: brightness(1.13) drop-shadow(0 0 12px rgba(56, 222, 255, .42));
+}
+.evolution-choice-card.is-selected {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  filter: brightness(1.18) drop-shadow(0 0 16px rgba(83, 232, 255, .72));
+}
+.evolution-choice-preview {
+  border: 0;
+  background: transparent;
+}
+.evolution-choice-preview::after {
+  opacity: .72;
+}
+.evolution-choice-card h2,
+.evolution-choice-card-copy,
+.evolution-choice-card-detail {
+  text-shadow: 0 2px 8px rgba(0, 8, 20, .95), 0 0 12px rgba(0, 174, 225, .45);
+}
+@media (max-width: 680px) {
+  .evolution-choice-art {
+    width: 100%;
+    height: 100%;
+  }
+}

@@ -376,20 +376,11 @@
     catch (_) { return true; }
   }
 
-  function tileIdFor(x, y) {
-    if (!Number.isInteger(x) || !Number.isInteger(y)) return "earth";
-    // Stable coordinate hash: a light scatter of rock outcrops, identical
-    // after moving around the world or reopening the page.
-    let hash = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b);
-    hash ^= Math.imul(y ^ 0xc2b2ae35, 0x27d4eb2f);
-    hash ^= hash >>> 15;
-    hash = Math.imul(hash, 0x2c1b3c6d);
-    hash ^= hash >>> 12;
-    const roll = (hash >>> 0) % 1000;
-    if (roll < 140) return "stone-cliff";
-    if (roll < 190) return "crystal-cluster";
-    return "earth";
+  const tileDistribution = window.KnowcraftTileWorld?.TileDistribution;
+  if (!tileDistribution) {
+    throw new Error("Tile distribution module must load before the game renderer");
   }
+  const tileIdFor = tileDistribution.getTileId;
 
   const GROUND_CHUNK_TILES = 32;
   const GROUND_CHUNK_SIZE = GROUND_CHUNK_TILES * TILE_SIZE;

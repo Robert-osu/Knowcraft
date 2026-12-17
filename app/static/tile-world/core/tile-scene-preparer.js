@@ -15,6 +15,30 @@
       return Number.isFinite(value) && value > 0 ? value : 0;
     }
 
+    function buildShadowComponents(rockCells) {
+      const pending = new Map(rockCells.map(item => [item.x + ',' + item.y + ',' + item.layerName, item]));
+      const components = [];
+      while (pending.size) {
+        const first = pending.values().next().value;
+        pending.delete(first.x + ',' + first.y + ',' + first.layerName);
+        const cells = [first]; const queue = [first];
+        while (queue.length) {
+          const current = queue.pop();
+          for (let dy = -1; dy <= 1; dy += 1) {
+            for (let dx = -1; dx <= 1; dx += 1) {
+              if (dx === 0 && dy === 0) continue;
+              const key = (current.x + dx) + ',' + (current.y + dy) + ',' + current.layerName;
+              const neighbor = pending.get(key);
+              if (neighbor && neighbor.cell.tileId === first.cell.tileId && neighbor.elevation === first.elevation) {
+                pending.delete(key); cells.push(neighbor); queue.push(neighbor);
+              }
+            }
+          }
+        }
+        components.push({ cells, tileId: first.cell.tileId, elevation: first.elevation, layerName: first.layerName });
+      }
+      return components;
+    }
     function getVisibleDrawables(scene, worldLeft, worldTop, worldRight, worldBottom) {
       const chunkSize = 16;
       const left = Math.floor(worldLeft / chunkSize);
@@ -176,6 +200,7 @@
 
         if (!sceneCacheEnabled && rockCells.length) {
           localRockComponents.push(...buildRockComponents(rockCells));
+          localShadowComponents.push(...buildShadowComponents(rockCells));
         }
 
         // Region-local flood fills are cached. Join only components that touch
@@ -232,35 +257,69 @@
         }
         // Pre-group diagonal shadow silhouettes. During movement, groups are
         // only split into back/front cell lists; no flood-fill is repeated.
-        const shadowPending = new Map();
-        for (const cluster of clusters) {
-          for (const cell of cluster.cells) {
-            shadowPending.set(cell.x + "," + cell.y + "," + cell.layerName, cell);
+        let shadowGroups = [];
+        if (sceneCacheEnabled && typeof view.clusterFilter !== 'function') {
+          // Cached 8-neighbour groups are joined only where they meet across
+          // region boundaries, avoiding a full-scene shadow flood fill.
+          const shadowCount = localShadowComponents.length;
+          const shadowParent = new Int32Array(shadowCount);
+          const shadowRank = new Uint8Array(shadowCount);
+          for (let i = 0; i < shadowCount; i += 1) shadowParent[i] = i;
+          const findShadowRoot = value => {
+            let root = value; while (shadowParent[root] !== root) root = shadowParent[root];
+            while (shadowParent[value] !== value) { const next = shadowParent[value]; shadowParent[value] = root; value = next; }
+            return root;
+          };
+          const unionShadow = (a, b) => {
+            let ra = findShadowRoot(a); let rb = findShadowRoot(b); if (ra === rb) return;
+            if (shadowRank[ra] < shadowRank[rb]) { const swap = ra; ra = rb; rb = swap; }
+            shadowParent[rb] = ra; if (shadowRank[ra] === shadowRank[rb]) shadowRank[ra] += 1;
+          };
+          const shadowOwners = new Map();
+          for (let i = 0; i < shadowCount; i += 1) {
+            for (const cell of localShadowComponents[i].cells) shadowOwners.set(cell.x + ',' + cell.y + ',' + cell.layerName, { componentIndex: i, cell });
           }
-        }
-        const shadowGroups = [];
-        while (shadowPending.size) {
-          const first = shadowPending.values().next().value;
-          shadowPending.delete(first.x + "," + first.y + "," + first.layerName);
-          const group = [first];
-          const queue = [first];
-          while (queue.length) {
-            const current = queue.pop();
-            for (let dy = -1; dy <= 1; dy += 1) {
-              for (let dx = -1; dx <= 1; dx += 1) {
-                if (dx === 0 && dy === 0) continue;
-                const key = (current.x + dx) + "," + (current.y + dy) + "," + current.layerName;
-                const neighbor = shadowPending.get(key);
-                if (neighbor && neighbor.cell.tileId === first.cell.tileId &&
-                    neighbor.elevation === first.elevation) {
-                  shadowPending.delete(key);
-                  group.push(neighbor);
-                  queue.push(neighbor);
-                }
+          const seamOffsets = [[1, -1], [1, 0], [-1, 1], [0, 1]];
+          for (const owner of shadowOwners.values()) {
+            const cell = owner.cell;
+            for (const [dx, dy] of seamOffsets) {
+              const neighbor = shadowOwners.get((cell.x + dx) + ',' + (cell.y + dy) + ',' + cell.layerName);
+              if (neighbor && neighbor.componentIndex !== owner.componentIndex &&
+                  neighbor.cell.cell.tileId === cell.cell.tileId && neighbor.cell.elevation === cell.elevation) {
+                unionShadow(owner.componentIndex, neighbor.componentIndex);
               }
             }
           }
-          shadowGroups.push(group);
+          const mergedShadows = new Map();
+          for (let i = 0; i < shadowCount; i += 1) {
+            const rootIndex = findShadowRoot(i);
+            let group = mergedShadows.get(rootIndex);
+            if (!group) { group = []; mergedShadows.set(rootIndex, group); }
+            group.push(...localShadowComponents[i].cells);
+          }
+          shadowGroups = Array.from(mergedShadows.values());
+        } else {
+          const shadowPending = new Map();
+          for (const cluster of clusters) for (const cell of cluster.cells) {
+            shadowPending.set(cell.x + ',' + cell.y + ',' + cell.layerName, cell);
+          }
+          while (shadowPending.size) {
+            const first = shadowPending.values().next().value;
+            shadowPending.delete(first.x + ',' + first.y + ',' + first.layerName);
+            const group = [first]; const queue = [first];
+            while (queue.length) {
+              const current = queue.pop();
+              for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+                if (dx === 0 && dy === 0) continue;
+                const key = (current.x + dx) + ',' + (current.y + dy) + ',' + current.layerName;
+                const neighbor = shadowPending.get(key);
+                if (neighbor && neighbor.cell.tileId === first.cell.tileId && neighbor.elevation === first.elevation) {
+                  shadowPending.delete(key); group.push(neighbor); queue.push(neighbor);
+                }
+              }
+            }
+            shadowGroups.push(group);
+          }
         }
 
         // A connected rock formation may span hundreds of tiles. Keeping it

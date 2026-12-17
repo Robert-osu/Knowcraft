@@ -152,6 +152,10 @@
   const pressedKeys = new Set();
   const MOVE_SPEED = 150;
   let modalPaused = false;
+  const worldHudApi = window.KnowcraftTileWorld?.WorldHud;
+  if (!worldHudApi) throw new Error("World HUD module must load before the game renderer");
+  const worldHudRenderer = worldHudApi.create();
+
   const performanceMonitorApi = window.KnowcraftTileWorld?.WorldPerformanceMonitor;
   if (!performanceMonitorApi) throw new Error("World performance monitor module must load before the game renderer");
   const performanceMonitor = performanceMonitorApi.create({

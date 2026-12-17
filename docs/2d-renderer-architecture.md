@@ -20,6 +20,7 @@ This document describes the current 2D game runtime and the boundaries introduce
 - `tile-variation-generator.js`: deterministic texture orientation/flip variation.
 - `tile-distribution.js`: deterministic world content distribution (earth, cliffs, crystals) from integer world coordinates.
 - `world-durability.js`: mining hit points, stable per-tile maximum durability, and chunk-indexed lookup for visible durability bars.
+- `ground-chunk-cache.js`: terrain chunk canvases, pixel-budgeted LRU retention, and tile-to-chunk invalidation. It receives canvas creation and terrain rendering callbacks; it does not own world state.
 
 These modules own data/rules. They must not draw to a canvas or depend on viewport state.
 
@@ -41,7 +42,7 @@ The bitmap cache is deliberately separate from rendering algorithms. It owns cac
 1. Ground chunks are rasterized into reusable chunk canvases. The ground pass excludes cliff and crystal definitions and skips elevated content.
 2. Obstacles are rendered separately into back/front canvases. The player depth split determines which side of the player a drawable belongs on.
 3. The ground chunk cache in `new-world.js` and the bitmap cache in `tile-renderer.js` serve different purposes. Do not merge or remove either without measuring cache hit rates and memory use.
-4. Mining edits invalidate the affected ground chunk and increment the obstacle scene revision. Unrelated chunks and prepared scenes should remain reusable.
+4. Mining edits invalidate the affected ground chunk through `ground-chunk-cache.js` and increment the obstacle scene revision. Unrelated chunks and prepared scenes should remain reusable.
 
 ## Invariants for future refactoring
 
@@ -58,7 +59,7 @@ The bitmap cache is deliberately separate from rendering algorithms. It owns cac
 The next safe candidates are orchestration boundaries in `new-world.js`:
 
 1. Viewport/render-surface lifecycle.
-2. Ground chunk cache and ground-layer rendering.
+2. Ground-buffer composition and ground-layer rendering (the individual terrain chunk cache is now isolated).
 3. Obstacle-layer rendering and depth compositing.
 4. Mining interaction/effects.
 5. Movement and input lifecycle.
@@ -68,6 +69,6 @@ Each extraction should use an explicit factory/API and receive dependencies as a
 
 ## Verification status
 
-The extracted pure/state modules have been checked with syntax validation and focused behavior checks. Tile distribution was compared with the previous inline implementation over 251,001 integer coordinates with no mismatches. Durability indexing and bitmap-cache eviction/disposal were exercised in isolation.
+The extracted pure/state modules and both cache managers have been checked with syntax validation and focused behavior checks. Ground chunk cache hit behavior, pixel-budget eviction, tile invalidation, and clearing were exercised in isolation. Tile distribution was compared with the previous inline implementation over 251,001 integer coordinates with no mismatches. Durability indexing and bitmap-cache eviction/disposal were exercised in isolation.
 
 A browser runtime/visual regression test has not yet been performed. This work is structural; it does not claim to have fixed the reported performance regression or established new DRAW timings.

@@ -35,7 +35,10 @@ The page checks WebGPU support, loads the generated WASM package, and asks Rust/
 - Canvas surface configuration
 - WGSL shader, camera uniform and a real GPU render pass
 - Revision-aware CPU chunk cache and generated terrain mesh
+- Shared JS/WASM chunk ABI: four bytes per tile (`local_x`, `local_y`, `tile_kind`, `flags`)
+- Camera uniform and WGSL transform
+- Validation of malformed chunk records before mesh generation
 - One-time vertex-buffer upload for the test chunk
 - Explicit error reporting in the test page
 
-Not implemented yet: world/chunk data adapter, terrain and entity buffers, shadow pipelines, camera uniforms, incremental updates, device-loss recovery, or Canvas fallback integration. These are subsequent migration steps and must be validated against the existing game scene before activation.
+Not implemented yet: live TileMap-to-WASM updates in `/game`, atlas textures and variation transforms, persistent GPU buffer updates, entity/depth and shadow pipelines, camera viewport resize/DPR updates, device-loss recovery, or Canvas fallback integration. These are subsequent migration steps and must be validated against the existing game scene before activation.

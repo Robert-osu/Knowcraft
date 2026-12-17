@@ -162,8 +162,8 @@ body.evolution-choice-open { overflow: hidden; }
 }
 .evolution-choice-card-copy {
   display: -webkit-box;
-  width: 90%;
-  max-width: 90%;
+  width: 89%;
+  max-width: 89%;
   min-height: calc(1.38em * 5);
   margin-top: 6px;
   overflow: hidden;

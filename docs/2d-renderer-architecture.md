@@ -42,7 +42,7 @@ The bitmap cache is deliberately separate from rendering algorithms. It owns cac
 
 1. Ground chunks are rasterized into reusable chunk canvases. The ground pass excludes cliff and crystal definitions and skips elevated content.
 2. Obstacles are rendered separately into back/front canvases. The player depth split determines which side of the player a drawable belongs on.
-3. The ground chunk cache in `new-world.js` and the bitmap cache in `tile-renderer.js` serve different purposes. Do not merge or remove either without measuring cache hit rates and memory use.
+3. The ground chunk cache in `ground-chunk-cache.js`, ground viewport buffer in `ground-layer-renderer.js`, and bitmap cache in `tile-renderer.js` serve different purposes. Do not merge or remove either without measuring cache hit rates and memory use.
 4. Mining edits invalidate the affected ground chunk through `ground-chunk-cache.js` and increment the obstacle scene revision. Unrelated chunks and prepared scenes should remain reusable.
 
 ## Invariants for future refactoring
@@ -70,6 +70,6 @@ Each extraction should use an explicit factory/API and receive dependencies as a
 
 ## Verification status
 
-The extracted pure/state modules and both cache managers have been checked with syntax validation and focused behavior checks. Ground chunk cache hit behavior, pixel-budget eviction, tile invalidation, and clearing were exercised in isolation. Tile distribution was compared with the previous inline implementation over 251,001 integer coordinates with no mismatches. Durability indexing and bitmap-cache eviction/disposal were exercised in isolation.
+The extracted pure/state modules and both cache managers have been checked with syntax validation and focused behavior checks. Ground chunk cache hit behavior, pixel-budget eviction, tile invalidation, and clearing were exercised in isolation. Ground-layer buffer creation, cache reuse, viewport compositing, and exposed-region callback behavior were also exercised with a fake canvas context. Tile distribution was compared with the previous inline implementation over 251,001 integer coordinates with no mismatches. Durability indexing and bitmap-cache eviction/disposal were exercised in isolation.
 
 A browser runtime/visual regression test has not yet been performed. This work is structural; it does not claim to have fixed the reported performance regression or established new DRAW timings.

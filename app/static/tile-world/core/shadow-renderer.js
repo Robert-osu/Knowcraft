@@ -168,7 +168,23 @@
           fallbackFront: frontResult.fallbackGroups,
           pixelCount
         };
-        bitmapCache.retain(scene, "shadowBitmapCache", cacheKey, cached);
+        if (!bitmapCache.retain(scene, "shadowBitmapCache", cacheKey, cached)) {
+          // An oversized variant cannot fit the shared bitmap budget. Remember
+          // the direct-draw fallback so we do not rebuild and discard the same
+          // large offscreen canvases on every animation frame.
+          for (const bitmap of [...behindBitmaps, ...frontBitmaps]) {
+            bitmap.canvas.width = 0;
+            bitmap.canvas.height = 0;
+          }
+          cached = {
+            behind: [],
+            front: [],
+            fallbackBehind: behindGroups.flat(),
+            fallbackFront: frontGroups.flat(),
+            pixelCount: 0
+          };
+          scene.shadowBitmapCache.set(cacheKey, cached);
+        }
         return { ...cached, cacheHit: false };
       }
 

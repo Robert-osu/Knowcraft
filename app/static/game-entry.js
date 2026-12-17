@@ -16,7 +16,7 @@
   if (new URLSearchParams(window.location.search).get("rust-preview") === "1") {
     versionedScripts.push("/static/rust-renderer/tile-adapter.js?v=tile-map-bridge-1");
   }
-  versionedScripts.push("/static/new-world.js?v=game-diagnostics-copy-1");
+  versionedScripts.push("/static/new-world.js?v=rust-preview-diagnostics-2");
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {

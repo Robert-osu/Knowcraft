@@ -289,7 +289,7 @@
               width: cluster.definition.width, height: cluster.definition.height };
         rockSurfaceRenderer.drawRockSideFaces(context, frontContext, splitDepth, cluster.cells,
           cluster.definition, source, tileWidth, tileHeight, zoom, worldX, worldY,
-          offsetX, offsetY, elevationAt, transformFor);
+          offsetX, offsetY, elevationAt, transformFor, width, height);
         rockSurfaceRenderer.drawRockTop(targetContext, cluster.cells, cluster.definition, source,
           tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
       }

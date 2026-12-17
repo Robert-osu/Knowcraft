@@ -201,6 +201,12 @@
   let resizeObserver = null;
   let hostResizeObserver = null;
   let tileWorld = null;
+  let rustPreviewRenderer = null;
+  let rustPreviewStatus = null;
+  let rustPreviewLastMapRevision = -1;
+  let rustPreviewCenterX = null;
+  let rustPreviewCenterY = null;
+  let rustPreviewChunkKeys = new Set();
   // Changes only when a rock/crystal obstacle is mined or otherwise edited.
   let obstacleSceneRevision = 0;
   let lastObstacleRenderStats = null;
@@ -1156,6 +1162,7 @@
     canvas.height = 256;
     canvas.style.cssText = "display:block;width:224px;height:224px;image-rendering:pixelated;background:#111b35;border-radius:5px";
     const status = document.createElement("div");
+    rustPreviewStatus = status;
     status.textContent = "Подготовка текстур и WASM…";
     status.style.cssText = "margin-top:7px;line-height:1.4;color:#b9c8e8";
     panel.append(heading, canvas, status);
@@ -1168,24 +1175,13 @@
 
     try {
       const atlas = bridge.getTextureAtlas();
-      const chunkX = Math.floor(player.x / GROUND_CHUNK_SIZE);
-      const chunkY = Math.floor(player.y / GROUND_CHUNK_SIZE);
-      const chunk = bridge.collectGroundChunk(chunkX, chunkY);
       const wasm = await import("/static/rust-renderer/pkg/rust_renderer.js");
       await wasm.default();
-      const renderer = await wasm.WebGpuRenderer.create(
+      rustPreviewRenderer = await wasm.WebGpuRenderer.create(
         canvas.id, atlas.pixels, atlas.width, atlas.height, atlas.rects
       );
-      renderer.upsertChunk(chunkX, chunkY, chunk.revision, chunk.tiles);
-      renderer.render(
-        chunkX * GROUND_CHUNK_SIZE,
-        chunkY * GROUND_CHUNK_SIZE,
-        GROUND_CHUNK_SIZE,
-        GROUND_CHUNK_SIZE
-      );
-      window.KnowcraftRustPreview = renderer;
-      status.textContent = "Чанк " + chunkX + ":" + chunkY +
-        " отрисован. GPU chunks: " + renderer.chunkCount;
+      window.KnowcraftRustPreview = rustPreviewRenderer;
+      renderRustPreviewFrame();
     } catch (error) {
       console.error("Knowcraft Rust preview failed:", error);
       status.textContent = "Ошибка Rust/WebGPU: " + (error?.message || String(error));
@@ -1348,13 +1344,60 @@
     drawUI(width, height);
   }
 
+  function renderRustPreviewFrame() {
+    if (!rustPreviewRenderer) return;
+    const bridge = window.KnowcraftGameRustBridge;
+    if (!bridge) return;
+
+    const centerX = Math.floor(player.x / GROUND_CHUNK_SIZE);
+    const centerY = Math.floor(player.y / GROUND_CHUNK_SIZE);
+    const mapRevision = bridge.getMapRevision();
+    if (centerX !== rustPreviewCenterX || centerY !== rustPreviewCenterY ||
+        mapRevision !== rustPreviewLastMapRevision) {
+      const nextKeys = new Set();
+      for (let offsetY = -1; offsetY <= 1; offsetY += 1) {
+        for (let offsetX = -1; offsetX <= 1; offsetX += 1) {
+          const chunkX = centerX + offsetX;
+          const chunkY = centerY + offsetY;
+          const key = chunkX + ":" + chunkY;
+          const chunk = bridge.collectGroundChunk(chunkX, chunkY);
+          rustPreviewRenderer.upsertChunk(chunkX, chunkY, chunk.revision, chunk.tiles);
+          nextKeys.add(key);
+        }
+      }
+      for (const key of rustPreviewChunkKeys) {
+        if (nextKeys.has(key)) continue;
+        const [chunkX, chunkY] = key.split(":").map(Number);
+        rustPreviewRenderer.removeChunk(chunkX, chunkY);
+      }
+      rustPreviewChunkKeys = nextKeys;
+      rustPreviewCenterX = centerX;
+      rustPreviewCenterY = centerY;
+      rustPreviewLastMapRevision = mapRevision;
+    }
+
+    const viewSize = GROUND_CHUNK_SIZE * 3;
+    rustPreviewRenderer.render(
+      player.x - viewSize / 2,
+      player.y - viewSize / 2,
+      viewSize,
+      viewSize
+    );
+    if (rustPreviewStatus) {
+      rustPreviewStatus.textContent = "Центр " + centerX + ":" + centerY +
+        " · GPU chunks: " + rustPreviewRenderer.chunkCount;
+    }
+  }
+
   function resize() {
     if (zoomed && zoomViewport) {
       zoomViewport.render();
+      renderRustPreviewFrame();
       return;
     }
     if (!activeViewport || !primaryRenderSurface) return;
     renderViewport(primaryRenderSurface);
+    renderRustPreviewFrame();
   }
 
   function isTypingTarget(target) {

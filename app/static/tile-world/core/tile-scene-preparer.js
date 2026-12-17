@@ -223,14 +223,34 @@
           merged.cells.push(...localRockComponents[i].cells);
         }
         const clusters = [];
+        const layerOrder = new Map(layerNames.map((name, index) => [name, index]));
         for (const grouped of mergedComponents.values()) {
           if (typeof view.clusterFilter !== 'function' || view.clusterFilter(grouped)) {
-            const clusterIndex = clusters.length;
             let maxY = -Infinity;
-            for (const cell of grouped.cells) { cell.clusterIndex = clusterIndex; if (cell.y > maxY) maxY = cell.y; }
+            let minY = Infinity;
+            let minX = Infinity;
+            let minLayer = Infinity;
+            for (const cell of grouped.cells) {
+              if (cell.y > maxY) maxY = cell.y;
+              if (cell.y < minY || (cell.y === minY && cell.x < minX)) {
+                minY = cell.y;
+                minX = cell.x;
+                minLayer = layerOrder.get(cell.layerName) ?? Infinity;
+              } else if (cell.y === minY && cell.x === minX) {
+                minLayer = Math.min(minLayer, layerOrder.get(cell.layerName) ?? Infinity);
+              }
+            }
             grouped.depth = maxY * map.tileHeight + map.tileHeight * 0.43;
+            grouped.sortY = minY;
+            grouped.sortX = minX;
+            grouped.sortLayer = minLayer;
             clusters.push(grouped);
           }
+        }
+        // Restore the same row-major cluster order as the original full-map scan.
+        clusters.sort((a, b) => a.sortY - b.sortY || a.sortX - b.sortX || a.sortLayer - b.sortLayer);
+        for (let index = 0; index < clusters.length; index += 1) {
+          for (const cell of clusters[index].cells) cell.clusterIndex = index;
         }
         // Pre-group diagonal shadow silhouettes. During movement, groups are
         // only split into back/front cell lists; no flood-fill is repeated.

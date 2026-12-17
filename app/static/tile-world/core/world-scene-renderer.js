@@ -87,11 +87,16 @@
       state.drawDurabilityBars(viewWidth, viewHeight);
       state.worldEffectsRenderer.drawFlashlight(context, viewWidth, viewHeight);
 
-      // End world-space scaling before drawing screen-space overlays.
+      // Restore every world canvas before drawing screen-space scan UI.
+      // This keeps the progress ring and completed scan panel centered and
+      // sized in CSS pixels, independent of WORLD_RENDER_SCALE.
+      frontContext?.restore();
+      backContext?.restore();
+      context.restore();
 
       if (state.scanHeld && state.scanTarget && !state.inspectedEntity) {
         const progress = Math.min(1, state.scanProgress / state.scanDuration);
-        const centerX = viewWidth / 2;
+        const centerX = width / 2;
         const centerY = 64;
         context.save();
         context.fillStyle = "rgba(15, 20, 24, 0.9)";
@@ -154,9 +159,6 @@
         context.restore();
       }
 
-      frontContext?.restore();
-      backContext?.restore();
-      context.restore();
     }
     return Object.freeze({ render });
   }

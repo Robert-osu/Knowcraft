@@ -3,12 +3,13 @@ body.evolution-choice-open {
   overflow: hidden;
 }
 .evolution-choice-screen {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 10000;
+  z-index: 20;
   display: grid;
   place-items: center;
   padding: clamp(18px, 4vw, 64px);
+  overflow: auto;
   color: #edf4ff;
   background: #07111f;
   opacity: 1;

@@ -259,29 +259,38 @@
     }
 
     function createShadowBitmaps(groups, tileWidth, tileHeight, zoom) {
+      // Split each connected silhouette by the cells' actual spatial position.
+      // Grouping only by a cluster centroid still creates one enormous bitmap
+      // for long connected rock formations, which disables the entire cache.
+      const CHUNK_TILES = 16;
       const buckets = new Map();
       for (const group of groups) {
-        if (!group.length) continue;
-        let centerX = 0;
-        let centerY = 0;
+        const cellsByChunk = new Map();
         for (const cell of group) {
-          centerX += cell.x;
-          centerY += cell.y;
+          const key = Math.floor(cell.x / CHUNK_TILES) + ":" +
+            Math.floor(cell.y / CHUNK_TILES);
+          let cells = cellsByChunk.get(key);
+          if (!cells) {
+            cells = [];
+            cellsByChunk.set(key, cells);
+          }
+          cells.push(cell);
         }
-        centerX /= group.length;
-        centerY /= group.length;
-        const key = Math.floor(centerX / 16) + ":" + Math.floor(centerY / 16);
-        let bucket = buckets.get(key);
-        if (!bucket) {
-          bucket = [];
-          buckets.set(key, bucket);
+        for (const [key, cells] of cellsByChunk) {
+          let bucket = buckets.get(key);
+          if (!bucket) {
+            bucket = [];
+            buckets.set(key, bucket);
+          }
+          bucket.push(cells);
         }
-        bucket.push(group);
       }
       const bitmaps = [];
       for (const bucket of buckets.values()) {
         const bitmap = createShadowBitmap(bucket, tileWidth, tileHeight, zoom);
         if (!bitmap) {
+          // A pathological zoom or device limit must not discard already
+          // prepared neighboring chunks. Those cells can use direct fallback.
           for (const previous of bitmaps) {
             previous.canvas.width = 0;
             previous.canvas.height = 0;

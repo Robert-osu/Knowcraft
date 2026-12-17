@@ -3,13 +3,13 @@ use wgpu::util::DeviceExt;
 
 use crate::camera::CameraUniform;
 use crate::chunks::ChunkCache;
-use crate::geometry::{TileInstance, Vertex, CHUNK_TILES};
+use crate::geometry::{decode_tile_records, TileInstance, Vertex, CHUNK_TILES};
 
 const SHADER: &str = include_str!("shaders/world.wgsl");
 const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 2] =
     wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x3];
 
-pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<(), JsValue> {
+pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement, tile_records: &[u8]) -> Result<(), JsValue> {
     let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends: wgpu::Backends::BROWSER_WEBGPU,
         ..Default::default()
@@ -57,16 +57,9 @@ pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<
         },
     );
 
-    // Temporary deterministic 32x32 terrain fixture. The production tile adapter
-    // will replace this fixture without changing the chunk-to-GPU upload path.
-    let tiles: Vec<TileInstance> = (0..CHUNK_TILES)
-        .flat_map(|y| (0..CHUNK_TILES).map(move |x| TileInstance {
-            local_x: x as u8,
-            local_y: y as u8,
-            tile_kind: if (x + y * 3) % 17 == 0 { 1 } else if (x * 5 + y) % 29 == 0 { 2 } else { 0 },
-            flags: 0,
-        }))
-        .collect();
+    // The same compact [x, y, kind, flags] records are emitted by the JS TileMap adapter.
+    let tiles = decode_tile_records(tile_records)
+        .map_err(|error| JsValue::from_str(error))?;
     let mut chunk_cache = ChunkCache::default();
     chunk_cache.upsert(0, 0, 1, &tiles);
     let mesh = chunk_cache.mesh(0, 0)

@@ -95,9 +95,25 @@
         : index === 1
           ? ["силе", "защите", "преобразованию"]
           : [];
-      const termPattern = highlightedTerms.length
-        ? new RegExp("(" + highlightedTerms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, "\\      const copy = element("span", "evolution-choice-card-copy",
-        form?.description || branch.description || "Описание этой формы пока не добавлено.");
+      let remainingText = copyText;
+      while (remainingText.length) {
+        const lowerText = remainingText.toLowerCase();
+        const matches = highlightedTerms
+          .map(term => ({ term, position: lowerText.indexOf(term.toLowerCase()) }))
+          .filter(match => match.position >= 0)
+          .sort((a, b) => a.position - b.position);
+        if (!matches.length) {
+          copy.append(document.createTextNode(remainingText));
+          break;
+        }
+        const match = matches[0];
+        if (match.position > 0) {
+          copy.append(document.createTextNode(remainingText.slice(0, match.position)));
+        }
+        copy.append(element("span", "evolution-choice-highlight",
+          remainingText.slice(match.position, match.position + match.term.length)));
+        remainingText = remainingText.slice(match.position + match.term.length);
+      }
       cardContent.append(state, name, copy);")).join("|") + ")", "gi")
         : null;
       if (termPattern) {

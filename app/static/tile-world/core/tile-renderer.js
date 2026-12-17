@@ -547,6 +547,47 @@
       context.restore();
     }
 
+    function drawVisibleShadowChunks(context, frontContext, scene, clusters,
+      tileWidth, tileHeight, zoom, worldX, worldY, width, height, offsetX, offsetY, splitDepth) {
+      const chunkSize = 16;
+      const left = Math.floor((worldX - 2) / chunkSize);
+      const top = Math.floor((worldY - 2) / chunkSize);
+      const right = Math.floor((worldX + width / zoom + 2) / chunkSize);
+      const bottom = Math.floor((worldY + height / zoom + 2) / chunkSize);
+      const behindByCluster = new Map();
+      const frontByCluster = new Map();
+
+      for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
+        for (let chunkX = left; chunkX <= right; chunkX += 1) {
+          const chunk = scene.shadowChunks?.get(chunkX + ":" + chunkY);
+          if (!chunk) continue;
+          for (const cell of chunk.cells) {
+            if (cell.x < worldX - 2 || cell.x > worldX + width / zoom + 2 ||
+                cell.y < worldY - 2 || cell.y > worldY + height / zoom + 2) continue;
+            const cluster = clusters[cell.clusterIndex];
+            if (!cluster) continue;
+            const target = splitDepth !== null && cluster.depth > splitDepth
+              ? frontByCluster : behindByCluster;
+            let group = target.get(cell.clusterIndex);
+            if (!group) {
+              group = [];
+              target.set(cell.clusterIndex, group);
+            }
+            group.push(cell);
+          }
+        }
+      }
+
+      for (const group of behindByCluster.values()) {
+        drawRockClusterShadow(context, group, tileWidth, tileHeight,
+          zoom, worldX, worldY, offsetX, offsetY);
+      }
+      for (const group of frontByCluster.values()) {
+        drawRockClusterShadow(frontContext, group, tileWidth, tileHeight,
+          zoom, worldX, worldY, offsetX, offsetY);
+      }
+    }
+
     function render(context, map, registry, viewport) {
       if (!context || !map || !registry) throw new TypeError("Canvas context, tile map and registry are required");
       const view = viewport || {};
@@ -785,7 +826,25 @@
           drawableBounds.maxY = Math.max(drawableBounds.maxY, itemBounds.maxY);
           drawableBounds.maxElevation = Math.max(drawableBounds.maxElevation, itemBounds.maxElevation);
         }
-        scene = { clusters, propCells, shadowGroups, drawables, drawableBounds };
+        // Index shadow cells spatially once. The bitmap fallback then visits only
+        // chunks intersecting the viewport instead of scanning every shadow group
+        // on every animation frame.
+        const SHADOW_CHUNK_TILES = 16;
+        const shadowChunks = new Map();
+        for (const group of shadowGroups) {
+          for (const cell of group) {
+            const chunkX = Math.floor(cell.x / SHADOW_CHUNK_TILES);
+            const chunkY = Math.floor(cell.y / SHADOW_CHUNK_TILES);
+            const key = chunkX + ":" + chunkY;
+            let chunk = shadowChunks.get(key);
+            if (!chunk) {
+              chunk = { x: chunkX, y: chunkY, cells: [] };
+              shadowChunks.set(key, chunk);
+            }
+            chunk.cells.push(cell);
+          }
+        }
+        scene = { clusters, propCells, shadowGroups, shadowChunks, drawables, drawableBounds };
         if (sceneCacheEnabled) {
           mapSceneCaches.set(cacheKey, scene);
           while (mapSceneCaches.size > 4) {
@@ -811,59 +870,16 @@
               worldX, worldY, offsetX, offsetY);
           }
         } else {
-          // Oversized shadow groups avoid allocating a huge canvas. Clip work
-          // to the viewport and preserve the same behind/front depth split.
-          const viewportLeft = worldX - 2;
-          const viewportTop = worldY - 2;
-          const viewportRight = worldX + width / zoom + 2;
-          const viewportBottom = worldY + height / zoom + 2;
-          for (const group of shadowGroups) {
-            const visible = group.filter(cell =>
-              cell.x >= viewportLeft && cell.x <= viewportRight &&
-              cell.y >= viewportTop && cell.y <= viewportBottom
-            );
-            if (!visible.length) continue;
-            const behind = [];
-            const front = [];
-            for (const cell of visible) {
-              const cluster = clusters[cell.clusterIndex];
-              if (!cluster) continue;
-              (depthSplit && cluster.depth > splitDepth ? front : behind).push(cell);
-            }
-            if (behind.length) drawRockClusterShadow(context, behind, tileWidth, tileHeight,
-              zoom, worldX, worldY, offsetX, offsetY);
-            if (front.length) drawRockClusterShadow(frontContext, front, tileWidth, tileHeight,
-              zoom, worldX, worldY, offsetX, offsetY);
-          }
-        }
-      } else if (depthSplit) {
-        const splitDepth = Number(depthSplit.splitY) || 0;
-        const behindCellsByGroup = [];
-        const frontCellsByGroup = [];
-        for (const shadowGroup of shadowGroups) {
-          const behindCells = [];
-          const frontCells = [];
-          for (const cell of shadowGroup) {
-            const cluster = clusters[cell.clusterIndex];
-            if (cluster && cluster.depth <= splitDepth) behindCells.push(cell);
-            else if (cluster) frontCells.push(cell);
-          }
-          if (behindCells.length) behindCellsByGroup.push(behindCells);
-          if (frontCells.length) frontCellsByGroup.push(frontCells);
-        }
-        for (const group of behindCellsByGroup) {
-          drawRockClusterShadow(context, group, tileWidth, tileHeight,
-            zoom, worldX, worldY, offsetX, offsetY);
-        }
-        for (const group of frontCellsByGroup) {
-          drawRockClusterShadow(frontContext, group, tileWidth, tileHeight,
-            zoom, worldX, worldY, offsetX, offsetY);
+          // Oversized shadow surfaces use the spatial index, not a full-world scan.
+          drawVisibleShadowChunks(context, frontContext, scene, clusters,
+            tileWidth, tileHeight, zoom, worldX, worldY, width, height,
+            offsetX, offsetY, depthSplit ? splitDepth : null);
         }
       } else {
-        for (const group of shadowGroups) {
-          drawRockClusterShadow(context, group, tileWidth, tileHeight,
-            zoom, worldX, worldY, offsetX, offsetY);
-        }
+        const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : null;
+        drawVisibleShadowChunks(context, frontContext, scene, clusters,
+          tileWidth, tileHeight, zoom, worldX, worldY, width, height,
+          offsetX, offsetY, splitDepth);
       }
 
       renderStats.shadowMs = clock() - shadowStartedAt;

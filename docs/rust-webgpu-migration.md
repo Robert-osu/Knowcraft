@@ -1,0 +1,142 @@
+# Rust + WebGPU renderer migration
+
+Status: architecture preparation; the existing Canvas 2D renderer remains authoritative.
+
+## Goals
+
+- Introduce a Rust/WASM renderer using WebGPU without changing gameplay simulation.
+- Preserve the current visual output: terrain variation, rock/crystal silhouettes, depth ordering, shadows, mining updates, camera behavior, and standalone/expanded viewports.
+- Keep the existing Canvas 2D path as a runtime fallback until the new renderer passes visual and performance comparisons.
+- Reduce CPU-side per-frame work and draw-call overhead; do not assume that WebGPU or Rust automatically improves the project's DRAW metric.
+
+## Current rendering boundary
+
+The current world is driven by `app/static/new-world.js`. It owns the player/world interaction, viewport lifecycle, camera/zoom, multiple render surfaces, compositing layers, and terrain chunk cache. The main world canvas and obstacle back/front/UI layers currently use Canvas 2D contexts.
+
+`app/static/tile-world/core/tile-renderer.js` prepares and draws tile-world scene content, including depth-sorted drawables, rock clusters, shadow groups, and bounded bitmap caches. Its scene preparation/cache logic should be audited before choosing what is duplicated or replaced in Rust.
+
+The first integration must not move gameplay state, collision rules, mining, persistence, or input handling into Rust.
+
+## Target architecture
+
+1. JavaScript remains the owner of gameplay state and the public viewport lifecycle.
+2. A narrow adapter converts world changes into renderer commands/data.
+3. Rust/WASM owns renderer-side scene preparation: chunk visibility, geometry generation, batching, and GPU resource bookkeeping.
+4. WebGPU owns GPU rendering through persistent buffers, textures, and WGSL pipelines.
+5. JavaScript owns UI overlays and fallback selection. Canvas 2D remains available when WebGPU is unavailable or initialization fails.
+
+Avoid sending a complete world snapshot every frame. Prefer initial chunk uploads plus incremental create/update/remove messages and camera/viewport uniforms.
+
+## Proposed module layout
+
+```text
+app/rust-renderer/
+  Cargo.toml
+  src/
+    lib.rs
+    renderer.rs
+    scene.rs
+    chunks.rs
+    geometry.rs
+    batching.rs
+    shadows.rs
+    gpu/
+      mod.rs
+      resources.rs
+      pipelines.rs
+    shaders/
+      world.wgsl
+  README.md
+```
+
+The module is not scaffolded yet. Dependency versions and the WASM build toolchain will be selected when the minimal WebGPU proof-of-concept is implemented, rather than adding unused dependencies during architecture preparation.
+
+## JavaScript/WASM interface proposal
+
+Expose a small, versioned API rather than sharing internal Rust structures:
+
+- `createRenderer(canvas, options) -> Promise<RendererHandle>`
+- `resize(width, height, pixelRatio)`
+- `setCamera(camera)`
+- `upsertChunk(chunkId, revision, packedTileData)`
+- `removeChunk(chunkId)`
+- `upsertEntities(revision, packedEntityData)`
+- `removeEntities(entityIds)`
+- `render(frameInfo)`
+- `destroy()`
+
+This is a conceptual contract, not implemented API. Payloads should use typed arrays / packed numeric records where practical. Avoid per-tile JS-to-WASM calls and avoid allocating fresh large arrays on every frame. The adapter should batch changes.
+
+## Migration stages and acceptance gates
+
+### 0. Architecture preparation (this branch's first task)
+- Inspect current entry points and rendering responsibilities.
+- Create an isolated experiment branch from `feature/gameplay`.
+- Record the JS/Rust boundary and fallback requirements.
+- Do not alter the current Canvas renderer.
+
+Acceptance: branch exists; this document describes the integration boundary; no gameplay/rendering behavior changes.
+
+### 1. Minimal WebGPU proof of concept
+- Add a minimal Rust crate and WASM build.
+- Request a WebGPU adapter/device and configure the supplied canvas.
+- Render a simple test primitive using a WGSL pipeline.
+- Report initialization failures cleanly and leave the Canvas 2D renderer untouched.
+- Verify build output and browser feature detection.
+
+Acceptance: a dedicated test page or opt-in flag displays the primitive through WebGPU; normal game still uses Canvas 2D.
+
+### 2. Terrain prototype
+- Define a compact terrain/chunk format.
+- Upload static chunk geometry once and retain GPU buffers.
+- Update only changed chunks.
+- Handle viewport resize, camera movement, DPR limits, and chunk-edge seams.
+
+Acceptance: terrain prototype visually matches the reference scene and does not re-upload unchanged chunks each frame.
+
+### 3. Rocks and crystals
+- Port cluster geometry and depth ordering.
+- Add viewport/chunk culling and batch compatible drawables.
+- Support mining/removal as incremental updates.
+
+Acceptance: no missing/overlapping objects; ordering matches Canvas reference; mining updates without rebuilding the whole scene.
+
+### 4. Shadows
+- Port shadow geometry or texture generation based on measured suitability.
+- Keep spatial chunking and partial invalidation.
+- Preserve shadow alignment and compositing order.
+
+Acceptance: shadow comparison passes at several camera positions and zoom levels.
+
+### 5. Character and effects
+- Port character sprite/quad composition and effects incrementally.
+- Keep movement, collision, mining state, and animation timing in JavaScript initially.
+
+Acceptance: gameplay behavior is unchanged and render output matches the reference.
+
+### 6. Integration and optimization
+- Reduce bridge traffic with batched incremental updates.
+- Reuse GPU buffers and staging resources.
+- Measure CPU time, GPU time, draw calls, memory, and project DRAW using identical scenes.
+- Test context/device loss and fallback behavior.
+
+Acceptance: measurable improvement in the bottleneck without visual or gameplay regression.
+
+### 7. Default renderer decision
+Only make WebGPU the default after parity, performance, and fallback gates pass. Keep Canvas 2D available until then.
+
+## Performance and correctness rules
+
+- DRAW remains the project's primary user-facing comparison metric; also collect CPU/GPU timings and draw-call counts to explain changes.
+- Compare the same seed/coordinates, viewport dimensions, zoom, DPR, and visible entities.
+- Do not claim a performance win from synthetic geometry tests alone.
+- Do not reduce visual quality, remove shadows, or change terrain generation just to improve a benchmark.
+- Keep resource budgets bounded and explicitly release GPU buffers/textures when chunks or renderer instances are destroyed.
+- Support browsers without WebGPU through the existing Canvas 2D implementation.
+
+## Initial inspection notes
+
+- `new-world.js` currently owns multiple Canvas 2D render surfaces and per-viewport compositing buffers.
+- It already uses an adaptive pixel ratio and bounded ground chunk cache; those limits should inform GPU texture/buffer budgets.
+- `tile-renderer.js` already has bounded bitmap caches, depth-aware drawable ordering, and spatially chunked shadow handling. These behaviors are compatibility requirements, not implementation details to discard.
+- The HTML currently loads the Canvas renderer scripts directly. The WebGPU adapter should be introduced as an opt-in path only after the minimal proof-of-concept exists.

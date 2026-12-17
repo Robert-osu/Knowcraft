@@ -77,7 +77,7 @@ body.evolution-choice-open { overflow: hidden; }
 .evolution-choice-heading h1 {
   font-family: 'Roboto Condensed', sans-serif;
   margin: 0 0 3px;
-  color: #e9f9ff;
+  color: #59e5ff;
   font-size: clamp(15px, 2.0vw, 27px);
   font-weight: 750;
   letter-spacing: -.025em;

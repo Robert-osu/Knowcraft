@@ -12,7 +12,8 @@
       "status": "ДОСТУПНА",
       "available": true,
       "target_evolution_id": "square-titan",
-      "image_scale": 0.8
+      "image_scale": 0.8,
+      "image_offset_y": -8
     },
     {
       "id": "unknown-square-evolution",

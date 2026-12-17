@@ -36,9 +36,12 @@ The page checks WebGPU support, loads the generated WASM package, and asks Rust/
 - WGSL shader, camera uniform and a real GPU render pass
 - Revision-aware CPU chunk cache and generated terrain mesh
 - Shared JS/WASM chunk ABI: four bytes per tile (`local_x`, `local_y`, `tile_kind`, `flags`)
+- Real world texture atlas for earth, stone cliff, and crystal cluster
+- UV-based tile geometry with deterministic quarter-turn and flip variations
+- GPU texture upload and nearest-neighbor sampling
 - Camera uniform and WGSL transform
 - Validation of malformed chunk records before mesh generation
 - One-time vertex-buffer upload for the test chunk
 - Explicit error reporting in the test page
 
-Not implemented yet: live TileMap-to-WASM updates in `/game`, atlas textures and variation transforms, persistent GPU buffer updates, entity/depth and shadow pipelines, camera viewport resize/DPR updates, device-loss recovery, or Canvas fallback integration. These are subsequent migration steps and must be validated against the existing game scene before activation.
+Not implemented yet: live TileMap-to-WASM updates in `/game`, persistent GPU buffer updates across frames, entity/depth and shadow pipelines, camera viewport resize/DPR updates, device-loss recovery, and Canvas fallback integration. These are subsequent migration steps and must be validated against the existing game scene before activation.

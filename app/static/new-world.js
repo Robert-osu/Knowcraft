@@ -889,69 +889,38 @@
     return { ...entity, tileX, tileY, maxHitPoints, currentHitPoints };
   }
 
-  // Capture at window level so the expanded overlay and its focused close button
-  // cannot prevent the game from receiving movement keys. Use physical key codes
-  // so WASD also works with non-English keyboard layouts.
-  window.addEventListener("keydown", event => {
-    if (!zoomed || !isActive() || isTypingTarget(event.target)) return;
-    if (event.code === "KeyZ") {
-      event.preventDefault();
-      if (!event.repeat) toggleMiningMode();
-      return;
-    }
-    if (event.code === "KeyE") {
-      event.preventDefault();
-      if (!event.repeat) {
-        scanHeld = true;
-        scanClock = 0;
-        scanProgress = 0;
-        inspectedEntity = null;
-        scanTarget = inspectCurrentTile();
-        if (inspectTimeout) {
-          window.clearTimeout(inspectTimeout);
-          inspectTimeout = 0;
-        }
-        emitScan();
-        startMovementLoop();
+  const worldInput = window.KnowcraftTileWorld?.WorldInput?.create({
+    playerController,
+    isEnabled: () => zoomed && isActive(),
+    isZoomed: () => zoomed,
+    isTypingTarget,
+    getMiningMode: () => miningMode,
+    toggleMiningMode,
+    onScanStart: () => {
+      scanHeld = true;
+      scanClock = 0;
+      scanProgress = 0;
+      inspectedEntity = null;
+      scanTarget = inspectCurrentTile();
+      if (inspectTimeout) {
+        window.clearTimeout(inspectTimeout);
+        inspectTimeout = 0;
       }
-      return;
-    }
-    if (!playerController.movementKey(event)) return;
-    event.preventDefault();
-    if (miningMode !== "off") return;
-    playerController.handleKeyDown(event);
-  }, true);
-
-  window.addEventListener("keyup", event => {
-    if (!zoomed) return;
-    if (event.code === "KeyZ") return;
-    if (event.code === "KeyE") {
+      emitScan();
+      startMovementLoop();
+    },
+    onScanEnd: () => {
       scanHeld = false;
       scanClock = 0;
       scanProgress = 0;
       scanTarget = null;
       // Scanning is a visual action only; it must never move or snap the robot.
       startMovementLoop();
-      return;
-    }
-    if (!playerController.handleKeyUp(event)) return;
-  }, true);
-
-  window.addEventListener("blur", () => {
-    pressedKeys.clear();
-    settling = false;
-    stopMiningImmediately();
-    scanHeld = false;
-    scanClock = 0;
-    scanProgress = 0;
-    scanTarget = null;
-    stopMovementLoop();
-  });
-
-  window.addEventListener("knowcraft:current-world-change", event => {
-    if (event.detail?.worldId !== "topdown-2d") {
+    },
+    onReset: () => {
       pressedKeys.clear();
       settling = false;
+      collisionReturn = null;
       stopMiningImmediately();
       scanHeld = false;
       scanClock = 0;
@@ -960,6 +929,7 @@
       stopMovementLoop();
     }
   });
+  if (!worldInput) throw new Error("World input module must load before the game renderer");
 
   function syncModalPause(open, detail = {}) {
     const modals = Array.isArray(detail.modals)
@@ -972,14 +942,7 @@
     if (nextPaused === modalPaused) return;
     modalPaused = nextPaused;
     if (modalPaused) {
-      pressedKeys.clear();
-      settling = false;
-      collisionReturn = null;
-      stopMiningImmediately();
-      scanHeld = false;
-      scanClock = 0;
-      scanProgress = 0;
-      scanTarget = null;
+      worldInput.reset();
       trailParticles.length = 0;
       scanRipples.length = 0;
       miningEffects.length = 0;

@@ -87,9 +87,11 @@
       state.drawDurabilityBars(viewWidth, viewHeight);
       state.worldEffectsRenderer.drawFlashlight(context, viewWidth, viewHeight);
 
+      // End world-space scaling before drawing screen-space overlays.
+
       if (state.scanHeld && state.scanTarget && !state.inspectedEntity) {
         const progress = Math.min(1, state.scanProgress / state.scanDuration);
-        const centerX = viewWidth / 2;
+        const centerX = width / 2;
         const centerY = 64;
         context.save();
         context.fillStyle = "rgba(15, 20, 24, 0.9)";
@@ -119,8 +121,8 @@
 
       const inspectedEntity = state.inspectedEntity;
       if (inspectedEntity) {
-        const panelWidth = Math.min(viewWidth - 32, 320);
-        const panelX = (viewWidth - panelWidth) / 2;
+        const panelWidth = Math.min(width - 32, 320);
+        const panelX = (width - panelWidth) / 2;
         const panelY = 18;
         context.save();
         context.fillStyle = "rgba(15, 20, 24, 0.88)";
@@ -134,10 +136,10 @@
         context.textBaseline = "middle";
         context.fillStyle = "#8cefff";
         context.font = "600 13px system-ui, sans-serif";
-        context.fillText(`Перед тобой: ${inspectedEntity.name}`, viewWidth / 2, panelY + 15, panelWidth - 24);
+        context.fillText(`Перед тобой: ${inspectedEntity.name}`, width / 2, panelY + 15, panelWidth - 24);
         context.fillStyle = "#e8f7fa";
         context.font = "12px system-ui, sans-serif";
-        context.fillText(`Клетка: X: ${inspectedEntity.tileX} · Y: ${inspectedEntity.tileY}`, viewWidth / 2, panelY + 34, panelWidth - 24);
+        context.fillText(`Клетка: X: ${inspectedEntity.tileX} · Y: ${inspectedEntity.tileY}`, width / 2, panelY + 34, panelWidth - 24);
         context.fillStyle = inspectedEntity.maxHitPoints
           ? (inspectedEntity.currentHitPoints <= 1 ? "#ff987f" : "#ffd15a")
           : "#c6d5da";
@@ -145,10 +147,10 @@
         const durabilityText = inspectedEntity.maxHitPoints
           ? `Прочность: ${inspectedEntity.currentHitPoints}/${inspectedEntity.maxHitPoints}`
           : "Прочность: не ограничена";
-        context.fillText(durabilityText, viewWidth / 2, panelY + 53, panelWidth - 24);
+        context.fillText(durabilityText, width / 2, panelY + 53, panelWidth - 24);
         context.fillStyle = "#c6d5da";
         context.font = "11px system-ui, sans-serif";
-        context.fillText(inspectedEntity.description, viewWidth / 2, panelY + 73, panelWidth - 24);
+        context.fillText(inspectedEntity.description, width / 2, panelY + 73, panelWidth - 24);
         context.restore();
       }
 

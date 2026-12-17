@@ -1140,6 +1140,58 @@
     if (trailParticles.length > 12) trailParticles.shift();
   }
 
+  async function initializeRustPreview() {
+    const bridge = window.KnowcraftGameRustBridge;
+    if (!bridge) return;
+
+    const panel = document.createElement("section");
+    panel.id = "knowcraft-rust-preview";
+    panel.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:100000;width:244px;padding:10px;border:1px solid rgba(148,163,184,.45);border-radius:10px;background:rgba(8,15,26,.94);color:#e8eef8;font:12px system-ui,sans-serif;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.35)";
+    const heading = document.createElement("div");
+    heading.textContent = "Rust + WebGPU preview";
+    heading.style.cssText = "font-weight:700;margin-bottom:7px";
+    const canvas = document.createElement("canvas");
+    canvas.id = "knowcraft-rust-preview-canvas";
+    canvas.width = 256;
+    canvas.height = 256;
+    canvas.style.cssText = "display:block;width:224px;height:224px;image-rendering:pixelated;background:#111b35;border-radius:5px";
+    const status = document.createElement("div");
+    status.textContent = "Подготовка текстур и WASM…";
+    status.style.cssText = "margin-top:7px;line-height:1.4;color:#b9c8e8";
+    panel.append(heading, canvas, status);
+    document.body.append(panel);
+
+    if (!window.navigator?.gpu) {
+      status.textContent = "WebGPU недоступен. Основная игра продолжает работать через Canvas 2D.";
+      return;
+    }
+
+    try {
+      const atlas = bridge.getTextureAtlas();
+      const chunkX = Math.floor(player.x / GROUND_CHUNK_SIZE);
+      const chunkY = Math.floor(player.y / GROUND_CHUNK_SIZE);
+      const chunk = bridge.collectGroundChunk(chunkX, chunkY);
+      const wasm = await import("/static/rust-renderer/pkg/rust_renderer.js");
+      await wasm.default();
+      const renderer = await wasm.WebGpuRenderer.create(
+        canvas.id, atlas.pixels, atlas.width, atlas.height, atlas.rects
+      );
+      renderer.upsertChunk(chunkX, chunkY, chunk.revision, chunk.tiles);
+      renderer.render(
+        chunkX * GROUND_CHUNK_SIZE,
+        chunkY * GROUND_CHUNK_SIZE,
+        GROUND_CHUNK_SIZE,
+        GROUND_CHUNK_SIZE
+      );
+      window.KnowcraftRustPreview = renderer;
+      status.textContent = "Чанк " + chunkX + ":" + chunkY +
+        " отрисован. GPU chunks: " + renderer.chunkCount;
+    } catch (error) {
+      console.error("Knowcraft Rust preview failed:", error);
+      status.textContent = "Ошибка Rust/WebGPU: " + (error?.message || String(error));
+    }
+  }
+
   async function initializeTileWorld() {
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-6");
     const entityRegistry = entityModule.createWorldEntityRegistry();
@@ -1216,6 +1268,9 @@
       });
     }
     resize();
+    if (new URLSearchParams(window.location.search).get("rust-preview") === "1") {
+      void initializeRustPreview();
+    }
   }
 
   function drawUI(width, height) {

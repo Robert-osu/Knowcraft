@@ -136,11 +136,28 @@
     });
   }
 
+  function renderViewportUI(surface) {
+    if (!surface?.uiCanvas || !surface.uiContext) return false;
+    const rect = surface.canvas.getBoundingClientRect();
+    const width = Math.max(1, Math.floor(rect.width));
+    const height = Math.max(1, Math.floor(rect.height));
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelWidth = Math.round(width * ratio);
+    const pixelHeight = Math.round(height * ratio);
+    if (surface.uiCanvas.width !== pixelWidth || surface.uiCanvas.height !== pixelHeight) {
+      surface.uiCanvas.width = pixelWidth;
+      surface.uiCanvas.height = pixelHeight;
+    }
+    surface.uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return withRenderSurface(surface, () => drawUI(width, height));
+  }
+
   function createViewport(targetCanvas, options = {}) {
     const surface = createRenderSurface(targetCanvas, options);
     return Object.freeze({
       canvas: surface.canvas, uiCanvas: surface.uiCanvas,
       render: renderOptions => renderViewport(surface, renderOptions || {}),
+      renderUI: () => renderViewportUI(surface),
       destroy: () => {
         if (surface.ownsUiCanvas) surface.uiCanvas?.remove();
         if (surface.ownsParentPosition && surface.parent?.style.position === "relative") {
@@ -158,6 +175,8 @@
   let activeViewport = holder;
   let overlay = null;
   let gameFrame = null;
+  let zoomCanvas = null;
+  let zoomViewport = null;
   let zoomed = false;
   let resizeObserver = null;
   let hostResizeObserver = null;
@@ -204,7 +223,8 @@
     fpsSampleFrames = 0;
     renderSampleFrames = 0;
     renderSampleDuration = 0;
-    resizeUI();
+    if (zoomed && zoomViewport) zoomViewport.renderUI();
+    else resizeUI();
   }
 
   function startFpsCounter() {
@@ -1110,6 +1130,10 @@
   }
 
   function resize() {
+    if (zoomed && zoomViewport) {
+      zoomViewport.render();
+      return;
+    }
     if (!activeViewport || !primaryRenderSurface) return;
     renderViewport(primaryRenderSurface);
   }
@@ -1585,6 +1609,10 @@
     gameFrame = document.createElement("div");
     gameFrame.className = "island-game-frame";
     gameFrame.dataset.gameFrame = "topdown-2d";
+    zoomCanvas = document.createElement("canvas");
+    zoomCanvas.className = "island-viewport-canvas";
+    zoomCanvas.setAttribute("aria-label", "Новый мир, увеличенный вид сверху");
+    zoomViewport = createViewport(zoomCanvas);
     overlay.dataset.appModal = "";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
@@ -1593,6 +1621,7 @@
     close.className = "island-zoom-close";
     close.type = "button";
     close.setAttribute("aria-label", "Закрыть мир");
+    gameFrame.append(zoomCanvas, zoomViewport.uiCanvas);
     overlay.append(close, gameFrame);
     document.body.append(overlay);
     close.addEventListener("click", event => {
@@ -1622,9 +1651,8 @@
     try { localStorage.setItem(ZOOM_STORAGE_KEY, "true"); } catch (_) { /* Storage may be unavailable. */ }
     overlay.hidden = false;
     overlay.setAttribute("aria-modal", "true");
-    canvas.style.width = "";
-    canvas.style.height = "";
-    gameFrame.append(canvas, uiCanvas);
+    // The compact canvas stays in its own host. The modal gets an independent
+    // render surface backed by the same world state and shared tile/chunk data.
     activeViewport = gameFrame;
     if (window.AppModalManager) window.AppModalManager.open(overlay);
     document.body.classList.add("island-zoom-open");
@@ -1655,21 +1683,7 @@
     overlay.removeAttribute("aria-modal");
     document.body.classList.remove("island-zoom-open");
 
-    try {
-      holder.insertBefore(canvas, originalNextSibling);
-      holder.insertBefore(uiCanvas, canvas.nextSibling);
-      activeViewport = holder;
-
-      // openZoom() removes the inline sizing so the canvas can fill the
-      // expanded frame. Restore the compact viewport sizing before measuring
-      // it again; otherwise the intrinsic expanded bitmap size can become the
-      // small canvas's CSS size and be enlarged on the next open.
-      canvas.style.display = "block";
-      canvas.style.width = "100%";
-      canvas.style.height = "100%";
-    } catch (error) {
-      console.error("[2D world] Failed to restore game canvases:", error);
-    }
+    activeViewport = holder;
 
     // The manager notifies other systems; it must not be able to prevent
     // the overlay from closing if one of its subscribers throws.
@@ -1700,13 +1714,6 @@
     // at its actual dimensions rather than the former expanded dimensions.
     try {
       resize();
-      requestAnimationFrame(() => {
-        if (zoomed || !holder.isConnected || activeViewport !== holder) return;
-        resize();
-        requestAnimationFrame(() => {
-          if (!zoomed && activeViewport === holder) resize();
-        });
-      });
     } catch (error) {
       console.error("[2D world] Redraw after closing failed:", error);
     }

@@ -207,86 +207,90 @@
 
     drawFlashlight(width, height);
 
+
+  }
+
+  function drawViewportUI(width, height) {
     // Show the robot's current tile coordinates in the bottom-left corner.
     const tileX = Math.floor(player.x / TILE_SIZE);
     const tileY = Math.floor(player.y / TILE_SIZE);
     const coordinateText = `${tileX}:${tileY}`;
-    context.save();
-    context.font = "600 12px system-ui, sans-serif";
-    context.textBaseline = "middle";
-    const textWidth = context.measureText(coordinateText).width;
+    uiContext.save();
+    uiContext.font = "600 12px system-ui, sans-serif";
+    uiContext.textBaseline = "middle";
+    const textWidth = uiContext.measureText(coordinateText).width;
     const panelX = 10;
     const panelY = height - 30;
-    context.fillStyle = "rgba(15, 20, 24, 0.72)";
-    context.beginPath();
-    context.roundRect(panelX, panelY, textWidth + 18, 20, 6);
-    context.fill();
-    context.fillStyle = "#e8f7fa";
-    context.fillText(coordinateText, panelX + 9, panelY + 10);
-    context.restore();
+    uiContext.fillStyle = "rgba(15, 20, 24, 0.72)";
+    uiContext.beginPath();
+    uiContext.roundRect(panelX, panelY, textWidth + 18, 20, 6);
+    uiContext.fill();
+    uiContext.fillStyle = "#e8f7fa";
+    uiContext.fillText(coordinateText, panelX + 9, panelY + 10);
+    uiContext.restore();
 
     if (scanHeld && scanTarget && !inspectedEntity) {
       const progress = Math.min(1, scanProgress / SCAN_DURATION);
       const centerX = width / 2;
       const centerY = 64;
-      context.save();
-      context.fillStyle = "rgba(15, 20, 24, 0.9)";
-      context.beginPath();
-      context.arc(centerX, centerY, 29, 0, Math.PI * 2);
-      context.fill();
-      context.lineWidth = 4;
-      context.strokeStyle = "rgba(140, 239, 255, 0.22)";
-      context.beginPath();
-      context.arc(centerX, centerY, 21, 0, Math.PI * 2);
-      context.stroke();
-      context.strokeStyle = "#8cefff";
-      context.lineCap = "round";
-      context.beginPath();
-      context.arc(centerX, centerY, 21, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-      context.stroke();
-      context.fillStyle = "#e8f7fa";
-      context.font = "600 10px system-ui, sans-serif";
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillText("SCAN", centerX, centerY);
-      context.fillStyle = "#c6d5da";
-      context.font = "11px system-ui, sans-serif";
-      context.fillText("Сканирование породы...", centerX, centerY + 43);
-      context.restore();
+      uiContext.save();
+      uiContext.fillStyle = "rgba(15, 20, 24, 0.9)";
+      uiContext.beginPath();
+      uiContext.arc(centerX, centerY, 29, 0, Math.PI * 2);
+      uiContext.fill();
+      uiContext.lineWidth = 4;
+      uiContext.strokeStyle = "rgba(140, 239, 255, 0.22)";
+      uiContext.beginPath();
+      uiContext.arc(centerX, centerY, 21, 0, Math.PI * 2);
+      uiContext.stroke();
+      uiContext.strokeStyle = "#8cefff";
+      uiContext.lineCap = "round";
+      uiContext.beginPath();
+      uiContext.arc(centerX, centerY, 21, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+      uiContext.stroke();
+      uiContext.fillStyle = "#e8f7fa";
+      uiContext.font = "600 10px system-ui, sans-serif";
+      uiContext.textAlign = "center";
+      uiContext.textBaseline = "middle";
+      uiContext.fillText("SCAN", centerX, centerY);
+      uiContext.fillStyle = "#c6d5da";
+      uiContext.font = "11px system-ui, sans-serif";
+      uiContext.fillText("Сканирование породы...", centerX, centerY + 43);
+      uiContext.restore();
     }
 
     if (inspectedEntity) {
       const panelWidth = Math.min(width - 32, 320);
       const panelX = (width - panelWidth) / 2;
       const panelY = 18;
-      context.save();
-      context.fillStyle = "rgba(15, 20, 24, 0.88)";
-      context.beginPath();
-      context.roundRect(panelX, panelY, panelWidth, 90, 10);
-      context.fill();
-      context.strokeStyle = "rgba(140, 239, 255, 0.55)";
-      context.lineWidth = 1;
-      context.stroke();
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillStyle = "#8cefff";
-      context.font = "600 13px system-ui, sans-serif";
-      context.fillText(`Перед тобой: ${inspectedEntity.name}`, width / 2, panelY + 15, panelWidth - 24);
-      context.fillStyle = "#e8f7fa";
-      context.font = "12px system-ui, sans-serif";
-      context.fillText(`Клетка: X: ${inspectedEntity.tileX} · Y: ${inspectedEntity.tileY}`, width / 2, panelY + 34, panelWidth - 24);
-      context.fillStyle = inspectedEntity.maxHitPoints
+      uiContext.save();
+      uiContext.fillStyle = "rgba(15, 20, 24, 0.88)";
+      uiContext.beginPath();
+      uiContext.roundRect(panelX, panelY, panelWidth, 90, 10);
+      uiContext.fill();
+      uiContext.strokeStyle = "rgba(140, 239, 255, 0.55)";
+      uiContext.lineWidth = 1;
+      uiContext.stroke();
+      uiContext.textAlign = "center";
+      uiContext.textBaseline = "middle";
+      uiContext.fillStyle = "#8cefff";
+      uiContext.font = "600 13px system-ui, sans-serif";
+      uiContext.fillText(`Перед тобой: ${inspectedEntity.name}`, width / 2, panelY + 15, panelWidth - 24);
+      uiContext.fillStyle = "#e8f7fa";
+      uiContext.font = "12px system-ui, sans-serif";
+      uiContext.fillText(`Клетка: X: ${inspectedEntity.tileX} · Y: ${inspectedEntity.tileY}`, width / 2, panelY + 34, panelWidth - 24);
+      uiContext.fillStyle = inspectedEntity.maxHitPoints
         ? (inspectedEntity.currentHitPoints <= 1 ? "#ff987f" : "#ffd15a")
         : "#c6d5da";
-      context.font = "600 12px system-ui, sans-serif";
+      uiContext.font = "600 12px system-ui, sans-serif";
       const durabilityText = inspectedEntity.maxHitPoints
         ? `Прочность: ${inspectedEntity.currentHitPoints}/${inspectedEntity.maxHitPoints}`
         : "Прочность: не ограничена";
-      context.fillText(durabilityText, width / 2, panelY + 53, panelWidth - 24);
-      context.fillStyle = "#c6d5da";
-      context.font = "11px system-ui, sans-serif";
-      context.fillText(inspectedEntity.description, width / 2, panelY + 73, panelWidth - 24);
-      context.restore();
+      uiContext.fillText(durabilityText, width / 2, panelY + 53, panelWidth - 24);
+      uiContext.fillStyle = "#c6d5da";
+      uiContext.font = "11px system-ui, sans-serif";
+      uiContext.fillText(inspectedEntity.description, width / 2, panelY + 73, panelWidth - 24);
+      uiContext.restore();
     }
   }
 
@@ -686,6 +690,7 @@
     uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
     uiContext.clearRect(0, 0, width, height);
     drawMiningStatus(width, height);
+    drawViewportUI(width, height);
   }
 
   function resize() {

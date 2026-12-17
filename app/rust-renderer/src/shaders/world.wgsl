@@ -4,21 +4,15 @@ struct VertexOutput {
 };
 
 @vertex
-fn vs_main(@builtin(vertex_index) index: u32) -> VertexOutput {
-    var positions = array<vec2<f32>, 3>(
-        vec2<f32>(0.0, 0.68),
-        vec2<f32>(-0.62, -0.48),
-        vec2<f32>(0.62, -0.48)
-    );
-    var colors = array<vec3<f32>, 3>(
-        vec3<f32>(0.35, 0.88, 0.72),
-        vec3<f32>(0.25, 0.62, 0.95),
-        vec3<f32>(0.72, 0.48, 0.96)
-    );
-
+fn vs_main(
+    @location(0) world_position: vec2<f32>,
+    @location(1) color: vec3<f32>
+) -> VertexOutput {
     var output: VertexOutput;
-    output.position = vec4<f32>(positions[index], 0.0, 1.0);
-    output.color = colors[index];
+    let clip_x = world_position.x / 512.0 - 1.0;
+    let clip_y = 1.0 - world_position.y / 512.0;
+    output.position = vec4<f32>(clip_x, clip_y, 0.0, 1.0);
+    output.color = color;
     return output;
 }
 

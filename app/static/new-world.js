@@ -787,14 +787,24 @@
     uiContext.font = "600 11px system-ui, sans-serif";
     uiContext.textAlign = "left";
     uiContext.textBaseline = "middle";
-    const fpsText = `RAF: ${currentFps}  WORLD: ${renderFps}  DRAW: ${renderTimeMs.toFixed(1)} ms`;
-    const fpsTextWidth = uiContext.measureText(fpsText).width;
-    uiContext.fillStyle = "rgba(8, 15, 22, 0.84)";
+    const performanceMetrics = [
+      { text: `RAF: ${currentFps}`, color: currentFps >= 50 ? "#65e6a1" : currentFps >= 30 ? "#ffd166" : "#ff6b6b" },
+      { text: `WORLD: ${renderFps}`, color: renderFps === 0 ? "#aab7c4" : renderFps >= 50 ? "#65e6a1" : renderFps >= 30 ? "#ffd166" : "#ff6b6b" },
+      { text: `DRAW: ${renderTimeMs.toFixed(1)} ms`, color: renderSampleFrames === 0 ? "#aab7c4" : renderTimeMs <= 8 ? "#65e6a1" : renderTimeMs <= 16.7 ? "#ffd166" : "#ff6b6b" }
+    ];
+    const metricGap = 12;
+    const metricsWidth = performanceMetrics.reduce((total, metric) =>
+      total + uiContext.measureText(metric.text).width, 0) + metricGap * (performanceMetrics.length - 1);
+    uiContext.fillStyle = "rgba(8, 15, 22, 0.88)";
     uiContext.beginPath();
-    uiContext.roundRect(7, 7, fpsTextWidth + 16, 23, 6);
+    uiContext.roundRect(7, 7, metricsWidth + 16, 23, 6);
     uiContext.fill();
-    uiContext.fillStyle = "#ffffff";
-    uiContext.fillText(fpsText, 15, 18.5);
+    let metricX = 15;
+    for (const metric of performanceMetrics) {
+      uiContext.fillStyle = metric.color;
+      uiContext.fillText(metric.text, metricX, 18.5);
+      metricX += uiContext.measureText(metric.text).width + metricGap;
+    }
     uiContext.restore();
 
     // Keep world coordinates on the independent UI canvas.

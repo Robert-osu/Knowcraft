@@ -11,6 +11,16 @@ on:
       - ".github/workflows/rust-renderer-wasm.yml"
 
 jobs:
+  native-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run renderer unit tests
+        working-directory: app/rust-renderer
+        run: cargo test --lib
+
   wasm-check:
     runs-on: ubuntu-latest
     steps:

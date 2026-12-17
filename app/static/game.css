@@ -59,3 +59,14 @@ html, body {
   font: 14px/1.5 system-ui, sans-serif;
 }
 
+/* Blue emphasis is limited to bold text inside game modal windows. */
+.standalone-game .evolution-choice-screen :is(b, strong),
+.standalone-game dialog[open] :is(b, strong),
+.standalone-game [data-app-modal].is-open :is(b, strong) {
+  color: #5369dc;
+}
+:root[data-theme="neural"] .standalone-game .evolution-choice-screen :is(b, strong),
+:root[data-theme="neural"] .standalone-game dialog[open] :is(b, strong),
+:root[data-theme="neural"] .standalone-game [data-app-modal].is-open :is(b, strong) {
+  color: #00dff4;
+}

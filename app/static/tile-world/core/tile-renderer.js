@@ -284,9 +284,9 @@
 
     function getCachedDrawableBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom,
       map, elevationAt, transformFor) {
-      // drawables are depth-sorted when the scene is prepared. Find the split
-      // boundary in logarithmic time instead of rebuilding two arrays and a
-      // potentially long comma-separated cache key on every animation frame.
+      // Keep the depth lookup logarithmic, then build compact spatial groups.
+      // A scene-wide bitmap scales with the entire visible world and can exceed
+      // the canvas limit even when each local group is small.
       let low = 0;
       let high = scene.drawables.length;
       while (low < high) {
@@ -304,24 +304,63 @@
         return cached;
       }
 
-      const behindItems = scene.drawables.slice(0, splitIndex);
-      const frontItems = scene.drawables.slice(splitIndex);
-
-      const bounds = scene.drawableBounds;
-      if (!bounds || !Number.isFinite(bounds.minX)) return { behind: null, front: null };
-      const { minX, minY, maxX, maxY, maxElevation } = bounds;
-      const originX = (minX - 2) * map.tileWidth;
-      const originY = (minY - 2) * map.tileHeight - maxElevation;
-      const pixelWidth = Math.max(1, Math.ceil((maxX - minX + 5) * tileWidth));
-      const pixelHeight = Math.max(1, Math.ceil(((maxY - minY + 5) * map.tileHeight + maxElevation) * zoom));
-      const behindBitmap = createDrawableBitmap(behindItems, tileWidth, tileHeight, zoom, map,
-        originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor);
-      const frontBitmap = createDrawableBitmap(frontItems, tileWidth, tileHeight, zoom, map,
-        originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor);
-      if ((behindItems.length && !behindBitmap) || (frontItems.length && !frontBitmap)) {
-        return null;
+      const CHUNK_TILES = 16;
+      const MAX_BITMAP_PIXELS = 4000000;
+      const MAX_VARIANT_PIXELS = 8000000;
+      const groups = { behind: new Map(), front: new Map() };
+      const addToGroup = (side, item) => {
+        const bounds = item.bounds;
+        if (!bounds || !Number.isFinite(bounds.minX)) return;
+        const centerX = (bounds.minX + bounds.maxX) * 0.5;
+        const centerY = (bounds.minY + bounds.maxY) * 0.5;
+        const chunkX = Math.floor(centerX / CHUNK_TILES);
+        const chunkY = Math.floor(centerY / CHUNK_TILES);
+        const key = chunkX + ":" + chunkY;
+        let group = groups[side].get(key);
+        if (!group) {
+          group = {
+            items: [], minX: Infinity, minY: Infinity,
+            maxX: -Infinity, maxY: -Infinity, maxElevation: 0
+          };
+          groups[side].set(key, group);
+        }
+        group.items.push(item);
+        group.minX = Math.min(group.minX, bounds.minX);
+        group.minY = Math.min(group.minY, bounds.minY);
+        group.maxX = Math.max(group.maxX, bounds.maxX);
+        group.maxY = Math.max(group.maxY, bounds.maxY);
+        group.maxElevation = Math.max(group.maxElevation, bounds.maxElevation || 0);
+      };
+      for (let i = 0; i < scene.drawables.length; i += 1) {
+        addToGroup(i < splitIndex ? "behind" : "front", scene.drawables[i]);
       }
-      const result = { behind: behindBitmap, front: frontBitmap };
+
+      let totalPixels = 0;
+      const buildSide = side => {
+        const bitmaps = [];
+        for (const group of groups[side].values()) {
+          const originX = (group.minX - 2) * map.tileWidth;
+          const originY = (group.minY - 2) * map.tileHeight - group.maxElevation;
+          const pixelWidth = Math.max(1, Math.ceil((group.maxX - group.minX + 5) * tileWidth));
+          const pixelHeight = Math.max(1, Math.ceil(
+            ((group.maxY - group.minY + 5) * map.tileHeight + group.maxElevation) * zoom
+          ));
+          const pixels = pixelWidth * pixelHeight;
+          if (pixels > MAX_BITMAP_PIXELS || totalPixels + pixels > MAX_VARIANT_PIXELS) return null;
+          const bitmap = createDrawableBitmap(group.items, tileWidth, tileHeight, zoom, map,
+            originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor);
+          if (!bitmap) return null;
+          bitmaps.push(bitmap);
+          totalPixels += pixels;
+        }
+        return bitmaps;
+      };
+      const behind = buildSide("behind");
+      if (!behind) return null;
+      const front = buildSide("front");
+      if (!front) return null;
+
+      const result = { behind, front, pixelCount: totalPixels };
       scene.drawableBitmapCache.set(cacheKey, result);
       while (scene.drawableBitmapCache.size > 2) {
         scene.drawableBitmapCache.delete(scene.drawableBitmapCache.keys().next().value);
@@ -329,13 +368,14 @@
       return result;
     }
 
-    function drawDrawableBitmap(context, bitmap, width, height, zoom,
+    function drawDrawableBitmap(context, bitmaps, width, height, zoom,
       worldX, worldY, offsetX, offsetY) {
-      if (!context || !bitmap) return;
-      const sourceX = (worldX - bitmap.originX) * zoom;
-      const sourceY = (worldY - bitmap.originY) * zoom;
-      context.drawImage(bitmap.canvas, sourceX, sourceY, width, height,
-        offsetX, offsetY, width, height);
+      if (!context || !bitmaps?.length) return;
+      for (const bitmap of bitmaps) {
+        const screenX = (bitmap.originX - worldX) * zoom + offsetX;
+        const screenY = (bitmap.originY - worldY) * zoom + offsetY;
+        context.drawImage(bitmap.canvas, screenX, screenY, bitmap.width, bitmap.height);
+      }
     }
 
     function drawRockSideFaces(context, cluster, definition, source, tileWidth, tileHeight,

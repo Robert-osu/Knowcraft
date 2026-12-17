@@ -35,8 +35,8 @@
     "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"
   ];
 
-  versionedScripts.push("/static/new-world.js?v=mining-action-1");
-  versionedScripts.push("/static/evolution-choice.js?v=transparent-modal-art-3");
+  versionedScripts.push("/static/new-world.js?v=player-sprite-choice-1");
+  versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {

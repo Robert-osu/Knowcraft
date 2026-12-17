@@ -339,3 +339,39 @@ body.evolution-choice-open { overflow: hidden; }
   }
   .evolution-choice-options { inset: 20% 4% 13%; gap: 4%; }
 }
+
+
+/* Keep the confirmation button as an invisible clickable hotspot over the PNG button. */
+.evolution-choice-confirm {
+  display: block !important;
+  position: absolute;
+  left: 34%;
+  bottom: 3%;
+  width: 32%;
+  min-width: 0;
+  min-height: 7%;
+  height: 7%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: transparent;
+  font-size: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.evolution-choice-confirm:disabled {
+  opacity: 0;
+  cursor: default;
+}
+.evolution-choice-confirm:not(:disabled):hover {
+  transform: none;
+  outline: 2px solid rgba(100, 235, 255, .9);
+  outline-offset: -3px;
+}
+.evolution-choice-card:not(:disabled):hover {
+  opacity: 1;
+  background: rgba(26, 177, 224, .07) !important;
+}

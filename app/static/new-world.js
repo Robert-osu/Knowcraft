@@ -118,7 +118,12 @@
       ? requestedRatio : window.devicePixelRatio || 1;
     const pixelBudgetRatio = Math.sqrt(MAX_VIEWPORT_LAYER_PIXELS /
       Math.max(1, width * height));
-    return Math.min(deviceRatio, 2, pixelBudgetRatio);
+    // The standalone game is the performance-critical full-screen route.
+    // A 1.5x backing store keeps the image sharp while reducing raster work
+    // substantially on high-DPI displays; the embedded preview keeps its
+    // previous quality cap.
+    const maxDeviceRatio = IS_STANDALONE_GAME ? 1.5 : 2;
+    return Math.min(deviceRatio, maxDeviceRatio, pixelBudgetRatio);
   }
 
   function renderViewport(surface, options = {}) {

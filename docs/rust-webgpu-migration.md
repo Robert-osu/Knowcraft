@@ -172,7 +172,7 @@ The current test page is a technical proof of the GPU path, not a game renderer.
 - The WASM `start(canvas_id, tile_records)` API now accepts a `Uint8Array` from JavaScript. The standalone test page sends a 32×32 byte-packed chunk through this API.
 - The game loads the lightweight JS TileMap adapter before `new-world.js`; it does not yet initialize the Rust renderer or change `/game` rendering.
 - `/game` now exposes a read-only bridge to the live TileMap: it lazily builds/caches the real texture atlas and exports ground chunks using the same deterministic `tileIdFor` generator as the Canvas renderer. This does not start WebGPU or alter the existing render loop.
-- CI run 10 confirmed the initial WASM target build after fixing the `wgpu 24` `request_device` call. Run 16 confirmed the camera uniform pipeline; run 25 confirmed the texture upload and atlas sampling compile for WASM. Node adapter tests passed in run 29. Native unit tests are being validated with the browser-only surface code gated to WASM. A new build covering the packed tile-data ABI is queued.
+- CI run 10 confirmed the initial WASM target build after fixing the `wgpu 24` `request_device` call. Run 16 confirmed the camera uniform pipeline; run 25 confirmed the texture upload and atlas sampling compile for WASM. Node adapter tests passed in runs 29, 32, and 42. The browser-only surface code is gated to WASM; native Rust unit tests passed in run 42. The persistent renderer's WASM compile also passed in runs 38 and 42. A new build covering the packed tile-data ABI is queued.
 
 ### Integration constraint
 

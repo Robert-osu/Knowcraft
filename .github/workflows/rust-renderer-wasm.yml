@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - "app/rust-renderer/**"
+      - "app/static/rust-renderer/**"
+      - "app/static/rust-renderer-test.html"
+      - "app/static/new-world.js"
       - ".github/workflows/rust-renderer-wasm.yml"
   pull_request:
     paths:

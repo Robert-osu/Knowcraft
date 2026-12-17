@@ -777,29 +777,50 @@
       const right = Math.floor(worldRight / chunkSize);
       const bottom = Math.floor(worldBottom / chunkSize);
       const scratch = scene.drawableQueryScratch || (scene.drawableQueryScratch = []);
+      const sources = scene.drawableQuerySources || (scene.drawableQuerySources = []);
+      const offsets = scene.drawableQueryOffsets || (scene.drawableQueryOffsets = []);
       const stamp = (scene.drawableQueryStamp || 0) + 1;
       scene.drawableQueryStamp = stamp;
       scratch.length = 0;
+      sources.length = 0;
+      offsets.length = 0;
 
-      const addVisible = item => {
-        if (item.drawableQueryStamp === stamp) return;
-        item.drawableQueryStamp = stamp;
-        const bounds = item.bounds;
-        if (bounds && bounds.maxX >= worldLeft && bounds.minX <= worldRight &&
-            bounds.maxY >= worldTop && bounds.minY <= worldBottom) {
-          scratch.push(item);
-        }
+      const addSource = source => {
+        if (!source || source.length === 0) return;
+        sources.push(source);
+        offsets.push(0);
       };
 
-      for (const item of scene.largeDrawableItems || []) addVisible(item);
+      addSource(scene.largeDrawableItems);
       for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
         for (let chunkX = left; chunkX <= right; chunkX += 1) {
-          const chunk = scene.drawableChunks?.get(chunkX + ":" + chunkY);
-          if (!chunk) continue;
-          for (const item of chunk) addVisible(item);
+          addSource(scene.drawableChunks?.get(chunkX + ":" + chunkY));
         }
       }
-      scratch.sort((a, b) => a.depth - b.depth);
+
+      // Each spatial chunk is populated from the globally depth-sorted drawable
+      // list. Merge those already-sorted lists instead of sorting all candidates
+      // again on every fallback frame.
+      while (true) {
+        let bestSource = -1;
+        let bestItem = null;
+        for (let sourceIndex = 0; sourceIndex < sources.length; sourceIndex += 1) {
+          const item = sources[sourceIndex][offsets[sourceIndex]];
+          if (item && (!bestItem || item.depth < bestItem.depth)) {
+            bestItem = item;
+            bestSource = sourceIndex;
+          }
+        }
+        if (bestSource < 0) break;
+        offsets[bestSource] += 1;
+        if (bestItem.drawableQueryStamp === stamp) continue;
+        bestItem.drawableQueryStamp = stamp;
+        const bounds = bestItem.bounds;
+        if (bounds && bounds.maxX >= worldLeft && bounds.minX <= worldRight &&
+            bounds.maxY >= worldTop && bounds.minY <= worldBottom) {
+          scratch.push(bestItem);
+        }
+      }
       return scratch;
     }
 

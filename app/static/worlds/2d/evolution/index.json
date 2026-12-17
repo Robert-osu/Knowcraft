@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "status": "draft",
+  "root": "initial-robot",
+  "roots": [
+    {
+      "id": "initial-robot",
+      "file": "roots/initial-robot.json"
+    }
+  ],
+  "initial_branches": [
+    {
+      "id": "branch-01",
+      "file": "branches/branch-01/branch.json",
+      "status": "placeholder"
+    },
+    {
+      "id": "branch-02",
+      "file": "branches/branch-02/branch.json",
+      "status": "placeholder"
+    }
+  ],
+  "shared": {
+    "attributes": "shared/attributes.json",
+    "skills": "shared/skills.json",
+    "effects": "shared/effects.json"
+  },
+  "rules": {
+    "experience": "rules/experience.json",
+    "evolution_levels": "rules/evolution-levels.json",
+    "choices": "rules/choices.json"
+  },
+  "notes": [
+    "Начальные альтернативы зарезервированы, но пока не названы.",
+    "Граф может содержать узлы с несколькими входящими связями.",
+    "Структура будет расширяться по мере проектирования веток."
+  ]
+}

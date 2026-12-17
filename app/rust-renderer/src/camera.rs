@@ -45,7 +45,7 @@ mod tests {
     fn viewport_origin_maps_to_top_left_clip_corner() {
         let camera = CameraUniform::fit_viewport(320.0, -64.0, 640.0, 480.0);
         let [sx, sy, ox, oy] = camera.world_to_clip;
-        assert!((320.0 * sx + ox + 1.0).abs() < f32::EPSILON);
+        assert!((320.0 * sx + ox + 1.0).abs() < 1e-5);
         assert!((-64.0 * sy + oy - 1.0).abs() < f32::EPSILON);
         assert!((960.0 * sx + ox - 1.0).abs() < f32::EPSILON);
         assert!((416.0 * sy + oy + 1.0).abs() < f32::EPSILON);

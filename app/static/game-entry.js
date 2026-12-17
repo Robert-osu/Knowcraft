@@ -37,6 +37,7 @@
 
   versionedScripts.push("/static/new-world.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
+  versionedScripts.push("/static/evolution-stage-choice.js?v=evolution-stage-choice-1");
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {

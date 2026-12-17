@@ -14,6 +14,7 @@
   const originalNextSibling = canvas.nextSibling;
   let activeViewport = holder;
   let overlay = null;
+  let gameFrame = null;
   let zoomed = false;
   let resizeObserver = null;
   let hostResizeObserver = null;
@@ -999,6 +1000,9 @@
     overlay.className = "island-zoom-overlay";
     overlay.dataset.worldViewport = "topdown-2d";
     overlay.hidden = true;
+    gameFrame = document.createElement("div");
+    gameFrame.className = "island-game-frame";
+    gameFrame.dataset.gameFrame = "topdown-2d";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-label", "Новый мир");
@@ -1006,7 +1010,7 @@
     close.className = "island-zoom-close";
     close.type = "button";
     close.setAttribute("aria-label", "Закрыть мир");
-    overlay.append(close);
+    overlay.append(close, gameFrame);
     document.body.append(overlay);
     close.addEventListener("click", closeZoom);
     overlay.addEventListener("pointerdown", event => {
@@ -1018,6 +1022,7 @@
     if ("ResizeObserver" in window) {
       resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(overlay);
+      resizeObserver.observe(gameFrame);
     }
   }
 
@@ -1028,8 +1033,8 @@
     overlay.hidden = false;
     canvas.style.width = "";
     canvas.style.height = "";
-    overlay.append(canvas);
-    activeViewport = overlay;
+    gameFrame.append(canvas);
+    activeViewport = gameFrame;
     document.body.classList.add("island-zoom-open");
     resize();
     overlay.querySelector("button")?.focus();

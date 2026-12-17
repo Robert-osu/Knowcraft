@@ -306,12 +306,14 @@
       const originY = (minY - 2) * map.tileHeight - maxElevation;
       const pixelWidth = Math.max(1, Math.ceil((maxX - minX + 5) * tileWidth));
       const pixelHeight = Math.max(1, Math.ceil(((maxY - minY + 5) * map.tileHeight + maxElevation) * zoom));
-      const result = {
-        behind: createDrawableBitmap(behindItems, tileWidth, tileHeight, zoom, map,
-          originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor),
-        front: createDrawableBitmap(frontItems, tileWidth, tileHeight, zoom, map,
-          originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor)
-      };
+      const behindBitmap = createDrawableBitmap(behindItems, tileWidth, tileHeight, zoom, map,
+        originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor);
+      const frontBitmap = createDrawableBitmap(frontItems, tileWidth, tileHeight, zoom, map,
+        originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor);
+      if ((behindItems.length && !behindBitmap) || (frontItems.length && !frontBitmap)) {
+        return null;
+      }
+      const result = { behind: behindBitmap, front: frontBitmap };
       scene.drawableBitmapCache.set(cacheKey, result);
       while (scene.drawableBitmapCache.size > 2) {
         scene.drawableBitmapCache.delete(scene.drawableBitmapCache.keys().next().value);
@@ -747,11 +749,36 @@
         const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
         const bitmaps = getCachedDrawableBitmaps(scene, splitDepth, tileWidth, tileHeight,
           zoom, map, elevationAt, transformFor);
-        drawDrawableBitmap(context, bitmaps.behind, width, height, zoom,
-          worldX, worldY, offsetX, offsetY);
-        if (depthSplit) {
-          drawDrawableBitmap(frontContext, bitmaps.front, width, height, zoom,
+        if (bitmaps) {
+          drawDrawableBitmap(context, bitmaps.behind, width, height, zoom,
             worldX, worldY, offsetX, offsetY);
+          if (depthSplit) {
+            drawDrawableBitmap(frontContext, bitmaps.front, width, height, zoom,
+              worldX, worldY, offsetX, offsetY);
+          }
+        } else {
+          // Oversized scenes stay correct: render directly instead of allocating
+          // an unbounded offscreen surface or silently omitting obstacles.
+          for (const item of drawables) {
+            const targetContext = depthSplit && item.depth > splitDepth ? frontContext : context;
+            if (item.type === "prop") {
+              const prop = item.prop;
+              drawProp(targetContext, prop.definition,
+                (prop.x * map.tileWidth - worldX) * zoom + offsetX,
+                (prop.y * map.tileHeight - worldY) * zoom + offsetY,
+                tileWidth, tileHeight);
+              continue;
+            }
+            const cluster = item.cluster;
+            const source = cluster.definition.getSourceRect
+              ? cluster.definition.getSourceRect()
+              : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
+                  width: cluster.definition.width, height: cluster.definition.height };
+            drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
+              tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
+            drawRockTop(targetContext, cluster.cells, cluster.definition, source,
+              tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
+          }
         }
       } else {
         // Fallback for uncached renderer callers.

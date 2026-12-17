@@ -217,23 +217,23 @@
   }
   const tileIdFor = tileDistribution.getTileId;
 
-  const GROUND_CHUNK_TILES = 32;
-  const GROUND_CHUNK_SIZE = GROUND_CHUNK_TILES * TILE_SIZE;
-
   function releaseCanvas(canvas) {
     if (!canvas) return;
     canvas.width = 0;
     canvas.height = 0;
   }
 
+  // The cache renderer calls back into the terrain manager after initialization.
+  // Cache creation itself is lazy, so the manager exists before the first chunk render.
+  let groundTerrainManager = null;
   const groundChunkCache = window.KnowcraftTileWorld?.GroundChunkCache?.create({
     tileSize: TILE_SIZE,
-    chunkTiles: GROUND_CHUNK_TILES,
+    chunkTiles: 32,
     pixelBudget: 8000000,
     groundColor: GROUND_COLOR,
     createCanvas: () => document.createElement("canvas"),
     renderChunk: (chunkContext, worldLeft, worldTop, chunkSize) => {
-      ensureVisibleTiles(chunkSize, chunkSize, worldLeft, worldTop);
+      groundTerrainManager.ensureVisibleTiles(chunkSize, chunkSize, worldLeft, worldTop);
       tileWorld.renderer.render(chunkContext, tileWorld.map, tileWorld.registry, {
         width: chunkSize,
         height: chunkSize,
@@ -250,68 +250,25 @@
   if (!groundChunkCache) {
     throw new Error("Ground chunk cache module must load before the game renderer");
   }
-
-  function drawGroundChunkRegion(bufferContext, region, bufferWorldLeft, bufferWorldTop, scale) {
-    const firstChunkX = Math.floor(region.x / GROUND_CHUNK_SIZE);
-    const firstChunkY = Math.floor(region.y / GROUND_CHUNK_SIZE);
-    const lastChunkX = Math.floor((region.x + region.width - 0.001) / GROUND_CHUNK_SIZE);
-    const lastChunkY = Math.floor((region.y + region.height - 0.001) / GROUND_CHUNK_SIZE);
-
-    for (let chunkY = firstChunkY; chunkY <= lastChunkY; chunkY += 1) {
-      for (let chunkX = firstChunkX; chunkX <= lastChunkX; chunkX += 1) {
-        const chunkCanvas = groundChunkCache.get(chunkX, chunkY, scale);
-        if (!chunkCanvas) continue;
-        // Adjacent chunks can land on fractional backing-store pixels when
-        // the large viewport uses an adaptive render scale. Extend each opaque
-        // edge by one physical pixel so rasterization cannot expose hairline gaps.
-        const bleed = 1 / scale;
-        bufferContext.drawImage(
-          chunkCanvas,
-          chunkX * GROUND_CHUNK_SIZE - bufferWorldLeft - bleed,
-          chunkY * GROUND_CHUNK_SIZE - bufferWorldTop - bleed,
-          GROUND_CHUNK_SIZE + bleed * 2,
-          GROUND_CHUNK_SIZE + bleed * 2
-        );
-      }
-    }
+  const groundTerrainApi = window.KnowcraftTileWorld?.GroundTerrainManager;
+  if (!groundTerrainApi) {
+    throw new Error("Ground terrain manager module must load before the game renderer");
   }
-
-  function invalidateGroundChunk(tileX, tileY) {
-    groundChunkCache.invalidateTile(tileX, tileY);
-    // Recompose every viewport buffer from cached chunks on its next frame.
-    // The compact canvas and expanded modal keep independent compositing
-    // surfaces, so clearing only the currently active one leaves stale terrain.
-    for (const surface of renderSurfaceSet) {
-      releaseCanvas(surface.groundLayerState.buffer);
-      surface.groundLayerState.buffer = null;
-      surface.groundLayerState.bounds = null;
-    }
-    releaseCanvas(groundLayerState.buffer);
-    groundLayerState.buffer = null;
-    groundLayerState.bounds = null;
-  }
-
-  function ensureVisibleTiles(width, height, worldLeft, worldTop) {
-    if (!tileWorld) return;
-    const startX = Math.floor(worldLeft / TILE_SIZE) - 1;
-    const startY = Math.floor(worldTop / TILE_SIZE) - 1;
-    const endX = Math.ceil((worldLeft + width) / TILE_SIZE) + 1;
-    const endY = Math.ceil((worldTop + height) / TILE_SIZE) + 1;
-    let addedObstacle = false;
-    for (let y = startY; y < endY; y += 1) {
-      for (let x = startX; x < endX; x += 1) {
-        if (!tileWorld.map.getTile(x, y, "ground")) {
-          const tileId = tileIdFor(x, y);
-          tileWorld.map.setTile(x, y, tileId, "ground");
-          if (tileId === "stone-cliff" || tileId === "crystal-cluster") addedObstacle = true;
-        }
-      }
-    }
-    // The obstacle scene is cached independently of map.revision. Bump its
-    // revision when newly explored cells introduce renderable obstacles, so
-    // the next frame cannot keep a stale scene that omits those cells.
-    if (addedObstacle) obstacleSceneRevision += 1;
-  }
+  groundTerrainManager = groundTerrainApi.create({
+    tileSize: TILE_SIZE,
+    chunkTiles: 32,
+    getTileWorld: () => tileWorld,
+    tileIdFor,
+    getObstacleSceneRevision: () => obstacleSceneRevision,
+    setObstacleSceneRevision: value => { obstacleSceneRevision = value; },
+    groundChunkCache,
+    getRenderSurfaces: () => renderSurfaceSet,
+    getGroundLayerState: () => groundLayerState,
+    releaseCanvas
+  });
+  const drawGroundChunkRegion = groundTerrainManager.drawChunkRegion;
+  const invalidateGroundChunk = groundTerrainManager.invalidateChunk;
+  const ensureVisibleTiles = groundTerrainManager.ensureVisibleTiles;
 
   const obstacleLayerRenderer = window.KnowcraftTileWorld?.ObstacleLayerRenderer?.create();
   if (!obstacleLayerRenderer) {

@@ -499,7 +499,7 @@
         scene = { clusters, propCells, shadowGroups, drawables };
         if (sceneCacheEnabled) {
           mapSceneCaches.set(cacheKey, scene);
-          while (mapSceneCaches.size > 2) {
+          while (mapSceneCaches.size > 4) {
             mapSceneCaches.delete(mapSceneCaches.keys().next().value);
           }
         }
@@ -510,164 +510,64 @@
       renderStats.clusters = clusters.length;
       renderStats.shadowGroups = shadowGroups.length;
       renderStats.drawables = drawables.length;
-      const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : 0;
-      const splitCandidate = depthSplit
-        ? drawables.findIndex(item => item.depth > splitDepth)
-        : -1;
-      const splitIndex = splitCandidate < 0 ? drawables.length : splitCandidate;
-      const rasterCacheEnabled = sceneCacheEnabled && depthSplit && view.rasterizeScene !== false;
-      const rasterRatio = Math.max(0.35, Math.min(
-        Number(context.getTransform?.().a) || 1,
-        Math.sqrt(2500000 / Math.max(1,
-          (cacheEndX - cacheStartX) * map.tileWidth * zoom *
-          (cacheEndY - cacheStartY) * map.tileHeight * zoom))
-      ));
-      const rasterKey = rasterCacheEnabled ? `${splitIndex}:${rasterRatio.toFixed(3)}` : "";
-      let rasterLayer = rasterCacheEnabled
-        ? scene.rasterLayers?.get(rasterKey)
-        : null;
-
-      if (rasterCacheEnabled && !rasterLayer) {
-        const shadowStartedAt = clock();
-        const cacheWorldLeft = cacheStartX * map.tileWidth;
-        const cacheWorldTop = cacheStartY * map.tileHeight;
-        const cacheWidth = (cacheEndX - cacheStartX) * map.tileWidth;
-        const cacheHeight = (cacheEndY - cacheStartY) * map.tileHeight;
-        const makeLayer = () => {
-          const layerCanvas = document.createElement("canvas");
-          layerCanvas.width = Math.max(1, Math.ceil(cacheWidth * zoom * rasterRatio));
-          layerCanvas.height = Math.max(1, Math.ceil(cacheHeight * zoom * rasterRatio));
-          const layerContext = layerCanvas.getContext("2d", { alpha: true });
-          if (!layerContext) return null;
-          layerContext.setTransform(rasterRatio, 0, 0, rasterRatio, 0, 0);
-          return { canvas: layerCanvas, context: layerContext };
-        };
-        const backLayer = makeLayer();
-        const frontLayer = makeLayer();
-        if (backLayer && frontLayer) {
-          const backContext = backLayer.context;
-          const frontLayerContext = frontLayer.context;
-          const behindCellsByGroup = [];
-          const frontCellsByGroup = [];
-          for (const shadowGroup of shadowGroups) {
-            const behindCells = [];
-            const frontCells = [];
-            for (const cell of shadowGroup) {
-              const cluster = clusters[cell.clusterIndex];
-              if (cluster && cluster.depth <= splitDepth) behindCells.push(cell);
-              else if (cluster) frontCells.push(cell);
-            }
-            if (behindCells.length) behindCellsByGroup.push(behindCells);
-            if (frontCells.length) frontCellsByGroup.push(frontCells);
+      const shadowStartedAt = clock();
+      if (depthSplit) {
+        const splitDepth = Number(depthSplit.splitY) || 0;
+        const behindCellsByGroup = [];
+        const frontCellsByGroup = [];
+        for (const shadowGroup of shadowGroups) {
+          const behindCells = [];
+          const frontCells = [];
+          for (const cell of shadowGroup) {
+            const cluster = clusters[cell.clusterIndex];
+            if (cluster && cluster.depth <= splitDepth) behindCells.push(cell);
+            else if (cluster) frontCells.push(cell);
           }
-          for (const group of behindCellsByGroup) {
-            drawRockClusterShadow(backContext, group, tileWidth, tileHeight,
-              zoom, cacheWorldLeft, cacheWorldTop, 0, 0);
-          }
-          for (const group of frontCellsByGroup) {
-            drawRockClusterShadow(frontLayerContext, group, tileWidth, tileHeight,
-              zoom, cacheWorldLeft, cacheWorldTop, 0, 0);
-          }
-          renderStats.shadowMs = clock() - shadowStartedAt;
-          const drawableStartedAt = clock();
-          for (let index = 0; index < drawables.length; index += 1) {
-            const item = drawables[index];
-            const targetContext = index < splitIndex ? backContext : frontLayerContext;
-            if (item.type === "prop") {
-              const prop = item.prop;
-              const propScreenX = (prop.x * map.tileWidth - cacheWorldLeft) * zoom;
-              const propScreenY = (prop.y * map.tileHeight - cacheWorldTop) * zoom;
-              drawProp(targetContext, prop.definition, propScreenX, propScreenY, tileWidth, tileHeight);
-              continue;
-            }
-            const cluster = item.cluster;
-            const source = cluster.definition.getSourceRect
-              ? cluster.definition.getSourceRect()
-              : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
-                  width: cluster.definition.width, height: cluster.definition.height };
-            drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
-              tileWidth, tileHeight, zoom, cacheWorldLeft, cacheWorldTop, 0, 0, elevationAt, transformFor);
-            drawRockTop(targetContext, cluster.cells, cluster.definition, source,
-              tileWidth, tileHeight, zoom, cacheWorldLeft, cacheWorldTop, 0, 0);
-          }
-          renderStats.drawableMs = clock() - drawableStartedAt;
-          rasterLayer = {
-            back: backLayer.canvas,
-            front: frontLayer.canvas,
-            worldLeft: cacheWorldLeft,
-            worldTop: cacheWorldTop,
-            ratio: rasterRatio
-          };
-          if (!scene.rasterLayers) scene.rasterLayers = new Map();
-          scene.rasterLayers.set(rasterKey, rasterLayer);
-          while (scene.rasterLayers.size > 2) {
-            scene.rasterLayers.delete(scene.rasterLayers.keys().next().value);
-          }
+          if (behindCells.length) behindCellsByGroup.push(behindCells);
+          if (frontCells.length) frontCellsByGroup.push(frontCells);
         }
-      }
-
-      if (rasterLayer) {
-        const sourceX = (worldX - rasterLayer.worldLeft) * zoom * rasterLayer.ratio;
-        const sourceY = (worldY - rasterLayer.worldTop) * zoom * rasterLayer.ratio;
-        const sourceWidth = width * rasterLayer.ratio;
-        const sourceHeight = height * rasterLayer.ratio;
-        context.drawImage(rasterLayer.back, sourceX, sourceY, sourceWidth, sourceHeight,
-          offsetX, offsetY, width, height);
-        frontContext.drawImage(rasterLayer.front, sourceX, sourceY, sourceWidth, sourceHeight,
-          offsetX, offsetY, width, height);
+        for (const group of behindCellsByGroup) {
+          drawRockClusterShadow(context, group, tileWidth, tileHeight,
+            zoom, worldX, worldY, offsetX, offsetY);
+        }
+        for (const group of frontCellsByGroup) {
+          drawRockClusterShadow(frontContext, group, tileWidth, tileHeight,
+            zoom, worldX, worldY, offsetX, offsetY);
+        }
       } else {
-        const shadowStartedAt = clock();
-        if (depthSplit) {
-          const behindCellsByGroup = [];
-          const frontCellsByGroup = [];
-          for (const shadowGroup of shadowGroups) {
-            const behindCells = [];
-            const frontCells = [];
-            for (const cell of shadowGroup) {
-              const cluster = clusters[cell.clusterIndex];
-              if (cluster && cluster.depth <= splitDepth) behindCells.push(cell);
-              else if (cluster) frontCells.push(cell);
-            }
-            if (behindCells.length) behindCellsByGroup.push(behindCells);
-            if (frontCells.length) frontCellsByGroup.push(frontCells);
-          }
-          for (const group of behindCellsByGroup) {
-            drawRockClusterShadow(context, group, tileWidth, tileHeight,
-              zoom, worldX, worldY, offsetX, offsetY);
-          }
-          for (const group of frontCellsByGroup) {
-            drawRockClusterShadow(frontContext, group, tileWidth, tileHeight,
-              zoom, worldX, worldY, offsetX, offsetY);
-          }
-        } else {
-          for (const group of shadowGroups) {
-            drawRockClusterShadow(context, group, tileWidth, tileHeight,
-              zoom, worldX, worldY, offsetX, offsetY);
-          }
+        for (const group of shadowGroups) {
+          drawRockClusterShadow(context, group, tileWidth, tileHeight,
+            zoom, worldX, worldY, offsetX, offsetY);
         }
-        renderStats.shadowMs = clock() - shadowStartedAt;
-        const drawableStartedAt = clock();
-        for (const item of drawables) {
-          const targetContext = depthSplit && item.depth > splitDepth ? frontContext : context;
-          if (item.type === "prop") {
-            const prop = item.prop;
-            const propScreenX = (prop.x * map.tileWidth - worldX) * zoom + offsetX;
-            const propScreenY = (prop.y * map.tileHeight - worldY) * zoom + offsetY;
-            drawProp(targetContext, prop.definition, propScreenX, propScreenY, tileWidth, tileHeight);
-            continue;
-          }
-          const cluster = item.cluster;
-          const source = cluster.definition.getSourceRect
-            ? cluster.definition.getSourceRect()
-            : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
-                width: cluster.definition.width, height: cluster.definition.height };
-          drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
-            tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
-          drawRockTop(targetContext, cluster.cells, cluster.definition, source,
-            tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
-        }
-        renderStats.drawableMs = clock() - drawableStartedAt;
       }
+
+      renderStats.shadowMs = clock() - shadowStartedAt;
+      const drawableStartedAt = clock();
+      // Static depth order is prepared with the obstacle scene, not sorted
+      // again on every animation frame.
+      for (const item of drawables) {
+        const depth = item.depth;
+        const targetContext = depthSplit && depth > (Number(depthSplit.splitY) || 0)
+          ? frontContext
+          : context;
+        if (item.type === "prop") {
+          const prop = item.prop;
+          const propScreenX = (prop.x * map.tileWidth - worldX) * zoom + offsetX;
+          const propScreenY = (prop.y * map.tileHeight - worldY) * zoom + offsetY;
+          drawProp(targetContext, prop.definition, propScreenX, propScreenY, tileWidth, tileHeight);
+          continue;
+        }
+        const cluster = item.cluster;
+        const source = cluster.definition.getSourceRect
+          ? cluster.definition.getSourceRect()
+          : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
+              width: cluster.definition.width, height: cluster.definition.height };
+        drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
+          tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
+        drawRockTop(targetContext, cluster.cells, cluster.definition, source,
+          tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
+      }
+      renderStats.drawableMs = clock() - drawableStartedAt;
       if (frontContext !== context) frontContext.restore();
       context.restore();
       return { startX, startY, endX, endY, stats: renderStats };

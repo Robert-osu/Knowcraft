@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const canvas = document.getElementById("sidebar-world-canvas");
+  let canvas = document.getElementById("sidebar-world-canvas");
   const holder = canvas?.closest(".sidebar-island");
   if (!canvas || !holder) return;
 
@@ -10,17 +10,141 @@
   const DIRECTION_STORAGE_KEY = "knowcraft-topdown-2d-direction";
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
-  const context = canvas.getContext("2d", { alpha: true });
-  const obstacleBackCanvas = document.createElement("canvas");
-  const obstacleFrontCanvas = document.createElement("canvas");
-  const obstacleBackContext = obstacleBackCanvas.getContext("2d", { alpha: true });
-  const obstacleFrontContext = obstacleFrontCanvas.getContext("2d", { alpha: true });
-  const uiCanvas = document.createElement("canvas");
+  let context = canvas.getContext("2d", { alpha: true });
+  let obstacleBackCanvas = document.createElement("canvas");
+  let obstacleFrontCanvas = document.createElement("canvas");
+  let obstacleBackContext = obstacleBackCanvas.getContext("2d", { alpha: true });
+  let obstacleFrontContext = obstacleFrontCanvas.getContext("2d", { alpha: true });
+  let uiCanvas = document.createElement("canvas");
   uiCanvas.className = "sidebar-world-ui-canvas";
   uiCanvas.setAttribute("aria-hidden", "true");
   const originalNextSibling = canvas.nextSibling;
   holder.insertBefore(uiCanvas, originalNextSibling);
-  const uiContext = uiCanvas.getContext("2d", { alpha: true });
+  let uiContext = uiCanvas.getContext("2d", { alpha: true });
+  // Render surfaces are destinations only. World data, simulation and terrain
+  // chunk cache are shared; each viewport owns its compositing canvases.
+  const renderSurfaces = new WeakMap();
+  const primaryRenderSurface = {
+    canvas, context, obstacleBackCanvas, obstacleFrontCanvas,
+    obstacleBackContext, obstacleFrontContext, uiCanvas, uiContext,
+    ownsUiCanvas: false, groundBuffer: null, groundBufferBounds: null, groundBufferScale: 1
+  };
+  renderSurfaces.set(canvas, primaryRenderSurface);
+
+  function createRenderSurface(targetCanvas, options = {}) {
+    if (!(targetCanvas instanceof HTMLCanvasElement)) throw new TypeError("A target HTMLCanvasElement is required");
+    const cached = renderSurfaces.get(targetCanvas);
+    if (cached) return cached;
+    const backCanvas = document.createElement("canvas");
+    const frontCanvas = document.createElement("canvas");
+    const backContext = backCanvas.getContext("2d", { alpha: true });
+    const frontContext = frontCanvas.getContext("2d", { alpha: true });
+    const suppliedUiCanvas = options.uiCanvas instanceof HTMLCanvasElement ? options.uiCanvas : null;
+    const nextUiCanvas = options.uiCanvas === false ? null : suppliedUiCanvas || document.createElement("canvas");
+    const ownsUiCanvas = Boolean(nextUiCanvas && !suppliedUiCanvas);
+    const nextUiContext = nextUiCanvas?.getContext("2d", { alpha: true }) || null;
+    if (ownsUiCanvas) {
+      nextUiCanvas.className = "sidebar-world-ui-canvas";
+      nextUiCanvas.setAttribute("aria-hidden", "true");
+      targetCanvas.insertAdjacentElement("afterend", nextUiCanvas);
+    }
+    const surface = {
+      canvas: targetCanvas, context: targetCanvas.getContext("2d", { alpha: true }),
+      obstacleBackCanvas: backCanvas, obstacleFrontCanvas: frontCanvas,
+      obstacleBackContext: backContext, obstacleFrontContext: frontContext,
+      uiCanvas: nextUiCanvas, uiContext: nextUiContext, ownsUiCanvas,
+      groundBuffer: null, groundBufferBounds: null, groundBufferScale: 1
+    };
+    if (!surface.context || !backContext || !frontContext) {
+      if (ownsUiCanvas) nextUiCanvas?.remove();
+      throw new Error("Could not create all canvas rendering contexts");
+    }
+    renderSurfaces.set(targetCanvas, surface);
+    return surface;
+  }
+
+  function withRenderSurface(surface, callback) {
+    const previous = {
+      canvas, context, obstacleBackCanvas, obstacleFrontCanvas,
+      obstacleBackContext, obstacleFrontContext, uiCanvas, uiContext,
+      groundBuffer, groundBufferBounds, groundBufferScale
+    };
+    canvas = surface.canvas;
+    context = surface.context;
+    obstacleBackCanvas = surface.obstacleBackCanvas;
+    obstacleFrontCanvas = surface.obstacleFrontCanvas;
+    obstacleBackContext = surface.obstacleBackContext;
+    obstacleFrontContext = surface.obstacleFrontContext;
+    uiCanvas = surface.uiCanvas;
+    uiContext = surface.uiContext;
+    groundBuffer = surface.groundBuffer;
+    groundBufferBounds = surface.groundBufferBounds;
+    groundBufferScale = surface.groundBufferScale;
+    try {
+      return callback();
+    } finally {
+      surface.groundBuffer = groundBuffer;
+      surface.groundBufferBounds = groundBufferBounds;
+      surface.groundBufferScale = groundBufferScale;
+      canvas = previous.canvas;
+      context = previous.context;
+      obstacleBackCanvas = previous.obstacleBackCanvas;
+      obstacleFrontCanvas = previous.obstacleFrontCanvas;
+      obstacleBackContext = previous.obstacleBackContext;
+      obstacleFrontContext = previous.obstacleFrontContext;
+      uiCanvas = previous.uiCanvas;
+      uiContext = previous.uiContext;
+      groundBuffer = previous.groundBuffer;
+      groundBufferBounds = previous.groundBufferBounds;
+      groundBufferScale = previous.groundBufferScale;
+    }
+  }
+
+  function renderViewport(surface, options = {}) {
+    if (!surface?.canvas || !surface.context) return false;
+    const rect = surface.canvas.getBoundingClientRect();
+    const width = Math.max(1, Math.floor(Number(options.width) || rect.width));
+    const height = Math.max(1, Math.floor(Number(options.height) || rect.height));
+    const requestedRatio = Number(options.pixelRatio);
+    const ratio = Math.min(Number.isFinite(requestedRatio) && requestedRatio > 0
+      ? requestedRatio : window.devicePixelRatio || 1, 2);
+    const pixelWidth = Math.max(1, Math.round(width * ratio));
+    const pixelHeight = Math.max(1, Math.round(height * ratio));
+    for (const layerCanvas of [surface.canvas, surface.obstacleBackCanvas, surface.obstacleFrontCanvas, surface.uiCanvas]) {
+      if (layerCanvas && (layerCanvas.width !== pixelWidth || layerCanvas.height !== pixelHeight)) {
+        layerCanvas.width = pixelWidth;
+        layerCanvas.height = pixelHeight;
+      }
+    }
+    for (const layerContext of [surface.context, surface.obstacleBackContext, surface.obstacleFrontContext, surface.uiContext]) {
+      layerContext?.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+    return withRenderSurface(surface, () => {
+      const startedAt = performance.now();
+      drawGround(width, height);
+      if (uiContext) drawUI(width, height);
+      renderSampleDuration += performance.now() - startedAt;
+      renderSampleFrames += 1;
+      return true;
+    });
+  }
+
+  function createViewport(targetCanvas, options = {}) {
+    const surface = createRenderSurface(targetCanvas, options);
+    return Object.freeze({
+      canvas: surface.canvas, uiCanvas: surface.uiCanvas,
+      render: renderOptions => renderViewport(surface, renderOptions || {}),
+      destroy: () => {
+        if (surface.ownsUiCanvas) surface.uiCanvas?.remove();
+        renderSurfaces.delete(surface.canvas);
+      }
+    });
+  }
+
+  function renderTo(targetCanvas, options = {}) {
+    return createViewport(targetCanvas, options).render(options);
+  }
+
   let activeViewport = holder;
   let overlay = null;
   let gameFrame = null;
@@ -976,42 +1100,8 @@
   }
 
   function resize() {
-    if (!context || !activeViewport) return;
-    const rect = canvas.getBoundingClientRect();
-    const width = Math.max(1, Math.floor(rect.width));
-    const height = Math.max(1, Math.floor(rect.height));
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const pixelWidth = Math.round(width * ratio);
-    const pixelHeight = Math.round(height * ratio);
-    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-      canvas.width = pixelWidth;
-      canvas.height = pixelHeight;
-    }
-    if (uiCanvas.width !== pixelWidth || uiCanvas.height !== pixelHeight) {
-      uiCanvas.width = pixelWidth;
-      uiCanvas.height = pixelHeight;
-    }
-
-    // The obstacle layers are offscreen canvases, but their backing size and
-    // transform must follow the active viewport too. In particular, closing
-    // the expanded modal changes the viewport back to the compact sidebar
-    // without necessarily starting a movement frame that would resize them.
-    for (const layerCanvas of [obstacleBackCanvas, obstacleFrontCanvas]) {
-      if (layerCanvas.width !== pixelWidth || layerCanvas.height !== pixelHeight) {
-        layerCanvas.width = pixelWidth;
-        layerCanvas.height = pixelHeight;
-      }
-    }
-    obstacleBackContext?.setTransform(ratio, 0, 0, ratio, 0, 0);
-    obstacleFrontContext?.setTransform(ratio, 0, 0, ratio, 0, 0);
-
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (uiContext) uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const renderStartedAt = performance.now();
-    drawGround(width, height);
-    renderSampleDuration += performance.now() - renderStartedAt;
-    renderSampleFrames += 1;
-    drawUI(width, height);
+    if (!activeViewport || !primaryRenderSurface) return;
+    renderViewport(primaryRenderSurface);
   }
 
   function isTypingTarget(target) {
@@ -1661,6 +1751,8 @@
 
   window.DevRoadmapTopDownWorld = window.DevRoadmapTopDownWorld || {};
   window.DevRoadmapTopDownWorld.setProgrammerHost = setProgrammerHost;
+  window.DevRoadmapTopDownWorld.createViewport = createViewport;
+  window.DevRoadmapTopDownWorld.renderTo = renderTo;
 
   function shouldRestoreExpandedView() {
     try { return localStorage.getItem(ZOOM_STORAGE_KEY) === "true"; }

@@ -33,7 +33,7 @@ The page checks WebGPU support, loads the generated WASM package, and asks Rust/
 
 - WebGPU adapter/device initialization
 - Canvas surface configuration
-- WGSL shader and a real GPU render pass
+- WGSL shader, camera uniform and a real GPU render pass
 - Revision-aware CPU chunk cache and generated terrain mesh
 - One-time vertex-buffer upload for the test chunk
 - Explicit error reporting in the test page

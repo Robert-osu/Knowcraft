@@ -9,7 +9,6 @@
   const STORAGE_KEY = "knowcraft-current-world";
   const ZOOM_STORAGE_KEY = "knowcraft-topdown-2d-expanded";
   const DIRECTION_STORAGE_KEY = "knowcraft-topdown-2d-direction";
-  const PLAYER_SPRITE_STORAGE_KEY = "knowcraft:initial-evolution-sprite:v1";
   const DEFAULT_PLAYER_SPRITE = "/static/worlds/2d/characters/explorer.svg";
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
@@ -444,11 +443,7 @@
       if (explorerImage.src.endsWith(DEFAULT_PLAYER_SPRITE)) return;
       setPlayerSprite(DEFAULT_PLAYER_SPRITE);
     };
-    let initialSprite = DEFAULT_PLAYER_SPRITE;
-    try {
-      initialSprite = localStorage.getItem(PLAYER_SPRITE_STORAGE_KEY) || DEFAULT_PLAYER_SPRITE;
-    } catch (_) { /* Storage may be unavailable. */ }
-    setPlayerSprite(initialSprite);
+    setPlayerSprite(window.KnowcraftSelectedPlayerSprite || DEFAULT_PLAYER_SPRITE);
     const registry = api.TileRegistry.createRegistry();
     entityDefinitions.forEach(entity => {
       const source = entity.texture;

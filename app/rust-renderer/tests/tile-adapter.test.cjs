@@ -83,3 +83,14 @@ test("texture atlas packs real definitions in stable earth, rock, crystal order"
     global.document = previousDocument;
   }
 });
+
+test("collectChunk uses the game's procedural fallback for unloaded cells", () => {
+  const map = createMap();
+  const chunk = adapter.collectChunk(map, 0, 0, {
+    defaultTileIdAt(x, y) {
+      return x === 0 && y === 0 ? "stone-cliff" : "earth";
+    }
+  });
+  assert.equal(chunk.tiles[2], 1);
+  assert.equal(chunk.tiles[6], 0);
+});

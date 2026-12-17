@@ -30,7 +30,7 @@ pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<
             required_features: wgpu::Features::empty(),
             required_limits: wgpu::Limits::downlevel_defaults(),
             memory_hints: wgpu::MemoryHints::MemoryUsage,
-        })
+        }, None)
         .await
         .map_err(|error| JsValue::from_str(&format!("Could not request WebGPU device: {error}")))?;
 

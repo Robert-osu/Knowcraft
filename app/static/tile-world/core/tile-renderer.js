@@ -547,6 +547,27 @@
       context.restore();
     }
 
+    function getVisibleDrawables(scene, worldLeft, worldTop, worldRight, worldBottom) {
+      const chunkSize = 16;
+      const left = Math.floor(worldLeft / chunkSize);
+      const top = Math.floor(worldTop / chunkSize);
+      const right = Math.floor(worldRight / chunkSize);
+      const bottom = Math.floor(worldBottom / chunkSize);
+      const visible = new Set(scene.largeDrawableItems || []);
+      for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
+        for (let chunkX = left; chunkX <= right; chunkX += 1) {
+          const chunk = scene.drawableChunks?.get(chunkX + ":" + chunkY);
+          if (!chunk) continue;
+          for (const item of chunk) visible.add(item);
+        }
+      }
+      return Array.from(visible).filter(item => {
+        const bounds = item.bounds;
+        return bounds && bounds.maxX >= worldLeft && bounds.minX <= worldRight &&
+          bounds.maxY >= worldTop && bounds.minY <= worldBottom;
+      }).sort((a, b) => a.depth - b.depth);
+    }
+
     function drawVisibleShadowChunks(context, frontContext, scene, clusters,
       tileWidth, tileHeight, zoom, worldX, worldY, width, height, offsetX, offsetY, splitDepth) {
       const chunkSize = 16;
@@ -826,6 +847,36 @@
           drawableBounds.maxY = Math.max(drawableBounds.maxY, itemBounds.maxY);
           drawableBounds.maxElevation = Math.max(drawableBounds.maxElevation, itemBounds.maxElevation);
         }
+        // Index drawable bounds by spatial chunk. Very large objects are kept
+        // separately so viewport fallback never scans every off-screen object.
+        const DRAWABLE_CHUNK_TILES = 16;
+        const MAX_DRAWABLE_CHUNKS_PER_ITEM = 256;
+        const drawableChunks = new Map();
+        const largeDrawableItems = [];
+        for (const item of drawables) {
+          const bounds = item.bounds;
+          const minChunkX = Math.floor(bounds.minX / DRAWABLE_CHUNK_TILES);
+          const minChunkY = Math.floor(bounds.minY / DRAWABLE_CHUNK_TILES);
+          const maxChunkX = Math.floor(bounds.maxX / DRAWABLE_CHUNK_TILES);
+          const maxChunkY = Math.floor(bounds.maxY / DRAWABLE_CHUNK_TILES);
+          const chunkCount = (maxChunkX - minChunkX + 1) * (maxChunkY - minChunkY + 1);
+          if (chunkCount > MAX_DRAWABLE_CHUNKS_PER_ITEM) {
+            largeDrawableItems.push(item);
+            continue;
+          }
+          for (let chunkY = minChunkY; chunkY <= maxChunkY; chunkY += 1) {
+            for (let chunkX = minChunkX; chunkX <= maxChunkX; chunkX += 1) {
+              const key = chunkX + ":" + chunkY;
+              let chunk = drawableChunks.get(key);
+              if (!chunk) {
+                chunk = [];
+                drawableChunks.set(key, chunk);
+              }
+              chunk.push(item);
+            }
+          }
+        }
+
         // Index shadow cells spatially once. The bitmap fallback then visits only
         // chunks intersecting the viewport instead of scanning every shadow group
         // on every animation frame.
@@ -844,7 +895,8 @@
             chunk.cells.push(cell);
           }
         }
-        scene = { clusters, propCells, shadowGroups, shadowChunks, drawables, drawableBounds };
+        scene = { clusters, propCells, shadowGroups, shadowChunks, drawables, drawableBounds,
+          drawableChunks, largeDrawableItems };
         if (sceneCacheEnabled) {
           mapSceneCaches.set(cacheKey, scene);
           while (mapSceneCaches.size > 4) {
@@ -902,10 +954,8 @@
           const viewTop = worldY - 2;
           const viewRight = worldX + width / zoom + 2;
           const viewBottom = worldY + height / zoom + 2;
-          for (const item of drawables) {
-            const bounds = item.bounds;
-            if (bounds && (bounds.maxX < viewLeft || bounds.minX > viewRight ||
-                bounds.maxY < viewTop || bounds.minY > viewBottom)) continue;
+          const visibleDrawables = getVisibleDrawables(scene, viewLeft, viewTop, viewRight, viewBottom);
+          for (const item of visibleDrawables) {
             const targetContext = depthSplit && item.depth > splitDepth ? frontContext : context;
             if (item.type === "prop") {
               const prop = item.prop;
@@ -928,7 +978,9 @@
         }
       } else {
         // Fallback for uncached renderer callers.
-        for (const item of drawables) {
+        const visibleDrawables = getVisibleDrawables(scene,
+          worldX - 2, worldY - 2, worldX + width / zoom + 2, worldY + height / zoom + 2);
+        for (const item of visibleDrawables) {
           const targetContext = depthSplit && item.depth > (Number(depthSplit.splitY) || 0)
             ? frontContext
             : context;

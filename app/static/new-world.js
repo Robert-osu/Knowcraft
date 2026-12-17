@@ -43,7 +43,7 @@
   const MOVE_SPEED = 150;
   let movementFrame = 0;
   let previousFrameTime = 0;
-  let fpsFrame = 0;
+  let fpsTimer = 0;
   let fpsLastSample = 0;
   let fpsSampleFrames = 0;
   let currentFps = 0;
@@ -52,40 +52,39 @@
   let renderFps = 0;
   let renderTimeMs = 0;
 
-  function fpsTick(timestamp) {
-    fpsFrame = 0;
+  // Sample with a low-frequency timer. A dedicated RAF sampler would itself
+  // keep scheduling frames while the world is idle, hiding the true idle cost.
+  function samplePerformance() {
     if (modalPaused || !isActive()) {
       fpsLastSample = 0;
       fpsSampleFrames = 0;
       return;
     }
+    const timestamp = performance.now();
     if (!fpsLastSample) fpsLastSample = timestamp;
-    fpsSampleFrames += 1;
     const elapsed = timestamp - fpsLastSample;
-    if (elapsed >= 500) {
-      currentFps = Math.round(fpsSampleFrames * 1000 / elapsed);
-      renderFps = Math.round(renderSampleFrames * 1000 / elapsed);
-      renderTimeMs = renderSampleFrames ? renderSampleDuration / renderSampleFrames : 0;
-      fpsLastSample = timestamp;
-      fpsSampleFrames = 0;
-      renderSampleFrames = 0;
-      renderSampleDuration = 0;
-      resizeUI();
-    }
-    fpsFrame = requestAnimationFrame(fpsTick);
+    if (elapsed < 500) return;
+    currentFps = Math.round(fpsSampleFrames * 1000 / elapsed);
+    renderFps = Math.round(renderSampleFrames * 1000 / elapsed);
+    renderTimeMs = renderSampleFrames ? renderSampleDuration / renderSampleFrames : 0;
+    fpsLastSample = timestamp;
+    fpsSampleFrames = 0;
+    renderSampleFrames = 0;
+    renderSampleDuration = 0;
+    resizeUI();
   }
 
   function startFpsCounter() {
-    if (!fpsFrame && !modalPaused && isActive()) {
-      fpsLastSample = 0;
+    if (!fpsTimer && !modalPaused && isActive()) {
+      fpsLastSample = performance.now();
       fpsSampleFrames = 0;
-      fpsFrame = requestAnimationFrame(fpsTick);
+      fpsTimer = window.setInterval(samplePerformance, 500);
     }
   }
 
   function stopFpsCounter() {
-    if (fpsFrame) cancelAnimationFrame(fpsFrame);
-    fpsFrame = 0;
+    if (fpsTimer) window.clearInterval(fpsTimer);
+    fpsTimer = 0;
     fpsLastSample = 0;
     fpsSampleFrames = 0;
     currentFps = 0;
@@ -1119,6 +1118,7 @@
 
   function movementTick(timestamp) {
     movementFrame = 0;
+    fpsSampleFrames += 1;
     if (modalPaused) {
       previousFrameTime = 0;
       return;

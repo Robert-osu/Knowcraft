@@ -183,8 +183,9 @@ pub fn build_scene_mesh(
     let mut drawables: Vec<_> = tiles.iter()
         .filter(|tile| tile.tile_kind == 1 || tile.tile_kind == 2)
         .collect();
-    drawables.sort_by(|a, b| {
-        (a.local_y, a.local_x).cmp(&(b.local_y, b.local_x))
+    drawables.sort_by_key(|tile| {
+        let depth_fraction = if tile.tile_kind == 1 { 43 } else { 50 };
+        (u16::from(tile.local_y) * 100 + depth_fraction, tile.local_x)
     });
 
     for tile in drawables {
@@ -204,12 +205,22 @@ pub fn build_scene_mesh(
                          [x, y - lower], [x + TILE_SIZE, y - lower]],
                         face_rect, tile.flags);
                 }
-                // Rock top is raised by its configured appearance elevation.
+                // The Canvas renderer tiles the 128px rock texture at
+                // its native world scale, so each 32px cell samples one quarter.
+                // Chunk origins are 32-tile aligned and therefore preserve phase.
+                let phase_x = f32::from(tile.local_x % 4) * 0.25;
+                let phase_y = f32::from(tile.local_y % 4) * 0.25;
+                let top_rect = [
+                    rect[0] + (rect[2] - rect[0]) * phase_x,
+                    rect[1] + (rect[3] - rect[1]) * phase_y,
+                    rect[0] + (rect[2] - rect[0]) * (phase_x + 0.25),
+                    rect[1] + (rect[3] - rect[1]) * (phase_y + 0.25),
+                ];
                 append_quad(&mut mesh,
                     [[x, y - elevation], [x + TILE_SIZE, y - elevation],
                      [x, y + TILE_SIZE - elevation],
                      [x + TILE_SIZE, y + TILE_SIZE - elevation]],
-                    rect, tile.flags);
+                    top_rect, 0);
             }
         } else {
             // Crystal definition: 56x60 px, centered on its tile, base-aligned.

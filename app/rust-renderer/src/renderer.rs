@@ -1,18 +1,21 @@
 use wasm_bindgen::JsValue;
 use wgpu::util::DeviceExt;
 
+use crate::chunks::ChunkCache;
+use crate::geometry::{TileInstance, Vertex, CHUNK_TILES};
+
 const SHADER: &str = include_str!("shaders/world.wgsl");
+const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 2] =
+    wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x3];
 
 pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<(), JsValue> {
     let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends: wgpu::Backends::BROWSER_WEBGPU,
         ..Default::default()
     });
-
     let surface = instance
         .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
         .map_err(|error| JsValue::from_str(&format!("Could not create WebGPU surface: {error}")))?;
-
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -21,7 +24,6 @@ pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<
         })
         .await
         .map_err(|error| JsValue::from_str(&format!("No compatible WebGPU adapter: {error}")))?;
-
     let (device, queue) = adapter
         .request_device(&wgpu::DeviceDescriptor {
             label: Some("Knowcraft WebGPU device"),
@@ -41,16 +43,13 @@ pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<
         .find(wgpu::TextureFormat::is_srgb)
         .or_else(|| capabilities.formats.first().copied())
         .ok_or_else(|| JsValue::from_str("WebGPU surface exposes no supported format"))?;
-
-    let width = canvas.width().max(1);
-    let height = canvas.height().max(1);
     surface.configure(
         &device,
         &wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format,
-            width,
-            height,
+            width: canvas.width().max(1),
+            height: canvas.height().max(1),
             present_mode: wgpu::PresentMode::Fifo,
             alpha_mode: capabilities.alpha_modes[0],
             view_formats: vec![],
@@ -58,18 +57,42 @@ pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<
         },
     );
 
+    // Temporary deterministic 32x32 terrain fixture. The production tile adapter
+    // will replace this fixture without changing the chunk-to-GPU upload path.
+    let tiles: Vec<TileInstance> = (0..CHUNK_TILES)
+        .flat_map(|y| (0..CHUNK_TILES).map(move |x| TileInstance {
+            local_x: x as u8,
+            local_y: y as u8,
+            tile_kind: if (x + y * 3) % 17 == 0 { 1 } else if (x * 5 + y) % 29 == 0 { 2 } else { 0 },
+            flags: 0,
+        }))
+        .collect();
+    let mut chunk_cache = ChunkCache::default();
+    chunk_cache.upsert(0, 0, 1, &tiles);
+    let mesh = chunk_cache.mesh(0, 0)
+        .ok_or_else(|| JsValue::from_str("Terrain fixture mesh was not generated"))?;
+    let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("Knowcraft terrain chunk vertex buffer"),
+        contents: bytemuck::cast_slice(&mesh.vertices),
+        usage: wgpu::BufferUsages::VERTEX,
+    });
+
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("Knowcraft test shader"),
+        label: Some("Knowcraft terrain shader"),
         source: wgpu::ShaderSource::Wgsl(SHADER.into()),
     });
     let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Knowcraft test pipeline"),
+        label: Some("Knowcraft terrain pipeline"),
         layout: None,
         vertex: wgpu::VertexState {
             module: &shader,
             entry_point: Some("vs_main"),
             compilation_options: Default::default(),
-            buffers: &[],
+            buffers: &[wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<Vertex>() as wgpu::BufferAddress,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &VERTEX_ATTRIBUTES,
+            }],
         },
         primitive: wgpu::PrimitiveState::default(),
         depth_stencil: None,
@@ -93,20 +116,17 @@ pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<
         .map_err(|error| JsValue::from_str(&format!("Could not acquire WebGPU frame: {error}")))?;
     let view = frame.texture.create_view(&Default::default());
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("Knowcraft test encoder"),
+        label: Some("Knowcraft terrain encoder"),
     });
     {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("Knowcraft test render pass"),
+            label: Some("Knowcraft terrain render pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &view,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.055,
-                        g: 0.075,
-                        b: 0.13,
-                        a: 1.0,
+                        r: 0.055, g: 0.075, b: 0.13, a: 1.0,
                     }),
                     store: wgpu::StoreOp::Store,
                 },
@@ -116,10 +136,10 @@ pub async fn render_test_triangle(canvas: web_sys::HtmlCanvasElement) -> Result<
             occlusion_query_set: None,
         });
         pass.set_pipeline(&pipeline);
-        pass.draw(0..3, 0..1);
+        pass.set_vertex_buffer(0, vertex_buffer.slice(..));
+        pass.draw(0..mesh.vertices.len() as u32, 0..1);
     }
     queue.submit(Some(encoder.finish()));
     frame.present();
-
     Ok(())
 }

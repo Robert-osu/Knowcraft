@@ -68,8 +68,6 @@
   }
 
   function withRenderSurface(surface, callback) {
-    const previousSurface = activeRenderSurface;
-    activeRenderSurface = surface;
     const previous = {
       canvas, context, obstacleBackCanvas, obstacleFrontCanvas,
       obstacleBackContext, obstacleFrontContext, uiCanvas, uiContext,
@@ -100,7 +98,6 @@
       obstacleFrontContext = previous.obstacleFrontContext;
       uiCanvas = previous.uiCanvas;
       uiContext = previous.uiContext;
-      activeRenderSurface = previousSurface;
       groundBuffer = previous.groundBuffer;
       groundBufferBounds = previous.groundBufferBounds;
       groundBufferScale = previous.groundBufferScale;

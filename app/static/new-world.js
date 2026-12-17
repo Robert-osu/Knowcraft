@@ -105,102 +105,34 @@
     }
   }
 
-  const MAX_VIEWPORT_LAYER_PIXELS = 8000000;
-
-  function getViewportPixelRatio(width, height, requestedRatio) {
-    const deviceRatio = Number.isFinite(requestedRatio) && requestedRatio > 0
-      ? requestedRatio : window.devicePixelRatio || 1;
-    const pixelBudgetRatio = Math.sqrt(MAX_VIEWPORT_LAYER_PIXELS /
-      Math.max(1, width * height));
-    // The standalone game is the performance-critical full-screen route.
-    // A 1.5x backing store keeps the image sharp while reducing raster work
-    // substantially on high-DPI displays; the embedded preview keeps its
-    // previous quality cap.
-    const maxDeviceRatio = IS_STANDALONE_GAME ? 1.5 : 2;
-    return Math.min(deviceRatio, maxDeviceRatio, pixelBudgetRatio);
+  const viewportRenderer = window.KnowcraftTileWorld?.WorldViewportRenderer?.create({
+    isStandalone: IS_STANDALONE_GAME,
+    createSurface: createRenderSurface,
+    withSurface: withRenderSurface,
+    drawWorld: drawGround,
+    drawUI,
+    getVisibleCanvas: () => zoomed && zoomCanvas ? zoomCanvas : canvas,
+    recordRender: elapsed => {
+      renderSampleDuration += elapsed;
+      renderSampleFrames += 1;
+    },
+    releaseCanvas,
+    unregisterSurface: surface => {
+      renderSurfaceSet.delete(surface);
+      renderSurfaces.delete(surface.canvas);
+    }
+  });
+  if (!viewportRenderer) {
+    throw new Error("World viewport renderer module must load before the game renderer");
   }
-
-  function renderViewport(surface, options = {}) {
-    if (!surface?.canvas || !surface.context) return false;
-    const rect = surface.canvas.getBoundingClientRect();
-    const width = Math.max(1, Math.floor(Number(options.width) || rect.width));
-    const height = Math.max(1, Math.floor(Number(options.height) || rect.height));
-    const requestedRatio = Number(options.pixelRatio);
-    const ratio = getViewportPixelRatio(width, height, requestedRatio);
-    const pixelWidth = Math.max(1, Math.round(width * ratio));
-    const pixelHeight = Math.max(1, Math.round(height * ratio));
-    let backingStoreChanged = surface.renderScale !== ratio;
-    for (const layerCanvas of [surface.canvas, surface.obstacleBackCanvas, surface.obstacleFrontCanvas, surface.uiCanvas]) {
-      if (layerCanvas && (layerCanvas.width !== pixelWidth || layerCanvas.height !== pixelHeight)) {
-        layerCanvas.width = pixelWidth;
-        layerCanvas.height = pixelHeight;
-        backingStoreChanged = true;
-      }
-    }
-    // Resizing a canvas resets its context state. On ordinary movement frames,
-    // keep the existing transform instead of reapplying it to every layer.
-    if (backingStoreChanged) {
-      for (const layerContext of [surface.context, surface.obstacleBackContext, surface.obstacleFrontContext, surface.uiContext]) {
-        layerContext?.setTransform(ratio, 0, 0, ratio, 0, 0);
-      }
-      surface.renderScale = ratio;
-    }
-    return withRenderSurface(surface, () => {
-      const startedAt = performance.now();
-      drawGround(width, height);
-      if (uiContext) drawUI(width, height);
-      const visibleCanvas = zoomed && zoomCanvas ? zoomCanvas : canvas;
-      if (surface.canvas === visibleCanvas) {
-        renderSampleDuration += performance.now() - startedAt;
-        renderSampleFrames += 1;
-      }
-      return true;
-    });
-  }
-
-  function renderViewportUI(surface) {
-    if (!surface?.uiCanvas || !surface.uiContext) return false;
-    const rect = surface.canvas.getBoundingClientRect();
-    const width = Math.max(1, Math.floor(rect.width));
-    const height = Math.max(1, Math.floor(rect.height));
-    const ratio = getViewportPixelRatio(width, height);
-    const pixelWidth = Math.round(width * ratio);
-    const pixelHeight = Math.round(height * ratio);
-    const backingStoreChanged = surface.uiCanvas.width !== pixelWidth ||
-      surface.uiCanvas.height !== pixelHeight || surface.uiRenderScale !== ratio;
-    if (surface.uiCanvas.width !== pixelWidth || surface.uiCanvas.height !== pixelHeight) {
-      surface.uiCanvas.width = pixelWidth;
-      surface.uiCanvas.height = pixelHeight;
-    }
-    if (backingStoreChanged) {
-      surface.uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-      surface.uiRenderScale = ratio;
-    }
-    return withRenderSurface(surface, () => drawUI(width, height));
-  }
+  const getViewportPixelRatio = viewportRenderer.getPixelRatio;
 
   function createViewport(targetCanvas, options = {}) {
-    const surface = createRenderSurface(targetCanvas, options);
-    return Object.freeze({
-      canvas: surface.canvas, uiCanvas: surface.uiCanvas,
-      render: renderOptions => renderViewport(surface, renderOptions || {}),
-      renderUI: () => renderViewportUI(surface),
-      destroy: () => {
-        if (surface.ownsUiCanvas) surface.uiCanvas?.remove();
-        if (surface.ownsParentPosition && surface.parent?.style.position === "relative") {
-          surface.parent.style.position = surface.originalParentPosition;
-        }
-        releaseCanvas(surface.groundLayerState.buffer);
-        surface.groundLayerState.buffer = null;
-        surface.groundLayerState.bounds = null;
-        renderSurfaceSet.delete(surface);
-        renderSurfaces.delete(surface.canvas);
-      }
-    });
+    return viewportRenderer.createViewport(targetCanvas, options);
   }
 
   function renderTo(targetCanvas, options = {}) {
-    return createViewport(targetCanvas, options).render(options);
+    return viewportRenderer.renderTo(targetCanvas, options);
   }
 
   let activeViewport = holder;

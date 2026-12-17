@@ -8,7 +8,7 @@
     "/static/tile-world/core/tile-map.js?v=tile-map-revision-2",
     "/static/tile-world/core/tile-navigation.js?v=tile-navigation-1",
     "/static/tile-world/core/tile-variation-generator.js?v=tile-variation-1",
-    "/static/tile-world/core/tile-renderer.js?v=obstacle-cache-diagnostics-2"
+    "/static/tile-world/core/tile-renderer.js?v=rock-drawable-fragments-1"
   ];
 
   // The experimental renderer bridge is opt-in and is not downloaded by the

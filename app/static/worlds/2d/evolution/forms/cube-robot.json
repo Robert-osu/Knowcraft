@@ -1,0 +1,36 @@
+{
+  "id": "cube-robot",
+  "name": "Квадратный робот",
+  "status": "draft",
+  "kind": "new_player_character",
+  "description": "Альтернативная начальная конструкция игрока в форме куба. Внешние детали и конкретная реализация будут определены отдельно.",
+  "implementation": {
+    "world_script": null,
+    "sprite": null,
+    "sprite_source": null,
+    "sprite_view_box": null
+  },
+  "appearance": {
+    "style": "top_down_2d",
+    "silhouette": "cube",
+    "body": "single_piece_cubic_mechanical_chassis",
+    "sensor": "single_optical_sensor",
+    "primary_colors": []
+  },
+  "starting_state": {
+    "reuse_existing_character": false,
+    "replace_existing_movement": null,
+    "grant_new_abilities": false,
+    "initial_attribute_overrides": {},
+    "initial_skill_overrides": {}
+  },
+  "evolution": {
+    "branch_id": "branch-02",
+    "entry_node_id": null
+  },
+  "notes": [
+    "Зафиксирована только базовая концепция кубической формы.",
+    "Внешние детали, движение, характеристики, навыки и способности пока не определены.",
+    "Конечные точки ветки перечислены в branches/branch-02/branch.json."
+  ]
+}

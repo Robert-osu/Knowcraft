@@ -190,19 +190,63 @@
     bufferContext.setTransform(bufferScale, 0, 0, bufferScale, 0, 0);
     bufferContext.fillStyle = GROUND_COLOR;
     bufferContext.fillRect(0, 0, bufferWidth, bufferHeight);
+
+    const previousBuffer = groundBuffer;
+    const previousBounds = groundBufferBounds;
+    const canExtend = previousBuffer && previousBounds &&
+      Math.abs(groundBufferScale - bufferScale) < 0.001 &&
+      previousBuffer.width === pixelWidth && previousBuffer.height === pixelHeight;
+    const newBounds = { left: worldLeft, top: worldTop, width: bufferWidth, height: bufferHeight };
+    const overlapLeft = canExtend ? Math.max(worldLeft, previousBounds.left) : worldLeft;
+    const overlapTop = canExtend ? Math.max(worldTop, previousBounds.top) : worldTop;
+    const overlapRight = canExtend
+      ? Math.min(worldLeft + bufferWidth, previousBounds.left + previousBounds.width)
+      : worldLeft;
+    const overlapBottom = canExtend
+      ? Math.min(worldTop + bufferHeight, previousBounds.top + previousBounds.height)
+      : worldTop;
+    const hasOverlap = canExtend && overlapRight > overlapLeft && overlapBottom > overlapTop;
+
+    if (hasOverlap) {
+      const offsetX = Math.round((previousBounds.left - worldLeft) * bufferScale);
+      const offsetY = Math.round((previousBounds.top - worldTop) * bufferScale);
+      bufferContext.drawImage(previousBuffer, offsetX, offsetY);
+    }
+
     ensureVisibleTiles(bufferWidth, bufferHeight, worldLeft, worldTop);
-    tileWorld.renderer.render(bufferContext, tileWorld.map, tileWorld.registry, {
-      width: bufferWidth,
-      height: bufferHeight,
-      worldX: worldLeft,
-      worldY: worldTop,
-      defaultTileId: "earth",
-      variationProvider: tileWorld.variationProvider,
-      tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster",
-      skipElevated: true
-    });
+    const exposed = hasOverlap ? [
+      ...(overlapTop > worldTop ? [{ x: worldLeft, y: worldTop, width: bufferWidth, height: overlapTop - worldTop }] : []),
+      ...(overlapBottom < worldTop + bufferHeight ? [{ x: worldLeft, y: overlapBottom, width: bufferWidth, height: worldTop + bufferHeight - overlapBottom }] : []),
+      ...(overlapLeft > worldLeft ? [{ x: worldLeft, y: overlapTop, width: overlapLeft - worldLeft, height: overlapBottom - overlapTop }] : []),
+      ...(overlapRight < worldLeft + bufferWidth ? [{ x: overlapRight, y: overlapTop, width: worldLeft + bufferWidth - overlapRight, height: overlapBottom - overlapTop }] : [])
+    ] : [{ x: worldLeft, y: worldTop, width: bufferWidth, height: bufferHeight }];
+
+    for (const region of exposed) {
+      bufferContext.save();
+      bufferContext.beginPath();
+      bufferContext.rect(
+        region.x - worldLeft,
+        region.y - worldTop,
+        region.width,
+        region.height
+      );
+      bufferContext.clip();
+      tileWorld.renderer.render(bufferContext, tileWorld.map, tileWorld.registry, {
+        width: bufferWidth,
+        height: bufferHeight,
+        worldX: worldLeft,
+        worldY: worldTop,
+        defaultTileId: "earth",
+        variationProvider: tileWorld.variationProvider,
+        tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster",
+        skipElevated: true,
+        clearBackground: false
+      });
+      bufferContext.restore();
+    }
+
     groundBuffer = buffer;
-    groundBufferBounds = { left: worldLeft, top: worldTop, width: bufferWidth, height: bufferHeight };
+    groundBufferBounds = newBounds;
     groundBufferScale = bufferScale;
   }
 

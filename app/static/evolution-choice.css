@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;600;700;800&display=swap');
+
 /* Evolution choice assembled from independent UI artwork assets. */
 body.evolution-choice-open { overflow: hidden; }
 
@@ -73,6 +75,7 @@ body.evolution-choice-open { overflow: hidden; }
   letter-spacing: .24em;
 }
 .evolution-choice-heading h1 {
+  font-family: 'Roboto Condensed', sans-serif;
   margin: 0 0 3px;
   color: #e9f9ff;
   font-size: clamp(17px, 2.15vw, 29px);
@@ -81,6 +84,7 @@ body.evolution-choice-open { overflow: hidden; }
   line-height: 1.1;
 }
 .evolution-choice-description {
+  font-family: 'Roboto Condensed', sans-serif;
   margin: 0;
   color: #c8eafa;
   font-size: clamp(9px, 1.05vw, 13px);

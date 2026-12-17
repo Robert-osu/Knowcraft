@@ -41,21 +41,37 @@
       const pixelWidth = Math.max(1, Math.round(width * ratio));
       const pixelHeight = Math.max(1, Math.round(height * ratio));
       let backingStoreChanged = surface.renderScale !== ratio;
-      for (const layerCanvas of [surface.canvas, surface.obstacleBackCanvas,
-        surface.obstacleFrontCanvas, surface.uiCanvas]) {
-        if (layerCanvas && (layerCanvas.width !== pixelWidth || layerCanvas.height !== pixelHeight)) {
-          layerCanvas.width = pixelWidth;
-          layerCanvas.height = pixelHeight;
-          backingStoreChanged = true;
-        }
+      const canvasA = surface.canvas;
+      const canvasB = surface.obstacleBackCanvas;
+      const canvasC = surface.obstacleFrontCanvas;
+      const canvasD = surface.uiCanvas;
+      if (canvasA.width !== pixelWidth || canvasA.height !== pixelHeight) {
+        canvasA.width = pixelWidth;
+        canvasA.height = pixelHeight;
+        backingStoreChanged = true;
+      }
+      if (canvasB && (canvasB.width !== pixelWidth || canvasB.height !== pixelHeight)) {
+        canvasB.width = pixelWidth;
+        canvasB.height = pixelHeight;
+        backingStoreChanged = true;
+      }
+      if (canvasC && (canvasC.width !== pixelWidth || canvasC.height !== pixelHeight)) {
+        canvasC.width = pixelWidth;
+        canvasC.height = pixelHeight;
+        backingStoreChanged = true;
+      }
+      if (canvasD && (canvasD.width !== pixelWidth || canvasD.height !== pixelHeight)) {
+        canvasD.width = pixelWidth;
+        canvasD.height = pixelHeight;
+        backingStoreChanged = true;
       }
       // Resizing a canvas resets its context state. Avoid resetting transforms
       // on ordinary movement frames when backing dimensions are unchanged.
       if (backingStoreChanged) {
-        for (const layerContext of [surface.context, surface.obstacleBackContext,
-          surface.obstacleFrontContext, surface.uiContext]) {
-          layerContext?.setTransform(ratio, 0, 0, ratio, 0, 0);
-        }
+        surface.context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        surface.obstacleBackContext?.setTransform(ratio, 0, 0, ratio, 0, 0);
+        surface.obstacleFrontContext?.setTransform(ratio, 0, 0, ratio, 0, 0);
+        surface.uiContext?.setTransform(ratio, 0, 0, ratio, 0, 0);
         surface.renderScale = ratio;
       }
       return withSurface(surface, () => {

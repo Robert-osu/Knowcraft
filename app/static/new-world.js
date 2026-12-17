@@ -391,7 +391,6 @@
   }
 
   function startMining() {
-    if (!tileWorld?.map || !tileWorld?.entityRegistry) return;
     const forwardX = -Math.sin(player.facingAngle);
     const forwardY = Math.cos(player.facingAngle);
     const directionX = Math.abs(forwardX) > 0.25 ? Math.sign(forwardX) : 0;
@@ -400,32 +399,43 @@
 
     const tileX = Math.floor(player.x / TILE_SIZE) + directionX;
     const tileY = Math.floor(player.y / TILE_SIZE) + directionY;
-    const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
-    const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
-    const entity = tileWorld.entityRegistry.get(entityId);
-    if (!entity?.properties?.mineable || !["stone-cliff", "crystal-cluster"].includes(entityId)) return;
+    const targetX = tileX * TILE_SIZE + TILE_SIZE / 2;
+    const targetY = tileY * TILE_SIZE + TILE_SIZE / 2;
+    let breaks = false;
+    let remainingHitPoints = null;
+    let maxHitPoints = null;
 
-    const durabilityKey = `${tileX}:${tileY}`;
-    const maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
-    const currentHitPoints = entityDurability.has(durabilityKey)
-      ? entityDurability.get(durabilityKey)
-      : maxHitPoints;
-    const remainingHitPoints = Math.max(0, currentHitPoints - 1);
-    entityDurability.set(durabilityKey, remainingHitPoints);
-    if (remainingHitPoints === 0) {
-      tileWorld.map.setTile(tileX, tileY, "earth", "ground");
-      entityDurability.delete(durabilityKey);
-      entityMaxDurability.delete(durabilityKey);
+    // Damage is applied only to mineable rocks and crystals. The strike
+    // animation itself is always emitted, including when the tile is empty.
+    if (tileWorld?.map && tileWorld?.entityRegistry) {
+      const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
+      const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
+      const entity = tileWorld.entityRegistry.get(entityId);
+      if (entity?.properties?.mineable && ["stone-cliff", "crystal-cluster"].includes(entityId)) {
+        const durabilityKey = `${tileX}:${tileY}`;
+        maxHitPoints = getTileMaxDurability(tileX, tileY, entityId, entity);
+        const currentHitPoints = entityDurability.has(durabilityKey)
+          ? entityDurability.get(durabilityKey)
+          : maxHitPoints;
+        remainingHitPoints = Math.max(0, currentHitPoints - 1);
+        entityDurability.set(durabilityKey, remainingHitPoints);
+        breaks = remainingHitPoints === 0;
+        if (breaks) {
+          tileWorld.map.setTile(tileX, tileY, "earth", "ground");
+          entityDurability.delete(durabilityKey);
+          entityMaxDurability.delete(durabilityKey);
+        }
+      }
     }
 
     miningEffects.push({
-      x: tileX * TILE_SIZE + TILE_SIZE / 2,
-      y: tileY * TILE_SIZE + TILE_SIZE / 2,
+      x: targetX,
+      y: targetY,
       tileX,
       tileY,
       angle: player.facingAngle,
       age: 0,
-      breaks: remainingHitPoints === 0,
+      breaks,
       applied: false,
       remainingHitPoints,
       maxHitPoints,

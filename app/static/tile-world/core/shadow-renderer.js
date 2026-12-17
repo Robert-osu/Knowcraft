@@ -241,6 +241,59 @@
           sourceWidth, sourceHeight);
       }
 
+      function buildShadowPathChunks(scene, clusters) {
+        if (typeof Path2D === "undefined") return null;
+        const pathsByChunk = new Map();
+        for (const [chunkKey, chunk] of scene.shadowChunks || []) {
+          const byCluster = new Map();
+          for (const cell of chunk.cells) {
+            const clusterIndex = cell.clusterIndex;
+            const cluster = clusters[clusterIndex];
+            if (!cluster || !cluster.cells?.length) continue;
+            let path = byCluster.get(clusterIndex);
+            if (!path) {
+              path = new Path2D();
+              byCluster.set(clusterIndex, path);
+            }
+            path.rect(cell.x, cell.y, 1, 1);
+          }
+          if (!byCluster.size) continue;
+          const entries = [];
+          for (const [clusterIndex, path] of byCluster) {
+            const cluster = clusters[clusterIndex];
+            entries.push({
+              clusterIndex,
+              depth: cluster.depth,
+              elevation: cluster.cells[0]?.elevation || 0,
+              path
+            });
+          }
+          pathsByChunk.set(chunkKey, entries);
+        }
+        scene.shadowPathChunks = pathsByChunk;
+        return pathsByChunk;
+      }
+
+      function drawShadowPath(context, entry, tileWidth, tileHeight, zoom,
+        worldX, worldY, offsetX, offsetY) {
+        if (!context || !entry || entry.elevation <= 0) return;
+        const elevation = entry.elevation;
+        context.save();
+        context.scale(tileWidth, tileHeight);
+        for (let step = 5; step >= 1; step -= 1) {
+          context.globalAlpha = 0.035 + (6 - step) * 0.018;
+          context.fillStyle = "#171a20";
+          context.save();
+          context.translate(
+            (offsetX - worldX * zoom + elevation * zoom * 0.48 + step * tileWidth * 0.13) / tileWidth,
+            (offsetY - worldY * zoom - elevation * zoom * 0.28 - step * tileHeight * 0.075) / tileHeight
+          );
+          context.fill(entry.path);
+          context.restore();
+        }
+        context.restore();
+      }
+
       function drawVisibleShadowChunks(context, frontContext, scene, clusters,
         tileWidth, tileHeight, zoom, worldX, worldY, width, height, offsetX, offsetY, splitDepth) {
         const chunkSize = 16;
@@ -248,6 +301,41 @@
         const top = Math.floor((worldY - 2) / chunkSize);
         const right = Math.floor((worldX + width / zoom + 2) / chunkSize);
         const bottom = Math.floor((worldY + height / zoom + 2) / chunkSize);
+
+        // Path2D retains shadow geometry in world-tile coordinates. It is not a
+        // bitmap cache: camera movement and player depth only affect transforms
+        // and the target layer. The paths live as long as the prepared scene.
+        const pathChunks = scene.shadowPathChunks || buildShadowPathChunks(scene, clusters);
+        if (pathChunks) {
+          const scratch = scene.shadowPathDrawScratch || (scene.shadowPathDrawScratch = []);
+          scratch.length = 0;
+          for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
+            for (let chunkX = left; chunkX <= right; chunkX += 1) {
+              const entries = pathChunks.get(chunkX + ":" + chunkY);
+              if (!entries) continue;
+              for (const entry of entries) scratch.push({
+                entry,
+                chunkX,
+                chunkY,
+                isFront: splitDepth !== null && entry.depth > splitDepth
+              });
+            }
+          }
+          // Keep each cluster's pieces together, matching the former
+          // per-cluster compositing order while avoiding per-frame cell grouping.
+          scratch.sort((a, b) =>
+            a.entry.clusterIndex - b.entry.clusterIndex ||
+            a.chunkY - b.chunkY || a.chunkX - b.chunkX
+          );
+          for (const item of scratch) {
+            const target = item.isFront ? frontContext : context;
+            drawShadowPath(target, item.entry, tileWidth, tileHeight, zoom,
+              worldX, worldY, offsetX, offsetY);
+          }
+          return;
+        }
+
+        // Compatibility fallback for browsers without Path2D.
         const scratch = scene.shadowDrawScratch || (scene.shadowDrawScratch = {
           behindByCluster: new Map(),
           frontByCluster: new Map(),
@@ -268,7 +356,7 @@
         frontGroups.length = 0;
         let behindPoolIndex = 0;
         let frontPoolIndex = 0;
-  
+
         for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
           for (let chunkX = left; chunkX <= right; chunkX += 1) {
             const chunk = scene.shadowChunks?.get(chunkX + ":" + chunkY);
@@ -294,7 +382,6 @@
             }
           }
         }
-  
         for (const group of behindGroups) {
           drawRockClusterShadow(context, group, tileWidth, tileHeight,
             zoom, worldX, worldY, offsetX, offsetY);

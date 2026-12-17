@@ -5,7 +5,7 @@
     root.KnowcraftTileWorld = root.KnowcraftTileWorld || {};
     root.KnowcraftTileWorld.TileRenderer = api;
   }
-})(typeof window !== "undefined" ? window : globalThis, function () {
+})(typeof window !== "undefined" ? window : globalThis, function (root) {
   "use strict";
   function createRenderer(options) {
     const config = options || {};
@@ -13,85 +13,9 @@
     const imageSmoothing = config.imageSmoothing !== false;
     const silhouetteCache = new WeakMap();
     const preparedSceneCaches = new WeakMap();
-    const activePreparedScenes = new Set();
-
-    // One renderer-wide budget covers bitmap variants across every prepared scene.
-    // Pixel counts approximate RGBA backing-store memory (4 bytes per pixel).
-    const BITMAP_CACHE_PIXEL_BUDGET = 12000000;
-    let bitmapCachePixels = 0;
-    let bitmapCacheClock = 0;
-
-    function bitmapEntryPixels(entry) {
-      return Math.max(0, Number(entry?.pixelCount) || 0);
-    }
-
-    function releaseBitmapEntry(entry) {
-      if (!entry) return;
-      const release = bitmap => {
-        if (bitmap?.canvas) {
-          bitmap.canvas.width = 0;
-          bitmap.canvas.height = 0;
-        }
-      };
-      if (entry.behind) {
-        if (Array.isArray(entry.behind)) entry.behind.forEach(release);
-        else release(entry.behind);
-      }
-      if (entry.front) {
-        if (Array.isArray(entry.front)) entry.front.forEach(release);
-        else release(entry.front);
-      }
-    }
-
-    function touchSceneBitmapEntry(scene, entry) {
-      entry.lastUsed = ++bitmapCacheClock;
-    }
-
-    function releasePreparedScene(scene) {
-      if (!scene) return;
-      for (const cacheName of ["shadowBitmapCache", "drawableBitmapCache"]) {
-        const cache = scene[cacheName];
-        if (!cache) continue;
-        for (const entry of cache.values()) {
-          const pixels = bitmapEntryPixels(entry);
-          bitmapCachePixels = Math.max(0, bitmapCachePixels - pixels);
-          scene.bitmapCachePixels = Math.max(0, (scene.bitmapCachePixels || 0) - pixels);
-          releaseBitmapEntry(entry);
-        }
-        cache.clear();
-      }
-      activePreparedScenes.delete(scene);
-    }
-
-    function enforceBitmapCacheBudget(incomingPixels) {
-      while (bitmapCachePixels + incomingPixels > BITMAP_CACHE_PIXEL_BUDGET) {
-        let oldestScene = null;
-        let oldestMap = null;
-        let oldestKey = null;
-        let oldestEntry = null;
-        for (const scene of activePreparedScenes) {
-          for (const cacheName of ["shadowBitmapCache", "drawableBitmapCache"]) {
-            const cache = scene[cacheName];
-            if (!cache) continue;
-            for (const [key, entry] of cache) {
-              if (!oldestEntry || (entry.lastUsed || 0) < (oldestEntry.lastUsed || 0)) {
-                oldestScene = scene;
-                oldestMap = cache;
-                oldestKey = key;
-                oldestEntry = entry;
-              }
-            }
-          }
-        }
-        if (!oldestEntry) break;
-        const pixels = bitmapEntryPixels(oldestEntry);
-        oldestMap.delete(oldestKey);
-        bitmapCachePixels = Math.max(0, bitmapCachePixels - pixels);
-        oldestScene.bitmapCachePixels = Math.max(0, (oldestScene.bitmapCachePixels || 0) - pixels);
-        releaseBitmapEntry(oldestEntry);
-      }
-      return bitmapCachePixels + incomingPixels <= BITMAP_CACHE_PIXEL_BUDGET;
-    }
+    const bitmapCacheApi = root?.KnowcraftTileWorld?.BitmapCache;
+    if (!bitmapCacheApi) throw new Error("Bitmap cache module must load before tile renderer");
+    const bitmapCache = bitmapCacheApi.create({ pixelBudget: 12000000 });
 
     function getSilhouette(texture, source) {
       if (!texture || typeof texture !== "object") return null;
@@ -321,7 +245,7 @@
       if (cached) {
         scene.shadowBitmapCache.delete(cacheKey);
         scene.shadowBitmapCache.set(cacheKey, cached);
-        touchSceneBitmapEntry(scene, cached);
+        bitmapCache.touch(cached);
         return { ...cached, cacheHit: true };
       }
 
@@ -349,12 +273,7 @@
         fallbackFront: frontResult.fallbackGroups,
         pixelCount
       };
-      touchSceneBitmapEntry(scene, cached);
-      if (enforceBitmapCacheBudget(pixelCount)) {
-        scene.shadowBitmapCache.set(cacheKey, cached);
-        scene.bitmapCachePixels = (scene.bitmapCachePixels || 0) + pixelCount;
-        bitmapCachePixels += pixelCount;
-      }
+      bitmapCache.retain(scene, "shadowBitmapCache", cacheKey, cached);
       return { ...cached, cacheHit: false };
     }
 
@@ -494,7 +413,7 @@
       if (cached) {
         scene.drawableBitmapCache.delete(cacheKey);
         scene.drawableBitmapCache.set(cacheKey, cached);
-        touchSceneBitmapEntry(scene, cached);
+        bitmapCache.touch(cached);
         return { ...cached, cacheHit: true };
       }
 
@@ -574,17 +493,11 @@
         frontOps: frontResult.operations,
         pixelCount: totalPixels
       };
-      touchSceneBitmapEntry(scene, result);
       // Even a fully direct-drawn variant is cached as a decision, preventing
       // repeated bitmap allocation attempts for the same depth split.
-      if (enforceBitmapCacheBudget(totalPixels)) {
-        scene.drawableBitmapCache.set(cacheKey, result);
-        scene.bitmapCachePixels = (scene.bitmapCachePixels || 0) + totalPixels;
-        bitmapCachePixels += totalPixels;
-      } else {
-        // If the renderer-wide budget cannot retain this variant, keep this
-        // frame's partial bitmaps but avoid destroying valid cached groups.
-      }
+      // If the renderer-wide budget is full, keep this frame's partial bitmaps
+      // without retaining the variant.
+      bitmapCache.retain(scene, "drawableBitmapCache", cacheKey, result);
       return { ...result, cacheHit: false };
     }
 
@@ -1227,13 +1140,13 @@
         scene = { clusters, propCells, shadowGroups, shadowChunks, drawables, drawableBounds,
           drawableChunks, largeDrawableItems, bitmapCachePixels: 0 };
         if (sceneCacheEnabled) {
-          activePreparedScenes.add(scene);
+          bitmapCache.registerScene(scene);
           mapSceneCaches.set(cacheKey, scene);
           while (mapSceneCaches.size > 4) {
             const oldestKey = mapSceneCaches.keys().next().value;
             const oldestScene = mapSceneCaches.get(oldestKey);
             mapSceneCaches.delete(oldestKey);
-            releasePreparedScene(oldestScene);
+            bitmapCache.releaseScene(oldestScene);
           }
         }
       }

@@ -271,72 +271,33 @@
 
       renderStats.shadowMs = clock() - shadowStartedAt;
       const drawableStartedAt = clock();
-      if (sceneCacheEnabled) {
-        const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
-        const bitmaps = drawableRenderer.getCachedDrawableBitmaps(scene, tileWidth, tileHeight,
-          zoom, map, elevationAt, transformFor);
-        if (bitmaps) {
-          renderStats.drawableCacheHit = bitmaps.cacheHit;
-          renderStats.drawableFallbackItems = bitmaps.fallbackItems.length;
-          renderStats.drawableBitmapCount = bitmaps.bitmaps.length;
-          drawableRenderer.drawDrawableOperations(context, bitmaps.operations, frontContext,
-            splitDepth, width, height, zoom, worldX, worldY, offsetX, offsetY,
-            map, elevationAt, transformFor);
-        } else {
-          // Oversized scenes stay correct: render directly instead of allocating
-          // an unbounded offscreen surface or silently omitting obstacles.
-          const viewLeft = worldX - 2;
-          const viewTop = worldY - 2;
-          const viewRight = worldX + width / zoom + 2;
-          const viewBottom = worldY + height / zoom + 2;
-          const visibleDrawables = scenePreparer.getVisibleDrawables(scene, viewLeft, viewTop, viewRight, viewBottom);
-          for (const item of visibleDrawables) {
-            const targetContext = depthSplit && item.depth > splitDepth ? frontContext : context;
-            if (item.type === "prop") {
-              const prop = item.prop;
-              drawProp(targetContext, prop.definition,
-                (prop.x * map.tileWidth - worldX) * zoom + offsetX,
-                (prop.y * map.tileHeight - worldY) * zoom + offsetY,
-                tileWidth, tileHeight);
-              continue;
-            }
-            const cluster = item.cluster;
-            const source = cluster.definition.getSourceRect
-              ? cluster.definition.getSourceRect()
-              : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
-                  width: cluster.definition.width, height: cluster.definition.height };
-            rockSurfaceRenderer.drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
-              tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
-            rockSurfaceRenderer.drawRockTop(targetContext, cluster.cells, cluster.definition, source,
-              tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
-          }
+      // Draw rocks and props directly. Keep scene preparation and shadow handling
+      // unchanged, but bypass the drawable bitmap cache entirely.
+      renderStats.drawableCacheHit = false;
+      renderStats.drawableFallbackItems = 0;
+      renderStats.drawableBitmapCount = 0;
+      const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : null;
+      const visibleDrawables = scenePreparer.getVisibleDrawables(scene,
+        worldX - 2, worldY - 2, worldX + width / zoom + 2, worldY + height / zoom + 2);
+      for (const item of visibleDrawables) {
+        const targetContext = depthSplit && item.depth > splitDepth ? frontContext : context;
+        if (item.type === "prop") {
+          const prop = item.prop;
+          drawProp(targetContext, prop.definition,
+            (prop.x * map.tileWidth - worldX) * zoom + offsetX,
+            (prop.y * map.tileHeight - worldY) * zoom + offsetY,
+            tileWidth, tileHeight);
+          continue;
         }
-      } else {
-        // Fallback for uncached renderer callers.
-        const visibleDrawables = scenePreparer.getVisibleDrawables(scene,
-          worldX - 2, worldY - 2, worldX + width / zoom + 2, worldY + height / zoom + 2);
-        for (const item of visibleDrawables) {
-          const targetContext = depthSplit && item.depth > (Number(depthSplit.splitY) || 0)
-            ? frontContext
-            : context;
-          if (item.type === "prop") {
-            const prop = item.prop;
-            const propScreenX = (prop.x * map.tileWidth - worldX) * zoom + offsetX;
-            const propScreenY = (prop.y * map.tileHeight - worldY) * zoom + offsetY;
-            drawProp(targetContext, prop.definition, propScreenX, propScreenY, tileWidth, tileHeight);
-            continue;
-          }
-          const cluster = item.cluster;
-          const source = cluster.definition.getSourceRect
-            ? cluster.definition.getSourceRect()
-            : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
-                width: cluster.definition.width, height: cluster.definition.height };
-          rockSurfaceRenderer.drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
-            tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
-          rockSurfaceRenderer.drawRockTop(targetContext, cluster.cells, cluster.definition, source,
-            tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
-        }
-      }
+        const cluster = item.cluster;
+        const source = cluster.definition.getSourceRect
+          ? cluster.definition.getSourceRect()
+          : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
+              width: cluster.definition.width, height: cluster.definition.height };
+        rockSurfaceRenderer.drawRockSideFaces(targetContext, cluster.cells, cluster.definition, source,
+          tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
+        rockSurfaceRenderer.drawRockTop(targetContext, cluster.cells, cluster.definition, source,
+          tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
       renderStats.drawableMs = clock() - drawableStartedAt;
       if (frontContext !== context) frontContext.restore();
       context.restore();

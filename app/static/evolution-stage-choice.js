@@ -25,9 +25,18 @@
     return response.json();
   }
 
-  function getViewport() {
-    return document.querySelector('[data-world-viewport="topdown-2d"]')
-      || document.querySelector('[data-game-frame="topdown-2d"]');
+  async function getViewport() {
+    let viewport = document.querySelector('[data-game-frame="topdown-2d"]');
+    if (!viewport || viewport.hidden) {
+      document.querySelector(".sidebar-island-expand")?.click();
+      await new Promise(resolve => requestAnimationFrame(() => resolve()));
+      await new Promise(resolve => requestAnimationFrame(() => resolve()));
+      viewport = document.querySelector('[data-world-viewport="topdown-2d"]');
+    }
+    if (!viewport || viewport.hidden) {
+      throw new Error("Не удалось открыть игровую область 2D-мира.");
+    }
+    return viewport;
   }
 
   async function open(stageId) {
@@ -41,7 +50,7 @@
     const entry = index.stages?.find(item => item.id === stageId);
     if (!entry) throw new Error("Неизвестный этап эволюции: " + stageId);
     const stage = await loadJson("/static/worlds/2d/evolution/choices/" + entry.file);
-    const viewport = getViewport();
+    const viewport = await getViewport();
     if (!viewport) throw new Error("Не найдена игровая область 2D-мира.");
 
     const root = element("section", "evolution-stage-choice-screen");

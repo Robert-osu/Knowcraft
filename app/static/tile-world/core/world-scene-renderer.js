@@ -64,7 +64,7 @@
       state.obstacleLayerRenderer.drawBack(context, state.obstacleBackCanvas, viewWidth, viewHeight);
 
       if (state.explorerImage?.complete && state.explorerImage.naturalWidth > 0) {
-        const size = state.tileSize;
+        const size = state.playerSpriteSize || state.tileSize;
         const centerX = viewWidth / 2;
         const centerY = viewHeight / 2;
         context.save();

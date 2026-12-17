@@ -8,6 +8,14 @@
     "branch-01",
     "branch-02"
   ],
+  "initial_choice": {
+    "id": "initial-form-choice",
+    "required": true,
+    "timing": "before_player_spawn",
+    "selection_limit": 1,
+    "persist_to_save": true,
+    "repeat_on_load": false
+  },
   "requirements": {},
   "changes": {
     "attributes": {},
@@ -15,5 +23,5 @@
     "abilities": [],
     "appearance": {}
   },
-  "notes": "Исходная форма до первого эволюционного выбора."
+  "notes": "Исходная форма до первого эволюционного выбора. Новый мир не должен запускать персонажа, пока игрок не выберет одну из начальных форм."
 }

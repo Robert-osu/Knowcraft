@@ -442,6 +442,22 @@
       }
     }
 
+    function drawDrawableOperations(context, operations, frontContext, splitDepth,
+      width, height, zoom, worldX, worldY, offsetX, offsetY, map, elevationAt, transformFor) {
+      if (!operations?.length) return;
+      for (const operation of operations) {
+        if (operation.bitmap) {
+          const target = operation.depth > splitDepth && frontContext ? frontContext : context;
+          drawDrawableBitmap(target, [operation.bitmap], width, height, zoom,
+            worldX, worldY, offsetX, offsetY);
+        } else {
+          drawDrawableItems(context, operation.items, frontContext, splitDepth,
+            width, height, zoom, worldX, worldY, offsetX, offsetY,
+            map, elevationAt, transformFor);
+        }
+      }
+    }
+
     function getCachedDrawableBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom,
       map, elevationAt, transformFor) {
       // Keep the depth lookup logarithmic, then build compact spatial groups.
@@ -500,6 +516,7 @@
       const buildSide = side => {
         const bitmaps = [];
         const fallbackItems = [];
+        const operations = [];
         for (const group of groups[side].values()) {
           const originX = (group.minX - 2) * map.tileWidth;
           const originY = (group.minY - 2) * map.tileHeight - group.maxElevation;
@@ -512,18 +529,22 @@
           // group must not discard the bitmaps already built for this side.
           if (pixels > MAX_BITMAP_PIXELS || totalPixels + pixels > MAX_VARIANT_PIXELS) {
             fallbackItems.push(...group.items);
+            operations.push({ items: group.items, depth: group.items[0]?.depth ?? 0 });
             continue;
           }
           const bitmap = createDrawableBitmap(group.items, tileWidth, tileHeight, zoom, map,
             originX, originY, pixelWidth, pixelHeight, elevationAt, transformFor);
           if (!bitmap) {
             fallbackItems.push(...group.items);
+            operations.push({ items: group.items, depth: group.items[0]?.depth ?? 0 });
             continue;
           }
           bitmaps.push(bitmap);
+          operations.push({ bitmap, depth: group.items[0]?.depth ?? 0 });
           totalPixels += pixels;
         }
-        return { bitmaps, fallbackItems };
+        operations.sort((a, b) => a.depth - b.depth);
+        return { bitmaps, fallbackItems, operations };
       };
       const behindResult = buildSide("behind");
       const frontResult = buildSide("front");
@@ -532,6 +553,8 @@
         front: frontResult.bitmaps,
         fallbackBehind: behindResult.fallbackItems,
         fallbackFront: frontResult.fallbackItems,
+        behindOps: behindResult.operations,
+        frontOps: frontResult.operations,
         pixelCount: totalPixels
       };
       touchSceneBitmapEntry(scene, result);
@@ -1132,17 +1155,11 @@
         const bitmaps = getCachedDrawableBitmaps(scene, splitDepth, tileWidth, tileHeight,
           zoom, map, elevationAt, transformFor);
         if (bitmaps) {
-          drawDrawableBitmap(context, bitmaps.behind, width, height, zoom,
-            worldX, worldY, offsetX, offsetY);
-          if (depthSplit) {
-            drawDrawableBitmap(frontContext, bitmaps.front, width, height, zoom,
-              worldX, worldY, offsetX, offsetY);
-          }
-          drawDrawableItems(context, bitmaps.fallbackBehind, frontContext,
+          drawDrawableOperations(context, bitmaps.behindOps, frontContext,
             splitDepth, width, height, zoom, worldX, worldY, offsetX, offsetY,
             map, elevationAt, transformFor);
           if (depthSplit) {
-            drawDrawableItems(context, bitmaps.fallbackFront, frontContext,
+            drawDrawableOperations(context, bitmaps.frontOps, frontContext,
               splitDepth, width, height, zoom, worldX, worldY, offsetX, offsetY,
               map, elevationAt, transformFor);
           }

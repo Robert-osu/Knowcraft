@@ -11,6 +11,11 @@
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
   const context = canvas.getContext("2d", { alpha: false });
+  const groundCanvas = document.createElement("canvas");
+  groundCanvas.id = "sidebar-world-ground-canvas";
+  groundCanvas.setAttribute("aria-hidden", "true");
+  holder.insertBefore(groundCanvas, canvas);
+  const groundContext = groundCanvas.getContext("2d", { alpha: false });
   const uiCanvas = document.createElement("canvas");
   uiCanvas.className = "sidebar-world-ui-canvas";
   uiCanvas.setAttribute("aria-hidden", "true");
@@ -201,7 +206,7 @@
     groundBufferScale = bufferScale;
   }
 
-  function drawCachedGround(width, height, worldLeft, worldTop) {
+  function drawCachedGround(width, height, worldLeft, worldTop, targetContext) {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const expectedScale = Math.min(ratio, Math.sqrt(8000000 / (width * 3 * height * 3)));
     const bounds = groundBufferBounds;
@@ -211,13 +216,13 @@
       worldTop + height > bounds.top + bounds.height;
     if (needsRebuild) rebuildGroundBuffer(width, height, ratio);
     if (!groundBuffer || !groundBufferBounds) {
-      context.fillStyle = GROUND_COLOR;
-      context.fillRect(0, 0, width, height);
+      targetContext.fillStyle = GROUND_COLOR;
+      targetContext.fillRect(0, 0, width, height);
       return;
     }
     const sourceX = Math.round((worldLeft - groundBufferBounds.left) * groundBufferScale);
     const sourceY = Math.round((worldTop - groundBufferBounds.top) * groundBufferScale);
-    context.drawImage(
+    targetContext.drawImage(
       groundBuffer,
       sourceX, sourceY, Math.round(width * groundBufferScale), Math.round(height * groundBufferScale),
       0, 0, width, height
@@ -225,15 +230,16 @@
   }
 
   function drawGround(width, height) {
-    if (!context) return;
+    if (!context || !groundContext) return;
+    context.clearRect(0, 0, width, height);
     if (!tileWorld) {
-      context.fillStyle = GROUND_COLOR;
-      context.fillRect(0, 0, width, height);
+      groundContext.fillStyle = GROUND_COLOR;
+      groundContext.fillRect(0, 0, width, height);
       return;
     }
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
-    drawCachedGround(width, height, worldLeft, worldTop);
+    drawCachedGround(width, height, worldLeft, worldTop, groundContext);
     const renderOptions = {
       width,
       height,
@@ -852,6 +858,10 @@
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const pixelWidth = Math.round(width * ratio);
     const pixelHeight = Math.round(height * ratio);
+    if (groundCanvas.width !== pixelWidth || groundCanvas.height !== pixelHeight) {
+      groundCanvas.width = pixelWidth;
+      groundCanvas.height = pixelHeight;
+    }
     if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
       canvas.width = pixelWidth;
       canvas.height = pixelHeight;
@@ -860,6 +870,7 @@
       uiCanvas.width = pixelWidth;
       uiCanvas.height = pixelHeight;
     }
+    if (groundContext) groundContext.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     if (uiContext) uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
     const renderStartedAt = performance.now();
@@ -1361,7 +1372,7 @@
     overlay.hidden = false;
     canvas.style.width = "";
     canvas.style.height = "";
-    gameFrame.append(canvas, uiCanvas);
+    gameFrame.append(groundCanvas, canvas, uiCanvas);
     activeViewport = gameFrame;
     document.body.classList.add("island-zoom-open");
     resize();
@@ -1380,6 +1391,7 @@
     stopMovementLoop();
     zoomed = false;
     try { localStorage.removeItem(ZOOM_STORAGE_KEY); } catch (_) { /* Storage may be unavailable. */ }
+    holder.insertBefore(groundCanvas, canvas);
     holder.insertBefore(canvas, originalNextSibling);
     holder.insertBefore(uiCanvas, canvas.nextSibling);
     activeViewport = holder;
@@ -1426,10 +1438,11 @@
     canvas.style.width = "100%";
     canvas.style.height = "100%";
     if (nextViewport === holder) {
+      holder.insertBefore(groundCanvas, canvas);
       holder.insertBefore(canvas, originalNextSibling);
       holder.insertBefore(uiCanvas, canvas.nextSibling);
     } else {
-      nextViewport.append(canvas, uiCanvas);
+      nextViewport.append(groundCanvas, canvas, uiCanvas);
     }
     if (hostResizeObserver) hostResizeObserver.observe(activeViewport);
     resize();
@@ -1454,6 +1467,7 @@
 
   window.addEventListener("knowcraft:current-world-change", event => {
     const active = event.detail?.worldId === "topdown-2d";
+    groundCanvas.hidden = !active;
     canvas.hidden = !active;
     uiCanvas.hidden = !active;
     if (zoomed && !active) closeZoom();
@@ -1463,6 +1477,7 @@
       restoreExpandedView();
     } else stopFpsCounter();
   });
+  groundCanvas.hidden = !isActive();
   canvas.hidden = !isActive();
   uiCanvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());

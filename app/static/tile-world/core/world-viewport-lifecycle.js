@@ -29,6 +29,7 @@
     let zoomed = false;
     let resizeObserver = null;
     let hostResizeObserver = null;
+    let hostLayoutObserver = null;
     let activeViewport = holder;
 
     function setZoomed(value) {
@@ -81,7 +82,7 @@
       overlay.addEventListener("pointerdown", event => {
         if (event.target === overlay) closeZoom();
       });
-      document.addEventListener("keydown", handleEscape, true);
+      document.addEventListener("keydown", handleEscape);
 
       if ("ResizeObserver" in window) {
         resizeObserver = new ResizeObserver(resize);
@@ -211,10 +212,10 @@
     if ("ResizeObserver" in window) {
       hostResizeObserver = new ResizeObserver(resize);
       hostResizeObserver.observe(holder);
-      const observer = new ResizeObserver(() => {
+      hostLayoutObserver = new ResizeObserver(() => {
         if (!zoomed) resize();
       });
-      observer.observe(holder);
+      hostLayoutObserver.observe(holder);
     }
     window.addEventListener("resize", resize, { passive: true });
     window.addEventListener("pageshow", restoreExpandedView);
@@ -230,11 +231,12 @@
       handleWorldChange,
       destroy() {
         document.removeEventListener("click", handleExpandClick, true);
-        document.removeEventListener("keydown", handleEscape, true);
+        document.removeEventListener("keydown", handleEscape);
         window.removeEventListener("resize", resize);
         window.removeEventListener("pageshow", restoreExpandedView);
         resizeObserver?.disconnect();
         hostResizeObserver?.disconnect();
+        hostLayoutObserver?.disconnect();
         overlay?.remove();
       }
     };

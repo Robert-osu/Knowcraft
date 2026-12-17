@@ -2,56 +2,117 @@
   "use strict";
 
   const CHUNK_TILES = 32;
-  const TILE_KIND = Object.freeze({
-    earth: 0,
-    "stone-cliff": 1,
-    "crystal-cluster": 2
-  });
+  const TILE_SIZE = 32;
+  const TILE_IDS = Object.freeze(["earth", "stone-cliff", "crystal-cluster"]);
+  const TILE_KIND = new Map(TILE_IDS.map((id, index) => [id, index]));
 
-  function collectChunk(map, chunkX, chunkY, layerName = "ground") {
-    if (!map || typeof map.forEachCell !== "function") {
+  function hashCoordinates(x, y, seed) {
+    let value = (Math.imul(x | 0, 374761393) +
+      Math.imul(y | 0, 668265263) +
+      Math.imul(seed | 0, 1442695041)) | 0;
+    value = Math.imul(value ^ (value >>> 13), 1274126177);
+    value ^= value >>> 16;
+    return value >>> 0;
+  }
+
+  function variationFlags(x, y, tileWidth, tileHeight, seed) {
+    const hash = hashCoordinates(x, y, seed);
+    const turns = tileWidth === tileHeight ? hash & 3 : 0;
+    const flipX = (hash >>> 3) & 1;
+    return turns | (flipX << 2);
+  }
+
+  function collectChunk(map, chunkX, chunkY, options = {}) {
+    if (!map || typeof map.getTile !== "function") {
       throw new TypeError("A Knowcraft TileMap instance is required");
     }
     if (!Number.isInteger(chunkX) || !Number.isInteger(chunkY)) {
       throw new TypeError("Chunk coordinates must be integers");
     }
 
+    const layerName = options.layerName || "ground";
+    const defaultTileId = options.defaultTileId || "earth";
+    const seed = Number.isInteger(options.seed) ? options.seed : 20261216;
     const originX = chunkX * CHUNK_TILES;
     const originY = chunkY * CHUNK_TILES;
-    const records = [];
+    const tiles = new Uint8Array(CHUNK_TILES * CHUNK_TILES * 4);
     let revision = 2166136261;
 
-    map.forEachCell((cell, layer) => {
-      if (layer !== layerName) return;
-      const localX = cell.x - originX;
-      const localY = cell.y - originY;
-      if (localX < 0 || localY < 0 || localX >= CHUNK_TILES || localY >= CHUNK_TILES) return;
-
-      const kind = TILE_KIND[cell.tileId];
-      if (kind === undefined) return;
-      records.push([localX, localY, kind, 0]);
-
-      // Stable per-chunk fingerprint: unrelated map edits do not invalidate this chunk.
-      const token = ((cell.x & 0xffff) << 16) ^ (cell.y & 0xffff) ^ (kind << 8);
-      revision ^= token;
-      revision = Math.imul(revision, 16777619);
-    });
-
-    records.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-    const tiles = new Uint8Array(records.length * 4);
-    records.forEach((record, index) => tiles.set(record, index * 4));
+    for (let y = 0; y < CHUNK_TILES; y += 1) {
+      for (let x = 0; x < CHUNK_TILES; x += 1) {
+        const worldX = originX + x;
+        const worldY = originY + y;
+        const cell = map.getTile(worldX, worldY, layerName);
+        const tileId = cell?.tileId || defaultTileId;
+        const kind = TILE_KIND.get(tileId);
+        if (kind === undefined) {
+          throw new Error("Unsupported tile id in Rust atlas: " + tileId);
+        }
+        const flags = variationFlags(worldX, worldY, map.tileWidth || TILE_SIZE,
+          map.tileHeight || TILE_SIZE, seed);
+        const offset = (y * CHUNK_TILES + x) * 4;
+        tiles.set([x, y, kind, flags], offset);
+        revision ^= ((worldX & 0xffff) << 16) ^ (worldY & 0xffff) ^ (kind << 8) ^ flags;
+        revision = Math.imul(revision, 16777619);
+      }
+    }
 
     return Object.freeze({
       chunkX,
       chunkY,
       revision: revision >>> 0,
-      tileCount: records.length,
+      tileCount: CHUNK_TILES * CHUNK_TILES,
       tiles
+    });
+  }
+
+  function createTextureAtlas(registry) {
+    if (!registry || typeof registry.get !== "function") {
+      throw new TypeError("A Knowcraft TileRegistry instance is required");
+    }
+    const definitions = TILE_IDS.map(id => {
+      const definition = registry.get(id);
+      if (!definition) throw new Error("Missing tile texture definition: " + id);
+      return definition;
+    });
+
+    const width = definitions.reduce((sum, definition) => sum + definition.width, 0);
+    const height = Math.max(...definitions.map(definition => definition.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("Could not create texture atlas canvas");
+    context.imageSmoothingEnabled = false;
+
+    const rects = new Float32Array(definitions.length * 4);
+    let offsetX = 0;
+    definitions.forEach((definition, index) => {
+      const source = definition.getSourceRect();
+      context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+        offsetX, 0, definition.width, definition.height);
+      const base = index * 4;
+      rects[base] = offsetX / width;
+      rects[base + 1] = 0;
+      rects[base + 2] = (offsetX + definition.width) / width;
+      rects[base + 3] = definition.height / height;
+      offsetX += definition.width;
+    });
+
+    const pixels = context.getImageData(0, 0, width, height).data;
+    return Object.freeze({
+      width,
+      height,
+      pixels: new Uint8Array(pixels.buffer.slice(0)),
+      rects
     });
   }
 
   window.KnowcraftRustTileAdapter = Object.freeze({
     CHUNK_TILES,
-    collectChunk
+    TILE_IDS,
+    collectChunk,
+    createTextureAtlas,
+    variationFlags
   });
 })();

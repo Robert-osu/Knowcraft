@@ -169,6 +169,10 @@
         if (surface.ownsParentPosition && surface.parent?.style.position === "relative") {
           surface.parent.style.position = surface.originalParentPosition;
         }
+        releaseCanvas(surface.groundBuffer);
+        surface.groundBuffer = null;
+        surface.groundBufferBounds = null;
+        renderSurfaceSet.delete(surface);
         renderSurfaces.delete(surface.canvas);
       }
     });
@@ -361,9 +365,27 @@
 
   const GROUND_CHUNK_TILES = 32;
   const GROUND_CHUNK_SIZE = GROUND_CHUNK_TILES * TILE_SIZE;
-  const GROUND_CHUNK_CACHE_LIMIT = 32;
+  // Keep the shared terrain cache bounded by actual backing-store pixels,
+  // not by chunk count (one large chunk can cost several MiB).
+  const GROUND_CHUNK_CACHE_PIXEL_BUDGET = 8000000;
   const groundChunkCache = new Map();
+  let groundChunkCachePixels = 0;
   let groundChunkUseClock = 0;
+
+  function releaseCanvas(canvas) {
+    if (!canvas) return;
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+
+  function removeGroundChunkCacheEntry(key) {
+    const entry = groundChunkCache.get(key);
+    if (!entry) return;
+    groundChunkCachePixels = Math.max(0,
+      groundChunkCachePixels - entry.canvas.width * entry.canvas.height);
+    groundChunkCache.delete(key);
+    releaseCanvas(entry.canvas);
+  }
 
   function groundChunkKey(chunkX, chunkY, scale) {
     return `${chunkX},${chunkY}:${scale.toFixed(3)}`;
@@ -404,17 +426,23 @@
       clearBackground: false
     });
 
-    groundChunkCache.set(key, { canvas, lastUsed: ++groundChunkUseClock });
-    if (groundChunkCache.size > GROUND_CHUNK_CACHE_LIMIT) {
-      let oldestKey = null;
-      let oldestUse = Infinity;
-      for (const [entryKey, entry] of groundChunkCache) {
-        if (entry.lastUsed < oldestUse) {
-          oldestUse = entry.lastUsed;
-          oldestKey = entryKey;
+    const pixelCount = canvas.width * canvas.height;
+    // Oversized chunks are still usable for this draw, but are not retained.
+    if (pixelCount <= GROUND_CHUNK_CACHE_PIXEL_BUDGET) {
+      groundChunkCache.set(key, { canvas, lastUsed: ++groundChunkUseClock });
+      groundChunkCachePixels += pixelCount;
+      while (groundChunkCachePixels > GROUND_CHUNK_CACHE_PIXEL_BUDGET) {
+        let oldestKey = null;
+        let oldestUse = Infinity;
+        for (const [entryKey, entry] of groundChunkCache) {
+          if (entry.lastUsed < oldestUse) {
+            oldestUse = entry.lastUsed;
+            oldestKey = entryKey;
+          }
         }
+        if (oldestKey === null) break;
+        removeGroundChunkCacheEntry(oldestKey);
       }
-      if (oldestKey !== null) groundChunkCache.delete(oldestKey);
     }
     return canvas;
   }
@@ -444,16 +472,18 @@
     const chunkX = Math.floor(tileX / GROUND_CHUNK_TILES);
     const chunkY = Math.floor(tileY / GROUND_CHUNK_TILES);
     const prefix = `${chunkX},${chunkY}:`;
-    for (const key of groundChunkCache.keys()) {
-      if (key.startsWith(prefix)) groundChunkCache.delete(key);
+    for (const key of [...groundChunkCache.keys()]) {
+      if (key.startsWith(prefix)) removeGroundChunkCacheEntry(key);
     }
     // Recompose every viewport buffer from cached chunks on its next frame.
     // The compact canvas and expanded modal keep independent compositing
     // surfaces, so clearing only the currently active one leaves stale terrain.
     for (const surface of renderSurfaceSet) {
+      releaseCanvas(surface.groundBuffer);
       surface.groundBuffer = null;
       surface.groundBufferBounds = null;
     }
+    releaseCanvas(groundBuffer);
     groundBuffer = null;
     groundBufferBounds = null;
   }
@@ -534,6 +564,9 @@
       bufferContext.restore();
     }
 
+    // The old buffer has already been copied into the new one where regions
+    // overlap, so its backing store can now be released immediately.
+    if (previousBuffer && previousBuffer !== buffer) releaseCanvas(previousBuffer);
     groundBuffer = buffer;
     groundBufferBounds = newBounds;
     groundBufferScale = bufferScale;

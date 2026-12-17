@@ -368,6 +368,17 @@
         preparedSceneCaches.set(map, mapSceneCaches);
       }
       let scene = sceneCacheEnabled ? mapSceneCaches.get(cacheKey) : null;
+      const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
+      const renderStats = {
+        cacheHit: Boolean(scene),
+        prepareMs: 0,
+        shadowMs: 0,
+        drawableMs: 0,
+        clusters: 0,
+        shadowGroups: 0,
+        drawables: 0
+      };
+      const prepareStartedAt = clock();
 
       const elevationAt = (x, y, layerName) => {
         const neighbor = map.getTile(x, y, layerName);
@@ -494,7 +505,12 @@
         }
       }
 
+      renderStats.prepareMs = scene ? (scene === (sceneCacheEnabled ? mapSceneCaches.get(cacheKey) : null) && renderStats.cacheHit ? 0 : clock() - prepareStartedAt) : clock() - prepareStartedAt;
       const { clusters, propCells, shadowGroups, drawables } = scene;
+      renderStats.clusters = clusters.length;
+      renderStats.shadowGroups = shadowGroups.length;
+      renderStats.drawables = drawables.length;
+      const shadowStartedAt = clock();
       if (depthSplit) {
         const splitDepth = Number(depthSplit.splitY) || 0;
         const behindCellsByGroup = [];
@@ -525,6 +541,8 @@
         }
       }
 
+      renderStats.shadowMs = clock() - shadowStartedAt;
+      const drawableStartedAt = clock();
       // Static depth order is prepared with the obstacle scene, not sorted
       // again on every animation frame.
       for (const item of drawables) {
@@ -549,9 +567,10 @@
         drawRockTop(targetContext, cluster.cells, cluster.definition, source,
           tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
       }
+      renderStats.drawableMs = clock() - drawableStartedAt;
       if (frontContext !== context) frontContext.restore();
       context.restore();
-      return { startX, startY, endX, endY };
+      return { startX, startY, endX, endY, stats: renderStats };
     }
     return Object.freeze({ render });
   }

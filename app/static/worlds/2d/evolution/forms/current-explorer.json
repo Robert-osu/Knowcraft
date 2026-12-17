@@ -1,9 +1,9 @@
 {
   "id": "current-explorer",
-  "name": "Текущий персонаж",
+  "name": "Круглый робот",
   "status": "draft",
   "kind": "existing_player_character",
-  "description": "Существующая начальная конструкция игрока в 2D-мире Knowcraft. Это уже используемый игровой персонаж, а не новая модель.",
+  "description": "Компактный робот с округлым корпусом, созданный для исследования мира. Его лёгкая конструкция подходит для перемещения по местности и постепенно может развиваться в разные специализированные формы.",
   "implementation": {
     "world_script": "app/static/new-world.js",
     "sprite": "/static/worlds/2d/characters/explorer.svg",

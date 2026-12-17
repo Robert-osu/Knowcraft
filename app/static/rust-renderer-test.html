@@ -14,21 +14,72 @@
 </head>
 <body>
   <h1>Rust + WebAssembly + WebGPU</h1>
-  <p>Изолированная проверка WebGPU-пути на тестовом чанке 32×32. Игровой Canvas 2D-рендерер не используется и не изменяется.</p>
+  <p>Изолированная проверка WebGPU-пути на реальных текстурах земли, скал и кристаллов. Игровой Canvas 2D-рендерер не используется и не изменяется.</p>
   <canvas id="rust-webgpu-canvas" width="1280" height="720"></canvas>
-  <p id="status" role="status">Загрузка WASM-модуля…</p>
+  <p id="status" role="status">Загрузка WASM-модуля и игровых текстур…</p>
   <p><a href="/">Вернуться в Knowcraft</a></p>
+
+  <script src="/static/tile-world/core/tile-definition.js"></script>
+  <script src="/static/tile-world/core/tile-registry.js"></script>
+  <script src="/static/tile-world/core/tile-map.js"></script>
+  <script src="/static/rust-renderer/tile-adapter.js"></script>
   <script type="module">
     const status = document.getElementById("status");
     const canvas = document.getElementById("rust-webgpu-canvas");
+
+    async function loadImage(src) {
+      const image = new Image();
+      image.src = src;
+      if (typeof image.decode === "function") await image.decode();
+      else await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = reject;
+      });
+      return image;
+    }
+
     if (!("gpu" in navigator)) {
       status.textContent = "WebGPU недоступен в этом браузере. Основная игра продолжает использовать Canvas 2D.";
     } else {
       try {
+        const world = await import("/static/worlds/2d/world-entities.js");
+        const entities = world.createWorldEntityRegistry().list();
+        const api = window.KnowcraftTileWorld;
+        const registry = api.TileRegistry.createRegistry();
+
+        for (const entity of entities) {
+          if (!entity.texture) continue;
+          const texture = await loadImage(entity.texture.src);
+          registry.register(api.TileDefinition.create({
+            id: entity.id,
+            texture,
+            sourceX: entity.texture.sourceX || 0,
+            sourceY: entity.texture.sourceY || 0,
+            width: entity.texture.width,
+            height: entity.texture.height,
+            repeat: entity.texture.repeat,
+            appearance: entity.appearance
+          }));
+        }
+
+        const map = api.TileMap.create({ tileWidth: 32, tileHeight: 32 });
+        for (let y = 0; y < 32; y += 1) {
+          for (let x = 0; x < 32; x += 1) {
+            const roll = (x * 17 + y * 31) % 100;
+            const tileId = roll < 12 ? "stone-cliff"
+              : roll < 19 ? "crystal-cluster" : "earth";
+            map.setTile(x, y, tileId, "ground");
+          }
+        }
+
+        const chunk = window.KnowcraftRustTileAdapter.collectChunk(map, 0, 0);
+        const atlas = window.KnowcraftRustTileAdapter.createTextureAtlas(registry);
         const wasm = await import("/static/rust-renderer/pkg/rust_renderer.js");
         await wasm.default();
-        const tileRecords = new Uint8Array(32 * 32 * 4);\n        for (let y = 0; y < 32; y += 1) {\n          for (let x = 0; x < 32; x += 1) {\n            const offset = (y * 32 + x) * 4;\n            const kind = (x + y * 3) % 17 === 0 ? 1 : (x * 5 + y) % 29 === 0 ? 2 : 0;\n            tileRecords.set([x, y, kind, 0], offset);\n          }\n        }\n        await wasm.start(canvas.id, tileRecords);
-        status.textContent = "Успешно: тестовый чанк 32×32 отрисован через Rust/WASM + WebGPU.";
+        await wasm.start(canvas.id, chunk.tiles, atlas.pixels,
+          atlas.width, atlas.height, atlas.rects);
+
+        status.textContent = "Успешно: чанк 32×32 и реальные игровые текстуры отрисованы через Rust/WASM + WebGPU.";
       } catch (error) {
         console.error("Rust WebGPU test failed:", error);
         status.textContent = "Не удалось запустить WebGPU-прототип: " + (error?.message || String(error));

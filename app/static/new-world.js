@@ -1206,6 +1206,7 @@
           return rustTileAdapter.collectChunk(tileWorld.map, chunkX, chunkY, {
             layerName: "ground",
             defaultTileId: "earth",
+            defaultTileIdAt: tileIdFor,
             seed: 20261216
           });
         },

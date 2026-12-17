@@ -1619,9 +1619,25 @@
     inspectedEntity = null;
     stopMovementLoop();
 
-    // Redraw only after the modal is already hidden.
+    // The expanded viewport may have left a large terrain buffer attached
+    // to the ground canvas. Rebuild only the viewport composite for the
+    // compact sidebar; individual cached ground chunks remain reusable.
+    groundBuffer = null;
+    groundBufferBounds = null;
+    groundLayerBuffer = null;
+
+    // Redraw after the modal is hidden and the canvases have returned to the
+    // sidebar. Repeat after layout settles so the compact canvas is measured
+    // at its actual dimensions rather than the former expanded dimensions.
     try {
       resize();
+      requestAnimationFrame(() => {
+        if (zoomed || !holder.isConnected || activeViewport !== holder) return;
+        resize();
+        requestAnimationFrame(() => {
+          if (!zoomed && activeViewport === holder) resize();
+        });
+      });
     } catch (error) {
       console.error("[2D world] Redraw after closing failed:", error);
     }

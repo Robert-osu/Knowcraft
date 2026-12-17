@@ -1,6 +1,6 @@
 use wasm_bindgen::prelude::*;
-use wgpu::util::DeviceExt;
-
+mod chunks;
+mod geometry;
 mod renderer;
 
 #[wasm_bindgen(start)]

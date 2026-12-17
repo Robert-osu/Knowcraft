@@ -135,6 +135,93 @@
       context.restore();
     }
 
+    function createShadowBitmap(groups, tileWidth, tileHeight, zoom) {
+      const cells = groups.flat();
+      if (!cells.length) return null;
+
+      const baseTileWidth = tileWidth / zoom;
+      const baseTileHeight = tileHeight / zoom;
+      let left = Infinity;
+      let top = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      for (const cell of cells) {
+        const elevation = cell.elevation || 0;
+        const x = cell.x * tileWidth + elevation * zoom * 0.48;
+        const y = cell.y * tileHeight - elevation * zoom * 0.28;
+        left = Math.min(left, x + tileWidth * 0.13);
+        top = Math.min(top, y - tileHeight * 0.375);
+        right = Math.max(right, x + tileWidth + tileWidth * 0.65);
+        bottom = Math.max(bottom, y + tileHeight - tileHeight * 0.075);
+      }
+
+      const pixelLeft = Math.floor(left);
+      const pixelTop = Math.floor(top);
+      const pixelWidth = Math.max(1, Math.ceil(right) - pixelLeft);
+      const pixelHeight = Math.max(1, Math.ceil(bottom) - pixelTop);
+      const canvas = typeof OffscreenCanvas !== "undefined"
+        ? new OffscreenCanvas(pixelWidth, pixelHeight)
+        : (typeof document !== "undefined" ? document.createElement("canvas") : null);
+      if (!canvas) return null;
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+      const bitmapContext = canvas.getContext("2d");
+      if (!bitmapContext) return null;
+      bitmapContext.translate(-pixelLeft, -pixelTop);
+      for (const group of groups) {
+        drawRockClusterShadow(bitmapContext, group, tileWidth, tileHeight,
+          zoom, 0, 0, 0, 0);
+      }
+      return { canvas, left: pixelLeft, top: pixelTop,
+        width: pixelWidth, height: pixelHeight };
+    }
+
+    function getCachedShadowBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom) {
+      const behindGroups = [];
+      const frontGroups = [];
+      const behindIds = [];
+      for (let index = 0; index < scene.clusters.length; index += 1) {
+        if (scene.clusters[index].depth <= splitDepth) behindIds.push(index);
+      }
+      const cacheKey = behindIds.join(",");
+      if (!scene.shadowBitmapCache) scene.shadowBitmapCache = new Map();
+      let cached = scene.shadowBitmapCache.get(cacheKey);
+      if (cached) {
+        scene.shadowBitmapCache.delete(cacheKey);
+        scene.shadowBitmapCache.set(cacheKey, cached);
+        return cached;
+      }
+
+      for (const shadowGroup of scene.shadowGroups) {
+        const behind = [];
+        const front = [];
+        for (const cell of shadowGroup) {
+          const cluster = scene.clusters[cell.clusterIndex];
+          if (!cluster) continue;
+          (cluster.depth <= splitDepth ? behind : front).push(cell);
+        }
+        if (behind.length) behindGroups.push(behind);
+        if (front.length) frontGroups.push(front);
+      }
+      cached = {
+        behind: createShadowBitmap(behindGroups, tileWidth, tileHeight, zoom),
+        front: createShadowBitmap(frontGroups, tileWidth, tileHeight, zoom)
+      };
+      scene.shadowBitmapCache.set(cacheKey, cached);
+      while (scene.shadowBitmapCache.size > 2) {
+        scene.shadowBitmapCache.delete(scene.shadowBitmapCache.keys().next().value);
+      }
+      return cached;
+    }
+
+    function drawShadowBitmap(context, bitmap, zoom, worldX, worldY, offsetX, offsetY) {
+      if (!context || !bitmap) return;
+      context.drawImage(bitmap.canvas,
+        bitmap.left - worldX * zoom + offsetX,
+        bitmap.top - worldY * zoom + offsetY,
+        bitmap.width, bitmap.height);
+    }
+
     function drawRockSideFaces(context, cluster, definition, source, tileWidth, tileHeight,
       zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor) {
       const edges = [];
@@ -511,7 +598,14 @@
       renderStats.shadowGroups = shadowGroups.length;
       renderStats.drawables = drawables.length;
       const shadowStartedAt = clock();
-      if (depthSplit) {
+      if (sceneCacheEnabled) {
+        const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
+        const bitmaps = getCachedShadowBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom);
+        drawShadowBitmap(context, bitmaps.behind || bitmaps.all, zoom, worldX, worldY, offsetX, offsetY);
+        if (depthSplit) {
+          drawShadowBitmap(frontContext, bitmaps.front, zoom, worldX, worldY, offsetX, offsetY);
+        }
+      } else if (depthSplit) {
         const splitDepth = Number(depthSplit.splitY) || 0;
         const behindCellsByGroup = [];
         const frontCellsByGroup = [];

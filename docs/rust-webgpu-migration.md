@@ -176,3 +176,13 @@ The current test page is a technical proof of the GPU path, not a game renderer.
 ### Integration constraint
 
 The production game obtains a 2D context from its existing canvas during startup. A canvas cannot later be switched from a 2D context to WebGPU. Therefore integration into `/game` must introduce a separate WebGPU canvas/surface and deliberately coordinate compositing with the existing UI and world layers; simply changing the context request would break the game. Do not enable the new renderer as the default until the Rust renderer can consume real tile data and reproduce the current terrain, obstacle depth ordering, shadows, and character layers.
+
+### Texture atlas milestone
+
+- The source textures are taken from the existing world entity registry: earth atlas, stone cliff texture, and crystal cluster SVG.
+- The JS adapter now packs those three definitions into one RGBA atlas and exports normalized UV rectangles.
+- Each 32×32 chunk record includes the deterministic variation flags generated from world coordinates (quarter-turn and horizontal flip).
+- Rust validates atlas dimensions and pixel-buffer length, uploads the RGBA atlas to a WebGPU texture, and samples it in the world shader using nearest-neighbor filtering.
+- Chunk geometry now carries UVs instead of placeholder material colors. The standalone test page builds a test map from the real world entity definitions and passes its atlas and chunk to WASM.
+
+This milestone establishes the real-texture data path. It is still a one-shot test renderer: persistent GPU chunk buffers, live game chunk streaming, rock depth ordering, shadows, and /game surface compositing remain future work.

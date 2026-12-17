@@ -1180,6 +1180,25 @@
     const heading = document.createElement("div");
     heading.textContent = "Rust + WebGPU preview";
     heading.style.cssText = "font-weight:700;margin-bottom:7px";
+    const toolbar = document.createElement("div");
+    toolbar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px";
+    const diagnosticsButton = document.createElement("button");
+    diagnosticsButton.type = "button";
+    diagnosticsButton.textContent = "Скопировать отчёт";
+    diagnosticsButton.style.cssText = "pointer-events:auto;padding:5px 8px;border:1px solid rgba(148,163,184,.5);border-radius:6px;background:#1d3555;color:#e8eef8;font:600 11px system-ui,sans-serif;cursor:pointer";
+    diagnosticsButton.addEventListener("click", async () => {
+      const originalLabel = diagnosticsButton.textContent;
+      try {
+        const report = JSON.stringify(collectGameDiagnostics(), null, 2);
+        await navigator.clipboard.writeText(report);
+        diagnosticsButton.textContent = "Скопировано!";
+      } catch (error) {
+        diagnosticsButton.textContent = "Ошибка копирования";
+        console.warn("[Knowcraft diagnostics] Clipboard copy failed:", error);
+      }
+      window.setTimeout(() => { diagnosticsButton.textContent = originalLabel; }, 1800);
+    });
+    toolbar.append(diagnosticsButton);
     const canvas = document.createElement("canvas");
     canvas.id = "knowcraft-rust-preview-canvas";
     canvas.width = 256;
@@ -1189,7 +1208,7 @@
     rustPreviewStatus = status;
     status.textContent = "Подготовка текстур и WASM…";
     status.style.cssText = "margin-top:7px;line-height:1.4;color:#b9c8e8";
-    panel.append(heading, canvas, status);
+    panel.append(heading, toolbar, canvas, status);
     document.body.append(panel);
 
     if (!window.navigator?.gpu) {

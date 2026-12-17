@@ -11,11 +11,6 @@
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
   const context = canvas.getContext("2d", { alpha: true });
-  const groundCanvas = document.createElement("canvas");
-  groundCanvas.id = "sidebar-world-ground-canvas";
-  groundCanvas.setAttribute("aria-hidden", "true");
-  holder.insertBefore(groundCanvas, canvas);
-  const groundContext = groundCanvas.getContext("2d", { alpha: false });
   const obstacleBackCanvas = document.createElement("canvas");
   const obstacleFrontCanvas = document.createElement("canvas");
   const obstacleBackContext = obstacleBackCanvas.getContext("2d", { alpha: true });
@@ -335,8 +330,6 @@
     groundBufferScale = bufferScale;
   }
 
-  let groundLayerBuffer = null;
-
   function updateGroundLayer(width, height, worldLeft, worldTop) {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const expectedScale = Math.min(ratio, Math.sqrt(8000000 / (width * 3 * height * 3)));
@@ -347,49 +340,31 @@
       worldTop + height > bounds.top + bounds.height;
 
     if (needsRebuild) rebuildGroundBuffer(width, height, ratio);
-    if (!groundBuffer || !groundBufferBounds || !groundContext) return;
-
-    // Copy the immutable terrain bitmap to the visible layer only when the
-    // cache itself changes. Camera movement updates CSS position, not pixels.
-    if (groundLayerBuffer !== groundBuffer) {
-      groundCanvas.width = groundBuffer.width;
-      groundCanvas.height = groundBuffer.height;
-      groundContext.setTransform(1, 0, 0, 1, 0, 0);
-      groundContext.clearRect(0, 0, groundCanvas.width, groundCanvas.height);
-      groundContext.drawImage(groundBuffer, 0, 0);
-      groundLayerBuffer = groundBuffer;
-      groundCanvas.style.width = `${groundBufferBounds.width}px`;
-      groundCanvas.style.height = `${groundBufferBounds.height}px`;
-    }
-
-    groundCanvas.style.left = `${groundBufferBounds.left - worldLeft}px`;
-    groundCanvas.style.top = `${groundBufferBounds.top - worldTop}px`;
-    groundCanvas.style.right = "auto";
-    groundCanvas.style.bottom = "auto";
+    return Boolean(groundBuffer && groundBufferBounds);
   }
 
   function drawGround(width, height) {
-    if (!context || !groundContext) return;
+    if (!context) return;
     context.clearRect(0, 0, width, height);
     if (!tileWorld) {
-      if (!groundLayerBuffer) {
-        const ratio = Math.min(window.devicePixelRatio || 1, 2);
-        groundCanvas.width = Math.ceil(width * ratio);
-        groundCanvas.height = Math.ceil(height * ratio);
-        groundContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-        groundContext.fillStyle = GROUND_COLOR;
-        groundContext.fillRect(0, 0, width, height);
-        groundCanvas.style.left = "0px";
-        groundCanvas.style.top = "0px";
-        groundCanvas.style.width = `${width}px`;
-        groundCanvas.style.height = `${height}px`;
-        groundLayerBuffer = groundCanvas;
-      }
+      context.fillStyle = GROUND_COLOR;
+      context.fillRect(0, 0, width, height);
       return;
     }
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
-    updateGroundLayer(width, height, worldLeft, worldTop);
+    if (updateGroundLayer(width, height, worldLeft, worldTop)) {
+      // Compose the cached terrain directly into the same viewport canvas as
+      // obstacles and the robot. The viewport never owns a separate ground
+      // bitmap or a second DOM canvas to restore after modal reparenting.
+      context.drawImage(
+        groundBuffer,
+        groundBufferBounds.left - worldLeft,
+        groundBufferBounds.top - worldTop,
+        groundBufferBounds.width,
+        groundBufferBounds.height
+      );
+    }
     const renderOptions = {
       width,
       height,
@@ -1549,7 +1524,7 @@
     overlay.setAttribute("aria-modal", "true");
     canvas.style.width = "";
     canvas.style.height = "";
-    gameFrame.append(groundCanvas, canvas, uiCanvas);
+    gameFrame.append(canvas, uiCanvas);
     activeViewport = gameFrame;
     if (window.AppModalManager) window.AppModalManager.open(overlay);
     document.body.classList.add("island-zoom-open");
@@ -1581,7 +1556,6 @@
     document.body.classList.remove("island-zoom-open");
 
     try {
-      holder.insertBefore(groundCanvas, canvas);
       holder.insertBefore(canvas, originalNextSibling);
       holder.insertBefore(uiCanvas, canvas.nextSibling);
       activeViewport = holder;
@@ -1619,13 +1593,8 @@
     inspectedEntity = null;
     stopMovementLoop();
 
-    // The expanded viewport may have left a large terrain buffer attached
-    // to the ground canvas. Rebuild only the viewport composite for the
-    // compact sidebar; individual cached ground chunks remain reusable.
-    groundBuffer = null;
-    groundBufferBounds = null;
-    groundLayerBuffer = null;
-
+    // The next render composes the compact viewport directly from cached
+    // terrain chunks and the current world data.
     // Redraw after the modal is hidden and the canvases have returned to the
     // sidebar. Repeat after layout settles so the compact canvas is measured
     // at its actual dimensions rather than the former expanded dimensions.
@@ -1681,11 +1650,10 @@
     canvas.style.width = "100%";
     canvas.style.height = "100%";
     if (nextViewport === holder) {
-      holder.insertBefore(groundCanvas, canvas);
       holder.insertBefore(canvas, originalNextSibling);
       holder.insertBefore(uiCanvas, canvas.nextSibling);
     } else {
-      nextViewport.append(groundCanvas, canvas, uiCanvas);
+      nextViewport.append(canvas, uiCanvas);
     }
     if (hostResizeObserver) hostResizeObserver.observe(activeViewport);
     resize();
@@ -1710,7 +1678,6 @@
 
   window.addEventListener("knowcraft:current-world-change", event => {
     const active = event.detail?.worldId === "topdown-2d";
-    groundCanvas.hidden = !active;
     canvas.hidden = !active;
     uiCanvas.hidden = !active;
     if (zoomed && !active) closeZoom();
@@ -1720,7 +1687,6 @@
       restoreExpandedView();
     } else stopFpsCounter();
   });
-  groundCanvas.hidden = !isActive();
   canvas.hidden = !isActive();
   uiCanvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());

@@ -261,8 +261,11 @@
           const entries = [];
           for (const [clusterIndex, path] of byCluster) {
             const cluster = clusters[clusterIndex];
+            const [chunkX, chunkY] = chunkKey.split(":").map(Number);
             entries.push({
               clusterIndex,
+              chunkX,
+              chunkY,
               depth: cluster.depth,
               elevation: cluster.cells[0]?.elevation || 0,
               path
@@ -313,23 +316,19 @@
             for (let chunkX = left; chunkX <= right; chunkX += 1) {
               const entries = pathChunks.get(chunkX + ":" + chunkY);
               if (!entries) continue;
-              for (const entry of entries) scratch.push({
-                entry,
-                chunkX,
-                chunkY,
-                isFront: splitDepth !== null && entry.depth > splitDepth
-              });
+              for (const entry of entries) scratch.push(entry);
             }
           }
           // Keep each cluster's pieces together, matching the former
           // per-cluster compositing order while avoiding per-frame cell grouping.
           scratch.sort((a, b) =>
-            a.entry.clusterIndex - b.entry.clusterIndex ||
+            a.clusterIndex - b.clusterIndex ||
             a.chunkY - b.chunkY || a.chunkX - b.chunkX
           );
-          for (const item of scratch) {
-            const target = item.isFront ? frontContext : context;
-            drawShadowPath(target, item.entry, tileWidth, tileHeight, zoom,
+          for (const entry of scratch) {
+            const isFront = splitDepth !== null && entry.depth > splitDepth;
+            const target = isFront ? frontContext : context;
+            drawShadowPath(target, entry, tileWidth, tileHeight, zoom,
               worldX, worldY, offsetX, offsetY);
           }
           return;

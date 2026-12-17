@@ -1517,13 +1517,12 @@
   const unsubscribeModalState = window.AppModalManager
     ? window.AppModalManager.subscribe(syncAnimationState)
     : () => {};
+  syncAnimationState();
   const editorDialog = document.getElementById("flashcard-editor");
   if (editorDialog) editorDialog.addEventListener("close", handleEditorClose);
   window.addEventListener("pagehide", saveState);
   motionPreference.addEventListener("change", syncAnimationState);
   window.addEventListener("devroadmap:ui-ready", activateSpider, { once: true });
-  saveTimer = window.setInterval(saveState, saveIntervalMs);
-
   window.__devRoadmapSpider = { stop: cleanup };
   }
 

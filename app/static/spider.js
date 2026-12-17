@@ -1352,8 +1352,11 @@
     } else if (!saveTimer) {
       saveTimer = window.setInterval(saveState, saveIntervalMs);
     }
+    const modalBlocksSpider = window.AppModalManager?.hasBlockingModal
+      ? window.AppModalManager.hasBlockingModal(canvas)
+      : modalOpen;
     const programmerExpanded = document.fullscreenElement === document.querySelector(".programmer-workspace-shell");
-    const shouldPause = document.hidden || motionPreference.matches || editorActive || modalOpen || programmerExpanded;
+    const shouldPause = document.hidden || motionPreference.matches || editorActive || modalBlocksSpider || programmerExpanded;
     if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
     if (shouldPause === paused) return;
 

@@ -31,7 +31,7 @@
   const primaryRenderSurface = {
     canvas, context, obstacleBackCanvas, obstacleFrontCanvas,
     obstacleBackContext, obstacleFrontContext, uiCanvas, uiContext,
-    ownsUiCanvas: false, groundBuffer: null, groundBufferBounds: null, groundBufferScale: 1
+    ownsUiCanvas: false, groundLayerState: { buffer: null, bounds: null, scale: 1 }
   };
   renderSurfaces.set(canvas, primaryRenderSurface);
   renderSurfaceSet.add(primaryRenderSurface);
@@ -63,7 +63,7 @@
       obstacleBackContext: backContext, obstacleFrontContext: frontContext,
       uiCanvas: nextUiCanvas, uiContext: nextUiContext, ownsUiCanvas,
       parent, ownsParentPosition, originalParentPosition,
-      groundBuffer: null, groundBufferBounds: null, groundBufferScale: 1
+      groundLayerState: { buffer: null, bounds: null, scale: 1 }
     };
     if (!surface.context || !backContext || !frontContext) {
       if (ownsUiCanvas) nextUiCanvas?.remove();
@@ -78,7 +78,7 @@
     const previous = {
       canvas, context, obstacleBackCanvas, obstacleFrontCanvas,
       obstacleBackContext, obstacleFrontContext, uiCanvas, uiContext,
-      groundBuffer, groundBufferBounds, groundBufferScale
+      groundLayerState
     };
     canvas = surface.canvas;
     context = surface.context;
@@ -88,15 +88,11 @@
     obstacleFrontContext = surface.obstacleFrontContext;
     uiCanvas = surface.uiCanvas;
     uiContext = surface.uiContext;
-    groundBuffer = surface.groundBuffer;
-    groundBufferBounds = surface.groundBufferBounds;
-    groundBufferScale = surface.groundBufferScale;
+    groundLayerState = surface.groundLayerState;
     try {
       return callback();
     } finally {
-      surface.groundBuffer = groundBuffer;
-      surface.groundBufferBounds = groundBufferBounds;
-      surface.groundBufferScale = groundBufferScale;
+      surface.groundLayerState = groundLayerState;
       canvas = previous.canvas;
       context = previous.context;
       obstacleBackCanvas = previous.obstacleBackCanvas;
@@ -105,9 +101,7 @@
       obstacleFrontContext = previous.obstacleFrontContext;
       uiCanvas = previous.uiCanvas;
       uiContext = previous.uiContext;
-      groundBuffer = previous.groundBuffer;
-      groundBufferBounds = previous.groundBufferBounds;
-      groundBufferScale = previous.groundBufferScale;
+      groundLayerState = previous.groundLayerState;
     }
   }
 
@@ -196,9 +190,9 @@
         if (surface.ownsParentPosition && surface.parent?.style.position === "relative") {
           surface.parent.style.position = surface.originalParentPosition;
         }
-        releaseCanvas(surface.groundBuffer);
-        surface.groundBuffer = null;
-        surface.groundBufferBounds = null;
+        releaseCanvas(surface.groundLayerState.buffer);
+        surface.groundLayerState.buffer = null;
+        surface.groundLayerState.bounds = null;
         renderSurfaceSet.delete(surface);
         renderSurfaces.delete(surface.canvas);
       }
@@ -221,9 +215,7 @@
   // Changes only when a rock/crystal obstacle is mined or otherwise edited.
   let obstacleSceneRevision = 0;
   let lastObstacleRenderStats = null;
-  let groundBuffer = null;
-  let groundBufferBounds = null;
-  let groundBufferScale = 1;
+  let groundLayerState = { buffer: null, bounds: null, scale: 1 };
   let explorerImage = null;
   let savedFacingAngle = 0;
   try {
@@ -411,13 +403,13 @@
     // The compact canvas and expanded modal keep independent compositing
     // surfaces, so clearing only the currently active one leaves stale terrain.
     for (const surface of renderSurfaceSet) {
-      releaseCanvas(surface.groundBuffer);
-      surface.groundBuffer = null;
-      surface.groundBufferBounds = null;
+      releaseCanvas(surface.groundLayerState.buffer);
+      surface.groundLayerState.buffer = null;
+      surface.groundLayerState.bounds = null;
     }
-    releaseCanvas(groundBuffer);
-    groundBuffer = null;
-    groundBufferBounds = null;
+    releaseCanvas(groundLayerState.buffer);
+    groundLayerState.buffer = null;
+    groundLayerState.bounds = null;
   }
 
   function ensureVisibleTiles(width, height, worldLeft, worldTop) {
@@ -442,86 +434,24 @@
     if (addedObstacle) obstacleSceneRevision += 1;
   }
 
-  function rebuildGroundBuffer(width, height, ratio) {
-    const bufferWidth = Math.max(1, Math.ceil(width * 3));
-    const bufferHeight = Math.max(1, Math.ceil(height * 3));
-    const worldLeft = Math.floor((player.x - bufferWidth / 2) / TILE_SIZE) * TILE_SIZE;
-    const worldTop = Math.floor((player.y - bufferHeight / 2) / TILE_SIZE) * TILE_SIZE;
-    // Bound the offscreen cache memory on high-DPI, expanded viewports.
-    const bufferScale = Math.min(ratio, Math.sqrt(8000000 / (bufferWidth * bufferHeight)));
-    const pixelWidth = Math.ceil(bufferWidth * bufferScale);
-    const pixelHeight = Math.ceil(bufferHeight * bufferScale);
-    const buffer = document.createElement("canvas");
-    buffer.width = pixelWidth;
-    buffer.height = pixelHeight;
-    const bufferContext = buffer.getContext("2d", { alpha: false });
-    if (!bufferContext) return;
-    bufferContext.setTransform(bufferScale, 0, 0, bufferScale, 0, 0);
-    bufferContext.fillStyle = GROUND_COLOR;
-    bufferContext.fillRect(0, 0, bufferWidth, bufferHeight);
-
-    const previousBuffer = groundBuffer;
-    const previousBounds = groundBufferBounds;
-    const canExtend = previousBuffer && previousBounds &&
-      Math.abs(groundBufferScale - bufferScale) < 0.001 &&
-      previousBuffer.width === pixelWidth && previousBuffer.height === pixelHeight;
-    const newBounds = { left: worldLeft, top: worldTop, width: bufferWidth, height: bufferHeight };
-    const overlapLeft = canExtend ? Math.max(worldLeft, previousBounds.left) : worldLeft;
-    const overlapTop = canExtend ? Math.max(worldTop, previousBounds.top) : worldTop;
-    const overlapRight = canExtend
-      ? Math.min(worldLeft + bufferWidth, previousBounds.left + previousBounds.width)
-      : worldLeft;
-    const overlapBottom = canExtend
-      ? Math.min(worldTop + bufferHeight, previousBounds.top + previousBounds.height)
-      : worldTop;
-    const hasOverlap = canExtend && overlapRight > overlapLeft && overlapBottom > overlapTop;
-
-    if (hasOverlap) {
-      const offsetX = Math.round((previousBounds.left - worldLeft) * bufferScale);
-      const offsetY = Math.round((previousBounds.top - worldTop) * bufferScale);
-      bufferContext.drawImage(previousBuffer, offsetX, offsetY);
-    }
-
-    const exposed = hasOverlap ? [
-      ...(overlapTop > worldTop ? [{ x: worldLeft, y: worldTop, width: bufferWidth, height: overlapTop - worldTop }] : []),
-      ...(overlapBottom < worldTop + bufferHeight ? [{ x: worldLeft, y: overlapBottom, width: bufferWidth, height: worldTop + bufferHeight - overlapBottom }] : []),
-      ...(overlapLeft > worldLeft ? [{ x: worldLeft, y: overlapTop, width: overlapLeft - worldLeft, height: overlapBottom - overlapTop }] : []),
-      ...(overlapRight < worldLeft + bufferWidth ? [{ x: overlapRight, y: overlapTop, width: worldLeft + bufferWidth - overlapRight, height: overlapBottom - overlapTop }] : [])
-    ] : [{ x: worldLeft, y: worldTop, width: bufferWidth, height: bufferHeight }];
-
-    for (const region of exposed) {
-      bufferContext.save();
-      bufferContext.beginPath();
-      bufferContext.rect(
-        region.x - worldLeft,
-        region.y - worldTop,
-        region.width,
-        region.height
-      );
-      bufferContext.clip();
-      drawGroundChunkRegion(bufferContext, region, worldLeft, worldTop, bufferScale);
-      bufferContext.restore();
-    }
-
-    // The old buffer has already been copied into the new one where regions
-    // overlap, so its backing store can now be released immediately.
-    if (previousBuffer && previousBuffer !== buffer) releaseCanvas(previousBuffer);
-    groundBuffer = buffer;
-    groundBufferBounds = newBounds;
-    groundBufferScale = bufferScale;
+  const groundLayerRenderer = window.KnowcraftTileWorld?.GroundLayerRenderer?.create({
+    createCanvas: () => document.createElement("canvas"),
+    releaseCanvas,
+    groundColor: GROUND_COLOR,
+    pixelBudget: 8000000,
+    drawChunkRegion: drawGroundChunkRegion
+  });
+  if (!groundLayerRenderer) {
+    throw new Error("Ground layer renderer module must load before the game renderer");
   }
 
   function updateGroundLayer(width, height, worldLeft, worldTop) {
-    const ratio = getViewportPixelRatio(width, height);
-    const expectedScale = Math.min(ratio, Math.sqrt(8000000 / (width * 3 * height * 3)));
-    const bounds = groundBufferBounds;
-    const needsRebuild = !groundBuffer || !bounds || Math.abs(groundBufferScale - expectedScale) > 0.001 ||
-      worldLeft < bounds.left || worldTop < bounds.top ||
-      worldLeft + width > bounds.left + bounds.width ||
-      worldTop + height > bounds.top + bounds.height;
-
-    if (needsRebuild) rebuildGroundBuffer(width, height, ratio);
-    return Boolean(groundBuffer && groundBufferBounds);
+    return groundLayerRenderer.update(groundLayerState, {
+      width, height, worldLeft, worldTop,
+      ratio: getViewportPixelRatio(width, height),
+      playerX: player.x, playerY: player.y,
+      tileSize: TILE_SIZE
+    });
   }
 
   function drawGround(width, height) {
@@ -535,16 +465,9 @@
     const worldLeft = player.x - width / 2;
     const worldTop = player.y - height / 2;
     if (updateGroundLayer(width, height, worldLeft, worldTop)) {
-      // Compose the cached terrain directly into the same viewport canvas as
-      // obstacles and the robot. The viewport never owns a separate ground
-      // bitmap or a second DOM canvas to restore after modal reparenting.
-      context.drawImage(
-        groundBuffer,
-        groundBufferBounds.left - worldLeft,
-        groundBufferBounds.top - worldTop,
-        groundBufferBounds.width,
-        groundBufferBounds.height
-      );
+      // Terrain buffer is composited into the same viewport canvas as
+      // obstacles and the robot; each viewport retains its own ground state.
+      groundLayerRenderer.draw(context, groundLayerState, worldLeft, worldTop);
     }
     const renderOptions = {
       width,

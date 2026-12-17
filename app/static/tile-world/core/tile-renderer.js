@@ -298,6 +298,7 @@
           tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor);
         rockSurfaceRenderer.drawRockTop(targetContext, cluster.cells, cluster.definition, source,
           tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
+      }
       renderStats.drawableMs = clock() - drawableStartedAt;
       if (frontContext !== context) frontContext.restore();
       context.restore();

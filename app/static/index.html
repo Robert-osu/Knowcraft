@@ -3,6 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    if (window.location.pathname === "/game") {
+      document.documentElement.classList.add("standalone-game");
+    }
+  </script>
   <title>Knowcraft</title>
   <meta name="theme-color" content="#111b54">
   <link rel="icon" type="image/svg+xml" href="/static/knowcraft-mark.svg?v=1">
@@ -13,7 +18,7 @@
   <link rel="stylesheet" href="/static/styles.css?v=brand-reach-16-1">
   <link rel="stylesheet" href="/static/knowledge-grid.css?v=spider-restore-unique-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
-  <link rel="stylesheet" href="/static/island.css?v=mining-ui-overlay-1">
+  <link rel="stylesheet" href="/static/island.css?v=standalone-game-route-1">
   <link rel="stylesheet" href="/static/evolution-choice.css?v=initial-form-screen-1">
   <link rel="stylesheet" href="/static/robot-programmer.css?v=node-header-contrast-1">
   <link rel="stylesheet" href="/static/design-system.css?v=loading-theme-1">
@@ -77,7 +82,7 @@
   <script src="/static/tile-world/core/tile-navigation.js?v=tile-navigation-1" defer></script>
   <script src="/static/tile-world/core/tile-variation-generator.js?v=tile-variation-1" defer></script>
   <script src="/static/tile-world/core/tile-renderer.js?v=renderer-wide-bitmap-lru-1" defer></script>
-  <script src="/static/new-world.js?v=ground-cache-budget-1" defer></script>
+  <script src="/static/new-world.js?v=standalone-game-route-1" defer></script>
   <script src="/static/evolution-choice.js?v=initial-form-screen-1" defer></script>
   <script src="/static/robot-programmer/core/program-model.js?v=core-model-1" defer></script>
   <script src="/static/robot-programmer/core/node-registry.js?v=node-registry-1" defer></script>

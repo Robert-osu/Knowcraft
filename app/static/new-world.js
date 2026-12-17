@@ -11,13 +11,6 @@
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
   const context = canvas.getContext("2d", { alpha: false });
-  const uiCanvas = document.createElement("canvas");
-  uiCanvas.className = "world-ui-canvas";
-  uiCanvas.setAttribute("aria-hidden", "true");
-  Object.assign(uiCanvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", zIndex: "2" });
-  if (getComputedStyle(holder).position === "static") holder.style.position = "relative";
-  holder.append(uiCanvas);
-  const uiContext = uiCanvas.getContext("2d");
   const originalNextSibling = canvas.nextSibling;
   let activeViewport = holder;
   let overlay = null;
@@ -204,93 +197,90 @@
     // Mining lightning is deliberately drawn above every rock and crystal.
     drawMiningEffects(width, height);
     drawDurabilityBars(width, height);
+    drawMiningStatus(width, height);
 
     drawFlashlight(width, height);
 
-
-  }
-
-  function drawViewportUI(width, height) {
     // Show the robot's current tile coordinates in the bottom-left corner.
     const tileX = Math.floor(player.x / TILE_SIZE);
     const tileY = Math.floor(player.y / TILE_SIZE);
     const coordinateText = `${tileX}:${tileY}`;
-    uiContext.save();
-    uiContext.font = "600 12px system-ui, sans-serif";
-    uiContext.textBaseline = "middle";
-    const textWidth = uiContext.measureText(coordinateText).width;
+    context.save();
+    context.font = "600 12px system-ui, sans-serif";
+    context.textBaseline = "middle";
+    const textWidth = context.measureText(coordinateText).width;
     const panelX = 10;
     const panelY = height - 30;
-    uiContext.fillStyle = "rgba(15, 20, 24, 0.72)";
-    uiContext.beginPath();
-    uiContext.roundRect(panelX, panelY, textWidth + 18, 20, 6);
-    uiContext.fill();
-    uiContext.fillStyle = "#e8f7fa";
-    uiContext.fillText(coordinateText, panelX + 9, panelY + 10);
-    uiContext.restore();
+    context.fillStyle = "rgba(15, 20, 24, 0.72)";
+    context.beginPath();
+    context.roundRect(panelX, panelY, textWidth + 18, 20, 6);
+    context.fill();
+    context.fillStyle = "#e8f7fa";
+    context.fillText(coordinateText, panelX + 9, panelY + 10);
+    context.restore();
 
     if (scanHeld && scanTarget && !inspectedEntity) {
       const progress = Math.min(1, scanProgress / SCAN_DURATION);
       const centerX = width / 2;
       const centerY = 64;
-      uiContext.save();
-      uiContext.fillStyle = "rgba(15, 20, 24, 0.9)";
-      uiContext.beginPath();
-      uiContext.arc(centerX, centerY, 29, 0, Math.PI * 2);
-      uiContext.fill();
-      uiContext.lineWidth = 4;
-      uiContext.strokeStyle = "rgba(140, 239, 255, 0.22)";
-      uiContext.beginPath();
-      uiContext.arc(centerX, centerY, 21, 0, Math.PI * 2);
-      uiContext.stroke();
-      uiContext.strokeStyle = "#8cefff";
-      uiContext.lineCap = "round";
-      uiContext.beginPath();
-      uiContext.arc(centerX, centerY, 21, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-      uiContext.stroke();
-      uiContext.fillStyle = "#e8f7fa";
-      uiContext.font = "600 10px system-ui, sans-serif";
-      uiContext.textAlign = "center";
-      uiContext.textBaseline = "middle";
-      uiContext.fillText("SCAN", centerX, centerY);
-      uiContext.fillStyle = "#c6d5da";
-      uiContext.font = "11px system-ui, sans-serif";
-      uiContext.fillText("Сканирование породы...", centerX, centerY + 43);
-      uiContext.restore();
+      context.save();
+      context.fillStyle = "rgba(15, 20, 24, 0.9)";
+      context.beginPath();
+      context.arc(centerX, centerY, 29, 0, Math.PI * 2);
+      context.fill();
+      context.lineWidth = 4;
+      context.strokeStyle = "rgba(140, 239, 255, 0.22)";
+      context.beginPath();
+      context.arc(centerX, centerY, 21, 0, Math.PI * 2);
+      context.stroke();
+      context.strokeStyle = "#8cefff";
+      context.lineCap = "round";
+      context.beginPath();
+      context.arc(centerX, centerY, 21, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+      context.stroke();
+      context.fillStyle = "#e8f7fa";
+      context.font = "600 10px system-ui, sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText("SCAN", centerX, centerY);
+      context.fillStyle = "#c6d5da";
+      context.font = "11px system-ui, sans-serif";
+      context.fillText("Сканирование породы...", centerX, centerY + 43);
+      context.restore();
     }
 
     if (inspectedEntity) {
       const panelWidth = Math.min(width - 32, 320);
       const panelX = (width - panelWidth) / 2;
       const panelY = 18;
-      uiContext.save();
-      uiContext.fillStyle = "rgba(15, 20, 24, 0.88)";
-      uiContext.beginPath();
-      uiContext.roundRect(panelX, panelY, panelWidth, 90, 10);
-      uiContext.fill();
-      uiContext.strokeStyle = "rgba(140, 239, 255, 0.55)";
-      uiContext.lineWidth = 1;
-      uiContext.stroke();
-      uiContext.textAlign = "center";
-      uiContext.textBaseline = "middle";
-      uiContext.fillStyle = "#8cefff";
-      uiContext.font = "600 13px system-ui, sans-serif";
-      uiContext.fillText(`Перед тобой: ${inspectedEntity.name}`, width / 2, panelY + 15, panelWidth - 24);
-      uiContext.fillStyle = "#e8f7fa";
-      uiContext.font = "12px system-ui, sans-serif";
-      uiContext.fillText(`Клетка: X: ${inspectedEntity.tileX} · Y: ${inspectedEntity.tileY}`, width / 2, panelY + 34, panelWidth - 24);
-      uiContext.fillStyle = inspectedEntity.maxHitPoints
+      context.save();
+      context.fillStyle = "rgba(15, 20, 24, 0.88)";
+      context.beginPath();
+      context.roundRect(panelX, panelY, panelWidth, 90, 10);
+      context.fill();
+      context.strokeStyle = "rgba(140, 239, 255, 0.55)";
+      context.lineWidth = 1;
+      context.stroke();
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillStyle = "#8cefff";
+      context.font = "600 13px system-ui, sans-serif";
+      context.fillText(`Перед тобой: ${inspectedEntity.name}`, width / 2, panelY + 15, panelWidth - 24);
+      context.fillStyle = "#e8f7fa";
+      context.font = "12px system-ui, sans-serif";
+      context.fillText(`Клетка: X: ${inspectedEntity.tileX} · Y: ${inspectedEntity.tileY}`, width / 2, panelY + 34, panelWidth - 24);
+      context.fillStyle = inspectedEntity.maxHitPoints
         ? (inspectedEntity.currentHitPoints <= 1 ? "#ff987f" : "#ffd15a")
         : "#c6d5da";
-      uiContext.font = "600 12px system-ui, sans-serif";
+      context.font = "600 12px system-ui, sans-serif";
       const durabilityText = inspectedEntity.maxHitPoints
         ? `Прочность: ${inspectedEntity.currentHitPoints}/${inspectedEntity.maxHitPoints}`
         : "Прочность: не ограничена";
-      uiContext.fillText(durabilityText, width / 2, panelY + 53, panelWidth - 24);
-      uiContext.fillStyle = "#c6d5da";
-      uiContext.font = "11px system-ui, sans-serif";
-      uiContext.fillText(inspectedEntity.description, width / 2, panelY + 73, panelWidth - 24);
-      uiContext.restore();
+      context.fillText(durabilityText, width / 2, panelY + 53, panelWidth - 24);
+      context.fillStyle = "#c6d5da";
+      context.font = "11px system-ui, sans-serif";
+      context.fillText(inspectedEntity.description, width / 2, panelY + 73, panelWidth - 24);
+      context.restore();
     }
   }
 
@@ -478,30 +468,30 @@
     const labels = { preparing: "ПОДГОТОВКА", active: `УДАР ЧЕРЕЗ ${(strikeRemaining / 1000).toFixed(1)} С`, disabling: "ОТКЛЮЧЕНИЕ" };
     const glyphs = { preparing: "◷", active: "⛏", disabling: "⏻" };
 
-    uiContext.save();
-    uiContext.fillStyle = "rgba(15, 20, 24, 0.88)";
-    uiContext.beginPath();
-    uiContext.arc(centerX, centerY, 25, 0, Math.PI * 2);
-    uiContext.fill();
-    uiContext.lineWidth = 3;
-    uiContext.strokeStyle = "rgba(255, 209, 90, 0.24)";
-    uiContext.beginPath();
-    uiContext.arc(centerX, centerY, radius, 0, Math.PI * 2);
-    uiContext.stroke();
-    uiContext.strokeStyle = "#ffd15a";
-    uiContext.lineCap = "round";
-    uiContext.beginPath();
-    uiContext.arc(centerX, centerY, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-    uiContext.stroke();
-    uiContext.fillStyle = "#ffd15a";
-    uiContext.font = "600 18px system-ui, sans-serif";
-    uiContext.textAlign = "center";
-    uiContext.textBaseline = "middle";
-    uiContext.fillText(glyphs[miningMode], centerX, centerY + 1);
-    uiContext.fillStyle = "#fff0c2";
-    uiContext.font = "600 10px system-ui, sans-serif";
-    uiContext.fillText(labels[miningMode], centerX, centerY + 37);
-    uiContext.restore();
+    context.save();
+    context.fillStyle = "rgba(15, 20, 24, 0.88)";
+    context.beginPath();
+    context.arc(centerX, centerY, 25, 0, Math.PI * 2);
+    context.fill();
+    context.lineWidth = 3;
+    context.strokeStyle = "rgba(255, 209, 90, 0.24)";
+    context.beginPath();
+    context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    context.stroke();
+    context.strokeStyle = "#ffd15a";
+    context.lineCap = "round";
+    context.beginPath();
+    context.arc(centerX, centerY, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+    context.stroke();
+    context.fillStyle = "#ffd15a";
+    context.font = "600 18px system-ui, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(glyphs[miningMode], centerX, centerY + 1);
+    context.fillStyle = "#fff0c2";
+    context.font = "600 10px system-ui, sans-serif";
+    context.fillText(labels[miningMode], centerX, centerY + 37);
+    context.restore();
   }
 
   function drawDurabilityBars(width, height) {
@@ -675,24 +665,6 @@
     resize();
   }
 
-  function drawUIStatus() {
-    if (!uiContext || !activeViewport) return;
-    const rect = canvas.getBoundingClientRect();
-    const width = Math.max(1, Math.floor(rect.width));
-    const height = Math.max(1, Math.floor(rect.height));
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const pixelWidth = Math.round(width * ratio);
-    const pixelHeight = Math.round(height * ratio);
-    if (uiCanvas.width !== pixelWidth || uiCanvas.height !== pixelHeight) {
-      uiCanvas.width = pixelWidth;
-      uiCanvas.height = pixelHeight;
-    }
-    uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-    uiContext.clearRect(0, 0, width, height);
-    drawMiningStatus(width, height);
-    drawViewportUI(width, height);
-  }
-
   function resize() {
     if (!context || !activeViewport) return;
     const rect = canvas.getBoundingClientRect();
@@ -707,7 +679,6 @@
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawGround(width, height);
-    drawUIStatus();
   }
 
   function isTypingTarget(target) {
@@ -773,8 +744,9 @@
     miningTransitionEndsAt = 0;
     miningTransitionDuration = MINING_TRANSITION_DURATION;
     nextMiningAt = 0;
-    // Clear only the transparent UI layer; the world canvas remains untouched.
-    drawUIStatus();
+    // Clear the previous mining status immediately; otherwise the canvas can
+    // retain the last "disabling" frame after the mode has switched off.
+    resize();
   }
 
   function stopMovementLoop() {
@@ -988,10 +960,9 @@
         settling = false;
       }
       resize();
-    } else if (trailParticles.length || scanRipples.length || expiredEffects) {
+    } else if (miningMode !== "off" || trailParticles.length || scanRipples.length || expiredEffects) {
+      // Redraw once after the final effect expires so stale pixels are cleared.
       resize();
-    } else if (miningMode !== "off") {
-      drawUIStatus();
     }
     movementFrame = requestAnimationFrame(movementTick);
   }
@@ -1169,7 +1140,6 @@
     gameFrame = document.createElement("div");
     gameFrame.className = "island-game-frame";
     gameFrame.dataset.gameFrame = "topdown-2d";
-    gameFrame.style.position = "relative";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-label", "Новый мир");
@@ -1200,7 +1170,7 @@
     overlay.hidden = false;
     canvas.style.width = "";
     canvas.style.height = "";
-    gameFrame.append(canvas, uiCanvas);
+    gameFrame.append(canvas);
     activeViewport = gameFrame;
     document.body.classList.add("island-zoom-open");
     resize();
@@ -1220,7 +1190,6 @@
     zoomed = false;
     try { localStorage.removeItem(ZOOM_STORAGE_KEY); } catch (_) { /* Storage may be unavailable. */ }
     holder.insertBefore(canvas, originalNextSibling);
-    holder.insertBefore(uiCanvas, canvas.nextSibling);
     activeViewport = holder;
     overlay.hidden = true;
     document.body.classList.remove("island-zoom-open");

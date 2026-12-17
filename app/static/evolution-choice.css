@@ -61,6 +61,7 @@ body.evolution-choice-open { overflow: hidden; }
 }
 .evolution-choice-heading {
   position: relative;
+  transform: translateY(2px);
   z-index: 1;
   width: 72%;
   padding: 0 0 1px;

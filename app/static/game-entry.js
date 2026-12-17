@@ -27,7 +27,8 @@
     "/static/tile-world/core/player-controller.js?v=player-controller-1",
     "/static/tile-world/core/world-input.js?v=world-input-1",
     "/static/tile-world/core/world-loop.js?v=world-loop-1",
-    "/static/tile-world/core/tile-renderer.js?v=drawable-renderer-1"
+    "/static/tile-world/core/tile-scene-preparer.js?v=tile-scene-preparer-1",
+    "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"
   ];
 
   versionedScripts.push("/static/new-world.js?v=mining-action-1");

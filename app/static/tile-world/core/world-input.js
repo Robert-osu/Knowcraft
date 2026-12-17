@@ -6,6 +6,7 @@
   function create(options = {}) {
     const playerController = options.playerController;
     const isEnabled = typeof options.isEnabled === "function" ? options.isEnabled : () => false;
+    const isZoomed = typeof options.isZoomed === "function" ? options.isZoomed : isEnabled;
     const isTypingTarget = typeof options.isTypingTarget === "function" ? options.isTypingTarget : () => false;
     const getMiningMode = typeof options.getMiningMode === "function" ? options.getMiningMode : () => "off";
     const toggleMiningMode = typeof options.toggleMiningMode === "function" ? options.toggleMiningMode : () => {};
@@ -37,7 +38,7 @@
     }
 
     function handleKeyUp(event) {
-      if (!options.isZoomed()) return;
+      if (!isZoomed()) return;
       if (event.code === "KeyZ") return;
       if (event.code === "KeyE") {
         onScanEnd();

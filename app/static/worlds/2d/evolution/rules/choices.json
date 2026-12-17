@@ -1,0 +1,40 @@
+{
+  "status": "draft",
+  "default_policy": {
+    "required": false,
+    "selection_limit": 1,
+    "reversible": null,
+    "persistence": "per_save",
+    "repeat_on_load": false
+  },
+  "initial_choice": {
+    "id": "initial-form-choice",
+    "required": true,
+    "trigger": "new_game",
+    "timing": "before_player_spawn",
+    "options": [
+      "branch-01",
+      "branch-02"
+    ],
+    "selection_limit": 1,
+    "reversible": false,
+    "persistence": "per_save",
+    "repeat_on_load": false,
+    "block_game_until_selected": true,
+    "choice_kind": "starting_form"
+  },
+  "choice_schema": {
+    "id": "",
+    "title": "",
+    "description": "",
+    "options": [],
+    "selection_limit": 1,
+    "reversible": null,
+    "prerequisites": []
+  },
+  "graph_links": {
+    "allow_multiple_parents": true,
+    "allow_shared_nodes": true
+  },
+  "notes": "Первый выбор определяет начальную игровую форму, а не косметический вариант. Первая опция ссылается на существующего персонажа explorer.svg; вторая пока остаётся незаполненной. Выбор обязателен при создании нового прохождения, сохраняется в сохранении и не повторяется при загрузке."
+}

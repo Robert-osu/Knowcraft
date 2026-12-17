@@ -1,0 +1,269 @@
+/* Initial-form selection modal, constrained to the playable canvas frame. */
+body.evolution-choice-open {
+  overflow: hidden;
+}
+.evolution-choice-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(10px, 2vh, 20px) clamp(12px, 2vw, 24px);
+  overflow: hidden;
+  border-radius: 18px;
+  color: #edf4ff;
+  background: #07111f;
+  opacity: 1;
+  transition: opacity .22s ease;
+}
+.evolution-choice-screen.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+.evolution-choice-backdrop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 8%, rgba(59, 111, 174, .24), transparent 48%),
+    radial-gradient(ellipse at 85% 90%, rgba(34, 112, 126, .12), transparent 38%),
+    linear-gradient(145deg, #0b192b 0%, #07111f 55%, #0b1726 100%);
+}
+.evolution-choice-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .2;
+  background-image:
+    linear-gradient(rgba(133, 170, 207, .08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(133, 170, 207, .08) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: linear-gradient(to bottom, black, transparent 88%);
+}
+.evolution-choice-content {
+  position: relative;
+  width: min(1000px, 100%);
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: auto;
+  padding: 8px 0;
+  text-align: center;
+}
+.evolution-choice-eyebrow {
+  color: #78cce5;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .24em;
+}
+.evolution-choice-content h1 {
+  margin: 8px 0 6px;
+  color: #f3f7ff;
+  font-size: clamp(25px, 3.4vw, 40px);
+  font-weight: 750;
+  letter-spacing: -.045em;
+  line-height: 1.08;
+}
+.evolution-choice-description {
+  max-width: 590px;
+  margin: 0 auto;
+  color: #a8b8ca;
+  font-size: clamp(12px, 1.25vw, 15px);
+  line-height: 1.4;
+}
+.evolution-choice-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 1.5vw, 18px);
+  margin: clamp(12px, 2vh, 20px) auto 12px;
+  text-align: left;
+}
+.evolution-choice-card {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(12px, 1.8vw, 20px);
+  overflow: hidden;
+  border: 1px solid rgba(154, 190, 220, .2);
+  border-radius: 20px;
+  color: #eef6ff;
+  background: linear-gradient(150deg, rgba(27, 51, 75, .92), rgba(13, 28, 45, .94));
+  box-shadow: 0 22px 60px rgba(0, 0, 0, .2);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.evolution-choice-card:not(:disabled):hover {
+  transform: translateY(-4px);
+  border-color: rgba(108, 210, 239, .65);
+  box-shadow: 0 26px 65px rgba(0, 0, 0, .3), 0 0 30px rgba(64, 174, 211, .08);
+}
+.evolution-choice-card.is-selected {
+  border-color: #65d6ee;
+  background: linear-gradient(150deg, rgba(30, 68, 91, .98), rgba(13, 34, 53, .98));
+  box-shadow: 0 0 0 2px rgba(101, 214, 238, .2), 0 25px 70px rgba(0, 0, 0, .3);
+}
+.evolution-choice-card:focus-visible,
+.evolution-choice-confirm:focus-visible {
+  outline: 3px solid #80e2f4;
+  outline-offset: 4px;
+}
+.evolution-choice-preview,
+.evolution-choice-placeholder {
+  display: grid;
+  width: 100%;
+  height: clamp(76px, 15vh, 118px);
+  min-height: 0;
+  flex: 0 1 auto;
+  place-items: center;
+  margin-bottom: 10px;
+  border: 1px solid rgba(151, 191, 220, .12);
+  border-radius: 13px;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(75, 178, 207, .16), transparent 52%),
+    rgba(5, 17, 30, .35);
+}
+.evolution-choice-character {
+  width: min(92px, 70%);
+  height: min(92px, 70%);
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .42));
+}
+.evolution-choice-status {
+  margin-bottom: 8px;
+  color: #70d6e9;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .18em;
+}
+.evolution-choice-card h2 {
+  margin: 0 0 8px;
+  color: #f3f7ff;
+  font-size: clamp(20px, 2.2vw, 25px);
+}
+.evolution-choice-card-copy {
+  max-width: 390px;
+  margin: 0;
+  color: #aabbd0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.evolution-choice-card-detail {
+  margin-top: auto;
+  padding-top: 10px;
+  color: #728da6;
+  font-size: 11px;
+  letter-spacing: .04em;
+}
+.evolution-choice-placeholder {
+  color: #638198;
+  font-size: 52px;
+}
+.evolution-choice-card.is-unavailable {
+  border-style: dashed;
+  border-color: rgba(135, 163, 190, .16);
+  background: rgba(15, 29, 44, .54);
+  cursor: not-allowed;
+}
+.evolution-choice-card.is-unavailable .evolution-choice-placeholder {
+  background: rgba(5, 17, 30, .2);
+  opacity: .55;
+}
+.evolution-choice-card.is-unavailable .evolution-choice-status {
+  color: #77899a;
+}
+.evolution-choice-card.is-unavailable h2 {
+  color: #a2afbd;
+}
+.evolution-choice-card.is-unavailable .evolution-choice-card-copy {
+  color: #77899a;
+}
+.evolution-choice-confirm {
+  min-width: min(310px, 100%);
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid rgba(124, 225, 241, .55);
+  border-radius: 12px;
+  color: #061622;
+  background: linear-gradient(135deg, #8be4ef, #5bc4df);
+  box-shadow: 0 10px 30px rgba(44, 174, 206, .18);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .16s ease, filter .16s ease, opacity .16s ease;
+}
+.evolution-choice-confirm:not(:disabled):hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+.evolution-choice-confirm:disabled {
+  border-color: rgba(124, 158, 182, .14);
+  color: #71879a;
+  background: #1b2b3b;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.evolution-choice-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-top: 12px;
+}
+.evolution-choice-step {
+  color: #648ba3;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .2em;
+}
+.evolution-choice-footnote {
+  color: #71869a;
+  font-size: 11px;
+}
+@media (max-width: 680px) {
+  .evolution-choice-screen { padding: 8px; }
+  .evolution-choice-content { padding: 4px 0; }
+  .evolution-choice-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px auto; }
+  .evolution-choice-card { min-height: 0; padding: 10px; border-radius: 12px; }
+  .evolution-choice-preview, .evolution-choice-placeholder { height: clamp(54px, 10vh, 76px); margin-bottom: 8px; }
+  .evolution-choice-character { width: 58px; height: 58px; }
+  .evolution-choice-card h2 { font-size: 16px; }
+  .evolution-choice-card-copy { font-size: 11px; line-height: 1.3; }
+  .evolution-choice-footer { flex-direction: row; gap: 6px 10px; margin-top: 8px; }
+  .evolution-choice-confirm { min-height: 38px; padding: 8px 14px; }
+  .evolution-choice-step, .evolution-choice-footnote { font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .evolution-choice-screen,
+  .evolution-choice-card,
+  .evolution-choice-confirm { transition: none; }
+}
+
+/* Compact layout for shorter game viewports: keep the complete choice visible without scrolling. */
+@container (max-height: 650px) {
+  .evolution-choice-screen { padding: 8px 14px; }
+  .evolution-choice-content { padding: 2px 0; }
+  .evolution-choice-content h1 { margin: 5px 0 4px; font-size: clamp(22px, 3vw, 32px); }
+  .evolution-choice-description { font-size: 12px; line-height: 1.3; }
+  .evolution-choice-options { gap: 10px; margin: 10px auto 8px; }
+  .evolution-choice-card { padding: 10px 12px; border-radius: 13px; }
+  .evolution-choice-preview, .evolution-choice-placeholder { height: clamp(48px, 10cqh, 76px); margin-bottom: 7px; }
+  .evolution-choice-character { width: 58px; height: 58px; }
+  .evolution-choice-status { margin-bottom: 4px; font-size: 9px; }
+  .evolution-choice-card h2 { margin-bottom: 4px; font-size: 17px; }
+  .evolution-choice-card-copy { font-size: 11px; line-height: 1.3; }
+  .evolution-choice-card-detail { padding-top: 6px; font-size: 9px; }
+  .evolution-choice-confirm { min-height: 38px; padding: 8px 16px; }
+  .evolution-choice-footer { gap: 6px 10px; margin-top: 7px; }
+}

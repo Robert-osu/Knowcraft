@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "status": "draft",
+  "root": "initial-robot",
+  "roots": [
+    {
+      "id": "initial-robot",
+      "file": "roots/initial-robot.json"
+    }
+  ],
+  "forms": [
+    {
+      "id": "current-explorer",
+      "file": "forms/current-explorer.json",
+      "status": "draft"
+    }
+  ],
+  "initial_branches": [
+    {
+      "id": "branch-01",
+      "file": "branches/branch-01/branch.json",
+      "status": "draft"
+    },
+    {
+      "id": "branch-02",
+      "file": "branches/branch-02/branch.json",
+      "status": "placeholder"
+    }
+  ],
+  "initial_choice": {
+    "id": "initial-form-choice",
+    "required": true,
+    "trigger": "new_game",
+    "timing": "before_player_spawn",
+    "options": [
+      "branch-01",
+      "branch-02"
+    ],
+    "selection_limit": 1,
+    "persistence": "per_save",
+    "repeat_on_load": false,
+    "block_game_until_selected": true
+  },
+  "shared": {
+    "attributes": "shared/attributes.json",
+    "skills": "shared/skills.json",
+    "effects": "shared/effects.json"
+  },
+  "rules": {
+    "experience": "rules/experience.json",
+    "evolution_levels": "rules/evolution-levels.json",
+    "choices": "rules/choices.json"
+  },
+  "notes": [
+    "Первая начальная форма привязана к уже существующему игровому персонажу explorer.svg.",
+    "Вторая начальная форма зарезервирована; её концепция ещё не определена.",
+    "Первый выбор обязателен для нового прохождения и сохраняется в его сохранении.",
+    "При загрузке существующего прохождения первый выбор не повторяется.",
+    "Граф может содержать узлы с несколькими входящими связями.",
+    "Структура будет расширяться по мере проектирования веток."
+  ]
+}

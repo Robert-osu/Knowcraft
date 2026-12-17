@@ -1,0 +1,39 @@
+# Knowcraft Rust + WebGPU renderer
+
+This crate is an isolated proof of concept. It does not replace or initialize the production Canvas 2D renderer.
+
+## Prerequisites
+
+- Rust stable and the `wasm32-unknown-unknown` target
+- `wasm-pack`
+- A browser with WebGPU enabled
+
+## Build
+
+From the repository root:
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-pack
+cd app/rust-renderer
+wasm-pack build --target web --release --out-dir ../static/rust-renderer/pkg
+```
+
+The generated package is intentionally not committed. Build it locally before opening the test page.
+
+## Test
+
+Run the application as usual and open:
+
+`/static/rust-renderer-test.html`
+
+The page checks WebGPU support, loads the generated WASM package, and asks Rust/wgpu to render a test triangle. The main game remains on Canvas 2D.
+
+## Current scope
+
+- WebGPU adapter/device initialization
+- Canvas surface configuration
+- WGSL shader and a real GPU render pass
+- Explicit error reporting in the test page
+
+Not implemented yet: world/chunk data adapter, terrain and entity buffers, shadow pipelines, camera uniforms, incremental updates, device-loss recovery, or Canvas fallback integration. These are subsequent migration steps and must be validated against the existing game scene before activation.

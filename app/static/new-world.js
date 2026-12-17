@@ -44,6 +44,9 @@
   const TRAIL_LIFETIME = 0.48;
   const scanRipples = [];
   const miningEffects = [];
+  const MINING_COOLDOWN = 3;
+  let miningHeld = false;
+  let miningCooldown = 0;
   const entityDurability = new Map();
   const entityMaxDurability = new Map();
 
@@ -191,6 +194,7 @@
     // Mining lightning is deliberately drawn above every rock and crystal.
     drawMiningEffects(width, height);
     drawDurabilityBars(width, height);
+    drawMiningStatus(width, height);
 
     drawFlashlight(width, height);
 
@@ -445,6 +449,39 @@
     startMovementLoop();
   }
 
+  function drawMiningStatus(width, height) {
+    if (!miningHeld) return;
+    const centerX = width / 2;
+    const centerY = Math.max(42, height * 0.16);
+    const radius = 17;
+    const progress = Math.max(0, Math.min(1, 1 - miningCooldown / MINING_COOLDOWN));
+
+    context.save();
+    context.fillStyle = "rgba(15, 20, 24, 0.88)";
+    context.beginPath();
+    context.arc(centerX, centerY, 25, 0, Math.PI * 2);
+    context.fill();
+    context.lineWidth = 3;
+    context.strokeStyle = "rgba(255, 209, 90, 0.24)";
+    context.beginPath();
+    context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    context.stroke();
+    context.strokeStyle = "#ffd15a";
+    context.lineCap = "round";
+    context.beginPath();
+    context.arc(centerX, centerY, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+    context.stroke();
+    context.fillStyle = "#ffd15a";
+    context.font = "600 18px system-ui, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("⛏", centerX, centerY + 1);
+    context.fillStyle = "#fff0c2";
+    context.font = "600 10px system-ui, sans-serif";
+    context.fillText("ДОБЫЧА", centerX, centerY + 37);
+    context.restore();
+  }
+
   function drawDurabilityBars(width, height) {
     if (!entityDurability.size) return;
     const worldLeft = player.x - width / 2;
@@ -680,12 +717,19 @@
       previousFrameTime = 0;
       return;
     }
-    if (pressedKeys.size === 0 && !settling && !collisionReturn && !scanHeld && trailParticles.length === 0 && scanRipples.length === 0 && miningEffects.length === 0) {
+    if (pressedKeys.size === 0 && !settling && !collisionReturn && !scanHeld && !miningHeld && trailParticles.length === 0 && scanRipples.length === 0 && miningEffects.length === 0) {
       previousFrameTime = 0;
       return;
     }
     const delta = previousFrameTime ? Math.min((timestamp - previousFrameTime) / 1000, 0.05) : 0;
     previousFrameTime = timestamp;
+    if (miningHeld) {
+      miningCooldown -= delta;
+      if (miningCooldown <= 0) {
+        startMining();
+        miningCooldown = MINING_COOLDOWN;
+      }
+    }
     let dx = 0;
     let dy = 0;
     if (pressedKeys.has("a")) dx -= 1;
@@ -846,7 +890,7 @@
   }
 
   function startMovementLoop() {
-    if (!modalPaused && !movementFrame && (pressedKeys.size || settling || collisionReturn || scanHeld || trailParticles.length || scanRipples.length || miningEffects.length) && isActive()) {
+    if (!modalPaused && !movementFrame && (pressedKeys.size || settling || collisionReturn || scanHeld || miningHeld || trailParticles.length || scanRipples.length || miningEffects.length) && isActive()) {
       movementFrame = requestAnimationFrame(movementTick);
     }
   }
@@ -894,7 +938,12 @@
     if (!zoomed || !isActive() || isTypingTarget(event.target)) return;
     if (event.code === "KeyZ") {
       event.preventDefault();
-      if (!event.repeat) startMining();
+      if (!event.repeat && !miningHeld) {
+        miningHeld = true;
+        startMining();
+        miningCooldown = MINING_COOLDOWN;
+        startMovementLoop();
+      }
       return;
     }
     if (event.code === "KeyE") {
@@ -939,6 +988,12 @@
 
   window.addEventListener("keyup", event => {
     if (!zoomed) return;
+    if (event.code === "KeyZ") {
+      miningHeld = false;
+      miningCooldown = 0;
+      resize();
+      return;
+    }
     if (event.code === "KeyE") {
       scanHeld = false;
       scanClock = 0;
@@ -960,6 +1015,8 @@
   window.addEventListener("blur", () => {
     pressedKeys.clear();
     settling = false;
+    miningHeld = false;
+    miningCooldown = 0;
     scanHeld = false;
     scanClock = 0;
     scanProgress = 0;
@@ -971,6 +1028,8 @@
     if (event.detail?.worldId !== "topdown-2d") {
       pressedKeys.clear();
       settling = false;
+      miningHeld = false;
+      miningCooldown = 0;
       scanHeld = false;
       scanClock = 0;
       scanProgress = 0;
@@ -987,6 +1046,8 @@
       pressedKeys.clear();
       settling = false;
       collisionReturn = null;
+      miningHeld = false;
+      miningCooldown = 0;
       scanHeld = false;
       scanClock = 0;
       scanProgress = 0;
@@ -1054,6 +1115,8 @@
     if (!zoomed || !overlay) return;
     pressedKeys.clear();
     settling = false;
+    miningHeld = false;
+    miningCooldown = 0;
     scanHeld = false;
     scanClock = 0;
     scanProgress = 0;

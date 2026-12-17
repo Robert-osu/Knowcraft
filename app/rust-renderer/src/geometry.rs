@@ -8,6 +8,7 @@ pub const TILE_SIZE: f32 = 32.0;
 pub struct Vertex {
     pub position: [f32; 2],
     pub uv: [f32; 2],
+    pub color: [f32; 4],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,6 +94,7 @@ pub fn build_chunk_mesh(tiles: &[TileInstance], atlas_rects: &[f32]) -> Result<M
                     u0 + (u1 - u0) * uv[0],
                     v0 + (v1 - v0) * uv[1],
                 ],
+                color: [1.0, 1.0, 1.0, 1.0],
             }
         }));
     }
@@ -134,6 +136,16 @@ fn append_quad(
     uv_rect: [f32; 4],
     flags: u8,
 ) {
+    append_quad_tinted(mesh, positions, uv_rect, flags, [1.0, 1.0, 1.0, 1.0]);
+}
+
+fn append_quad_tinted(
+    mesh: &mut Mesh,
+    positions: [[f32; 2]; 4],
+    uv_rect: [f32; 4],
+    flags: u8,
+    color: [f32; 4],
+) {
     let corners = [
         (positions[0], [0.0, 0.0]), (positions[1], [1.0, 0.0]),
         (positions[2], [0.0, 1.0]), (positions[2], [0.0, 1.0]),
@@ -147,6 +159,7 @@ fn append_quad(
                 uv_rect[0] + (uv_rect[2] - uv_rect[0]) * uv[0],
                 uv_rect[1] + (uv_rect[3] - uv_rect[1]) * uv[1],
             ],
+            color,
         }
     }));
 }
@@ -177,6 +190,25 @@ pub fn build_scene_mesh(
         append_quad(&mut mesh, [[x, y], [x + TILE_SIZE, y],
             [x, y + TILE_SIZE], [x + TILE_SIZE, y + TILE_SIZE]],
             rect_for(tile.tile_kind)?, tile.flags);
+    }
+
+    // Cast layered, deterministic diagonal silhouettes onto the ground.
+    // This mirrors the Canvas renderer's five crisp offset passes.
+    let earth_rect = rect_for(0)?;
+    for tile in tiles.iter().filter(|tile| tile.tile_kind == 1 && tile.elevation > 0) {
+        let x = f32::from(tile.local_x) * TILE_SIZE;
+        let y = f32::from(tile.local_y) * TILE_SIZE;
+        let elevation = f32::from(tile.elevation);
+        for step in (1..=5).rev() {
+            let alpha = 0.035 + f32::from(6 - step) * 0.018;
+            let shadow_x = x + elevation * 0.48 + f32::from(step) * TILE_SIZE * 0.13;
+            let shadow_y = y - elevation * 0.28 - f32::from(step) * TILE_SIZE * 0.075;
+            append_quad_tinted(&mut mesh,
+                [[shadow_x, shadow_y], [shadow_x + TILE_SIZE, shadow_y],
+                 [shadow_x, shadow_y + TILE_SIZE],
+                 [shadow_x + TILE_SIZE, shadow_y + TILE_SIZE]],
+                earth_rect, 0, [0.09, 0.10, 0.125, alpha]);
+        }
     }
 
     // Depth-sort elevated rocks and props by their ground contact row.
@@ -250,11 +282,13 @@ mod tests {
             SceneTileInstance { local_x: 2, local_y: 0, tile_kind: 2, flags: 0, elevation: 0, lower_elevation: 0 },
         ];
         let mesh = build_scene_mesh(&tiles, &rects).unwrap();
-        // Earth: 6, cliff face + top: 12, crystal: 6 vertices.
-        assert_eq!(mesh.vertices.len(), 24);
-        assert_eq!(mesh.vertices[6].position, [TILE_SIZE, -23.0]);
-        assert_eq!(mesh.vertices[12].position, [TILE_SIZE, -23.0]);
-        assert_eq!(mesh.vertices[18].position, [2.0 * TILE_SIZE - 12.0, -28.0]);
+        // Earth: 6, five shadow layers: 30, cliff face + top: 12,
+        // crystal prop: 6 vertices.
+        assert_eq!(mesh.vertices.len(), 54);
+        assert_eq!(mesh.vertices[6].color[3], 0.053);
+        assert_eq!(mesh.vertices[36].position, [TILE_SIZE, -23.0]);
+        assert_eq!(mesh.vertices[42].position, [TILE_SIZE, -23.0]);
+        assert_eq!(mesh.vertices[48].position, [2.0 * TILE_SIZE - 12.0, -28.0]);
     }
 
     #[test]

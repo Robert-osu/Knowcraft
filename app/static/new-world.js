@@ -54,7 +54,7 @@
 
   function fpsTick(timestamp) {
     fpsFrame = 0;
-    if (!isActive()) {
+    if (modalPaused || !isActive()) {
       fpsLastSample = 0;
       fpsSampleFrames = 0;
       return;
@@ -76,7 +76,7 @@
   }
 
   function startFpsCounter() {
-    if (!fpsFrame && isActive()) {
+    if (!fpsFrame && !modalPaused && isActive()) {
       fpsLastSample = 0;
       fpsSampleFrames = 0;
       fpsFrame = requestAnimationFrame(fpsTick);
@@ -1471,8 +1471,10 @@
       scanRipples.length = 0;
       miningEffects.length = 0;
       stopMovementLoop();
+      stopFpsCounter();
     } else {
       previousFrameTime = 0;
+      startFpsCounter();
     }
   }
 

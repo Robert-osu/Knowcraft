@@ -1,3 +1,10 @@
+struct Camera {
+    world_to_clip: vec4<f32>,
+};
+
+@group(0) @binding(0)
+var<uniform> camera: Camera;
+
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) color: vec3<f32>,
@@ -9,9 +16,8 @@ fn vs_main(
     @location(1) color: vec3<f32>
 ) -> VertexOutput {
     var output: VertexOutput;
-    let clip_x = world_position.x / 512.0 - 1.0;
-    let clip_y = 1.0 - world_position.y / 512.0;
-    output.position = vec4<f32>(clip_x, clip_y, 0.0, 1.0);
+    let clip_position = world_position * camera.world_to_clip.xy + camera.world_to_clip.zw;
+    output.position = vec4<f32>(clip_position, 0.0, 1.0);
     output.color = color;
     return output;
 }

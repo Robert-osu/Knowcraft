@@ -159,7 +159,7 @@ body.evolution-choice-open { overflow: hidden; }
   font-size: clamp(9px, 1.02vw, 13px);
   line-height: 1.38;
 }
-.evolution-choice-card:not(:disabled):hover {
+.evolution-choice-card:not(:disabled):not(.is-selected):hover {
   transform: translateY(-3px);
   filter: brightness(1.13) drop-shadow(0 0 12px rgba(56, 222, 255, .35));
 }
@@ -169,6 +169,7 @@ body.evolution-choice-open { overflow: hidden; }
   outline-offset: 3px;
 }
 .evolution-choice-card.is-selected {
+  transform: none;
   filter: brightness(1.13) drop-shadow(0 0 14px rgba(83, 232, 255, .55));
 }
 .evolution-choice-card.is-unavailable {

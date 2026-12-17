@@ -43,6 +43,10 @@
     const nextUiCanvas = options.uiCanvas === false ? null : suppliedUiCanvas || document.createElement("canvas");
     const ownsUiCanvas = Boolean(nextUiCanvas && !suppliedUiCanvas);
     const nextUiContext = nextUiCanvas?.getContext("2d", { alpha: true }) || null;
+    const parent = targetCanvas.parentElement;
+    const ownsParentPosition = Boolean(ownsUiCanvas && parent && getComputedStyle(parent).position === "static");
+    const originalParentPosition = ownsParentPosition ? parent.style.position : null;
+    if (ownsParentPosition) parent.style.position = "relative";
     if (ownsUiCanvas) {
       nextUiCanvas.className = "sidebar-world-ui-canvas";
       nextUiCanvas.setAttribute("aria-hidden", "true");
@@ -53,6 +57,7 @@
       obstacleBackCanvas: backCanvas, obstacleFrontCanvas: frontCanvas,
       obstacleBackContext: backContext, obstacleFrontContext: frontContext,
       uiCanvas: nextUiCanvas, uiContext: nextUiContext, ownsUiCanvas,
+      parent, ownsParentPosition, originalParentPosition,
       groundBuffer: null, groundBufferBounds: null, groundBufferScale: 1
     };
     if (!surface.context || !backContext || !frontContext) {
@@ -123,8 +128,10 @@
       const startedAt = performance.now();
       drawGround(width, height);
       if (uiContext) drawUI(width, height);
-      renderSampleDuration += performance.now() - startedAt;
-      renderSampleFrames += 1;
+      if (surface === primaryRenderSurface) {
+        renderSampleDuration += performance.now() - startedAt;
+        renderSampleFrames += 1;
+      }
       return true;
     });
   }
@@ -136,6 +143,9 @@
       render: renderOptions => renderViewport(surface, renderOptions || {}),
       destroy: () => {
         if (surface.ownsUiCanvas) surface.uiCanvas?.remove();
+        if (surface.ownsParentPosition && surface.parent?.style.position === "relative") {
+          surface.parent.style.position = surface.originalParentPosition;
+        }
         renderSurfaces.delete(surface.canvas);
       }
     });

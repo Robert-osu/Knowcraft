@@ -1017,7 +1017,13 @@
           const queue = [first];
           while (queue.length) {
             const current = queue.pop();
-            for (const [nx, ny] of [[current.x + 1, current.y], [current.x - 1, current.y], [current.x, current.y + 1], [current.x, current.y - 1]]) {
+            for (let direction = 0; direction < 4; direction += 1) {
+              let nx = current.x;
+              let ny = current.y;
+              if (direction === 0) nx += 1;
+              else if (direction === 1) nx -= 1;
+              else if (direction === 2) ny += 1;
+              else ny -= 1;
               const key = nx + "," + ny + "," + current.layerName;
               const neighbor = pending.get(key);
               if (neighbor && neighbor.cell.tileId === first.cell.tileId &&
@@ -1031,8 +1037,12 @@
           const grouped = { cells: cluster, definition: first.definition };
           if (typeof view.clusterFilter !== "function" || view.clusterFilter(grouped)) {
             const clusterIndex = clusters.length;
-            for (const cell of cluster) cell.clusterIndex = clusterIndex;
-            grouped.depth = Math.max(...cluster.map(cell => cell.y)) * map.tileHeight + map.tileHeight * 0.43;
+            let maxY = -Infinity;
+            for (const cell of cluster) {
+              cell.clusterIndex = clusterIndex;
+              if (cell.y > maxY) maxY = cell.y;
+            }
+            grouped.depth = maxY * map.tileHeight + map.tileHeight * 0.43;
             clusters.push(grouped);
           }
         }

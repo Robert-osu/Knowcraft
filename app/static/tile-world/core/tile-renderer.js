@@ -247,35 +247,20 @@
       renderStats.drawables = drawables.length;
       const shadowStartedAt = clock();
       if (sceneCacheEnabled) {
-        const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
-        const bitmaps = shadowRenderer.getCachedShadowBitmaps(scene, splitDepth, tileWidth, tileHeight, zoom);
+        const bitmaps = shadowRenderer.getCachedShadowBitmaps(scene, tileWidth, tileHeight, zoom);
         renderStats.shadowCacheHit = bitmaps.cacheHit;
-        renderStats.shadowFallbackGroups = bitmaps.fallbackBehind.length + bitmaps.fallbackFront.length;
-        renderStats.shadowBitmapCount = bitmaps.behind.length + bitmaps.front.length;
-        if (bitmaps.behind && (!depthSplit || bitmaps.front || !frontContext)) {
-          for (const bitmap of bitmaps.behind) {
-            shadowRenderer.drawShadowBitmap(context, bitmap, width, height, zoom,
+        renderStats.shadowFallbackGroups = bitmaps.fallbackGroups.length;
+        renderStats.shadowBitmapCount = bitmaps.bitmaps.length;
+        const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
+        for (const operation of bitmaps.operations) {
+          const target = depthSplit && operation.depth > splitDepth ? frontContext : context;
+          if (operation.bitmap) {
+            shadowRenderer.drawShadowBitmap(target, operation.bitmap, width, height, zoom,
               worldX, worldY, offsetX, offsetY);
-          }
-          for (const group of bitmaps.fallbackBehind) {
-            shadowRenderer.drawRockClusterShadow(context, group, tileWidth, tileHeight,
+          } else if (operation.group) {
+            shadowRenderer.drawRockClusterShadow(target, operation.group.cells, tileWidth, tileHeight,
               zoom, worldX, worldY, offsetX, offsetY);
           }
-          if (depthSplit) {
-            for (const bitmap of bitmaps.front) {
-              shadowRenderer.drawShadowBitmap(frontContext, bitmap, width, height, zoom,
-                worldX, worldY, offsetX, offsetY);
-            }
-            for (const group of bitmaps.fallbackFront) {
-              shadowRenderer.drawRockClusterShadow(frontContext, group, tileWidth, tileHeight,
-                zoom, worldX, worldY, offsetX, offsetY);
-            }
-          }
-        } else {
-          // Oversized shadow surfaces use the spatial index, not a full-world scan.
-          shadowRenderer.drawVisibleShadowChunks(context, frontContext, scene, clusters,
-            tileWidth, tileHeight, zoom, worldX, worldY, width, height,
-            offsetX, offsetY, depthSplit ? splitDepth : null);
         }
       } else {
         const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : null;
@@ -288,20 +273,15 @@
       const drawableStartedAt = clock();
       if (sceneCacheEnabled) {
         const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : Infinity;
-        const bitmaps = drawableRenderer.getCachedDrawableBitmaps(scene, splitDepth, tileWidth, tileHeight,
+        const bitmaps = drawableRenderer.getCachedDrawableBitmaps(scene, tileWidth, tileHeight,
           zoom, map, elevationAt, transformFor);
         if (bitmaps) {
           renderStats.drawableCacheHit = bitmaps.cacheHit;
-          renderStats.drawableFallbackItems = bitmaps.fallbackBehind.length + bitmaps.fallbackFront.length;
-          renderStats.drawableBitmapCount = bitmaps.behind.length + bitmaps.front.length;
-          drawableRenderer.drawDrawableOperations(context, bitmaps.behindOps, frontContext,
+          renderStats.drawableFallbackItems = bitmaps.fallbackItems.length;
+          renderStats.drawableBitmapCount = bitmaps.bitmaps.length;
+          drawableRenderer.drawDrawableOperations(context, bitmaps.operations, frontContext,
             splitDepth, width, height, zoom, worldX, worldY, offsetX, offsetY,
             map, elevationAt, transformFor);
-          if (depthSplit) {
-            drawableRenderer.drawDrawableOperations(context, bitmaps.frontOps, frontContext,
-              splitDepth, width, height, zoom, worldX, worldY, offsetX, offsetY,
-              map, elevationAt, transformFor);
-          }
         } else {
           // Oversized scenes stay correct: render directly instead of allocating
           // an unbounded offscreen surface or silently omitting obstacles.

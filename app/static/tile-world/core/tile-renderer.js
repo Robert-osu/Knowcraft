@@ -545,10 +545,24 @@
       const defaultTileId = view.defaultTileId || null;
       const defaultTile = defaultTileId ? registry.get(defaultTileId) : null;
       const sceneCacheEnabled = typeof view.sceneCacheKey === "string" && view.sceneCacheKey.length > 0;
-      const cacheStartX = sceneCacheEnabled ? Math.floor((startX - 32) / 32) * 32 : startX;
-      const cacheStartY = sceneCacheEnabled ? Math.floor((startY - 32) / 32) * 32 : startY;
-      const cacheEndX = sceneCacheEnabled ? Math.ceil((endX + 32) / 32) * 32 : endX;
-      const cacheEndY = sceneCacheEnabled ? Math.ceil((endY + 32) / 32) * 32 : endY;
+      // Keep a modest world-space margin around the viewport. A 32-tile
+      // margin made each combined obstacle bitmap enormous, often exceeding
+      // the 4M-pixel cache limit and forcing every obstacle to redraw each frame.
+      // Align to 16-tile regions so nearby camera movement still reuses scenes.
+      const sceneCachePadding = 8;
+      const sceneCacheRegionSize = 16;
+      const cacheStartX = sceneCacheEnabled
+        ? Math.floor((startX - sceneCachePadding) / sceneCacheRegionSize) * sceneCacheRegionSize
+        : startX;
+      const cacheStartY = sceneCacheEnabled
+        ? Math.floor((startY - sceneCachePadding) / sceneCacheRegionSize) * sceneCacheRegionSize
+        : startY;
+      const cacheEndX = sceneCacheEnabled
+        ? Math.ceil((endX + sceneCachePadding) / sceneCacheRegionSize) * sceneCacheRegionSize
+        : endX;
+      const cacheEndY = sceneCacheEnabled
+        ? Math.ceil((endY + sceneCachePadding) / sceneCacheRegionSize) * sceneCacheRegionSize
+        : endY;
       const cacheKey = [
         view.sceneCacheKey || "uncached",
         Number.isFinite(Number(view.sceneCacheRevision))

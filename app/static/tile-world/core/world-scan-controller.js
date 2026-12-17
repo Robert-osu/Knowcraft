@@ -15,6 +15,7 @@
     const scanRipples = config.scanRipples || [];
     const startMovementLoop = typeof config.startMovementLoop === "function" ? config.startMovementLoop : () => {};
     const resize = typeof config.resize === "function" ? config.resize : () => {};
+    const canScan = typeof config.canScan === "function" ? config.canScan : () => true;
     let inspectTimeout = 0;
     if (!state || !player || !durabilityState) throw new TypeError("Scan controller requires state, player and durability state");
     function emitScan() {
@@ -38,6 +39,7 @@
       return { ...entity, tileX, tileY, maxHitPoints, currentHitPoints };
     }
     function start() {
+      if (!canScan()) { stop(); return; }
       state.held = true; state.clock = 0; state.progress = 0;
       state.inspectedEntity = null; state.target = inspectCurrentTile();
       if (inspectTimeout) { window.clearTimeout(inspectTimeout); inspectTimeout = 0; }
@@ -54,6 +56,7 @@
     }
     function update(delta) {
       if (!state.held) return;
+      if (!canScan()) { stop(); return; }
       state.progress = Math.min(scanDuration, state.progress + delta);
       if (state.progress >= scanDuration && state.target) {
         state.inspectedEntity = state.target; state.target = null;

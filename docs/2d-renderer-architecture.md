@@ -35,7 +35,7 @@ The bitmap cache is deliberately separate from rendering algorithms. It owns cac
 
 ### World coordinator (still being decomposed)
 
-- `new-world.js` currently coordinates viewport surfaces, camera/zoom, ground chunk caching, render ordering, obstacle compositing, movement, mining actions and effect lifetimes, UI, resize observers, and host integration. Mining visuals are delegated to `mining-effects-renderer.js`.
+- `new-world.js` currently coordinates viewport surfaces, camera/zoom, ground chunk caching, render ordering, obstacle compositing, movement, mining actions and effect lifetimes, UI, resize observers, and host integration. Mining visuals are delegated to `mining-effects-renderer.js`; strike resolution and durability mutation are delegated to `mining-action.js`. Mining mode transitions and strike scheduling remain in `new-world.js` for the next extraction step.
 - It calls `tile-renderer.js` for the static ground layer and the dynamic obstacle layer.
 - The standalone `/game` route and the embedded island share this world coordinator, but each viewport owns its own compositing surfaces.
 

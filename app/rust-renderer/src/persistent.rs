@@ -4,7 +4,7 @@ use wasm_bindgen::prelude::*;
 use wgpu::util::DeviceExt;
 
 use crate::camera::CameraUniform;
-use crate::geometry::{build_chunk_mesh, build_scene_mesh, decode_scene_records, decode_tile_records, Vertex, CHUNK_TILES, TILE_SIZE};
+use crate::geometry::{build_chunk_mesh, build_scene_mesh, decode_scene_records, decode_tile_records, Mesh, Vertex, CHUNK_TILES, TILE_SIZE};
 
 const SHADER: &str = include_str!("shaders/world.wgsl");
 const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 3] =
@@ -15,7 +15,29 @@ struct GpuChunk {
     revision: u32,
     vertex_buffer: wgpu::Buffer,
     vertex_count: u32,
+    shadow_buffer: wgpu::Buffer,
+    shadow_count: u32,
+    drawable_buffer: wgpu::Buffer,
+    drawable_count: u32,
     last_used: u64,
+}
+
+
+fn upload_vertex_buffer(device: &wgpu::Device, label: &str, mesh: &Mesh) -> wgpu::Buffer {
+    if mesh.vertices.is_empty() {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size: 4,
+            usage: wgpu::BufferUsages::VERTEX,
+            mapped_at_creation: false,
+        })
+    } else {
+        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some(label),
+            contents: bytemuck::cast_slice(&mesh.vertices),
+            usage: wgpu::BufferUsages::VERTEX,
+        })
+    }
 }
 
 /// Long-lived WebGPU renderer. Device, atlas, pipeline and chunk buffers survive
@@ -246,11 +268,10 @@ impl WebGpuRenderer {
             vertex.position[1] += world_offset_y;
         }
         let vertex_count = mesh.vertices.len() as u32;
-        let vertex_buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("Knowcraft cached terrain chunk buffer"),
-            contents: bytemuck::cast_slice(&mesh.vertices),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
+        let vertex_buffer = upload_vertex_buffer(&self.device, "Knowcraft cached terrain chunk buffer", &mesh);
+        let empty_mesh = Mesh::default();
+        let shadow_buffer = upload_vertex_buffer(&self.device, "Knowcraft empty shadow chunk buffer", &empty_mesh);
+        let drawable_buffer = upload_vertex_buffer(&self.device, "Knowcraft empty drawable chunk buffer", &empty_mesh);
         if is_new_chunk && self.chunks.len() >= MAX_GPU_CHUNKS {
             if let Some(oldest_key) = self.chunks.iter()
                 .min_by_key(|(_, chunk)| chunk.last_used)
@@ -262,6 +283,10 @@ impl WebGpuRenderer {
             revision,
             vertex_buffer,
             vertex_count,
+            shadow_buffer,
+            shadow_count: 0,
+            drawable_buffer,
+            drawable_count: 0,
             last_used: self.use_clock,
         });
         Ok(true)
@@ -296,21 +321,12 @@ impl WebGpuRenderer {
             vertex.position[0] += world_offset_x;
             vertex.position[1] += world_offset_y;
         }
-        let vertex_count = mesh.vertices.len() as u32;
-        let vertex_buffer = if mesh.vertices.is_empty() {
-            self.device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("Knowcraft empty scene chunk buffer"),
-                size: 4,
-                usage: wgpu::BufferUsages::VERTEX,
-                mapped_at_creation: false,
-            })
-        } else {
-            self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("Knowcraft elevated scene chunk buffer"),
-                contents: bytemuck::cast_slice(&mesh.vertices),
-                usage: wgpu::BufferUsages::VERTEX,
-            })
-        };
+        let vertex_count = mesh.ground.vertices.len() as u32;
+        let shadow_count = mesh.shadows.vertices.len() as u32;
+        let drawable_count = mesh.drawables.vertices.len() as u32;
+        let vertex_buffer = upload_vertex_buffer(&self.device, "Knowcraft scene ground chunk buffer", &mesh.ground);
+        let shadow_buffer = upload_vertex_buffer(&self.device, "Knowcraft scene shadow chunk buffer", &mesh.shadows);
+        let drawable_buffer = upload_vertex_buffer(&self.device, "Knowcraft scene drawable chunk buffer", &mesh.drawables);
         if is_new_chunk && self.chunks.len() >= MAX_GPU_CHUNKS {
             if let Some(oldest_key) = self.chunks.iter()
                 .min_by_key(|(_, chunk)| chunk.last_used)
@@ -319,7 +335,8 @@ impl WebGpuRenderer {
             }
         }
         self.chunks.insert((chunk_x, chunk_y), GpuChunk {
-            revision, vertex_buffer, vertex_count, last_used: self.use_clock,
+            revision, vertex_buffer, vertex_count, shadow_buffer, shadow_count,
+            drawable_buffer, drawable_count, last_used: self.use_clock,
         });
         Ok(true)
     }
@@ -375,11 +392,13 @@ impl WebGpuRenderer {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.camera_bind_group, &[]);
             pass.set_bind_group(1, &self.atlas_bind_group, &[]);
-            // Sort chunk submissions in world order. Drawables can overhang
-            // their owning chunk, so HashMap iteration would make overlaps flicker.
+            // Collect visible chunks in stable world order. Draw each render
+            // layer globally so a neighboring chunk's ground cannot cover a
+            // prop or shadow that overhangs its owner.
             let mut chunk_keys: Vec<_> = self.chunks.keys().copied().collect();
             chunk_keys.sort_unstable_by_key(|(chunk_x, chunk_y)| (*chunk_y, *chunk_x));
             const DRAWABLE_OVERHANG: f32 = 64.0;
+            let mut visible_keys = Vec::with_capacity(chunk_keys.len());
             for (chunk_x, chunk_y) in chunk_keys {
                 let chunk_left = chunk_x as f32 * CHUNK_TILES as f32 * TILE_SIZE;
                 let chunk_top = chunk_y as f32 * CHUNK_TILES as f32 * TILE_SIZE;
@@ -392,10 +411,32 @@ impl WebGpuRenderer {
                     continue;
                 }
                 if let Some(chunk) = self.chunks.get_mut(&(chunk_x, chunk_y)) {
-                    if chunk.vertex_count == 0 { continue; }
                     chunk.last_used = self.use_clock;
+                    visible_keys.push((chunk_x, chunk_y));
+                }
+            }
+            // Pass 1: all ground.
+            for key in &visible_keys {
+                if let Some(chunk) = self.chunks.get(key) {
+                    if chunk.vertex_count == 0 { continue; }
                     pass.set_vertex_buffer(0, chunk.vertex_buffer.slice(..));
                     pass.draw(0..chunk.vertex_count, 0..1);
+                }
+            }
+            // Pass 2: translucent rock shadows.
+            for key in &visible_keys {
+                if let Some(chunk) = self.chunks.get(key) {
+                    if chunk.shadow_count == 0 { continue; }
+                    pass.set_vertex_buffer(0, chunk.shadow_buffer.slice(..));
+                    pass.draw(0..chunk.shadow_count, 0..1);
+                }
+            }
+            // Pass 3: depth-ordered cliffs and props.
+            for key in &visible_keys {
+                if let Some(chunk) = self.chunks.get(key) {
+                    if chunk.drawable_count == 0 { continue; }
+                    pass.set_vertex_buffer(0, chunk.drawable_buffer.slice(..));
+                    pass.draw(0..chunk.drawable_count, 0..1);
                 }
             }
         }

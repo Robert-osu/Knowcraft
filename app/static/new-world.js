@@ -42,6 +42,10 @@
   let fpsLastSample = 0;
   let fpsSampleFrames = 0;
   let currentFps = 0;
+  let renderSampleFrames = 0;
+  let renderSampleDuration = 0;
+  let renderFps = 0;
+  let renderTimeMs = 0;
 
   function fpsTick(timestamp) {
     fpsFrame = 0;
@@ -55,8 +59,12 @@
     const elapsed = timestamp - fpsLastSample;
     if (elapsed >= 500) {
       currentFps = Math.round(fpsSampleFrames * 1000 / elapsed);
+      renderFps = Math.round(renderSampleFrames * 1000 / elapsed);
+      renderTimeMs = renderSampleFrames ? renderSampleDuration / renderSampleFrames : 0;
       fpsLastSample = timestamp;
       fpsSampleFrames = 0;
+      renderSampleFrames = 0;
+      renderSampleDuration = 0;
       resizeUI();
     }
     fpsFrame = requestAnimationFrame(fpsTick);
@@ -779,9 +787,9 @@
     uiContext.font = "600 11px system-ui, sans-serif";
     uiContext.textAlign = "left";
     uiContext.textBaseline = "middle";
-    const fpsText = `FPS: ${currentFps}`;
+    const fpsText = `RAF: ${currentFps}  WORLD: ${renderFps}  DRAW: ${renderTimeMs.toFixed(1)} ms`;
     const fpsTextWidth = uiContext.measureText(fpsText).width;
-    uiContext.fillStyle = "rgba(8, 15, 22, 0.82)";
+    uiContext.fillStyle = "rgba(8, 15, 22, 0.84)";
     uiContext.beginPath();
     uiContext.roundRect(7, 7, fpsTextWidth + 16, 23, 6);
     uiContext.fill();
@@ -844,7 +852,10 @@
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     if (uiContext) uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const renderStartedAt = performance.now();
     drawGround(width, height);
+    renderSampleDuration += performance.now() - renderStartedAt;
+    renderSampleFrames += 1;
     drawUI(width, height);
   }
 

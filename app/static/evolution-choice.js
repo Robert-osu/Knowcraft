@@ -2,7 +2,6 @@
   "use strict";
 
   const REGISTRY_URL = "/static/worlds/2d/evolution/index.json";
-  const PLAYER_SPRITE_STORAGE_KEY = "knowcraft:initial-evolution-sprite:v1";
 
   // Reusable heading copy: title and supporting text form one two-line heading.
   const EVOLUTION_CHOICE_HEADING = {
@@ -163,11 +162,7 @@
       const selectedForm = selectedBranch?.form_id ? forms[selectedBranch.form_id] : null;
       const sprite = selectedForm?.implementation?.sprite;
       if (!sprite) return;
-      try {
-        localStorage.setItem(PLAYER_SPRITE_STORAGE_KEY, sprite);
-      } catch (error) {
-        console.warn("[EvolutionChoice] Не удалось сохранить выбранную форму:", error);
-      }
+      window.KnowcraftSelectedPlayerSprite = sprite;
       window.dispatchEvent(new CustomEvent("knowcraft:player-sprite-change", {
         detail: { sprite }
       }));
@@ -227,12 +222,6 @@
         const entry = registry.forms?.find(item => item.id === id);
         if (entry) forms[id] = await loadJson("/static/worlds/2d/evolution/" + entry.file);
       }));
-
-      let savedSprite = null;
-      try {
-        savedSprite = localStorage.getItem(PLAYER_SPRITE_STORAGE_KEY);
-      } catch (_) { /* Storage may be unavailable. */ }
-      if (savedSprite) return;
 
       const gameViewport = await getGameViewport();
       createScreen(registry, branches, forms, gameViewport);

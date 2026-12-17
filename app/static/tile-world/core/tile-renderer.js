@@ -14,6 +14,63 @@
     const silhouetteCache = new WeakMap();
     const preparedSceneCaches = new WeakMap();
 
+    // One combined budget per prepared scene covers both depth-split caches.
+    // Pixel counts approximate RGBA backing-store memory (4 bytes per pixel).
+    const SCENE_BITMAP_CACHE_PIXEL_BUDGET = 12000000;
+
+    function bitmapEntryPixels(entry) {
+      return Math.max(0, Number(entry?.pixelCount) || 0);
+    }
+
+    function releaseBitmapEntry(entry) {
+      if (!entry) return;
+      const release = bitmap => {
+        if (bitmap?.canvas) {
+          bitmap.canvas.width = 0;
+          bitmap.canvas.height = 0;
+        }
+      };
+      if (entry.behind) {
+        if (Array.isArray(entry.behind)) entry.behind.forEach(release);
+        else release(entry.behind);
+      }
+      if (entry.front) {
+        if (Array.isArray(entry.front)) entry.front.forEach(release);
+        else release(entry.front);
+      }
+    }
+
+    function touchSceneBitmapEntry(scene, entry) {
+      scene.bitmapCacheClock = (scene.bitmapCacheClock || 0) + 1;
+      entry.lastUsed = scene.bitmapCacheClock;
+    }
+
+    function enforceSceneBitmapBudget(scene, incomingPixels) {
+      let total = scene.bitmapCachePixels || 0;
+      while (total + incomingPixels > SCENE_BITMAP_CACHE_PIXEL_BUDGET) {
+        let oldestMap = null;
+        let oldestKey = null;
+        let oldestEntry = null;
+        for (const cacheName of ["shadowBitmapCache", "drawableBitmapCache"]) {
+          const cache = scene[cacheName];
+          if (!cache) continue;
+          for (const [key, entry] of cache) {
+            if (!oldestEntry || (entry.lastUsed || 0) < (oldestEntry.lastUsed || 0)) {
+              oldestMap = cache;
+              oldestKey = key;
+              oldestEntry = entry;
+            }
+          }
+        }
+        if (!oldestEntry) break;
+        total = Math.max(0, total - bitmapEntryPixels(oldestEntry));
+        oldestMap.delete(oldestKey);
+        releaseBitmapEntry(oldestEntry);
+      }
+      scene.bitmapCachePixels = total;
+      return total + incomingPixels <= SCENE_BITMAP_CACHE_PIXEL_BUDGET;
+    }
+
     function getSilhouette(texture, source) {
       if (!texture || typeof texture !== "object") return null;
       let entries = silhouetteCache.get(texture);
@@ -202,6 +259,7 @@
       if (cached) {
         scene.shadowBitmapCache.delete(cacheKey);
         scene.shadowBitmapCache.set(cacheKey, cached);
+        touchSceneBitmapEntry(scene, cached);
         return cached;
       }
 
@@ -216,13 +274,22 @@
         if (behind.length) behindGroups.push(behind);
         if (front.length) frontGroups.push(front);
       }
-      cached = {
-        behind: createShadowBitmap(behindGroups, tileWidth, tileHeight, zoom),
-        front: createShadowBitmap(frontGroups, tileWidth, tileHeight, zoom)
-      };
-      scene.shadowBitmapCache.set(cacheKey, cached);
-      while (scene.shadowBitmapCache.size > 2) {
-        scene.shadowBitmapCache.delete(scene.shadowBitmapCache.keys().next().value);
+      const behindBitmap = createShadowBitmap(behindGroups, tileWidth, tileHeight, zoom);
+      const frontBitmap = createShadowBitmap(frontGroups, tileWidth, tileHeight, zoom);
+      const pixelCount = (behindBitmap?.width || 0) * (behindBitmap?.height || 0) +
+        (frontBitmap?.width || 0) * (frontBitmap?.height || 0);
+      cached = { behind: behindBitmap, front: frontBitmap, pixelCount };
+      touchSceneBitmapEntry(scene, cached);
+      if (pixelCount > 0 && enforceSceneBitmapBudget(scene, pixelCount)) {
+        scene.shadowBitmapCache.set(cacheKey, cached);
+        scene.bitmapCachePixels += pixelCount;
+        while (scene.shadowBitmapCache.size > 2) {
+          const oldestKey = scene.shadowBitmapCache.keys().next().value;
+          const oldest = scene.shadowBitmapCache.get(oldestKey);
+          scene.shadowBitmapCache.delete(oldestKey);
+          scene.bitmapCachePixels = Math.max(0, scene.bitmapCachePixels - bitmapEntryPixels(oldest));
+          releaseBitmapEntry(oldest);
+        }
       }
       return cached;
     }
@@ -301,6 +368,7 @@
       if (cached) {
         scene.drawableBitmapCache.delete(cacheKey);
         scene.drawableBitmapCache.set(cacheKey, cached);
+        touchSceneBitmapEntry(scene, cached);
         return cached;
       }
 
@@ -361,9 +429,19 @@
       if (!front) return null;
 
       const result = { behind, front, pixelCount: totalPixels };
-      scene.drawableBitmapCache.set(cacheKey, result);
-      while (scene.drawableBitmapCache.size > 2) {
-        scene.drawableBitmapCache.delete(scene.drawableBitmapCache.keys().next().value);
+      touchSceneBitmapEntry(scene, result);
+      if (totalPixels > 0 && enforceSceneBitmapBudget(scene, totalPixels)) {
+        scene.drawableBitmapCache.set(cacheKey, result);
+        scene.bitmapCachePixels += totalPixels;
+        while (scene.drawableBitmapCache.size > 2) {
+          const oldestKey = scene.drawableBitmapCache.keys().next().value;
+          const oldest = scene.drawableBitmapCache.get(oldestKey);
+          scene.drawableBitmapCache.delete(oldestKey);
+          scene.bitmapCachePixels = Math.max(0, scene.bitmapCachePixels - bitmapEntryPixels(oldest));
+          releaseBitmapEntry(oldest);
+        }
+      } else {
+        // The just-built bitmaps remain valid for this frame, but are not retained.
       }
       return result;
     }

@@ -22,6 +22,7 @@
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-renderer-1",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-1",
+    "/static/tile-world/core/world-hud.js?v=world-hud-1",
     "/static/tile-world/core/tile-renderer.js?v=drawable-renderer-1"
   ];
 

@@ -15,7 +15,7 @@
     "/static/tile-world/core/tile-renderer.js?v=bitmap-cache-module-1"
   ];
 
-  versionedScripts.push("/static/new-world.js?v=world-state-modules-1");
+  versionedScripts.push("/static/new-world.js?v=ground-chunk-cache-1");
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {

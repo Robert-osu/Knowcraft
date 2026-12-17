@@ -105,7 +105,18 @@
           }
         }
 
-        components.push({ cells, definition: first.definition });
+        // Keep only cells that can connect this component to an adjacent
+        // 16x16 region. Interior cells never participate in cross-region joins.
+        const edgeCells = [];
+        for (const cell of cells) {
+          if (Math.floor(cell.x / 16) !== Math.floor((cell.x - 1) / 16) ||
+              Math.floor(cell.x / 16) !== Math.floor((cell.x + 1) / 16) ||
+              Math.floor(cell.y / 16) !== Math.floor((cell.y - 1) / 16) ||
+              Math.floor(cell.y / 16) !== Math.floor((cell.y + 1) / 16)) {
+            edgeCells.push(cell);
+          }
+        }
+        components.push({ cells, edgeCells, definition: first.definition });
       }
       return components;
     }
@@ -239,16 +250,24 @@
           parent[rootB] = rootA;
           if (rank[rootA] === rank[rootB]) rank[rootA] += 1;
         };
-        const cellOwners = new Map();
+        // Cross-region connectivity can only occur between edge cells.
+        // Avoid indexing or visiting every tile in every cached component.
+        const boundaryOwners = new Map();
         for (let componentIndex = 0; componentIndex < componentCount; componentIndex += 1) {
           const component = localRockComponents[componentIndex];
-          for (const cell of component.cells) cellOwners.set(cell.x + ',' + cell.y + ',' + cell.layerName, { componentIndex, cell });
+          for (const cell of component.edgeCells || []) {
+            boundaryOwners.set(cell.x + ',' + cell.y + ',' + cell.layerName, { componentIndex, cell });
+          }
         }
-        for (const owner of cellOwners.values()) {
+        for (const owner of boundaryOwners.values()) {
           const cell = owner.cell;
-          const right = cellOwners.get((cell.x + 1) + ',' + cell.y + ',' + cell.layerName);
-          const down = cellOwners.get(cell.x + ',' + (cell.y + 1) + ',' + cell.layerName);
-          for (const neighbor of [right, down]) {
+          // Check only right/down links that actually cross a 16x16 region edge.
+          const crossesRight = Math.floor(cell.x / 16) !== Math.floor((cell.x + 1) / 16);
+          const crossesDown = Math.floor(cell.y / 16) !== Math.floor((cell.y + 1) / 16);
+          const neighbors = [];
+          if (crossesRight) neighbors.push(boundaryOwners.get((cell.x + 1) + ',' + cell.y + ',' + cell.layerName));
+          if (crossesDown) neighbors.push(boundaryOwners.get(cell.x + ',' + (cell.y + 1) + ',' + cell.layerName));
+          for (const neighbor of neighbors) {
             if (neighbor && neighbor.componentIndex !== owner.componentIndex &&
                 neighbor.cell.cell.tileId === cell.cell.tileId && neighbor.cell.elevation === cell.elevation) {
               union(owner.componentIndex, neighbor.componentIndex);

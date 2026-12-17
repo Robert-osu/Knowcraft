@@ -711,18 +711,21 @@
   function drawFlashlight(width, height) {
     // The vignette is static for a given viewport size. Build it once on an
     // offscreen canvas instead of recreating a radial gradient every frame.
-    const cacheKey = width + "x" + height;
+    const pixelRatio = Math.max(1, Number(context.getTransform?.().a) || 1);
+    const pixelWidth = Math.max(1, Math.round(width * pixelRatio));
+    const pixelHeight = Math.max(1, Math.round(height * pixelRatio));
+    const cacheKey = pixelWidth + "x" + pixelHeight;
     let overlay = flashlightOverlayCache.get(cacheKey);
     if (!overlay) {
       const overlayCanvas = document.createElement("canvas");
-      overlayCanvas.width = width;
-      overlayCanvas.height = height;
+      overlayCanvas.width = pixelWidth;
+      overlayCanvas.height = pixelHeight;
       const overlayContext = overlayCanvas.getContext("2d", { alpha: true });
       if (!overlayContext) return;
-      const centerX = width / 2;
-      const centerY = height / 2;
-      const innerRadius = Math.min(width, height) * 0.19;
-      const outerRadius = Math.max(width, height) * 0.76;
+      const centerX = width * pixelRatio / 2;
+      const centerY = height * pixelRatio / 2;
+      const innerRadius = Math.min(width, height) * pixelRatio * 0.19;
+      const outerRadius = Math.max(width, height) * pixelRatio * 0.76;
       const vignette = overlayContext.createRadialGradient(
         centerX, centerY, innerRadius,
         centerX, centerY, outerRadius
@@ -732,7 +735,7 @@
       vignette.addColorStop(0.72, "rgba(4, 7, 15, 0.48)");
       vignette.addColorStop(1, "rgba(4, 7, 15, 0.72)");
       overlayContext.fillStyle = vignette;
-      overlayContext.fillRect(0, 0, width, height);
+      overlayContext.fillRect(0, 0, pixelWidth, pixelHeight);
       overlay = overlayCanvas;
       flashlightOverlayCache.set(cacheKey, overlay);
       while (flashlightOverlayCache.size > 4) {

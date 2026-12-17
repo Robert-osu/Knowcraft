@@ -691,27 +691,42 @@
     previousFrameTime = 0;
   }
 
-  function prepareTileSnap() {
-    const centerFor = (position, direction) => {
-      const tilePosition = (position - TILE_SIZE / 2) / TILE_SIZE;
-      if (direction > 0.001) return (Math.floor(tilePosition) + 1) * TILE_SIZE + TILE_SIZE / 2;
-      if (direction < -0.001) return (Math.ceil(tilePosition) - 1) * TILE_SIZE + TILE_SIZE / 2;
-      return Math.round(tilePosition) * TILE_SIZE + TILE_SIZE / 2;
-    };
-    settleTargetX = centerFor(player.x, lastMoveDx);
-    settleTargetY = centerFor(player.y, lastMoveDy);
-    if (tileWorld?.navigation && !tileWorld.navigation.isTileWalkable(
-      Math.floor(settleTargetX / TILE_SIZE), Math.floor(settleTargetY / TILE_SIZE)
-    )) {
-      settleTargetX = Math.floor(player.x / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
-      settleTargetY = Math.floor(player.y / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
-    }
-    settling = Math.hypot(settleTargetX - player.x, settleTargetY - player.y) > 0.75;
-    if (!settling) {
-      player.x = settleTargetX;
-      player.y = settleTargetY;
-    }
-  }
+  const playerControllerState = {
+    get player() { return player; },
+    set player(value) { player = value; }
+    get pressedKeys() { return pressedKeys; },
+    set pressedKeys(value) { pressedKeys = value; }
+    get tileWorld() { return tileWorld; },
+    set tileWorld(value) { tileWorld = value; }
+    get settling() { return settling; },
+    set settling(value) { settling = value; }
+    get settleTargetX() { return settleTargetX; },
+    set settleTargetX(value) { settleTargetX = value; }
+    get settleTargetY() { return settleTargetY; },
+    set settleTargetY(value) { settleTargetY = value; }
+    get lastMoveDx() { return lastMoveDx; },
+    set lastMoveDx(value) { lastMoveDx = value; }
+    get lastMoveDy() { return lastMoveDy; },
+    set lastMoveDy(value) { lastMoveDy = value; }
+    get collisionReturn() { return collisionReturn; },
+    set collisionReturn(value) { collisionReturn = value; }
+    get collisionBlockedDirection() { return collisionBlockedDirection; },
+    set collisionBlockedDirection(value) { collisionBlockedDirection = value; }
+    get movementPhase() { return movementPhase; },
+    set movementPhase(value) { movementPhase = value; }
+    get trailClock() { return trailClock; },
+    set trailClock(value) { trailClock = value; }
+  };
+  const playerController = window.KnowcraftTileWorld?.PlayerController?.create({
+    state: playerControllerState,
+    tileSize: TILE_SIZE,
+    moveSpeed: MOVE_SPEED,
+    directionStorageKey: DIRECTION_STORAGE_KEY,
+    onMovementLoop: () => startMovementLoop(),
+    onResize: () => resize(),
+    emitTrail: (dx, dy) => emitTrail(dx, dy)
+  });
+  if (!playerController) throw new Error("Player controller module must load before the game renderer");
 
   function movementTick(timestamp) {
     movementFrame = 0;
@@ -838,64 +853,10 @@
         expiredEffects = true;
       }
     }
-    if (dx || dy) {
-      const length = Math.hypot(dx, dy);
-      dx /= length;
-      dy /= length;
-      movementPhase += delta * 11;
-      const travel = collisionReturning
-        ? Math.min(MOVE_SPEED * delta * 1.35, settleDistance)
-        : settling
-          ? Math.min(MOVE_SPEED * delta, settleDistance)
-          : MOVE_SPEED * delta;
-      const nextX = player.x + dx * travel;
-      const nextY = player.y + dy * travel;
-
-      if (collisionReturning) {
-        // Recoil smoothly to the center of the tile without changing facing.
-        player.x = nextX;
-        player.y = nextY;
-        if (travel >= settleDistance - 0.001) {
-          player.x = collisionReturn.x;
-          player.y = collisionReturn.y;
-          collisionReturn = null;
-        }
-      } else {
-        const nextTileX = Math.floor(nextX / TILE_SIZE);
-        const nextTileY = Math.floor(nextY / TILE_SIZE);
-        const currentTileX = Math.floor(player.x / TILE_SIZE);
-        const currentTileY = Math.floor(player.y / TILE_SIZE);
-        const entersAnotherTile = nextTileX !== currentTileX || nextTileY !== currentTileY;
-        if (entersAnotherTile && tileWorld?.navigation &&
-            !tileWorld.navigation.isTileWalkable(nextTileX, nextTileY)) {
-          // Bump into the obstacle, then recoil to the center of this tile.
-          // Keep the attempted direction latched until the player releases or changes it.
-          const tileCenterX = currentTileX * TILE_SIZE + TILE_SIZE / 2;
-          const tileCenterY = currentTileY * TILE_SIZE + TILE_SIZE / 2;
-          // Preserve the last valid facing direction while recoiling from the obstacle.
-          collisionBlockedDirection = { x: dx, y: dy };
-          collisionReturn = { x: tileCenterX, y: tileCenterY };
-          settling = false;
-        } else {
-          player.x = nextX;
-          player.y = nextY;
-          if (hasMovementInput) {
-            player.facingAngle = Math.atan2(-dx, dy);
-          }
-        }
-      }
-      try { localStorage.setItem(DIRECTION_STORAGE_KEY, String(player.facingAngle)); }
-      catch (_) { /* Storage may be unavailable. */ }
-      trailClock += delta;
-      while (trailClock >= 0.055) {
-        emitTrail(dx, dy);
-        trailClock -= 0.055;
-      }
-      if (!collisionReturning && settling && travel >= settleDistance) {
-        player.x = settleTargetX;
-        player.y = settleTargetY;
-        settling = false;
-      }
+    const movement = playerController.advance({
+      dx, dy, delta, collisionReturning, hasMovementInput, settleDistance
+    });
+    if (movement.moved) {
       resize();
     } else if (trailParticles.length || scanRipples.length || miningEffects.length || expiredEffects) {
       // World effects still require a world redraw; the mining indicator does not.
@@ -939,13 +900,6 @@
     return { ...entity, tileX, tileY, maxHitPoints, currentHitPoints };
   }
 
-  function movementKey(event) {
-    const codeMap = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" };
-    if (codeMap[event.code]) return codeMap[event.code];
-    const key = String(event.key || "").toLowerCase();
-    return ["w", "a", "s", "d"].includes(key) ? key : "";
-  }
-
   // Capture at window level so the expanded overlay and its focused close button
   // cannot prevent the game from receiving movement keys. Use physical key codes
   // so WASD also works with non-English keyboard layouts.
@@ -973,28 +927,10 @@
       }
       return;
     }
-    const key = movementKey(event);
-    if (!key) return;
+    if (!playerController.movementKey(event)) return;
     event.preventDefault();
     if (miningMode !== "off") return;
-    pressedKeys.add(key);
-    // Turn immediately on input, even if the key is released before the next
-    // animation frame or the attempted step is blocked by an obstacle.
-    let facingX = 0;
-    let facingY = 0;
-    if (pressedKeys.has("a")) facingX -= 1;
-    if (pressedKeys.has("d")) facingX += 1;
-    if (pressedKeys.has("w")) facingY -= 1;
-    if (pressedKeys.has("s")) facingY += 1;
-    if (facingX || facingY) {
-      const facingLength = Math.hypot(facingX, facingY);
-      lastMoveDx = facingX / facingLength;
-      lastMoveDy = facingY / facingLength;
-      player.facingAngle = Math.atan2(-facingX, facingY);
-      try { localStorage.setItem(DIRECTION_STORAGE_KEY, String(player.facingAngle)); }
-      catch (_) { /* Storage may be unavailable. */ }
-    }
-    startMovementLoop();
+    playerController.handleKeyDown(event);
   }, true);
 
   window.addEventListener("keyup", event => {
@@ -1009,17 +945,7 @@
       startMovementLoop();
       return;
     }
-    const key = movementKey(event);
-    if (!key) return;
-    pressedKeys.delete(key);
-    if (!pressedKeys.size) {
-      // A blocked direction must not remain latched after the player releases
-      // all movement keys; otherwise the next attempt in that direction can
-      // be rejected before the movement loop gets a chance to clear the latch.
-      collisionBlockedDirection = null;
-      prepareTileSnap();
-      startMovementLoop();
-    }
+    if (!playerController.handleKeyUp(event)) return;
   }, true);
 
   window.addEventListener("blur", () => {

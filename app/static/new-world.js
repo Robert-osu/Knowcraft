@@ -693,27 +693,27 @@
 
   const playerControllerState = {
     get player() { return player; },
-    set player(value) { player = value; }
+    set player(value) { player = value; },
     get pressedKeys() { return pressedKeys; },
-    set pressedKeys(value) { pressedKeys = value; }
+    set pressedKeys(value) { pressedKeys = value; },
     get tileWorld() { return tileWorld; },
-    set tileWorld(value) { tileWorld = value; }
+    set tileWorld(value) { tileWorld = value; },
     get settling() { return settling; },
-    set settling(value) { settling = value; }
+    set settling(value) { settling = value; },
     get settleTargetX() { return settleTargetX; },
-    set settleTargetX(value) { settleTargetX = value; }
+    set settleTargetX(value) { settleTargetX = value; },
     get settleTargetY() { return settleTargetY; },
-    set settleTargetY(value) { settleTargetY = value; }
+    set settleTargetY(value) { settleTargetY = value; },
     get lastMoveDx() { return lastMoveDx; },
-    set lastMoveDx(value) { lastMoveDx = value; }
+    set lastMoveDx(value) { lastMoveDx = value; },
     get lastMoveDy() { return lastMoveDy; },
-    set lastMoveDy(value) { lastMoveDy = value; }
+    set lastMoveDy(value) { lastMoveDy = value; },
     get collisionReturn() { return collisionReturn; },
-    set collisionReturn(value) { collisionReturn = value; }
+    set collisionReturn(value) { collisionReturn = value; },
     get collisionBlockedDirection() { return collisionBlockedDirection; },
-    set collisionBlockedDirection(value) { collisionBlockedDirection = value; }
+    set collisionBlockedDirection(value) { collisionBlockedDirection = value; },
     get movementPhase() { return movementPhase; },
-    set movementPhase(value) { movementPhase = value; }
+    set movementPhase(value) { movementPhase = value; },
     get trailClock() { return trailClock; },
     set trailClock(value) { trailClock = value; }
   };

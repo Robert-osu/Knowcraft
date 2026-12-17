@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "stages": [
+    {
+      "id": "square-robot-stage-1",
+      "file": "stages/square-robot-stage-1.json"
+    }
+  ]
+}

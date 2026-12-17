@@ -251,10 +251,11 @@
       renderStats.shadowCacheHit = false;
       renderStats.shadowFallbackGroups = 0;
       renderStats.shadowBitmapCount = 0;
-      const shadowSplitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : null;
-      shadowRenderer.drawVisibleShadowChunks(context, frontContext, scene, clusters,
+      // Rock shadows lie on the ground: keep them beneath the explorer instead
+      // of switching the whole connected formation between depth layers.
+      shadowRenderer.drawVisibleShadowChunks(context, context, scene, clusters,
         tileWidth, tileHeight, zoom, worldX, worldY, width, height,
-        offsetX, offsetY, shadowSplitDepth);
+        offsetX, offsetY, null);
       renderStats.shadowMs = clock() - shadowStartedAt;
       const drawableStartedAt = clock();
       // Draw rocks and props directly. Keep scene preparation and shadow handling

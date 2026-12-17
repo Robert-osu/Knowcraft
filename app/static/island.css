@@ -77,6 +77,15 @@
 }
 .island-game-frame canvas:active { cursor: grabbing; }
 
+/* The expanded 2D world is a separate viewport canvas, not the compact
+   sidebar canvas moved into the modal. Its UI canvas remains an overlay. */
+.island-game-frame canvas.island-viewport-canvas,
+.island-game-frame canvas.island-viewport-canvas:active {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
 /* The UI canvas must stay transparent above the world canvas.
    The generic game-canvas background below would otherwise tint the whole viewport. */
 .island-game-frame canvas#sidebar-world-ground-canvas,

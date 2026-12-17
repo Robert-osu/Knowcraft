@@ -511,9 +511,10 @@
       renderStats.shadowGroups = shadowGroups.length;
       renderStats.drawables = drawables.length;
       const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : 0;
-      const splitIndex = depthSplit
+      const splitCandidate = depthSplit
         ? drawables.findIndex(item => item.depth > splitDepth)
-        : drawables.length;
+        : -1;
+      const splitIndex = splitCandidate < 0 ? drawables.length : splitCandidate;
       const rasterCacheEnabled = sceneCacheEnabled && depthSplit && view.rasterizeScene !== false;
       const rasterRatio = Math.max(0.35, Math.min(
         Number(context.getTransform?.().a) || 1,

@@ -1,0 +1,41 @@
+{
+  "id": "current-explorer",
+  "name": "Текущий персонаж",
+  "status": "draft",
+  "kind": "existing_player_character",
+  "description": "Существующая начальная конструкция игрока в 2D-мире Knowcraft. Это уже используемый игровой персонаж, а не новая модель.",
+  "implementation": {
+    "world_script": "app/static/new-world.js",
+    "sprite": "/static/worlds/2d/characters/explorer.svg",
+    "sprite_source": "app/static/worlds/2d/characters/explorer.svg",
+    "sprite_view_box": "0 0 32 32"
+  },
+  "appearance": {
+    "style": "top_down_2d",
+    "silhouette": "compact_round_chassis",
+    "body": "single_piece_round_mechanical_chassis",
+    "sensor": "single_directional_optical_sensor",
+    "status_indicator": "small_rear_status_light",
+    "primary_colors": [
+      "silver",
+      "blue",
+      "cyan"
+    ]
+  },
+  "starting_state": {
+    "reuse_existing_character": true,
+    "replace_existing_movement": false,
+    "grant_new_abilities": false,
+    "initial_attribute_overrides": {},
+    "initial_skill_overrides": {}
+  },
+  "evolution": {
+    "branch_id": "branch-01",
+    "entry_node_id": null
+  },
+  "notes": [
+    "Описание внешности основано на текущем explorer.svg.",
+    "Техническая ссылка фиксирует существующую реализацию; игровые механики и управление этим изменением не затрагиваются.",
+    "Характеристики, навыки и способности начальной формы пока не переопределяются."
+  ]
+}

@@ -199,7 +199,7 @@ pub fn build_scene_mesh(
         let x = f32::from(tile.local_x) * TILE_SIZE;
         let y = f32::from(tile.local_y) * TILE_SIZE;
         let elevation = f32::from(tile.elevation);
-        for step in (1..=5).rev() {
+        for step in (1_u8..=5).rev() {
             let alpha = 0.035 + f32::from(6 - step) * 0.018;
             let shadow_x = x + elevation * 0.48 + f32::from(step) * TILE_SIZE * 0.13;
             let shadow_y = y - elevation * 0.28 - f32::from(step) * TILE_SIZE * 0.075;
@@ -285,7 +285,7 @@ mod tests {
         // Earth: 6, five shadow layers: 30, cliff face + top: 12,
         // crystal prop: 6 vertices.
         assert_eq!(mesh.vertices.len(), 54);
-        assert_eq!(mesh.vertices[6].color[3], 0.053);
+        assert!((mesh.vertices[6].color[3] - 0.053).abs() < 1e-6);
         assert_eq!(mesh.vertices[36].position, [TILE_SIZE, -23.0]);
         assert_eq!(mesh.vertices[42].position, [TILE_SIZE, -23.0]);
         assert_eq!(mesh.vertices[48].position, [2.0 * TILE_SIZE - 12.0, -28.0]);

@@ -499,7 +499,7 @@
         scene = { clusters, propCells, shadowGroups, drawables };
         if (sceneCacheEnabled) {
           mapSceneCaches.set(cacheKey, scene);
-          while (mapSceneCaches.size > 4) {
+          while (mapSceneCaches.size > 2) {
             mapSceneCaches.delete(mapSceneCaches.keys().next().value);
           }
         }

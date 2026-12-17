@@ -945,6 +945,12 @@
         preparedSceneCaches.set(map, mapSceneCaches);
       }
       let scene = sceneCacheEnabled ? mapSceneCaches.get(cacheKey) : null;
+      if (scene && mapSceneCaches) {
+        // Refresh insertion order on hits so the four-scene limit behaves as
+        // LRU rather than evicting a frequently revisited region by age alone.
+        mapSceneCaches.delete(cacheKey);
+        mapSceneCaches.set(cacheKey, scene);
+      }
       const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
       const renderStats = {
         cacheHit: Boolean(scene),

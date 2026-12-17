@@ -3,6 +3,12 @@
 
   const REGISTRY_URL = "/static/worlds/2d/evolution/index.json";
 
+  // Reusable heading copy: title and supporting text form one two-line heading.
+  const EVOLUTION_CHOICE_HEADING = {
+    title: "Выберите направление эволюции",
+    description: "Ваш робот обладает уникальным потенциалом. Кем он станет?",
+  };
+
   const element = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -38,10 +44,10 @@
 
     const heading = element("div", "evolution-choice-heading");
     const eyebrow = element("div", "evolution-choice-eyebrow", "KNOWCRAFT · ЭВОЛЮЦИЯ");
-    const title = element("h1", "", "Выберите направление эволюции");
+    const title = element("h1", "", EVOLUTION_CHOICE_HEADING.title);
     title.id = "evolution-choice-title";
     const description = element("p", "evolution-choice-description",
-      "Ваш робот обладает уникальным потенциалом. Кем он станет?");
+      EVOLUTION_CHOICE_HEADING.description);
     description.id = "evolution-choice-description";
     heading.append(eyebrow, title, description);
     header.append(headerArtwork, heading);

@@ -156,7 +156,7 @@ Only make WebGPU the default after parity, performance, and fallback gates pass.
 
 - Confirm the WASM compile check is green and build the wasm-pack package.
 - Replace the deterministic fixture with a JS adapter that sends the real terrain chunk data. The current game uses generated `earth` / `stone-cliff` / `crystal-cluster` tile IDs and has a 32×32 tile ground-chunk cache; the exact texture/variation/prop data contract still needs to be mapped.
-- Add camera and viewport uniforms, resize/DPR handling, atlas textures, tile variation transforms, and persistent GPU buffer updates.
+- Add viewport resize/DPR handling, atlas textures, tile variation transforms, and persistent GPU buffer updates.
 - Port depth-sorted rock/crystal drawables and their mining invalidation.
 - Port spatially chunked shadow geometry/textures and front/back compositing.
 - Port character/effects, then add device-loss handling and a real Canvas fallback selection path.
@@ -168,8 +168,10 @@ The current test page is a technical proof of the GPU path, not a game renderer.
 
 - The WebGPU terrain pipeline now uses an explicit camera uniform instead of hard-coded clip-space conversion in the shader.
 - Added a JavaScript adapter for the existing `KnowcraftTileWorld.TileMap`. It exports 32×32 ground chunks as compact four-byte tile records and computes a per-chunk fingerprint so unrelated map edits do not invalidate every chunk.
-- The adapter currently recognizes `earth`, `stone-cliff`, and `crystal-cluster`. This is a data bridge only; the current game still renders through Canvas 2D.
-- CI run 10 confirmed the earlier WASM target build after fixing the `wgpu 24` `request_device` call. The follow-up WASM build including the camera uniform and bind group passed GitHub Actions (run 16).
+- The adapter currently recognizes `earth`, `stone-cliff`, and `crystal-cluster`. It emits compact `[local_x, local_y, tile_kind, flags]` byte records; Rust validates and decodes the same ABI before generating a chunk mesh.
+- The WASM `start(canvas_id, tile_records)` API now accepts a `Uint8Array` from JavaScript. The standalone test page sends a 32×32 byte-packed chunk through this API.
+- The game loads the lightweight JS TileMap adapter before `new-world.js`; it does not yet initialize the Rust renderer or change `/game` rendering.
+- CI run 10 confirmed the earlier WASM target build after fixing the `wgpu 24` `request_device` call. The follow-up WASM build including the camera uniform and bind group passed GitHub Actions (run 16). A new build covering the packed tile-data ABI is queued.
 
 ### Integration constraint
 

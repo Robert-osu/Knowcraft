@@ -46,9 +46,9 @@
             ? cluster.definition.getSourceRect()
             : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
                 width: cluster.definition.width, height: cluster.definition.height };
-          rockSurfaceRenderer.drawRockSideFaces(bitmapContext, cluster.cells, cluster.definition, source,
+          drawRockSideFaces(bitmapContext, cluster.cells, cluster.definition, source,
             tileWidth, tileHeight, zoom, originX, originY, 0, 0, elevationAt, transformFor);
-          rockSurfaceRenderer.drawRockTop(bitmapContext, cluster.cells, cluster.definition, source,
+          drawRockTop(bitmapContext, cluster.cells, cluster.definition, source,
             tileWidth, tileHeight, zoom, originX, originY, 0, 0);
         }
         return { canvas, originX, originY, width: pixelWidth, height: pixelHeight };
@@ -92,10 +92,10 @@
             ? cluster.definition.getSourceRect()
             : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
                 width: cluster.definition.width, height: cluster.definition.height };
-          rockSurfaceRenderer.drawRockSideFaces(targetContext, visibleCluster.cells, cluster.definition, source,
+          drawRockSideFaces(targetContext, visibleCluster.cells, cluster.definition, source,
             map.tileWidth * zoom, map.tileHeight * zoom, zoom, worldX, worldY,
             offsetX, offsetY, elevationAt, transformFor);
-          rockSurfaceRenderer.drawRockTop(targetContext, visibleCluster.cells, cluster.definition, source,
+          drawRockTop(targetContext, visibleCluster.cells, cluster.definition, source,
             map.tileWidth * zoom, map.tileHeight * zoom, zoom, worldX, worldY, offsetX, offsetY);
         }
       }

@@ -29,6 +29,7 @@
     "/static/tile-world/core/world-loop.js?v=world-loop-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=tile-scene-preparer-1",
     "/static/tile-world/core/world-mining-controller.js?v=world-mining-controller-1",
+    "/static/tile-world/core/world-scan-controller.js?v=world-scan-controller-1",
     "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"
   ];
 

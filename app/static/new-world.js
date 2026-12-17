@@ -532,13 +532,20 @@
     const startY = Math.floor(worldTop / TILE_SIZE) - 1;
     const endX = Math.ceil((worldLeft + width) / TILE_SIZE) + 1;
     const endY = Math.ceil((worldTop + height) / TILE_SIZE) + 1;
+    let addedObstacle = false;
     for (let y = startY; y < endY; y += 1) {
       for (let x = startX; x < endX; x += 1) {
         if (!tileWorld.map.getTile(x, y, "ground")) {
-          tileWorld.map.setTile(x, y, tileIdFor(x, y), "ground");
+          const tileId = tileIdFor(x, y);
+          tileWorld.map.setTile(x, y, tileId, "ground");
+          if (tileId === "stone-cliff" || tileId === "crystal-cluster") addedObstacle = true;
         }
       }
     }
+    // The obstacle scene is cached independently of map.revision. Bump its
+    // revision when newly explored cells introduce renderable obstacles, so
+    // the next frame cannot keep a stale scene that omits those cells.
+    if (addedObstacle) obstacleSceneRevision += 1;
   }
 
   function rebuildGroundBuffer(width, height, ratio) {
@@ -1306,7 +1313,7 @@
       { text: `WORLD: ${renderFps}`, color: renderFps === 0 ? "#aab7c4" : renderFps >= 50 ? "#65e6a1" : renderFps >= 30 ? "#ffd166" : "#ff6b6b" },
       { text: `DRAW: ${renderTimeMs.toFixed(1)} ms`, color: !renderSampleHasFrames ? "#aab7c4" : renderTimeMs <= 8 ? "#65e6a1" : renderTimeMs <= 16.7 ? "#ffd166" : "#ff6b6b" },
       { text: lastObstacleRenderStats
-          ? `OBS: ${lastObstacleRenderStats.cacheHit ? "HIT" : "BUILD"} P${lastObstacleRenderStats.prepareMs.toFixed(1)} S${lastObstacleRenderStats.shadowMs.toFixed(1)} D${lastObstacleRenderStats.drawableMs.toFixed(1)}`
+          ? `OBS: ${lastObstacleRenderStats.cacheHit ? "SC" : "SB"} SH${lastObstacleRenderStats.shadowCacheHit ? "H" : "B"} DR${lastObstacleRenderStats.drawableCacheHit ? "H" : "B"} F${lastObstacleRenderStats.drawableFallbackItems || 0}/${lastObstacleRenderStats.shadowFallbackGroups || 0} P${lastObstacleRenderStats.prepareMs.toFixed(1)} S${lastObstacleRenderStats.shadowMs.toFixed(1)} D${lastObstacleRenderStats.drawableMs.toFixed(1)}`
           : "OBS: --", color: "#9ed8ff" }
     ];
     const metricGap = 12;

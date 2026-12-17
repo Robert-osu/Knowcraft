@@ -94,3 +94,21 @@ test("collectChunk uses the game's procedural fallback for unloaded cells", () =
   assert.equal(chunk.tiles[2], 1);
   assert.equal(chunk.tiles[6], 0);
 });
+
+
+test("collectSceneChunk encodes cliff elevation and lower-neighbor height", () => {
+  const map = createMap(new Map([
+    ["2:3", { x: 2, y: 3, tileId: "stone-cliff" }],
+    ["2:4", { x: 2, y: 4, tileId: "earth" }],
+    ["4:5", { x: 4, y: 5, tileId: "crystal-cluster" }]
+  ]));
+  const chunk = adapter.collectSceneChunk(map, 0, 0);
+  assert.equal(chunk.records.length, 1024 * 6);
+  const cliffOffset = (3 * 32 + 2) * 6;
+  assert.deepEqual(Array.from(chunk.records.slice(cliffOffset, cliffOffset + 6)),
+    [2, 3, 1, chunk.records[cliffOffset + 3], 23, 0]);
+  const crystalOffset = (5 * 32 + 4) * 6;
+  assert.equal(chunk.records[crystalOffset + 2], 2);
+  assert.equal(chunk.records[crystalOffset + 4], 0);
+  assert.equal(chunk.revision, adapter.collectSceneChunk(map, 0, 0).revision);
+});

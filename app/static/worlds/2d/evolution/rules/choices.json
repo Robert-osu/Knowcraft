@@ -1,0 +1,18 @@
+{
+  "status": "placeholder",
+  "default_policy": null,
+  "choice_schema": {
+    "id": "",
+    "title": "",
+    "description": "",
+    "options": [],
+    "selection_limit": 1,
+    "reversible": null,
+    "prerequisites": []
+  },
+  "graph_links": {
+    "allow_multiple_parents": true,
+    "allow_shared_nodes": true
+  },
+  "notes": "Правила взаимоисключения, повторного выбора и пересечения веток будут определены отдельно."
+}

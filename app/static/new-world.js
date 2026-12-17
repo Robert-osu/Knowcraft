@@ -446,7 +446,6 @@
       seed: (tileX * 73856093) ^ (tileY * 19349663)
     });
     if (miningEffects.length > 8) miningEffects.shift();
-    startMovementLoop();
   }
 
   function drawMiningStatus(width, height) {
@@ -882,7 +881,7 @@
         settling = false;
       }
       resize();
-    } else if (trailParticles.length || scanRipples.length || expiredEffects) {
+    } else if (miningHeld || trailParticles.length || scanRipples.length || expiredEffects) {
       // Redraw once after the final effect expires so stale pixels are cleared.
       resize();
     }

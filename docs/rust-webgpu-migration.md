@@ -169,7 +169,7 @@ The current test page is a technical proof of the GPU path, not a game renderer.
 - The WebGPU terrain pipeline now uses an explicit camera uniform instead of hard-coded clip-space conversion in the shader.
 - Added a JavaScript adapter for the existing `KnowcraftTileWorld.TileMap`. It exports 32×32 ground chunks as compact four-byte tile records and computes a per-chunk fingerprint so unrelated map edits do not invalidate every chunk.
 - The adapter currently recognizes `earth`, `stone-cliff`, and `crystal-cluster`. This is a data bridge only; the current game still renders through Canvas 2D.
-- CI run 10 confirmed the earlier WASM target build after fixing the `wgpu 24` `request_device` call. A newer build including the camera pipeline is running separately.
+- CI run 10 confirmed the earlier WASM target build after fixing the `wgpu 24` `request_device` call. The follow-up WASM build including the camera uniform and bind group passed GitHub Actions (run 16).
 
 ### Integration constraint
 

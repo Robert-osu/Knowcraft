@@ -165,14 +165,16 @@
     const bufferHeight = Math.max(1, Math.ceil(height * 3));
     const worldLeft = Math.floor((player.x - bufferWidth / 2) / TILE_SIZE) * TILE_SIZE;
     const worldTop = Math.floor((player.y - bufferHeight / 2) / TILE_SIZE) * TILE_SIZE;
-    const pixelWidth = Math.ceil(bufferWidth * ratio);
-    const pixelHeight = Math.ceil(bufferHeight * ratio);
+    // Bound the offscreen cache memory on high-DPI, expanded viewports.
+    const bufferScale = Math.min(ratio, Math.sqrt(8000000 / (bufferWidth * bufferHeight)));
+    const pixelWidth = Math.ceil(bufferWidth * bufferScale);
+    const pixelHeight = Math.ceil(bufferHeight * bufferScale);
     const buffer = document.createElement("canvas");
     buffer.width = pixelWidth;
     buffer.height = pixelHeight;
     const bufferContext = buffer.getContext("2d", { alpha: false });
     if (!bufferContext) return;
-    bufferContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    bufferContext.setTransform(bufferScale, 0, 0, bufferScale, 0, 0);
     bufferContext.fillStyle = GROUND_COLOR;
     bufferContext.fillRect(0, 0, bufferWidth, bufferHeight);
     ensureVisibleTiles(bufferWidth, bufferHeight, worldLeft, worldTop);
@@ -188,13 +190,14 @@
     });
     groundBuffer = buffer;
     groundBufferBounds = { left: worldLeft, top: worldTop, width: bufferWidth, height: bufferHeight };
-    groundBufferScale = ratio;
+    groundBufferScale = bufferScale;
   }
 
   function drawCachedGround(width, height, worldLeft, worldTop) {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const expectedScale = Math.min(ratio, Math.sqrt(8000000 / (width * 3 * height * 3)));
     const bounds = groundBufferBounds;
-    const needsRebuild = !groundBuffer || !bounds || groundBufferScale !== ratio ||
+    const needsRebuild = !groundBuffer || !bounds || Math.abs(groundBufferScale - expectedScale) > 0.001 ||
       worldLeft < bounds.left || worldTop < bounds.top ||
       worldLeft + width > bounds.left + bounds.width ||
       worldTop + height > bounds.top + bounds.height;
@@ -204,11 +207,11 @@
       context.fillRect(0, 0, width, height);
       return;
     }
-    const sourceX = Math.round((worldLeft - groundBufferBounds.left) * ratio);
-    const sourceY = Math.round((worldTop - groundBufferBounds.top) * ratio);
+    const sourceX = Math.round((worldLeft - groundBufferBounds.left) * groundBufferScale);
+    const sourceY = Math.round((worldTop - groundBufferBounds.top) * groundBufferScale);
     context.drawImage(
       groundBuffer,
-      sourceX, sourceY, Math.round(width * ratio), Math.round(height * ratio),
+      sourceX, sourceY, Math.round(width * groundBufferScale), Math.round(height * groundBufferScale),
       0, 0, width, height
     );
   }

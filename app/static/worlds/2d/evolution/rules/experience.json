@@ -1,11 +1,17 @@
 {
-  "status": "placeholder",
-  "progression_type": "incremental",
+  "status": "draft",
+  "progression_type": "power",
   "award_conditions": [],
   "formulas": {
     "experience_per_action": null,
-    "experience_required_for_next_level": null
+    "experience_required_for_next_level": {
+      "formula": "A * level^B",
+      "base_xp": 100,
+      "exponent": 1.5,
+      "rounding": "nearest_integer",
+      "description": "Опыт, необходимый для перехода с текущего уровня навыка на следующий. Уровень навыка и накопленный опыт учитываются отдельно для каждого навыка."
+    }
   },
   "anti_exploit_rules": [],
-  "notes": "Опыт начисляется за действия с миром. Точные формулы, масштабирование и защита от повторного фарма ещё не согласованы."
+  "notes": "Формула прогрессии навыков согласована: XP(L) = 100 * L^1.5, где L — текущий уровень навыка. Опыт начисляется отдельно за соответствующие действия. Правила начисления опыта за действия, масштабирование и защита от повторного фарма ещё не согласованы."
 }

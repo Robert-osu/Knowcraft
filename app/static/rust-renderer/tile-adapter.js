@@ -1,4 +1,4 @@
-(() => {
+((root) => {
   "use strict";
 
   const CHUNK_TILES = 32;
@@ -109,11 +109,13 @@
     });
   }
 
-  window.KnowcraftRustTileAdapter = Object.freeze({
+  const api = Object.freeze({
     CHUNK_TILES,
     TILE_IDS,
     collectChunk,
     createTextureAtlas,
     variationFlags
   });
-})();
+  root.KnowcraftRustTileAdapter = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);

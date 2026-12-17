@@ -46,4 +46,4 @@ The page checks WebGPU support, loads the generated WASM package, and asks Rust/
 - One-time vertex-buffer upload for the test chunk
 - Explicit error reporting in the test page
 
-Not implemented yet: automatically streaming the live TileMap bridge into the persistent renderer, entity/depth and shadow pipelines, full camera/DPR synchronization with the game, device-loss recovery, and Canvas fallback compositing in `/game`. These are subsequent migration steps and must be validated against the existing game scene before activation.
+Not implemented yet: continuously streaming visible/dirty TileMap chunks into the persistent renderer, entity/depth and shadow pipelines, full camera/DPR synchronization with the game, device-loss recovery, and replacing the production Canvas world with WebGPU while retaining Canvas fallback. These are subsequent migration steps and must be validated against the existing game scene before activation.

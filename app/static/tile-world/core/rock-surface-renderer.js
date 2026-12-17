@@ -150,22 +150,26 @@
       function drawRockTop(context, cluster, definition, source, tileWidth, tileHeight,
         zoom, worldX, worldY, offsetX, offsetY) {
         const elevation = cluster[0].elevation;
-        const rectangles = cluster.map(cell => {
-          const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
-          const groundY = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY;
-          return { x, y: groundY - elevation * zoom };
-        });
-  
-        const bounds = rectangles.reduce((result, rect) => ({
-          left: Math.min(result.left, rect.x),
-          top: Math.min(result.top, rect.y),
-          right: Math.max(result.right, rect.x + tileWidth),
-          bottom: Math.max(result.bottom, rect.y + tileHeight)
-        }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
-  
+        const elevationOffset = elevation * zoom;
+        const tileStepX = tileWidth;
+        const tileStepY = tileHeight;
+        const mapTileWidth = tileWidth / zoom;
+        const mapTileHeight = tileHeight / zoom;
+        const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+
+        // Build the clipping path and its bounds in one pass. Avoid allocating
+        // a rectangle object for every rock cell on every rendered frame.
         context.save();
         context.beginPath();
-        rectangles.forEach(rect => context.rect(rect.x, rect.y, tileWidth, tileHeight));
+        for (const cell of cluster) {
+          const x = (cell.x * mapTileWidth - worldX) * zoom + offsetX;
+          const y = (cell.y * mapTileHeight - worldY) * zoom + offsetY - elevationOffset;
+          context.rect(x, y, tileStepX, tileStepY);
+          if (x < bounds.left) bounds.left = x;
+          if (y < bounds.top) bounds.top = y;
+          if (x + tileStepX > bounds.right) bounds.right = x + tileStepX;
+          if (y + tileStepY > bounds.bottom) bounds.bottom = y + tileStepY;
+        }
         context.clip();
   
         // Tile the source at a fixed world-space scale and origin. Neither the

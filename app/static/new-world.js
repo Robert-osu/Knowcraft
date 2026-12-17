@@ -165,7 +165,7 @@
     explorerImage.onerror = () => {
       if (spritePath !== DEFAULT_PLAYER_SPRITE) setPlayerSprite(DEFAULT_PLAYER_SPRITE);
     };
-    explorerImage.src = spritePath + (spritePath.includes("?") ? "&" : "?") + "v=player-sprite-2";
+    explorerImage.src = spritePath + (spritePath.includes("?") ? "&" : "?") + "v=player-sprite-3";
     resize();
   }
 

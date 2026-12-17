@@ -701,13 +701,8 @@
       canvas.height = pixelHeight;
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (uiCanvas.width !== pixelWidth || uiCanvas.height !== pixelHeight) {
-      uiCanvas.width = pixelWidth;
-      uiCanvas.height = pixelHeight;
-    }
-    uiContext.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawGround(width, height);
-    drawMiningStatus(width, height);
+    drawUIStatus();
   }
 
   function isTypingTarget(target) {
@@ -1169,6 +1164,7 @@
     gameFrame = document.createElement("div");
     gameFrame.className = "island-game-frame";
     gameFrame.dataset.gameFrame = "topdown-2d";
+    gameFrame.style.position = "relative";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-label", "Новый мир");

@@ -14,7 +14,7 @@
 </head>
 <body>
   <h1>Rust + WebAssembly + WebGPU</h1>
-  <p>Изолированная проверка нового GPU-пути. Игровой Canvas 2D-рендерер не используется и не изменяется.</p>
+  <p>Изолированная проверка WebGPU-пути на тестовом чанке 32×32. Игровой Canvas 2D-рендерер не используется и не изменяется.</p>
   <canvas id="rust-webgpu-canvas" width="1280" height="720"></canvas>
   <p id="status" role="status">Загрузка WASM-модуля…</p>
   <p><a href="/">Вернуться в Knowcraft</a></p>
@@ -28,7 +28,7 @@
         const wasm = await import("/static/rust-renderer/pkg/rust_renderer.js");
         await wasm.default();
         await wasm.start(canvas.id);
-        status.textContent = "Успешно: тестовый треугольник отрисован через Rust/WASM + WebGPU.";
+        status.textContent = "Успешно: тестовый чанк 32×32 отрисован через Rust/WASM + WebGPU.";
       } catch (error) {
         console.error("Rust WebGPU test failed:", error);
         status.textContent = "Не удалось запустить WebGPU-прототип: " + (error?.message || String(error));

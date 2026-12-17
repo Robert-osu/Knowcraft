@@ -96,6 +96,10 @@
         character.src = option.image;
         character.alt = option.image_alt || option.name || "";
         character.draggable = false;
+        const imageScale = Number(option.image_scale);
+        if (Number.isFinite(imageScale) && imageScale > 0 && imageScale <= 1) {
+          character.style.transform = "scale(" + imageScale + ")";
+        }
         character.onerror = () => {
           character.remove();
           characterArea.classList.add("is-image-missing");

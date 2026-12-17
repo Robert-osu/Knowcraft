@@ -364,19 +364,10 @@
             cells.push(cell);
           }
           for (const cells of fragments.values()) {
-            // Depth-sort each spatial fragment by its own lowest row.
-            // A large connected formation may span many Y coordinates; using
-            // the whole cluster's maxY made every fragment switch layers
-            // together as the player moved vertically.
-            let fragmentMaxY = -Infinity;
-            for (const cell of cells) {
-              if (cell.y > fragmentMaxY) fragmentMaxY = cell.y;
-            }
-            const fragmentDepth = fragmentMaxY * map.tileHeight + map.tileHeight * 0.43;
             rockDrawables.push({
               type: "rock",
-              depth: fragmentDepth * zoom,
-              cluster: { ...cluster, cells, depth: fragmentDepth }
+              depth: cluster.depth * zoom,
+              cluster: { ...cluster, cells }
             });
           }
         }

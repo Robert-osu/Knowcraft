@@ -22,6 +22,22 @@
         const cy = effect.y - worldTop;
         const reach = tileSize * (0.3 + progress * 0.42);
 
+        if (effect.damageDealt > 0) {
+          const damageText = Number(effect.damageDealt.toFixed(2)).toString();
+          const rise = Math.min(effect.age / effectLifetime, 1) * tileSize * 0.55;
+          context.save();
+          context.globalAlpha = fade;
+          context.font = "700 9px system-ui, sans-serif";
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          context.lineWidth = 2.5;
+          context.strokeStyle = "rgba(5, 12, 20, 0.9)";
+          context.strokeText(damageText, cx, cy - tileSize * 0.48 - rise);
+          context.fillStyle = "#8cefff";
+          context.fillText(damageText, cx, cy - tileSize * 0.48 - rise);
+          context.restore();
+        }
+
         context.save();
         context.translate(cx, cy);
         context.rotate(effect.angle);

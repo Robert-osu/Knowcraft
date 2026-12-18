@@ -98,6 +98,7 @@
         return;
       }
       try {
+        activeCommandTaskId = null;
         gameAgent.cancel();
         respond("Остановила все текущие действия робота и отменила очередь задач.");
       } catch (error) {

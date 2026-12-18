@@ -455,7 +455,7 @@
       assistantPanelFrame.setAttribute("preserveAspectRatio", "none");
       assistantPanelFrame.setAttribute("aria-hidden", "true");
       const assistantPanelOutline = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      assistantPanelOutline.setAttribute("d", "M 99 16 V 6 L 94 1 H 43 L 38 -7 H 6 L 1 -2 V 94 L 6 99 H 94 L 99 94 V 84");
+      assistantPanelOutline.setAttribute("d", "M 99 16 V 6 L 94 1 H 43 L 35 -7 H 6 L 1 -2 V 94 L 6 99 H 94 L 99 94 V 84");
       assistantPanelFrame.append(assistantPanelOutline);
 
       assistantWidget.append(assistantPanelFrame, assistantDialog, assistantChoices, assistantSprite);

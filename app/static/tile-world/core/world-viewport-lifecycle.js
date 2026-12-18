@@ -329,7 +329,7 @@
         }
         .knowcraft-assistant-input-form {
           position: relative;
-          width: 100%;
+          width: calc(100% - 16px);
           align-self: flex-start;
           pointer-events: auto;
         }

@@ -27,6 +27,7 @@
       const targetX = tileX * tileSize + tileSize / 2;
       const targetY = tileY * tileSize + tileSize / 2;
       let breaks = false;
+      let hitMineable = false;
       let remainingHitPoints = null;
       let maxHitPoints = null;
 
@@ -35,6 +36,7 @@
         const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
         const entity = tileWorld.entityRegistry.get(entityId);
         if (entity?.properties?.mineable && mineableIds.has(entityId)) {
+          hitMineable = true;
           maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);
           const currentHitPoints = durabilityState.getHitPoints(tileX, tileY, maxHitPoints);
           remainingHitPoints = Math.max(0, currentHitPoints - 1);
@@ -63,6 +65,7 @@
         seed: (tileX * 73856093) ^ (tileY * 19349663)
       });
       if (effects.length > 8) effects.shift();
+      return hitMineable;
     }
 
     return Object.freeze({ strike });

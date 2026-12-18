@@ -169,15 +169,6 @@
     resize();
   }
 
-  window.addEventListener("knowcraft:player-sprite-change", event => {
-    const sprite = event.detail?.sprite || DEFAULT_PLAYER_SPRITE;
-    const spriteSize = event.detail?.spriteSize || TILE_SIZE;
-    setPlayerSprite(sprite, spriteSize);
-    try {
-      localStorage.setItem("knowcraft-selected-player-sprite", sprite);
-      localStorage.setItem("knowcraft-selected-player-sprite-size", String(spriteSize));
-    } catch (_) { /* Storage may be unavailable. */ }
-  });
   const pressedKeys = new Set();
   const MOVE_SPEED = 150;
   let modalPaused = false;
@@ -455,17 +446,7 @@
       if (explorerImage.src.endsWith(DEFAULT_PLAYER_SPRITE)) return;
       setPlayerSprite(DEFAULT_PLAYER_SPRITE, TILE_SIZE);
     };
-    let savedSprite = DEFAULT_PLAYER_SPRITE;
-    let savedSpriteSize = TILE_SIZE;
-    try {
-      savedSprite = window.KnowcraftSelectedPlayerSprite
-        || localStorage.getItem("knowcraft-selected-player-sprite")
-        || DEFAULT_PLAYER_SPRITE;
-      savedSpriteSize = window.KnowcraftSelectedPlayerSpriteSize
-        || Number(localStorage.getItem("knowcraft-selected-player-sprite-size"))
-        || TILE_SIZE;
-    } catch (_) { /* Storage may be unavailable. */ }
-    setPlayerSprite(savedSprite, savedSpriteSize);
+    setPlayerSprite(DEFAULT_PLAYER_SPRITE, TILE_SIZE);
     const registry = api.TileRegistry.createRegistry();
     entityDefinitions.forEach(entity => {
       const source = entity.texture;

@@ -37,12 +37,12 @@
 }
 :root {
   --ui-font-scale: 1;
-  --font-main: system-ui, sans-serif;
-  --font-headings: system-ui, sans-serif;
-  --font-review-card: system-ui, sans-serif;
-  --font-card-list: system-ui, sans-serif;
-  --font-statistics: system-ui, sans-serif;
-  --font-progress: system-ui, sans-serif;
+  --font-main: Roboto, Arial, sans-serif;
+  --font-headings: Roboto, Arial, sans-serif;
+  --font-review-card: Roboto, Arial, sans-serif;
+  --font-card-list: Roboto, Arial, sans-serif;
+  --font-statistics: Roboto, Arial, sans-serif;
+  --font-progress: Roboto, Arial, sans-serif;
 }
 
 /* Central typography scale.

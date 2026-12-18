@@ -52,6 +52,7 @@
     let assistantAnimationRaf = 0;
     let assistantMessageCharacters = [];
     const assistantAnimationDuration = 5000;
+    const assistantTypingInterval = 36;
     const assistantHolderOriginalPosition = holder.style.position;
     const assistantColumns = 6;
     const assistantFrameCount = 60;
@@ -79,7 +80,7 @@
       );
       assistantSprite.classList.toggle("is-paused", shouldPause);
 
-      if (shouldPause || assistantAnimationElapsed >= assistantAnimationDuration) {
+      if (shouldPause) {
         if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
         assistantAnimationRaf = 0;
         assistantAnimationLastTime = null;
@@ -105,29 +106,25 @@
       if (assistantAnimationLastTime === null) assistantAnimationLastTime = timestamp;
       const delta = Math.max(0, timestamp - assistantAnimationLastTime);
       assistantAnimationLastTime = timestamp;
-      assistantAnimationElapsed = Math.min(
-        assistantAnimationDuration,
-        assistantAnimationElapsed + delta
-      );
+      assistantAnimationElapsed += delta;
 
-      const progress = assistantAnimationElapsed / assistantAnimationDuration;
       const visibleCharacters = Math.min(
         assistantMessageCharacters.length,
-        Math.floor(progress * assistantMessageCharacters.length)
+        Math.floor(assistantAnimationElapsed / assistantTypingInterval)
       );
       assistantDialogText.textContent = assistantMessageCharacters.slice(0, visibleCharacters).join("");
 
-      const frame = assistantAnimationElapsed >= assistantAnimationDuration
-        ? assistantFrameCount - 1
-        : Math.floor(progress * assistantFrameCount);
-      renderAssistantFrame(frame);
-
-      if (assistantAnimationElapsed >= assistantAnimationDuration) {
+      if (visibleCharacters >= assistantMessageCharacters.length) {
+        renderAssistantFrame(assistantFrameCount - 1);
         assistantAnimationEnabled = false;
         assistantAnimationLastTime = null;
         assistantSprite.classList.add("is-paused");
         return;
       }
+
+      const cycleProgress = (assistantAnimationElapsed % assistantAnimationDuration) / assistantAnimationDuration;
+      const frame = Math.floor(cycleProgress * assistantFrameCount);
+      renderAssistantFrame(frame);
       assistantAnimationRaf = requestAnimationFrame(advanceAssistantSequence);
     }
 

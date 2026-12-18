@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .database import get_db
 from .flashcards import router as flashcards_router
-from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, SkillProgress, Topic, TopicProgressEvent
+from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, GameAchievementCounter, GameAchievementUnlock, SkillProgress, Topic, TopicProgressEvent
 from .schemas import TopicOut, TopicUpdate
 from .startup import initialize_database
 from .storage import ANKI_MEDIA_DIR, SUBJECTS_DIR
@@ -43,6 +43,11 @@ app.include_router(flashcards_router)
 class SkillProgressUpdate(BaseModel):
     level: int = Field(ge=1)
     current_xp: int = Field(ge=0)
+
+
+class GameAchievementEvent(BaseModel):
+    event: str = Field(min_length=1, max_length=120)
+    amount: int = Field(default=1, ge=1, le=10000)
 
 
 class SubjectCreate(BaseModel):
@@ -128,6 +133,84 @@ def _skill_progress_response(skill_id: str, level: int, current_xp: int):
         response["power"] = power
         response["power_bonus_percent"] = bonus
     return response
+
+
+def _achievement_definitions():
+    path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "achievements" / "achievements.json"
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        definitions = payload.get("achievements", [])
+        if not isinstance(definitions, list):
+            raise ValueError("Поле achievements должно быть массивом")
+        return definitions
+    except (OSError, ValueError, TypeError) as error:
+        logger.exception("Не удалось загрузить определения достижений")
+        raise HTTPException(status_code=500, detail="Не удалось загрузить достижения") from error
+
+
+@app.get("/api/game/achievements")
+def get_game_achievements(db: Session = Depends(get_db)):
+    definitions = _achievement_definitions()
+    counters = {
+        item.event_name: item.total
+        for item in db.query(GameAchievementCounter).all()
+    }
+    unlocked = {
+        item.achievement_id: item.unlocked_at
+        for item in db.query(GameAchievementUnlock).all()
+    }
+    result = []
+    for definition in definitions:
+        condition = definition.get("condition") or {}
+        event_name = condition.get("event")
+        target = max(1, int(condition.get("target", 1)))
+        current = counters.get(event_name, 0)
+        unlocked_at = unlocked.get(definition.get("id"))
+        result.append({
+            **definition,
+            "progress": min(current, target),
+            "progress_target": target,
+            "unlocked": unlocked_at is not None,
+            "unlocked_at": unlocked_at,
+        })
+    return {"achievements": result}
+
+
+@app.post("/api/game/achievements/events")
+def process_game_achievement_event(
+    payload: GameAchievementEvent,
+    db: Session = Depends(get_db),
+):
+    definitions = _achievement_definitions()
+    matching = [
+        item for item in definitions
+        if (item.get("condition") or {}).get("event") == payload.event
+    ]
+    if not matching:
+        raise HTTPException(status_code=400, detail="Неизвестное игровое событие")
+
+    counter = db.get(GameAchievementCounter, payload.event)
+    if counter is None:
+        counter = GameAchievementCounter(event_name=payload.event, total=payload.amount)
+        db.add(counter)
+    else:
+        counter.total += payload.amount
+
+    now = datetime.now(timezone.utc).isoformat()
+    newly_unlocked = []
+    for definition in matching:
+        achievement_id = definition.get("id")
+        target = max(1, int((definition.get("condition") or {}).get("target", 1)))
+        if counter.total >= target and db.get(GameAchievementUnlock, achievement_id) is None:
+            db.add(GameAchievementUnlock(achievement_id=achievement_id, unlocked_at=now))
+            newly_unlocked.append(definition)
+
+    db.commit()
+    return {
+        "event": payload.event,
+        "total": counter.total,
+        "unlocked": newly_unlocked,
+    }
 
 
 @app.get("/api/game/attributes")

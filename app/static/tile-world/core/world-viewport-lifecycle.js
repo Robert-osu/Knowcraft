@@ -237,7 +237,7 @@
           pointer-events: none;
           left: calc(4px - clamp(190px, 27vw, 300px) - 18px - 16px);
           right: -16px;
-          top: calc(100% - 272px);
+          top: calc(100% - 280px);
           bottom: 22px;
           width: calc(clamp(190px, 27vw, 300px) + 50px);
           overflow: visible;
@@ -342,7 +342,7 @@
           .knowcraft-assistant-panel-frame {
             left: calc(4px - min(210px, calc(100vw - 220px)) - 8px - 16px);
             right: -16px;
-            top: calc(100% - 140px);
+            top: calc(100% - 148px);
             bottom: -110px;
             width: calc(min(210px, calc(100vw - 220px)) + 40px);
           }
@@ -455,7 +455,7 @@
       assistantPanelFrame.setAttribute("preserveAspectRatio", "none");
       assistantPanelFrame.setAttribute("aria-hidden", "true");
       const assistantPanelOutline = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      assistantPanelOutline.setAttribute("d", "M 99 16 V 6 L 94 1 H 43 L 41 -1 H 6 L 1 4 V 94 L 6 99 H 94 L 99 94 V 84");
+      assistantPanelOutline.setAttribute("d", "M 99 16 L 94 21 M 99 16 V 6 L 94 1 H 43 L 41 -1 H 6 L 1 4 V 94 L 6 99 H 94 L 99 94 V 84");
       assistantPanelFrame.append(assistantPanelOutline);
 
       assistantWidget.append(assistantPanelFrame, assistantDialog, assistantChoices, assistantSprite);

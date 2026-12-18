@@ -158,6 +158,19 @@
         context.fill();
       }
 
+      // Heart icon to the left of the HP bar.
+      context.save();
+      context.translate(barX - 11, hpY + barHeight / 2);
+      context.fillStyle = "#ff5268";
+      context.beginPath();
+      context.moveTo(0, 6);
+      context.bezierCurveTo(-2, 4, -7, 0, -7, -3);
+      context.bezierCurveTo(-7, -7, -2, -8, 0, -4);
+      context.bezierCurveTo(2, -8, 7, -7, 7, -3);
+      context.bezierCurveTo(7, 0, 2, 4, 0, 6);
+      context.fill();
+      context.restore();
+
       // Level number: small lower-left window.
       context.fillStyle = "#eaf8ff";
       context.font = "700 19.5px Roboto, Arial, sans-serif";
@@ -180,6 +193,21 @@
         context.roundRect(barX, energyY, barWidth * energy, barHeight, 99);
         context.fill();
       }
+
+      // Energy icon to the left of the energy bar.
+      context.save();
+      context.translate(barX - 11, energyY + barHeight / 2);
+      context.fillStyle = "#f5d35e";
+      context.beginPath();
+      context.moveTo(1, -8);
+      context.lineTo(-5, 1);
+      context.lineTo(-1, 1);
+      context.lineTo(-3, 8);
+      context.lineTo(5, -2);
+      context.lineTo(1, -2);
+      context.closePath();
+      context.fill();
+      context.restore();
 
       // Character XP: shown as text instead of a progress bar.
       context.fillStyle = "#59e5ff";

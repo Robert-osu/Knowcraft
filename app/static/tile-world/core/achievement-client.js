@@ -4,11 +4,6 @@
   const endpoint = "/api/game/achievements/events";
   let queue = Promise.resolve();
 
-  function emit(event, amount = 1) {
-    const detail = { event, amount };
-    window.dispatchEvent(new CustomEvent("knowcraft:game-event", { detail }));
-  }
-
   async function send(detail) {
     const response = await fetch(endpoint, {
       method: "POST",
@@ -34,5 +29,5 @@
   });
 
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};
-  window.KnowcraftTileWorld.AchievementClient = Object.freeze({ emit });
+  window.KnowcraftTileWorld.AchievementClient = Object.freeze({});
 })();

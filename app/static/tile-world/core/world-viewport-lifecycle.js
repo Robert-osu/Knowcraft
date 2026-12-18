@@ -327,6 +327,62 @@
           gap: 7px;
           pointer-events: auto;
         }
+        .knowcraft-assistant-input-form {
+          position: relative;
+          width: 100%;
+          align-self: flex-start;
+          pointer-events: auto;
+        }
+        .knowcraft-assistant-input {
+          box-sizing: border-box;
+          display: block;
+          width: 100%;
+          min-height: 38px;
+          padding: 9px 43px 9px 13px;
+          appearance: none;
+          border: 1px solid rgba(89, 229, 255, 0.48);
+          border-radius: 7px;
+          outline: none;
+          background: rgba(0, 18, 37, 0.78);
+          color: rgba(232, 251, 255, 0.96);
+          font: 500 12px/1.4 system-ui, sans-serif;
+          letter-spacing: 0.01em;
+          box-shadow: inset 0 0 12px rgba(0, 234, 255, 0.045);
+          transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+        }
+        .knowcraft-assistant-input::placeholder {
+          color: rgba(190, 226, 235, 0.62);
+        }
+        .knowcraft-assistant-input:focus {
+          border-color: rgba(89, 229, 255, 0.9);
+          background: rgba(0, 28, 48, 0.9);
+          box-shadow: inset 0 0 12px rgba(0, 234, 255, 0.07), 0 0 8px rgba(0, 234, 255, 0.12);
+        }
+        .knowcraft-assistant-input-submit {
+          position: absolute;
+          top: 3px;
+          right: 3px;
+          width: 32px;
+          height: 32px;
+          display: grid;
+          place-items: center;
+          padding: 0;
+          border: 0;
+          border-radius: 5px;
+          background: rgba(0, 112, 139, 0.36);
+          color: #a9f4ff;
+          font: 600 17px/1 system-ui, sans-serif;
+          cursor: pointer;
+          transition: background 140ms ease, color 140ms ease;
+        }
+        .knowcraft-assistant-input-submit:hover {
+          background: rgba(0, 160, 190, 0.48);
+          color: #fff;
+        }
+        .knowcraft-assistant-input-submit:focus-visible {
+          outline: 1px solid #59e5ff;
+          outline-offset: 1px;
+        }
         .knowcraft-assistant-choice {
           box-sizing: border-box;
           min-height: 34px;
@@ -486,8 +542,34 @@
 
       assistantChoices = document.createElement("div");
       assistantChoices.className = "knowcraft-assistant-choices";
+      const assistantInputForm = document.createElement("form");
+      assistantInputForm.className = "knowcraft-assistant-input-form";
+      assistantInputForm.setAttribute("role", "search");
+      const assistantInput = document.createElement("input");
+      assistantInput.type = "text";
+      assistantInput.className = "knowcraft-assistant-input";
+      assistantInput.name = "question";
+      assistantInput.placeholder = "Задай свой вопрос…";
+      assistantInput.setAttribute("aria-label", "Задать вопрос виртуальному помощнику");
+      assistantInput.autocomplete = "off";
+      const assistantInputSubmit = document.createElement("button");
+      assistantInputSubmit.type = "submit";
+      assistantInputSubmit.className = "knowcraft-assistant-input-submit";
+      assistantInputSubmit.textContent = "➤";
+      assistantInputSubmit.setAttribute("aria-label", "Отправить вопрос");
+      assistantInputForm.append(assistantInput, assistantInputSubmit);
+      assistantInputForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const question = assistantInput.value.trim();
+        if (!question) return;
+        window.dispatchEvent(new CustomEvent("knowcraft:assistant-query", {
+          detail: { text: question }
+        }));
+        assistantInput.value = "";
+      });
+      assistantChoices.append(assistantInputForm);
+
       const assistantChoiceOptions = [
-        { id: "more-details", label: "Расскажи подробнее" },
         { id: "help", label: "Помоги разобраться" },
         { id: "not-now", label: "Не сейчас" }
       ];

@@ -13,9 +13,7 @@
       "available": true,
       "target_evolution_id": "square-titan",
       "image_scale": 1,
-      "image_offset_y": -8,
-      "player_sprite": "/static/worlds/2d/characters/square-titan.svg",
-      "player_sprite_size": 48
+      "image_offset_y": -8
     },
     {
       "id": "unknown-square-evolution",

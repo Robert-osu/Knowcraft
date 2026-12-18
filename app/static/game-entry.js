@@ -48,11 +48,11 @@
   ];
 
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-6");
-  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-7");
+  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-8");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-worker-1");
-  versionedScripts.push("/static/assistant/assistant.js?v=assistant-7");
+  versionedScripts.push("/static/assistant/assistant.js?v=assistant-8");
   versionedScripts.push("/static/new-world.js?v=agent-mining-2");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

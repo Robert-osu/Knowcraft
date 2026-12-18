@@ -70,7 +70,13 @@
       close.setAttribute("aria-label", isStandalone ? "Вернуться на сайт" : "Закрыть мир");
       if (isStandalone) close.textContent = "↩";
 
-      gameFrame.append(zoomCanvas, zoomViewport.uiCanvas);
+      const skillsButton = document.createElement("button");
+      skillsButton.className = "island-skills-button";
+      skillsButton.type = "button";
+      skillsButton.textContent = "Развитие навыков";
+      skillsButton.setAttribute("aria-label", "Развитие навыков");
+
+      gameFrame.append(zoomCanvas, zoomViewport.uiCanvas, skillsButton);
       overlay.append(close, gameFrame);
       document.body.append(overlay);
 

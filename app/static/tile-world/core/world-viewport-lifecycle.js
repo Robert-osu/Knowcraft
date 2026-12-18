@@ -39,6 +39,7 @@
     let assistantSprite = null;
     let assistantSpriteStyle = null;
     let assistantWorldActive = true;
+    let assistantAnimationEnabled = false;
     let assistantHolderPositionChanged = false;
     const assistantHolderOriginalPosition = holder.style.position;
     const assistantColumns = 6;
@@ -48,8 +49,19 @@
       if (!assistantSprite) return;
       assistantSprite.classList.toggle(
         "is-paused",
-        Boolean(assistantWidget?.hidden || document.hidden || !assistantWorldActive)
+        Boolean(!assistantAnimationEnabled || assistantWidget?.hidden || document.hidden || !assistantWorldActive)
       );
+    }
+
+    function setAssistantAnimationEnabled(enabled) {
+      assistantAnimationEnabled = Boolean(enabled);
+      syncAssistantAnimation();
+    }
+
+    function handleAssistantAnimationToggle(event) {
+      if (typeof event.detail?.enabled === "boolean") {
+        setAssistantAnimationEnabled(event.detail.enabled);
+      }
     }
 
     function buildAssistantSpriteAnimation() {
@@ -114,6 +126,7 @@
       holder.append(assistantWidget);
       syncAssistantAnimation();
       document.addEventListener("visibilitychange", syncAssistantAnimation);
+      window.addEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
     }
 
     function moveAssistantWidget(parent) {
@@ -766,6 +779,7 @@
       getGameFrame: () => gameFrame,
       getActiveViewport: () => activeViewport,
       setSkillProgress,
+      setAssistantAnimationEnabled,
       setProgrammerHost,
       restoreExpandedView,
       handleWorldChange,
@@ -773,6 +787,7 @@
         document.removeEventListener("click", handleExpandClick, true);
         document.removeEventListener("keydown", handleEscape);
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
+        window.removeEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
         assistantWidget?.remove();
         assistantSpriteStyle?.remove();
         window.removeEventListener("resize", resize);

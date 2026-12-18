@@ -129,6 +129,10 @@
 
         try {
           if (command.action === "mine") {
+            // A new mining request replaces the previous autonomous task.
+            // Cancel first so the old task cannot block the new one in the runtime queue.
+            activeCommandTaskId = null;
+            gameAgent.cancel();
             const task = gameAgent.mineNearest(command.args?.types || ["crystal", "rock"]);
             activeCommandTaskId = task.taskId;
             const target = command.args?.types || [];

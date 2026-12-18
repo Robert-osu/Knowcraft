@@ -805,6 +805,10 @@
   if (!agentPathfinderApi) throw new Error("Agent pathfinder must load before the game renderer");
   const agentPathfinder = agentPathfinderApi.create();
 
+  const agentTargetFinderApi = window.KnowcraftTileWorld?.AgentTargetFinder;
+  if (!agentTargetFinderApi) throw new Error("Agent target finder must load before the game renderer");
+  const agentTargetFinder = agentTargetFinderApi.create();
+
   // Public, deliberately narrow API for the assistant and future task planner.
   window.KnowcraftGameAgent = Object.freeze({
     getState: () => worldAgent.getState(),
@@ -817,6 +821,17 @@
       const state = worldAgent.getState();
       if (!state.ready) return { found: false, path: [], cost: null, reason: "state-not-ready" };
       return agentPathfinder.findPath(state.worldMap, { x: state.player.tileX, y: state.player.tileY }, goal);
+    },
+    findNearestResource: (types = ["crystal", "rock"]) => {
+      const state = worldAgent.getState();
+      if (!state.ready) {
+        return { found: false, target: null, approach: null, path: [], cost: null, reason: "state-not-ready" };
+      }
+      return agentTargetFinder.findNearestResource(
+        state.worldMap,
+        { x: state.player.tileX, y: state.player.tileY },
+        { types }
+      );
     },
     validatePlan: plan => agentTaskPlanner.validate(plan)
   });

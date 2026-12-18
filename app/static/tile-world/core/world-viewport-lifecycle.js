@@ -319,7 +319,7 @@
           position: absolute;
           top: calc(100% - 154px);
           right: calc(100% - 4px);
-          width: calc(clamp(190px, 27vw, 300px) + 18px);
+          width: calc(var(--assistant-panel-base, 220px) + 18px);
           display: flex;
           flex-direction: column;
           gap: 7px;
@@ -443,32 +443,7 @@
         .knowcraft-assistant-dialog-text::-webkit-scrollbar {
           display: none;
         }
-        @media (max-width: 600px) {
-          .knowcraft-assistant-widget {
-            --assistant-panel-base: 180px;
-          }
-          .knowcraft-assistant-panel-frame {
-            left: calc(4px - var(--assistant-panel-base) - 34px);
-            right: -16px;
-            top: calc(100% - 148px);
-            bottom: -110px;
-            width: calc(var(--assistant-panel-base) + 50px);
-          }
-          .knowcraft-assistant-dialog {
-            width: calc(var(--assistant-panel-base) + 18px);
-            right: calc(100% - 4px);
-            bottom: 30px;
-          }
-          .knowcraft-assistant-choices {
-            top: calc(100% - 22px);
-            right: calc(100% - 4px);
-            width: calc(var(--assistant-panel-base) + 18px);
-          }
-          .knowcraft-assistant-dialog-text {
-            padding: 12px 14px 22px;
-            font-size: 12px;
-          }
-        }
+
       `;
       document.head.append(style);
       return style;
@@ -491,7 +466,7 @@
         "right:18px",
         "bottom:18px",
         "z-index:7",
-        "width:clamp(168px, 25.5vw, 276px)",
+        "width:276px",
         "--assistant-panel-base:220px",
         "aspect-ratio:1",
         "pointer-events:none",

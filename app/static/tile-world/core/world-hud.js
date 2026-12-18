@@ -158,7 +158,7 @@
       context.font = "700 13px system-ui, sans-serif";
       context.textAlign = "center";
       context.textBaseline = "middle";
-      context.fillText(String(level), x + width * 0.17, y + height * 0.76);
+      context.fillText(String(level), x + width * 0.12, y + height * 0.82);
 
       // Character XP: lower-right slot in the profile artwork.
       const xpY = y + height * 0.76;

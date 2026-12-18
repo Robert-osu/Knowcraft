@@ -487,7 +487,7 @@
       achievementIcon.textContent = "★";
       achievementsButton.append(emptyButtonImage, achievementIcon);
 
-      actionButtons.append(skillsButton, achievementsButton);
+      actionButtons.append(achievementsButton, skillsButton);
       gameFrame.append(zoomCanvas, zoomViewport.uiCanvas, actionButtons);
       createSkillsDialog();
       createAchievementsDialog();

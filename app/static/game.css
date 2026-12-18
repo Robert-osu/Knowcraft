@@ -141,7 +141,22 @@ html.standalone-game .island-game-frame canvas:active {
 .island-skills-dialog-body {
   position: absolute;
   inset: 48px 8px 8px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(89, 229, 255, .65) rgba(0, 12, 26, .45);
+}
+.island-skills-dialog-body::-webkit-scrollbar { width: 8px; }
+.island-skills-dialog-body::-webkit-scrollbar-track {
+  border-radius: 8px;
+  background: rgba(0, 12, 26, .45);
+}
+.island-skills-dialog-body::-webkit-scrollbar-thumb {
+  border: 2px solid rgba(0, 12, 26, .45);
+  border-radius: 8px;
+  background: rgba(89, 229, 255, .65);
 }
 .island-skill-card {
   display: flex;

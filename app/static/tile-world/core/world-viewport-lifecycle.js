@@ -95,7 +95,7 @@
         "right:18px",
         "bottom:18px",
         "z-index:7",
-        "width:clamp(112px, 17vw, 184px)",
+        "width:clamp(168px, 25.5vw, 276px)",
         "aspect-ratio:1",
         "pointer-events:none",
         "overflow:hidden",

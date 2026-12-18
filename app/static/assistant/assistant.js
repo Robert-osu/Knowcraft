@@ -60,10 +60,49 @@
     return root.searchKnowledge(question, knowledge);
   }
 
+  function isStopCommand(value) {
+    const text = String(value || "").toLocaleLowerCase("ru")
+      .replace(/ё/g, "е")
+      .replace(/[^а-яa-z0-9]+/gi, " ")
+      .trim()
+      .replace(/\s+/g, " ");
+    return new Set([
+      "стоп",
+      "стоп робот",
+      "стоп роботик",
+      "остановись",
+      "останови",
+      "останови робота",
+      "прекрати",
+      "прекрати действия",
+      "отмена",
+      "отмени",
+      "хватит"
+    ]).has(text);
+  }
+
   async function handleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
     const currentRequest = ++requestId;
+
+    // Emergency stop is handled before typo correction and semantic inference:
+    // it must remain available even if the embedding model is still loading.
+    if (isStopCommand(question)) {
+      const gameAgent = window.KnowcraftGameAgent;
+      if (typeof gameAgent?.cancel !== "function") {
+        respond("Команда остановки пока недоступна: игровой контроллер ещё не готов.");
+        return;
+      }
+      try {
+        gameAgent.cancel();
+        respond("Остановила все текущие действия робота и отменила очередь задач.");
+      } catch (error) {
+        console.error("[Knowcraft assistant] Could not stop game agent:", error);
+        respond("Не удалось остановить действия робота. Попробуй ещё раз.");
+      }
+      return;
+    }
 
     respond("Сейчас определю, о чём ты спрашиваешь…");
     try {

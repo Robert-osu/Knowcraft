@@ -138,6 +138,10 @@
     const ranked = [];
     for (const candidate of candidates) {
       if (candidate === word) continue;
+      // For very short tokens, insertion/deletion candidates are often
+      // unrelated common words (e.g. "от" for the typo "чот").
+      // Keep candidate length stable and correct substitutions/transpositions.
+      if (word.length <= 3 && candidate.length !== word.length) continue;
       const distance = editDistance(word, candidate, maxDistance);
       if (distance < 1 || distance > maxDistance) continue;
       ranked.push({

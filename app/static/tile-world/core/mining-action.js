@@ -31,6 +31,7 @@
       let hitMineable = false;
       let remainingHitPoints = null;
       let maxHitPoints = null;
+      let damageDealt = 0;
 
       if (tileWorld?.map && tileWorld?.entityRegistry) {
         const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
@@ -40,8 +41,9 @@
           hitMineable = true;
           maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);
           const currentHitPoints = durabilityState.getHitPoints(tileX, tileY, maxHitPoints);
-          const damage = Math.max(0, Number(damagePerHit) || 1);
-          remainingHitPoints = Math.max(0, currentHitPoints - damage);
+          const requestedDamage = Math.max(0, Number(damagePerHit) || 1);
+          damageDealt = Math.min(currentHitPoints, requestedDamage);
+          remainingHitPoints = Math.max(0, currentHitPoints - damageDealt);
           if (remainingHitPoints < 1e-9) remainingHitPoints = 0;
           durabilityState.setHitPoints(tileX, tileY, remainingHitPoints);
           breaks = remainingHitPoints === 0;
@@ -65,6 +67,7 @@
         applied: false,
         remainingHitPoints,
         maxHitPoints,
+        damageDealt,
         seed: (tileX * 73856093) ^ (tileY * 19349663)
       });
       if (effects.length > 8) effects.shift();

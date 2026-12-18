@@ -236,21 +236,11 @@
   if (!worldEffectsRenderer) {
     throw new Error("World effects renderer module must load before the game renderer");
   }
-  let powerDamagePerHit = 1;
-  fetch("/api/game/skills/rock_destruction")
-    .then(response => {
-      if (!response.ok) throw new Error("Не удалось загрузить мощность робота");
-      return response.json();
-    })
-    .then(data => {
-      powerDamagePerHit = Number(data.power) || 1;
-    })
-    .catch(error => console.error("[2D world] Robot power load failed:", error));
-
-  window.addEventListener("knowcraft:robot-power-updated", event => {
-    const value = Number(event.detail?.power);
-    if (Number.isFinite(value) && value > 0) powerDamagePerHit = value;
-  });
+  const robotAttributes = window.KnowcraftTileWorld?.RobotAttributes?.create();
+  if (!robotAttributes) {
+    throw new Error("Robot attributes module must load before the game renderer");
+  }
+  robotAttributes.load().catch(error => console.error("[2D world] Robot attributes load failed:", error));
 
   const SCAN_LIFETIME = 0.62;
   const SCAN_DURATION = 2.0;
@@ -425,7 +415,7 @@
       effects: miningEffects,
       onObstacleChanged: () => { obstacleSceneRevision += 1; },
       invalidateGroundChunk,
-      damagePerHit: powerDamagePerHit
+      damagePerHit: robotAttributes.get("power") ?? 1
     });
     if (hitMineable) {
       fetch("/api/game/skills/rock_destruction/award", { method: "POST" })
@@ -434,7 +424,7 @@
           return response.json();
         })
         .then(data => {
-          powerDamagePerHit = Number(data.power) || powerDamagePerHit;
+          robotAttributes.set("power", data.power);
         })
         .catch(error => console.error("[2D world] Skill XP award failed:", error));
     }

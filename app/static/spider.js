@@ -813,7 +813,7 @@
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = "700 16px system-ui, sans-serif";
+    ctx.font = "700 16px Roboto, Arial, sans-serif";
     ctx.textAlign = "left";
     const hint = "Кликай!";
     const hintWidth = ctx.measureText(hint).width;
@@ -1165,7 +1165,7 @@
     const text = spiderTaunt.text;
     ctx.save();
     ctx.globalAlpha = fade;
-    ctx.font = "700 15px system-ui, sans-serif";
+    ctx.font = "700 15px Roboto, Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const textWidth = ctx.measureText(text).width;

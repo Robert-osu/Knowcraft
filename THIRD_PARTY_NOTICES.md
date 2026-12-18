@@ -41,3 +41,9 @@ The sidebar island includes four animated GLB models from **Blocky Pets** by Gru
 The supplied asset README permits use in personal and commercial projects, but prohibits reselling or redistributing the model files themselves. The original model files are therefore included only as project assets and must not be repackaged or sold separately.
 
 Creator: Grug Digital — https://grugdigital.com/
+
+## Russian frequency dictionary
+
+`app/static/assistant/knowledge/frequency-dictionary-ru.txt` contains a 40,000-entry subset of the Russian `ru-100k.txt` frequency dictionary from the [SymSpell project](https://github.com/wolfgarbe/SymSpell/blob/master/SymSpell.FrequencyDictionary/ru-100k.txt).
+
+The upstream [frequency-dictionary notes](https://github.com/wolfgarbe/SymSpell/blob/master/SymSpell.FrequencyDictionary/README.md) describe the source as Google Books Ngram data intersected with wordlists generated from Hunspell dictionaries. The dictionary is used only as local frequency data by Knowcraft's typo-correction engine; no SymSpell third-party JavaScript package is bundled.

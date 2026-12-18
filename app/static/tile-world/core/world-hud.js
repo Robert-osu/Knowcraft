@@ -119,6 +119,11 @@
       const hp = Number.isFinite(currentHp) && Number.isFinite(maximumHp) && maximumHp > 0
         ? Math.max(0, Math.min(1, currentHp / maximumHp))
         : 1;
+      const currentEnergy = Number(player.energy ?? player.currentEnergy ?? player.stamina ?? player.currentStamina);
+      const maximumEnergy = Number(player.maxEnergy ?? player.max_energy ?? player.maxStamina ?? player.max_stamina);
+      const energy = Number.isFinite(currentEnergy) && Number.isFinite(maximumEnergy) && maximumEnergy > 0
+        ? Math.max(0, Math.min(1, currentEnergy / maximumEnergy))
+        : 1;
       const level = Math.max(1, Math.floor(Number(player.level ?? state.level) || 1));
       const currentXp = Number(player.experience ?? player.xp ?? player.currentXp ?? state.experience ?? state.xp);
       const requiredXp = Number(player.experienceToNextLevel ?? player.xpToNextLevel ?? player.nextLevelXp ?? state.experienceToNextLevel ?? state.xpToNextLevel);
@@ -160,21 +165,31 @@
       context.textBaseline = "middle";
       context.fillText(String(level), x + width * 0.07, y + height * 0.85);
 
-      // Character XP: lower-right slot in the profile artwork.
-      const xpY = y + height * 0.76;
+      // Energy: directly below the HP bar.
+      const energyY = y + height * 0.40;
       context.fillStyle = "rgba(255, 255, 255, .16)";
       context.beginPath();
-      context.roundRect(barX, xpY, barWidth, barHeight, 99);
+      context.roundRect(barX, energyY, barWidth, barHeight, 99);
       context.fill();
-      if (xp > 0) {
-        const xpGradient = context.createLinearGradient(barX, xpY, barX + barWidth, xpY);
-        xpGradient.addColorStop(0, "#1689c8");
-        xpGradient.addColorStop(1, "#59e5ff");
-        context.fillStyle = xpGradient;
+      if (energy > 0) {
+        const energyGradient = context.createLinearGradient(barX, energyY, barX + barWidth, energyY);
+        energyGradient.addColorStop(0, "#a87918");
+        energyGradient.addColorStop(1, "#f5d35e");
+        context.fillStyle = energyGradient;
         context.beginPath();
-        context.roundRect(barX, xpY, barWidth * xp, barHeight, 99);
+        context.roundRect(barX, energyY, barWidth * energy, barHeight, 99);
         context.fill();
       }
+
+      // Character XP: shown as text instead of a progress bar.
+      context.fillStyle = "#59e5ff";
+      context.font = "600 13px system-ui, sans-serif";
+      context.textAlign = "left";
+      context.textBaseline = "middle";
+      const xpLabel = Number.isFinite(currentXp)
+        ? `Опыт: ${Math.max(0, Math.floor(currentXp))}${Number.isFinite(requiredXp) && requiredXp > 0 ? ` / ${Math.floor(requiredXp)}` : ""}`
+        : "Опыт: 0";
+      context.fillText(xpLabel, barX, y + height * 0.82);
       context.restore();
     }
 

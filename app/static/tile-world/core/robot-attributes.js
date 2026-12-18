@@ -66,7 +66,8 @@
   }
 
   const instance = create();
-  instance.load().catch(error => console.error("[2D world] Robot attributes load failed:", error));
+  const ready = instance.load();
+  ready.catch(error => console.error("[2D world] Robot attributes load failed:", error));
 
-  window.KnowcraftTileWorld.RobotAttributes = Object.freeze({ create, instance });
+  window.KnowcraftTileWorld.RobotAttributes = Object.freeze({ create, instance, ready });
 })();

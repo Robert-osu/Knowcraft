@@ -26,7 +26,7 @@
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-6",
     "/static/tile-world/core/world-hud.js?v=world-hud-8",
     "/static/tile-world/core/player-controller.js?v=player-controller-2",
-    "/static/tile-world/core/world-input.js?v=world-input-3",
+    "/static/tile-world/core/world-input.js?v=world-input-4",
     "/static/tile-world/core/world-loop.js?v=world-loop-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=tile-scene-preparer-1",
     "/static/tile-world/core/game-events.js?v=game-events-1",

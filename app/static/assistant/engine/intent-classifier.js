@@ -7,7 +7,7 @@
     { intent: "identity", words: ["кто ты", "что ты умеешь", "что ты такое", "как тебя зовут"] }
   ];
   root.classifyIntent = function classifyIntent(value) {
-    const text = String(value || "").toLocaleLowerCase("ru").trim().replace(/[!?.,]+/g, " ");
+    const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
     for (const item of patterns) {
       if (item.words.some(word => text === word || text.startsWith(word + " "))) return item.intent;
     }

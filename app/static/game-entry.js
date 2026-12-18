@@ -11,7 +11,7 @@
     "/static/tile-world/core/tile-distribution.js?v=tile-distribution-1",
     "/static/tile-world/core/robot-attributes.js?v=robot-attributes-3",
     "/static/tile-world/core/world-durability.js?v=world-durability-2",
-    "/static/tile-world/core/mining-effects-renderer.js?v=mining-effects-renderer-2",
+    "/static/tile-world/core/mining-effects-renderer.js?v=mining-effects-renderer-3",
     "/static/tile-world/core/mining-action.js?v=mining-action-5",
     "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",
     "/static/tile-world/core/ground-chunk-cache.js?v=ground-chunk-cache-1",

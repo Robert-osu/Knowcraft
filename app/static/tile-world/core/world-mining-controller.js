@@ -106,7 +106,8 @@
       } else if (state.mode === "active") {
         setMode("disabling");
       } else if (state.mode === "disabling") {
-        setMode("preparing");
+        // Once shutdown has begun, a toggle cannot restart mining mid-transition.
+        return;
       } else {
         setMode("preparing");
       }

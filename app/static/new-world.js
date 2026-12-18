@@ -247,6 +247,11 @@
     })
     .catch(error => console.error("[2D world] Robot power load failed:", error));
 
+  window.addEventListener("knowcraft:robot-power-updated", event => {
+    const value = Number(event.detail?.power);
+    if (Number.isFinite(value) && value > 0) powerDamagePerHit = value;
+  });
+
   const SCAN_LIFETIME = 0.62;
   const SCAN_DURATION = 2.0;
   const scanState = { held: false, clock: 0, progress: 0, target: null, inspectedEntity: null };

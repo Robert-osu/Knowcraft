@@ -233,13 +233,13 @@
         }
         .knowcraft-assistant-panel-frame {
           position: absolute;
-          z-index: 0;
+          z-index: 8;
           pointer-events: none;
-          left: calc(4px - clamp(190px, 27vw, 300px) - 18px - 9px);
-          right: -9px;
-          top: calc(100% - 246px);
-          bottom: 30px;
-          width: calc(clamp(190px, 27vw, 300px) + 36px);
+          left: calc(4px - clamp(190px, 27vw, 300px) - 18px - 16px);
+          right: -16px;
+          top: calc(100% - 260px);
+          bottom: 22px;
+          width: calc(clamp(190px, 27vw, 300px) + 50px);
           overflow: visible;
           color: rgba(89, 229, 255, 0.78);
           filter: drop-shadow(0 0 3px rgba(0, 234, 255, 0.12));
@@ -247,7 +247,7 @@
         .knowcraft-assistant-panel-frame path {
           fill: none;
           stroke: currentColor;
-          stroke-width: 0.7;
+          stroke-width: 2.7;
           vector-effect: non-scaling-stroke;
           stroke-linecap: square;
           stroke-linejoin: bevel;
@@ -340,11 +340,11 @@
         }
         @media (max-width: 600px) {
           .knowcraft-assistant-panel-frame {
-            left: calc(4px - min(210px, calc(100vw - 220px)) - 8px - 9px);
-            right: -9px;
-            top: calc(100% - 114px);
-            bottom: -102px;
-            width: calc(min(210px, calc(100vw - 220px)) + 26px);
+            left: calc(4px - min(210px, calc(100vw - 220px)) - 8px - 16px);
+            right: -16px;
+            top: calc(100% - 128px);
+            bottom: -110px;
+            width: calc(min(210px, calc(100vw - 220px)) + 40px);
           }
           .knowcraft-assistant-dialog {
             width: min(210px, calc(100vw - 220px));
@@ -455,7 +455,7 @@
       assistantPanelFrame.setAttribute("preserveAspectRatio", "none");
       assistantPanelFrame.setAttribute("aria-hidden", "true");
       const assistantPanelOutline = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      assistantPanelOutline.setAttribute("d", "M 6 1 H 94 L 99 6 V 37 M 99 63 V 94 L 94 99 H 6 L 1 94 V 6 Z");
+      assistantPanelOutline.setAttribute("d", "M 99 16 V 6 L 94 1 H 6 L 1 6 V 94 L 6 99 H 94 L 99 94 V 84");
       assistantPanelFrame.append(assistantPanelOutline);
 
       assistantWidget.append(assistantPanelFrame, assistantDialog, assistantChoices, assistantSprite);

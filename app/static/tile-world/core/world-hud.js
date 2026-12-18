@@ -183,11 +183,11 @@
 
       // Character XP: shown as text instead of a progress bar.
       context.fillStyle = "#59e5ff";
-      context.font = "700 13px system-ui, sans-serif";
+      context.font = "700 17px system-ui, sans-serif";
       context.textAlign = "left";
       context.textBaseline = "middle";
       const xpLabel = `Опыт: ${Number.isFinite(currentXp) ? Math.max(0, Math.floor(currentXp)) : 0}/${Number.isFinite(requiredXp) && requiredXp > 0 ? Math.floor(requiredXp) : 10}`;
-      context.fillText(xpLabel, barX, y + height * 0.82);
+      context.fillText(xpLabel, barX - 8, y + height * 0.82);
       context.restore();
     }
 

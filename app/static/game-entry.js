@@ -29,6 +29,7 @@
     "/static/tile-world/core/world-input.js?v=world-input-1",
     "/static/tile-world/core/world-loop.js?v=world-loop-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=tile-scene-preparer-1",
+    "/static/tile-world/core/game-events.js?v=game-events-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-1",
     "/static/tile-world/core/world-mining-controller.js?v=world-mining-controller-1",
     "/static/tile-world/core/world-scan-controller.js?v=world-scan-controller-1",

@@ -63,15 +63,17 @@
       context.arc(centerX, centerY, 25, 0, Math.PI * 2);
       context.fill();
       drawMiningProgressRing(context, centerX, centerY, progress);
-      context.fillStyle = "#ffd15a";
+      context.save();
+      context.translate(centerX, centerY);
+      context.strokeStyle = "#59e5ff";
+      context.fillStyle = "#59e5ff";
+      context.lineWidth = 1.7;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.shadowColor = "rgba(89, 229, 255, 0.7)";
+      context.shadowBlur = 5;
+
       if (state.miningMode === "preparing") {
-        // Draw the preparation clock geometrically so its center does not depend
-        // on the font's glyph metrics (the ◷ character is visually offset).
-        context.save();
-        context.translate(centerX, centerY);
-        context.strokeStyle = "#ffd15a";
-        context.lineWidth = 1.8;
-        context.lineCap = "round";
         context.beginPath();
         context.arc(0, 0, 6.5, 0, Math.PI * 2);
         context.stroke();
@@ -81,16 +83,32 @@
         context.moveTo(0, 0);
         context.lineTo(3.2, 1.8);
         context.stroke();
-        context.restore();
+      } else if (state.miningMode === "active") {
+        // Geometric pickaxe icon, matching the thin cyan HUD linework.
+        context.beginPath();
+        context.moveTo(-7, -4.5);
+        context.lineTo(-3.5, -7);
+        context.lineTo(1.5, -5.2);
+        context.lineTo(6.5, -7);
+        context.moveTo(-3.5, -7);
+        context.lineTo(0.5, -2.5);
+        context.moveTo(0.5, -2.5);
+        context.lineTo(-4.5, 7);
+        context.stroke();
       } else {
-        context.font = "600 18px system-ui, sans-serif";
-        context.textAlign = "center";
-        context.textAlign = "center";
-        context.textBaseline = "middle";
-        context.fillText(glyphs[state.miningMode], centerX, centerY);
+        context.beginPath();
+        context.arc(0, 1, 6.2, Math.PI * 0.78, Math.PI * 2.22);
+        context.moveTo(0, -8);
+        context.lineTo(0, 1);
+        context.stroke();
       }
-      context.fillStyle = "#fff0c2";
-      context.font = "600 10px system-ui, sans-serif";
+      context.restore();
+
+      context.save();
+      context.fillStyle = "#9cefff";
+      context.shadowColor = "rgba(89, 229, 255, 0.55)";
+      context.shadowBlur = 5;
+      context.font = "600 9px system-ui, sans-serif";
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.fillText(labels[state.miningMode], centerX, centerY + 37);

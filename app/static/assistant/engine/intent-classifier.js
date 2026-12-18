@@ -129,7 +129,52 @@
       .replace(/ё/g, "е")
       .replace(/[^a-zа-я0-9]+/gi, " ")
       .trim()
-      .replace(/\\s+/g, " ");
+      .replace(/\s+/g, " ");
+  }
+
+  // Damerau-Levenshtein distance: a single swapped pair ("приевт") counts
+  // as one typo, while short words are deliberately excluded from fuzzy matching.
+  function typoDistance(a, b, limit = 1) {
+    if (Math.abs(a.length - b.length) > limit) return limit + 1;
+    const rows = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+    for (let i = 0; i <= a.length; i += 1) rows[i][0] = i;
+    for (let j = 0; j <= b.length; j += 1) rows[0][j] = j;
+
+    for (let i = 1; i <= a.length; i += 1) {
+      let rowMinimum = limit + 1;
+      for (let j = 1; j <= b.length; j += 1) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        let distance = Math.min(
+          rows[i - 1][j] + 1,
+          rows[i][j - 1] + 1,
+          rows[i - 1][j - 1] + cost
+        );
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+          distance = Math.min(distance, rows[i - 2][j - 2] + 1);
+        }
+        rows[i][j] = distance;
+        rowMinimum = Math.min(rowMinimum, distance);
+      }
+      if (rowMinimum > limit) return limit + 1;
+    }
+    return rows[a.length][b.length];
+  }
+
+  function matchesWithOneTypo(input, candidate) {
+    const inputWords = input.split(" ");
+    const candidateWords = candidate.split(" ");
+    if (inputWords.length !== candidateWords.length) return false;
+
+    let totalDistance = 0;
+    for (let index = 0; index < inputWords.length; index += 1) {
+      const actual = inputWords[index];
+      const expected = candidateWords[index];
+      if (actual === expected) continue;
+      if (Math.min(actual.length, expected.length) < 4) return false;
+      totalDistance += typoDistance(actual, expected, 1);
+      if (totalDistance > 1) return false;
+    }
+    return totalDistance === 1;
   }
 
   // Short, unambiguous conversational phrases are handled deterministically.
@@ -152,6 +197,14 @@
     for (const group of directPhrases) {
       if (group.phrases.some(phrase => text === phrase || text.startsWith(phrase + " "))) {
         return { intent: group.intent, score: 1, margin: 1, method: "phrase" };
+      }
+    }
+
+    // Only a single, unambiguous typo in a known short phrase is corrected.
+    // We classify the intent; the user's original message is never rewritten.
+    for (const group of directPhrases) {
+      if (group.phrases.some(phrase => matchesWithOneTypo(text, phrase))) {
+        return { intent: group.intent, score: 0.95, margin: 0.95, method: "fuzzy-phrase" };
       }
     }
 

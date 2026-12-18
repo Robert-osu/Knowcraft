@@ -73,8 +73,12 @@
       const skillsButton = document.createElement("button");
       skillsButton.className = "island-skills-button";
       skillsButton.type = "button";
-      skillsButton.textContent = "Развитие навыков";
       skillsButton.setAttribute("aria-label", "Развитие навыков");
+      const skillsIcon = document.createElement("img");
+      skillsIcon.src = "/static/worlds/2d/ui/skills.png";
+      skillsIcon.alt = "";
+      skillsIcon.draggable = false;
+      skillsButton.append(skillsIcon);
 
       gameFrame.append(zoomCanvas, zoomViewport.uiCanvas, skillsButton);
       overlay.append(close, gameFrame);

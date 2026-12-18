@@ -194,10 +194,16 @@ html.standalone-game .island-game-frame canvas:active {
   background: rgba(0, 8, 20, .9);
 }
 .island-skill-card-progress-fill {
+  width: 0;
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, #1689c8, #59e5ff);
   box-shadow: 0 0 12px rgba(89, 229, 255, .55);
+  transition: width 700ms cubic-bezier(.2, .75, .25, 1);
+  will-change: width;
+}
+@media (prefers-reduced-motion: reduce) {
+  .island-skill-card-progress-fill { transition: none; }
 }
 
 .island-skills-dialog-close {

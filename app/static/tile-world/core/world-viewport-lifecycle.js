@@ -67,7 +67,9 @@
     }
 
     function setAssistantDialogVisible(visible) {
-      if (assistantDialogGroup) assistantDialogGroup.hidden = !Boolean(visible);
+      const isVisible = Boolean(visible);
+      if (assistantDialogGroup) assistantDialogGroup.hidden = !isVisible;
+      if (assistantSprite) assistantSprite.setAttribute("aria-expanded", String(isVisible));
     }
 
     function syncAssistantAnimation() {
@@ -201,6 +203,12 @@
           background-size: 600% 1000%;
           transform: scaleX(-1);
           background-position: 0% 0%;
+          pointer-events: auto;
+          cursor: pointer;
+        }
+        .knowcraft-assistant-sprite:focus-visible {
+          outline: 2px solid rgba(89, 229, 255, 0.9);
+          outline-offset: -5px;
         }
         .knowcraft-assistant-sprite.is-paused { }
         .knowcraft-assistant-dialog-group {
@@ -428,8 +436,21 @@
       assistantSpriteStyle = buildAssistantSpriteAnimation();
       assistantSprite = document.createElement("div");
       assistantSprite.className = "knowcraft-assistant-sprite";
-      assistantSprite.setAttribute("aria-hidden", "true");
+      assistantSprite.setAttribute("role", "button");
+      assistantSprite.setAttribute("tabindex", "0");
+      assistantSprite.setAttribute("aria-label", "Открыть диалог с виртуальным помощником");
+      assistantSprite.setAttribute("aria-expanded", "true");
       assistantSprite.style.backgroundColor = "transparent";
+      const openAssistantDialog = () => {
+        if (!assistantDialogGroup || !assistantDialogGroup.hidden) return;
+        setAssistantMessage("Привет! Я рядом, если понадобится помощь.");
+      };
+      assistantSprite.addEventListener("click", openAssistantDialog);
+      assistantSprite.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        openAssistantDialog();
+      });
 
       assistantDialog = document.createElement("div");
       assistantDialog.className = "knowcraft-assistant-dialog";

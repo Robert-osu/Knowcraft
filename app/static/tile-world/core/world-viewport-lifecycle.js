@@ -576,6 +576,7 @@
 
       const assistantChoiceOptions = [
         { id: "help", label: "Помоги разобраться" },
+        { id: "repeat", label: "Повтори" },
         { id: "not-now", label: "Не сейчас" }
       ];
       assistantChoiceOptions.forEach((option, index) => {
@@ -584,6 +585,10 @@
         choice.className = "knowcraft-assistant-choice";
         choice.textContent = option.label;
         choice.addEventListener("click", () => {
+          if (option.id === "repeat") {
+            setAssistantMessage(assistantMessageCharacters.join(""));
+            return;
+          }
           const replies = {
             "more-details": "Конечно! Я могу объяснить, как всё устроено, и показать важные детали. С чего начнём?",
             help: "Давай разберёмся вместе. Опиши, что именно вызывает вопросы, и я помогу найти решение.",

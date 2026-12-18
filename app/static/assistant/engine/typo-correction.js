@@ -7,6 +7,16 @@
   const MIN_WORD_LENGTH = 3;
   const MAX_CORRECTIONS_PER_MESSAGE = 2;
 
+  // High-confidence conversational typo fixes run before dictionary lookup.
+  const explicitCorrections = new Map([
+    ["длаешь", "делаешь"],
+    ["длаю", "делаю"],
+    ["длает", "делает"],
+    ["длаем", "делаем"],
+    ["длаете", "делаете"],
+    ["длают", "делают"]
+  ]);
+
   let dictionaryPromise = null;
 
   // Small conversational/game vocabulary supplements the frequency list.
@@ -169,6 +179,8 @@
 
   function correctWord(rawWord, dictionary) {
     const word = normalizeWord(rawWord);
+    const explicitCorrection = explicitCorrections.get(word);
+    if (explicitCorrection) return preserveCase(rawWord, explicitCorrection);
     if (word.length < MIN_WORD_LENGTH || dictionary.frequencies.has(word)) return null;
 
     const candidates = new Set();

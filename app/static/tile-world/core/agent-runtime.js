@@ -11,6 +11,7 @@
     let nextTaskId = 1;
     let destroyed = false;
     let pumping = false;
+    const idleWaiters = new Set();
     let status = { state: "idle", activeTask: null, queuedTasks: 0, lastResult: null, lastError: null };
 
     const onStatusChange = typeof options.onStatusChange === "function"
@@ -31,6 +32,17 @@
         ...status,
         activeTask: status.activeTask ? { ...status.activeTask } : null
       };
+    }
+
+    function resolveIdleWaiters() {
+      if (activeTask || queue.length || pumping) return;
+      for (const resolve of idleWaiters) resolve();
+      idleWaiters.clear();
+    }
+
+    function waitForIdle() {
+      if (!activeTask && !queue.length && !pumping) return Promise.resolve();
+      return new Promise(resolve => idleWaiters.add(resolve));
     }
 
     function registerAction(name, handler) {
@@ -79,6 +91,7 @@
       } finally {
         pumping = false;
         if (!destroyed && queue.length) pump();
+        else resolveIdleWaiters();
       }
     }
 
@@ -121,6 +134,7 @@
       submit,
       cancel,
       getStatus,
+      waitForIdle,
       getActions: () => [...handlers.keys()],
       destroy
     });

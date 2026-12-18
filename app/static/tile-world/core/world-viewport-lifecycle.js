@@ -461,7 +461,7 @@
       assistantPanelBreakAccent.setAttribute("d", "M 68.7 78.5 L 70.3 76.9");
       assistantPanelBreakAccent.setAttribute("fill", "none");
       assistantPanelBreakAccent.setAttribute("stroke", "currentColor");
-      assistantPanelBreakAccent.setAttribute("stroke-width", "4.2");
+      assistantPanelBreakAccent.setAttribute("stroke-width", "5.5");
       assistantPanelBreakAccent.setAttribute("stroke-linecap", "square");
       assistantPanelBreakAccent.setAttribute("vector-effect", "non-scaling-stroke");
       assistantPanelFrame.append(assistantPanelBreakAccent);

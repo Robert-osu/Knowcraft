@@ -28,8 +28,13 @@
       if (event.code === "KeyZ") {
         event.preventDefault();
         if (!event.repeat) {
-          toggleMiningMode();
-          onPlayerInput({ type: "mining", code: event.code });
+          if (getMiningMode() === "off") {
+            onPlayerInput({ type: "mining", code: event.code });
+            toggleMiningMode();
+          } else {
+            toggleMiningMode();
+            onPlayerInput({ type: "mining", code: event.code });
+          }
         }
         return;
       }

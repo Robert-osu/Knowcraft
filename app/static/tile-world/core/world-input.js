@@ -17,7 +17,7 @@
     if (!playerController) throw new TypeError("World input requires a player controller");
 
     function handleKeyDown(event) {
-      if (!isEnabled() || isTypingTarget(event.target)) return;
+      if (!isEnabled() || isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
 
       if (event.code === "KeyZ") {
         event.preventDefault();

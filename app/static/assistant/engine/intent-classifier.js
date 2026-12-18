@@ -170,18 +170,22 @@
     ]);
     if (!tokens.some(token => miningVerbs.has(token))) return null;
 
-    let types = ["crystal", "rock"];
-    if (tokens.some(token => token.startsWith("кристалл"))) {
-      types = ["crystal"];
-    } else if (tokens.some(token =>
+    const mentionsCrystal = tokens.some(token => token.startsWith("кристалл"));
+    const mentionsRock = tokens.some(token =>
       ["скал", "камн", "горн", "руд"].some(prefix => token.startsWith(prefix))
-    )) {
-      types = ["rock"];
-    } else if (tokens.some(token =>
+    );
+    const mentionsAnyResource = tokens.some(token =>
       ["ресурс", "все", "всё", "что-нибудь", "нибудь"].some(prefix => token.startsWith(prefix))
-    )) {
-      types = ["crystal", "rock"];
-    }
+    );
+
+    // Preserve both resource types when the player explicitly mentions both.
+    // If no resource is named, keep the nearest-resource default.
+    const types = mentionsAnyResource || (!mentionsCrystal && !mentionsRock)
+      ? ["crystal", "rock"]
+      : [
+          ...(mentionsCrystal ? ["crystal"] : []),
+          ...(mentionsRock ? ["rock"] : [])
+        ];
 
     return { action: "mine", args: { types } };
   }
@@ -197,6 +201,19 @@
     const directIntent = findDirectIntent(text);
     if (directIntent) {
       return { intent: directIntent, score: 1, margin: 1, method: "phrase" };
+    }
+
+    // Recognize clear game commands before typo correction. A valid command
+    // must not depend on whether the dictionary considers its words common.
+    const rawGameCommand = parseGameCommand(value);
+    if (rawGameCommand) {
+      return {
+        intent: "command",
+        command: rawGameCommand,
+        score: 1,
+        margin: 1,
+        method: "command"
+      };
     }
 
     // Correct likely misspellings locally before semantic intent classification.

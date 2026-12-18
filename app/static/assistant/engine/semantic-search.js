@@ -18,7 +18,6 @@
   async function loadRuntime() {
     if (!runtimePromise) {
       runtimePromise = import(ONNX_RUNTIME_URL).then(ort => {
-        // Keep inference predictable on browsers with limited WASM threading.
         ort.env.wasm.numThreads = 1;
         ort.env.wasm.proxy = false;
         return ort;
@@ -36,7 +35,6 @@
         transformers.env.localModelPath = "/static/models/";
         transformers.env.allowLocalModels = true;
         transformers.env.allowRemoteModels = false;
-
         return transformers.AutoTokenizer.from_pretrained(MODEL_ID, {
           local_files_only: true
         });
@@ -86,7 +84,6 @@
       for (let token = 0; token < sequenceLength; token += 1) {
         const maskIndex = batch * sequenceLength + token;
         if (mask && Number(mask[maskIndex]) === 0) continue;
-
         tokenCount += 1;
         const offset = maskIndex * hiddenSize;
         for (let dimension = 0; dimension < hiddenSize; dimension += 1) {
@@ -107,7 +104,6 @@
       }
       vectors.push(vector);
     }
-
     return vectors;
   }
 
@@ -128,13 +124,11 @@
     const inputIds = encoded.input_ids;
     const attentionMask = encoded.attention_mask;
     const tokenTypeIds = encoded.token_type_ids || createTokenTypeIds(ort, inputIds);
-    const feeds = {
+    const output = await runInference(session, {
       input_ids: inputIds,
       attention_mask: attentionMask,
       token_type_ids: tokenTypeIds
-    };
-
-    const output = await runInference(session, feeds);
+    });
     const [batchSize, sequenceLength, hiddenSize] = output.last_hidden_state.dims;
 
     return meanPoolAndNormalize(
@@ -149,12 +143,22 @@
   async function embed(texts, prefix) {
     const vectors = [];
     for (let offset = 0; offset < texts.length; offset += EMBEDDING_BATCH_SIZE) {
-      const batch = texts.slice(offset, offset + EMBEDDING_BATCH_SIZE);
-      const batchVectors = await embedBatch(batch, prefix);
+      const batchVectors = await embedBatch(
+        texts.slice(offset, offset + EMBEDDING_BATCH_SIZE),
+        prefix
+      );
       vectors.push(...batchVectors);
     }
     return vectors;
   }
+
+  // Shared local embedding entry point for the intent classifier and semantic search.
+  root.embedAssistantTexts = function embedAssistantTexts(texts, prefix) {
+    return embed(
+      Array.isArray(texts) ? texts : [texts],
+      prefix || "query: "
+    );
+  };
 
   function entryText(entry) {
     return [
@@ -171,7 +175,6 @@
     indexPromise = (async () => {
       const entries = Array.isArray(knowledge?.entries) ? knowledge.entries : [];
       if (!entries.length) return [];
-
       const vectors = await embed(entries.map(entryText), "passage: ");
       return entries.map((entry, index) => ({ entry, vector: vectors[index] }));
     })().catch(error => {
@@ -181,7 +184,6 @@
       }
       throw error;
     });
-
     return indexPromise;
   }
 
@@ -200,7 +202,6 @@
       .replace(/ё/g, "е")
       .match(/[A-Za-zА-Яа-яЁё0-9]+/g) || [];
 
-    // Very short fragments do not contain enough intent for semantic retrieval.
     if (cleanQuestion.replace(/[^A-Za-zА-Яа-яЁё0-9]/g, "").length < 3) return null;
 
     const index = await buildIndex(knowledge);
@@ -221,10 +222,7 @@
     const keywordAgreement = keywordResult?.entry?.id === best.entry.id && keywordScore >= 0.35;
     const semanticMargin = second ? best.semanticScore - second.semanticScore : 1;
 
-    // One-word requests need direct keyword support; otherwise they are too ambiguous.
     if (queryTerms.length === 1 && (!keywordAgreement || semanticMargin < 0.04)) return null;
-
-    // Do not force an answer when semantic similarity is weak or competing entries are nearly tied.
     if (!keywordAgreement && best.semanticScore < 0.62) return null;
     if (!keywordAgreement && semanticMargin < 0.025 && best.semanticScore < 0.72) return null;
 

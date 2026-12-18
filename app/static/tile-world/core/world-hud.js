@@ -111,6 +111,8 @@
     }
 
     function drawPlayerProfile(context, state) {
+      if (!profileImage.complete || profileImage.naturalWidth <= 0) return;
+
       const player = state.player || {};
       const currentHp = Number(player.hp ?? player.health ?? player.currentHp);
       const maximumHp = Number(player.maxHp ?? player.maxHealth ?? player.max_hp);
@@ -120,53 +122,37 @@
       const level = Math.max(1, Math.floor(Number(player.level ?? state.level) || 1));
       const x = 10;
       const y = 40;
-      const width = 210;
-      const height = 76;
-      const avatarSize = 58;
-      const barX = x + 70;
-      const barY = y + 49;
-      const barWidth = 128;
-      const barHeight = 10;
+      const width = 220;
+      const height = width * profileImage.naturalHeight / profileImage.naturalWidth;
 
       context.save();
-      context.fillStyle = "rgba(8, 15, 22, 0.88)";
-      context.beginPath();
-      context.roundRect(x, y, width, height, 9);
-      context.fill();
+      context.drawImage(profileImage, x, y, width, height);
 
-      if (profileImage.complete && profileImage.naturalWidth > 0) {
-        context.drawImage(profileImage, x + 8, y + 9, avatarSize, avatarSize);
-      } else {
-        context.strokeStyle = "rgba(89, 229, 255, .45)";
-        context.lineWidth = 1;
-        context.strokeRect(x + 8, y + 9, avatarSize, avatarSize);
-      }
-
+      // Text and HP are layered on the supplied profile artwork.
+      const contentX = x + width * 0.43;
+      const contentWidth = width * 0.48;
       context.fillStyle = "#eaf8ff";
       context.font = "600 14px system-ui, sans-serif";
       context.textAlign = "left";
       context.textBaseline = "middle";
-      context.fillText(`УРОВЕНЬ ${level}`, barX, y + 25);
+      context.fillText(`УРОВЕНЬ ${level}`, contentX, y + height * 0.47);
 
+      const barY = y + height * 0.70;
+      const barHeight = Math.max(6, height * 0.11);
       context.fillStyle = "rgba(255, 255, 255, .16)";
       context.beginPath();
-      context.roundRect(barX, barY, barWidth, barHeight, 99);
+      context.roundRect(contentX, barY, contentWidth, barHeight, 99);
       context.fill();
 
       if (hp > 0) {
-        const fillWidth = barWidth * hp;
-        const gradient = context.createLinearGradient(barX, barY, barX + barWidth, barY);
+        const gradient = context.createLinearGradient(contentX, barY, contentX + contentWidth, barY);
         gradient.addColorStop(0, "#b51f35");
         gradient.addColorStop(1, "#ff5268");
         context.fillStyle = gradient;
         context.beginPath();
-        context.roundRect(barX, barY, fillWidth, barHeight, 99);
+        context.roundRect(contentX, barY, contentWidth * hp, barHeight, 99);
         context.fill();
       }
-
-      context.fillStyle = "#ff8290";
-      context.font = "600 10px system-ui, sans-serif";
-      context.fillText("HP", barX, y + 40);
       context.restore();
     }
 

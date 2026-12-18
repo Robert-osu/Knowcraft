@@ -130,6 +130,25 @@ def _skill_progress_response(skill_id: str, level: int, current_xp: int):
     return response
 
 
+@app.get("/api/game/attributes")
+def get_game_robot_attributes(db: Session = Depends(get_db)):
+    attributes_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "shared" / "attributes.json"
+    try:
+        definitions = json.loads(attributes_path.read_text(encoding="utf-8"))
+        values = {
+            item["id"]: item.get("default_value")
+            for item in definitions["attributes"]
+        }
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        logger.exception("Не удалось загрузить характеристики робота")
+        raise HTTPException(status_code=500, detail="Не удалось загрузить характеристики робота") from error
+
+    skill = db.get(SkillProgress, "rock_destruction")
+    power, _ = _skill_power_value(skill.level if skill else 1)
+    values["power"] = power
+    return {"attributes": values}
+
+
 @app.get("/api/game/skills/{skill_id}")
 def get_game_skill_progress(skill_id: str, db: Session = Depends(get_db)):
     skill = db.get(SkillProgress, skill_id)

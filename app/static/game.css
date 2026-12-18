@@ -143,6 +143,63 @@ html.standalone-game .island-game-frame canvas:active {
   inset: 48px 8px 8px;
   overflow: auto;
 }
+.island-skill-card {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: min(680px, 100%);
+  box-sizing: border-box;
+  margin: 18px auto;
+  padding: 18px 22px;
+  border: 1px solid rgba(89, 229, 255, .3);
+  border-radius: 12px;
+  background: rgba(3, 20, 38, .72);
+  box-shadow: inset 0 0 18px rgba(0, 190, 255, .06);
+}
+.island-skill-card-icon {
+  flex: 0 0 88px;
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  padding: 8px;
+  box-sizing: border-box;
+  border: 1px solid rgba(89, 229, 255, .32);
+  border-radius: 10px;
+  background: rgba(0, 15, 30, .7);
+}
+.island-skill-card-details { flex: 1; min-width: 0; }
+.island-skill-card-title {
+  margin: 0 0 6px;
+  color: #eafaff;
+  font: 700 18px/1.25 system-ui, sans-serif;
+}
+.island-skill-card-description {
+  margin: 0 0 16px;
+  color: rgba(220, 241, 250, .78);
+  font: 14px/1.45 system-ui, sans-serif;
+}
+.island-skill-card-progress-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 7px;
+  color: #9beeff;
+  font: 600 13px/1.2 system-ui, sans-serif;
+}
+.island-skill-card-progress {
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(89, 229, 255, .38);
+  border-radius: 99px;
+  background: rgba(0, 8, 20, .9);
+}
+.island-skill-card-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #1689c8, #59e5ff);
+  box-shadow: 0 0 12px rgba(89, 229, 255, .55);
+}
+
 .island-skills-dialog-close {
   position: absolute;
   z-index: 2;

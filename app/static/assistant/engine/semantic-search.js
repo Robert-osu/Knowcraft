@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const MODEL_ID = "Xenova/multilingual-e5-small";
+  const MODEL_ID = "multilingual-e5-small";
   const TRANSFORMERS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2";
   let extractorPromise = null;
   let indexPromise = null;
@@ -12,7 +12,9 @@
     if (!extractorPromise) {
       extractorPromise = import(TRANSFORMERS_URL)
         .then(({ pipeline, env }) => {
-          env.allowLocalModels = false;
+          env.localModelPath = "/static/models/";
+          env.allowLocalModels = true;
+          env.allowRemoteModels = false;
           return pipeline("feature-extraction", MODEL_ID, {
             dtype: "q8"
           });

@@ -235,7 +235,7 @@
           position: absolute;
           top: calc(100% - 154px);
           right: calc(100% - 4px);
-          width: calc((clamp(190px, 27vw, 300px) + 18px) * 0.666667);
+          width: calc(clamp(190px, 27vw, 300px) + 18px);
           display: flex;
           flex-direction: column;
           gap: 7px;
@@ -244,7 +244,8 @@
         .knowcraft-assistant-choice {
           box-sizing: border-box;
           min-height: 34px;
-          width: 100%;
+          width: 66.6667%;
+          align-self: flex-start;
           padding: 7px 16px;
           cursor: pointer;
           appearance: none;
@@ -303,7 +304,7 @@
           }
           .knowcraft-assistant-choices {
             top: calc(100% - 22px);
-            width: min(140px, calc((100vw - 220px) * 0.666667));
+            width: min(210px, calc(100vw - 220px));
           }
           .knowcraft-assistant-dialog-text {
             padding: 12px 14px 22px;

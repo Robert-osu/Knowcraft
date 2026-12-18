@@ -197,7 +197,7 @@
         .knowcraft-assistant-dialog {
           position: absolute;
           right: calc(100% - 4px);
-          bottom: 42px;
+          bottom: 102px;
           width: calc(clamp(190px, 27vw, 300px) + 18px);
           min-height: 76px;
           color: #e8fbff;

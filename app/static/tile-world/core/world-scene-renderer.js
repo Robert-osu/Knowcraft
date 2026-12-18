@@ -145,12 +145,14 @@
         context.fillStyle = "#e8f7fa";
         context.font = "12px system-ui, sans-serif";
         context.fillText(`Клетка: X: ${inspectedEntity.tileX} · Y: ${inspectedEntity.tileY}`, width / 2, panelY + 34, panelWidth - 24);
+        const displayedCurrentHitPoints = Math.ceil(inspectedEntity.currentHitPoints);
+        const displayedMaxHitPoints = Math.ceil(inspectedEntity.maxHitPoints);
         context.fillStyle = inspectedEntity.maxHitPoints
-          ? (inspectedEntity.currentHitPoints <= 1 ? "#ff987f" : "#ffd15a")
+          ? (displayedCurrentHitPoints <= 1 ? "#ff987f" : "#ffd15a")
           : "#c6d5da";
         context.font = "600 12px system-ui, sans-serif";
         const durabilityText = inspectedEntity.maxHitPoints
-          ? `Прочность: ${inspectedEntity.currentHitPoints}/${inspectedEntity.maxHitPoints}`
+          ? `Прочность: ${displayedCurrentHitPoints}/${displayedMaxHitPoints}`
           : "Прочность: не ограничена";
         context.fillText(durabilityText, width / 2, panelY + 53, panelWidth - 24);
         context.fillStyle = "#c6d5da";

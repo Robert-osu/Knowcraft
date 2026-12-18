@@ -816,7 +816,7 @@
     findPath: goal => {
       const state = worldAgent.getState();
       if (!state.ready) return { found: false, path: [], cost: null, reason: "state-not-ready" };
-      return agentPathfinder.findPath(state.worldMap, state.player, goal);
+      return agentPathfinder.findPath(state.worldMap, { x: state.player.tileX, y: state.player.tileY }, goal);
     },
     validatePlan: plan => agentTaskPlanner.validate(plan)
   });

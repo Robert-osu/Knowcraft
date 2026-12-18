@@ -614,7 +614,8 @@
       achievementsButton.append(emptyButtonImage, achievementIcon);
 
       actionButtons.append(achievementsButton, skillsButton);
-      gameFrame.append(zoomCanvas, zoomViewport.uiCanvas, actionButtons);\n      moveAssistantWidget(gameFrame);
+      gameFrame.append(zoomCanvas, zoomViewport.uiCanvas, actionButtons);
+      moveAssistantWidget(gameFrame);
       createSkillsDialog();
       createAchievementsDialog();
       overlay.append(close, gameFrame);
@@ -796,7 +797,8 @@
         document.removeEventListener("click", handleExpandClick, true);
         document.removeEventListener("keydown", handleEscape);
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
-        stopAssistantAnimation();\n        assistantWidget?.remove();
+        stopAssistantAnimation();
+        assistantWidget?.remove();
         window.removeEventListener("resize", resize);
         window.removeEventListener("pageshow", restoreExpandedView);
         resizeObserver?.disconnect();

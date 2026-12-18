@@ -27,6 +27,20 @@
       return { stopped: true };
     });
 
+    const executeMoveTo = typeof options.executeMoveTo === "function" ? options.executeMoveTo : null;
+    if (executeMoveTo) {
+      runtime.registerAction("move_to", (args, context) => {
+        if (args.__controlRevision !== controlRevision) {
+          const error = new Error("Agent movement request is stale");
+          error.name = "AbortError";
+          throw error;
+        }
+        const cleanArgs = { ...args };
+        delete cleanArgs.__controlRevision;
+        return executeMoveTo(cleanArgs, { ...context, controlRevision: args.__controlRevision });
+      });
+    }
+
     const playerContextApi = namespace.AgentPlayerContext;
     if (!playerContextApi) throw new Error("Agent player context must load before the world agent bridge");
     const playerContext = playerContextApi.create({
@@ -47,7 +61,7 @@
     }
 
     function submitTask(action, args) {
-      return runtime.submit(action, args);
+      return runtime.submit(action, { ...args, __controlRevision: controlRevision });
     }
 
     function cancel() {

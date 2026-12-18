@@ -103,21 +103,36 @@
       }
       assertActive(signal, expectedRevision);
 
-      const state = getState();
-      if (!state?.ready) throw new Error("World state is not ready");
-      const start = { x: state.player.tileX, y: state.player.tileY };
-      const route = findPath(state.worldMap, start, { x: args.x, y: args.y });
-      if (!route.found) throw new Error("Cannot reach destination: " + (route.reason || "no-route"));
-
       let completed = 0;
+      let segments = 0;
+      let lastPositionKey = "";
+      const maxSegments = 512;
+      const tileSize = Number(getTileSize()) || 32;
       const safeStopMovement = () => {
         if (!signal?.aborted && getControlRevision() === expectedRevision) stopMovement();
       };
-      try {
-        const tileSize = Number(getTileSize()) || 32;
+
+      function getBoundaryCandidates(map, goal, start) {
+        const candidates = [];
+        for (let y = 0; y < map.height; y += 1) {
+          for (let x = 0; x < map.width; x += 1) {
+            if (x !== 0 && y !== 0 && x !== map.width - 1 && y !== map.height - 1) continue;
+            if (map.cells[y]?.[x] !== 0) continue;
+            const point = { x: map.origin.x + x, y: map.origin.y + y };
+            const distance = Math.abs(goal.x - point.x) + Math.abs(goal.y - point.y);
+            const currentDistance = Math.abs(goal.x - start.x) + Math.abs(goal.y - start.y);
+            if (distance >= currentDistance) continue;
+            candidates.push({ point, distance, progress: currentDistance - distance });
+          }
+        }
+        candidates.sort((a, b) => a.distance - b.distance || b.progress - a.progress);
+        return candidates;
+      }
+
+      async function followRoute(route, start) {
+        let currentPlayer = getPlayer();
         const initialCenterX = start.x * tileSize + tileSize / 2;
         const initialCenterY = start.y * tileSize + tileSize / 2;
-        let currentPlayer = getPlayer();
 
         if (Math.abs(currentPlayer.x - initialCenterX) > 1.25) {
           setDirection(Math.sign(initialCenterX - currentPlayer.x), 0);
@@ -133,9 +148,10 @@
           safeStopMovement();
         }
 
-        for (const step of route.path.slice(1)) {
+        for (let index = 1; index < route.path.length; index += 1) {
           assertActive(signal, expectedRevision);
-          const previous = route.path[completed];
+          const previous = route.path[index - 1];
+          const step = route.path[index];
           const dx = step.x - previous.x;
           const dy = step.y - previous.y;
           if (Math.abs(dx) + Math.abs(dy) !== 1) {
@@ -144,20 +160,60 @@
           if (!isWalkable(step.x, step.y)) {
             throw new Error("The next tile became blocked; route needs recalculation");
           }
-
           setDirection(dx, dy);
           startMovementLoop();
           await waitForTileCenter(step.x, step.y, signal, expectedRevision);
           safeStopMovement();
           completed += 1;
         }
-        assertActive(signal, expectedRevision);
-        return {
-          reached: true,
-          destination: { x: args.x, y: args.y },
-          steps: completed,
-          pathCost: route.cost
-        };
+      }
+
+      try {
+        while (segments < maxSegments) {
+          assertActive(signal, expectedRevision);
+          const state = getState();
+          if (!state?.ready) throw new Error("World state is not ready");
+          const start = { x: state.player.tileX, y: state.player.tileY };
+          if (start.x === args.x && start.y === args.y) {
+            return {
+              reached: true,
+              destination: { x: args.x, y: args.y },
+              steps: completed,
+              segments,
+              pathCost: completed
+            };
+          }
+
+          const positionKey = start.x + "," + start.y;
+          if (positionKey === lastPositionKey) {
+            throw new Error("Navigation made no progress; stopping to avoid a movement loop");
+          }
+          lastPositionKey = positionKey;
+
+          const map = state.worldMap;
+          let route = findPath(map, start, { x: args.x, y: args.y });
+          if (!route.found && route.reason === "outside-map-window") {
+            const candidates = getBoundaryCandidates(map, { x: args.x, y: args.y }, start);
+            for (const candidate of candidates) {
+              const candidateRoute = findPath(map, start, candidate.point);
+              if (candidateRoute.found && candidateRoute.path.length > 1) {
+                route = candidateRoute;
+                break;
+              }
+            }
+          }
+          if (!route.found) {
+            throw new Error("Cannot continue toward destination: " + (route.reason || "no-route"));
+          }
+          if (route.path.length <= 1) {
+            throw new Error("Navigation could not find a farther reachable waypoint");
+          }
+
+          await followRoute(route, start);
+          safeStopMovement();
+          segments += 1;
+        }
+        throw new Error("Destination is too far; navigation reached its safety limit");
       } finally {
         safeStopMovement();
       }

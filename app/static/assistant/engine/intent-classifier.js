@@ -155,7 +155,7 @@
   function parseGameCommand(value) {
     const text = normalizeText(value);
     const tokens = text.split(" ").filter(Boolean);
-    if (!tokens.length || new Set([
+    if (!tokens.length || tokens.includes("не") || new Set([
       "как", "где", "что", "почему", "зачем", "можно", "умеет", "расскажи", "объясни"
     ]).has(tokens[0])) {
       return null;

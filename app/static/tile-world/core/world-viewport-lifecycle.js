@@ -128,6 +128,7 @@
       };
       assistantImage.src = "/static/worlds/2d/ui/assistent/dialog.webp";
       assistantWorldActive = isActive();
+      assistantWidget.hidden = !assistantWorldActive;
       holder.append(assistantWidget);
       syncAssistantAnimation();
       document.addEventListener("visibilitychange", syncAssistantAnimation);
@@ -691,6 +692,7 @@
       document.body.classList.remove("island-zoom-open");
 
       activeViewport = holder;
+      moveAssistantWidget(holder);
       onActiveViewportChange(activeViewport);
 
       try {
@@ -752,13 +754,17 @@
 
     function handleWorldChange(event) {
       const active = isStandalone || event.detail?.worldId === "topdown-2d";
+      assistantWorldActive = active;
+      if (assistantWidget) assistantWidget.hidden = !active;
+      syncAssistantAnimation();
       canvas.hidden = !active;
       uiCanvas.hidden = !active;
       if (zoomed && !active) closeZoom();
       return { active, zoomed };
     }
 
-    createAssistantWidget();\n    document.addEventListener("click", handleExpandClick, true);
+    createAssistantWidget();
+    document.addEventListener("click", handleExpandClick, true);
     if ("ResizeObserver" in window) {
       hostResizeObserver = new ResizeObserver(resize);
       hostResizeObserver.observe(holder);
@@ -782,7 +788,9 @@
       handleWorldChange,
       destroy() {
         document.removeEventListener("click", handleExpandClick, true);
-        document.removeEventListener("keydown", handleEscape);\n        document.removeEventListener("visibilitychange", syncAssistantAnimation);\n        stopAssistantAnimation();\n        assistantWidget?.remove();
+        document.removeEventListener("keydown", handleEscape);
+        document.removeEventListener("visibilitychange", syncAssistantAnimation);
+        stopAssistantAnimation();\n        assistantWidget?.remove();
         window.removeEventListener("resize", resize);
         window.removeEventListener("pageshow", restoreExpandedView);
         resizeObserver?.disconnect();

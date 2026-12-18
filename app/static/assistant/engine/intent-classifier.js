@@ -169,6 +169,27 @@
     return null;
   }
 
+
+  function parseMovementCommand(value) {
+    const text = normalizeText(value);
+    const coordinateMatch = text.match(/^(?:приди|приходи|иди|подойди|перейди|доберись)(?: к)? (-?\d+) (-?\d+)$/);
+    if (coordinateMatch) {
+      return {
+        action: "move_to",
+        args: { x: Number(coordinateMatch[1]), y: Number(coordinateMatch[2]) }
+      };
+    }
+    const homeMatch = text.match(/^(?:иди|приди|вернись|возвращайся)(?: к)? (?:домой|дому|базе)$/);
+    if (homeMatch) return { action: "go_to_location", args: { name: "дом" } };
+
+    const namedMatch = text.match(/^(?:иди|приди|подойди|перейди|доберись) к (.+)$/);
+    if (namedMatch) {
+      const name = namedMatch[1].trim().replace(/^(?:точке|месту) /, "").trim();
+      if (name && name.length <= 40) return { action: "go_to_location", args: { name } };
+    }
+    return null;
+  }
+
   function parseGameCommand(value) {
     const text = normalizeText(value);
     const tokens = text.split(" ").filter(Boolean);
@@ -222,6 +243,9 @@
 
     // Recognize clear game commands before typo correction. A valid command
     // must not depend on whether the dictionary considers its words common.
+    const rawMovement = parseMovementCommand(value);
+    if (rawMovement) return { intent: "command", command: rawMovement, score: 1, margin: 1, method: "command" };
+
     const rawSaveLocation = parseSaveLocationCommand(value);
     if (rawSaveLocation) return { intent: "command", command: rawSaveLocation, score: 1, margin: 1, method: "command" };
 
@@ -242,6 +266,16 @@
       ? await root.correctAssistantText(value)
       : { text: value, corrections: [] };
     const classifiedText = normalizeText(correction.text || value);
+
+    const movement = parseMovementCommand(classifiedText);
+    if (movement) {
+      return {
+        intent: "command", command: movement, score: 1, margin: 1,
+        method: correction.corrections?.length ? "symspell+command" : "command",
+        correctedText: correction.corrections?.length ? correction.text : undefined,
+        corrections: correction.corrections || []
+      };
+    }
 
     const saveLocation = parseSaveLocationCommand(classifiedText);
     if (saveLocation) {

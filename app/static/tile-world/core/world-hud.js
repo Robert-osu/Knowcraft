@@ -84,14 +84,10 @@
         context.lineTo(3.2, 1.8);
         context.stroke();
       } else if (state.miningMode === "active") {
-        // Two straight sides meet at the lower center of the pickaxe head.
-        context.beginPath();
-        context.moveTo(-8, -5);
-        context.lineTo(0, -2);
-        context.lineTo(8, -5);
-        context.moveTo(0, -2);
-        context.lineTo(-4, 8);
-        context.stroke();
+        context.font = "20px system-ui, sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(glyphs.active, 0, 1);
       } else {
         context.beginPath();
         context.arc(0, 1, 6.2, Math.PI * 0.78, Math.PI * 2.22);

@@ -104,3 +104,11 @@ class DailyReportScheduleState(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
     last_processed_date: Mapped[str] = mapped_column(String(10))
     timezone: Mapped[str] = mapped_column(String(100), default="UTC")
+
+
+class SkillProgress(Base):
+    __tablename__ = "game_skill_progress"
+
+    skill_id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    level: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    current_xp: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

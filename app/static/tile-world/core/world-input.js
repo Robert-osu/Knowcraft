@@ -67,8 +67,8 @@
       playerController.handleKeyUp(event);
     }
 
-    function reset() {
-      onReset();
+    function reset(detail = {}) {
+      onReset(detail);
     }
 
     function handleFocusIn(event) {
@@ -76,12 +76,16 @@
     }
 
     function handleWorldChange(event) {
-      if (event.detail?.worldId !== "topdown-2d") reset();
+      if (event.detail?.worldId !== "topdown-2d") reset({ reason: "world-change" });
+    }
+
+    function handleBlur() {
+      reset({ reason: "window-blur", preserveMining: true });
     }
 
     window.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("keyup", handleKeyUp, true);
-    window.addEventListener("blur", reset);
+    window.addEventListener("blur", handleBlur);
     document.addEventListener("focusin", handleFocusIn, true);
     window.addEventListener("knowcraft:current-world-change", handleWorldChange);
 
@@ -90,7 +94,7 @@
       destroy() {
         window.removeEventListener("keydown", handleKeyDown, true);
         window.removeEventListener("keyup", handleKeyUp, true);
-        window.removeEventListener("blur", reset);
+        window.removeEventListener("blur", handleBlur);
         document.removeEventListener("focusin", handleFocusIn, true);
         window.removeEventListener("knowcraft:current-world-change", handleWorldChange);
       }

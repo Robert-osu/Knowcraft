@@ -124,6 +124,13 @@
           const description = document.createElement("p");
           description.className = "island-achievement-description";
           description.textContent = achievement.description || "";
+          const reward = document.createElement("p");
+          reward.className = "island-achievement-reward";
+          const rewardXp = Number(achievement.reward_xp) || 0;
+          reward.textContent = rewardXp > 0
+            ? (achievement.reward_awarded ? "Награда: +" + rewardXp + " XP · начислено" : "Награда: +" + rewardXp + " XP · ожидает")
+            : "";
+
           const footer = document.createElement("div");
           footer.className = "island-achievement-footer";
           const status = document.createElement("span");
@@ -135,7 +142,9 @@
           const target = Math.max(1, Number(achievement.progress_target) || 1);
           progress.textContent = current + " / " + target;
           footer.append(status, progress);
-          details.append(title, description, footer);
+          details.append(title, description);
+          if (reward.textContent) details.append(reward);
+          details.append(footer);
           card.append(details);
           body.append(card);
         }

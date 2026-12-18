@@ -9,7 +9,7 @@
     "/static/tile-world/core/tile-navigation.js?v=tile-navigation-1",
     "/static/tile-world/core/tile-variation-generator.js?v=tile-variation-1",
     "/static/tile-world/core/tile-distribution.js?v=tile-distribution-1",
-    "/static/tile-world/core/robot-attributes.js?v=robot-attributes-1",
+    "/static/tile-world/core/robot-attributes.js?v=robot-attributes-2",
     "/static/tile-world/core/world-durability.js?v=world-durability-2",
     "/static/tile-world/core/mining-effects-renderer.js?v=mining-effects-renderer-1",
     "/static/tile-world/core/mining-action.js?v=mining-action-4",

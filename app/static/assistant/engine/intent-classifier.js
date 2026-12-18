@@ -173,7 +173,7 @@
 
   function parseMovementCommand(value) {
     const text = normalizeText(value);
-    const coordinateMatch = text.match(/^(?:приди|приходи|иди|подойди|перейди|доберись)(?: к)? (-?\d+) (-?\d+)$/);
+    const coordinateMatch = text.match(/^(?:приди|приходи|иди|подойди|перейди|доберись)(?: к|в|на)? (-?\d+) (-?\d+)$/);
     if (coordinateMatch) {
       return {
         action: "move_to",

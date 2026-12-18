@@ -126,3 +126,19 @@ class GameAchievementUnlock(Base):
 
     achievement_id: Mapped[str] = mapped_column(String(120), primary_key=True)
     unlocked_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class GameCharacterProgress(Base):
+    __tablename__ = "game_character_progress"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    level: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    current_xp: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class GameAchievementReward(Base):
+    __tablename__ = "game_achievement_rewards"
+
+    achievement_id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    xp_awarded: Mapped[int] = mapped_column(Integer, nullable=False)
+    awarded_at: Mapped[str] = mapped_column(String(40), nullable=False)

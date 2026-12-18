@@ -760,6 +760,7 @@
     toggleMiningMode: () => miningController.toggleMode(),
     onScanStart: () => scanController.start(),
     onScanEnd: () => scanController.stop(),
+    onPlayerInput: detail => worldAgent.interruptForPlayerInput(detail),
     onReset: () => {
       pressedKeys.clear();
       settling = false;
@@ -800,6 +801,7 @@
   // Public, deliberately narrow API for the assistant and future task planner.
   window.KnowcraftGameAgent = Object.freeze({
     getState: () => worldAgent.getState(),
+    getControlRevision: () => worldAgent.getControlRevision(),
     submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
     cancel: () => worldAgent.cancel(),
     getStatus: () => worldAgent.getStatus(),

@@ -41,11 +41,8 @@
     let assistantWorldActive = true;
     let assistantHolderPositionChanged = false;
     const assistantHolderOriginalPosition = holder.style.position;
-    const assistantFrameWidth = 512;
-    const assistantFrameHeight = 512;
     const assistantColumns = 6;
     const assistantFrameCount = 60;
-    const assistantFps = 12;
 
     function syncAssistantAnimation() {
       if (!assistantSprite) return;
@@ -69,7 +66,7 @@
       keyframes.push("100% { background-position: 0% 0%; }");
       style.textContent = `
         @keyframes knowcraft-assistant-sprite {
-          ${keyframes.join("\\n")}
+          ${keyframes.join("\n")}
         }
         .knowcraft-assistant-sprite {
           width: 100%;

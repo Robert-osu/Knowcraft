@@ -43,6 +43,8 @@
     let assistantLastFrameAt = 0;
     let assistantFrameIndex = 0;
     let assistantWorldActive = true;
+    let assistantHolderPositionChanged = false;
+    const assistantHolderOriginalPosition = holder.style.position;
     const assistantFrameWidth = 512;
     const assistantFrameHeight = 512;
     const assistantColumns = 6;
@@ -94,6 +96,10 @@
     }
 
     function createAssistantWidget() {
+      if (getComputedStyle(holder).position === "static") {
+        holder.style.position = "relative";
+        assistantHolderPositionChanged = true;
+      }
       assistantWidget = document.createElement("div");
       assistantWidget.className = "knowcraft-assistant-widget";
       assistantWidget.setAttribute("aria-label", "Виртуальная помощница");

@@ -1,0 +1,152 @@
+(() => {
+  "use strict";
+
+  const namespace = window.KnowcraftTileWorld || (window.KnowcraftTileWorld = {});
+
+  function create() {
+    function findPath(map, start, goal) {
+      if (!map || !Array.isArray(map.cells) || !map.origin
+        || !Number.isInteger(map.width) || !Number.isInteger(map.height)) {
+        return { found: false, path: [], cost: null, reason: "invalid-map" };
+      }
+      if (!start || !goal || !Number.isInteger(start.x) || !Number.isInteger(start.y)
+        || !Number.isInteger(goal.x) || !Number.isInteger(goal.y)) {
+        return { found: false, path: [], cost: null, reason: "invalid-coordinates" };
+      }
+
+      const toIndex = point => ({
+        x: point.x - map.origin.x,
+        y: point.y - map.origin.y
+      });
+      const inside = point => point.x >= 0 && point.y >= 0
+        && point.x < map.width && point.y < map.height;
+      const startIndex = toIndex(start);
+      const goalIndex = toIndex(goal);
+
+      if (!inside(startIndex) || !inside(goalIndex)) {
+        return { found: false, path: [], cost: null, reason: "outside-map-window" };
+      }
+
+      const isWalkable = point => {
+        const row = map.cells[point.y];
+        return Array.isArray(row) && row[point.x] === 0;
+      };
+      if (!isWalkable(startIndex)) {
+        return { found: false, path: [], cost: null, reason: "start-blocked" };
+      }
+      if (!isWalkable(goalIndex)) {
+        return { found: false, path: [], cost: null, reason: "goal-blocked" };
+      }
+
+      const key = point => point.x + "," + point.y;
+      const heuristic = point => Math.abs(point.x - goalIndex.x) + Math.abs(point.y - goalIndex.y);
+      const open = [];
+      const openPositions = new Map();
+      const cameFrom = new Map();
+      const gScore = new Map([[key(startIndex), 0]]);
+      const fScore = new Map([[key(startIndex), heuristic(startIndex)]]);
+      let sequence = 0;
+
+      function less(a, b) {
+        return a.f < b.f || (a.f === b.f && (a.h < b.h || (a.h === b.h && a.order < b.order)));
+      }
+      function swap(a, b) {
+        const item = open[a];
+        open[a] = open[b];
+        open[b] = item;
+        openPositions.set(key(open[a].point), a);
+        openPositions.set(key(open[b].point), b);
+      }
+      function siftUp(index) {
+        while (index > 0) {
+          const parent = Math.floor((index - 1) / 2);
+          if (!less(open[index], open[parent])) break;
+          swap(index, parent);
+          index = parent;
+        }
+      }
+      function siftDown(index) {
+        for (;;) {
+          const left = index * 2 + 1;
+          const right = left + 1;
+          let smallest = index;
+          if (left < open.length && less(open[left], open[smallest])) smallest = left;
+          if (right < open.length && less(open[right], open[smallest])) smallest = right;
+          if (smallest === index) break;
+          swap(index, smallest);
+          index = smallest;
+        }
+      }
+      function push(point, f, h) {
+        const item = { point, f, h, order: sequence++ };
+        openPositions.set(key(point), open.length);
+        open.push(item);
+        siftUp(open.length - 1);
+      }
+      function pop() {
+        const first = open[0];
+        openPositions.delete(key(first.point));
+        const last = open.pop();
+        if (open.length) {
+          open[0] = last;
+          openPositions.set(key(last.point), 0);
+          siftDown(0);
+        }
+        return first;
+      }
+
+      push(startIndex, heuristic(startIndex), heuristic(startIndex));
+      const directions = [
+        { x: 0, y: -1 },
+        { x: 1, y: 0 },
+        { x: 0, y: 1 },
+        { x: -1, y: 0 }
+      ];
+
+      while (open.length) {
+        const current = pop();
+        const currentKey = key(current.point);
+        if (current.point.x === goalIndex.x && current.point.y === goalIndex.y) {
+          const path = [];
+          let cursor = currentKey;
+          while (cursor) {
+            const [x, y] = cursor.split(",").map(Number);
+            path.push({ x: x + map.origin.x, y: y + map.origin.y });
+            cursor = cameFrom.get(cursor);
+          }
+          path.reverse();
+          return { found: true, path, cost: path.length - 1, reason: null };
+        }
+
+        const currentCost = gScore.get(currentKey);
+        for (const direction of directions) {
+          const next = { x: current.point.x + direction.x, y: current.point.y + direction.y };
+          if (!inside(next) || !isWalkable(next)) continue;
+          const nextKey = key(next);
+          const tentative = currentCost + 1;
+          if (tentative >= (gScore.get(nextKey) ?? Infinity)) continue;
+
+          cameFrom.set(nextKey, currentKey);
+          gScore.set(nextKey, tentative);
+          const h = heuristic(next);
+          const f = tentative + h;
+          fScore.set(nextKey, f);
+          const existingIndex = openPositions.get(nextKey);
+          if (existingIndex === undefined) {
+            push(next, f, h);
+          } else {
+            open[existingIndex].f = f;
+            open[existingIndex].h = h;
+            siftUp(existingIndex);
+          }
+        }
+      }
+
+      return { found: false, path: [], cost: null, reason: "no-route" };
+    }
+
+    return Object.freeze({ findPath });
+  }
+
+  namespace.AgentPathfinder = Object.freeze({ create });
+})();

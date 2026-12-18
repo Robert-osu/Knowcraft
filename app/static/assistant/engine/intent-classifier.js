@@ -152,6 +152,31 @@
     return null;
   }
 
+  function parseGameCommand(value) {
+    const text = normalizeText(value);
+    if (!text || /^(как|где|что|почему|зачем|можно ли|умеет ли|расскажи|объясни)\\b/.test(text)) {
+      return null;
+    }
+
+    // Only explicit action language enters the game executor. Questions about
+    // how a mechanic works remain ordinary knowledge requests.
+    const miningVerb = /\\b(добуд[ьи]|добыть|добывай|добывать|копай|копать|выкопай|выкопать|разрушь|разрушить|сломай|сломать)\\b/;
+    if (!miningVerb.test(text)) return null;
+
+    let types = ["crystal", "rock"];
+    if (/\\b(кристалл\\w*|кристаллы)\\b/.test(text)) {
+      types = ["crystal"];
+    } else if (/\\b(скал\\w*|камн\\w*|горн\\w*|руд\\w*)\\b/.test(text)) {
+      types = ["rock"];
+    } else if (/\\b(ресурс\\w*|все|всё|что-нибудь|что нибудь)\\b/.test(text)) {
+      types = ["crystal", "rock"];
+    }
+
+    return { action: "mine", args: { types } };
+  }
+
+  root.parseGameCommand = parseGameCommand;
+
   root.classifyIntent = async function classifyIntent(value) {
     const text = normalizeText(value);
     if (text.replace(/[^a-zа-я0-9]/gi, "").length < 3) {
@@ -169,6 +194,19 @@
       ? await root.correctAssistantText(value)
       : { text: value, corrections: [] };
     const classifiedText = normalizeText(correction.text || value);
+
+    const gameCommand = parseGameCommand(classifiedText);
+    if (gameCommand) {
+      return {
+        intent: "command",
+        command: gameCommand,
+        score: 1,
+        margin: 1,
+        method: correction.corrections?.length ? "symspell+command" : "command",
+        correctedText: correction.corrections?.length ? correction.text : undefined,
+        corrections: correction.corrections || []
+      };
+    }
     const correctedIntent = correction.corrections?.length
       ? findDirectIntent(classifiedText)
       : null;

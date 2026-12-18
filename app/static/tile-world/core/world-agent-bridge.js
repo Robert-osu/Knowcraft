@@ -41,6 +41,20 @@
       });
     }
 
+    const executeMine = typeof options.executeMine === "function" ? options.executeMine : null;
+    if (executeMine) {
+      runtime.registerAction("mine", (args, context) => {
+        if (args.__controlRevision !== controlRevision) {
+          const error = new Error("Agent mining request is stale");
+          error.name = "AbortError";
+          throw error;
+        }
+        const cleanArgs = { ...args };
+        delete cleanArgs.__controlRevision;
+        return executeMine(cleanArgs, { ...context, controlRevision: args.__controlRevision });
+      });
+    }
+
     const playerContextApi = namespace.AgentPlayerContext;
     if (!playerContextApi) throw new Error("Agent player context must load before the world agent bridge");
     const playerContext = playerContextApi.create({

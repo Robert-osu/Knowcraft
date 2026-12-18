@@ -575,7 +575,6 @@
       assistantChoices.append(assistantInputForm);
 
       const assistantChoiceOptions = [
-        { id: "help", label: "Помоги разобраться" },
         { id: "repeat", label: "Повтори" },
         { id: "not-now", label: "Не сейчас" }
       ];

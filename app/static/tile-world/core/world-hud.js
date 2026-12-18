@@ -120,6 +120,11 @@
         ? Math.max(0, Math.min(1, currentHp / maximumHp))
         : 1;
       const level = Math.max(1, Math.floor(Number(player.level ?? state.level) || 1));
+      const currentXp = Number(player.experience ?? player.xp ?? player.currentXp ?? state.experience ?? state.xp);
+      const requiredXp = Number(player.experienceToNextLevel ?? player.xpToNextLevel ?? player.nextLevelXp ?? state.experienceToNextLevel ?? state.xpToNextLevel);
+      const xp = Number.isFinite(currentXp) && Number.isFinite(requiredXp) && requiredXp > 0
+        ? Math.max(0, Math.min(1, currentXp / requiredXp))
+        : 0;
       const x = 10;
       const y = 40;
       const width = 220;
@@ -128,29 +133,46 @@
       context.save();
       context.drawImage(profileImage, x, y, width, height);
 
-      // Text and HP are layered on the supplied profile artwork.
-      const contentX = x + width * 0.43;
-      const contentWidth = width * 0.48;
-      context.fillStyle = "#eaf8ff";
-      context.font = "600 14px system-ui, sans-serif";
-      context.textAlign = "left";
-      context.textBaseline = "middle";
-      context.fillText(`УРОВЕНЬ ${level}`, contentX, y + height * 0.47);
+      const barX = x + width * 0.53;
+      const barWidth = width * 0.40;
+      const barHeight = Math.max(5, height * 0.13);
 
-      const barY = y + height * 0.70;
-      const barHeight = Math.max(6, height * 0.11);
+      // HP: upper-right slot in the profile artwork.
+      const hpY = y + height * 0.22;
       context.fillStyle = "rgba(255, 255, 255, .16)";
       context.beginPath();
-      context.roundRect(contentX, barY, contentWidth, barHeight, 99);
+      context.roundRect(barX, hpY, barWidth, barHeight, 99);
       context.fill();
-
       if (hp > 0) {
-        const gradient = context.createLinearGradient(contentX, barY, contentX + contentWidth, barY);
-        gradient.addColorStop(0, "#b51f35");
-        gradient.addColorStop(1, "#ff5268");
-        context.fillStyle = gradient;
+        const hpGradient = context.createLinearGradient(barX, hpY, barX + barWidth, hpY);
+        hpGradient.addColorStop(0, "#b51f35");
+        hpGradient.addColorStop(1, "#ff5268");
+        context.fillStyle = hpGradient;
         context.beginPath();
-        context.roundRect(contentX, barY, contentWidth * hp, barHeight, 99);
+        context.roundRect(barX, hpY, barWidth * hp, barHeight, 99);
+        context.fill();
+      }
+
+      // Level number: small lower-left window.
+      context.fillStyle = "#eaf8ff";
+      context.font = "700 13px system-ui, sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(String(level), x + width * 0.17, y + height * 0.76);
+
+      // Character XP: lower-right slot in the profile artwork.
+      const xpY = y + height * 0.76;
+      context.fillStyle = "rgba(255, 255, 255, .16)";
+      context.beginPath();
+      context.roundRect(barX, xpY, barWidth, barHeight, 99);
+      context.fill();
+      if (xp > 0) {
+        const xpGradient = context.createLinearGradient(barX, xpY, barX + barWidth, xpY);
+        xpGradient.addColorStop(0, "#1689c8");
+        xpGradient.addColorStop(1, "#59e5ff");
+        context.fillStyle = xpGradient;
+        context.beginPath();
+        context.roundRect(barX, xpY, barWidth * xp, barHeight, 99);
         context.fill();
       }
       context.restore();

@@ -146,7 +146,11 @@
       assistantAnimationEnabled = false;
       assistantDialog.hidden = !visible || !fullText.trim();
       if (assistantChoices) assistantChoices.hidden = assistantDialog.hidden;
-      if (assistantPanelFrame) assistantPanelFrame.hidden = assistantDialog.hidden;
+      if (assistantPanelFrame) {
+        assistantPanelFrame.hidden = assistantDialog.hidden;
+        if (assistantDialog.hidden) assistantPanelFrame.style.setProperty("display", "none", "important");
+        else assistantPanelFrame.style.removeProperty("display");
+      }
       if (assistantCloseButton) assistantCloseButton.hidden = assistantDialog.hidden;
 
       if (!visible || !fullText.trim()) {
@@ -168,7 +172,11 @@
       } else if (typeof event.detail?.visible === "boolean" && assistantDialog) {
         assistantDialog.hidden = !event.detail.visible;
         if (assistantChoices) assistantChoices.hidden = assistantDialog.hidden;
-        if (assistantPanelFrame) assistantPanelFrame.hidden = assistantDialog.hidden;
+        if (assistantPanelFrame) {
+          assistantPanelFrame.hidden = assistantDialog.hidden;
+          if (assistantDialog.hidden) assistantPanelFrame.style.setProperty("display", "none", "important");
+          else assistantPanelFrame.style.removeProperty("display");
+        }
         if (assistantCloseButton) assistantCloseButton.hidden = assistantDialog.hidden;
         if (!event.detail.visible) {
           assistantAnimationEnabled = false;
@@ -511,7 +519,10 @@
       assistantCloseButton.addEventListener("click", () => {
         assistantDialog.hidden = true;
         if (assistantChoices) assistantChoices.hidden = true;
-        if (assistantPanelFrame) assistantPanelFrame.hidden = true;
+        if (assistantPanelFrame) {
+          assistantPanelFrame.hidden = true;
+          assistantPanelFrame.style.setProperty("display", "none", "important");
+        }
         assistantCloseButton.hidden = true;
         assistantAnimationEnabled = false;
         if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);

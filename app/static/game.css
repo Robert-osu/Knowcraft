@@ -151,9 +151,7 @@ html.standalone-game .island-game-frame canvas:active {
   z-index: 1;
   width: 58px;
   height: 58px;
-  background-image: url("/static/worlds/2d/ui/dialog.png");
-  background-repeat: no-repeat;
-  background-position: -237px -110px;
+  background: #00213b;
   pointer-events: none;
 }
 .island-skills-dialog-close {

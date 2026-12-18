@@ -112,3 +112,17 @@ class SkillProgress(Base):
     skill_id: Mapped[str] = mapped_column(String(120), primary_key=True)
     level: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     current_xp: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class GameAchievementCounter(Base):
+    __tablename__ = "game_achievement_counters"
+
+    event_name: Mapped[str] = mapped_column(String(120), primary_key=True)
+    total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class GameAchievementUnlock(Base):
+    __tablename__ = "game_achievement_unlocks"
+
+    achievement_id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    unlocked_at: Mapped[str] = mapped_column(String(40), nullable=False)

@@ -422,7 +422,7 @@ const FONT_SETTINGS_KEY = "devroadmap-font-settings";
 const FONT_STACKS = {
   mixed: '"Comic Cards", monospace',
   true: '"Comic True Mono", monospace',
-  system: 'system-ui, sans-serif'
+  system: 'Roboto, Arial, sans-serif'
 };
 function readFontSettings() {
   try {

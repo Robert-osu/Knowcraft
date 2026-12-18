@@ -187,7 +187,7 @@
       context.textAlign = "left";
       context.textBaseline = "middle";
       const xpLabel = `Опыт: ${Number.isFinite(currentXp) ? Math.max(0, Math.floor(currentXp)) : 0}/${Number.isFinite(requiredXp) && requiredXp > 0 ? Math.floor(requiredXp) : 10}`;
-      context.fillText(xpLabel, barX - 20, y + height * 0.82 - 4);
+      context.fillText(xpLabel, barX - 26, y + height * 0.82 - 4);
       context.restore();
     }
 

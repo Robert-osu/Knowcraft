@@ -374,3 +374,10 @@ html.standalone-game .island-game-frame canvas:active {
   .island-achievements-button-icon { font-size: 25px; }
   .island-achievement-card { padding: 13px 14px; }
 }
+
+.island-achievement-reward {
+  margin: 0 0 12px;
+  color: #59e5ff;
+  font: 600 13px/1.35 system-ui, sans-serif;
+}
+.island-achievement-card.is-unlocked .island-achievement-reward { color: #55e7b6; }

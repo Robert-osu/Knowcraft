@@ -35,6 +35,17 @@
     return true;
   }
 
+  async function findAnswer(question, knowledge) {
+    if (typeof root.searchKnowledgeSemantically === "function") {
+      try {
+        return await root.searchKnowledgeSemantically(question, knowledge);
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Semantic search unavailable; using keyword search.", error);
+      }
+    }
+    return root.searchKnowledge(question, knowledge);
+  }
+
   async function handleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
@@ -42,11 +53,12 @@
     const intent = root.classifyIntent(question);
     if (handleSmallTalk(intent)) return;
 
-    respond("Сейчас попробую разобраться…");
+    respond("Сейчас попробую разобраться… При первом запуске может понадобиться загрузить языковую модель.");
     try {
       const knowledge = await loadKnowledge();
       if (currentRequest !== requestId) return;
-      const result = root.searchKnowledge(question, knowledge);
+      const result = await findAnswer(question, knowledge);
+      if (currentRequest !== requestId) return;
       if (!result || root.getConfidenceLevel(result.score) === "low") {
         respond("Пока не нашла точного ответа. Попробуй сформулировать вопрос иначе или уточни, о какой механике игры идёт речь.");
         return;

@@ -154,21 +154,21 @@
 
   function parseGameCommand(value) {
     const text = normalizeText(value);
-    if (!text || /^(как|где|что|почему|зачем|можно ли|умеет ли|расскажи|объясни)\\b/.test(text)) {
+    if (!text || /^(как|где|что|почему|зачем|можно ли|умеет ли|расскажи|объясни)\b/.test(text)) {
       return null;
     }
 
     // Only explicit action language enters the game executor. Questions about
     // how a mechanic works remain ordinary knowledge requests.
-    const miningVerb = /\\b(добуд[ьи]|добыть|добывай|добывать|копай|копать|выкопай|выкопать|разрушь|разрушить|сломай|сломать)\\b/;
+    const miningVerb = /\b(добуд[ьи]|добыть|добывай|добывать|копай|копать|выкопай|выкопать|разрушь|разрушить|сломай|сломать)\b/;
     if (!miningVerb.test(text)) return null;
 
     let types = ["crystal", "rock"];
-    if (/\\b(кристалл\\w*|кристаллы)\\b/.test(text)) {
+    if (/\b(кристалл\\w*|кристаллы)\b/.test(text)) {
       types = ["crystal"];
-    } else if (/\\b(скал\\w*|камн\\w*|горн\\w*|руд\\w*)\\b/.test(text)) {
+    } else if (/\b(скал\\w*|камн\\w*|горн\\w*|руд\\w*)\b/.test(text)) {
       types = ["rock"];
-    } else if (/\\b(ресурс\\w*|все|всё|что-нибудь|что нибудь)\\b/.test(text)) {
+    } else if (/\b(ресурс\\w*|все|всё|что-нибудь|что нибудь)\b/.test(text)) {
       types = ["crystal", "rock"];
     }
 

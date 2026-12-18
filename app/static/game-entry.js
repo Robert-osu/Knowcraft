@@ -38,11 +38,11 @@
     "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"
   ];
 
-  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-2");
+  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-3");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-2");
-  versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-3");
-  versionedScripts.push("/static/assistant/assistant.js?v=assistant-2");
+  versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-4");
+  versionedScripts.push("/static/assistant/assistant.js?v=assistant-3");
   versionedScripts.push("/static/new-world.js?v=robot-attributes-2");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

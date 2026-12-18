@@ -1,4 +1,4 @@
-(() => {
+(async () => {
   "use strict";
 
   let canvas = document.getElementById("sidebar-world-canvas");
@@ -181,7 +181,6 @@
   });
 
   const pressedKeys = new Set();
-  const MOVE_SPEED = 150;
   let modalPaused = false;
   const worldHudApi = window.KnowcraftTileWorld?.WorldHud;
   if (!worldHudApi) throw new Error("World HUD module must load before the game renderer");
@@ -239,6 +238,11 @@
   const robotAttributes = window.KnowcraftTileWorld?.RobotAttributes?.instance;
   if (!robotAttributes) {
     throw new Error("Robot attributes module must load before the game renderer");
+  }
+  try {
+    await window.KnowcraftTileWorld.RobotAttributes.ready;
+  } catch (error) {
+    throw new Error("Не удалось загрузить характеристики робота: " + (error.message || error));
   }
 
   const SCAN_LIFETIME = 0.62;
@@ -643,7 +647,7 @@
   const playerController = window.KnowcraftTileWorld?.PlayerController?.create({
     state: playerControllerState,
     tileSize: TILE_SIZE,
-    moveSpeed: MOVE_SPEED,
+    getMoveSpeed: () => robotAttributes.get("movement_speed"),
     directionStorageKey: DIRECTION_STORAGE_KEY,
     onMovementLoop: () => startMovementLoop(),
     onResize: () => resize(),

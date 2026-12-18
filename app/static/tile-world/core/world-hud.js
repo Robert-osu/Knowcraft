@@ -84,16 +84,13 @@
         context.lineTo(3.2, 1.8);
         context.stroke();
       } else if (state.miningMode === "active") {
-        // Geometric pickaxe icon, matching the thin cyan HUD linework.
+        // Symmetric pickaxe head with a clearly centered handle.
         context.beginPath();
-        context.moveTo(-7, -4.5);
-        context.lineTo(-3.5, -7);
-        context.lineTo(1.5, -5.2);
-        context.lineTo(6.5, -7);
-        context.moveTo(-3.5, -7);
-        context.lineTo(0.5, -2.5);
-        context.moveTo(0.5, -2.5);
-        context.lineTo(-4.5, 7);
+        context.moveTo(-8, -5);
+        context.quadraticCurveTo(-4, -8, 0, -5);
+        context.quadraticCurveTo(4, -2, 8, -5);
+        context.moveTo(0, -5);
+        context.lineTo(-4, 8);
         context.stroke();
       } else {
         context.beginPath();

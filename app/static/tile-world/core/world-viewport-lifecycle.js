@@ -37,6 +37,8 @@
 
     let assistantWidget = null;
     let assistantSprite = null;
+    let assistantDialog = null;
+    let assistantDialogText = null;
     let assistantSpriteStyle = null;
     let assistantWorldActive = true;
     let assistantAnimationEnabled = false;
@@ -61,6 +63,20 @@
     function handleAssistantAnimationToggle(event) {
       if (typeof event.detail?.enabled === "boolean") {
         setAssistantAnimationEnabled(event.detail.enabled);
+      }
+    }
+
+    function setAssistantMessage(message, visible = true) {
+      if (!assistantDialog || !assistantDialogText) return;
+      assistantDialogText.textContent = String(message ?? "");
+      assistantDialog.hidden = !visible || !assistantDialogText.textContent.trim();
+    }
+
+    function handleAssistantMessage(event) {
+      if (typeof event.detail?.text === "string") {
+        setAssistantMessage(event.detail.text, event.detail.visible !== false);
+      } else if (typeof event.detail?.visible === "boolean" && assistantDialog) {
+        assistantDialog.hidden = !event.detail.visible;
       }
     }
 
@@ -90,6 +106,46 @@
           animation: knowcraft-assistant-sprite 5s steps(1, end) infinite;
         }
         .knowcraft-assistant-sprite.is-paused { animation-play-state: paused; }
+        .knowcraft-assistant-dialog {
+          position: absolute;
+          right: calc(100% + 14px);
+          bottom: 42px;
+          width: clamp(190px, 27vw, 300px);
+          padding: 15px 20px 25px;
+          color: #e8fbff;
+          background: rgba(0, 8, 20, 0.94);
+          border: 1px solid #59e5ff;
+          clip-path: polygon(0 0, 94% 0, 100% 12%, 100% 70%, 94% 82%, 100% 94%, 86% 87%, 0 87%, 0 12%);
+          font: 500 14px/1.5 system-ui, sans-serif;
+          letter-spacing: 0.01em;
+          overflow-wrap: anywhere;
+          pointer-events: none;
+          filter: drop-shadow(0 0 5px rgba(0, 234, 255, 0.16));
+        }
+        .knowcraft-assistant-dialog[hidden] { display: none; }
+        .knowcraft-assistant-dialog::before {
+          content: "";
+          position: absolute;
+          left: 10px;
+          top: 8px;
+          width: 22px;
+          height: 2px;
+          background: #59e5ff;
+          opacity: 0.75;
+        }
+        .knowcraft-assistant-dialog-text {
+          display: block;
+          padding-top: 5px;
+        }
+        @media (max-width: 600px) {
+          .knowcraft-assistant-dialog {
+            width: min(210px, calc(100vw - 220px));
+            right: calc(100% + 8px);
+            bottom: 30px;
+            padding: 12px 14px 22px;
+            font-size: 12px;
+          }
+        }
       `;
       document.head.append(style);
       return style;
@@ -111,7 +167,7 @@
         "width:clamp(168px, 25.5vw, 276px)",
         "aspect-ratio:1",
         "pointer-events:none",
-        "overflow:hidden",
+        "overflow:visible",
         "background-color:transparent !important"
       ].join(";");
 
@@ -120,14 +176,24 @@
       assistantSprite.className = "knowcraft-assistant-sprite";
       assistantSprite.setAttribute("aria-hidden", "true");
       assistantSprite.style.backgroundColor = "transparent";
-      assistantWidget.append(assistantSprite);
+
+      assistantDialog = document.createElement("div");
+      assistantDialog.className = "knowcraft-assistant-dialog";
+      assistantDialog.setAttribute("role", "status");
+      assistantDialog.setAttribute("aria-live", "polite");
+      assistantDialogText = document.createElement("span");
+      assistantDialogText.className = "knowcraft-assistant-dialog-text";
+      assistantDialogText.textContent = "Привет! Я рядом, если понадобится помощь.";
+      assistantDialog.append(assistantDialogText);
+
+      assistantWidget.append(assistantDialog, assistantSprite);
 
       assistantWorldActive = isActive();
       assistantWidget.hidden = !assistantWorldActive;
       holder.append(assistantWidget);
       syncAssistantAnimation();
       document.addEventListener("visibilitychange", syncAssistantAnimation);
-      window.addEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
+      window.addEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);\n      window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
     }
 
     function moveAssistantWidget(parent) {
@@ -788,7 +854,7 @@
         document.removeEventListener("click", handleExpandClick, true);
         document.removeEventListener("keydown", handleEscape);
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
-        window.removeEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
+        window.removeEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);\n        window.removeEventListener("knowcraft:assistant-message", handleAssistantMessage);
         assistantWidget?.remove();
         assistantSpriteStyle?.remove();
         window.removeEventListener("resize", resize);

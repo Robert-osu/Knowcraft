@@ -74,7 +74,8 @@
       respond("Сейчас попробую разобраться…");
       const knowledge = await loadKnowledge();
       if (currentRequest !== requestId) return;
-      const result = await findAnswer(question, knowledge);
+      const searchQuestion = classification.correctedText || question;
+      const result = await findAnswer(searchQuestion, knowledge);
       if (currentRequest !== requestId) return;
 
       if (!result || root.getConfidenceLevel(result.score) === "low") {

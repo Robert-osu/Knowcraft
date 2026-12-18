@@ -36,6 +36,7 @@
     const skillCards = [];
 
     let assistantWidget = null;
+    let assistantDialogGroup = null;
     let assistantSprite = null;
     let assistantDialog = null;
     let assistantDialogText = null;
@@ -63,6 +64,10 @@
       const x = (column / (assistantColumns - 1)) * 100;
       const y = (row / 9) * 100;
       assistantSprite.style.backgroundPosition = `${x}% ${y}%`;
+    }
+
+    function setAssistantDialogVisible(visible) {
+      if (assistantDialogGroup) assistantDialogGroup.hidden = !Boolean(visible);
     }
 
     function syncAssistantAnimation() {
@@ -144,16 +149,10 @@
       assistantAnimationLastTime = null;
       assistantAnimationElapsed = 0;
       assistantAnimationEnabled = false;
-      assistantDialog.hidden = !visible || !fullText.trim();
-      if (assistantChoices) assistantChoices.hidden = assistantDialog.hidden;
-      if (assistantPanelFrame) {
-        assistantPanelFrame.hidden = assistantDialog.hidden;
-        if (assistantDialog.hidden) assistantPanelFrame.style.setProperty("display", "none", "important");
-        else assistantPanelFrame.style.removeProperty("display");
-      }
-      if (assistantCloseButton) assistantCloseButton.hidden = assistantDialog.hidden;
+      const shouldShowDialog = Boolean(visible && fullText.trim());
+      setAssistantDialogVisible(shouldShowDialog);
 
-      if (!visible || !fullText.trim()) {
+      if (!shouldShowDialog) {
         assistantDialogText.textContent = "";
         renderAssistantFrame(0);
         syncAssistantAnimation();
@@ -169,15 +168,8 @@
     function handleAssistantMessage(event) {
       if (typeof event.detail?.text === "string") {
         setAssistantMessage(event.detail.text, event.detail.visible !== false);
-      } else if (typeof event.detail?.visible === "boolean" && assistantDialog) {
-        assistantDialog.hidden = !event.detail.visible;
-        if (assistantChoices) assistantChoices.hidden = assistantDialog.hidden;
-        if (assistantPanelFrame) {
-          assistantPanelFrame.hidden = assistantDialog.hidden;
-          if (assistantDialog.hidden) assistantPanelFrame.style.setProperty("display", "none", "important");
-          else assistantPanelFrame.style.removeProperty("display");
-        }
-        if (assistantCloseButton) assistantCloseButton.hidden = assistantDialog.hidden;
+      } else if (typeof event.detail?.visible === "boolean" && assistantDialogGroup) {
+        setAssistantDialogVisible(event.detail.visible);
         if (!event.detail.visible) {
           assistantAnimationEnabled = false;
           syncAssistantAnimation();
@@ -211,6 +203,14 @@
           background-position: 0% 0%;
         }
         .knowcraft-assistant-sprite.is-paused { }
+        .knowcraft-assistant-dialog-group {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+        }
+        .knowcraft-assistant-dialog-group[hidden] {
+          display: none !important;
+        }
         .knowcraft-assistant-dialog {
           position: absolute;
           right: calc(100% - 4px);
@@ -285,12 +285,6 @@
           pointer-events: auto;
           text-shadow: 0 0 8px #00eaff, 0 0 14px #00eaff;
         }
-        .knowcraft-assistant-close[hidden],
-        .knowcraft-assistant-panel-frame[hidden],
-        .knowcraft-assistant-dialog[hidden],
-        .knowcraft-assistant-choices[hidden] {
-          display: none !important;
-        }
         .knowcraft-assistant-close:hover {
           color: #fff;
           background: transparent;
@@ -315,8 +309,6 @@
             0 12px
           );
         }
-        .knowcraft-assistant-dialog[hidden],
-        .knowcraft-assistant-choices[hidden] { display: none; }
         .knowcraft-assistant-choices {
           position: absolute;
           top: calc(100% - 154px);
@@ -417,6 +409,10 @@
       assistantWidget = document.createElement("div");
       assistantWidget.className = "knowcraft-assistant-widget";
       assistantWidget.setAttribute("aria-label", "Виртуальная помощница");
+      assistantDialogGroup = document.createElement("div");
+      assistantDialogGroup.className = "knowcraft-assistant-dialog-group";
+      assistantDialogGroup.setAttribute("role", "group");
+      assistantDialogGroup.setAttribute("aria-label", "Диалог с виртуальным помощником");
       assistantWidget.style.cssText = [
         "position:absolute",
         "right:18px",
@@ -517,13 +513,7 @@
       assistantCloseButton.setAttribute("aria-label", "Закрыть диалог с помощником");
       assistantCloseButton.title = "Закрыть диалог";
       assistantCloseButton.addEventListener("click", () => {
-        assistantDialog.hidden = true;
-        if (assistantChoices) assistantChoices.hidden = true;
-        if (assistantPanelFrame) {
-          assistantPanelFrame.hidden = true;
-          assistantPanelFrame.style.setProperty("display", "none", "important");
-        }
-        assistantCloseButton.hidden = true;
+        setAssistantDialogVisible(false);
         assistantAnimationEnabled = false;
         if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
         assistantAnimationRaf = 0;
@@ -531,7 +521,8 @@
         syncAssistantAnimation();
       });
 
-      assistantWidget.append(assistantPanelFrame, assistantCloseButton, assistantDialog, assistantChoices, assistantSprite);
+      assistantDialogGroup.append(assistantPanelFrame, assistantCloseButton, assistantDialog, assistantChoices);
+      assistantWidget.append(assistantDialogGroup, assistantSprite);
 
       assistantWorldActive = isActive();
       assistantWidget.hidden = !assistantWorldActive;

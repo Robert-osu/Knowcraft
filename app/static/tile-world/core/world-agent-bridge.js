@@ -67,6 +67,47 @@
       mapRadius: options.mapRadius
     });
 
+
+    const worldId = String(options.worldId || "tile-world:default");
+    const locationsStorageKey = "knowcraft-agent-locations:" + encodeURIComponent(worldId);
+
+    runtime.registerAction("save_location", async (args, context) => {
+      if (context.signal.aborted) {
+        const error = new Error("Location save was cancelled");
+        error.name = "AbortError";
+        throw error;
+      }
+      const snapshot = playerContext.getSnapshot();
+      if (!snapshot.ready) throw new Error("Игровой мир ещё не готов, координаты пока недоступны.");
+      const name = String(args.name || "").trim().replace(/\s+/g, " ").slice(0, 40);
+      if (!name) throw new Error("Не указано имя точки.");
+      let locations = {};
+      try {
+        const stored = localStorage.getItem(locationsStorageKey);
+        const parsed = stored ? JSON.parse(stored) : {};
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) locations = parsed;
+      } catch (_) {
+        throw new Error("Не удалось прочитать память координат.");
+      }
+      const key = name.toLocaleLowerCase("ru");
+      const location = {
+        name,
+        x: snapshot.player.x,
+        y: snapshot.player.y,
+        tileX: snapshot.player.tileX,
+        tileY: snapshot.player.tileY,
+        worldId,
+        savedAt: new Date().toISOString()
+      };
+      locations[key] = location;
+      try {
+        localStorage.setItem(locationsStorageKey, JSON.stringify(locations));
+      } catch (_) {
+        throw new Error("Не удалось сохранить координаты в памяти браузера.");
+      }
+      return { saved: true, location };
+    });
+
     function getState() {
       return {
         ...playerContext.getSnapshot(),

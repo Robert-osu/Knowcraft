@@ -24,7 +24,7 @@
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text } }));
   }
 
-  function handleSmallTalk(intent) {
+  function handleSmallTalk(intent, question) {
     const replies = {
       greeting: "Привет! Можешь спросить меня о механиках Knowcraft или просто поболтать.",
       identity: "Я виртуальный помощник Knowcraft. Помогаю разбираться в игровых механиках и могу поддержать беседу.",
@@ -34,6 +34,17 @@
       feedback: "Поняла. Давай уточним: что именно я поняла неправильно?"
     };
     if (!replies[intent]) return false;
+    if (intent === "small_talk") {
+      const phrase = String(question || "").toLocaleLowerCase("ru")
+        .replace(/ё/g, "е")
+        .replace(/[^а-яa-z0-9]+/gi, " ")
+        .trim()
+        .replace(/\\s+/g, " ");
+      if (/^(что|че) (ты )?делаешь$/.test(phrase) || /^чем (ты )?занимаешься$/.test(phrase)) {
+        respond("Сейчас я наблюдаю за твоими действиями в мире Knowcraft и готова подсказать, как добывать ресурсы, сканировать местность и развивать робота.");
+        return true;
+      }
+    }
     respond(replies[intent]);
     return true;
   }
@@ -59,7 +70,7 @@
       const classification = await root.classifyIntent(question);
       if (currentRequest !== requestId) return;
 
-      if (handleSmallTalk(classification.intent)) return;
+      if (handleSmallTalk(classification.intent, classification.correctedText || question)) return;
 
       if (classification.intent === "command") {
         respond("Пока я не умею выполнять игровые команды, но могу подсказать, как пользоваться механиками.");

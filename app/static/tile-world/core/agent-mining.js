@@ -137,7 +137,9 @@
           ...result
         };
       } finally {
-        if (!signal?.aborted && getControlRevision() === revision) stopMining();
+        if (!signal?.aborted && getControlRevision() === revision) {
+          await stopMining();
+        }
       }
     }
 

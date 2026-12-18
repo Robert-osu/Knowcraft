@@ -212,8 +212,9 @@
         }
         .knowcraft-assistant-title {
           position: absolute;
-          left: 2px;
+          left: 50%;
           bottom: calc(100% + 8px);
+          transform: translateX(-50%);
           display: flex;
           align-items: center;
           gap: 9px;

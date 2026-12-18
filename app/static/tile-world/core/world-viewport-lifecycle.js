@@ -261,7 +261,7 @@
         .knowcraft-assistant-close {
           position: absolute;
           z-index: 10;
-          top: 3px;
+          top: 7px;
           left: -16px;
           right: auto;
           width: 25px;

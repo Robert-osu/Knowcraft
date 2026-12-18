@@ -12,7 +12,7 @@
       .replace(/ё/g, "е")
       .replace(/[^A-Za-zА-Яа-яЁё0-9]+/g, " ")
       .trim()
-      .replace(/\\s+/g, " ");
+      .replace(/ +/g, " ");
     for (const item of patterns) {
       if (item.words.some(word => text === word)) return item.intent;
     }

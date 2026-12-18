@@ -93,15 +93,41 @@ def _skill_experience_required(level: int) -> int:
         raise HTTPException(status_code=500, detail="Не удалось загрузить правила опыта навыков") from error
 
 
+def _skill_power_value(level: int) -> tuple[float, float]:
+    rules_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "rules" / "experience.json"
+    attributes_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "shared" / "attributes.json"
+    try:
+        rules = json.loads(rules_path.read_text(encoding="utf-8"))
+        attributes = json.loads(attributes_path.read_text(encoding="utf-8"))
+        power_attribute = next(item for item in attributes["attributes"] if item["id"] == "power")
+        base_power = float(power_attribute.get("default_value") or 1)
+        bonus_rule = rules["formulas"]["skill_bonus"]
+        bonus = float(bonus_rule["base_coefficient"]) * (level ** float(bonus_rule["exponent"]))
+        milestones = rules["formulas"].get("skill_bonus_milestones", {})
+        milestone_levels = milestones.get("levels", [])
+        bonus += sum(1 for milestone in milestone_levels if level >= int(milestone)) * float(
+            milestones.get("bonus_per_milestone_percent", 0)
+        )
+        return base_power * (1 + bonus / 100), bonus
+    except (OSError, ValueError, KeyError, TypeError, StopIteration) as error:
+        logger.exception("Не удалось рассчитать мощность робота")
+        raise HTTPException(status_code=500, detail="Не удалось рассчитать мощность робота") from error
+
+
 def _skill_progress_response(skill_id: str, level: int, current_xp: int):
     required_xp = _skill_experience_required(level)
-    return {
+    response = {
         "skill_id": skill_id,
         "level": level,
         "current_xp": current_xp,
         "required_xp": required_xp,
         "progress_percent": round(current_xp / required_xp * 100, 1) if required_xp else 0,
     }
+    if skill_id == "rock_destruction":
+        power, bonus = _skill_power_value(level)
+        response["power"] = power
+        response["power_bonus_percent"] = bonus
+    return response
 
 
 @app.get("/api/game/skills/{skill_id}")

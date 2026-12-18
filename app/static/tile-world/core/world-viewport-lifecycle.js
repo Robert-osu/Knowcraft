@@ -86,6 +86,7 @@
           background-image: url("/static/worlds/2d/ui/assistent/assistant-dialog-3.webp");
           background-repeat: no-repeat;
           background-size: 600% 1000%;
+          transform: scaleX(-1);
           animation: knowcraft-assistant-sprite 5s steps(1, end) infinite;
         }
         .knowcraft-assistant-sprite.is-paused { animation-play-state: paused; }

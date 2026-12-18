@@ -75,7 +75,7 @@ def standalone_game():
 
 @app.get("/", include_in_schema=False)
 def index():
-    return FileResponse(BASE_DIR / "static" / "index.html")
+    return FileResponse(BASE_DIR / "static" / "game.html")
 
 
 @app.get("/api/health")

@@ -31,6 +31,7 @@
     let hostResizeObserver = null;
     let hostLayoutObserver = null;
     let activeViewport = holder;
+    let skillsDialog = null;
 
     function setZoomed(value) {
       zoomed = Boolean(value);
@@ -41,6 +42,68 @@
       if (isStandalone) return true;
       try { return localStorage.getItem(zoomStorageKey) === "true"; }
       catch (_) { return false; }
+    }
+
+    function closeSkillsDialog() {
+      if (!skillsDialog || skillsDialog.hidden) return;
+      if (window.AppModalManager) window.AppModalManager.close(skillsDialog);
+      else {
+        skillsDialog.classList.remove("is-open");
+        skillsDialog.hidden = true;
+      }
+      skillsDialog.querySelector(".island-skills-dialog-close")?.blur();
+    }
+
+    function openSkillsDialog() {
+      if (!skillsDialog) return;
+      if (window.AppModalManager) window.AppModalManager.open(skillsDialog);
+      else {
+        skillsDialog.hidden = false;
+        skillsDialog.classList.add("is-open");
+        skillsDialog.setAttribute("aria-modal", "true");
+      }
+      skillsDialog.querySelector(".island-skills-dialog-close")?.focus();
+    }
+
+    function createSkillsDialog() {
+      skillsDialog = document.createElement("section");
+      skillsDialog.className = "island-skills-dialog";
+      skillsDialog.hidden = true;
+      skillsDialog.dataset.appModal = "";
+      skillsDialog.setAttribute("role", "dialog");
+      skillsDialog.setAttribute("aria-modal", "true");
+      skillsDialog.setAttribute("aria-label", "Развитие навыков");
+      skillsDialog.tabIndex = -1;
+
+      const panel = document.createElement("div");
+      panel.className = "island-skills-dialog-panel";
+
+      const heading = document.createElement("h2");
+      heading.className = "island-skills-dialog-title";
+      heading.textContent = "Развитие навыков";
+
+      const close = document.createElement("button");
+      close.className = "island-skills-dialog-close";
+      close.type = "button";
+      close.setAttribute("aria-label", "Закрыть окно навыков");
+      close.addEventListener("click", closeSkillsDialog);
+
+      const body = document.createElement("div");
+      body.className = "island-skills-dialog-body";
+
+      panel.append(heading, body, close);
+      skillsDialog.append(panel);
+      gameFrame.append(skillsDialog);
+
+      skillsDialog.addEventListener("pointerdown", event => {
+        if (event.target === skillsDialog) closeSkillsDialog();
+      });
+      skillsDialog.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeSkillsDialog();
+        }
+      });
     }
 
     function createOverlay() {
@@ -81,9 +144,11 @@
       skillsButton.append(skillsIcon);
 
       gameFrame.append(zoomCanvas, zoomViewport.uiCanvas, skillsButton);
+      createSkillsDialog();
       overlay.append(close, gameFrame);
       document.body.append(overlay);
 
+      skillsButton.addEventListener("click", openSkillsDialog);
       close.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
@@ -102,6 +167,11 @@
     }
 
     function handleEscape(event) {
+      if (event.key === "Escape" && skillsDialog && !skillsDialog.hidden) {
+        event.preventDefault();
+        closeSkillsDialog();
+        return;
+      }
       if (event.key === "Escape" && zoomed) {
         event.preventDefault();
         closeZoom();
@@ -121,7 +191,6 @@
       if (window.AppModalManager) window.AppModalManager.open(overlay);
       document.body.classList.add("island-zoom-open");
 
-      // Wait for the modal layout to settle before sizing its independent canvas.
       resize();
       requestAnimationFrame(() => {
         if (!zoomed || !gameFrame?.isConnected) return;
@@ -141,7 +210,7 @@
       }
       if (!zoomed || !overlay) return;
 
-      // Hide first so a failing subscriber cannot leave the overlay on screen.
+      closeSkillsDialog();
       setZoomed(false);
       try { localStorage.removeItem(zoomStorageKey); } catch (_) { /* Storage may be unavailable. */ }
       overlay.hidden = true;
@@ -178,7 +247,6 @@
     }
 
     function setProgrammerHost(host) {
-      // A null host during programmer startup is a layout reset, not a close request.
       if (zoomed) {
         if (host instanceof HTMLElement) closeZoom();
         else {

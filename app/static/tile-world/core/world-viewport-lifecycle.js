@@ -216,17 +216,17 @@
           bottom: calc(100% + 8px);
           display: flex;
           align-items: center;
-          gap: 7px;
+          gap: 9px;
           color: #8ceeff;
-          font: 600 12px/1.2 system-ui, sans-serif;
+          font: 600 15px/1.2 system-ui, sans-serif;
           letter-spacing: 0.045em;
           white-space: nowrap;
           text-shadow: 0 0 9px rgba(0, 234, 255, 0.28);
         }
         .knowcraft-assistant-title-icon {
-          width: 18px;
-          height: 18px;
-          flex: 0 0 18px;
+          width: 23px;
+          height: 23px;
+          flex: 0 0 23px;
           color: #59e5ff;
           filter: drop-shadow(0 0 4px rgba(0, 234, 255, 0.32));
         }
@@ -376,13 +376,13 @@
       assistantTitleIcon.setAttribute("stroke-width", "1.7");
       assistantTitleIcon.setAttribute("stroke-linecap", "round");
       assistantTitleIcon.setAttribute("stroke-linejoin", "round");
-      const robotHead = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-      robotHead.setAttribute("x", "4"); robotHead.setAttribute("y", "7");
-      robotHead.setAttribute("width", "16"); robotHead.setAttribute("height", "13");
-      robotHead.setAttribute("rx", "3");
-      const robotAntenna = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      robotAntenna.setAttribute("d", "M12 3v4m-2-1h4M8 12h.01M16 12h.01M9 16h6");
-      assistantTitleIcon.append(robotHead, robotAntenna);
+      const personHead = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      personHead.setAttribute("cx", "12"); personHead.setAttribute("cy", "8"); personHead.setAttribute("r", "3.2");
+      const personShoulders = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      personShoulders.setAttribute("d", "M5.5 20c.5-3.5 2.7-5.5 6.5-5.5s6 2 6.5 5.5");
+      const headset = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      headset.setAttribute("d", "M5.5 11V9a6.5 6.5 0 0 1 13 0v2m-13 0v3a2 2 0 0 0 2 2h.8v-5h-.8a2 2 0 0 0-2 2m13-2v3a2 2 0 0 1-2 2h-.8v-5h.8a2 2 0 0 1 2 2m-2 5c-.6 1-1.8 1.5-3.5 1.5");
+      assistantTitleIcon.append(personHead, personShoulders, headset);
       const assistantTitleLabel = document.createElement("span");
       assistantTitleLabel.textContent = "Виртуальный помощник";
       assistantTitle.append(assistantTitleIcon, assistantTitleLabel);

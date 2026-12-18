@@ -261,27 +261,26 @@
         .knowcraft-assistant-close {
           position: absolute;
           z-index: 10;
-          top: -5px;
-          left: 8px;
+          top: 3px;
+          left: 0;
           right: auto;
           width: 25px;
           height: 25px;
           display: grid;
           place-items: center;
           padding: 0;
-          border: 1px solid #a4f5ff;
-          background: rgba(0, 20, 36, 0.96);
+          border: 0;
+          background: transparent;
           color: #baf8ff;
           font: 700 21px/1 system-ui, sans-serif;
           cursor: pointer;
           pointer-events: auto;
           text-shadow: 0 0 8px #00eaff, 0 0 14px #00eaff;
-          box-shadow: 0 0 7px rgba(0, 234, 255, 0.9), inset 0 0 7px rgba(0, 234, 255, 0.35);
         }
         .knowcraft-assistant-close:hover {
           color: #fff;
-          background: rgba(0, 234, 255, 0.28);
-          box-shadow: 0 0 12px rgba(0, 234, 255, 1), inset 0 0 9px rgba(0, 234, 255, 0.5);
+          background: transparent;
+          text-shadow: 0 0 10px #00eaff, 0 0 18px #00eaff;
         }
         .knowcraft-assistant-dialog::before {
           content: "";

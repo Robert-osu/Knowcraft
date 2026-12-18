@@ -33,6 +33,7 @@
     "/static/tile-world/core/achievement-client.js?v=achievement-client-1",
     "/static/tile-world/core/world-mining-controller.js?v=world-mining-controller-1",
     "/static/tile-world/core/world-scan-controller.js?v=world-scan-controller-1",
+    "/static/tile-world/core/agent-task-planner.js?v=agent-task-planner-1",
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-1",
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-1",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
@@ -46,7 +47,7 @@
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-worker-1");
   versionedScripts.push("/static/assistant/assistant.js?v=assistant-6");
-  versionedScripts.push("/static/new-world.js?v=robot-attributes-2");
+  versionedScripts.push("/static/new-world.js?v=robot-attributes-3");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");
 

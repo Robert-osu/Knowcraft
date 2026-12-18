@@ -2,6 +2,8 @@
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json";
+  const identity = Object.freeze({ name: "Комплекс" });
+  root.identity = identity;
   let knowledgePromise = null;
   let requestId = 0;
   let activeCommandTaskId = null;
@@ -28,7 +30,7 @@
   function handleSmallTalk(intent, question) {
     const replies = {
       greeting: "Привет! Можешь спросить меня о механиках Knowcraft или просто поболтать.",
-      identity: "Я виртуальный помощник Knowcraft. Помогаю разбираться в игровых механиках и могу поддержать беседу.",
+      identity: "Я " + identity.name + " — помощник Knowcraft. Помогаю разбираться в игровых механиках и могу поддержать беседу.",
       thanks: "Всегда пожалуйста! Если появятся вопросы, я рядом.",
       small_talk: "Я здесь и готова помочь тебе разобраться с Knowcraft. А ещё могу поддержать беседу!",
       continuation: "Уточни, пожалуйста, что именно продолжить или показать вместо предыдущего ответа.",

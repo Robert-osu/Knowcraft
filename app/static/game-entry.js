@@ -53,7 +53,12 @@
 
   async function start() {
     try {
-      for (const src of versionedScripts) await loadScript(src);
+      for (const src of versionedScripts) {
+        await loadScript(src);
+        if (src.includes("/robot-attributes.js")) {
+          await window.KnowcraftTileWorld.RobotAttributes.ready;
+        }
+      }
       document.documentElement.dataset.gameReady = "true";
       window.dispatchEvent(new Event("knowcraft:game-ready"));
     } catch (error) {

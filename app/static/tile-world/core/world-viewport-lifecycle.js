@@ -277,6 +277,12 @@
           pointer-events: auto;
           text-shadow: 0 0 8px #00eaff, 0 0 14px #00eaff;
         }
+        .knowcraft-assistant-close[hidden],
+        .knowcraft-assistant-panel-frame[hidden],
+        .knowcraft-assistant-dialog[hidden],
+        .knowcraft-assistant-choices[hidden] {
+          display: none !important;
+        }
         .knowcraft-assistant-close:hover {
           color: #fff;
           background: transparent;

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .database import get_db
 from .flashcards import router as flashcards_router
-from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, GameAchievementCounter, GameAchievementUnlock, SkillProgress, Topic, TopicProgressEvent
+from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, GameAchievementCounter, GameAchievementReward, GameAchievementUnlock, GameCharacterProgress, SkillProgress, Topic, TopicProgressEvent
 from .schemas import TopicOut, TopicUpdate
 from .startup import initialize_database
 from .storage import ANKI_MEDIA_DIR, SUBJECTS_DIR
@@ -135,6 +135,62 @@ def _skill_progress_response(skill_id: str, level: int, current_xp: int):
     return response
 
 
+
+def _character_experience_required(level: int) -> int:
+    rules_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "rules" / "experience.json"
+    try:
+        rules = json.loads(rules_path.read_text(encoding="utf-8"))
+        progression = rules["formulas"]["character_experience_required_for_next_level"]
+        raw_value = float(progression["base_xp"]) * (level ** float(progression["exponent"]))
+        if progression.get("rounding") == "nearest_integer":
+            return math.floor(raw_value + 0.5)
+        return math.ceil(raw_value)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        logger.exception("Не удалось прочитать правила опыта персонажа")
+        raise HTTPException(status_code=500, detail="Не удалось загрузить правила опыта персонажа") from error
+
+
+def _award_unclaimed_achievement_rewards(db: Session, definitions: list, unlocked_ids: set[str]):
+    progress = db.get(GameCharacterProgress, 1)
+    if progress is None:
+        progress = GameCharacterProgress(id=1, level=1, current_xp=0)
+        db.add(progress)
+
+    newly_awarded = []
+    now = datetime.now(timezone.utc).isoformat()
+    for definition in definitions:
+        achievement_id = definition.get("id")
+        if achievement_id not in unlocked_ids or not achievement_id:
+            continue
+        reward = definition.get("reward") or {}
+        amount = max(0, int(reward.get("xp", 0))) if isinstance(reward, dict) else 0
+        if amount <= 0 or db.get(GameAchievementReward, achievement_id) is not None:
+            continue
+
+        progress.current_xp += amount
+        while progress.current_xp >= _character_experience_required(progress.level):
+            progress.current_xp -= _character_experience_required(progress.level)
+            progress.level += 1
+
+        db.add(GameAchievementReward(
+            achievement_id=achievement_id,
+            xp_awarded=amount,
+            awarded_at=now,
+        ))
+        newly_awarded.append({"achievement_id": achievement_id, "xp": amount})
+
+    return progress, newly_awarded
+
+
+def _character_progress_response(progress: GameCharacterProgress):
+    required_xp = _character_experience_required(progress.level)
+    return {
+        "level": progress.level,
+        "current_xp": progress.current_xp,
+        "required_xp": required_xp,
+        "progress_percent": round(progress.current_xp / required_xp * 100, 1) if required_xp else 0,
+    }
+
 def _achievement_definitions():
     path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "achievements" / "achievements.json"
     try:
@@ -159,21 +215,51 @@ def get_game_achievements(db: Session = Depends(get_db)):
         item.achievement_id: item.unlocked_at
         for item in db.query(GameAchievementUnlock).all()
     }
+    progress, newly_awarded = _award_unclaimed_achievement_rewards(
+        db, definitions, set(unlocked)
+    )
+    if newly_awarded or db.get(GameCharacterProgress, 1) is not None:
+        db.commit()
+
+    awarded = {
+        item.achievement_id: item
+        for item in db.query(GameAchievementReward).all()
+    }
     result = []
     for definition in definitions:
         condition = definition.get("condition") or {}
         event_name = condition.get("event")
         target = max(1, int(condition.get("target", 1)))
         current = counters.get(event_name, 0)
-        unlocked_at = unlocked.get(definition.get("id"))
+        achievement_id = definition.get("id")
+        unlocked_at = unlocked.get(achievement_id)
+        reward = definition.get("reward") or {}
+        reward_record = awarded.get(achievement_id)
         result.append({
             **definition,
             "progress": min(current, target),
             "progress_target": target,
             "unlocked": unlocked_at is not None,
             "unlocked_at": unlocked_at,
+            "reward_xp": int(reward.get("xp", 0)) if isinstance(reward, dict) else 0,
+            "reward_awarded": reward_record is not None,
+            "reward_awarded_at": reward_record.awarded_at if reward_record else None,
         })
-    return {"achievements": result}
+    return {
+        "achievements": result,
+        "character": _character_progress_response(progress),
+    }
+
+
+@app.get("/api/game/character")
+def get_game_character_progress(db: Session = Depends(get_db)):
+    progress = db.get(GameCharacterProgress, 1)
+    if progress is None:
+        progress = GameCharacterProgress(id=1, level=1, current_xp=0)
+        db.add(progress)
+        db.commit()
+        db.refresh(progress)
+    return _character_progress_response(progress)
 
 
 @app.post("/api/game/achievements/events")
@@ -205,11 +291,21 @@ def process_game_achievement_event(
             db.add(GameAchievementUnlock(achievement_id=achievement_id, unlocked_at=now))
             newly_unlocked.append(definition)
 
+    db.flush()
+    unlocked_ids = {
+        item.achievement_id
+        for item in db.query(GameAchievementUnlock).all()
+    }
+    character, newly_awarded = _award_unclaimed_achievement_rewards(
+        db, definitions, unlocked_ids
+    )
     db.commit()
     return {
         "event": payload.event,
         "total": counter.total,
         "unlocked": newly_unlocked,
+        "rewards_awarded": newly_awarded,
+        "character": _character_progress_response(character),
     }
 
 

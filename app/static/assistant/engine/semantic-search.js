@@ -195,32 +195,51 @@
   }
 
   root.searchKnowledgeSemantically = async function searchKnowledgeSemantically(question, knowledge) {
+    const cleanQuestion = String(question || "").trim();
+    const queryTerms = cleanQuestion.toLocaleLowerCase("ru")
+      .replace(/ё/g, "е")
+      .match(/[\\p{L}\\p{N}]+/gu) || [];
+
+    // Very short fragments do not contain enough intent for semantic retrieval.
+    if (cleanQuestion.replace(/[^\\p{L}\\p{N}]/gu, "").length < 3) return null;
+
     const index = await buildIndex(knowledge);
     if (!index.length) return null;
 
-    const [queryVector] = await embed([question], "query: ");
-    let best = null;
+    const [queryVector] = await embed([cleanQuestion], "query: ");
+    const ranked = index.map(item => ({
+      entry: item.entry,
+      semanticScore: dot(queryVector, item.vector)
+    })).sort((a, b) => b.semanticScore - a.semanticScore);
 
-    for (const item of index) {
-      const semanticScore = dot(queryVector, item.vector);
-      if (!best || semanticScore > best.semanticScore) {
-        best = { entry: item.entry, semanticScore };
-      }
-    }
+    const best = ranked[0];
+    const second = ranked[1];
     if (!best) return null;
 
-    const keywordResult = root.searchKnowledge(question, knowledge);
+    const keywordResult = root.searchKnowledge(cleanQuestion, knowledge);
     const keywordScore = keywordResult?.score || 0;
+    const keywordAgreement = keywordResult?.entry?.id === best.entry.id && keywordScore >= 0.35;
+    const semanticMargin = second ? best.semanticScore - second.semanticScore : 1;
+
+    // One-word requests need direct keyword support; otherwise they are too ambiguous.
+    if (queryTerms.length === 1 && !keywordAgreement) return null;
+
+    // Do not force an answer when semantic similarity is weak or competing entries are nearly tied.
+    if (!keywordAgreement && best.semanticScore < 0.62) return null;
+    if (!keywordAgreement && semanticMargin < 0.025 && best.semanticScore < 0.72) return null;
+
     const normalizedSemantic = Math.max(0, Math.min(1, (best.semanticScore - 0.25) / 0.55));
-    const score = keywordResult?.entry?.id === best.entry.id
+    const score = keywordAgreement
       ? normalizedSemantic * 0.65 + keywordScore * 0.35
-      : normalizedSemantic * 0.8 + keywordScore * 0.2;
+      : normalizedSemantic * 0.8;
 
     return {
       entry: best.entry,
       score,
       semanticScore: best.semanticScore,
+      semanticMargin,
       keywordScore,
+      keywordAgreement,
       method: "hybrid"
     };
   };

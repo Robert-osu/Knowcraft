@@ -853,11 +853,11 @@
       return storedTile?.tileId || tileIdFor(x, y);
     },
     setMiningActive: () => {
-      miningController.setMode("active");
+      miningController.setMode("preparing");
       startMovementLoop();
     },
     stopMining: () => miningController.stopImmediately(),
-    timeoutMs: 180000
+    timeoutMs: 660000
   });
 
   // Public, deliberately narrow API for the assistant and future task planner.

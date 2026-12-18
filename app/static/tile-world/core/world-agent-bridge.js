@@ -13,6 +13,8 @@
     const isScanning = typeof options.isScanning === "function" ? options.isScanning : () => false;
     const stopWorldActions = typeof options.stopWorldActions === "function" ? options.stopWorldActions : () => {};
 
+    let controlRevision = 0;
+
     const runtime = runtimeApi.create({
       maxQueueSize: 8,
       onStatusChange: status => {
@@ -35,6 +37,7 @@
       const tileY = Math.floor(player.y / tileSize);
       return {
         ready: true,
+        controlRevision,
         player: {
           x: Math.round(player.x * 100) / 100,
           y: Math.round(player.y * 100) / 100,
@@ -58,14 +61,26 @@
     }
 
     function cancel() {
+      controlRevision += 1;
       runtime.cancel();
       stopWorldActions();
+      return controlRevision;
+    }
+
+    function interruptForPlayerInput(detail = {}) {
+      const revision = cancel();
+      window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
+        detail: { reason: "player_input", input: detail, controlRevision: revision }
+      }));
+      return revision;
     }
 
     return Object.freeze({
       getState,
       submitTask,
       cancel,
+      interruptForPlayerInput,
+      getControlRevision: () => controlRevision,
       getStatus: runtime.getStatus,
       getActions: runtime.getActions,
       destroy: runtime.destroy

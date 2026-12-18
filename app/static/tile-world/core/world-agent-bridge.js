@@ -81,16 +81,22 @@
     function cancel() {
       controlRevision += 1;
       runtime.cancel();
-      stopWorldActions();
-      return controlRevision;
+      const revision = controlRevision;
+      let shutdown;
+      try {
+        shutdown = stopWorldActions();
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      return Promise.resolve(shutdown).then(() => revision);
     }
 
     function interruptForPlayerInput(detail = {}) {
-      const revision = cancel();
+      const shutdown = cancel();
       window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
-        detail: { reason: "player_input", input: detail, controlRevision: revision }
+        detail: { reason: "player_input", input: detail, controlRevision }
       }));
-      return revision;
+      return shutdown;
     }
 
     return Object.freeze({

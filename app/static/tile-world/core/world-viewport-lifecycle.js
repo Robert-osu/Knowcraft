@@ -539,6 +539,7 @@
         if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
         assistantAnimationRaf = 0;
         assistantAnimationLastTime = null;
+        renderAssistantFrame(assistantFrameCount - 1);
         syncAssistantAnimation();
       });
 

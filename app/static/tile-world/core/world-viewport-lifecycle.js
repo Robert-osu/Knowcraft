@@ -113,6 +113,7 @@
         Math.floor(assistantAnimationElapsed / assistantTypingInterval)
       );
       assistantDialogText.textContent = assistantMessageCharacters.slice(0, visibleCharacters).join("");
+      assistantDialogText.scrollTop = assistantDialogText.scrollHeight;
 
       if (visibleCharacters >= assistantMessageCharacters.length) {
         renderAssistantFrame(assistantFrameCount - 1);
@@ -420,6 +421,10 @@
           box-sizing: border-box;
           display: block;
           padding: 6px 37px 22px 19px;
+          overflow-x: hidden;
+          overflow-y: auto;
+          scrollbar-width: none;
+          -ms-overflow-style: none;
           background: rgba(0, 8, 20, 0.94);
           clip-path: polygon(
             11px 0,
@@ -434,6 +439,9 @@
             0 calc(100% - 11px),
             0 11px
           );
+        }
+        .knowcraft-assistant-dialog-text::-webkit-scrollbar {
+          display: none;
         }
         @media (max-width: 600px) {
           .knowcraft-assistant-panel-frame {

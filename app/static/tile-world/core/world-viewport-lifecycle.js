@@ -555,8 +555,7 @@
       assistantChoices.append(assistantInputForm);
 
       const assistantChoiceOptions = [
-        { id: "repeat", label: "Повтори" },
-        { id: "not-now", label: "Не сейчас" }
+        { id: "repeat", label: "Повтори" }
       ];
       assistantChoiceOptions.forEach((option, index) => {
         const choice = document.createElement("button");
@@ -571,7 +570,6 @@
           const replies = {
             "more-details": "Конечно! Я могу объяснить, как всё устроено, и показать важные детали. С чего начнём?",
             help: "Давай разберёмся вместе. Опиши, что именно вызывает вопросы, и я помогу найти решение.",
-            "not-now": "Хорошо, не буду отвлекать. Я останусь рядом — обращайся, когда понадоблюсь."
           };
           setAssistantMessage(replies[option.id] || "Я здесь, если понадобится помощь.");
           window.dispatchEvent(new CustomEvent("knowcraft:assistant-choice", {

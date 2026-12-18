@@ -91,6 +91,56 @@
       const body = document.createElement("div");
       body.className = "island-skills-dialog-body";
 
+      const skillCard = document.createElement("article");
+      skillCard.className = "island-skill-card";
+      skillCard.setAttribute("aria-label", "Навык: Эффективность добычи");
+
+      const skillIcon = document.createElement("img");
+      skillIcon.className = "island-skill-card-icon";
+      skillIcon.src = "/static/worlds/2d/ui/skills.png";
+      skillIcon.alt = "Изображение навыка";
+
+      const skillDetails = document.createElement("div");
+      skillDetails.className = "island-skill-card-details";
+
+      const skillName = document.createElement("h3");
+      skillName.className = "island-skill-card-title";
+      skillName.textContent = "Эффективность добычи";
+
+      const skillDescription = document.createElement("p");
+      skillDescription.className = "island-skill-card-description";
+      skillDescription.textContent = "Повышает скорость добычи ресурсов и помогает быстрее разрушать породу.";
+
+      const skillProgressHeader = document.createElement("div");
+      skillProgressHeader.className = "island-skill-card-progress-header";
+
+      const skillLevel = document.createElement("span");
+      skillLevel.className = "island-skill-card-level";
+      skillLevel.textContent = "Уровень 3";
+
+      const skillProgressValue = document.createElement("span");
+      skillProgressValue.className = "island-skill-card-progress-value";
+      skillProgressValue.textContent = "65%";
+
+      skillProgressHeader.append(skillLevel, skillProgressValue);
+
+      const skillProgress = document.createElement("div");
+      skillProgress.className = "island-skill-card-progress";
+      skillProgress.setAttribute("role", "progressbar");
+      skillProgress.setAttribute("aria-label", "Прогресс навыка");
+      skillProgress.setAttribute("aria-valuemin", "0");
+      skillProgress.setAttribute("aria-valuemax", "100");
+      skillProgress.setAttribute("aria-valuenow", "65");
+
+      const skillProgressFill = document.createElement("div");
+      skillProgressFill.className = "island-skill-card-progress-fill";
+      skillProgressFill.style.width = "65%";
+      skillProgress.append(skillProgressFill);
+
+      skillDetails.append(skillName, skillDescription, skillProgressHeader, skillProgress);
+      skillCard.append(skillIcon, skillDetails);
+      body.append(skillCard);
+
       panel.append(heading, body, close);
       skillsDialog.append(panel);
       gameFrame.append(skillsDialog);

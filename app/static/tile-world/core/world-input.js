@@ -13,11 +13,16 @@
     const onScanStart = typeof options.onScanStart === "function" ? options.onScanStart : () => {};
     const onScanEnd = typeof options.onScanEnd === "function" ? options.onScanEnd : () => {};
     const onReset = typeof options.onReset === "function" ? options.onReset : () => {};
+    const onTypingStart = typeof options.onTypingStart === "function" ? options.onTypingStart : () => {};
 
     if (!playerController) throw new TypeError("World input requires a player controller");
 
     function handleKeyDown(event) {
-      if (!isEnabled() || isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
+      if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) {
+        onTypingStart();
+        return;
+      }
+      if (!isEnabled()) return;
 
       if (event.code === "KeyZ") {
         event.preventDefault();
@@ -38,6 +43,7 @@
     }
 
     function handleKeyUp(event) {
+      if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
       if (!isZoomed()) return;
       if (event.code === "KeyZ") return;
       if (event.code === "KeyE") {
@@ -54,6 +60,10 @@
       onReset();
     }
 
+    function handleFocusIn(event) {
+      if (isTypingTarget(event.target)) onTypingStart();
+    }
+
     function handleWorldChange(event) {
       if (event.detail?.worldId !== "topdown-2d") reset();
     }
@@ -61,6 +71,7 @@
     window.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("keyup", handleKeyUp, true);
     window.addEventListener("blur", reset);
+    document.addEventListener("focusin", handleFocusIn, true);
     window.addEventListener("knowcraft:current-world-change", handleWorldChange);
 
     return {
@@ -69,6 +80,7 @@
         window.removeEventListener("keydown", handleKeyDown, true);
         window.removeEventListener("keyup", handleKeyUp, true);
         window.removeEventListener("blur", reset);
+        document.removeEventListener("focusin", handleFocusIn, true);
         window.removeEventListener("knowcraft:current-world-change", handleWorldChange);
       }
     };

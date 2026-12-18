@@ -152,6 +152,23 @@
     return null;
   }
 
+
+  function parseSaveLocationCommand(value) {
+    const text = normalizeText(value);
+    const patterns = [
+      /^(?:запомни|сохрани|отметь) (?:текущие? )?(?:координаты|место|позицию) (?:и )?(?:назови|обозначь|подпиши) (?:его )?(?:как )?(.+)$/,
+      /^(?:запомни|сохрани|отметь) (?:это )?(?:место|здесь|тут) (?:как|под именем) (.+)$/
+    ];
+    for (const pattern of patterns) {
+      const match = text.match(pattern);
+      if (!match) continue;
+      const name = String(match[1] || "").trim().replace(/^(?:как|под именем) /, "").trim();
+      if (!name || name.length > 40) return null;
+      return { action: "save_location", args: { name } };
+    }
+    return null;
+  }
+
   function parseGameCommand(value) {
     const text = normalizeText(value);
     const tokens = text.split(" ").filter(Boolean);
@@ -205,6 +222,9 @@
 
     // Recognize clear game commands before typo correction. A valid command
     // must not depend on whether the dictionary considers its words common.
+    const rawSaveLocation = parseSaveLocationCommand(value);
+    if (rawSaveLocation) return { intent: "command", command: rawSaveLocation, score: 1, margin: 1, method: "command" };
+
     const rawGameCommand = parseGameCommand(value);
     if (rawGameCommand) {
       return {
@@ -222,6 +242,16 @@
       ? await root.correctAssistantText(value)
       : { text: value, corrections: [] };
     const classifiedText = normalizeText(correction.text || value);
+
+    const saveLocation = parseSaveLocationCommand(classifiedText);
+    if (saveLocation) {
+      return {
+        intent: "command", command: saveLocation, score: 1, margin: 1,
+        method: correction.corrections?.length ? "symspell+command" : "command",
+        correctedText: correction.corrections?.length ? correction.text : undefined,
+        corrections: correction.corrections || []
+      };
+    }
 
     const gameCommand = parseGameCommand(classifiedText);
     if (gameCommand) {

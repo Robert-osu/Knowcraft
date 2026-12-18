@@ -111,14 +111,15 @@
         "width:clamp(112px, 17vw, 184px)",
         "aspect-ratio:1",
         "pointer-events:none",
-        "overflow:hidden"
+        "overflow:hidden",
+        "background-color:transparent !important"
       ].join(";");
 
       assistantCanvas = document.createElement("canvas");
       assistantCanvas.width = assistantFrameWidth;
       assistantCanvas.height = assistantFrameHeight;
       assistantCanvas.setAttribute("aria-hidden", "true");
-      assistantCanvas.style.cssText = "display:block;width:100%;height:100%;object-fit:contain;";
+      assistantCanvas.style.cssText = "display:block;width:100%;height:100%;object-fit:contain;background-color:transparent !important;";
       assistantContext = assistantCanvas.getContext("2d", { alpha: true });
       assistantWidget.append(assistantCanvas);
 

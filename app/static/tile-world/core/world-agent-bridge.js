@@ -34,7 +34,9 @@
       getTileWorld,
       getMiningMode,
       isScanning,
-      getAttributes: options.getAttributes
+      getAttributes: options.getAttributes,
+      getTileId: options.getTileId,
+      mapRadius: options.mapRadius
     });
 
     function getState() {

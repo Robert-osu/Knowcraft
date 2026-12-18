@@ -40,8 +40,8 @@
     "/static/tile-world/core/agent-movement.js?v=agent-movement-4",
     "/static/tile-world/core/agent-mining.js?v=agent-mining-2",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
-    "/static/tile-world/core/agent-runtime.js?v=agent-runtime-1",
-    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-8",
+    "/static/tile-world/core/agent-runtime.js?v=agent-runtime-2",
+    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-9",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-terrain-manager-1",
     "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"

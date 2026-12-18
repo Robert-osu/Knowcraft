@@ -136,13 +136,20 @@
       if (!assistantDialog || !assistantDialogText) return;
       const fullText = String(message ?? "");
       assistantMessageCharacters = Array.from(fullText);
-      assistantDialog.hidden = !visible || !fullText.trim();
-      if (!visible || !fullText.trim()) return;
-
       if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
       assistantAnimationRaf = 0;
       assistantAnimationLastTime = null;
       assistantAnimationElapsed = 0;
+      assistantAnimationEnabled = false;
+      assistantDialog.hidden = !visible || !fullText.trim();
+
+      if (!visible || !fullText.trim()) {
+        assistantDialogText.textContent = "";
+        renderAssistantFrame(0);
+        syncAssistantAnimation();
+        return;
+      }
+
       assistantDialogText.textContent = "";
       renderAssistantFrame(0);
       assistantAnimationEnabled = true;

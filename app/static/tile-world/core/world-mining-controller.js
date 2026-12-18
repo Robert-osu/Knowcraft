@@ -17,13 +17,52 @@
     const startMovementLoop = typeof config.startMovementLoop === "function" ? config.startMovementLoop : () => {};
     const resize = typeof config.resize === "function" ? config.resize : () => {};
     if (!state) throw new TypeError("Mining state is required");
+    const stopWaiters = new Set();
+
+    function resolveStopWaiters() {
+      for (const resolve of stopWaiters) resolve();
+      stopWaiters.clear();
+    }
 
     function stopImmediately() {
       state.mode = "off";
       state.transitionEndsAt = 0;
       state.transitionDuration = transitionDuration;
       state.nextMiningAt = 0;
+      resolveStopWaiters();
       resize();
+    }
+
+    function stopAndWait() {
+      if (state.mode === "off") return Promise.resolve();
+      if (state.mode === "disabling") {
+        return new Promise(resolve => stopWaiters.add(resolve));
+      }
+
+      const now = Date.now();
+      let duration = transitionDuration;
+      if (state.mode === "preparing") {
+        const elapsed = Math.max(0, Math.min(
+          transitionDuration,
+          (now - (state.transitionEndsAt - transitionDuration * 1000)) / 1000
+        ));
+        duration = elapsed;
+      }
+
+      if (duration <= 0) {
+        stopImmediately();
+        return Promise.resolve();
+      }
+
+      freezeMovement();
+      state.mode = "disabling";
+      state.transitionDuration = duration;
+      state.transitionEndsAt = now + duration * 1000;
+      state.nextMiningAt = Number.POSITIVE_INFINITY;
+      const stopped = new Promise(resolve => stopWaiters.add(resolve));
+      startMovementLoop();
+      resize();
+      return stopped;
     }
 
     function setMode(nextMode) {
@@ -66,6 +105,8 @@
         }
       } else if (state.mode === "active") {
         setMode("disabling");
+      } else if (state.mode === "disabling") {
+        setMode("preparing");
       } else {
         setMode("preparing");
       }
@@ -88,7 +129,7 @@
         state.nextMiningAt = timestamp + interval * 1000;
       }
     }
-    return Object.freeze({ setMode, toggleMode, stopImmediately, update });
+    return Object.freeze({ setMode, toggleMode, stopImmediately, stopAndWait, update });
   }
   return Object.freeze({ create });
 });

@@ -416,7 +416,7 @@
       damagePerHit: robotAttributes.get("power") ?? 1
     });
     if (hitMineable) {
-      window.KnowcraftTileWorld?.AchievementClient?.emit("rock_hit");
+      window.KnowcraftTileWorld?.GameEvents?.emit("rock_hit");
       fetch("/api/game/skills/rock_destruction/award", { method: "POST" })
         .then(response => {
           if (!response.ok) throw new Error("Не удалось начислить опыт навыка");

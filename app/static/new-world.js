@@ -401,7 +401,7 @@
 
 
   function startMining() {
-    miningAction.strike({
+    const hitMineable = miningAction.strike({
       player,
       tileWorld,
       tileIdFor,
@@ -410,6 +410,14 @@
       onObstacleChanged: () => { obstacleSceneRevision += 1; },
       invalidateGroundChunk
     });
+    if (hitMineable) {
+      fetch("/api/game/skills/rock_destruction/award", { method: "POST" })
+        .then(response => {
+          if (!response.ok) throw new Error("Не удалось начислить опыт навыка");
+          return response.json();
+        })
+        .catch(error => console.error("[2D world] Skill XP award failed:", error));
+    }
   }
 
 

@@ -12,8 +12,8 @@
   function normalize(value) {
     return String(value || "").toLocaleLowerCase("ru")
       .replace(/ё/g, "е")
-      .replace(/[^\\p{L}\\p{N}]+/gu, " ")
-      .trim().split(/\\s+/).filter(token => token.length > 2);
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim().split(/\s+/).filter(token => token.length > 2);
   }
   root.searchKnowledge = function searchKnowledge(question, knowledge) {
     const queryTokens = normalize(question);

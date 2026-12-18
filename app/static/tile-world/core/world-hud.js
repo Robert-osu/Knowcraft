@@ -14,7 +14,7 @@
 
       context.save();
       context.lineWidth = outerRadius - innerRadius;
-      context.strokeStyle = "rgba(90, 210, 255, 0.14)";
+      context.strokeStyle = "rgba(255, 209, 90, 0.16)";
       context.beginPath();
       context.arc(centerX, centerY, (outerRadius + innerRadius) / 2, 0, Math.PI * 2);
       context.stroke();
@@ -27,6 +27,14 @@
         context.clip();
         context.drawImage(
           progressRingImage,
+          centerX - imageSize / 2,
+          centerY - imageSize / 2,
+          imageSize,
+          imageSize
+        );
+        context.globalCompositeOperation = "source-atop";
+        context.fillStyle = "#ffd15a";
+        context.fillRect(
           centerX - imageSize / 2,
           centerY - imageSize / 2,
           imageSize,
@@ -69,6 +77,7 @@
         // on the font's glyph metrics (the ◷ character is visually offset).
         context.save();
         context.translate(centerX, centerY);
+        context.strokeStyle = "#ffd15a";
         context.lineWidth = 1.8;
         context.lineCap = "round";
         context.beginPath();
@@ -84,8 +93,12 @@
       } else {
         context.font = "600 18px system-ui, sans-serif";
         context.textAlign = "center";
-        context.textBaseline = "middle";
-        context.fillText(glyphs[state.miningMode], centerX, centerY);
+        context.textBaseline = "alphabetic";
+        const glyph = glyphs[state.miningMode];
+        const glyphMetrics = context.measureText(glyph);
+        const glyphX = centerX - ((glyphMetrics.actualBoundingBoxLeft || 0) - (glyphMetrics.actualBoundingBoxRight || 0)) / 2;
+        const glyphY = centerY + ((glyphMetrics.actualBoundingBoxAscent || 0) - (glyphMetrics.actualBoundingBoxDescent || 0)) / 2;
+        context.fillText(glyph, glyphX, glyphY);
       }
       context.fillStyle = "#fff0c2";
       context.font = "600 10px system-ui, sans-serif";

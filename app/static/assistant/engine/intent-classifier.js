@@ -124,10 +124,35 @@
     return prototypesPromise;
   }
 
+  function normalizeText(value) {
+    return String(value || "").toLocaleLowerCase("ru")
+      .replace(/ё/g, "е")
+      .replace(/[^a-zа-я0-9]+/gi, " ")
+      .trim()
+      .replace(/\\s+/g, " ");
+  }
+
+  // Short, unambiguous conversational phrases are handled deterministically.
+  // This prevents the embedding model from confusing "кто ты" with a game question.
+  const directPhrases = [
+    { intent: "identity", phrases: ["кто ты", "кто ты такой", "кто ты такая", "как тебя зовут", "что ты умеешь", "расскажи о себе"] },
+    { intent: "thanks", phrases: ["спасибо", "спс", "благодарю", "спасибо большое"] },
+    { intent: "greeting", phrases: ["привет", "здравствуй", "здравствуйте", "хай", "доброе утро", "добрый день", "добрый вечер"] },
+    { intent: "small_talk", phrases: ["че делаешь", "что делаешь", "чем занимаешься", "как дела", "как ты", "ты тут", "ты здесь", "ты работаешь"] },
+    { intent: "continuation", phrases: ["дальше", "продолжай", "повтори", "давай дальше", "что дальше", "покажи другое"] },
+    { intent: "feedback", phrases: ["не то", "неправильно", "я имел в виду другое", "ты не поняла"] }
+  ];
+
   root.classifyIntent = async function classifyIntent(value) {
-    const text = String(value || "").trim();
-    if (text.replace(/[^A-Za-zА-Яа-яЁё0-9]/g, "").length < 3) {
+    const text = normalizeText(value);
+    if (text.replace(/[^a-zа-я0-9]/gi, "").length < 3) {
       return { intent: "unknown", score: 0, margin: 0 };
+    }
+
+    for (const group of directPhrases) {
+      if (group.phrases.some(phrase => text === phrase || text.startsWith(phrase + " "))) {
+        return { intent: group.intent, score: 1, margin: 1, method: "phrase" };
+      }
     }
 
     const [queryVector, prototypes] = await Promise.all([

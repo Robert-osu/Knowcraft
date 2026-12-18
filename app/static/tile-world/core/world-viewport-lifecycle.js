@@ -235,16 +235,19 @@
           position: absolute;
           top: calc(100% - 154px);
           right: calc(100% - 4px);
-          width: calc(clamp(190px, 27vw, 300px) + 18px);
+          width: calc((clamp(190px, 27vw, 300px) + 18px) * 0.666667);
           display: flex;
           flex-direction: column;
           gap: 7px;
-          pointer-events: none;
+          pointer-events: auto;
         }
         .knowcraft-assistant-choice {
           box-sizing: border-box;
           min-height: 34px;
+          width: 100%;
           padding: 7px 16px;
+          cursor: pointer;
+          appearance: none;
           border: 1px solid rgba(89, 229, 255, 0.42);
           border-radius: 999px;
           background: rgba(0, 18, 37, 0.78);
@@ -253,6 +256,19 @@
           letter-spacing: 0.015em;
           text-align: left;
           box-shadow: inset 0 0 12px rgba(0, 234, 255, 0.045);
+          transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+        }
+        .knowcraft-assistant-choice:hover {
+          border-color: rgba(89, 229, 255, 0.9);
+          background: rgba(0, 48, 72, 0.92);
+        }
+        .knowcraft-assistant-choice:active {
+          transform: translateX(2px) scale(0.985);
+          background: rgba(0, 70, 96, 0.94);
+        }
+        .knowcraft-assistant-choice:focus-visible {
+          outline: 1px solid #59e5ff;
+          outline-offset: 2px;
         }
         .knowcraft-assistant-choice:nth-child(2) {
           background: rgba(0, 25, 48, 0.72);
@@ -287,7 +303,7 @@
           }
           .knowcraft-assistant-choices {
             top: calc(100% - 22px);
-            width: min(210px, calc(100vw - 220px));
+            width: min(140px, calc((100vw - 220px) * 0.666667));
           }
           .knowcraft-assistant-dialog-text {
             padding: 12px 14px 22px;
@@ -336,13 +352,23 @@
 
       assistantChoices = document.createElement("div");
       assistantChoices.className = "knowcraft-assistant-choices";
-      assistantChoices.setAttribute("aria-hidden", "true");
-      for (const label of ["Расскажи подробнее", "Помоги разобраться", "Не сейчас"]) {
-        const choice = document.createElement("div");
+      const assistantChoiceOptions = [
+        { id: "more-details", label: "Расскажи подробнее" },
+        { id: "help", label: "Помоги разобраться" },
+        { id: "not-now", label: "Не сейчас" }
+      ];
+      assistantChoiceOptions.forEach((option, index) => {
+        const choice = document.createElement("button");
+        choice.type = "button";
         choice.className = "knowcraft-assistant-choice";
-        choice.textContent = label;
+        choice.textContent = option.label;
+        choice.addEventListener("click", () => {
+          window.dispatchEvent(new CustomEvent("knowcraft:assistant-choice", {
+            detail: { id: option.id, label: option.label, index }
+          }));
+        });
         assistantChoices.append(choice);
-      }
+      });
 
       assistantWidget.append(assistantDialog, assistantChoices, assistantSprite);
 

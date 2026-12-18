@@ -193,7 +193,8 @@
       holder.append(assistantWidget);
       syncAssistantAnimation();
       document.addEventListener("visibilitychange", syncAssistantAnimation);
-      window.addEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);\n      window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
+      window.addEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
+      window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
     }
 
     function moveAssistantWidget(parent) {

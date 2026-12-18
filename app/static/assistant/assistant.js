@@ -139,6 +139,19 @@
             respond("Сохраняю текущие координаты под именем «" + command.args.name + "»…");
             return;
           }
+          if (command.action === "move_to" || command.action === "go_to_location") {
+            activeCommandTaskId = null;
+            await gameAgent.cancel();
+            if (currentRequest !== requestId) return;
+            const task = gameAgent.submitTask(command.action, command.args || {});
+            activeCommandTaskId = task.taskId;
+            if (command.action === "move_to") {
+              respond("Прокладываю путь к координатам " + command.args.x + ", " + command.args.y + "…");
+            } else {
+              respond("Ищу точку «" + command.args.name + "» и прокладываю маршрут…");
+            }
+            return;
+          }
           if (command.action === "mine") {
             if (typeof gameAgent.mineNearest !== "function") {
               respond("Команда добычи пока недоступна.");
@@ -205,6 +218,12 @@
       const details = result.result || {};
       if (result.action === "mine" && details.mined) {
         respond("Готово! Ресурс добыт.");
+      } else if ((result.action === "move_to" || result.action === "go_to_location") && details.reached) {
+        const destination = details.destination || details.location;
+        const label = result.action === "go_to_location"
+          ? "«" + details.location.name + "»"
+          : destination.x + ", " + destination.y;
+        respond("Я пришла к точке " + label + ".");
       } else if (result.action === "save_location" && details.saved) {
         const point = details.location;
         respond("Запомнила «" + point.name + "»: координаты " + point.tileX + ", " + point.tileY + ". Точка сохранена для этого мира.");

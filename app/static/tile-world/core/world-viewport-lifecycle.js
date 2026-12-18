@@ -111,37 +111,37 @@
           right: calc(100% + 14px);
           bottom: 42px;
           width: clamp(190px, 27vw, 300px);
-          padding: 15px 20px 25px;
+          padding: 1px;
           color: #e8fbff;
-          background: rgba(0, 8, 20, 0.94);
-          border: 1px solid #59e5ff;
-          clip-path: polygon(0 0, 94% 0, 100% 12%, 100% 70%, 94% 82%, 100% 94%, 86% 87%, 0 87%, 0 12%);
+          background: #59e5ff;
+          clip-path: polygon(0 0, 92% 0, 100% 10%, 100% 72%, 92% 82%, 82% 82%, 96% 100%, 68% 86%, 0 86%, 0 10%);
           font: 500 14px/1.5 system-ui, sans-serif;
           letter-spacing: 0.01em;
           overflow-wrap: anywhere;
           pointer-events: none;
-          filter: drop-shadow(0 0 5px rgba(0, 234, 255, 0.16));
+          filter: drop-shadow(0 0 5px rgba(0, 234, 255, 0.14));
         }
-        .knowcraft-assistant-dialog[hidden] { display: none; }
         .knowcraft-assistant-dialog::before {
           content: "";
           position: absolute;
-          left: 10px;
-          top: 8px;
-          width: 22px;
-          height: 2px;
-          background: #59e5ff;
-          opacity: 0.75;
+          inset: 1px;
+          background: rgba(0, 8, 20, 0.94);
+          clip-path: polygon(0 0, 92% 0, 100% 10%, 100% 72%, 92% 82%, 82% 82%, 96% 100%, 68% 86%, 0 86%, 0 10%);
         }
+        .knowcraft-assistant-dialog[hidden] { display: none; }
         .knowcraft-assistant-dialog-text {
+          position: relative;
+          z-index: 1;
           display: block;
-          padding-top: 5px;
+          padding: 15px 20px 25px;
         }
         @media (max-width: 600px) {
           .knowcraft-assistant-dialog {
             width: min(210px, calc(100vw - 220px));
             right: calc(100% + 8px);
             bottom: 30px;
+          }
+          .knowcraft-assistant-dialog-text {
             padding: 12px 14px 22px;
             font-size: 12px;
           }

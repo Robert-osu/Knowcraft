@@ -22,8 +22,8 @@
       }
     });
 
-    runtime.registerAction("stop", () => {
-      stopWorldActions();
+    runtime.registerAction("stop", async () => {
+      await stopWorldActions();
       return { stopped: true };
     });
 

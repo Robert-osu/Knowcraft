@@ -26,7 +26,7 @@
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-6",
     "/static/tile-world/core/world-hud.js?v=world-hud-8",
     "/static/tile-world/core/player-controller.js?v=player-controller-2",
-    "/static/tile-world/core/world-input.js?v=world-input-3",
+    "/static/tile-world/core/world-input.js?v=world-input-2",
     "/static/tile-world/core/world-loop.js?v=world-loop-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=tile-scene-preparer-1",
     "/static/tile-world/core/game-events.js?v=game-events-1",
@@ -35,7 +35,7 @@
     "/static/tile-world/core/world-scan-controller.js?v=world-scan-controller-1",
     "/static/tile-world/core/agent-task-planner.js?v=agent-task-planner-1",
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-1",
-    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-1",
+    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-2",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-terrain-manager-1",
     "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"
@@ -47,7 +47,7 @@
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-worker-1");
   versionedScripts.push("/static/assistant/assistant.js?v=assistant-7");
-  versionedScripts.push("/static/new-world.js?v=robot-attributes-3");
+  versionedScripts.push("/static/new-world.js?v=robot-attributes-4");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");
 

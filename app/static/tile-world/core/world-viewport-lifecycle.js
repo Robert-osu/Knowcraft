@@ -80,7 +80,7 @@
       if (!skillProgress || !skillProgressFill || !skillProgressValue) return;
       const value = Math.max(0, Math.min(100, Number(progress) || 0));
       skillProgress.setAttribute("aria-valuenow", String(value));
-      skillProgressValue.textContent = `${Math.round(value)}%`;
+      skillProgressValue.textContent = `${Math.floor(value)}%`;
       if (level !== undefined && skillLevel) skillLevel.textContent = `Уровень ${Math.max(1, Math.floor(Number(level) || 1))}`;
       if (currentXp !== undefined && requiredXp !== undefined && skillXpValue) {
         skillXpValue.textContent = `${currentXp} / ${requiredXp} XP`;

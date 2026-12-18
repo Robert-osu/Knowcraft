@@ -22,22 +22,6 @@
         const cy = effect.y - worldTop;
         const reach = tileSize * (0.3 + progress * 0.42);
 
-        if (effect.damageDealt > 0) {
-          const damageText = Number(effect.damageDealt.toFixed(2)).toString();
-          const rise = Math.min(effect.age / effectLifetime, 1) * tileSize * 0.55;
-          context.save();
-          context.globalAlpha = fade;
-          context.font = "700 9px system-ui, sans-serif";
-          context.textAlign = "center";
-          context.textBaseline = "middle";
-          context.lineWidth = 2.5;
-          context.strokeStyle = "rgba(5, 12, 20, 0.9)";
-          context.strokeText(damageText, cx, cy - tileSize * 0.48 - rise);
-          context.fillStyle = "#8cefff";
-          context.fillText(damageText, cx, cy - tileSize * 0.48 - rise);
-          context.restore();
-        }
-
         context.save();
         context.translate(cx, cy);
         context.rotate(effect.angle);
@@ -96,7 +80,7 @@
       context.restore();
     }
 
-    function drawDurabilityBars(context, state, player, tileWorld, tileIdFor, width, height) {
+    function drawDurabilityBars(context, state, player, tileWorld, tileIdFor, width, height, effects = []) {
       if (!context || !state?.size || !tileWorld?.map || !tileWorld?.entityRegistry) return;
       const worldLeft = player.x - width / 2;
       const worldTop = player.y - height / 2;
@@ -127,6 +111,27 @@
           context.fillStyle = hitPoints <= 1 ? "#ff765e" : "#ffd15a";
           context.fillRect(barX, barY, barWidth * hitPoints / maxHitPoints, 3);
         });
+
+      for (const effect of effects) {
+        if (!(effect.damageDealt > 0)) continue;
+        const fade = Math.max(0, 1 - effect.age / effectLifetime);
+        if (fade <= 0) continue;
+        const centerX = effect.x - worldLeft;
+        const centerY = effect.y - worldTop;
+        const barY = centerY - 23 + 1.5;
+        const damageText = Number(effect.damageDealt.toFixed(2)).toString();
+        context.save();
+        context.globalAlpha = fade;
+        context.font = "700 8px system-ui, sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.lineWidth = 2.5;
+        context.strokeStyle = "rgba(5, 12, 20, 0.95)";
+        context.strokeText(damageText, centerX, barY);
+        context.fillStyle = "#8cefff";
+        context.fillText(damageText, centerX, barY);
+        context.restore();
+      }
       context.restore();
     }
 

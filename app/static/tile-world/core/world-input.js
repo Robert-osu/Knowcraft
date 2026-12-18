@@ -14,6 +14,7 @@
     const onScanEnd = typeof options.onScanEnd === "function" ? options.onScanEnd : () => {};
     const onReset = typeof options.onReset === "function" ? options.onReset : () => {};
     const onTypingStart = typeof options.onTypingStart === "function" ? options.onTypingStart : () => {};
+    const onPlayerInput = typeof options.onPlayerInput === "function" ? options.onPlayerInput : () => {};
 
     if (!playerController) throw new TypeError("World input requires a player controller");
 
@@ -26,18 +27,21 @@
 
       if (event.code === "KeyZ") {
         event.preventDefault();
+        if (!event.repeat) onPlayerInput({ type: "mining", code: event.code });
         if (!event.repeat) toggleMiningMode();
         return;
       }
 
       if (event.code === "KeyE") {
         event.preventDefault();
+        if (!event.repeat) onPlayerInput({ type: "scan", code: event.code });
         if (!event.repeat) onScanStart();
         return;
       }
 
       if (!playerController.movementKey(event)) return;
       event.preventDefault();
+      if (!event.repeat) onPlayerInput({ type: "movement", code: event.code });
       if (getMiningMode() !== "off") return;
       playerController.handleKeyDown(event);
     }

@@ -801,6 +801,10 @@
     maxSteps: 8
   });
 
+  const agentPathfinderApi = window.KnowcraftTileWorld?.AgentPathfinder;
+  if (!agentPathfinderApi) throw new Error("Agent pathfinder must load before the game renderer");
+  const agentPathfinder = agentPathfinderApi.create();
+
   // Public, deliberately narrow API for the assistant and future task planner.
   window.KnowcraftGameAgent = Object.freeze({
     getState: () => worldAgent.getState(),
@@ -809,6 +813,11 @@
     cancel: () => worldAgent.cancel(),
     getStatus: () => worldAgent.getStatus(),
     getActions: () => worldAgent.getActions(),
+    findPath: goal => {
+      const state = worldAgent.getState();
+      if (!state.ready) return { found: false, path: [], cost: null, reason: "state-not-ready" };
+      return agentPathfinder.findPath(state.worldMap, state.player, goal);
+    },
     validatePlan: plan => agentTaskPlanner.validate(plan)
   });
 

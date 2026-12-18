@@ -222,7 +222,7 @@
     const semanticMargin = second ? best.semanticScore - second.semanticScore : 1;
 
     // One-word requests need direct keyword support; otherwise they are too ambiguous.
-    if (queryTerms.length === 1 && !keywordAgreement) return null;
+    if (queryTerms.length === 1 && (!keywordAgreement || semanticMargin < 0.04)) return null;
 
     // Do not force an answer when semantic similarity is weak or competing entries are nearly tied.
     if (!keywordAgreement && best.semanticScore < 0.62) return null;

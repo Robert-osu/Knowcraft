@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const DICTIONARY_URL = "/static/assistant/knowledge/frequency-dictionary-ru.txt";
   const MAX_DICTIONARY_WORDS = 40000;
-  const MIN_WORD_LENGTH = 4;
+  const MIN_WORD_LENGTH = 3;
   const MAX_CORRECTIONS_PER_MESSAGE = 2;
 
   let dictionaryPromise = null;
@@ -151,8 +151,8 @@
 
     // Distance 1 is safe with a modest frequency floor. Distance 2 is
     // deliberately stricter to avoid changing names and valid rare words.
-    const minimumFrequency = best.distance === 1 ? 500 : 10000;
-    const requiredRatio = best.distance === 1 ? 2.5 : 6;
+    const minimumFrequency = word.length <= 3 ? 100000 : (best.distance === 1 ? 500 : 10000);
+    const requiredRatio = word.length <= 3 ? 10 : (best.distance === 1 ? 2.5 : 6);
     if (best.frequency < minimumFrequency) return null;
 
     const runnerUp = ranked.slice(1).find(item => item.distance === best.distance);
@@ -192,7 +192,7 @@
       let corrections = 0;
       const changes = [];
 
-      const correctedText = original.replace(/[А-Яа-яЁё]{4,}/giu, rawWord => {
+      const correctedText = original.replace(/[А-Яа-яЁё]{3,}/giu, rawWord => {
         if (corrections >= MAX_CORRECTIONS_PER_MESSAGE) return rawWord;
         const corrected = correctWord(rawWord, dictionary);
         if (!corrected || normalizeWord(corrected) === normalizeWord(rawWord)) {

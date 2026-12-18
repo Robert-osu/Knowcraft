@@ -6,6 +6,23 @@
     progressRingImage.src = "/static/worlds/2d/ui/progress-cyrcle.png";
     const profileImage = new Image();
     profileImage.src = "/static/worlds/2d/ui/profile.png";
+    let characterProgress = null;
+
+    async function loadCharacterProgress() {
+      try {
+        const response = await fetch("/api/game/character");
+        if (!response.ok) throw new Error("Не удалось загрузить опыт персонажа");
+        characterProgress = await response.json();
+      } catch (error) {
+        console.error("[World HUD] Character progress load failed:", error);
+      }
+    }
+
+    loadCharacterProgress();
+    window.addEventListener("knowcraft:achievements-unlocked", loadCharacterProgress);
+    window.addEventListener("knowcraft:character-progress-updated", event => {
+      if (event.detail) characterProgress = event.detail;
+    });
 
     function drawMiningProgressRing(context, centerX, centerY, progress) {
       const imageSize = 50;
@@ -124,9 +141,10 @@
       const energy = Number.isFinite(currentEnergy) && Number.isFinite(maximumEnergy) && maximumEnergy > 0
         ? Math.max(0, Math.min(1, currentEnergy / maximumEnergy))
         : 1;
-      const level = Math.max(1, Math.floor(Number(player.level ?? state.level) || 1));
-      const currentXp = Number(player.experience ?? player.xp ?? player.currentXp ?? state.experience ?? state.xp);
-      const requiredXp = Number(player.experienceToNextLevel ?? player.xpToNextLevel ?? player.nextLevelXp ?? state.experienceToNextLevel ?? state.xpToNextLevel);
+      const progress = characterProgress || state.character || {};
+      const level = Math.max(1, Math.floor(Number(progress.level ?? player.level ?? state.level) || 1));
+      const currentXp = Number(progress.current_xp ?? player.experience ?? player.xp ?? player.currentXp ?? state.experience ?? state.xp);
+      const requiredXp = Number(progress.required_xp ?? player.experienceToNextLevel ?? player.xpToNextLevel ?? player.nextLevelXp ?? state.experienceToNextLevel ?? state.xpToNextLevel);
       const xp = Number.isFinite(currentXp) && Number.isFinite(requiredXp) && requiredXp > 0
         ? Math.max(0, Math.min(1, currentXp / requiredXp))
         : 0;

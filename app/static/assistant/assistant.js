@@ -4,6 +4,7 @@
   const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json";
   let knowledgePromise = null;
   let requestId = 0;
+  let activeCommandTaskId = null;
 
   function loadKnowledge() {
     if (!knowledgePromise) {
@@ -73,6 +74,8 @@
       "остановись",
       "останови",
       "останови робота",
+      "останови добычу",
+      "останови копание",
       "прекрати",
       "прекрати действия",
       "отмена",
@@ -112,7 +115,29 @@
       if (handleSmallTalk(classification.intent, classification.correctedText || question)) return;
 
       if (classification.intent === "command") {
-        respond("Пока я не умею выполнять игровые команды, но могу подсказать, как пользоваться механиками.");
+        const gameAgent = window.KnowcraftGameAgent;
+        const command = classification.command;
+        if (!command || typeof gameAgent?.mineNearest !== "function") {
+          respond("Игровой исполнитель пока не готов. Попробуй повторить команду после загрузки мира.");
+          return;
+        }
+
+        try {
+          if (command.action === "mine") {
+            const task = gameAgent.mineNearest(command.args?.types || ["crystal", "rock"]);
+            activeCommandTaskId = task.taskId;
+            const target = command.args?.types || [];
+            const targetLabel = target.length === 1
+              ? (target[0] === "crystal" ? "кристалл" : "скалу")
+              : "ближайшие ресурсы";
+            respond("Приняла. Ищу " + targetLabel + " и начинаю добычу.");
+            return;
+          }
+          respond("Я распознала команду, но пока не умею выполнять это действие.");
+        } catch (error) {
+          console.error("[Knowcraft assistant] Game command failed:", error);
+          respond("Не получилось запустить действие: " + (error?.message || "неизвестная ошибка"));
+        }
         return;
       }
 
@@ -144,6 +169,31 @@
       }
     }
   }
+
+  window.addEventListener("knowcraft:agent-status", event => {
+    const status = event.detail || {};
+    if (activeCommandTaskId == null) return;
+
+    const result = status.lastResult;
+    if (result?.taskId === activeCommandTaskId) {
+      activeCommandTaskId = null;
+      const details = result.result || {};
+      if (result.action === "mine" && details.mined) {
+        respond("Готово! Ресурс добыт.");
+      }
+      return;
+    }
+
+    const failure = status.lastError;
+    if (failure?.taskId === activeCommandTaskId) {
+      activeCommandTaskId = null;
+      respond("Не удалось завершить добычу: " + failure.message);
+    }
+  });
+
+  window.addEventListener("knowcraft:agent-interrupted", () => {
+    activeCommandTaskId = null;
+  });
 
   window.addEventListener("knowcraft:assistant-query", handleQuestion);
   root.ready = true;

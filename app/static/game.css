@@ -143,17 +143,6 @@ html.standalone-game .island-game-frame canvas:active {
   inset: 48px 8px 8px;
   overflow: auto;
 }
-.island-skills-dialog-panel::before {
-  content: "";
-  position: absolute;
-  top: -34px;
-  right: -34px;
-  z-index: 1;
-  width: 58px;
-  height: 58px;
-  background: #00213b;
-  pointer-events: none;
-}
 .island-skills-dialog-close {
   position: absolute;
   z-index: 2;
@@ -164,10 +153,10 @@ html.standalone-game .island-game-frame canvas:active {
   padding: 0;
   border: 0;
   background-color: transparent;
-  background-image: url("/static/worlds/2d/ui/dialog.png");
+  background-image: url("/static/worlds/2d/ui/close.png");
   background-repeat: no-repeat;
-  background-size: 533px 278px;
-  background-position: right top;
+  background-size: 100% 100%;
+  background-position: center;
   cursor: pointer;
 }
 .island-skills-dialog-close:focus-visible {

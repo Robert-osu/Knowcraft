@@ -102,6 +102,11 @@
         const response = await fetch("/api/game/achievements");
         if (!response.ok) throw new Error("Не удалось загрузить достижения");
         const result = await response.json();
+        if (result.character) {
+          window.dispatchEvent(new CustomEvent("knowcraft:character-progress-updated", {
+            detail: result.character
+          }));
+        }
         const achievements = Array.isArray(result.achievements) ? result.achievements : [];
         body.replaceChildren();
         if (!achievements.length) {

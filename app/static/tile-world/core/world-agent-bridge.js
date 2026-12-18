@@ -27,32 +27,20 @@
       return { stopped: true };
     });
 
-    function getState() {
-      const player = getPlayer();
-      const tileWorld = getTileWorld();
-      if (!player || !tileWorld) return { ready: false };
+    const playerContextApi = namespace.AgentPlayerContext;
+    if (!playerContextApi) throw new Error("Agent player context must load before the world agent bridge");
+    const playerContext = playerContextApi.create({
+      getPlayer,
+      getTileWorld,
+      getMiningMode,
+      isScanning,
+      getAttributes: options.getAttributes
+    });
 
-      const tileSize = Number(tileWorld.map?.tileWidth) || 32;
-      const tileX = Math.floor(player.x / tileSize);
-      const tileY = Math.floor(player.y / tileSize);
+    function getState() {
       return {
-        ready: true,
-        controlRevision,
-        player: {
-          x: Math.round(player.x * 100) / 100,
-          y: Math.round(player.y * 100) / 100,
-          tileX,
-          tileY,
-          facingAngle: player.facingAngle
-        },
-        world: {
-          tileSize,
-          canNavigate: Boolean(tileWorld.navigation?.isTileWalkable)
-        },
-        activity: {
-          mining: getMiningMode(),
-          scanning: Boolean(isScanning())
-        }
+        ...playerContext.getSnapshot(),
+        controlRevision
       };
     }
 

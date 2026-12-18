@@ -221,7 +221,7 @@
           position: absolute;
           right: calc(100% - 4px);
           bottom: 162px;
-          width: calc(clamp(190px, 27vw, 300px) + 18px);
+          width: calc(var(--assistant-panel-base, 220px) + 18px);
           min-height: 76px;
           color: #e8fbff;
           font: 500 14px/1.5 system-ui, sans-serif;
@@ -255,11 +255,11 @@
           position: absolute;
           z-index: 8;
           pointer-events: none;
-          left: calc(4px - clamp(190px, 27vw, 300px) - 18px - 16px);
+          left: calc(4px - var(--assistant-panel-base, 220px) - 34px);
           right: -16px;
           top: calc(100% - 280px);
           bottom: 22px;
-          width: calc(clamp(190px, 27vw, 300px) + 50px);
+          width: calc(var(--assistant-panel-base, 220px) + 50px);
           overflow: visible;
           color: rgba(89, 229, 255, 0.78);
           filter: drop-shadow(0 0 3px rgba(0, 234, 255, 0.12));
@@ -444,21 +444,25 @@
           display: none;
         }
         @media (max-width: 600px) {
+          .knowcraft-assistant-widget {
+            --assistant-panel-base: 180px;
+          }
           .knowcraft-assistant-panel-frame {
-            left: calc(4px - min(210px, calc(100vw - 220px)) - 8px - 16px);
+            left: calc(4px - var(--assistant-panel-base) - 34px);
             right: -16px;
             top: calc(100% - 148px);
             bottom: -110px;
-            width: calc(min(210px, calc(100vw - 220px)) + 40px);
+            width: calc(var(--assistant-panel-base) + 50px);
           }
           .knowcraft-assistant-dialog {
-            width: min(210px, calc(100vw - 220px));
-            right: calc(100% + 8px);
+            width: calc(var(--assistant-panel-base) + 18px);
+            right: calc(100% - 4px);
             bottom: 30px;
           }
           .knowcraft-assistant-choices {
             top: calc(100% - 22px);
-            width: min(210px, calc(100vw - 220px));
+            right: calc(100% - 4px);
+            width: calc(var(--assistant-panel-base) + 18px);
           }
           .knowcraft-assistant-dialog-text {
             padding: 12px 14px 22px;
@@ -488,6 +492,7 @@
         "bottom:18px",
         "z-index:7",
         "width:clamp(168px, 25.5vw, 276px)",
+        "--assistant-panel-base:220px",
         "aspect-ratio:1",
         "pointer-events:none",
         "overflow:visible",

@@ -131,7 +131,7 @@
         ? Math.max(0, Math.min(1, currentXp / requiredXp))
         : 0;
       const x = 10;
-      const y = 40;
+      const y = 10;
       const width = 330;
       const height = width * profileImage.naturalHeight / profileImage.naturalWidth;
 

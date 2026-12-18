@@ -344,7 +344,7 @@
             right: -9px;
             top: calc(100% - 114px);
             bottom: -102px;
-            width: min(210px, calc(100vw - 220px)) + 26px;
+            width: calc(min(210px, calc(100vw - 220px)) + 26px);
           }
           .knowcraft-assistant-dialog {
             width: min(210px, calc(100vw - 220px));

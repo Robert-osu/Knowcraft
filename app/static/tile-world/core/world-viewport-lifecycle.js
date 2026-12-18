@@ -237,7 +237,7 @@
           pointer-events: none;
           left: calc(4px - clamp(190px, 27vw, 300px) - 18px - 16px);
           right: -16px;
-          top: calc(100% - 268px);
+          top: calc(100% - 272px);
           bottom: 22px;
           width: calc(clamp(190px, 27vw, 300px) + 50px);
           overflow: visible;
@@ -342,7 +342,7 @@
           .knowcraft-assistant-panel-frame {
             left: calc(4px - min(210px, calc(100vw - 220px)) - 8px - 16px);
             right: -16px;
-            top: calc(100% - 136px);
+            top: calc(100% - 140px);
             bottom: -110px;
             width: calc(min(210px, calc(100vw - 220px)) + 40px);
           }

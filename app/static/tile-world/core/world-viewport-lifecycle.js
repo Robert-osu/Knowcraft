@@ -133,7 +133,7 @@
         console.error("[Knowcraft assistant] Could not load assistant sprite sheet");
         stopAssistantAnimation();
       };
-      assistantImage.src = "/static/worlds/2d/ui/assistent/dialog.webp";
+      assistantImage.src = "/static/worlds/2d/ui/assistent/assistant-dialog-3.webp";
       assistantWorldActive = isActive();
       assistantWidget.hidden = !assistantWorldActive;
       holder.append(assistantWidget);

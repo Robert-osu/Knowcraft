@@ -780,6 +780,8 @@
     getMiningMode: () => miningState.mode,
     isScanning: () => scanState.held,
     getAttributes: () => robotAttributes.getAll(),
+    getTileId: tileIdFor,
+    mapRadius: 16,
     stopWorldActions: () => {
       pressedKeys.clear();
       settling = false;

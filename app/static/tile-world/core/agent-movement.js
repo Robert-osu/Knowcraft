@@ -23,10 +23,7 @@
       }
     }
 
-    function waitForTileCenter(tileX, tileY, signal, expectedRevision) {
-      const tileSize = Number(getTileSize()) || 32;
-      const targetX = tileX * tileSize + tileSize / 2;
-      const targetY = tileY * tileSize + tileSize / 2;
+    function waitForPosition(targetX, targetY, signal, expectedRevision) {
       const startedAt = Date.now();
 
       return new Promise((resolve, reject) => {
@@ -84,6 +81,16 @@
       });
     }
 
+    function waitForTileCenter(tileX, tileY, signal, expectedRevision) {
+      const tileSize = Number(getTileSize()) || 32;
+      return waitForPosition(
+        tileX * tileSize + tileSize / 2,
+        tileY * tileSize + tileSize / 2,
+        signal,
+        expectedRevision
+      );
+    }
+
     async function moveTo(args = {}, context = {}) {
       const signal = context.signal;
       const expectedRevision = context.controlRevision;
@@ -100,6 +107,25 @@
 
       let completed = 0;
       try {
+        const tileSize = Number(getTileSize()) || 32;
+        const initialCenterX = start.x * tileSize + tileSize / 2;
+        const initialCenterY = start.y * tileSize + tileSize / 2;
+        let currentPlayer = getPlayer();
+
+        if (Math.abs(currentPlayer.x - initialCenterX) > 1.25) {
+          setDirection(Math.sign(initialCenterX - currentPlayer.x), 0);
+          startMovementLoop();
+          await waitForPosition(initialCenterX, currentPlayer.y, signal, expectedRevision);
+          stopMovement();
+        }
+        currentPlayer = getPlayer();
+        if (Math.abs(currentPlayer.y - initialCenterY) > 1.25) {
+          setDirection(0, Math.sign(initialCenterY - currentPlayer.y));
+          startMovementLoop();
+          await waitForPosition(currentPlayer.x, initialCenterY, signal, expectedRevision);
+          stopMovement();
+        }
+
         for (const step of route.path.slice(1)) {
           assertActive(signal, expectedRevision);
           const previous = route.path[completed];

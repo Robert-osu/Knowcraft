@@ -856,7 +856,8 @@
         document.removeEventListener("click", handleExpandClick, true);
         document.removeEventListener("keydown", handleEscape);
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
-        window.removeEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);\n        window.removeEventListener("knowcraft:assistant-message", handleAssistantMessage);
+        window.removeEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
+        window.removeEventListener("knowcraft:assistant-message", handleAssistantMessage);
         assistantWidget?.remove();
         assistantSpriteStyle?.remove();
         window.removeEventListener("resize", resize);

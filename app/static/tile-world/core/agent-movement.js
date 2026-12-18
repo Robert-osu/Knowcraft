@@ -106,6 +106,9 @@
       if (!route.found) throw new Error("Cannot reach destination: " + (route.reason || "no-route"));
 
       let completed = 0;
+      const safeStopMovement = () => {
+        if (!signal?.aborted && getControlRevision() === expectedRevision) stopMovement();
+      };
       try {
         const tileSize = Number(getTileSize()) || 32;
         const initialCenterX = start.x * tileSize + tileSize / 2;
@@ -116,14 +119,14 @@
           setDirection(Math.sign(initialCenterX - currentPlayer.x), 0);
           startMovementLoop();
           await waitForPosition(initialCenterX, currentPlayer.y, signal, expectedRevision);
-          stopMovement();
+          safeStopMovement();
         }
         currentPlayer = getPlayer();
         if (Math.abs(currentPlayer.y - initialCenterY) > 1.25) {
           setDirection(0, Math.sign(initialCenterY - currentPlayer.y));
           startMovementLoop();
           await waitForPosition(currentPlayer.x, initialCenterY, signal, expectedRevision);
-          stopMovement();
+          safeStopMovement();
         }
 
         for (const step of route.path.slice(1)) {
@@ -141,7 +144,7 @@
           setDirection(dx, dy);
           startMovementLoop();
           await waitForTileCenter(step.x, step.y, signal, expectedRevision);
-          stopMovement();
+          safeStopMovement();
           completed += 1;
         }
         assertActive(signal, expectedRevision);
@@ -152,7 +155,7 @@
           pathCost: route.cost
         };
       } finally {
-        stopMovement();
+        safeStopMovement();
       }
     }
 

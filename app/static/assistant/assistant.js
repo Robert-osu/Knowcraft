@@ -26,9 +26,10 @@
 
   function handleSmallTalk(intent) {
     const replies = {
-      greeting: "Привет! Можешь спросить меня о добыче, управлении, сканировании или развитии робота.",
-      thanks: "Всегда пожалуйста! Если появятся вопросы, я рядом.",
-      identity: "Я виртуальный помощник Knowcraft. Пока я умею отвечать на вопросы по игровой базе знаний."
+      greeting: "Привет! Можешь спросить меня о механиках Knowcraft или просто поболтать.",
+      small_talk: "Я здесь и готова помочь тебе разобраться с Knowcraft. А ещё могу поддержать беседу!",
+      continuation: "Уточни, пожалуйста, что именно продолжить или показать вместо предыдущего ответа.",
+      feedback: "Поняла. Давай уточним: что именно я поняла неправильно?"
     };
     if (!replies[intent]) return false;
     respond(replies[intent]);
@@ -50,19 +51,30 @@
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
     const currentRequest = ++requestId;
-    const intent = root.classifyIntent(question);
-    if (handleSmallTalk(intent)) return;
-    if (intent === "continuation") {
-      respond("Уточни, пожалуйста, что именно продолжить или показать вместо предыдущего ответа.");
-      return;
-    }
 
-    respond("Сейчас попробую разобраться… При первом запуске может понадобиться загрузить языковую модель.");
+    respond("Сейчас определю, о чём ты спрашиваешь…");
     try {
+      const classification = await root.classifyIntent(question);
+      if (currentRequest !== requestId) return;
+
+      if (handleSmallTalk(classification.intent)) return;
+
+      if (classification.intent === "command") {
+        respond("Пока я не умею выполнять игровые команды, но могу подсказать, как пользоваться механиками.");
+        return;
+      }
+
+      if (classification.intent !== "gameplay") {
+        respond("Не совсем поняла, что ты имеешь в виду. Можешь уточнить вопрос или связать его с механикой игры?");
+        return;
+      }
+
+      respond("Сейчас попробую разобраться…");
       const knowledge = await loadKnowledge();
       if (currentRequest !== requestId) return;
       const result = await findAnswer(question, knowledge);
       if (currentRequest !== requestId) return;
+
       if (!result || root.getConfidenceLevel(result.score) === "low") {
         respond("Пока не нашла точного ответа. Попробуй сформулировать вопрос иначе или уточни, о какой механике игры идёт речь.");
         return;
@@ -75,7 +87,7 @@
     } catch (error) {
       console.error("[Knowcraft assistant]", error);
       if (currentRequest === requestId) {
-        respond("Не удалось загрузить мою базу знаний. Попробуй ещё раз немного позже.");
+        respond("Не удалось обработать сообщение. Попробуй ещё раз немного позже.");
       }
     }
   }

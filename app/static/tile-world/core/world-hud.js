@@ -2,6 +2,40 @@
   "use strict";
 
   function create() {
+    const progressRingImage = new Image();
+    progressRingImage.src = "/static/worlds/2d/ui/progress-cyrcle.png";
+
+    function drawMiningProgressRing(context, centerX, centerY, progress) {
+      const imageSize = 50;
+      const outerRadius = 24.5;
+      const innerRadius = 17.5;
+      const startAngle = -Math.PI / 2;
+      const endAngle = startAngle + Math.PI * 2 * Math.max(0, Math.min(1, progress));
+
+      context.save();
+      context.lineWidth = outerRadius - innerRadius;
+      context.strokeStyle = "rgba(90, 210, 255, 0.14)";
+      context.beginPath();
+      context.arc(centerX, centerY, (outerRadius + innerRadius) / 2, 0, Math.PI * 2);
+      context.stroke();
+
+      if (progressRingImage.complete && progressRingImage.naturalWidth > 0 && progress > 0) {
+        context.beginPath();
+        context.arc(centerX, centerY, outerRadius, startAngle, endAngle, false);
+        context.arc(centerX, centerY, innerRadius, endAngle, startAngle, true);
+        context.closePath();
+        context.clip();
+        context.drawImage(
+          progressRingImage,
+          centerX - imageSize / 2,
+          centerY - imageSize / 2,
+          imageSize,
+          imageSize
+        );
+      }
+      context.restore();
+    }
+
     function drawMiningStatus(context, width, height, state) {
       if (state.miningMode === "off") return;
       const centerX = width / 2;
@@ -28,16 +62,7 @@
       context.beginPath();
       context.arc(centerX, centerY, 25, 0, Math.PI * 2);
       context.fill();
-      context.lineWidth = 3;
-      context.strokeStyle = "rgba(255, 209, 90, 0.24)";
-      context.beginPath();
-      context.arc(centerX, centerY, radius, 0, Math.PI * 2);
-      context.stroke();
-      context.strokeStyle = "#ffd15a";
-      context.lineCap = "round";
-      context.beginPath();
-      context.arc(centerX, centerY, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-      context.stroke();
+      drawMiningProgressRing(context, centerX, centerY, progress);
       context.fillStyle = "#ffd15a";
       if (state.miningMode === "preparing") {
         // Draw the preparation clock geometrically so its center does not depend

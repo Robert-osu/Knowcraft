@@ -1194,8 +1194,15 @@
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
         window.removeEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
         window.removeEventListener("knowcraft:assistant-message", handleAssistantMessage);
+        assistantAnimationEnabled = false;
+        if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
+        assistantAnimationRaf = 0;
+        assistantAnimationLastTime = null;
         assistantWidget?.remove();
         assistantSpriteStyle?.remove();
+        if (assistantHolderPositionChanged && holder.style.position === "relative") {
+          holder.style.position = assistantHolderOriginalPosition;
+        }
         window.removeEventListener("resize", resize);
         window.removeEventListener("pageshow", restoreExpandedView);
         resizeObserver?.disconnect();

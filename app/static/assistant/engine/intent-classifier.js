@@ -126,14 +126,14 @@
 
   function normalizeText(value) {
     const source = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
-    // Preserve a minus sign only when it directly precedes a digit.
+    // Keep a leading minus on numeric coordinates; treat other hyphens as separators.
     const signed = source.replace(/-/g, (match, index, text) =>
-      /\\d/.test(text[index + 1] || "") ? "-" : " "
+      /\d/.test(text[index + 1] || "") ? "-" : " "
     );
     return signed
       .replace(/[^a-zа-я0-9-]+/gi, " ")
       .trim()
-      .replace(/\\s+/g, " ");
+      .replace(/\s+/g, " ");
   }
 
   // Short, unambiguous conversational phrases are handled deterministically.
@@ -187,7 +187,7 @@
     const homeMatch = text.match(/^(?:иди|приди|вернись|возвращайся)(?: к)? (?:домой|дому|базе)$/);
     if (homeMatch) return { action: "go_to_location", args: { name: "дом" } };
 
-    const namedMatch = text.match(/^(?:иди|приди|подойди|перейди|доберись) к (.+)$/);
+    const namedMatch = text.match(/^(?:иди|приди|подойди|перейди|доберись)(?: (?:к|в|на)) (.+)$/);
     if (namedMatch) {
       const name = namedMatch[1].trim().replace(/^(?:точке|месту) /, "").trim();
       if (name && name.length <= 40) return { action: "go_to_location", args: { name } };

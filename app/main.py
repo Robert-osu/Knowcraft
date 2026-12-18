@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
+import math
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import json
 import logging
@@ -13,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .database import get_db
 from .flashcards import router as flashcards_router
-from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, Topic, TopicProgressEvent
+from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, SkillProgress, Topic, TopicProgressEvent
 from .schemas import TopicOut, TopicUpdate
 from .startup import initialize_database
 from .storage import ANKI_MEDIA_DIR, SUBJECTS_DIR
@@ -37,6 +38,11 @@ app = FastAPI(
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.mount("/anki-media", StaticFiles(directory=ANKI_MEDIA_DIR), name="anki-media")
 app.include_router(flashcards_router)
+
+
+class SkillProgressUpdate(BaseModel):
+    level: int = Field(ge=1)
+    current_xp: int = Field(ge=0)
 
 
 class SubjectCreate(BaseModel):
@@ -70,6 +76,64 @@ def index():
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "devroadmap"}
+
+
+
+def _skill_experience_required(level: int) -> int:
+    rules_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "rules" / "experience.json"
+    try:
+        rules = json.loads(rules_path.read_text(encoding="utf-8"))
+        progression = rules["formulas"]["experience_required_for_next_level"]
+        raw_value = float(progression["base_xp"]) * (level ** float(progression["exponent"]))
+        if progression.get("rounding") == "nearest_integer":
+            return math.floor(raw_value + 0.5)
+        return math.ceil(raw_value)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        logger.exception("Не удалось прочитать правила опыта навыков")
+        raise HTTPException(status_code=500, detail="Не удалось загрузить правила опыта навыков") from error
+
+
+def _skill_progress_response(skill_id: str, level: int, current_xp: int):
+    required_xp = _skill_experience_required(level)
+    return {
+        "skill_id": skill_id,
+        "level": level,
+        "current_xp": current_xp,
+        "required_xp": required_xp,
+        "progress_percent": round(current_xp / required_xp * 100, 1) if required_xp else 0,
+    }
+
+
+@app.get("/api/game/skills/{skill_id}")
+def get_game_skill_progress(skill_id: str, db: Session = Depends(get_db)):
+    skill = db.get(SkillProgress, skill_id)
+    if skill is None:
+        return _skill_progress_response(skill_id, 1, 0)
+    return _skill_progress_response(skill_id, skill.level, skill.current_xp)
+
+
+@app.put("/api/game/skills/{skill_id}")
+def update_game_skill_progress(
+    skill_id: str,
+    payload: SkillProgressUpdate,
+    db: Session = Depends(get_db),
+):
+    required_xp = _skill_experience_required(payload.level)
+    if payload.current_xp >= required_xp:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Опыт текущего уровня должен быть меньше {required_xp}. Для повышения уровня укажите следующий уровень.",
+        )
+    skill = db.get(SkillProgress, skill_id)
+    if skill is None:
+        skill = SkillProgress(skill_id=skill_id, level=payload.level, current_xp=payload.current_xp)
+        db.add(skill)
+    else:
+        skill.level = payload.level
+        skill.current_xp = payload.current_xp
+    db.commit()
+    db.refresh(skill)
+    return _skill_progress_response(skill.skill_id, skill.level, skill.current_xp)
 
 
 logger = logging.getLogger(__name__)

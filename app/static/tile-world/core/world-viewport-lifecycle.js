@@ -36,12 +36,8 @@
     const skillCards = [];
 
     let assistantWidget = null;
-    let assistantCanvas = null;
-    let assistantContext = null;
+    let assistantSprite = null;
     let assistantImage = null;
-    let assistantAnimationFrame = 0;
-    let assistantLastFrameAt = 0;
-    let assistantFrameIndex = 0;
     let assistantWorldActive = true;
     let assistantHolderPositionChanged = false;
     const assistantHolderOriginalPosition = holder.style.position;
@@ -51,48 +47,42 @@
     const assistantFrameCount = 60;
     const assistantFps = 12;
 
-    function stopAssistantAnimation() {
-      if (assistantAnimationFrame) cancelAnimationFrame(assistantAnimationFrame);
-      assistantAnimationFrame = 0;
-      assistantLastFrameAt = 0;
-    }
-
-    function drawAssistantFrame() {
-      if (!assistantContext || !assistantImage?.complete || !assistantImage.naturalWidth) return;
-      const column = assistantFrameIndex % assistantColumns;
-      const row = Math.floor(assistantFrameIndex / assistantColumns);
-      assistantContext.clearRect(0, 0, assistantFrameWidth, assistantFrameHeight);
-      assistantContext.drawImage(
-        assistantImage,
-        column * assistantFrameWidth,
-        row * assistantFrameHeight,
-        assistantFrameWidth,
-        assistantFrameHeight,
-        0,
-        0,
-        assistantFrameWidth,
-        assistantFrameHeight
+    function syncAssistantAnimation() {
+      if (!assistantSprite) return;
+      assistantSprite.classList.toggle(
+        "is-paused",
+        Boolean(assistantWidget?.hidden || document.hidden || !assistantWorldActive)
       );
     }
 
-    function tickAssistantAnimation(timestamp) {
-      assistantAnimationFrame = 0;
-      if (!assistantWidget || assistantWidget.hidden || document.hidden || !assistantWorldActive) return;
-      if (!assistantLastFrameAt || timestamp - assistantLastFrameAt >= 1000 / assistantFps) {
-        assistantLastFrameAt = timestamp;
-        drawAssistantFrame();
-        assistantFrameIndex = (assistantFrameIndex + 1) % assistantFrameCount;
+    function buildAssistantSpriteAnimation() {
+      const style = document.createElement("style");
+      const keyframes = [];
+      for (let frame = 0; frame < assistantFrameCount; frame += 1) {
+        const column = frame % assistantColumns;
+        const row = Math.floor(frame / assistantColumns);
+        const position = (frame / assistantFrameCount) * 100;
+        keyframes.push(
+          `${position.toFixed(4)}% { background-position: ${(column / (assistantColumns - 1)) * 100}% ${(row / 9) * 100}%; }`
+        );
       }
-      assistantAnimationFrame = requestAnimationFrame(tickAssistantAnimation);
-    }
-
-    function syncAssistantAnimation() {
-      const shouldRun = Boolean(assistantWidget && !assistantWidget.hidden && !document.hidden && assistantWorldActive);
-      if (!shouldRun) {
-        stopAssistantAnimation();
-        return;
-      }
-      if (!assistantAnimationFrame) assistantAnimationFrame = requestAnimationFrame(tickAssistantAnimation);
+      keyframes.push("100% { background-position: 0% 0%; }");
+      style.textContent = `
+        @keyframes knowcraft-assistant-sprite {
+          ${keyframes.join("\\n")}
+        }
+        .knowcraft-assistant-sprite {
+          width: 100%;
+          height: 100%;
+          background-image: url("/static/worlds/2d/ui/assistent/assistant-dialog-3.webp");
+          background-repeat: no-repeat;
+          background-size: 600% 1000%;
+          animation: knowcraft-assistant-sprite 5s steps(1, end) infinite;
+        }
+        .knowcraft-assistant-sprite.is-paused { animation-play-state: paused; }
+      `;
+      document.head.append(style);
+      return style;
     }
 
     function createAssistantWidget() {
@@ -115,23 +105,17 @@
         "background-color:transparent !important"
       ].join(";");
 
-      assistantCanvas = document.createElement("canvas");
-      assistantCanvas.width = assistantFrameWidth;
-      assistantCanvas.height = assistantFrameHeight;
-      assistantCanvas.setAttribute("aria-hidden", "true");
-      assistantCanvas.style.cssText = "display:block;width:100%;height:100%;object-fit:contain;background-color:transparent !important;";
-      assistantContext = assistantCanvas.getContext("2d", { alpha: true });
-      assistantWidget.append(assistantCanvas);
+      buildAssistantSpriteAnimation();
+      assistantSprite = document.createElement("div");
+      assistantSprite.className = "knowcraft-assistant-sprite";
+      assistantSprite.setAttribute("aria-hidden", "true");
+      assistantSprite.style.backgroundColor = "transparent";
+      assistantWidget.append(assistantSprite);
 
       assistantImage = new Image();
       assistantImage.decoding = "async";
-      assistantImage.onload = () => {
-        drawAssistantFrame();
-        syncAssistantAnimation();
-      };
       assistantImage.onerror = () => {
         console.error("[Knowcraft assistant] Could not load assistant sprite sheet");
-        stopAssistantAnimation();
       };
       assistantImage.src = "/static/worlds/2d/ui/assistent/assistant-dialog-3.webp";
       assistantWorldActive = isActive();
@@ -798,7 +782,6 @@
         document.removeEventListener("click", handleExpandClick, true);
         document.removeEventListener("keydown", handleEscape);
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
-        stopAssistantAnimation();
         assistantWidget?.remove();
         window.removeEventListener("resize", resize);
         window.removeEventListener("pageshow", restoreExpandedView);

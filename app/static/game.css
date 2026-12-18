@@ -77,18 +77,21 @@ html, body {
   top: max(14px, env(safe-area-inset-top));
   right: max(64px, calc(env(safe-area-inset-right) + 64px));
   z-index: 5;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid rgba(0, 223, 244, .45);
-  border-radius: 9px;
-  color: #d9fbff;
-  background: rgba(8, 20, 31, .88);
-  font: 600 13px/1 system-ui, sans-serif;
+  width: 166px;
+  height: 43px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
 }
-.island-skills-button:hover {
-  border-color: #00dff4;
-  background: rgba(8, 30, 43, .96);
+.island-skills-button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.island-skills-button:hover img {
+  filter: brightness(1.15);
 }
 
 /* The standalone 2D game does not use camera dragging. */

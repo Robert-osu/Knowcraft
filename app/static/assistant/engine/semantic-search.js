@@ -198,10 +198,10 @@
     const cleanQuestion = String(question || "").trim();
     const queryTerms = cleanQuestion.toLocaleLowerCase("ru")
       .replace(/ё/g, "е")
-      .match(/[\\p{L}\\p{N}]+/gu) || [];
+      .match(/[A-Za-zА-Яа-яЁё0-9]+/g) || [];
 
     // Very short fragments do not contain enough intent for semantic retrieval.
-    if (cleanQuestion.replace(/[^\\p{L}\\p{N}]/gu, "").length < 3) return null;
+    if (cleanQuestion.replace(/[^A-Za-zА-Яа-яЁё0-9]/g, "").length < 3) return null;
 
     const index = await buildIndex(knowledge);
     if (!index.length) return null;

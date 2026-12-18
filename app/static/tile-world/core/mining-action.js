@@ -40,7 +40,9 @@
           hitMineable = true;
           maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);
           const currentHitPoints = durabilityState.getHitPoints(tileX, tileY, maxHitPoints);
-          remainingHitPoints = Math.max(0, currentHitPoints - Math.max(0, Number(damagePerHit) || 1));
+          const damage = Math.max(0, Number(damagePerHit) || 1);
+          remainingHitPoints = Math.max(0, currentHitPoints - damage);
+          if (remainingHitPoints < 1e-9) remainingHitPoints = 0;
           durabilityState.setHitPoints(tileX, tileY, remainingHitPoints);
           breaks = remainingHitPoints === 0;
           if (breaks) {

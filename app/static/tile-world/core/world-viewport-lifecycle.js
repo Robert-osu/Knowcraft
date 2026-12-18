@@ -210,6 +210,26 @@
           pointer-events: none;
           filter: drop-shadow(0 0 5px rgba(0, 234, 255, 0.14));
         }
+        .knowcraft-assistant-title {
+          position: absolute;
+          left: 2px;
+          bottom: calc(100% + 8px);
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          color: #8ceeff;
+          font: 600 12px/1.2 system-ui, sans-serif;
+          letter-spacing: 0.045em;
+          white-space: nowrap;
+          text-shadow: 0 0 9px rgba(0, 234, 255, 0.28);
+        }
+        .knowcraft-assistant-title-icon {
+          width: 18px;
+          height: 18px;
+          flex: 0 0 18px;
+          color: #59e5ff;
+          filter: drop-shadow(0 0 4px rgba(0, 234, 255, 0.32));
+        }
         .knowcraft-assistant-dialog::before {
           content: "";
           position: absolute;
@@ -346,10 +366,31 @@
       assistantDialog.className = "knowcraft-assistant-dialog";
       assistantDialog.setAttribute("role", "status");
       assistantDialog.setAttribute("aria-live", "polite");
+      const assistantTitle = document.createElement("div");
+      assistantTitle.className = "knowcraft-assistant-title";
+      const assistantTitleIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      assistantTitleIcon.setAttribute("class", "knowcraft-assistant-title-icon");
+      assistantTitleIcon.setAttribute("viewBox", "0 0 24 24");
+      assistantTitleIcon.setAttribute("fill", "none");
+      assistantTitleIcon.setAttribute("stroke", "currentColor");
+      assistantTitleIcon.setAttribute("stroke-width", "1.7");
+      assistantTitleIcon.setAttribute("stroke-linecap", "round");
+      assistantTitleIcon.setAttribute("stroke-linejoin", "round");
+      const robotHead = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      robotHead.setAttribute("x", "4"); robotHead.setAttribute("y", "7");
+      robotHead.setAttribute("width", "16"); robotHead.setAttribute("height", "13");
+      robotHead.setAttribute("rx", "3");
+      const robotAntenna = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      robotAntenna.setAttribute("d", "M12 3v4m-2-1h4M8 12h.01M16 12h.01M9 16h6");
+      assistantTitleIcon.append(robotHead, robotAntenna);
+      const assistantTitleLabel = document.createElement("span");
+      assistantTitleLabel.textContent = "Виртуальный помощник";
+      assistantTitle.append(assistantTitleIcon, assistantTitleLabel);
+
       assistantDialogText = document.createElement("span");
       assistantDialogText.className = "knowcraft-assistant-dialog-text";
       assistantDialogText.textContent = "Привет! Я рядом, если понадобится помощь.";
-      assistantDialog.append(assistantDialogText);
+      assistantDialog.append(assistantTitle, assistantDialogText);
 
       assistantChoices = document.createElement("div");
       assistantChoices.className = "knowcraft-assistant-choices";

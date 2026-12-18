@@ -9,7 +9,7 @@
     "/static/tile-world/core/tile-navigation.js?v=tile-navigation-1",
     "/static/tile-world/core/tile-variation-generator.js?v=tile-variation-1",
     "/static/tile-world/core/tile-distribution.js?v=tile-distribution-1",
-    "/static/tile-world/core/robot-attributes.js?v=robot-attributes-2",
+    "/static/tile-world/core/robot-attributes.js?v=robot-attributes-3",
     "/static/tile-world/core/world-durability.js?v=world-durability-2",
     "/static/tile-world/core/mining-effects-renderer.js?v=mining-effects-renderer-1",
     "/static/tile-world/core/mining-action.js?v=mining-action-4",
@@ -25,7 +25,7 @@
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-6",
     "/static/tile-world/core/world-hud.js?v=world-hud-1",
-    "/static/tile-world/core/player-controller.js?v=player-controller-1",
+    "/static/tile-world/core/player-controller.js?v=player-controller-2",
     "/static/tile-world/core/world-input.js?v=world-input-1",
     "/static/tile-world/core/world-loop.js?v=world-loop-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=tile-scene-preparer-1",
@@ -36,7 +36,7 @@
     "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"
   ];
 
-  versionedScripts.push("/static/new-world.js?v=robot-attributes-1");
+  versionedScripts.push("/static/new-world.js?v=robot-attributes-2");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");
 

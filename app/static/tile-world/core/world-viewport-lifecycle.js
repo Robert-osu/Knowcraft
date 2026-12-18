@@ -262,7 +262,8 @@
           position: absolute;
           z-index: 10;
           top: -5px;
-          right: -7px;
+          left: 8px;
+          right: auto;
           width: 25px;
           height: 25px;
           display: grid;

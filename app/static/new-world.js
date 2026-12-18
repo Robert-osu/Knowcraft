@@ -1,4 +1,4 @@
-(async () => {
+(() => {
   "use strict";
 
   let canvas = document.getElementById("sidebar-world-canvas");
@@ -238,11 +238,6 @@
   const robotAttributes = window.KnowcraftTileWorld?.RobotAttributes?.instance;
   if (!robotAttributes) {
     throw new Error("Robot attributes module must load before the game renderer");
-  }
-  try {
-    await window.KnowcraftTileWorld.RobotAttributes.ready;
-  } catch (error) {
-    throw new Error("Не удалось загрузить характеристики робота: " + (error.message || error));
   }
 
   const SCAN_LIFETIME = 0.62;

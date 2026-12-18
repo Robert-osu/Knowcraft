@@ -790,13 +790,21 @@
     }
   });
 
+  const agentTaskPlannerApi = window.KnowcraftTileWorld?.AgentTaskPlanner;
+  if (!agentTaskPlannerApi) throw new Error("Agent task planner must load before the game renderer");
+  const agentTaskPlanner = agentTaskPlannerApi.create({
+    getAvailableActions: () => worldAgent.getActions(),
+    maxSteps: 8
+  });
+
   // Public, deliberately narrow API for the assistant and future task planner.
   window.KnowcraftGameAgent = Object.freeze({
     getState: () => worldAgent.getState(),
     submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
     cancel: () => worldAgent.cancel(),
     getStatus: () => worldAgent.getStatus(),
-    getActions: () => worldAgent.getActions()
+    getActions: () => worldAgent.getActions(),
+    validatePlan: plan => agentTaskPlanner.validate(plan)
   });
 
   function syncModalPause(open, detail = {}) {

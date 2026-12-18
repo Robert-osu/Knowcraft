@@ -86,7 +86,7 @@
         context.lineTo(3.2, 1.8);
         context.stroke();
       } else if (state.miningMode === "active") {
-        context.font = "20px system-ui, sans-serif";
+        context.font = "20px Roboto, Arial, sans-serif";
         context.textAlign = "center";
         context.textBaseline = "middle";
         context.fillText(glyphs.active, 0, 1);
@@ -103,7 +103,7 @@
       context.fillStyle = "#9cefff";
       context.shadowColor = "rgba(89, 229, 255, 0.55)";
       context.shadowBlur = 5;
-      context.font = "600 9px system-ui, sans-serif";
+      context.font = "600 9px Roboto, Arial, sans-serif";
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.fillText(labels[state.miningMode], centerX, centerY + 37);
@@ -160,7 +160,7 @@
 
       // Level number: small lower-left window.
       context.fillStyle = "#eaf8ff";
-      context.font = "700 19.5px system-ui, sans-serif";
+      context.font = "700 19.5px Roboto, Arial, sans-serif";
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.fillText(String(level), x + width * 0.07, y + height * 0.85);
@@ -183,7 +183,7 @@
 
       // Character XP: shown as text instead of a progress bar.
       context.fillStyle = "#59e5ff";
-      context.font = "700 17px system-ui, sans-serif";
+      context.font = "700 17px Roboto, Arial, sans-serif";
       context.textAlign = "left";
       context.textBaseline = "middle";
       const xpLabel = `Опыт: ${Number.isFinite(currentXp) ? Math.max(0, Math.floor(currentXp)) : 0}/${Number.isFinite(requiredXp) && requiredXp > 0 ? Math.floor(requiredXp) : 10}`;
@@ -211,7 +211,7 @@
         }
       ];
       context.save();
-      context.font = "600 11px system-ui, sans-serif";
+      context.font = "600 11px Roboto, Arial, sans-serif";
       context.textAlign = "left";
       context.textBaseline = "middle";
       const metricGap = 12;
@@ -235,7 +235,7 @@
       const tileY = Math.floor(state.player.y / state.tileSize);
       const coordinateText = `${tileX}:${tileY}`;
       context.save();
-      context.font = "600 12px system-ui, sans-serif";
+      context.font = "600 12px Roboto, Arial, sans-serif";
       context.textBaseline = "middle";
       const textWidth = context.measureText(coordinateText).width;
       const panelX = 10;

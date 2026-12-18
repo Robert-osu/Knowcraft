@@ -749,6 +749,13 @@
     isEnabled: () => zoomed && isActive(),
     isZoomed: () => zoomed,
     isTypingTarget,
+    onTypingStart: () => {
+      pressedKeys.clear();
+      settling = false;
+      collisionReturn = null;
+      collisionBlockedDirection = null;
+      stopMovementLoop();
+    },
     getMiningMode: () => miningState.mode,
     toggleMiningMode: () => miningController.toggleMode(),
     onScanStart: () => scanController.start(),

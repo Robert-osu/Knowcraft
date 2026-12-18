@@ -9,6 +9,13 @@
     const getMiningMode = typeof options.getMiningMode === "function" ? options.getMiningMode : () => "off";
     const isScanning = typeof options.isScanning === "function" ? options.isScanning : () => false;
     const getAttributes = typeof options.getAttributes === "function" ? options.getAttributes : () => ({});
+    const worldMapApi = namespace.AgentWorldMap;
+    if (!worldMapApi) throw new Error("Agent world map must load before the player context");
+    const worldMap = worldMapApi.create({
+      getTileWorld,
+      getTileId: options.getTileId,
+      radius: options.mapRadius
+    });
 
     function getSnapshot() {
       const player = getPlayer();
@@ -53,6 +60,10 @@
           mining: String(getMiningMode() || "off"),
           scanning: Boolean(isScanning())
         },
+        worldMap: worldMap.getSnapshot(
+          Math.floor(x / tileWidth),
+          Math.floor(y / tileHeight)
+        ),
         attributes
       };
     }

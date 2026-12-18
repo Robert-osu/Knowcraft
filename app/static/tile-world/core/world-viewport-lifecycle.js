@@ -364,6 +364,12 @@
         choice.className = "knowcraft-assistant-choice";
         choice.textContent = option.label;
         choice.addEventListener("click", () => {
+          const replies = {
+            "more-details": "Конечно! Я могу объяснить, как всё устроено, и показать важные детали. С чего начнём?",
+            help: "Давай разберёмся вместе. Опиши, что именно вызывает вопросы, и я помогу найти решение.",
+            "not-now": "Хорошо, не буду отвлекать. Я останусь рядом — обращайся, когда понадоблюсь."
+          };
+          setAssistantMessage(replies[option.id] || "Я здесь, если понадобится помощь.");
           window.dispatchEvent(new CustomEvent("knowcraft:assistant-choice", {
             detail: { id: option.id, label: option.label, index }
           }));

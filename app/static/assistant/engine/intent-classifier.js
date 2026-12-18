@@ -132,51 +132,6 @@
       .replace(/\s+/g, " ");
   }
 
-  // Damerau-Levenshtein distance: a single swapped pair ("приевт") counts
-  // as one typo, while short words are deliberately excluded from fuzzy matching.
-  function typoDistance(a, b, limit = 1) {
-    if (Math.abs(a.length - b.length) > limit) return limit + 1;
-    const rows = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
-    for (let i = 0; i <= a.length; i += 1) rows[i][0] = i;
-    for (let j = 0; j <= b.length; j += 1) rows[0][j] = j;
-
-    for (let i = 1; i <= a.length; i += 1) {
-      let rowMinimum = limit + 1;
-      for (let j = 1; j <= b.length; j += 1) {
-        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-        let distance = Math.min(
-          rows[i - 1][j] + 1,
-          rows[i][j - 1] + 1,
-          rows[i - 1][j - 1] + cost
-        );
-        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-          distance = Math.min(distance, rows[i - 2][j - 2] + 1);
-        }
-        rows[i][j] = distance;
-        rowMinimum = Math.min(rowMinimum, distance);
-      }
-      if (rowMinimum > limit) return limit + 1;
-    }
-    return rows[a.length][b.length];
-  }
-
-  function matchesWithOneTypo(input, candidate) {
-    const inputWords = input.split(" ");
-    const candidateWords = candidate.split(" ");
-    if (inputWords.length !== candidateWords.length) return false;
-
-    let totalDistance = 0;
-    for (let index = 0; index < inputWords.length; index += 1) {
-      const actual = inputWords[index];
-      const expected = candidateWords[index];
-      if (actual === expected) continue;
-      if (Math.min(actual.length, expected.length) < 4) return false;
-      totalDistance += typoDistance(actual, expected, 1);
-      if (totalDistance > 1) return false;
-    }
-    return totalDistance === 1;
-  }
-
   // Short, unambiguous conversational phrases are handled deterministically.
   // This prevents the embedding model from confusing "кто ты" with a game question.
   const directPhrases = [
@@ -188,28 +143,49 @@
     { intent: "feedback", phrases: ["не то", "неправильно", "я имел в виду другое", "ты не поняла"] }
   ];
 
+  function findDirectIntent(text) {
+    for (const group of directPhrases) {
+      if (group.phrases.some(phrase => text === phrase || text.startsWith(phrase + " "))) {
+        return group.intent;
+      }
+    }
+    return null;
+  }
+
   root.classifyIntent = async function classifyIntent(value) {
     const text = normalizeText(value);
     if (text.replace(/[^a-zа-я0-9]/gi, "").length < 3) {
       return { intent: "unknown", score: 0, margin: 0 };
     }
 
-    for (const group of directPhrases) {
-      if (group.phrases.some(phrase => text === phrase || text.startsWith(phrase + " "))) {
-        return { intent: group.intent, score: 1, margin: 1, method: "phrase" };
-      }
+    const directIntent = findDirectIntent(text);
+    if (directIntent) {
+      return { intent: directIntent, score: 1, margin: 1, method: "phrase" };
     }
 
-    // Only a single, unambiguous typo in a known short phrase is corrected.
-    // We classify the intent; the user's original message is never rewritten.
-    for (const group of directPhrases) {
-      if (group.phrases.some(phrase => matchesWithOneTypo(text, phrase))) {
-        return { intent: group.intent, score: 0.95, margin: 0.95, method: "fuzzy-phrase" };
-      }
+    // Correct likely misspellings locally before semantic intent classification.
+    // The original user message remains untouched in the conversation UI.
+    const correction = typeof root.correctAssistantText === "function"
+      ? await root.correctAssistantText(value)
+      : { text: value, corrections: [] };
+    const classifiedText = normalizeText(correction.text || value);
+    const correctedIntent = correction.corrections?.length
+      ? findDirectIntent(classifiedText)
+      : null;
+
+    if (correctedIntent) {
+      return {
+        intent: correctedIntent,
+        score: 0.98,
+        margin: 0.98,
+        method: "symspell",
+        correctedText: correction.text,
+        corrections: correction.corrections
+      };
     }
 
     const [queryVector, prototypes] = await Promise.all([
-      root.embedAssistantTexts([text], "query: ").then(vectors => vectors[0]),
+      root.embedAssistantTexts([classifiedText], "query: ").then(vectors => vectors[0]),
       buildPrototypes()
     ]);
 
@@ -225,9 +201,22 @@
     // Conservative routing: uncertain messages never enter gameplay retrieval.
     const threshold = best.intent === "gameplay" ? 0.60 : 0.58;
     if (!best || best.score < threshold || margin < 0.025) {
-      return { intent: "unknown", score: best?.score || 0, margin };
+      return {
+        intent: "unknown",
+        score: best?.score || 0,
+        margin,
+        correctedText: correction.corrections?.length ? correction.text : undefined,
+        corrections: correction.corrections || []
+      };
     }
 
-    return { intent: best.intent, score: best.score, margin };
+    return {
+      intent: best.intent,
+      score: best.score,
+      margin,
+      method: correction.corrections?.length ? "symspell+e5" : "e5",
+      correctedText: correction.corrections?.length ? correction.text : undefined,
+      corrections: correction.corrections || []
+    };
   };
 })();

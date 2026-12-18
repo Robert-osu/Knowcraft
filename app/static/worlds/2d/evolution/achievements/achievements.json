@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "achievements": [
+    {
+      "id": "first_strike",
+      "name": "Первый контакт",
+      "description": "Нанесите первый удар по добываемой породе.",
+      "icon": "",
+      "category": "mining",
+      "condition": {
+        "event": "rock_hit",
+        "target": 1
+      },
+      "reward": null,
+      "hidden": false
+    },
+    {
+      "id": "rock_worker_10",
+      "name": "Начинающий шахтёр",
+      "description": "Нанесите 10 ударов по добываемым породам.",
+      "icon": "",
+      "category": "mining",
+      "condition": {
+        "event": "rock_hit",
+        "target": 10
+      },
+      "reward": null,
+      "hidden": false
+    },
+    {
+      "id": "rock_worker_50",
+      "name": "Опытный шахтёр",
+      "description": "Нанесите 50 ударов по добываемым породам.",
+      "icon": "",
+      "category": "mining",
+      "condition": {
+        "event": "rock_hit",
+        "target": 50
+      },
+      "reward": null,
+      "hidden": false
+    }
+  ]
+}

@@ -108,9 +108,9 @@
         .knowcraft-assistant-sprite.is-paused { animation-play-state: paused; }
         .knowcraft-assistant-dialog {
           position: absolute;
-          right: calc(100% + 14px);
+          right: calc(100% - 4px);
           bottom: 42px;
-          width: clamp(190px, 27vw, 300px);
+          width: calc(clamp(190px, 27vw, 300px) + 18px);
           min-height: 76px;
           color: #e8fbff;
           font: 500 14px/1.5 system-ui, sans-serif;
@@ -126,13 +126,13 @@
           background: #59e5ff;
           clip-path: polygon(
             12px 0,
-            calc(100% - 12px) 0,
-            100% 12px,
-            100% calc(50% - 18px),
-            calc(100% + 18px) 50%,
+            calc(100% - 30px) 0,
+            calc(100% - 18px) 12px,
+            calc(100% - 18px) calc(50% - 18px),
             100% 50%,
-            100% calc(100% - 12px),
-            calc(100% - 12px) 100%,
+            calc(100% - 18px) 50%,
+            calc(100% - 18px) calc(100% - 12px),
+            calc(100% - 30px) 100%,
             12px 100%,
             0 calc(100% - 12px),
             0 12px
@@ -145,17 +145,17 @@
           inset: 1px;
           box-sizing: border-box;
           display: block;
-          padding: 14px 19px;
+          padding: 14px 37px 14px 19px;
           background: rgba(0, 8, 20, 0.94);
           clip-path: polygon(
             11px 0,
-            calc(100% - 11px) 0,
-            100% 11px,
-            100% calc(50% - 17px),
-            calc(100% + 17px) 50%,
-            100% 50%,
-            100% calc(100% - 11px),
-            calc(100% - 11px) 100%,
+            calc(100% - 30px) 0,
+            calc(100% - 19px) 11px,
+            calc(100% - 19px) calc(50% - 17px),
+            calc(100% - 1px) 50%,
+            calc(100% - 19px) 50%,
+            calc(100% - 19px) calc(100% - 11px),
+            calc(100% - 30px) 100%,
             11px 100%,
             0 calc(100% - 11px),
             0 11px

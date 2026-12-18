@@ -48,7 +48,7 @@
   ];
 
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-6");
-  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-8");
+  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-9");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-worker-1");

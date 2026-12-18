@@ -940,10 +940,7 @@
       pressedKeys.clear();
       settling = false;
       collisionReturn = null;
-      miningState.mode = "off";
-      miningState.transitionEndsAt = 0;
-      miningState.transitionDuration = MINING_TRANSITION_DURATION;
-      miningState.nextMiningAt = 0;
+      miningController.stopImmediately();
       scanController.reset({ clearInspected: true });
       stopMovementLoop();
     }

@@ -164,11 +164,11 @@
     if (!miningVerb.test(text)) return null;
 
     let types = ["crystal", "rock"];
-    if (/\b(кристалл\\w*|кристаллы)\b/.test(text)) {
+    if (/\b(кристалл\w*|кристаллы)\b/.test(text)) {
       types = ["crystal"];
-    } else if (/\b(скал\\w*|камн\\w*|горн\\w*|руд\\w*)\b/.test(text)) {
+    } else if (/\b(скал\w*|камн\w*|горн\w*|руд\w*)\b/.test(text)) {
       types = ["rock"];
-    } else if (/\b(ресурс\\w*|все|всё|что-нибудь|что нибудь)\b/.test(text)) {
+    } else if (/\b(ресурс\w*|все|всё|что-нибудь|что нибудь)\b/.test(text)) {
       types = ["crystal", "rock"];
     }
 

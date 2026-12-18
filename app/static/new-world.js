@@ -789,10 +789,12 @@
       settling = false;
       collisionReturn = null;
       collisionBlockedDirection = null;
-      miningController.stopImmediately();
+      const miningShutdown = miningController.stopAndWait();
       scanController.stop();
-      stopMovementLoop();
+      if (miningState.mode !== "off") startMovementLoop();
+      else stopMovementLoop();
       resize();
+      return miningShutdown;
     }
   });
 
@@ -856,7 +858,7 @@
       miningController.setMode("preparing");
       startMovementLoop();
     },
-    stopMining: () => miningController.stopImmediately(),
+    stopMining: () => miningController.stopAndWait(),
     timeoutMs: 660000
   });
 

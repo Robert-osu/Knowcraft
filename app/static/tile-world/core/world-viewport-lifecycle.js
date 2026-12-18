@@ -32,6 +32,10 @@
     let hostLayoutObserver = null;
     let activeViewport = holder;
     let skillsDialog = null;
+    let skillProgress = null;
+    let skillProgressFill = null;
+    let skillProgressValue = null;
+    let skillLevel = null;
 
     function setZoomed(value) {
       zoomed = Boolean(value);
@@ -63,6 +67,15 @@
         skillsDialog.setAttribute("aria-modal", "true");
       }
       skillsDialog.querySelector(".island-skills-dialog-close")?.focus();
+    }
+
+    function setSkillProgress(progress, level) {
+      if (!skillProgress || !skillProgressFill || !skillProgressValue) return;
+      const value = Math.max(0, Math.min(100, Number(progress) || 0));
+      skillProgress.setAttribute("aria-valuenow", String(value));
+      skillProgressValue.textContent = `${Math.round(value)}%`;
+      if (level !== undefined && skillLevel) skillLevel.textContent = `Уровень ${Math.max(1, Math.floor(Number(level) || 1))}`;
+      skillProgressFill.style.width = `${value}%`;
     }
 
     function createSkillsDialog() {
@@ -114,17 +127,17 @@
       const skillProgressHeader = document.createElement("div");
       skillProgressHeader.className = "island-skill-card-progress-header";
 
-      const skillLevel = document.createElement("span");
+      skillLevel = document.createElement("span");
       skillLevel.className = "island-skill-card-level";
       skillLevel.textContent = "Уровень 3";
 
-      const skillProgressValue = document.createElement("span");
+      skillProgressValue = document.createElement("span");
       skillProgressValue.className = "island-skill-card-progress-value";
       skillProgressValue.textContent = "65%";
 
       skillProgressHeader.append(skillLevel, skillProgressValue);
 
-      const skillProgress = document.createElement("div");
+      skillProgress = document.createElement("div");
       skillProgress.className = "island-skill-card-progress";
       skillProgress.setAttribute("role", "progressbar");
       skillProgress.setAttribute("aria-label", "Прогресс навыка");
@@ -132,9 +145,9 @@
       skillProgress.setAttribute("aria-valuemax", "100");
       skillProgress.setAttribute("aria-valuenow", "65");
 
-      const skillProgressFill = document.createElement("div");
+      skillProgressFill = document.createElement("div");
       skillProgressFill.className = "island-skill-card-progress-fill";
-      skillProgressFill.style.width = "65%";
+      skillProgressFill.style.width = "0%";
       skillProgress.append(skillProgressFill);
 
       skillDetails.append(skillName, skillDescription, skillProgressHeader, skillProgress);
@@ -144,6 +157,7 @@
       panel.append(heading, body, close);
       skillsDialog.append(panel);
       gameFrame.append(skillsDialog);
+      requestAnimationFrame(() => setSkillProgress(65, 3));
 
       skillsDialog.addEventListener("pointerdown", event => {
         if (event.target === skillsDialog) closeSkillsDialog();
@@ -355,6 +369,7 @@
       isZoomed: () => zoomed,
       getGameFrame: () => gameFrame,
       getActiveViewport: () => activeViewport,
+      setSkillProgress,
       setProgrammerHost,
       restoreExpandedView,
       handleWorldChange,

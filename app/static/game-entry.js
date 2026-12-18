@@ -40,7 +40,7 @@
     "/static/tile-world/core/agent-movement.js?v=agent-movement-1",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-1",
-    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-4",
+    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-5",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-terrain-manager-1",
     "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"
@@ -52,7 +52,7 @@
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-worker-1");
   versionedScripts.push("/static/assistant/assistant.js?v=assistant-7");
-  versionedScripts.push("/static/new-world.js?v=agent-world-map-1");
+  versionedScripts.push("/static/new-world.js?v=agent-movement-1");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");
 

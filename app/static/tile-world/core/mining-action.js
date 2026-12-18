@@ -14,7 +14,8 @@
       durabilityState,
       effects,
       onObstacleChanged,
-      invalidateGroundChunk
+      invalidateGroundChunk,
+      damagePerHit = 1
     }) {
       const forwardX = -Math.sin(player.facingAngle);
       const forwardY = Math.cos(player.facingAngle);
@@ -39,7 +40,7 @@
           hitMineable = true;
           maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);
           const currentHitPoints = durabilityState.getHitPoints(tileX, tileY, maxHitPoints);
-          remainingHitPoints = Math.max(0, currentHitPoints - 1);
+          remainingHitPoints = Math.max(0, currentHitPoints - Math.max(0, Number(damagePerHit) || 1));
           durabilityState.setHitPoints(tileX, tileY, remainingHitPoints);
           breaks = remainingHitPoints === 0;
           if (breaks) {

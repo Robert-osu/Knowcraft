@@ -219,12 +219,17 @@
       if (result.action === "mine" && details.mined) {
         respond("Готово! Ресурс добыт.");
       } else if ((result.action === "move_to" || result.action === "go_to_location") && details.reached) {
-        const destination = details.destination || details.location;
-        const locationName = details.location?.name;
+        // go_to_location wraps the movement result; inspect its nested destination
+        // and stopping tile so saved blocked locations are reported accurately too.
+        const movement = details.movement || details;
+        const location = details.location;
+        const destination = movement.destination || (location
+          ? { x: location.tileX, y: location.tileY }
+          : details.destination);
         const label = result.action === "go_to_location"
-          ? "«" + (locationName || "сохранённой точке") + "»"
+          ? "«" + (location?.name || "сохранённой точке") + "»"
           : destination.x + ", " + destination.y;
-        const stoppingAt = details.stoppingAt;
+        const stoppingAt = movement.stoppingAt;
         const stoppedAdjacent = stoppingAt && destination
           && (stoppingAt.x !== destination.x || stoppingAt.y !== destination.y);
 

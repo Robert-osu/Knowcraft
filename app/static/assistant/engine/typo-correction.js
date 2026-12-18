@@ -7,16 +7,6 @@
   const MIN_WORD_LENGTH = 3;
   const MAX_CORRECTIONS_PER_MESSAGE = 2;
 
-  // High-confidence conversational typo fixes run before dictionary lookup.
-  const explicitCorrections = new Map([
-    ["длаешь", "делаешь"],
-    ["длаю", "делаю"],
-    ["длает", "делает"],
-    ["длаем", "делаем"],
-    ["длаете", "делаете"],
-    ["длают", "делают"]
-  ]);
-
   let dictionaryPromise = null;
 
   // Small conversational/game vocabulary supplements the frequency list.
@@ -166,7 +156,7 @@
     // Distance 1 is safe with a modest frequency floor. Distance 2 is
     // deliberately stricter to avoid changing names and valid rare words.
     const minimumFrequency = word.length <= 3 ? 100000 : (best.distance === 1 ? 500 : 10000);
-    const requiredRatio = word.length <= 3 ? 10 : (best.distance === 1 ? 2.5 : 6);
+    const requiredRatio = word.length <= 3 ? 10 : (best.distance === 1 ? 1.8 : 6);
     if (best.frequency < minimumFrequency) return null;
 
     const runnerUp = ranked.slice(1).find(item => item.distance === best.distance);
@@ -179,8 +169,6 @@
 
   function correctWord(rawWord, dictionary) {
     const word = normalizeWord(rawWord);
-    const explicitCorrection = explicitCorrections.get(word);
-    if (explicitCorrection) return preserveCase(rawWord, explicitCorrection);
     if (word.length < MIN_WORD_LENGTH || dictionary.frequencies.has(word)) return null;
 
     const candidates = new Set();

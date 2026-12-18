@@ -90,3 +90,9 @@ html, body {
   border-color: #00dff4;
   background: rgba(8, 30, 43, .96);
 }
+
+/* The standalone 2D game does not use camera dragging. */
+html.standalone-game .island-game-frame canvas,
+html.standalone-game .island-game-frame canvas:active {
+  cursor: default;
+}

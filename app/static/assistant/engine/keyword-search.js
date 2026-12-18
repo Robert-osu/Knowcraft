@@ -7,13 +7,18 @@
     кристалл: ["кристаллы", "ресурсы"],
     двигать: ["движение", "управление", "ходить"],
     улучшить: ["эволюция", "развитие", "уровень"],
-    сканер: ["сканирование", "сканировать"]
+    сканер: ["сканирование", "сканировать"],
+    добыть: ["добывать", "добыча"],
+    добыча: ["добывать", "добыть"],
+    кристаллы: ["кристалл"],
+    ресурсы: ["ресурс"]
   };
+  const stopWords = new Set(["как", "что", "мне", "я", "мой", "моя", "мои", "это", "этот", "эта", "эти", "для", "чтобы", "нужно", "надо", "можно", "ли", "не", "же", "а", "и", "в", "на", "по", "из", "с", "у", "к"]);
   function normalize(value) {
     return String(value || "").toLocaleLowerCase("ru")
       .replace(/ё/g, "е")
       .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim().split(/\s+/).filter(token => token.length > 2);
+      .trim().split(/\s+/).filter(token => token.length > 2 && !stopWords.has(token));
   }
   root.searchKnowledge = function searchKnowledge(question, knowledge) {
     const queryTokens = normalize(question);

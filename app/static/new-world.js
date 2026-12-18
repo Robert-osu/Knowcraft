@@ -783,6 +783,7 @@
     getTileId: tileIdFor,
     mapRadius: 16,
     executeMoveTo: (args, context) => agentMovement.moveTo(args, context),
+    executeMine: (args, context) => agentMiner.mineNearest(args, context),
     stopWorldActions: () => {
       pressedKeys.clear();
       settling = false;
@@ -838,12 +839,34 @@
     isWalkable: (x, y) => Boolean(tileWorld.navigation?.isTileWalkable(x, y))
   });
 
+  const agentMiningApi = window.KnowcraftTileWorld?.AgentMining;
+  if (!agentMiningApi) throw new Error("Agent mining must load before the game renderer");
+  const agentMiner = agentMiningApi.create({
+    getState: () => worldAgent.getState(),
+    getControlRevision: () => worldAgent.getControlRevision(),
+    findNearestResource: (map, start, types) =>
+      agentTargetFinder.findNearestResource(map, start, { types }),
+    moveTo: (args, context) => agentMovement.moveTo(args, context),
+    getPlayer: () => player,
+    getTileIdAt: (x, y) => {
+      const storedTile = tileWorld?.map?.getTile(x, y, "ground");
+      return storedTile?.tileId || tileIdFor(x, y);
+    },
+    setMiningActive: () => {
+      miningController.setMode("active");
+      startMovementLoop();
+    },
+    stopMining: () => miningController.stopImmediately(),
+    timeoutMs: 180000
+  });
+
   // Public, deliberately narrow API for the assistant and future task planner.
   window.KnowcraftGameAgent = Object.freeze({
     getState: () => worldAgent.getState(),
     getControlRevision: () => worldAgent.getControlRevision(),
     submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
     moveTo: (x, y) => worldAgent.submitTask("move_to", { x, y }),
+    mineNearest: (types = ["crystal", "rock"]) => worldAgent.submitTask("mine", { types }),
     cancel: () => worldAgent.cancel(),
     getStatus: () => worldAgent.getStatus(),
     getActions: () => worldAgent.getActions(),

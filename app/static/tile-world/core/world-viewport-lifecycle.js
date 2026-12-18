@@ -40,6 +40,8 @@
     let assistantDialog = null;
     let assistantDialogText = null;
     let assistantChoices = null;
+    let assistantPanelFrame = null;
+    let assistantCloseButton = null;
     let assistantSpriteStyle = null;
     let assistantWorldActive = true;
     let assistantAnimationEnabled = false;
@@ -144,6 +146,8 @@
       assistantAnimationEnabled = false;
       assistantDialog.hidden = !visible || !fullText.trim();
       if (assistantChoices) assistantChoices.hidden = assistantDialog.hidden;
+      if (assistantPanelFrame) assistantPanelFrame.hidden = assistantDialog.hidden;
+      if (assistantCloseButton) assistantCloseButton.hidden = assistantDialog.hidden;
 
       if (!visible || !fullText.trim()) {
         assistantDialogText.textContent = "";
@@ -164,6 +168,8 @@
       } else if (typeof event.detail?.visible === "boolean" && assistantDialog) {
         assistantDialog.hidden = !event.detail.visible;
         if (assistantChoices) assistantChoices.hidden = assistantDialog.hidden;
+        if (assistantPanelFrame) assistantPanelFrame.hidden = assistantDialog.hidden;
+        if (assistantCloseButton) assistantCloseButton.hidden = assistantDialog.hidden;
         if (!event.detail.visible) {
           assistantAnimationEnabled = false;
           syncAssistantAnimation();
@@ -251,6 +257,30 @@
           vector-effect: non-scaling-stroke;
           stroke-linecap: square;
           stroke-linejoin: bevel;
+        }
+        .knowcraft-assistant-close {
+          position: absolute;
+          z-index: 10;
+          top: -5px;
+          right: -7px;
+          width: 25px;
+          height: 25px;
+          display: grid;
+          place-items: center;
+          padding: 0;
+          border: 1px solid #a4f5ff;
+          background: rgba(0, 20, 36, 0.96);
+          color: #baf8ff;
+          font: 700 21px/1 system-ui, sans-serif;
+          cursor: pointer;
+          pointer-events: auto;
+          text-shadow: 0 0 8px #00eaff, 0 0 14px #00eaff;
+          box-shadow: 0 0 7px rgba(0, 234, 255, 0.9), inset 0 0 7px rgba(0, 234, 255, 0.35);
+        }
+        .knowcraft-assistant-close:hover {
+          color: #fff;
+          background: rgba(0, 234, 255, 0.28);
+          box-shadow: 0 0 12px rgba(0, 234, 255, 1), inset 0 0 9px rgba(0, 234, 255, 0.5);
         }
         .knowcraft-assistant-dialog::before {
           content: "";
@@ -449,7 +479,7 @@
         assistantChoices.append(choice);
       });
 
-      const assistantPanelFrame = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      assistantPanelFrame = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       assistantPanelFrame.setAttribute("class", "knowcraft-assistant-panel-frame");
       assistantPanelFrame.setAttribute("viewBox", "0 0 100 100");
       assistantPanelFrame.setAttribute("preserveAspectRatio", "none");
@@ -466,7 +496,25 @@
       assistantPanelBreakAccent.setAttribute("vector-effect", "non-scaling-stroke");
       assistantPanelFrame.append(assistantPanelBreakAccent);
 
-      assistantWidget.append(assistantPanelFrame, assistantDialog, assistantChoices, assistantSprite);
+      assistantCloseButton = document.createElement("button");
+      assistantCloseButton.type = "button";
+      assistantCloseButton.className = "knowcraft-assistant-close";
+      assistantCloseButton.textContent = "×";
+      assistantCloseButton.setAttribute("aria-label", "Закрыть диалог с помощником");
+      assistantCloseButton.title = "Закрыть диалог";
+      assistantCloseButton.addEventListener("click", () => {
+        assistantDialog.hidden = true;
+        if (assistantChoices) assistantChoices.hidden = true;
+        if (assistantPanelFrame) assistantPanelFrame.hidden = true;
+        assistantCloseButton.hidden = true;
+        assistantAnimationEnabled = false;
+        if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
+        assistantAnimationRaf = 0;
+        assistantAnimationLastTime = null;
+        syncAssistantAnimation();
+      });
+
+      assistantWidget.append(assistantPanelFrame, assistantCloseButton, assistantDialog, assistantChoices, assistantSprite);
 
       assistantWorldActive = isActive();
       assistantWidget.hidden = !assistantWorldActive;

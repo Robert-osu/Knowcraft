@@ -52,6 +52,10 @@
     const currentRequest = ++requestId;
     const intent = root.classifyIntent(question);
     if (handleSmallTalk(intent)) return;
+    if (intent === "continuation") {
+      respond("Уточни, пожалуйста, что именно продолжить или показать вместо предыдущего ответа.");
+      return;
+    }
 
     respond("Сейчас попробую разобраться… При первом запуске может понадобиться загрузить языковую модель.");
     try {

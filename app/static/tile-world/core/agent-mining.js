@@ -1,0 +1,148 @@
+(() => {
+  "use strict";
+
+  const namespace = window.KnowcraftTileWorld || (window.KnowcraftTileWorld = {});
+
+  function create(options = {}) {
+    const getState = options.getState || (() => null);
+    const getControlRevision = options.getControlRevision || (() => 0);
+    const findNearestResource = options.findNearestResource || (() => ({ found: false }));
+    const moveTo = options.moveTo || (() => Promise.reject(new Error("Movement is unavailable")));
+    const getPlayer = options.getPlayer || (() => null);
+    const getTileIdAt = options.getTileIdAt || (() => null);
+    const setMiningActive = options.setMiningActive || (() => {});
+    const stopMining = options.stopMining || (() => {});
+    const timeoutMs = Math.max(10000, Number(options.timeoutMs) || 180000);
+
+    function assertActive(signal, revision) {
+      if (signal?.aborted || getControlRevision() !== revision) {
+        const error = new Error("Agent mining was interrupted");
+        error.name = "AbortError";
+        throw error;
+      }
+    }
+
+    function waitUntilResourceRemoved(target, expectedId, signal, revision) {
+      const startedAt = Date.now();
+      return new Promise((resolve, reject) => {
+        let frameId = 0;
+        let settled = false;
+
+        const cleanup = () => {
+          if (frameId) cancelAnimationFrame(frameId);
+          signal?.removeEventListener("abort", onAbort);
+        };
+        const finish = (error, value) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          if (error) reject(error);
+          else resolve(value);
+        };
+        const onAbort = () => {
+          const error = new Error("Agent mining was interrupted");
+          error.name = "AbortError";
+          finish(error);
+        };
+        const tick = () => {
+          if (settled) return;
+          try {
+            assertActive(signal, revision);
+          } catch (error) {
+            finish(error);
+            return;
+          }
+
+          if (getTileIdAt(target.x, target.y) !== expectedId) {
+            finish(null, { destroyed: true, target });
+            return;
+          }
+          if (Date.now() - startedAt >= timeoutMs) {
+            finish(new Error("Mining timed out; the resource is still present"));
+            return;
+          }
+          frameId = requestAnimationFrame(tick);
+        };
+
+        if (signal?.aborted) {
+          onAbort();
+          return;
+        }
+        signal?.addEventListener("abort", onAbort, { once: true });
+        frameId = requestAnimationFrame(tick);
+      });
+    }
+
+    async function mineNearest(args = {}, context = {}) {
+      const signal = context.signal;
+      const revision = context.controlRevision;
+      assertActive(signal, revision);
+
+      const types = Array.isArray(args.types) && args.types.length
+        ? args.types.filter(type => type === "crystal" || type === "rock")
+        : ["crystal", "rock"];
+      if (!types.length) throw new TypeError("mine requires at least one supported resource type");
+
+      let state = getState();
+      if (!state?.ready) throw new Error("World state is not ready");
+      const found = findNearestResource(state.worldMap, {
+        x: state.player.tileX,
+        y: state.player.tileY
+      }, types);
+
+      if (!found.found) {
+        throw new Error("No reachable resource found: " + (found.reason || "unknown"));
+      }
+
+      const expectedId = found.target.type === "crystal" ? "crystal-cluster" : "stone-cliff";
+      const beforeId = getTileIdAt(found.target.x, found.target.y);
+      if (beforeId !== expectedId) throw new Error("The selected resource is no longer there");
+
+      await moveTo({ x: found.approach.x, y: found.approach.y }, {
+        signal,
+        controlRevision: revision
+      });
+      assertActive(signal, revision);
+
+      state = getState();
+      const player = getPlayer();
+      if (!state?.ready || !player) throw new Error("Player state is unavailable after movement");
+      const dx = found.target.x - state.player.tileX;
+      const dy = found.target.y - state.player.tileY;
+      if (Math.abs(dx) + Math.abs(dy) !== 1) {
+        throw new Error("The robot did not reach a valid mining position");
+      }
+      if (getTileIdAt(found.target.x, found.target.y) !== expectedId) {
+        throw new Error("The selected resource changed before mining began");
+      }
+
+      player.facingAngle = Math.atan2(-dx, dy);
+      assertActive(signal, revision);
+      setMiningActive();
+
+      try {
+        const result = await waitUntilResourceRemoved(
+          found.target,
+          expectedId,
+          signal,
+          revision
+        );
+        assertActive(signal, revision);
+        return {
+          mined: true,
+          resource: found.target.type,
+          tile: { x: found.target.x, y: found.target.y },
+          approach: found.approach,
+          movementSteps: found.cost,
+          ...result
+        };
+      } finally {
+        if (!signal?.aborted && getControlRevision() === revision) stopMining();
+      }
+    }
+
+    return Object.freeze({ mineNearest });
+  }
+
+  namespace.AgentMining = Object.freeze({ create });
+})();

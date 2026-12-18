@@ -868,6 +868,7 @@
     getState: () => worldAgent.getState(),
     getControlRevision: () => worldAgent.getControlRevision(),
     submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
+    saveLocation: name => worldAgent.saveLocation(name),
     moveTo: (x, y) => worldAgent.submitTask("move_to", { x, y }),
     mineNearest: (types = ["crystal", "rock"]) => worldAgent.submitTask("mine", { types }),
     cancel: () => worldAgent.cancel(),

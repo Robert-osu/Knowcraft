@@ -231,6 +231,27 @@
           color: #59e5ff;
           filter: drop-shadow(0 0 4px rgba(0, 234, 255, 0.32));
         }
+        .knowcraft-assistant-panel-frame {
+          position: absolute;
+          z-index: 0;
+          pointer-events: none;
+          left: calc(4px - clamp(190px, 27vw, 300px) - 18px - 9px);
+          right: -9px;
+          top: calc(100% - 246px);
+          bottom: 30px;
+          width: calc(clamp(190px, 27vw, 300px) + 36px);
+          overflow: visible;
+          color: rgba(89, 229, 255, 0.78);
+          filter: drop-shadow(0 0 3px rgba(0, 234, 255, 0.12));
+        }
+        .knowcraft-assistant-panel-frame path {
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 0.7;
+          vector-effect: non-scaling-stroke;
+          stroke-linecap: square;
+          stroke-linejoin: bevel;
+        }
         .knowcraft-assistant-dialog::before {
           content: "";
           position: absolute;
@@ -318,6 +339,13 @@
           );
         }
         @media (max-width: 600px) {
+          .knowcraft-assistant-panel-frame {
+            left: calc(4px - min(210px, calc(100vw - 220px)) - 8px - 9px);
+            right: -9px;
+            top: calc(100% - 114px);
+            bottom: -102px;
+            width: min(210px, calc(100vw - 220px)) + 26px;
+          }
           .knowcraft-assistant-dialog {
             width: min(210px, calc(100vw - 220px));
             right: calc(100% + 8px);
@@ -421,7 +449,16 @@
         assistantChoices.append(choice);
       });
 
-      assistantWidget.append(assistantDialog, assistantChoices, assistantSprite);
+      const assistantPanelFrame = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      assistantPanelFrame.setAttribute("class", "knowcraft-assistant-panel-frame");
+      assistantPanelFrame.setAttribute("viewBox", "0 0 100 100");
+      assistantPanelFrame.setAttribute("preserveAspectRatio", "none");
+      assistantPanelFrame.setAttribute("aria-hidden", "true");
+      const assistantPanelOutline = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      assistantPanelOutline.setAttribute("d", "M 6 1 H 94 L 99 6 V 37 M 99 63 V 94 L 94 99 H 6 L 1 94 V 6 Z");
+      assistantPanelFrame.append(assistantPanelOutline);
+
+      assistantWidget.append(assistantPanelFrame, assistantDialog, assistantChoices, assistantSprite);
 
       assistantWorldActive = isActive();
       assistantWidget.hidden = !assistantWorldActive;

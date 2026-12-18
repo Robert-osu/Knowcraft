@@ -455,8 +455,16 @@
       assistantPanelFrame.setAttribute("preserveAspectRatio", "none");
       assistantPanelFrame.setAttribute("aria-hidden", "true");
       const assistantPanelOutline = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      assistantPanelOutline.setAttribute("d", "M 99 16 L 94 21 M 99 16 V 6 L 94 1 H 43 L 41 -1 H 6 L 1 4 V 73.5 L 6 78.5 H 68.7 L 71.7 75.5");
+      assistantPanelOutline.setAttribute("d", "M 99 16 L 94 21 M 99 16 V 6 L 94 1 H 43 L 41 -1 H 6 L 1 4 V 73.5 L 6 78.5 H 68.7 L 70.3 76.9");
       assistantPanelFrame.append(assistantPanelOutline);
+      const assistantPanelBreakAccent = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      assistantPanelBreakAccent.setAttribute("d", "M 68.7 78.5 L 70.3 76.9");
+      assistantPanelBreakAccent.setAttribute("fill", "none");
+      assistantPanelBreakAccent.setAttribute("stroke", "currentColor");
+      assistantPanelBreakAccent.setAttribute("stroke-width", "4.2");
+      assistantPanelBreakAccent.setAttribute("stroke-linecap", "square");
+      assistantPanelBreakAccent.setAttribute("vector-effect", "non-scaling-stroke");
+      assistantPanelFrame.append(assistantPanelBreakAccent);
 
       assistantWidget.append(assistantPanelFrame, assistantDialog, assistantChoices, assistantSprite);
 

@@ -761,13 +761,14 @@
     onScanStart: () => scanController.start(),
     onScanEnd: () => scanController.stop(),
     onPlayerInput: detail => worldAgent.interruptForPlayerInput(detail),
-    onReset: () => {
+    onReset: detail => {
       pressedKeys.clear();
       settling = false;
       collisionReturn = null;
-      miningController.stopImmediately();
+      if (!detail?.preserveMining) miningController.stopImmediately();
       scanController.reset();
-      stopMovementLoop();
+      if (miningState.mode !== "off") startMovementLoop();
+      else stopMovementLoop();
     }
   });
   if (!worldInput) throw new Error("World input module must load before the game renderer");
@@ -902,7 +903,7 @@
     if (nextPaused === modalPaused) return;
     modalPaused = nextPaused;
     if (modalPaused) {
-      worldInput.reset();
+      worldInput.reset({ reason: "modal-pause", preserveMining: true });
       trailParticles.length = 0;
       scanRipples.length = 0;
       miningEffects.length = 0;

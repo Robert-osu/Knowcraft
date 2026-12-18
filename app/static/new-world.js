@@ -771,6 +771,34 @@
   });
   if (!worldInput) throw new Error("World input module must load before the game renderer");
 
+  const worldAgentBridgeApi = window.KnowcraftTileWorld?.WorldAgentBridge;
+  if (!worldAgentBridgeApi) throw new Error("World agent bridge must load before the game renderer");
+  const worldAgent = worldAgentBridgeApi.create({
+    getPlayer: () => player,
+    getTileWorld: () => tileWorld,
+    getMiningMode: () => miningState.mode,
+    isScanning: () => scanState.held,
+    stopWorldActions: () => {
+      pressedKeys.clear();
+      settling = false;
+      collisionReturn = null;
+      collisionBlockedDirection = null;
+      miningController.stopImmediately();
+      scanController.stop();
+      stopMovementLoop();
+      resize();
+    }
+  });
+
+  // Public, deliberately narrow API for the assistant and future task planner.
+  window.KnowcraftGameAgent = Object.freeze({
+    getState: () => worldAgent.getState(),
+    submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
+    cancel: () => worldAgent.cancel(),
+    getStatus: () => worldAgent.getStatus(),
+    getActions: () => worldAgent.getActions()
+  });
+
   function syncModalPause(open, detail = {}) {
     const modals = Array.isArray(detail.modals)
       ? detail.modals

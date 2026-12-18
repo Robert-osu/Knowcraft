@@ -458,7 +458,7 @@
       assistantPanelOutline.setAttribute("d", "M 99 16 L 94 21 M 99 16 V 6 L 94 1 H 43 L 41 -1 H 6 L 1 4 V 73.5 L 6 78.5 H 68.7 L 70.3 76.9");
       assistantPanelFrame.append(assistantPanelOutline);
       const assistantPanelBreakAccent = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      assistantPanelBreakAccent.setAttribute("d", "M 68.7 78.5 L 70.3 76.9");
+      assistantPanelBreakAccent.setAttribute("d", "M 69.5 77.7 L 70.3 76.9");
       assistantPanelBreakAccent.setAttribute("fill", "none");
       assistantPanelBreakAccent.setAttribute("stroke", "currentColor");
       assistantPanelBreakAccent.setAttribute("stroke-width", "5.5");

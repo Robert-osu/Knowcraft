@@ -112,6 +112,24 @@ def get_game_skill_progress(skill_id: str, db: Session = Depends(get_db)):
     return _skill_progress_response(skill_id, skill.level, skill.current_xp)
 
 
+@app.post("/api/game/skills/{skill_id}/award")
+def award_game_skill_experience(skill_id: str, db: Session = Depends(get_db)):
+    """Award one XP for a confirmed hit on a mineable rock."""
+    skill = db.get(SkillProgress, skill_id)
+    if skill is None:
+        skill = SkillProgress(skill_id=skill_id, level=1, current_xp=1)
+        db.add(skill)
+    else:
+        skill.current_xp += 1
+    required_xp = _skill_experience_required(skill.level)
+    if skill.current_xp >= required_xp:
+        skill.level += 1
+        skill.current_xp = 0
+    db.commit()
+    db.refresh(skill)
+    return _skill_progress_response(skill.skill_id, skill.level, skill.current_xp)
+
+
 @app.put("/api/game/skills/{skill_id}")
 def update_game_skill_progress(
     skill_id: str,

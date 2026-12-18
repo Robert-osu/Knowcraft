@@ -236,6 +236,17 @@
   if (!worldEffectsRenderer) {
     throw new Error("World effects renderer module must load before the game renderer");
   }
+  let powerDamagePerHit = 1;
+  fetch("/api/game/skills/rock_destruction")
+    .then(response => {
+      if (!response.ok) throw new Error("Не удалось загрузить мощность робота");
+      return response.json();
+    })
+    .then(data => {
+      powerDamagePerHit = Number(data.power) || 1;
+    })
+    .catch(error => console.error("[2D world] Robot power load failed:", error));
+
   const SCAN_LIFETIME = 0.62;
   const SCAN_DURATION = 2.0;
   const scanState = { held: false, clock: 0, progress: 0, target: null, inspectedEntity: null };
@@ -408,13 +419,17 @@
       durabilityState,
       effects: miningEffects,
       onObstacleChanged: () => { obstacleSceneRevision += 1; },
-      invalidateGroundChunk
+      invalidateGroundChunk,
+      damagePerHit: powerDamagePerHit
     });
     if (hitMineable) {
       fetch("/api/game/skills/rock_destruction/award", { method: "POST" })
         .then(response => {
           if (!response.ok) throw new Error("Не удалось начислить опыт навыка");
           return response.json();
+        })
+        .then(data => {
+          powerDamagePerHit = Number(data.power) || powerDamagePerHit;
         })
         .catch(error => console.error("[2D world] Skill XP award failed:", error));
     }

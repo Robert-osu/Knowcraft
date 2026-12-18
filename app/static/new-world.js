@@ -910,6 +910,7 @@
       performanceMonitor.stop();
     } else {
       worldLoop.resetClock();
+      worldLoop.start();
       performanceMonitor.start();
     }
   }

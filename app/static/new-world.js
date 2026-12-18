@@ -782,6 +782,7 @@
     getAttributes: () => robotAttributes.getAll(),
     getTileId: tileIdFor,
     mapRadius: 16,
+    executeMoveTo: (args, context) => agentMovement.moveTo(args, context),
     stopWorldActions: () => {
       pressedKeys.clear();
       settling = false;
@@ -809,11 +810,40 @@
   if (!agentTargetFinderApi) throw new Error("Agent target finder must load before the game renderer");
   const agentTargetFinder = agentTargetFinderApi.create();
 
+  const agentMovementApi = window.KnowcraftTileWorld?.AgentMovement;
+  if (!agentMovementApi) throw new Error("Agent movement must load before the game renderer");
+  const agentMovement = agentMovementApi.create({
+    getState: () => worldAgent.getState(),
+    getControlRevision: () => worldAgent.getControlRevision(),
+    getPlayer: () => player,
+    getTileSize: () => TILE_SIZE,
+    findPath: (map, start, goal) => agentPathfinder.findPath(map, start, goal),
+    setDirection: (dx, dy) => {
+      pressedKeys.clear();
+      const key = dx > 0 ? "d" : dx < 0 ? "a" : dy > 0 ? "s" : "w";
+      pressedKeys.add(key);
+      lastMoveDx = dx;
+      lastMoveDy = dy;
+      player.facingAngle = Math.atan2(-dx, dy);
+    },
+    stopMovement: () => {
+      pressedKeys.clear();
+      settling = false;
+      collisionReturn = null;
+      collisionBlockedDirection = null;
+      stopMovementLoop();
+      resize();
+    },
+    startMovementLoop: () => startMovementLoop(),
+    isWalkable: (x, y) => Boolean(tileWorld.navigation?.isTileWalkable(x, y))
+  });
+
   // Public, deliberately narrow API for the assistant and future task planner.
   window.KnowcraftGameAgent = Object.freeze({
     getState: () => worldAgent.getState(),
     getControlRevision: () => worldAgent.getControlRevision(),
     submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
+    moveTo: (x, y) => worldAgent.submitTask("move_to", { x, y }),
     cancel: () => worldAgent.cancel(),
     getStatus: () => worldAgent.getStatus(),
     getActions: () => worldAgent.getActions(),

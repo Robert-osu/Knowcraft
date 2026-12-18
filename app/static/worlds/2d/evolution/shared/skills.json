@@ -33,7 +33,55 @@
         "movement_speed"
       ],
       "experience_rule_ref": null
+    },
+    {
+      "id": "cargo",
+      "name": "Грузоподъёмность",
+      "status": "draft",
+      "actions": [
+        "carry_resources"
+      ],
+      "attribute_bonus_targets": [
+        "cargo_capacity"
+      ],
+      "experience_rule_ref": null
+    },
+    {
+      "id": "defence",
+      "name": "Защита",
+      "status": "draft",
+      "actions": [
+        "receive_damage"
+      ],
+      "attribute_bonus_targets": [
+        "durability"
+      ],
+      "experience_rule_ref": null
+    },
+    {
+      "id": "repair",
+      "name": "Ремонт",
+      "status": "draft",
+      "actions": [
+        "repair_robot"
+      ],
+      "attribute_bonus_targets": [
+        "repair_efficiency"
+      ],
+      "experience_rule_ref": null
+    },
+    {
+      "id": "environmental_resistance",
+      "name": "Защита от окружающей среды",
+      "status": "draft",
+      "actions": [
+        "withstand_environment"
+      ],
+      "attribute_bonus_targets": [
+        "environmental_resistance"
+      ],
+      "experience_rule_ref": null
     }
   ],
-  "notes": "Каждый навык развивается отдельно и независимо от остальных по мере выполнения роботом соответствующих действий. Опыт одного навыка не повышает другие навыки. Навык разрушения породы повышает мощность (power), навык передвижения повышает скорость передвижения (movement_speed). Навык сканирования пока не связан с характеристиками. Формулы начисления опыта, уровни и ограничения пока не определены."
+  "notes": "Каждый навык развивается отдельно и независимо от остальных по мере выполнения роботом соответствующих действий. Опыт одного навыка не повышает другие навыки. Навыки «Разрушение породы» и «Передвижение» повышают мощность (power) и скорость передвижения (movement_speed). Остальные навыки и их влияние на характеристики добавлены как черновые определения; формулы бонусов и условия начисления опыта для них предстоит согласовать."
 }

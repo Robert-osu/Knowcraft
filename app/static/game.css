@@ -70,3 +70,23 @@ html, body {
 :root[data-theme="neural"] .standalone-game [data-app-modal].is-open :is(b, strong) {
   color: #00dff4;
 }
+
+
+.island-skills-button {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(64px, calc(env(safe-area-inset-right) + 64px));
+  z-index: 5;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(0, 223, 244, .45);
+  border-radius: 9px;
+  color: #d9fbff;
+  background: rgba(8, 20, 31, .88);
+  font: 600 13px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.island-skills-button:hover {
+  border-color: #00dff4;
+  background: rgba(8, 30, 43, .96);
+}

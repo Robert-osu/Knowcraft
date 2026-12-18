@@ -6,7 +6,8 @@
   function create(options = {}) {
     const state = options.state;
     const tileSize = Number(options.tileSize) || 32;
-    const moveSpeed = Number(options.moveSpeed) || 150;
+    const getMoveSpeed = typeof options.getMoveSpeed === "function"
+      ? options.getMoveSpeed : () => options.moveSpeed ?? 150;
     const directionStorageKey = options.directionStorageKey || "";
     const onMovementLoop = typeof options.onMovementLoop === "function" ? options.onMovementLoop : () => {};
     const onResize = typeof options.onResize === "function" ? options.onResize : () => {};
@@ -83,6 +84,8 @@
         dx /= length;
         dy /= length;
         state.movementPhase += delta * 11;
+        const configuredSpeed = Number(getMoveSpeed());
+        const moveSpeed = Number.isFinite(configuredSpeed) && configuredSpeed > 0 ? configuredSpeed : 150;
         const travel = collisionReturning
           ? Math.min(moveSpeed * delta * 1.35, settleDistance)
           : state.settling

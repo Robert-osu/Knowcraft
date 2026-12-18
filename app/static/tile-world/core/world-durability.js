@@ -23,7 +23,8 @@
 
     function setHitPoints(x, y, hitPoints) {
       const key = tileKey(x, y);
-      hitPointsByTile.set(key, hitPoints);
+      const value = Number(hitPoints);
+      hitPointsByTile.set(key, Number.isFinite(value) ? Math.max(0, value) : 0);
       const groupKey = chunkKey(x, y);
       let group = hitPointChunks.get(groupKey);
       if (!group) {
@@ -58,7 +59,7 @@
       const max = entityId === "crystal-cluster" ? 100
         : entityId === "stone-cliff" ? 200
         : Math.max(0, Number(entity?.properties?.durability) || 0);
-      const value = min + Math.floor(Math.random() * (max - min + 1));
+      const value = min + Math.random() * (max - min);
       maxHitPointsByTile.set(key, value);
       return value;
     }

@@ -25,11 +25,11 @@
     return result;
   }
 
-  window.addEventListener("knowcraft:game-event", event => {
-    const detail = event.detail || {};
-    if (typeof detail.event !== "string" || !detail.event) return;
-    const amount = Math.max(1, Math.floor(Number(detail.amount) || 1));
-    queue = queue.then(() => send({ event: detail.event, amount }))
+  const gameEvents = window.KnowcraftTileWorld?.GameEvents;
+  if (!gameEvents) throw new Error("GameEvents must be loaded before AchievementClient");
+
+  gameEvents.on("rock_hit", detail => {
+    queue = queue.then(() => send({ event: detail.event, amount: detail.amount }))
       .catch(error => console.error("[Knowcraft achievements]", error));
   });
 

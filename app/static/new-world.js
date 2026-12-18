@@ -431,7 +431,7 @@
 
   function drawDurabilityBars(width, height) {
     miningEffectsRenderer.drawDurabilityBars(
-      context, durabilityState, player, tileWorld, tileIdFor, width, height
+      context, durabilityState, player, tileWorld, tileIdFor, width, height, miningEffects
     );
   }
 

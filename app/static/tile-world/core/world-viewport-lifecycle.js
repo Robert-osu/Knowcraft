@@ -280,7 +280,7 @@
           inset: 1px;
           box-sizing: border-box;
           display: block;
-          padding: 14px 37px 14px 19px;
+          padding: 10px 37px 18px 19px;
           background: rgba(0, 8, 20, 0.94);
           clip-path: polygon(
             11px 0,

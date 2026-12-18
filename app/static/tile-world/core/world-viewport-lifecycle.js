@@ -122,8 +122,8 @@
         if (!response.ok) throw new Error(data.detail || "Не удалось сохранить навык");
         setSkillProgress(data.progress_percent, data.level, data.current_xp, data.required_xp);
         if (Number.isFinite(Number(data.power))) {
-          window.dispatchEvent(new CustomEvent("knowcraft:robot-power-updated", {
-            detail: { power: Number(data.power) }
+          window.dispatchEvent(new CustomEvent("knowcraft:robot-attributes-updated", {
+            detail: { attributes: { power: Number(data.power) } }
           }));
         }
         skillEditorStatus.textContent = "Прогресс сохранён";

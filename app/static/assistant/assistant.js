@@ -130,7 +130,11 @@
 
         try {
           if (command.action === "save_location") {
-            const task = gameAgent.submitTask("save_location", { name: command.args?.name });
+            if (typeof gameAgent.saveLocation !== "function") {
+              respond("Сохранение координат пока недоступно.");
+              return;
+            }
+            const task = gameAgent.saveLocation(command.args?.name);
             activeCommandTaskId = task.taskId;
             respond("Сохраняю текущие координаты под именем «" + command.args.name + "»…");
             return;
@@ -211,7 +215,7 @@
     const failure = status.lastError;
     if (failure?.taskId === activeCommandTaskId) {
       activeCommandTaskId = null;
-      respond("Не удалось завершить добычу: " + failure.message);
+      respond("Не удалось выполнить команду: " + failure.message);
     }
   });
 

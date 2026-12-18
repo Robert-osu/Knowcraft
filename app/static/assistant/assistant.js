@@ -220,10 +220,20 @@
         respond("Готово! Ресурс добыт.");
       } else if ((result.action === "move_to" || result.action === "go_to_location") && details.reached) {
         const destination = details.destination || details.location;
+        const locationName = details.location?.name;
         const label = result.action === "go_to_location"
-          ? "«" + details.location.name + "»"
+          ? "«" + (locationName || "сохранённой точке") + "»"
           : destination.x + ", " + destination.y;
-        respond("Я пришла к точке " + label + ".");
+        const stoppingAt = details.stoppingAt;
+        const stoppedAdjacent = stoppingAt && destination
+          && (stoppingAt.x !== destination.x || stoppingAt.y !== destination.y);
+
+        if (stoppedAdjacent) {
+          const actualPosition = stoppingAt.x + ", " + stoppingAt.y;
+          respond("Точка " + label + " занята или недоступна. Я подошла к ней и остановилась рядом, на координатах " + actualPosition + ".");
+        } else {
+          respond("Я пришла к точке " + label + ".");
+        }
       } else if (result.action === "save_location" && details.saved) {
         const point = details.location;
         respond("Запомнила «" + point.name + "»: координаты " + point.tileX + ", " + point.tileY + ". Точка сохранена для этого мира.");

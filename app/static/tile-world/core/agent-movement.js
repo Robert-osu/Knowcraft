@@ -106,6 +106,7 @@
       let completed = 0;
       let segments = 0;
       let lastPositionKey = "";
+      let stoppingTile = null;
       const maxSegments = 512;
       const tileSize = Number(getTileSize()) || 32;
       const safeStopMovement = () => {
@@ -174,10 +175,12 @@
           const state = getState();
           if (!state?.ready) throw new Error("World state is not ready");
           const start = { x: state.player.tileX, y: state.player.tileY };
-          if (start.x === args.x && start.y === args.y) {
+          if ((start.x === args.x && start.y === args.y)
+            || (stoppingTile && start.x === stoppingTile.x && start.y === stoppingTile.y)) {
             return {
               reached: true,
               destination: { x: args.x, y: args.y },
+              stoppingAt: stoppingTile || { x: args.x, y: args.y },
               steps: completed,
               segments,
               pathCost: completed
@@ -192,6 +195,28 @@
 
           const map = state.worldMap;
           let route = findPath(map, start, { x: args.x, y: args.y });
+          if (!route.found && route.reason === "goal-blocked") {
+            const adjacentGoals = [
+              { x: args.x, y: args.y - 1 },
+              { x: args.x + 1, y: args.y },
+              { x: args.x, y: args.y + 1 },
+              { x: args.x - 1, y: args.y }
+            ];
+            const reachable = [];
+            for (const candidate of adjacentGoals) {
+              const localX = candidate.x - map.origin.x;
+              const localY = candidate.y - map.origin.y;
+              if (localX < 0 || localY < 0 || localX >= map.width || localY >= map.height) continue;
+              if (map.cells[localY]?.[localX] !== 0) continue;
+              const candidateRoute = findPath(map, start, candidate);
+              if (candidateRoute.found) reachable.push({ point: candidate, route: candidateRoute });
+            }
+            reachable.sort((a, b) => a.route.cost - b.route.cost);
+            if (reachable.length) {
+              stoppingTile = reachable[0].point;
+              route = reachable[0].route;
+            }
+          }
           if (!route.found && route.reason === "outside-map-window") {
             const candidates = getBoundaryCandidates(map, { x: args.x, y: args.y }, start);
             for (const candidate of candidates) {
@@ -206,6 +231,16 @@
             throw new Error("Cannot continue toward destination: " + (route.reason || "no-route"));
           }
           if (route.path.length <= 1) {
+            if (stoppingTile && start.x === stoppingTile.x && start.y === stoppingTile.y) {
+              return {
+                reached: true,
+                destination: { x: args.x, y: args.y },
+                stoppingAt: stoppingTile,
+                steps: completed,
+                segments,
+                pathCost: completed
+              };
+            }
             throw new Error("Navigation could not find a farther reachable waypoint");
           }
 

@@ -39,6 +39,7 @@
     let assistantSprite = null;
     let assistantDialog = null;
     let assistantDialogText = null;
+    let assistantChoices = null;
     let assistantSpriteStyle = null;
     let assistantWorldActive = true;
     let assistantAnimationEnabled = false;
@@ -142,6 +143,7 @@
       assistantAnimationElapsed = 0;
       assistantAnimationEnabled = false;
       assistantDialog.hidden = !visible || !fullText.trim();
+      if (assistantChoices) assistantChoices.hidden = assistantDialog.hidden;
 
       if (!visible || !fullText.trim()) {
         assistantDialogText.textContent = "";
@@ -161,6 +163,7 @@
         setAssistantMessage(event.detail.text, event.detail.visible !== false);
       } else if (typeof event.detail?.visible === "boolean" && assistantDialog) {
         assistantDialog.hidden = !event.detail.visible;
+        if (assistantChoices) assistantChoices.hidden = assistantDialog.hidden;
         if (!event.detail.visible) {
           assistantAnimationEnabled = false;
           syncAssistantAnimation();
@@ -226,7 +229,34 @@
             0 12px
           );
         }
-        .knowcraft-assistant-dialog[hidden] { display: none; }
+        .knowcraft-assistant-dialog[hidden],
+        .knowcraft-assistant-choices[hidden] { display: none; }
+        .knowcraft-assistant-choices {
+          position: absolute;
+          top: calc(100% - 154px);
+          right: calc(100% - 4px);
+          width: calc(clamp(190px, 27vw, 300px) + 18px);
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          pointer-events: none;
+        }
+        .knowcraft-assistant-choice {
+          box-sizing: border-box;
+          min-height: 34px;
+          padding: 7px 16px;
+          border: 1px solid rgba(89, 229, 255, 0.42);
+          border-radius: 999px;
+          background: rgba(0, 18, 37, 0.78);
+          color: rgba(232, 251, 255, 0.92);
+          font: 500 12px/1.35 system-ui, sans-serif;
+          letter-spacing: 0.015em;
+          text-align: left;
+          box-shadow: inset 0 0 12px rgba(0, 234, 255, 0.045);
+        }
+        .knowcraft-assistant-choice:nth-child(2) {
+          background: rgba(0, 25, 48, 0.72);
+        }
         .knowcraft-assistant-dialog-text {
           position: absolute;
           z-index: 1;
@@ -254,6 +284,10 @@
             width: min(210px, calc(100vw - 220px));
             right: calc(100% + 8px);
             bottom: 30px;
+          }
+          .knowcraft-assistant-choices {
+            top: calc(100% - 22px);
+            width: min(210px, calc(100vw - 220px));
           }
           .knowcraft-assistant-dialog-text {
             padding: 12px 14px 22px;
@@ -300,7 +334,17 @@
       assistantDialogText.textContent = "Привет! Я рядом, если понадобится помощь.";
       assistantDialog.append(assistantDialogText);
 
-      assistantWidget.append(assistantDialog, assistantSprite);
+      assistantChoices = document.createElement("div");
+      assistantChoices.className = "knowcraft-assistant-choices";
+      assistantChoices.setAttribute("aria-hidden", "true");
+      for (const label of ["Расскажи подробнее", "Помоги разобраться", "Не сейчас"]) {
+        const choice = document.createElement("div");
+        choice.className = "knowcraft-assistant-choice";
+        choice.textContent = label;
+        assistantChoices.append(choice);
+      }
+
+      assistantWidget.append(assistantDialog, assistantChoices, assistantSprite);
 
       assistantWorldActive = isActive();
       assistantWidget.hidden = !assistantWorldActive;

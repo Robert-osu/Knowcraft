@@ -1068,8 +1068,9 @@
       const close = document.createElement("button");
       close.className = "island-zoom-close";
       close.type = "button";
-      close.setAttribute("aria-label", isStandalone ? "Вернуться на сайт" : "Закрыть мир");
-      if (isStandalone) close.textContent = "↩";
+      close.setAttribute("aria-label", "Закрыть мир");
+      // The standalone game has no website exit control.
+      close.hidden = isStandalone;
 
       const actionButtons = document.createElement("div");
       actionButtons.className = "island-game-action-buttons";
@@ -1137,6 +1138,8 @@
       }
       if (event.key === "Escape" && zoomed) {
         event.preventDefault();
+        // Escape must not navigate away from the standalone game.
+        if (isStandalone) return;
         closeZoom();
       }
     }

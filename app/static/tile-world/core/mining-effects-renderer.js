@@ -119,6 +119,7 @@
         const centerX = effect.x - worldLeft;
         const centerY = effect.y - worldTop;
         const barY = centerY - 23 + 1.5;
+        const rise = Math.min(effect.age / effectLifetime, 1) * tileSize * 0.55;
         const damageText = Number(effect.damageDealt.toFixed(2)).toString();
         context.save();
         context.globalAlpha = fade;
@@ -127,9 +128,9 @@
         context.textBaseline = "middle";
         context.lineWidth = 2.5;
         context.strokeStyle = "rgba(5, 12, 20, 0.95)";
-        context.strokeText(damageText, centerX, barY);
+        context.strokeText(damageText, centerX, barY - rise);
         context.fillStyle = "#8cefff";
-        context.fillText(damageText, centerX, barY);
+        context.fillText(damageText, centerX, barY - rise);
         context.restore();
       }
       context.restore();

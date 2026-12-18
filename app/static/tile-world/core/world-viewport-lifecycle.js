@@ -152,7 +152,7 @@
             calc(100% - 30px) 0,
             calc(100% - 19px) 11px,
             calc(100% - 19px) calc(62% - 17px),
-            calc(100% - 1px) 62%,
+            calc(100% - 1px) calc(62% - 4px),
             calc(100% - 19px) calc(62% - 3px),
             calc(100% - 19px) calc(100% - 11px),
             calc(100% - 30px) 100%,

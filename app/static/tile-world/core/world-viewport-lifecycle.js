@@ -124,42 +124,42 @@
           position: absolute;
           inset: 0;
           background: #59e5ff;
-          clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
-        }
-        .knowcraft-assistant-dialog::after {
-          content: "";
-          position: absolute;
-          z-index: 1;
-          top: 50%;
-          right: -18px;
-          width: 18px;
-          height: 26px;
-          transform: translateY(-50%);
-          background: #59e5ff;
-          clip-path: polygon(0 0, 100% 50%, 0 100%);
+          clip-path: polygon(
+            12px 0,
+            calc(100% - 12px) 0,
+            100% 12px,
+            100% calc(50% - 18px),
+            calc(100% + 18px) 50%,
+            100% 50%,
+            100% calc(100% - 12px),
+            calc(100% - 12px) 100%,
+            12px 100%,
+            0 calc(100% - 12px),
+            0 12px
+          );
         }
         .knowcraft-assistant-dialog[hidden] { display: none; }
         .knowcraft-assistant-dialog-text {
           position: absolute;
-          z-index: 2;
+          z-index: 1;
           inset: 1px;
           box-sizing: border-box;
           display: block;
           padding: 14px 19px;
           background: rgba(0, 8, 20, 0.94);
-          clip-path: polygon(11px 0, calc(100% - 11px) 0, 100% 11px, 100% calc(100% - 11px), calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 11px), 0 11px);
-        }
-        .knowcraft-assistant-dialog-text::before {
-          content: "";
-          position: absolute;
-          top: 50%;
-          right: -16px;
-          width: 0;
-          height: 0;
-          transform: translateY(-50%);
-          border-top: 10px solid transparent;
-          border-bottom: 10px solid transparent;
-          border-left: 16px solid rgba(0, 8, 20, 0.94);
+          clip-path: polygon(
+            11px 0,
+            calc(100% - 11px) 0,
+            100% 11px,
+            100% calc(50% - 17px),
+            calc(100% + 17px) 50%,
+            100% 50%,
+            100% calc(100% - 11px),
+            calc(100% - 11px) 100%,
+            11px 100%,
+            0 calc(100% - 11px),
+            0 11px
+          );
         }
         @media (max-width: 600px) {
           .knowcraft-assistant-dialog {

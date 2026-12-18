@@ -195,40 +195,6 @@
       if (!context) return;
       context.clearRect(0, 0, width, height);
 
-      // Keep the useful FPS monitor while omitting the internal OBS diagnostics.
-      const fpsMetrics = [
-        {
-          text: `ИГРА: ${Math.round(state.currentFps || 0)} FPS`,
-          color: state.currentFps >= 50 ? "#65e6a1" : state.currentFps >= 30 ? "#ffd166" : "#ff6b6b"
-        },
-        {
-          text: `МИР: ${Math.round(state.renderFps || 0)} FPS`,
-          color: state.renderFps >= 50 ? "#65e6a1" : state.renderFps >= 30 ? "#ffd166" : "#ff6b6b"
-        },
-        {
-          text: `КАДР: ${(Number(state.renderTimeMs) || 0).toFixed(1)} мс`,
-          color: !state.renderSampleHasFrames ? "#aab7c4" : state.renderTimeMs <= 8 ? "#65e6a1" : state.renderTimeMs <= 16.7 ? "#ffd166" : "#ff6b6b"
-        }
-      ];
-      context.save();
-      context.font = "600 11px Roboto, Arial, sans-serif";
-      context.textAlign = "left";
-      context.textBaseline = "middle";
-      const metricGap = 12;
-      const metricsWidth = fpsMetrics.reduce((total, metric) =>
-        total + context.measureText(metric.text).width, 0) + metricGap * (fpsMetrics.length - 1);
-      context.fillStyle = "rgba(8, 15, 22, 0.88)";
-      context.beginPath();
-      context.roundRect(7, 7, metricsWidth + 16, 23, 6);
-      context.fill();
-      let metricX = 15;
-      for (const metric of fpsMetrics) {
-        context.fillStyle = metric.color;
-        context.fillText(metric.text, metricX, 18.5);
-        metricX += context.measureText(metric.text).width + metricGap;
-      }
-      context.restore();
-
       drawPlayerProfile(context, state);
 
       const tileX = Math.floor(state.player.x / state.tileSize);

@@ -71,6 +71,35 @@
     const worldId = String(options.worldId || "tile-world:20261216");
     const locationsStorageKey = "knowcraft-agent-locations:" + encodeURIComponent(worldId);
 
+    if (executeMoveTo) {
+      runtime.registerAction("go_to_location", async (args, context) => {
+        if (context.signal.aborted || args.__controlRevision !== controlRevision) {
+          const error = new Error("Agent movement request is stale");
+          error.name = "AbortError";
+          throw error;
+        }
+        const name = String(args.name || "дом").trim().replace(/\s+/g, " ").slice(0, 40);
+        if (!name) throw new Error("Не указано имя точки назначения.");
+        let locations = {};
+        try {
+          const stored = localStorage.getItem(locationsStorageKey);
+          const parsed = stored ? JSON.parse(stored) : {};
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) locations = parsed;
+        } catch (_) {
+          throw new Error("Не удалось прочитать сохранённые точки.");
+        }
+        const location = locations[name.toLocaleLowerCase("ru")];
+        if (!location || !Number.isInteger(location.tileX) || !Number.isInteger(location.tileY)) {
+          throw new Error("Точка «" + name + "» не найдена. Сначала попроси меня запомнить её координаты.");
+        }
+        const result = await executeMoveTo(
+          { x: location.tileX, y: location.tileY },
+          { ...context, controlRevision: args.__controlRevision }
+        );
+        return { reached: true, location, movement: result };
+      });
+    }
+
     runtime.registerAction("save_location", async (args, context) => {
       if (context.signal.aborted) {
         const error = new Error("Location save was cancelled");

@@ -37,7 +37,7 @@
 
     let assistantWidget = null;
     let assistantSprite = null;
-    let assistantImage = null;
+    let assistantSpriteStyle = null;
     let assistantWorldActive = true;
     let assistantHolderPositionChanged = false;
     const assistantHolderOriginalPosition = holder.style.position;
@@ -105,19 +105,13 @@
         "background-color:transparent !important"
       ].join(";");
 
-      buildAssistantSpriteAnimation();
+      assistantSpriteStyle = buildAssistantSpriteAnimation();
       assistantSprite = document.createElement("div");
       assistantSprite.className = "knowcraft-assistant-sprite";
       assistantSprite.setAttribute("aria-hidden", "true");
       assistantSprite.style.backgroundColor = "transparent";
       assistantWidget.append(assistantSprite);
 
-      assistantImage = new Image();
-      assistantImage.decoding = "async";
-      assistantImage.onerror = () => {
-        console.error("[Knowcraft assistant] Could not load assistant sprite sheet");
-      };
-      assistantImage.src = "/static/worlds/2d/ui/assistent/assistant-dialog-3.webp";
       assistantWorldActive = isActive();
       assistantWidget.hidden = !assistantWorldActive;
       holder.append(assistantWidget);
@@ -783,6 +777,7 @@
         document.removeEventListener("keydown", handleEscape);
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
         assistantWidget?.remove();
+        assistantSpriteStyle?.remove();
         window.removeEventListener("resize", resize);
         window.removeEventListener("pageshow", restoreExpandedView);
         resizeObserver?.disconnect();

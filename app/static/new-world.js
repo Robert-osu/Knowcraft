@@ -236,11 +236,10 @@
   if (!worldEffectsRenderer) {
     throw new Error("World effects renderer module must load before the game renderer");
   }
-  const robotAttributes = window.KnowcraftTileWorld?.RobotAttributes?.create();
+  const robotAttributes = window.KnowcraftTileWorld?.RobotAttributes?.instance;
   if (!robotAttributes) {
     throw new Error("Robot attributes module must load before the game renderer");
   }
-  robotAttributes.load().catch(error => console.error("[2D world] Robot attributes load failed:", error));
 
   const SCAN_LIFETIME = 0.62;
   const SCAN_DURATION = 2.0;

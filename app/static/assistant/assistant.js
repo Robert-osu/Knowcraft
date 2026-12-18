@@ -103,8 +103,9 @@
       }
       try {
         activeCommandTaskId = null;
-        gameAgent.cancel();
-        respond("Остановила все текущие действия робота и отменила очередь задач.");
+        await gameAgent.cancel();
+        if (currentRequest !== requestId) return;
+        respond("Остановила все текущие действия робота и дождалась выключения добычи.");
       } catch (error) {
         console.error("[Knowcraft assistant] Could not stop game agent:", error);
         respond("Не удалось остановить действия робота. Попробуй ещё раз.");
@@ -132,7 +133,8 @@
             // A new mining request replaces the previous autonomous task.
             // Cancel first so the old task cannot block the new one in the runtime queue.
             activeCommandTaskId = null;
-            gameAgent.cancel();
+            await gameAgent.cancel();
+            if (currentRequest !== requestId) return;
             const task = gameAgent.mineNearest(command.args?.types || ["crystal", "rock"]);
             activeCommandTaskId = task.taskId;
             const target = command.args?.types || [];

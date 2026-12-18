@@ -169,6 +169,17 @@
     resize();
   }
 
+  // The initial-form chooser may switch only between the two starting robots.
+  // Later evolution-stage cards must not replace the active player sprite.
+  window.addEventListener("knowcraft:player-sprite-change", event => {
+    const spritePath = event.detail?.sprite;
+    const allowedSprites = new Set([
+      DEFAULT_PLAYER_SPRITE,
+      "/static/worlds/2d/characters/square-robot.svg"
+    ]);
+    if (allowedSprites.has(spritePath)) setPlayerSprite(spritePath, TILE_SIZE);
+  });
+
   const pressedKeys = new Set();
   const MOVE_SPEED = 150;
   let modalPaused = false;

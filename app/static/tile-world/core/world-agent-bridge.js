@@ -68,7 +68,7 @@
     });
 
 
-    const worldId = String(options.worldId || "tile-world:default");
+    const worldId = String(options.worldId || "tile-world:20261216");
     const locationsStorageKey = "knowcraft-agent-locations:" + encodeURIComponent(worldId);
 
     runtime.registerAction("save_location", async (args, context) => {
@@ -77,8 +77,10 @@
         error.name = "AbortError";
         throw error;
       }
-      const snapshot = playerContext.getSnapshot();
-      if (!snapshot.ready) throw new Error("Игровой мир ещё не готов, координаты пока недоступны.");
+      const position = args.position;
+      if (!position || ![position.x, position.y, position.tileX, position.tileY].every(Number.isFinite)) {
+        throw new Error("Не удалось получить координаты игрока.");
+      }
       const name = String(args.name || "").trim().replace(/\s+/g, " ").slice(0, 40);
       if (!name) throw new Error("Не указано имя точки.");
       let locations = {};
@@ -92,10 +94,10 @@
       const key = name.toLocaleLowerCase("ru");
       const location = {
         name,
-        x: snapshot.player.x,
-        y: snapshot.player.y,
-        tileX: snapshot.player.tileX,
-        tileY: snapshot.player.tileY,
+        x: position.x,
+        y: position.y,
+        tileX: position.tileX,
+        tileY: position.tileY,
         worldId,
         savedAt: new Date().toISOString()
       };
@@ -117,6 +119,20 @@
 
     function submitTask(action, args) {
       return runtime.submit(action, { ...args, __controlRevision: controlRevision });
+    }
+
+    function saveLocation(name) {
+      const snapshot = playerContext.getSnapshot();
+      if (!snapshot.ready) throw new Error("Игровой мир ещё не готов, координаты пока недоступны.");
+      return submitTask("save_location", {
+        name,
+        position: {
+          x: snapshot.player.x,
+          y: snapshot.player.y,
+          tileX: snapshot.player.tileX,
+          tileY: snapshot.player.tileY
+        }
+      });
     }
 
     function cancel() {
@@ -146,6 +162,7 @@
     return Object.freeze({
       getState,
       submitTask,
+      saveLocation,
       cancel,
       interruptForPlayerInput,
       getControlRevision: () => controlRevision,

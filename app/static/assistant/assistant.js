@@ -123,13 +123,23 @@
       if (classification.intent === "command") {
         const gameAgent = window.KnowcraftGameAgent;
         const command = classification.command;
-        if (!command || typeof gameAgent?.mineNearest !== "function") {
+        if (!command || typeof gameAgent?.submitTask !== "function") {
           respond("Игровой исполнитель пока не готов. Попробуй повторить команду после загрузки мира.");
           return;
         }
 
         try {
+          if (command.action === "save_location") {
+            const task = gameAgent.submitTask("save_location", { name: command.args?.name });
+            activeCommandTaskId = task.taskId;
+            respond("Сохраняю текущие координаты под именем «" + command.args.name + "»…");
+            return;
+          }
           if (command.action === "mine") {
+            if (typeof gameAgent.mineNearest !== "function") {
+              respond("Команда добычи пока недоступна.");
+              return;
+            }
             // A new mining request replaces the previous autonomous task.
             // Cancel first so the old task cannot block the new one in the runtime queue.
             activeCommandTaskId = null;
@@ -191,6 +201,9 @@
       const details = result.result || {};
       if (result.action === "mine" && details.mined) {
         respond("Готово! Ресурс добыт.");
+      } else if (result.action === "save_location" && details.saved) {
+        const point = details.location;
+        respond("Запомнила «" + point.name + "»: координаты " + point.tileX + ", " + point.tileY + ". Точка сохранена для этого мира.");
       }
       return;
     }

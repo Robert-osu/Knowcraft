@@ -4,6 +4,8 @@
   function create() {
     const progressRingImage = new Image();
     progressRingImage.src = "/static/worlds/2d/ui/progress-cyrcle.png";
+    const profileImage = new Image();
+    profileImage.src = "/static/worlds/2d/ui/profile.png";
 
     function drawMiningProgressRing(context, centerX, centerY, progress) {
       const imageSize = 50;
@@ -108,6 +110,66 @@
       context.restore();
     }
 
+    function drawPlayerProfile(context, state) {
+      const player = state.player || {};
+      const currentHp = Number(player.hp ?? player.health ?? player.currentHp);
+      const maximumHp = Number(player.maxHp ?? player.maxHealth ?? player.max_hp);
+      const hp = Number.isFinite(currentHp) && Number.isFinite(maximumHp) && maximumHp > 0
+        ? Math.max(0, Math.min(1, currentHp / maximumHp))
+        : 1;
+      const level = Math.max(1, Math.floor(Number(player.level ?? state.level) || 1));
+      const x = 10;
+      const y = 40;
+      const width = 210;
+      const height = 76;
+      const avatarSize = 58;
+      const barX = x + 70;
+      const barY = y + 49;
+      const barWidth = 128;
+      const barHeight = 10;
+
+      context.save();
+      context.fillStyle = "rgba(8, 15, 22, 0.88)";
+      context.beginPath();
+      context.roundRect(x, y, width, height, 9);
+      context.fill();
+
+      if (profileImage.complete && profileImage.naturalWidth > 0) {
+        context.drawImage(profileImage, x + 8, y + 9, avatarSize, avatarSize);
+      } else {
+        context.strokeStyle = "rgba(89, 229, 255, .45)";
+        context.lineWidth = 1;
+        context.strokeRect(x + 8, y + 9, avatarSize, avatarSize);
+      }
+
+      context.fillStyle = "#eaf8ff";
+      context.font = "600 14px system-ui, sans-serif";
+      context.textAlign = "left";
+      context.textBaseline = "middle";
+      context.fillText(`УРОВЕНЬ ${level}`, barX, y + 25);
+
+      context.fillStyle = "rgba(255, 255, 255, .16)";
+      context.beginPath();
+      context.roundRect(barX, barY, barWidth, barHeight, 99);
+      context.fill();
+
+      if (hp > 0) {
+        const fillWidth = barWidth * hp;
+        const gradient = context.createLinearGradient(barX, barY, barX + barWidth, barY);
+        gradient.addColorStop(0, "#b51f35");
+        gradient.addColorStop(1, "#ff5268");
+        context.fillStyle = gradient;
+        context.beginPath();
+        context.roundRect(barX, barY, fillWidth, barHeight, 99);
+        context.fill();
+      }
+
+      context.fillStyle = "#ff8290";
+      context.font = "600 10px system-ui, sans-serif";
+      context.fillText("HP", barX, y + 40);
+      context.restore();
+    }
+
     function render(context, width, height, state) {
       if (!context) return;
       context.clearRect(0, 0, width, height);
@@ -145,6 +207,8 @@
         metricX += context.measureText(metric.text).width + metricGap;
       }
       context.restore();
+
+      drawPlayerProfile(context, state);
 
       const tileX = Math.floor(state.player.x / state.tileSize);
       const tileY = Math.floor(state.player.y / state.tileSize);

@@ -218,8 +218,7 @@ def get_game_achievements(db: Session = Depends(get_db)):
     progress, newly_awarded = _award_unclaimed_achievement_rewards(
         db, definitions, set(unlocked)
     )
-    if newly_awarded or db.get(GameCharacterProgress, 1) is not None:
-        db.commit()
+    db.commit()
 
     awarded = {
         item.achievement_id: item

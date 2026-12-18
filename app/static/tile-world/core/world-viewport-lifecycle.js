@@ -161,7 +161,7 @@
 
       const skillIcon = document.createElement("img");
       skillIcon.className = "island-skill-card-icon";
-      skillIcon.src = "/static/worlds/2d/ui/skills.png";
+      skillIcon.src = "/static/worlds/2d/ui/skill-icons/skill-dig.png";
       skillIcon.alt = "Изображение навыка";
 
       const skillDetails = document.createElement("div");

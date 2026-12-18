@@ -114,7 +114,7 @@
           padding: 1px;
           color: #e8fbff;
           background: #59e5ff;
-          clip-path: polygon(0 0, 92% 0, 100% 10%, 100% 72%, 92% 82%, 82% 82%, 96% 100%, 68% 86%, 0 86%, 0 10%);
+          clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 48px), calc(100% + 18px) calc(100% - 30px), 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
           font: 500 14px/1.5 system-ui, sans-serif;
           letter-spacing: 0.01em;
           overflow-wrap: anywhere;
@@ -126,7 +126,7 @@
           position: absolute;
           inset: 1px;
           background: rgba(0, 8, 20, 0.94);
-          clip-path: polygon(0 0, 92% 0, 100% 10%, 100% 72%, 92% 82%, 82% 82%, 96% 100%, 68% 86%, 0 86%, 0 10%);
+          clip-path: polygon(11px 0, calc(100% - 11px) 0, 100% 11px, 100% calc(100% - 47px), calc(100% + 18px) calc(100% - 29px), 100% calc(100% - 11px), calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 11px), 0 11px);
         }
         .knowcraft-assistant-dialog[hidden] { display: none; }
         .knowcraft-assistant-dialog-text {

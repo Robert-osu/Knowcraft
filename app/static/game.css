@@ -72,11 +72,17 @@ html, body {
 }
 
 
-.island-skills-button {
+.island-game-action-buttons {
   position: absolute;
   top: max(14px, env(safe-area-inset-top));
   right: max(64px, calc(env(safe-area-inset-right) + 64px));
   z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.island-skills-button {
+  position: relative;
   width: 166px;
   height: 43px;
   padding: 0;
@@ -332,4 +338,39 @@ html.standalone-game .island-game-frame canvas:active {
   .island-skill-card { align-items: flex-start; gap: 12px; padding: 12px; }
   .island-skill-card-icon { flex-basis: 58px; width: 58px; height: 58px; }
   .island-skill-card-editor { grid-template-columns: minmax(0, 1fr); }
+}
+
+.island-achievements-button {
+  position: relative; display: grid; place-items: center; flex: 0 0 54px;
+  width: 54px; height: 56px; padding: 0; border: 0; background: transparent; cursor: pointer;
+}
+.island-achievements-button img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.island-achievements-button-icon {
+  position: absolute; inset: 0; display: grid; place-items: center; color: #59e5ff;
+  font: 700 29px/1 system-ui, sans-serif;
+  text-shadow: 0 0 7px rgba(0, 220, 255, .9), 0 0 14px rgba(0, 150, 255, .65);
+  pointer-events: none;
+}
+.island-achievements-button:hover img { filter: brightness(1.18); }
+.island-achievements-button:hover .island-achievements-button-icon { color: #b8f7ff; transform: scale(1.08); }
+.island-achievements-button:focus-visible { outline: 2px solid #59e5ff; outline-offset: 2px; border-radius: 10px; }
+.island-achievement-card {
+  width: min(680px, 100%); box-sizing: border-box; margin: 18px auto; padding: 17px 22px;
+  border: 1px solid rgba(89, 229, 255, .3); border-radius: 12px;
+  background: rgba(3, 20, 38, .72); box-shadow: inset 0 0 18px rgba(0, 190, 255, .06);
+}
+.island-achievement-card.is-unlocked { border-color: rgba(45, 226, 176, .5); background: rgba(3, 34, 38, .78); }
+.island-achievement-title { margin: 0 0 6px; color: #eafaff; font: 700 18px/1.25 system-ui, sans-serif; }
+.island-achievement-description { margin: 0 0 13px; color: rgba(220, 241, 250, .78); font: 14px/1.45 system-ui, sans-serif; }
+.island-achievement-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; font: 600 13px/1.3 system-ui, sans-serif; }
+.island-achievement-status { color: #9bb8c8; }
+.island-achievement-card.is-unlocked .island-achievement-status { color: #55e7b6; }
+.island-achievement-progress { color: #9beeff; }
+.island-achievements-message { margin: 24px auto; color: rgba(220, 241, 250, .8); font: 14px/1.5 system-ui, sans-serif; text-align: center; }
+@media (max-width: 600px) {
+  .island-game-action-buttons { top: max(10px, env(safe-area-inset-top)); right: max(54px, calc(env(safe-area-inset-right) + 54px)); gap: 5px; }
+  .island-skills-button { width: 132px; height: 36px; }
+  .island-achievements-button { flex-basis: 46px; width: 46px; height: 48px; }
+  .island-achievements-button-icon { font-size: 25px; }
+  .island-achievement-card { padding: 13px 14px; }
 }

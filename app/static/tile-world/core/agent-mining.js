@@ -13,6 +13,17 @@
     const setMiningActive = options.setMiningActive || (() => {});
     const stopMining = options.stopMining || (() => {});
     const timeoutMs = Math.max(10000, Number(options.timeoutMs) || 180000);
+    let diagnosticSequence = 0;
+
+    function trace(stage, details = {}) {
+      const entry = {
+        sequence: ++diagnosticSequence,
+        stage,
+        timestamp: new Date().toISOString(),
+        ...details
+      };
+      console.info("[KnowcraftAgentMining]", entry);
+    }
 
     function assertActive(signal, revision) {
       if (signal?.aborted || getControlRevision() !== revision) {
@@ -76,6 +87,7 @@
     async function mineNearest(args = {}, context = {}) {
       const signal = context.signal;
       const revision = context.controlRevision;
+      trace("task-start", { revision, types: args.types || null });
       assertActive(signal, revision);
 
       const types = Array.isArray(args.types) && args.types.length
@@ -96,12 +108,21 @@
 
       const expectedId = found.target.type === "crystal" ? "crystal-cluster" : "stone-cliff";
       const beforeId = getTileIdAt(found.target.x, found.target.y);
+      trace("target-found", {
+        target: found.target,
+        approach: found.approach,
+        path: found.path,
+        cost: found.cost,
+        tileId: beforeId
+      });
       if (beforeId !== expectedId) throw new Error("The selected resource is no longer there");
 
+      trace("move-start", { approach: found.approach, cost: found.cost });
       await moveTo({ x: found.approach.x, y: found.approach.y }, {
         signal,
         controlRevision: revision
       });
+      trace("move-complete");
       assertActive(signal, revision);
 
       state = getState();
@@ -117,10 +138,21 @@
       }
 
       player.facingAngle = Math.atan2(-dx, dy);
+      trace("adjacency-verified", {
+        playerTile: { x: state.player.tileX, y: state.player.tileY },
+        target: found.target,
+        dx,
+        dy
+      });
       assertActive(signal, revision);
+      trace("mining-start-call");
       setMiningActive();
+      trace("mining-start-returned", {
+        miningMode: getState()?.activity?.mining ?? null
+      });
 
       try {
+        trace("waiting-resource-removal", { target: found.target });
         const result = await waitUntilResourceRemoved(
           found.target,
           expectedId,
@@ -128,6 +160,7 @@
           revision
         );
         assertActive(signal, revision);
+        trace("resource-removed", { target: found.target });
         return {
           mined: true,
           resource: found.target.type,
@@ -136,9 +169,17 @@
           movementSteps: found.cost,
           ...result
         };
+      } catch (error) {
+        trace("task-error", {
+          name: error?.name || "Error",
+          message: error?.message || String(error)
+        });
+        throw error;
       } finally {
         if (!signal?.aborted && getControlRevision() === revision) {
+          trace("stop-mining-call");
           await stopMining();
+          trace("stop-mining-returned");
         }
       }
     }

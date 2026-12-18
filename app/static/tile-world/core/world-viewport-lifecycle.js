@@ -847,6 +847,7 @@
       getActiveViewport: () => activeViewport,
       setSkillProgress,
       setAssistantAnimationEnabled,
+      setAssistantMessage,
       setProgrammerHost,
       restoreExpandedView,
       handleWorldChange,

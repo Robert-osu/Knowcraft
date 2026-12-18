@@ -155,7 +155,7 @@
     const requiredRatio = best.distance === 1 ? 2.5 : 6;
     if (best.frequency < minimumFrequency) return null;
 
-    const runnerUp = ranked.find(item => item.distance === best.distance);
+    const runnerUp = ranked.slice(1).find(item => item.distance === best.distance);
     if (runnerUp && runnerUp.word !== best.word &&
         best.frequency < runnerUp.frequency * requiredRatio) {
       return null;

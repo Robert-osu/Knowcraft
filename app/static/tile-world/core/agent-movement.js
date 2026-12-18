@@ -59,7 +59,11 @@
             fail(new Error("Player state became unavailable during agent movement"));
             return;
           }
-          if (Math.hypot(player.x - targetX, player.y - targetY) <= 1.25) {
+          if (Math.hypot(player.x - targetX, player.y - targetY) <= 4) {
+            // Movement advances in frame-sized increments; snap the final few pixels
+            // to the requested center so the next route step starts from a stable tile.
+            player.x = targetX;
+            player.y = targetY;
             settled = true;
             cleanup();
             resolve();

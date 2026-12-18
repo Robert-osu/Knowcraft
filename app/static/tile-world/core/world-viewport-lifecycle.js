@@ -32,16 +32,7 @@
     let hostLayoutObserver = null;
     let activeViewport = holder;
     let skillsDialog = null;
-    let skillProgress = null;
-    let skillProgressFill = null;
-    let skillProgressValue = null;
-    let skillLevel = null;
-    let skillXpValue = null;
-    let skillEditor = null;
-    let skillLevelInput = null;
-    let skillXpInput = null;
-    let skillEditorStatus = null;
-    let skillEditButton = null;
+    const skillCards = [];
 
     function setZoomed(value) {
       zoomed = Boolean(value);
@@ -76,61 +67,58 @@
       skillsDialog.querySelector(".island-skills-dialog-close")?.focus();
     }
 
-    function setSkillProgress(progress, level, currentXp, requiredXp) {
-      if (!skillProgress || !skillProgressFill || !skillProgressValue) return;
-      const value = Math.max(0, Math.min(100, Number(progress) || 0));
-      skillProgress.setAttribute("aria-valuenow", String(value));
-      skillProgressValue.textContent = `${Math.floor(value)}%`;
-      if (level !== undefined && skillLevel) skillLevel.textContent = `Уровень ${Math.max(1, Math.floor(Number(level) || 1))}`;
-      if (currentXp !== undefined && requiredXp !== undefined && skillXpValue) {
-        skillXpValue.textContent = `${currentXp} / ${requiredXp} XP`;
-      }
-      skillProgressFill.style.width = `${value}%`;
+    function setSkillProgress(card, data) {
+      const progress = Math.max(0, Math.min(100, Number(data.progress_percent) || 0));
+      card.progress.setAttribute("aria-valuenow", String(progress));
+      card.progressValue.textContent = `${Math.floor(progress)}%`;
+      card.level.textContent = `Уровень ${Math.max(1, Math.floor(Number(data.level) || 1))}`;
+      card.xp.textContent = `${data.current_xp ?? 0} / ${data.required_xp ?? 0} XP`;
+      card.progressFill.style.width = `${progress}%`;
+      card.levelInput.value = String(data.level ?? 1);
+      card.xpInput.value = String(data.current_xp ?? 0);
     }
 
     async function loadSkillProgress() {
-      if (!skillEditorStatus) return;
-      skillEditorStatus.textContent = "Загрузка данных…";
-      try {
-        const response = await fetch("/api/game/skills/rock_destruction");
-        if (!response.ok) throw new Error("Не удалось загрузить навык");
-        const data = await response.json();
-        setSkillProgress(data.progress_percent, data.level, data.current_xp, data.required_xp);
-        skillLevelInput.value = String(data.level);
-        skillXpInput.value = String(data.current_xp);
-        skillEditorStatus.textContent = "";
-      } catch (error) {
-        skillEditorStatus.textContent = error.message || "Ошибка загрузки";
-      }
+      await Promise.all(skillCards.map(async card => {
+        card.status.textContent = "Загрузка…";
+        try {
+          const response = await fetch(`/api/game/skills/${encodeURIComponent(card.id)}`);
+          if (!response.ok) throw new Error("Не удалось загрузить навык");
+          setSkillProgress(card, await response.json());
+          card.status.textContent = "";
+        } catch (error) {
+          card.status.textContent = error.message || "Ошибка загрузки";
+        }
+      }));
     }
 
-    async function saveSkillProgress() {
-      const level = Number(skillLevelInput.value);
-      const currentXp = Number(skillXpInput.value);
+    async function saveSkillProgress(card) {
+      const level = Number(card.levelInput.value);
+      const currentXp = Number(card.xpInput.value);
       if (!Number.isInteger(level) || level < 1 || !Number.isInteger(currentXp) || currentXp < 0) {
-        skillEditorStatus.textContent = "Укажите целый положительный уровень и неотрицательный опыт.";
+        card.status.textContent = "Укажите целый положительный уровень и неотрицательный опыт.";
         return;
       }
-      skillEditorStatus.textContent = "Сохранение…";
+      card.status.textContent = "Сохранение…";
       try {
-        const response = await fetch("/api/game/skills/rock_destruction", {
+        const response = await fetch(`/api/game/skills/${encodeURIComponent(card.id)}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ level, current_xp: currentXp })
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.detail || "Не удалось сохранить навык");
-        setSkillProgress(data.progress_percent, data.level, data.current_xp, data.required_xp);
-        if (Number.isFinite(Number(data.power))) {
+        setSkillProgress(card, data);
+        if (card.id === "rock_destruction" && Number.isFinite(Number(data.power))) {
           window.dispatchEvent(new CustomEvent("knowcraft:robot-attributes-updated", {
             detail: { attributes: { power: Number(data.power) } }
           }));
         }
-        skillEditorStatus.textContent = "Прогресс сохранён";
-        skillEditor.hidden = true;
-        skillEditButton.textContent = "Изменить";
+        card.status.textContent = "Прогресс сохранён";
+        card.editor.hidden = true;
+        card.editButton.textContent = "Изменить";
       } catch (error) {
-        skillEditorStatus.textContent = error.message || "Ошибка сохранения";
+        card.status.textContent = error.message || "Ошибка сохранения";
       }
     }
 
@@ -160,100 +148,158 @@
       const body = document.createElement("div");
       body.className = "island-skills-dialog-body";
 
-      const skillCard = document.createElement("article");
-      skillCard.className = "island-skill-card";
-      skillCard.setAttribute("aria-label", "Навык: Разрушение породы");
+      const definitions = [
+        {
+          id: "rock_destruction",
+          name: "Разрушение породы",
+          description: "Повышает мощность робота — силу воздействия на объекты и окружающий мир.",
+          icon: "skill-dig.png"
+        },
+        {
+          id: "movement",
+          name: "Передвижение",
+          description: "Повышает скорость перемещения робота по игровому миру.",
+          icon: "skill-speed.png"
+        },
+        {
+          id: "cargo",
+          name: "Грузоподъёмность",
+          description: "Увеличивает количество ресурсов, которое робот может переносить.",
+          icon: "skill-cargo.png"
+        },
+        {
+          id: "defence",
+          name: "Защита",
+          description: "Повышает устойчивость робота к получаемому урону.",
+          icon: "skill-defence.png"
+        },
+        {
+          id: "repair",
+          name: "Ремонт",
+          description: "Улучшает восстановление прочности и обслуживание робота.",
+          icon: "skill-repair.png"
+        },
+        {
+          id: "environmental_resistance",
+          name: "Защита от окружающей среды",
+          description: "Повышает устойчивость робота к неблагоприятным условиям мира.",
+          icon: "skill-defence-env.png"
+        }
+      ];
 
-      const skillIcon = document.createElement("img");
-      skillIcon.className = "island-skill-card-icon";
-      skillIcon.src = "/static/worlds/2d/ui/skill-icons/skill-dig.png";
-      skillIcon.alt = "Изображение навыка";
+      for (const definition of definitions) {
+        const cardElement = document.createElement("article");
+        cardElement.className = "island-skill-card";
+        cardElement.setAttribute("aria-label", `Навык: ${definition.name}`);
 
-      const skillDetails = document.createElement("div");
-      skillDetails.className = "island-skill-card-details";
+        const icon = document.createElement("img");
+        icon.className = "island-skill-card-icon";
+        icon.src = `/static/worlds/2d/ui/skill-icons/${definition.icon}`;
+        icon.alt = "";
+        icon.draggable = false;
 
-      const skillName = document.createElement("h3");
-      skillName.className = "island-skill-card-title";
-      skillName.textContent = "Разрушение породы";
+        const details = document.createElement("div");
+        details.className = "island-skill-card-details";
 
-      const skillDescription = document.createElement("p");
-      skillDescription.className = "island-skill-card-description";
-      skillDescription.textContent = "Повышает мощность робота — силу воздействия на объекты и окружающий мир.";
+        const title = document.createElement("h3");
+        title.className = "island-skill-card-title";
+        title.textContent = definition.name;
 
-      const skillProgressHeader = document.createElement("div");
-      skillProgressHeader.className = "island-skill-card-progress-header";
+        const description = document.createElement("p");
+        description.className = "island-skill-card-description";
+        description.textContent = definition.description;
 
-      skillLevel = document.createElement("span");
-      skillLevel.className = "island-skill-card-level";
-      skillLevel.textContent = "Уровень 1";
+        const progressHeader = document.createElement("div");
+        progressHeader.className = "island-skill-card-progress-header";
 
-      skillProgressValue = document.createElement("span");
-      skillProgressValue.className = "island-skill-card-progress-value";
-      skillProgressValue.textContent = "0%";
+        const level = document.createElement("span");
+        level.className = "island-skill-card-level";
+        level.textContent = "Уровень 1";
 
-      skillProgressHeader.append(skillLevel, skillProgressValue);
+        const progressValue = document.createElement("span");
+        progressValue.className = "island-skill-card-progress-value";
+        progressValue.textContent = "0%";
+        progressHeader.append(level, progressValue);
 
-      skillProgress = document.createElement("div");
-      skillProgress.className = "island-skill-card-progress";
-      skillProgress.setAttribute("role", "progressbar");
-      skillProgress.setAttribute("aria-label", "Прогресс навыка");
-      skillProgress.setAttribute("aria-valuemin", "0");
-      skillProgress.setAttribute("aria-valuemax", "100");
-      skillProgress.setAttribute("aria-valuenow", "0");
+        const progress = document.createElement("div");
+        progress.className = "island-skill-card-progress";
+        progress.setAttribute("role", "progressbar");
+        progress.setAttribute("aria-label", `Прогресс навыка «${definition.name}»`);
+        progress.setAttribute("aria-valuemin", "0");
+        progress.setAttribute("aria-valuemax", "100");
+        progress.setAttribute("aria-valuenow", "0");
 
-      skillProgressFill = document.createElement("div");
-      skillProgressFill.className = "island-skill-card-progress-fill";
-      skillProgressFill.style.width = "0%";
-      skillProgress.append(skillProgressFill);
+        const progressFill = document.createElement("div");
+        progressFill.className = "island-skill-card-progress-fill";
+        progress.append(progressFill);
 
-      skillXpValue = document.createElement("span");
-      skillXpValue.className = "island-skill-card-xp";
-      skillXpValue.textContent = "0 / 100 XP";
+        const xp = document.createElement("span");
+        xp.className = "island-skill-card-xp";
+        xp.textContent = "0 / 100 XP";
 
-      skillEditButton = document.createElement("button");
-      skillEditButton.className = "island-skill-card-edit";
-      skillEditButton.type = "button";
-      skillEditButton.textContent = "Изменить";
-      skillEditButton.addEventListener("click", () => {
-        skillEditor.hidden = !skillEditor.hidden;
-        skillEditButton.textContent = skillEditor.hidden ? "Изменить" : "Отмена";
-        if (!skillEditor.hidden) skillLevelInput.focus();
-      });
+        const editButton = document.createElement("button");
+        editButton.className = "island-skill-card-edit";
+        editButton.type = "button";
+        editButton.textContent = "Изменить";
 
-      skillEditor = document.createElement("form");
-      skillEditor.className = "island-skill-card-editor";
-      skillEditor.hidden = true;
-      const levelLabel = document.createElement("label");
-      levelLabel.textContent = "Текущий уровень";
-      skillLevelInput = document.createElement("input");
-      skillLevelInput.type = "number";
-      skillLevelInput.min = "1";
-      skillLevelInput.step = "1";
-      levelLabel.append(skillLevelInput);
+        const editor = document.createElement("form");
+        editor.className = "island-skill-card-editor";
+        editor.hidden = true;
 
-      const xpLabel = document.createElement("label");
-      xpLabel.textContent = "Накопленный опыт текущего уровня";
-      skillXpInput = document.createElement("input");
-      skillXpInput.type = "number";
-      skillXpInput.min = "0";
-      skillXpInput.step = "1";
-      xpLabel.append(skillXpInput);
+        const levelLabel = document.createElement("label");
+        levelLabel.textContent = "Текущий уровень";
+        const levelInput = document.createElement("input");
+        levelInput.type = "number";
+        levelInput.min = "1";
+        levelInput.step = "1";
+        levelLabel.append(levelInput);
 
-      const saveButton = document.createElement("button");
-      saveButton.className = "island-skill-card-save";
-      saveButton.type = "submit";
-      saveButton.textContent = "Сохранить";
-      skillEditorStatus = document.createElement("p");
-      skillEditorStatus.className = "island-skill-card-editor-status";
-      skillEditor.append(levelLabel, xpLabel, saveButton, skillEditorStatus);
-      skillEditor.addEventListener("submit", event => {
-        event.preventDefault();
-        saveSkillProgress();
-      });
+        const xpLabel = document.createElement("label");
+        xpLabel.textContent = "Накопленный опыт текущего уровня";
+        const xpInput = document.createElement("input");
+        xpInput.type = "number";
+        xpInput.min = "0";
+        xpInput.step = "1";
+        xpLabel.append(xpInput);
 
-      skillDetails.append(skillName, skillDescription, skillProgressHeader, skillProgress, skillXpValue, skillEditButton, skillEditor);
-      skillCard.append(skillIcon, skillDetails);
-      body.append(skillCard);
+        const saveButton = document.createElement("button");
+        saveButton.className = "island-skill-card-save";
+        saveButton.type = "submit";
+        saveButton.textContent = "Сохранить";
+
+        const status = document.createElement("p");
+        status.className = "island-skill-card-editor-status";
+        editor.append(levelLabel, xpLabel, saveButton, status);
+
+        const card = {
+          ...definition,
+          progress,
+          progressFill,
+          progressValue,
+          level,
+          xp,
+          levelInput,
+          xpInput,
+          editor,
+          editButton,
+          status
+        };
+        skillCards.push(card);
+
+        editButton.addEventListener("click", () => {
+          editor.hidden = !editor.hidden;
+          editButton.textContent = editor.hidden ? "Изменить" : "Отмена";
+          if (!editor.hidden) levelInput.focus();
+        });
+        editor.addEventListener("submit", event => {
+          event.preventDefault();
+          saveSkillProgress(card);
+        });
+
+        details.append(title, description, progressHeader, progress, xp, editButton, editor);
+        cardElement.append(icon, details);
+        body.append(cardElement);
+      }
 
       panel.append(heading, body, close);
       skillsDialog.append(panel);

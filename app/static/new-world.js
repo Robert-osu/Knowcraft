@@ -5,7 +5,7 @@
   const holder = canvas?.closest(".sidebar-island");
   if (!canvas || !holder) return;
 
-  const IS_STANDALONE_GAME = window.location.pathname === "/game";
+  const IS_STANDALONE_GAME = document.documentElement.classList.contains("standalone-game");
   const STORAGE_KEY = "knowcraft-current-world";
   const ZOOM_STORAGE_KEY = "knowcraft-topdown-2d-expanded";
   const DIRECTION_STORAGE_KEY = "knowcraft-topdown-2d-direction";

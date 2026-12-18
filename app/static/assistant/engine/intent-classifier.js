@@ -154,21 +154,32 @@
 
   function parseGameCommand(value) {
     const text = normalizeText(value);
-    if (!text || /^(как|где|что|почему|зачем|можно ли|умеет ли|расскажи|объясни)\b/.test(text)) {
+    const tokens = text.split(" ").filter(Boolean);
+    if (!tokens.length || new Set([
+      "как", "где", "что", "почему", "зачем", "можно", "умеет", "расскажи", "объясни"
+    ]).has(tokens[0])) {
       return null;
     }
 
-    // Only explicit action language enters the game executor. Questions about
-    // how a mechanic works remain ordinary knowledge requests.
-    const miningVerb = /\b(добуд[ьи]|добыть|добывай|добывать|копай|копать|выкопай|выкопать|разрушь|разрушить|сломай|сломать)\b/;
-    if (!miningVerb.test(text)) return null;
+    // Match complete normalized tokens: JavaScript word boundaries do not
+    // treat Cyrillic letters as word characters.
+    const miningVerbs = new Set([
+      "добудь", "добуди", "добыть", "добывай", "добывать",
+      "копай", "копать", "выкопай", "выкопать",
+      "разрушь", "разрушить", "сломай", "сломать"
+    ]);
+    if (!tokens.some(token => miningVerbs.has(token))) return null;
 
     let types = ["crystal", "rock"];
-    if (/\b(кристалл\w*|кристаллы)\b/.test(text)) {
+    if (tokens.some(token => token.startsWith("кристалл"))) {
       types = ["crystal"];
-    } else if (/\b(скал\w*|камн\w*|горн\w*|руд\w*)\b/.test(text)) {
+    } else if (tokens.some(token =>
+      ["скал", "камн", "горн", "руд"].some(prefix => token.startsWith(prefix))
+    )) {
       types = ["rock"];
-    } else if (/\b(ресурс\w*|все|всё|что-нибудь|что нибудь)\b/.test(text)) {
+    } else if (tokens.some(token =>
+      ["ресурс", "все", "всё", "что-нибудь", "нибудь"].some(prefix => token.startsWith(prefix))
+    )) {
       types = ["crystal", "rock"];
     }
 

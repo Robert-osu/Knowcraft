@@ -88,7 +88,10 @@
       } catch (error) {
         return Promise.reject(error);
       }
-      return Promise.resolve(shutdown).then(() => revision);
+      return Promise.all([
+        runtime.waitForIdle(),
+        Promise.resolve(shutdown)
+      ]).then(() => revision);
     }
 
     function interruptForPlayerInput(detail = {}) {

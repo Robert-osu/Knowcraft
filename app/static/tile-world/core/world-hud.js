@@ -127,7 +127,7 @@
         : 0;
       const x = 10;
       const y = 40;
-      const width = 220;
+      const width = 330;
       const height = width * profileImage.naturalHeight / profileImage.naturalWidth;
 
       context.save();
@@ -155,7 +155,7 @@
 
       // Level number: small lower-left window.
       context.fillStyle = "#eaf8ff";
-      context.font = "700 13px system-ui, sans-serif";
+      context.font = "700 19.5px system-ui, sans-serif";
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.fillText(String(level), x + width * 0.07, y + height * 0.85);

@@ -262,7 +262,7 @@
           position: absolute;
           z-index: 10;
           top: 3px;
-          left: 0;
+          left: -16px;
           right: auto;
           width: 25px;
           height: 25px;

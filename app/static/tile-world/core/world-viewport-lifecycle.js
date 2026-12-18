@@ -43,16 +43,82 @@
     let assistantWorldActive = true;
     let assistantAnimationEnabled = false;
     let assistantHolderPositionChanged = false;
+    let assistantAnimationElapsed = 0;
+    let assistantAnimationLastTime = null;
+    let assistantAnimationRaf = 0;
+    let assistantMessageCharacters = [];
+    const assistantAnimationDuration = 5000;
     const assistantHolderOriginalPosition = holder.style.position;
     const assistantColumns = 6;
     const assistantFrameCount = 60;
 
+    function renderAssistantFrame(frame) {
+      if (!assistantSprite) return;
+      const safeFrame = Math.max(0, Math.min(assistantFrameCount - 1, frame));
+      const column = safeFrame % assistantColumns;
+      const row = Math.floor(safeFrame / assistantColumns);
+      const x = (column / (assistantColumns - 1)) * 100;
+      const y = (row / 9) * 100;
+      assistantSprite.style.backgroundPosition = `${x}% ${y}%`;
+    }
+
     function syncAssistantAnimation() {
       if (!assistantSprite) return;
-      assistantSprite.classList.toggle(
-        "is-paused",
-        Boolean(!assistantAnimationEnabled || assistantWidget?.hidden || document.hidden || !assistantWorldActive)
+      const shouldPause = Boolean(
+        !assistantAnimationEnabled || assistantWidget?.hidden || document.hidden || !assistantWorldActive
       );
+      assistantSprite.classList.toggle("is-paused", shouldPause);
+
+      if (shouldPause || assistantAnimationElapsed >= assistantAnimationDuration) {
+        if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
+        assistantAnimationRaf = 0;
+        assistantAnimationLastTime = null;
+        return;
+      }
+      if (!assistantAnimationRaf) {
+        assistantAnimationRaf = requestAnimationFrame(advanceAssistantSequence);
+      }
+    }
+
+    function advanceAssistantSequence(timestamp) {
+      assistantAnimationRaf = 0;
+      if (
+        !assistantAnimationEnabled ||
+        assistantWidget?.hidden ||
+        document.hidden ||
+        !assistantWorldActive
+      ) {
+        assistantAnimationLastTime = null;
+        return;
+      }
+
+      if (assistantAnimationLastTime === null) assistantAnimationLastTime = timestamp;
+      const delta = Math.max(0, timestamp - assistantAnimationLastTime);
+      assistantAnimationLastTime = timestamp;
+      assistantAnimationElapsed = Math.min(
+        assistantAnimationDuration,
+        assistantAnimationElapsed + delta
+      );
+
+      const progress = assistantAnimationElapsed / assistantAnimationDuration;
+      const visibleCharacters = Math.min(
+        assistantMessageCharacters.length,
+        Math.floor(progress * assistantMessageCharacters.length)
+      );
+      assistantDialogText.textContent = assistantMessageCharacters.slice(0, visibleCharacters).join("");
+
+      const frame = assistantAnimationElapsed >= assistantAnimationDuration
+        ? assistantFrameCount - 1
+        : Math.floor(progress * assistantFrameCount);
+      renderAssistantFrame(frame);
+
+      if (assistantAnimationElapsed >= assistantAnimationDuration) {
+        assistantAnimationEnabled = false;
+        assistantAnimationLastTime = null;
+        assistantSprite.classList.add("is-paused");
+        return;
+      }
+      assistantAnimationRaf = requestAnimationFrame(advanceAssistantSequence);
     }
 
     function setAssistantAnimationEnabled(enabled) {
@@ -68,8 +134,19 @@
 
     function setAssistantMessage(message, visible = true) {
       if (!assistantDialog || !assistantDialogText) return;
-      assistantDialogText.textContent = String(message ?? "");
-      assistantDialog.hidden = !visible || !assistantDialogText.textContent.trim();
+      const fullText = String(message ?? "");
+      assistantMessageCharacters = Array.from(fullText);
+      assistantDialog.hidden = !visible || !fullText.trim();
+      if (!visible || !fullText.trim()) return;
+
+      if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
+      assistantAnimationRaf = 0;
+      assistantAnimationLastTime = null;
+      assistantAnimationElapsed = 0;
+      assistantDialogText.textContent = "";
+      renderAssistantFrame(0);
+      assistantAnimationEnabled = true;
+      syncAssistantAnimation();
     }
 
     function handleAssistantMessage(event) {
@@ -77,6 +154,10 @@
         setAssistantMessage(event.detail.text, event.detail.visible !== false);
       } else if (typeof event.detail?.visible === "boolean" && assistantDialog) {
         assistantDialog.hidden = !event.detail.visible;
+        if (!event.detail.visible) {
+          assistantAnimationEnabled = false;
+          syncAssistantAnimation();
+        }
       }
     }
 
@@ -103,9 +184,9 @@
           background-repeat: no-repeat;
           background-size: 600% 1000%;
           transform: scaleX(-1);
-          animation: knowcraft-assistant-sprite 5s steps(1, end) infinite;
+          background-position: 0% 0%;
         }
-        .knowcraft-assistant-sprite.is-paused { animation-play-state: paused; }
+        .knowcraft-assistant-sprite.is-paused { }
         .knowcraft-assistant-dialog {
           position: absolute;
           right: calc(100% - 4px);

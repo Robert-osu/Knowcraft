@@ -88,7 +88,7 @@
         context.beginPath();
         context.moveTo(-8, -5);
         context.quadraticCurveTo(-4, -8, 0, -5);
-        context.quadraticCurveTo(4, -2, 8, -5);
+        context.quadraticCurveTo(4, -8, 8, -5);
         context.moveTo(0, -5);
         context.lineTo(-4, 8);
         context.stroke();

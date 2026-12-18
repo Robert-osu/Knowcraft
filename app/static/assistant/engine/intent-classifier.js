@@ -125,11 +125,15 @@
   }
 
   function normalizeText(value) {
-    return String(value || "").toLocaleLowerCase("ru")
-      .replace(/ё/g, "е")
-      .replace(/[^a-zа-я0-9]+/gi, " ")
+    const source = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
+    // Preserve a minus sign only when it directly precedes a digit.
+    const signed = source.replace(/-/g, (match, index, text) =>
+      /\\d/.test(text[index + 1] || "") ? "-" : " "
+    );
+    return signed
+      .replace(/[^a-zа-я0-9-]+/gi, " ")
       .trim()
-      .replace(/\s+/g, " ");
+      .replace(/\\s+/g, " ");
   }
 
   // Short, unambiguous conversational phrases are handled deterministically.

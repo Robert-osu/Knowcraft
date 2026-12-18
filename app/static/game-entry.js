@@ -35,6 +35,7 @@
     "/static/tile-world/core/world-scan-controller.js?v=world-scan-controller-1",
     "/static/tile-world/core/agent-task-planner.js?v=agent-task-planner-1",
     "/static/tile-world/core/agent-world-map.js?v=agent-world-map-1",
+    "/static/tile-world/core/agent-pathfinder.js?v=agent-pathfinder-1",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-1",
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-4",

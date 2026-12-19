@@ -239,14 +239,13 @@
     return items.map((part,index)=>{
       const entry=data.byLemma.get(part.lemma);
       let f={...(part.features||{})};
-      if(!entry&&part.partOfSpeech==="adjective")return adjective(part.lemma,f)||part.lemma;
-      if(!entry)return part.lemma;
+      if(!entry&&part.partOfSpeech!=="adjective")return part.lemma;
       if(part.agreeWith!==undefined){const target=items[Number(part.agreeWith)];if(target)f={...(target.features||{}),...f};}
       if(part.partOfSpeech==="adjective"&&!f.gender){
         const nounPart=items.find(x=>x.partOfSpeech==="noun"),nounEntry=nounPart&&data.byLemma.get(nounPart.lemma);
         if(nounPart)f={gender:nounEntry?.gender||"masculine",number:nounPart.features?.number||"singular",case:nounPart.features?.case||"nominative",animate:Boolean(nounEntry?.animate),...f};
       }
-      return form(entry,f)||part.lemma;
+      return (entry?form(entry,f):adjective(part.lemma,f))||part.lemma;
     }).join(" ");
   }
 

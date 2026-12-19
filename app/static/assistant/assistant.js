@@ -140,13 +140,12 @@
     const isProgress = /^(?:сейчас (?:определю|попробую)|сейчас попробую разобраться|прокладываю путь|приняла\. ищу|сохраняю текущие координаты|ищу точку)/i.test(output);
     if (isProgress) {
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: true } }));
+      return;
     }
     if (responseCollector && responseCollector.requestId === requestId) {
-      if (!isProgress) {
-        responseCollector.answers.push(output);
-        recordDiagnosticTurn("assistant", output);
-        updateDiagnostic({ answer: output, stage: "answered" });
-      }
+      responseCollector.answers.push(output);
+      recordDiagnosticTurn("assistant", output);
+      updateDiagnostic({ answer: output, stage: "answered" });
       return;
     }
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: false } }));

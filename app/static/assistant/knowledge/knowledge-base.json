@@ -368,6 +368,94 @@
         "status": "unverified",
         "reason": "Нет достаточного подтверждения реализации в текущем коде."
       }
+    },
+    {
+      "id": "concept-robot",
+      "topic": "world-concepts",
+      "questions": [
+        "Что такое робот?",
+        "Что такое робот в игре?",
+        "Что такое игровой робот?"
+      ],
+      "keywords": [
+        "робот",
+        "игровой персонаж"
+      ],
+      "answer": "Робот — игровой персонаж, которым ты управляешь в мире Knowcraft.",
+      "concept_refs": [
+        "robot"
+      ],
+      "verification": {
+        "status": "verified",
+        "review": "world-entity-registry-2026-12-19"
+      }
+    },
+    {
+      "id": "concept-rock",
+      "topic": "world-concepts",
+      "questions": [
+        "Что такое скала?",
+        "Что такое горная порода?",
+        "Что такое камень в игре?"
+      ],
+      "keywords": [
+        "скала",
+        "горная порода",
+        "каменный выступ"
+      ],
+      "answer": "Скала — выступ твёрдой каменной породы в игровом мире. Она занимает клетку, через неё нельзя пройти, её можно добывать.",
+      "concept_refs": [
+        "stone-cliff",
+        "rock"
+      ],
+      "verification": {
+        "status": "verified",
+        "review": "world-entity-registry-2026-12-19"
+      }
+    },
+    {
+      "id": "concept-crystal",
+      "topic": "world-concepts",
+      "questions": [
+        "Что такое кристалл?",
+        "Что такое кристаллы?",
+        "Что такое скопление кристаллов?"
+      ],
+      "keywords": [
+        "кристалл",
+        "кристаллы",
+        "скопление кристаллов"
+      ],
+      "answer": "Кристаллы — скопление многогранных кристаллов на каменном основании. В игровом мире они занимают клетку, через них нельзя пройти, их можно добывать.",
+      "concept_refs": [
+        "crystal-cluster"
+      ],
+      "verification": {
+        "status": "verified",
+        "review": "world-entity-registry-2026-12-19"
+      }
+    },
+    {
+      "id": "concept-earth",
+      "topic": "world-concepts",
+      "questions": [
+        "Что такое земля?",
+        "Что такое грунт?",
+        "Что такое почва в игре?"
+      ],
+      "keywords": [
+        "земля",
+        "грунт",
+        "почва"
+      ],
+      "answer": "Земля — плотный слой сухой земли с мелкими камнями. Это проходимая поверхность игрового мира.",
+      "concept_refs": [
+        "earth"
+      ],
+      "verification": {
+        "status": "verified",
+        "review": "world-entity-registry-2026-12-19"
+      }
     }
   ]
 }

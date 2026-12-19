@@ -254,7 +254,7 @@
 
     if (root.dialogManager.isConversationSummaryRequest(question)) {
       const summary = root.conversationMemory?.getSummary?.();
-      const hasPriorMessages = (summary?.userMessages || []).some(isSubstantiveConversationMessage);
+      const hasPriorMessages = (summary?.userMessages || []).some(root.dialogManager.isSubstantiveConversationMessage);
       respond(root.dialogManager.buildConversationSummary(), { act: hasPriorMessages ? "answer" : "offer" });
       return;
     }
@@ -288,11 +288,6 @@
         console.error("[Knowcraft assistant] Could not stop game agent:", error);
         respond("Не удалось остановить действия робота. Попробуй ещё раз.");
       }
-      return;
-    }
-
-    if (root.dialogManager.isConversationSummaryRequest(question)) {
-      respond(root.dialogManager.buildConversationSummary());
       return;
     }
 

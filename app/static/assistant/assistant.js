@@ -98,19 +98,19 @@
 
   function isContextualFollowUp(value) {
     const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\\s+/g, " ");
+      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
     if (!text || text.length > 90) return false;
     return /^(?:а |и )?(?:первый|второй|третий|четвертый|последний|предыдущий)(?:й|ая|ое|ие)?$/.test(text)
-      || /^(?:а |и )?(?:он|она|оно|они|его|ее|их|этот|эта|это|эти)\\b/.test(text)
-      || /^(?:а |и )?(?:как|почему|зачем|сколько|какой|какая|какие|что|где|чем)\\b/.test(text)
-      || /^(?:подробнее|расскажи подробнее|а подробнее|что насчет|а насчет)\\b/.test(text);
+      || /^(?:а |и )?(?:он|она|оно|они|его|ее|их|этот|эта|это|эти)\b/.test(text)
+      || /^(?:а |и )?(?:как|почему|зачем|сколько|какой|какая|какие|что|где|чем)\b/.test(text)
+      || /^(?:подробнее|расскажи подробнее|а подробнее|что насчет|а насчет)\b/.test(text);
   }
 
   function contextualizeQuestion(question, knowledge) {
     if (!conversationContext) return question;
     const text = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
     let subject = conversationContext.subject || "";
-    const ordinal = text.match(/\\b(первый|второй|третий|четвертый|последний)\\b/);
+    const ordinal = text.match(/\b(первый|второй|третий|четвертый|последний)\b/);
     if (ordinal && conversationContext.items?.length) {
       const index = ordinal[1] === "первый" ? 0
         : ordinal[1] === "второй" ? 1
@@ -118,7 +118,7 @@
         : ordinal[1] === "четвертый" ? 3
         : conversationContext.items.length - 1;
       const selected = conversationContext.items[index];
-      if (selected) subject = selected;
+      if (selected) subject = "навык " + selected;
     }
     if (!subject && conversationContext.entryId) {
       const previousEntry = knowledge.entries.find(entry => entry.id === conversationContext.entryId);
@@ -139,7 +139,8 @@
       : null;
     conversationContext = {
       entryId: entry.id,
-      subject: matchedSkill ? "навык " + matchedSkill : (entry.topic || ""),
+      subject: matchedSkill ? "навык " + matchedSkill
+        : ([...(entry.questions || []).slice(0, 2), ...(entry.keywords || []).slice(0, 3)].join(" ") || entry.topic || ""),
       items: isOverview ? skillNames : []
     };
   }

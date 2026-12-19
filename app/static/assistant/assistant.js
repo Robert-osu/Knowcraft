@@ -27,8 +27,9 @@
 
     // Resolve questions that challenge or clarify the assistant's immediately
     // preceding claim about observing the player's actions.
-    if (/^(?:а )?(?:какими действиями|что ты видишь|что именно ты видишь|что можешь видеть|что именно можешь видеть)$/.test(normalized)
-      && /(?:наблюдаю за твоими действиями|вижу твои действия|слежу за твоими действиями)/i.test(previous)) {
+    const asksWhatIsObserved = /(?:какими действиями|что ты видишь|что именно ты видишь|что можешь видеть|что именно можешь видеть)/.test(normalized);
+    const previousClaimsObservation = /(?:наблюдаю за твоими действиями|вижу твои действия|слежу за твоими действиями)/i.test(previous);
+    if (asksWhatIsObserved && previousClaimsObservation) {
       return "Что именно Комплекс может наблюдать в игровом мире Knowcraft?";
     }
 

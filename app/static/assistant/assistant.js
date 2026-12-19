@@ -170,9 +170,9 @@
     const output = options.vary && typeof root.varyResponse === "function"
       ? root.varyResponse(text, options.key || "assistant")
       : text;
-    if (responseCollector) {
+    if (responseCollector && responseCollector.requestId === requestId) {
       if (!/^(сейчас (?:определю|попробую)|сейчас попробую разобраться)/i.test(output)) {
-        responseCollector.push(output);
+        responseCollector.answers.push(output);
       }
       return;
     }
@@ -443,16 +443,16 @@
 
     for (let index = 0; index < parts.length; index += 1) {
       if (currentRequest !== requestId) return;
-      const collected = [];
-      responseCollector = collected;
+      const collector = { requestId: currentRequest, answers: [] };
+      responseCollector = collector;
       try {
         await handleSingleQuestion({
           detail: { text: parts[index], compoundPart: true, requestId: currentRequest }
         });
       } finally {
-        responseCollector = null;
+        if (responseCollector === collector) responseCollector = null;
       }
-      const answer = collected.filter(Boolean).join(" ");
+      const answer = collector.answers.filter(Boolean).join(" ");
       answers.push(answer || "Не удалось получить ответ на этот вопрос.");
     }
 

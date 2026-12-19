@@ -421,6 +421,16 @@
     }
   }
 
+  function respondOutsideCollector(text, options = {}) {
+    const collector = responseCollector;
+    responseCollector = null;
+    try {
+      respond(text, options);
+    } finally {
+      responseCollector = collector;
+    }
+  }
+
   async function handleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
@@ -460,7 +470,7 @@
       activeCommandTaskId = null;
       const details = result.result || {};
       if (result.action === "mine" && details.mined) {
-        respond("Готово! Ресурс добыт.");
+        respondOutsideCollector("Готово! Ресурс добыт.");
       } else if ((result.action === "move_to" || result.action === "go_to_location") && details.reached) {
         // go_to_location wraps the movement result; inspect its nested destination
         // and stopping tile so saved blocked locations are reported accurately too.
@@ -478,13 +488,13 @@
 
         if (stoppedAdjacent) {
           const actualPosition = stoppingAt.x + ", " + stoppingAt.y;
-          respond("Точка " + label + " занята или недоступна. Я подошла к ней и остановилась рядом, на координатах " + actualPosition + ".");
+          respondOutsideCollector("Точка " + label + " занята или недоступна. Я подошла к ней и остановилась рядом, на координатах " + actualPosition + ".");
         } else {
-          respond("Я пришла к точке " + label + ".");
+          respondOutsideCollector("Я пришла к точке " + label + ".");
         }
       } else if (result.action === "save_location" && details.saved) {
         const point = details.location;
-        respond("Запомнила «" + point.name + "»: координаты " + point.tileX + ", " + point.tileY + ". Точка сохранена для этого мира.");
+        respondOutsideCollector("Запомнила «" + point.name + "»: координаты " + point.tileX + ", " + point.tileY + ". Точка сохранена для этого мира.");
       }
       return;
     }
@@ -492,7 +502,7 @@
     const failure = status.lastError;
     if (failure?.taskId === activeCommandTaskId) {
       activeCommandTaskId = null;
-      respond("Не удалось выполнить команду: " + failure.message);
+      respondOutsideCollector("Не удалось выполнить команду: " + failure.message);
     }
   });
 
@@ -500,7 +510,7 @@
     if (activeCommandTaskId == null) return;
     activeCommandTaskId = null;
     requestId += 1;
-    respond("Отменила своё действие — ты перехватил управление роботом.");
+    respondOutsideCollector("Отменила своё действие — ты перехватил управление роботом.");
   });
 
   window.addEventListener("knowcraft:assistant-query", handleQuestion);

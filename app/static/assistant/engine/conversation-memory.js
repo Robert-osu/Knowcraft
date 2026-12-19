@@ -33,6 +33,8 @@
   function addTurn(role, text, metadata = {}) {
     const value = clean(text);
     if (!value) return;
+    // Loading/progress messages are not part of the meaningful conversation.
+    if (role === "assistant" && /^(сейчас (определю|попробую)|приняла\. ищу|сохраняю текущие координаты|прокладываю путь|ищу точку)/i.test(value)) return;
     turns.push({ role, text: value, topic: metadata.topic || null, timestamp: ++sequence });
     while (turns.length > MAX_TURNS) turns.shift();
     if (role === "user") extractUserFacts(value);
@@ -52,6 +54,28 @@
       ].filter(Boolean).join("\n")
     };
   }
+  function getSummary() {
+    const userTurns = turns.filter(turn => turn.role === "user").slice(-8);
+    const assistantTurns = turns.filter(turn => turn.role === "assistant").slice(-6);
+    const meaningfulAssistant = assistantTurns.filter(turn =>
+      !/^(привет!|всегда пожалуйста|я здесь и готова помочь|не совсем поняла|пока не нашла|не удалось обработать)/i.test(turn.text)
+    );
+    const uniqueUserTurns = [];
+    const seen = new Set();
+    for (const turn of userTurns) {
+      const key = normalize(turn.text);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      uniqueUserTurns.push(turn.text);
+    }
+    return {
+      topic: currentTopic,
+      userMessages: uniqueUserTurns.slice(-5),
+      latestAnswer: meaningfulAssistant.at(-1)?.text || "",
+      facts: [...facts.values()].slice(-8)
+    };
+  }
+
   function resolveFollowUp(query) {
     const context = getContext(), normalized = normalize(query);
     const refersBack = /^(а |и )?(он|она|оно|они|его|ее|их|это|этот|эта|эти|там|туда|так|почему|зачем|как|сколько|какой|какая|какие|что насчет|подробнее|а дальше)/.test(normalized)
@@ -60,7 +84,7 @@
     return context;
   }
   root.conversationMemory = Object.freeze({
-    addTurn, getContext, resolveFollowUp,
+    addTurn, getContext, getSummary, resolveFollowUp,
     setTopic(topic) { if (topic) currentTopic = clean(topic); },
     clear() { turns.length = 0; facts.clear(); currentTopic = null; }
   });

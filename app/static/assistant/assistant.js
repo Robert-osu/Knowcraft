@@ -42,6 +42,17 @@
   }
 
   function addSkillKnowledge(knowledge, skills) {
+    const attributeConcepts = {
+      power: "robot_power",
+      speed: "robot_action_speed",
+      movement_speed: "robot_speed",
+      precision: "robot_precision",
+      efficiency: "robot_efficiency",
+      cargo_capacity: "robot_cargo_capacity",
+      durability: "robot_durability",
+      repair_efficiency: "robot_repair_efficiency",
+      environmental_resistance: "robot_environmental_resistance"
+    };
     if (!knowledge || !Array.isArray(knowledge.entries)) return knowledge;
     const entries = skills.map(skill => {
       const name = String(skill.name || skill.id);
@@ -58,6 +69,10 @@
       return {
         id: "skill-" + skill.id,
         topic: "skills",
+        concept_refs: [...new Set([
+          skill.id,
+          ...(skill.attribute_bonus_targets || []).map(attribute => attributeConcepts[attribute]).filter(Boolean)
+        ])],
         questions: [
           "Что такое навык " + name + "?",
           "Что даёт навык " + name + "?",
@@ -74,6 +89,10 @@
     const summary = {
       id: "player-skills-overview",
       topic: "skills",
+      concept_refs: [...new Set(skills.flatMap(skill => [
+        skill.id,
+        ...(skill.attribute_bonus_targets || []).map(attribute => attributeConcepts[attribute]).filter(Boolean)
+      ]))],
       questions: [
         "Какие у меня навыки?",
         "Расскажи о моих навыках.",

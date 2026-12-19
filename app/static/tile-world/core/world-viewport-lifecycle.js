@@ -456,6 +456,11 @@
       }
       assistantWidget = document.createElement("div");
       assistantWidget.className = "knowcraft-assistant-widget";
+      // Keep UI interaction separate from the world and its global input handlers.
+      // In particular, a choice must not also be treated as a world click.
+      for (const type of ["pointerdown", "pointerup", "click", "dblclick"]) {
+        assistantWidget.addEventListener(type, event => event.stopPropagation());
+      }
       assistantWidget.setAttribute("aria-label", "Виртуальная помощница");
       assistantDialogGroup = document.createElement("div");
       assistantDialogGroup.className = "knowcraft-assistant-dialog-group";

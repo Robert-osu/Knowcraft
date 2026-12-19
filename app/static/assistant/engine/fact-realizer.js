@@ -36,7 +36,7 @@
 
     if (/^(что такое|кто такой|кто такая|расскажи о|расскажи про)\s/.test(q)) {
       const clauses = [];
-      if (properties.occupiesCell === true) clauses.push(plural ? "они занимают клетки" : "он занимает клетку");
+      if (properties.occupiesCell === true) clauses.push(plural ? "они занимают клетки" : gender === "f" ? "она занимает клетку" : "он занимает клетку");
       if (properties.passable === false) clauses.push(plural ? "через них нельзя пройти" : (gender === "f" ? "через неё нельзя пройти" : "через него нельзя пройти"));
       if (properties.minable === true) clauses.push(plural ? "их можно добывать" : "его можно добывать");
       const description = subject + " — " + kind + ".";

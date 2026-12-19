@@ -55,7 +55,7 @@ def session(path):
 
 duration_onnx = session("app/static/models/baya/onnx/baya_duration.onnx")
 pitch_onnx = session("app/static/models/baya/onnx/baya_pitch.onnx")
-encoder_onnx = session("app/static/models/baya/onnx/baya_encoder.onnx")
+conditioning_onnx = session("app/static/models/baya/onnx/baya_conditioning.onnx")
 length_onnx = session("app/static/models/baya/onnx/baya_length.onnx")
 decoder_onnx = session("app/static/models/baya/onnx/baya_decoder.onnx")
 
@@ -154,37 +154,19 @@ pitch_hat = model_data.update_pitch_coef(
 print("Pitch after update:", tuple(pitch_hat.shape))
 
 # --------------------------------------------------
-# Embedding + Encoder ONNX
+# Combined conditioning ONNX
+# Embedding + Encoder + Speaker + Pitch
 # --------------------------------------------------
 
-with torch.no_grad():
-    embedded = tacotron.embedding(tokens)
-
-encoded_onnx = run_onnx(
-    encoder_onnx,
-    embedded,
+conditioned_onnx = run_onnx(
+    conditioning_onnx,
+    tokens,
+    speaker,
+    torch.from_numpy(onnx_pitch),
 )
 
-encoded = torch.from_numpy(encoded_onnx)
-
-print("Encoder output:", tuple(encoded.shape))
-
-# --------------------------------------------------
-# Speaker + Pitch conditioning
-# Original order: AFTER encoder
-# --------------------------------------------------
-
-with torch.no_grad():
-    seq_len = encoded.shape[1]
-
-    speakers = tacotron.speaker_embedding(speaker)
-    speakers = speakers.unsqueeze(1).repeat(1, seq_len, 1)
-
-    pitch = tacotron.pitch_proj(pitch_hat).transpose(1, 2)
-
-    conditioned = encoded + speakers + pitch
-
-print("Conditioned:", tuple(conditioned.shape))
+conditioned = torch.from_numpy(conditioned_onnx)
+print("Conditioned ONNX:", tuple(conditioned.shape))
 
 # --------------------------------------------------
 # Length regulator ONNX

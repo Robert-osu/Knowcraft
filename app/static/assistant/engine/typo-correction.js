@@ -178,9 +178,15 @@
 
   function inferMorphFeatures(word, lemma, partOfSpeech, lexicalGender = "") {
     if (partOfSpeech === "verb") {
-      if (/(?:йте|йте|ьте|ай|яй|уй|уйте|и|ите|й|удь|удьте)$/u.test(word)) {
-        return { form: "imperative" };
+      const reflexive = word.endsWith("ся") || word.endsWith("сь");
+      const base = reflexive ? word.slice(0, -2) : word;
+      const imperativeEndings = ["йте", "йте", "ьте", "ай", "яй", "уй", "и", "й", "удь"];
+      if (imperativeEndings.some(ending =>
+        base.length > ending.length + 1 && base.endsWith(ending)
+      )) {
+        return { form: "imperative", ...(reflexive ? { reflexive: true } : {}) };
       }
+
       const endings = [
         ["ешь", { person: 2, number: "singular", tense: "present" }],
         ["ишь", { person: 2, number: "singular", tense: "present" }],
@@ -190,23 +196,50 @@
         ["им", { person: 1, number: "plural", tense: "present" }],
         ["ют", { person: 3, number: "plural", tense: "present" }],
         ["ут", { person: 3, number: "plural", tense: "present" }],
+        ["ят", { person: 3, number: "plural", tense: "present" }],
+        ["ат", { person: 3, number: "plural", tense: "present" }],
         ["ет", { person: 3, number: "singular", tense: "present" }],
         ["ит", { person: 3, number: "singular", tense: "present" }],
         ["ю", { person: 1, number: "singular", tense: "present" }],
         ["у", { person: 1, number: "singular", tense: "present" }],
+        ["ешься", { person: 2, number: "singular", tense: "present", reflexive: true }],
+        ["ишься", { person: 2, number: "singular", tense: "present", reflexive: true }],
+        ["етесь", { person: 2, number: "plural", tense: "present", reflexive: true }],
+        ["итесь", { person: 2, number: "plural", tense: "present", reflexive: true }],
+        ["ется", { person: 3, number: "singular", tense: "present", reflexive: true }],
+        ["ится", { person: 3, number: "singular", tense: "present", reflexive: true }],
+        ["ются", { person: 3, number: "plural", tense: "present", reflexive: true }],
+        ["утся", { person: 3, number: "plural", tense: "present", reflexive: true }],
+        ["ался", { gender: "masculine", number: "singular", tense: "past", reflexive: true }],
+        ["алась", { gender: "feminine", number: "singular", tense: "past", reflexive: true }],
+        ["алось", { gender: "neuter", number: "singular", tense: "past", reflexive: true }],
+        ["ались", { number: "plural", tense: "past", reflexive: true }],
         ["ала", { gender: "feminine", number: "singular", tense: "past" }],
-        ["яли", { number: "plural", tense: "past" }],
-        ["ала", { gender: "feminine", number: "singular", tense: "past" }],
+        ["яла", { gender: "feminine", number: "singular", tense: "past" }],
+        ["ила", { gender: "feminine", number: "singular", tense: "past" }],
+        ["оло", { gender: "neuter", number: "singular", tense: "past" }],
+        ["ило", { gender: "neuter", number: "singular", tense: "past" }],
         ["ло", { gender: "neuter", number: "singular", tense: "past" }],
+        ["яли", { number: "plural", tense: "past" }],
+        ["или", { number: "plural", tense: "past" }],
+        ["али", { number: "plural", tense: "past" }],
         ["ли", { number: "plural", tense: "past" }],
+        ["ал", { gender: "masculine", number: "singular", tense: "past" }],
+        ["ял", { gender: "masculine", number: "singular", tense: "past" }],
+        ["ил", { gender: "masculine", number: "singular", tense: "past" }],
         ["л", { gender: "masculine", number: "singular", tense: "past" }]
       ];
       const match = endings.find(([ending]) =>
-        word.length > ending.length + 1 && word.endsWith(ending)
+        base.length > ending.length + 1 && base.endsWith(ending)
       );
-      if (match) return { ...match[1] };
+      if (match) {
+        return {
+          ...match[1],
+          ...(reflexive ? { reflexive: true } : {})
+        };
+      }
       if (word === lemma || word.endsWith("ть") || word.endsWith("ться")) {
-        return { form: "infinitive" };
+        return { form: "infinitive", ...(reflexive ? { reflexive: true } : {}) };
       }
       return {};
     }

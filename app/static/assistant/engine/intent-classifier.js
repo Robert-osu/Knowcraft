@@ -241,23 +241,8 @@
 
   root.classifyIntent = async function classifyIntent(value) {
     const text = normalizeText(value);
-    if (text.replace(/[^a-zа-я0-9]/gi, "").length < 3) {
-      return { intent: "unknown", score: 0, margin: 0 };
-    }
-
-    // Route clear mining/how-to questions directly to the gameplay knowledge base.
-    // They are informational questions, not executable mining commands.
-    if (isGameplayQuestion(text)) {
-      return { intent: "gameplay", score: 1, margin: 1, method: "gameplay-question" };
-    }
-
-    const directIntent = findDirectIntent(text);
-    if (directIntent) {
-      return { intent: directIntent, score: 1, margin: 1, method: "phrase" };
-    }
-
-    // Recognize clear game commands before typo correction. A valid command
-    // must not depend on whether the dictionary considers its words common.
+    // Recognize exact commands before correction so coordinates, saved names,
+    // and resource terms are never rewritten unnecessarily.
     const rawMovement = parseMovementCommand(value);
     if (rawMovement) return { intent: "command", command: rawMovement, score: 1, margin: 1, method: "command" };
 
@@ -281,6 +266,31 @@
       ? await root.correctAssistantText(value)
       : { text: value, corrections: [] };
     const classifiedText = normalizeText(correction.text || value);
+
+    if (classifiedText.replace(/[^a-zа-я0-9]/gi, "").length < 3) {
+      return { intent: "unknown", score: 0, margin: 0, corrections: correction.corrections || [] };
+    }
+
+    // Corrected text is now the common input for question routing and intent
+    // matching; the original text was already checked for exact game commands.
+    if (isGameplayQuestion(classifiedText)) {
+      return {
+        intent: "gameplay", score: 1, margin: 1,
+        method: correction.corrections?.length ? "symspell+gameplay-question" : "gameplay-question",
+        correctedText: correction.corrections?.length ? correction.text : undefined,
+        corrections: correction.corrections || []
+      };
+    }
+
+    const directIntent = findDirectIntent(text) || findDirectIntent(classifiedText);
+    if (directIntent) {
+      return {
+        intent: directIntent, score: 1, margin: 1,
+        method: correction.corrections?.length ? "symspell+phrase" : "phrase",
+        correctedText: correction.corrections?.length ? correction.text : undefined,
+        corrections: correction.corrections || []
+      };
+    }
 
     const movement = parseMovementCommand(classifiedText);
     if (movement) {
@@ -314,21 +324,6 @@
         corrections: correction.corrections || []
       };
     }
-    const correctedIntent = correction.corrections?.length
-      ? findDirectIntent(classifiedText)
-      : null;
-
-    if (correctedIntent) {
-      return {
-        intent: correctedIntent,
-        score: 0.98,
-        margin: 0.98,
-        method: "symspell",
-        correctedText: correction.text,
-        corrections: correction.corrections
-      };
-    }
-
     const [queryVector, prototypes] = await Promise.all([
       root.embedAssistantTexts([classifiedText], "query: ").then(vectors => vectors[0]),
       buildPrototypes()

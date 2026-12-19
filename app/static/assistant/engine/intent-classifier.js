@@ -250,11 +250,19 @@
 
   root.classifyIntent = async function classifyIntent(value) {
     const text = normalizeText(value);
-    // Classify the speech act before routing: an explanation request must never
-    // be converted into a game action just because it mentions an action verb.
-    const explicitActionRequest = /^(?:(?:ты )?(?:сможешь|можешь)|пожалуйста (?:сможешь|можешь)) (?:мне )?(?:пожалуйста )?(?:добыть|найти и добыть|добудь|добуди|добывай|копать|копай|выкопать|выкопай|разрушить|разрушь|сломать|сломай)\b/.test(text);
-    const informationRequest = !explicitActionRequest
-      && /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\b/.test(text);
+    // A modal question about an action is not consent to execute it.
+    const ambiguousAction = parseAmbiguousActionRequest(value);
+    if (ambiguousAction) {
+      return {
+        intent: "ambiguous_action",
+        suggestedCommand: ambiguousAction,
+        score: 1,
+        margin: 1,
+        method: "modal-action-request"
+      };
+    }
+    // Classify information-seeking language before attempting command parsing.
+    const informationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|можешь ли|можешь|сможешь ли|сможешь|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\\b/.test(text);
     // Recognize exact commands before correction so coordinates, saved names,
     // and resource terms are never rewritten unnecessarily.
     const rawMovement = parseMovementCommand(value);

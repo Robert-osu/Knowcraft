@@ -209,25 +209,6 @@
       || parseGameCommand(requestText);
   }
 
-  let gameOntologyPromise = null;
-
-  function loadGameOntology() {
-    if (!gameOntologyPromise) {
-      gameOntologyPromise = fetch("/static/assistant/knowledge/game-concepts.json", {
-        credentials: "same-origin"
-      }).then(response => {
-        if (!response.ok) throw new Error("Не удалось загрузить словарь игровых понятий.");
-        return response.json();
-      }).then(data => data && Array.isArray(data.concepts) ? data : null)
-        .catch(error => {
-          gameOntologyPromise = null;
-          console.warn("[Knowcraft assistant] Game ontology unavailable:", error);
-          return null;
-        });
-    }
-    return gameOntologyPromise;
-  }
-
   function conceptMatches(text, concept) {
     const aliases = Array.isArray(concept.aliases) ? concept.aliases : [];
     return aliases.some(alias => {
@@ -246,7 +227,7 @@
     const commandText = normalizeText(modalMatch?.[1] || explicitRequestMatch?.[1] || originalText);
     if (isModal && !commandText) return null;
 
-    const ontology = await loadGameOntology();
+    const ontology = await root.loadGameOntology();
     if (!ontology) return null;
     const mining = ontology.concepts.find(concept => concept.id === "mining");
     if (!mining?.command_action || !Array.isArray(mining.command_forms)) return null;
@@ -309,7 +290,7 @@
   async function resolveProfessionAction(value) {
     const text = normalizeText(value);
     if (!text) return null;
-    const ontology = await loadGameOntology();
+    const ontology = await root.loadGameOntology();
     const workPhrases = ontology?.professions?.generic_work_phrases || ["работай"];
     const genericWorkRequest = workPhrases.some(phrase => normalizeText(phrase) === text);
     if (!genericWorkRequest && !isImperativeRequest(text)) return null;

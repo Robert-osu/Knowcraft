@@ -80,8 +80,8 @@ class Decoder(nn.Module):
         x = self.pre_vanilla_layers[0](x)
 
         remainder = x.shape[1] % 3
-        if remainder:
-            x = nn.functional.pad(x, (0, 0, 0, 3 - remainder))
+        pad_length = (3 - remainder) % 3
+        x = nn.functional.pad(x, (0, 0, 0, pad_length))
 
         residual = x
         downsampled = nn.functional.avg_pool1d(

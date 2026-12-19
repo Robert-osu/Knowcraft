@@ -147,6 +147,7 @@
 
   let requestId = 0;
   let activeCommandTaskId = null;
+  let activeCommandRequestId = null;
 
   function loadKnowledge() {
     if (!knowledgePromise) {
@@ -335,6 +336,7 @@
             }
             const task = gameAgent.saveLocation(command.args?.name);
             activeCommandTaskId = task.taskId;
+            activeCommandRequestId = currentRequest;
             respond("Сохраняю текущие координаты под именем «" + command.args.name + "»…");
             if (event.detail?.compoundPart) await waitForCompoundTask(gameAgent, task, currentRequest);
             return;
@@ -345,6 +347,7 @@
             if (currentRequest !== requestId) return;
             const task = gameAgent.submitTask(command.action, command.args || {});
             activeCommandTaskId = task.taskId;
+            activeCommandRequestId = currentRequest;
             if (command.action === "move_to") {
               respond("Прокладываю путь к координатам " + command.args.x + ", " + command.args.y + "…");
             } else {
@@ -365,6 +368,7 @@
             if (currentRequest !== requestId) return;
             const task = gameAgent.mineNearest(command.args?.types || ["crystal", "rock"]);
             activeCommandTaskId = task.taskId;
+            activeCommandRequestId = currentRequest;
             const target = command.args?.types || [];
             const targetLabel = target.length === 1
               ? (target[0] === "crystal" ? "кристалл" : "скалу")
@@ -443,6 +447,15 @@
     }
   }
 
+  function respondForTask(taskRequestId, text) {
+    if (taskRequestId != null && taskRequestId === requestId
+      && responseCollector?.requestId === taskRequestId) {
+      respond(text);
+    } else {
+      respondOutsideCollector(text);
+    }
+  }
+
   async function handleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
@@ -479,10 +492,12 @@
 
     const result = status.lastResult;
     if (result?.taskId === activeCommandTaskId) {
+      const taskRequestId = activeCommandRequestId;
       activeCommandTaskId = null;
+      activeCommandRequestId = null;
       const details = result.result || {};
       if (result.action === "mine" && details.mined) {
-        respond("Готово! Ресурс добыт.");
+        respondForTask(taskRequestId, "Готово! Ресурс добыт.");
       } else if ((result.action === "move_to" || result.action === "go_to_location") && details.reached) {
         // go_to_location wraps the movement result; inspect its nested destination
         // and stopping tile so saved blocked locations are reported accurately too.
@@ -500,27 +515,30 @@
 
         if (stoppedAdjacent) {
           const actualPosition = stoppingAt.x + ", " + stoppingAt.y;
-          respond("Точка " + label + " занята или недоступна. Я подошла к ней и остановилась рядом, на координатах " + actualPosition + ".");
+          respondForTask(taskRequestId, "Точка " + label + " занята или недоступна. Я подошла к ней и остановилась рядом, на координатах " + actualPosition + ".");
         } else {
-          respond("Я пришла к точке " + label + ".");
+          respondForTask(taskRequestId, "Я пришла к точке " + label + ".");
         }
       } else if (result.action === "save_location" && details.saved) {
         const point = details.location;
-        respond("Запомнила «" + point.name + "»: координаты " + point.tileX + ", " + point.tileY + ". Точка сохранена для этого мира.");
+        respondForTask(taskRequestId, "Запомнила «" + point.name + "»: координаты " + point.tileX + ", " + point.tileY + ". Точка сохранена для этого мира.");
       }
       return;
     }
 
     const failure = status.lastError;
     if (failure?.taskId === activeCommandTaskId) {
+      const taskRequestId = activeCommandRequestId;
       activeCommandTaskId = null;
-      respond("Не удалось выполнить команду: " + failure.message);
+      activeCommandRequestId = null;
+      respondForTask(taskRequestId, "Не удалось выполнить команду: " + failure.message);
     }
   });
 
   window.addEventListener("knowcraft:agent-interrupted", () => {
     if (activeCommandTaskId == null) return;
     activeCommandTaskId = null;
+    activeCommandRequestId = null;
     requestId += 1;
     respondOutsideCollector("Отменила своё действие — ты перехватил управление роботом.");
   });

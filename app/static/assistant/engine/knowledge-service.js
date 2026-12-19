@@ -178,6 +178,31 @@
     };
   }
 
+  // Controlled realization: only explicitly verified facts may become claims.
+  // Unsupported question forms retain the existing curated answer.
+  function buildFactAnswer(question, entry) {
+    const f = entry?.facts;
+    if (entry?.verification?.status !== "verified" || !f || !f.subject || !f.kind) return null;
+    const q = String(question || "").toLowerCase().replace(/ё/g, "е").trim();
+    const name = String(f.name || "").toLowerCase();
+    if (!name || !q.includes(name)) return null;
+    const p = f.properties || {};
+    const subject = f.subject;
+    let text = null;
+    if (/^(что такое|кто такой|кто такая|расскажи о|расскажи про)\s/.test(q)) {
+      const parts = [subject + " — " + f.kind + "."];
+      if (p.occupiesCell === true) parts.push("Объект занимает клетку.");
+      if (p.passable === false) parts.push("Через него нельзя пройти.");
+      if (p.minable === true) parts.push("Его можно добывать.");
+      text = parts.join(" ");
+    } else if (/^(можно ли|можно|нельзя ли)\s+(пройти|проходить|проехать)\s/.test(q) && typeof p.passable === "boolean") {
+      text = p.passable ? "Да, через этот объект можно пройти." : "Нет, через этот объект пройти нельзя.";
+    } else if (/^(можно ли|можно|нельзя ли)\s+(добыть|добывать)\s/.test(q) && typeof p.minable === "boolean") {
+      text = p.minable ? "Да, этот объект можно добывать." : "Нет, этот объект нельзя добывать.";
+    }
+    return text ? { text, knownParts: 1, unknownParts: 0, partial: false, generated: true } : null;
+  }
+
   async function findAnswer(question, knowledge) {
     let result = null;
     if (typeof root.searchKnowledgeSemantically === "function") {
@@ -207,7 +232,7 @@
     const evidence = assessKnowledgeEvidence(result);
     const answer = result.entry.verification?.status === "planned"
       ? { text: result.entry.plannedAnswer, knownParts: 0, unknownParts: 1, partial: false }
-      : formatEvidenceAwareAnswer(result.entry);
+      : (buildFactAnswer(question, result.entry) || formatEvidenceAwareAnswer(result.entry));
     return { ...result, knowledgeEvidence: evidence, knowledgeAnswer: answer };
   }
 
@@ -215,6 +240,7 @@
     loadKnowledge,
     loadPlayerSkills,
     addSkillKnowledge,
-    findAnswer
+    findAnswer,
+    buildFactAnswer
   });
 })();

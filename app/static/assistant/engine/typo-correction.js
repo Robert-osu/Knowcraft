@@ -477,5 +477,33 @@
     }
   };
 
+  root.runTypoCorrectionCases = async function runTypoCorrectionCases() {
+    const response = await fetch("/static/assistant/knowledge/typo-correction-cases-ru.json", {
+      credentials: "same-origin",
+      cache: "no-cache"
+    });
+    if (!response.ok) throw new Error("Не удалось загрузить набор проверочных фраз.");
+    const payload = await response.json();
+    const results = [];
+    for (const item of payload.cases || []) {
+      const actual = await root.correctAssistantText(item.input);
+      results.push({
+        id: item.id,
+        input: item.input,
+        expected: item.expected,
+        actual: actual.text,
+        passed: actual.text === item.expected,
+        corrections: actual.corrections
+      });
+    }
+    const passed = results.filter(item => item.passed).length;
+    return {
+      total: results.length,
+      passed,
+      failed: results.length - passed,
+      results
+    };
+  };
+
   root.typoCorrectionReady = true;
 })();

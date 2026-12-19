@@ -211,12 +211,17 @@
     return /(?:о чем я говорил|о чем мы говорили|что я обсуждал|что мы обсуждали|что обсуждали|напомни (?:мне )?(?:разговор|обсуждение|к чему пришли)|к чему мы пришли|что мы решили|что я спрашивал|что я спрашивала|напомни контекст|кратко перескажи (?:разговор|обсуждение))/.test(text);
   }
 
+  function isSubstantiveConversationMessage(value) {
+    const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
+      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
+    if (!text || isConversationSummaryRequest(text)) return false;
+    return !/^(?:о чем|про что|почему|зачем|как|подробнее|а подробнее|что дальше|а дальше|и что|а если)$/.test(text);
+  }
+
   function buildConversationSummary() {
     const summary = root.conversationMemory?.getSummary?.();
     if (!summary) return "Пока мне нечего пересказать: в этой сессии ещё нет сохранённой истории разговора.";
-    const messages = (summary.userMessages || []).filter(value =>
-      Boolean(value) && !isConversationSummaryRequest(value)
-    );
+    const messages = (summary.userMessages || []).filter(isSubstantiveConversationMessage);
     if (!messages.length) {
       return "Мы ещё не успели ничего обсудить. Можем поговорить о Knowcraft — например, об исследовании мира, добыче ресурсов, сканировании или развитии робота. Или можем выбрать любую другую тему. О чём тебе хотелось бы поговорить?";
     }
@@ -326,9 +331,7 @@
 
     if (isConversationSummaryRequest(question)) {
       const summary = root.conversationMemory?.getSummary?.();
-      const hasPriorMessages = (summary?.userMessages || []).some(value =>
-        Boolean(value) && !isConversationSummaryRequest(value)
-      );
+      const hasPriorMessages = (summary?.userMessages || []).some(isSubstantiveConversationMessage);
       respond(buildConversationSummary(), { act: hasPriorMessages ? "answer" : "offer" });
       return;
     }

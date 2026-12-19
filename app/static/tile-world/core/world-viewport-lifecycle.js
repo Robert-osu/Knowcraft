@@ -571,12 +571,7 @@
       assistantSprite.style.backgroundColor = "transparent";
       const openAssistantDialog = () => {
         if (!assistantDialogGroup || !assistantDialogGroup.hidden) return;
-        const greeting = "Привет! Я рядом, если понадобится помощь.";
-        window.KnowcraftAssistant?.conversationMemory?.addTurn("assistant", greeting, {
-          act: "offer",
-          onceKey: "initial-assistant-greeting"
-        });
-        setAssistantMessage(greeting);
+        setAssistantMessage("Привет! Я рядом, если понадобится помощь.");
       };
       assistantSprite.addEventListener("click", openAssistantDialog);
       assistantSprite.addEventListener("keydown", (event) => {
@@ -615,6 +610,11 @@
       assistantDialogText = document.createElement("span");
       assistantDialogText.className = "knowcraft-assistant-dialog-text";
       assistantDialogText.textContent = "Привет! Я рядом, если понадобится помощь.";
+      window.KnowcraftAssistant?.conversationMemory?.addTurn(
+        "assistant",
+        assistantDialogText.textContent,
+        { act: "offer", onceKey: "initial-assistant-greeting" }
+      );
       assistantDialog.append(assistantTitle, assistantDialogText);
 
       assistantChoices = document.createElement("div");

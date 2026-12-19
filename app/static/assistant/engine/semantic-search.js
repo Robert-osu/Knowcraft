@@ -50,13 +50,15 @@
 
   function entryTexts(entry) {
     const clean = value => String(value || "").replace(/\s+/g, " ").trim();
-    const questions = clean((entry.questions || []).join(". "));
-    const keywords = clean((entry.keywords || []).join(". "));
-    const summary = clean(entry.searchText || entry.answer || "");
     const channels = [];
-    if (questions) channels.push({ kind: "questions", text: questions, weight: 1 });
+    for (const question of Array.isArray(entry.questions) ? entry.questions : []) {
+      const text = clean(question);
+      if (text) channels.push({ kind: "question", text, weight: 1 });
+    }
+    const keywords = clean((entry.keywords || []).join(". "));
     if (keywords) channels.push({ kind: "keywords", text: keywords, weight: 0.94 });
-    if (summary && summary !== questions && summary !== keywords) {
+    const summary = clean(entry.searchText || entry.answer || "");
+    if (summary && !channels.some(channel => channel.text === summary)) {
       channels.push({ kind: "summary", text: summary, weight: 0.88 });
     }
     if (!channels.length) {

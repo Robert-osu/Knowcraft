@@ -246,6 +246,26 @@
     if (!best) return null;
     const keywordResult = root.searchKnowledge(cleanQuestion, knowledge);
     const keywordScore = keywordResult?.score || 0;
+
+    // A near-exact lexical match is stronger evidence than a tiny semantic
+    // embedding difference between unrelated knowledge entries.
+    if (keywordResult?.entry && keywordScore >= 0.78 && keywordResult.entry.id !== best.entry.id) {
+      mark("rankingAndHybridScoring", stageStartedAt);
+      timingsMs.total = Math.round((now() - searchStartedAt) * 100) / 100;
+      return {
+        entry: keywordResult.entry,
+        score: keywordScore,
+        semanticScore: best.semanticScore,
+        semanticMargin,
+        keywordScore,
+        keywordAgreement: true,
+        conceptAgreement: false,
+        matchedConcepts: [...matchedConcepts],
+        method: "hybrid-ontology-keyword-override",
+        timingsMs
+      };
+    }
+
     const keywordAgreement = keywordResult?.entry?.id === best.entry.id && keywordScore >= 0.25;
     const semanticMargin = second ? best.rankScore - second.rankScore : 1;
 

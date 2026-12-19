@@ -13,16 +13,16 @@
     return JSON.parse(JSON.stringify(value));
   }
 
+  function normalizeText(value) {
+    return String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
+  }
+
   function sourceFor(entry, factId) {
     const sources = Array.isArray(entry.sources) ? clone(entry.sources) : [];
     if (entry.verification?.review) {
       sources.push({ id: entry.verification.review, type: "review", reference: null });
     }
-    return {
-      entryId: entry.id || null,
-      references: sources,
-      factId: factId || null
-    };
+    return { entryId: entry.id || null, references: sources, factId: factId || null };
   }
 
   function makeFact(entry, key, value, options = {}) {
@@ -54,131 +54,233 @@
     return normalized;
   }
 
-  function buildRegistry(knowledge) {
+  function indexOntology(ontology) {
+    const concepts = Array.isArray(ontology?.concepts) ? ontology.concepts : [];
+    const byId = new Map(concepts.filter(item => item?.id).map(item => [item.id, item]));
+    const byAlias = new Map();
+    for (const concept of concepts) {
+      for (const alias of [concept.name, ...(concept.aliases || [])]) {
+        const key = normalizeText(alias);
+        if (!key) continue;
+        if (!byAlias.has(key)) byAlias.set(key, []);
+        byAlias.get(key).push(concept.id);
+      }
+    }
+    return { concepts, byId, byAlias };
+  }
+
+  function buildRegistry(knowledge, ontology = null) {
     const entries = Array.isArray(knowledge?.entries) ? knowledge.entries : [];
+    const ontologyIndex = indexOntology(ontology);
     const entities = [];
     const facts = [];
     const statements = [];
     const relations = [];
+    const factKeys = new Set();
+
+    // Ontology concepts are the canonical nodes. Their parent/target/capability
+    // links are retained as typed edges instead of being flattened into text.
+    for (const concept of ontologyIndex.concepts) {
+      entities.push({
+        id: concept.id,
+        name: concept.name || concept.id,
+        kind: concept.type || "concept",
+        parentId: concept.parent || null,
+        description: concept.description || "",
+        aliases: Array.isArray(concept.aliases) ? concept.aliases.slice() : [],
+        grammar: clone(concept.grammar || {}),
+        source: clone(concept.source || null),
+        verification: { status: concept.verification?.status || "unverified" },
+        ontology: true
+      });
+      if (concept.parent) relations.push({
+        id: "ontology:parent:" + concept.id,
+        from: concept.id, to: concept.parent, type: "is_a",
+        verification: { status: "verified" }, source: { registry: "game-concepts.json" }
+      });
+      for (const [relationType, target] of Object.entries(concept.relations || {})) {
+        const targets = Array.isArray(target) ? target : [target];
+        for (const targetId of targets) if (targetId) relations.push({
+          id: "ontology:" + relationType + ":" + concept.id + ":" + targetId,
+          from: concept.id, to: targetId, type: relationType,
+          verification: { status: "unverified" }, source: { registry: "game-concepts.json" }
+        });
+      }
+      for (const field of ["targets", "target_concepts", "default_targets", "capabilities", "actions"]) {
+        for (const targetId of Array.isArray(concept[field]) ? concept[field] : []) {
+          relations.push({
+            id: "ontology:" + field + ":" + concept.id + ":" + targetId,
+            from: concept.id, to: targetId, type: field,
+            verification: { status: "unverified" }, source: { registry: "game-concepts.json" }
+          });
+        }
+      }
+      if (concept.capability) relations.push({
+        id: "ontology:capability:" + concept.id + ":" + concept.capability,
+        from: concept.id, to: concept.capability, type: "uses_capability",
+        verification: { status: "unverified" }, source: { registry: "game-concepts.json" }
+      });
+    }
 
     for (const rawEntry of entries) {
       const entry = normalizeEntry(rawEntry);
       if (!entry) continue;
-      const entityId = entry.concept_refs?.[0] || entry.id;
+      const refs = Array.isArray(entry.concept_refs) ? entry.concept_refs.filter(Boolean) : [];
+      const concreteRef = refs.find(id => ontologyIndex.byId.get(id)?.type === "entity")
+        || refs.find(id => ontologyIndex.byId.has(id)) || entry.id;
       if (entry.facts && typeof entry.facts === "object") {
-        entities.push({
-          id: entityId,
+        const factEntity = {
+          id: concreteRef,
           entryId: entry.id,
           name: entry.facts.name || entry.facts.subject || entry.id,
           kind: entry.facts.kind || null,
           grammar: clone(entry.facts.grammar || {}),
           verification: clone(entry.verification),
-          source: sourceFor(entry, entry.id)
-        });
+          source: sourceFor(entry, entry.id),
+          ontology: false
+        };
+        const existing = entities.find(item => item.id === concreteRef);
+        if (existing) {
+          Object.assign(existing, {
+            entryId: entry.id,
+            name: factEntity.name,
+            kind: factEntity.kind,
+            grammar: factEntity.grammar,
+            verification: factEntity.verification,
+            factSource: factEntity.source
+          });
+        } else entities.push(factEntity);
 
         for (const [key, value] of Object.entries(entry.facts.properties || {})) {
-          if (["string", "number", "boolean"].includes(typeof value) || value === null) {
-            facts.push(makeFact(entry, "properties." + key, value, {
-              entityId, label: key, id: entry.id + ":properties." + key
-            }));
-          }
+          if (!["string", "number", "boolean"].includes(typeof value) && value !== null) continue;
+          const fact = makeFact(entry, "properties." + key, value, {
+            entityId: concreteRef, label: key, id: entry.id + ":properties:" + key
+          });
+          if (!factKeys.has(fact.id)) { facts.push(fact); factKeys.add(fact.id); }
         }
         for (const [key, record] of Object.entries(entry.facts.numericProperties || {})) {
           if (!record || typeof record.value !== "number" || !Number.isFinite(record.value)) continue;
-          facts.push(makeFact(entry, "numericProperties." + key, record.value, {
-            entityId, label: record.label || key, unit: record.unit,
+          const fact = makeFact(entry, "numericProperties." + key, record.value, {
+            entityId: concreteRef, label: record.label || key, unit: record.unit,
             aliases: record.aliases, id: entry.id + ":numeric:" + key
-          }));
+          });
+          if (!factKeys.has(fact.id)) { facts.push(fact); factKeys.add(fact.id); }
         }
         for (const [key, rule] of Object.entries(entry.facts.derivedProperties || {})) {
           if (!rule || !Array.isArray(rule.inputs)) continue;
           statements.push({
-            id: entry.id + ":derived:" + key,
-            entityId,
-            type: "derivation",
-            key,
-            rule: clone(rule),
-            verification: clone(entry.verification),
-            source: sourceFor(entry, key)
+            id: entry.id + ":derived:" + key, entityId: concreteRef,
+            type: "derivation", key, rule: clone(rule),
+            verification: clone(entry.verification), source: sourceFor(entry, key)
           });
         }
       }
 
-      for (const conceptId of Array.isArray(entry.concept_refs) ? entry.concept_refs : []) {
+      for (const conceptId of refs) {
         relations.push({
           id: entry.id + ":references:" + conceptId,
-          from: entry.id,
-          to: conceptId,
-          type: "references_concept",
-          verification: clone(entry.verification),
-          source: sourceFor(entry, conceptId)
+          from: entry.id, to: conceptId, type: "knowledge_about",
+          verification: clone(entry.verification), source: sourceFor(entry, conceptId)
         });
       }
 
       for (const part of Array.isArray(entry.knowledgeParts) ? entry.knowledgeParts : []) {
         if (!part || !String(part.text || "").trim()) continue;
         statements.push({
-          id: entry.id + ":statement:" + statements.length,
-          entityId,
-          type: "statement",
-          text: String(part.text).trim(),
-          status: part.status === "known" && status === "verified" ? "verified"
-            : part.status === "unknown" ? "unknown" : status,
-          verification: clone(entry.verification),
-          source: sourceFor(entry, entry.id)
+          id: entry.id + ":statement:" + statements.length, entityId: concreteRef,
+          type: "statement", text: String(part.text).trim(),
+          status: part.status === "known" && entry.verification.status === "verified" ? "verified"
+            : part.status === "unknown" ? "unknown" : entry.verification.status,
+          verification: clone(entry.verification), source: sourceFor(entry, entry.id)
         });
       }
-      if (status === "planned" && String(entry.plannedAnswer || "").trim()) {
+      if (entry.verification.status === "planned" && String(entry.plannedAnswer || "").trim()) {
         statements.push({
-          id: entry.id + ":planned",
-          entityId,
-          type: "statement",
-          text: String(entry.plannedAnswer).trim(),
-          status: "planned",
-          verification: clone(entry.verification),
-          source: sourceFor(entry, entry.id)
+          id: entry.id + ":planned", entityId: concreteRef, type: "statement",
+          text: String(entry.plannedAnswer).trim(), status: "planned",
+          verification: clone(entry.verification), source: sourceFor(entry, entry.id)
         });
       }
+    }
+
+    // Attach ontology labels and aliases to fact-bearing entities and create
+    // explicit entity-to-fact edges for graph traversal.
+    for (const fact of facts) {
+      relations.push({
+        id: "fact-link:" + fact.id, from: fact.entityId, to: fact.id,
+        type: "has_fact", verification: clone(fact.verification), source: fact.source
+      });
     }
 
     return {
       schema: "knowcraft.knowledge",
-      schemaVersion: 1,
-      language: knowledge?.language || "ru",
-      entities,
-      facts,
-      statements,
-      relations
+      schemaVersion: 2,
+      language: knowledge?.language || ontology?.language || "ru",
+      entities, concepts: ontologyIndex.concepts.map(clone),
+      facts, statements, relations,
+      ontologyVersion: ontology?.version ?? null
     };
   }
 
-  function normalize(knowledge) {
-    if (!knowledge || typeof knowledge !== "object") {
-      throw new TypeError("Knowledge base must be an object.");
-    }
+  function normalize(knowledge, ontology = null) {
+    if (!knowledge || typeof knowledge !== "object") throw new TypeError("Knowledge base must be an object.");
     const entries = Array.isArray(knowledge.entries) ? knowledge.entries.map(normalizeEntry).filter(Boolean) : [];
     const normalized = { ...knowledge, entries };
-    normalized.registry = buildRegistry(normalized);
+    normalized.registry = buildRegistry(normalized, ontology);
+    normalized.ontology = ontology || null;
     return normalized;
   }
 
   function toLogicFacts(registry) {
-    return (registry?.facts || [])
-      .filter(fact => fact.verification?.status === "verified")
+    return (registry?.facts || []).filter(fact => fact.verification?.status === "verified")
       .map(fact => ({
-        id: fact.id,
-        key: fact.key,
-        value: fact.value,
-        label: fact.label,
-        verification: fact.verification,
+        id: fact.id, key: fact.entityId + "." + fact.key, value: fact.value,
+        label: fact.label, verification: fact.verification,
         source: fact.source?.entryId || fact.id
       }));
   }
 
+  function getConcept(registry, id) {
+    return (registry?.concepts || []).find(concept => concept.id === id) || null;
+  }
+
+  function findConcepts(registry, query) {
+    const key = normalizeText(query);
+    if (!key) return [];
+    return (registry?.concepts || []).filter(concept =>
+      [concept.name, ...(concept.aliases || [])].some(alias => normalizeText(alias) === key)
+    );
+  }
+
+  function getEntityFacts(registry, entityId, options = {}) {
+    const includeUnverified = options.includeUnverified === true;
+    return (registry?.facts || []).filter(fact =>
+      fact.entityId === entityId && (includeUnverified || fact.verification?.status === "verified")
+    );
+  }
+
+  function compareEntities(registry, leftId, rightId) {
+    const left = (registry?.entities || []).find(item => item.id === leftId);
+    const right = (registry?.entities || []).find(item => item.id === rightId);
+    if (!left || !right) return { found: false, shared: [], different: [], unknown: [] };
+    const verified = entityId => getEntityFacts(registry, entityId)
+      .reduce((map, fact) => { map.set(fact.key, fact); return map; }, new Map());
+    const a = verified(leftId), b = verified(rightId);
+    const keys = new Set([...a.keys(), ...b.keys()]);
+    const shared = [], different = [], unknown = [];
+    for (const key of keys) {
+      const fa = a.get(key), fb = b.get(key);
+      if (fa && fb) {
+        if (JSON.stringify(fa.value) === JSON.stringify(fb.value)) shared.push({ key, value: fa.value });
+        else different.push({ key, left: fa.value, right: fb.value });
+      } else unknown.push({ key, knownFor: fa ? leftId : rightId });
+    }
+    return { found: true, left: { id: left.id, name: left.name }, right: { id: right.id, name: right.name }, shared, different, unknown };
+  }
+
   root.knowledgeSchema = Object.freeze({
-    normalize,
-    buildRegistry,
-    toLogicFacts,
+    normalize, buildRegistry, toLogicFacts, getConcept, findConcepts,
+    getEntityFacts, compareEntities,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))
   });
 })();

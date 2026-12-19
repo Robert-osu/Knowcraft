@@ -532,10 +532,36 @@
         corrections: correction.corrections || []
       };
     }
-    const [queryVector, prototypes] = await Promise.all([
-      root.embedAssistantTexts([classifiedText], "query: ").then(vectors => vectors[0]),
-      buildPrototypes()
-    ]);
+    let queryVector;
+    let prototypes;
+    try {
+      [queryVector, prototypes] = await Promise.all([
+        root.embedAssistantTexts([classifiedText], "query: ").then(vectors => vectors[0]),
+        buildPrototypes()
+      ]);
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Semantic intent classification unavailable:", error);
+      // Preserve useful question answering when the local model/worker cannot
+      // start. The downstream knowledge search has its own keyword fallback.
+      if (informationRequest || correctedInformationRequest) {
+        return {
+          intent: "gameplay",
+          mode: "information",
+          score: 0.4,
+          margin: 1,
+          method: "keyword-fallback",
+          correctedText: correction.corrections?.length ? correction.text : undefined,
+          corrections: correction.corrections || []
+        };
+      }
+      return {
+        intent: "unknown",
+        score: 0,
+        margin: 0,
+        method: "semantic-unavailable",
+        corrections: correction.corrections || []
+      };
+    }
 
     const exampleScores = prototypes.map(item => ({
       intent: item.intent,

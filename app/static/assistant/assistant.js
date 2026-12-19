@@ -214,8 +214,12 @@
   function buildConversationSummary() {
     const summary = root.conversationMemory?.getSummary?.();
     if (!summary) return "Пока мне нечего пересказать: в этой сессии ещё нет сохранённой истории разговора.";
-    const messages = (summary.userMessages || []).filter(Boolean);
-    if (!messages.length) return "Пока у меня недостаточно сохранённых реплик, чтобы надёжно пересказать наш разговор.";
+    const messages = (summary.userMessages || []).filter(value =>
+      Boolean(value) && !isConversationSummaryRequest(value)
+    );
+    if (!messages.length) {
+      return "Мы ещё не успели ничего обсудить. Можем поговорить о Knowcraft — например, об исследовании мира, добыче ресурсов, сканировании или развитии робота. Или можем выбрать любую другую тему. О чём тебе хотелось бы поговорить?";
+    }
     const excerpts = messages.slice(-4).map(value => {
       const text = String(value).replace(/\s+/g, " ").trim();
       return text.length > 150 ? text.slice(0, 147) + "…" : text;
@@ -319,6 +323,11 @@
     const currentRequest = Number.isInteger(event.detail?.requestId)
       ? event.detail.requestId
       : ++requestId;
+
+    if (isConversationSummaryRequest(question)) {
+      respond(buildConversationSummary());
+      return;
+    }
 
     if (handleAssistantCapabilities(question)) {
       respond(buildAssistantCapabilitiesAnswer());

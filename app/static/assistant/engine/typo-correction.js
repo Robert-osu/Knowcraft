@@ -214,11 +214,18 @@
     if (partOfSpeech === "noun") {
       const gender = lexicalGender ||
         (/[ая]$/u.test(lemma) ? "feminine" : /[ое]$/u.test(lemma) ? "neuter" : "masculine");
+      if (word.endsWith("и") && (lemma.endsWith("ия") || (lemma.endsWith("ь") && gender === "feminine"))) {
+        return {
+          gender,
+          number: "singular",
+          cases: ["genitive", "dative", "prepositional"]
+        };
+      }
       const pluralEndings = [
         ["ами", "instrumental"], ["ями", "instrumental"],
         ["ах", "prepositional"], ["ях", "prepositional"],
         ["ам", "dative"], ["ям", "dative"],
-        ["ов", "genitive"], ["ев", "genitive"], ["ей", "genitive"],
+        ["ов", "genitive"], ["ев", "genitive"],
         ["ы", "nominative"], ["и", "nominative"]
       ];
       for (const [ending, grammaticalCase] of pluralEndings) {
@@ -228,7 +235,7 @@
       }
 
       const singularEndings = [
-        ["ом", ["instrumental"]], ["ем", ["instrumental"]],
+        ["ом", ["instrumental"]], ["ем", ["instrumental"]], ["ью", ["instrumental"]], ["ей", ["instrumental"]],
         ["ой", ["instrumental"]], ["ою", ["instrumental"]],
         ["ами", ["instrumental"]], ["ями", ["instrumental"]],
         ["у", gender === "masculine" ? ["dative"] : ["accusative"]],

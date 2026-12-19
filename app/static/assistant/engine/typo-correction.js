@@ -124,7 +124,7 @@
       case "feminine-ya": {
         const stem = lemma.slice(0,-1);
         add(stem+"и", stem+"ю", stem+"ей");
-        add(stem+"ии", stem+"ий", stem+"иям", stem+"иями", stem+"иях");
+        add(stem+"и", stem+"ий", stem+"иям", stem+"иями", stem+"иях");
         break;
       }
       case "feminine-soft": {

@@ -138,19 +138,6 @@
     }
   }
 
-  async function describeProperties(properties, entity) {
-    const clauses = [];
-    const number = entity.plural ? "plural" : "singular";
-    const accusative = await inflectEntity(entity, "accusative", number);
-    const objectName = accusative || entity.object;
-    if (properties.occupiesCell === true) clauses.push(await realizeOccupancy(entity));
-    if (properties.passable === true) clauses.push(entity.through + " можно пройти");
-    if (properties.passable === false) clauses.push(entity.through + " пройти нельзя");
-    if (properties.minable === true) clauses.push(entity.minableObject + " можно добывать");
-    if (properties.minable === false) clauses.push(entity.minableObject + " нельзя добывать");
-    return clauses;
-  }
-
   async function buildAssertionPlan(properties, entity) {
     const assertions = [];
     const number = entity.plural ? "plural" : "singular";

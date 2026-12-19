@@ -16,7 +16,7 @@
     return words.some(word => normalized.includes(word));
   }
 
-  function resolveEntity(question, facts) {
+  async function resolveEntity(question, facts) {
     const grammar = facts.grammar || {};
     const words = getWords(question);
     const pluralForms = grammar.pluralForms || [];
@@ -26,8 +26,30 @@
     const pluralMatch = includesAny(words, pluralForms);
     if (!singularMatch && !pluralMatch) return null;
 
-    // Prefer plural only when a plural form is present and no singular form is present.
-    const plural = pluralMatch && !singularMatch;
+    let plural = pluralMatch && !singularMatch;
+    const morphology = root.morphologyEngine;
+    if (typeof morphology?.analyzeWord === "function") {
+      const tokens = [...String(question || "").matchAll(/[а-яё]+/giu)];
+      for (let index = 0; index < tokens.length; index++) {
+        const token = tokens[index];
+        const readings = await morphology.analyzeWord(token[0]);
+        const reading = readings.find(item => normalize(item.lemma) === normalize(facts.name) && item.partOfSpeech === "noun");
+        if (!reading) continue;
+        const features = reading.features || {};
+        const numbers = features.numbers || (features.number ? [features.number] : []);
+        if (numbers.length === 1) {
+          plural = numbers[0] === "plural";
+        } else if (numbers.length > 1) {
+          const before = String(question).slice(0, token.index).toLocaleLowerCase("ru");
+          const after = String(question).slice(token.index + token[0].length).toLocaleLowerCase("ru");
+          const genitiveCue = /(?:^|\\s)(?:у|около|возле|без|для|из|от|до|вокруг)\\s+$/u.test(before);
+          const pluralCue = /(?:^|\\s)(?:через|сквозь|между|эти|все)\\s+$/u.test(before)
+            || /^\\s+(?:занимают|находятся|стоят|лежат|могут)\\b/u.test(after);
+          plural = pluralCue && !genitiveCue;
+        }
+        break;
+      }
+    }
     const subject = plural ? grammar.pluralSubject : facts.subject;
     const kind = plural ? grammar.pluralKind : facts.kind;
     if (!subject || !kind) return null;
@@ -154,7 +176,7 @@
     const facts = entry?.facts;
     if (entry?.verification?.status !== "verified" || !facts?.subject || !facts.kind || !facts.name) return null;
 
-    const entity = resolveEntity(question, facts);
+    const entity = await resolveEntity(question, facts);
     if (!entity) return null;
 
     const numericFact = findNumericFact(question, facts);

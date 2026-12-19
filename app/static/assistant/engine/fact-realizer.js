@@ -75,12 +75,14 @@
   }
 
   function findNumericFact(question, facts) {
-    const words = getWords(question);
+    const normalizedQuestion = normalize(question);
     const numericProperties = facts.numericProperties || {};
     for (const [key, fact] of Object.entries(numericProperties)) {
       if (!fact || typeof fact.value !== "number" || !Number.isFinite(fact.value)) continue;
-      const labels = [key, fact.label, ...(fact.aliases || [])];
-      if (!includesAny(words, labels.flatMap(label => getWords(label)))) continue;
+      const labels = [key, fact.label, ...(fact.aliases || [])]
+        .map(normalize)
+        .filter(label => label.length >= 3);
+      if (!labels.some(label => normalizedQuestion.includes(label))) continue;
       return fact;
     }
     return null;

@@ -42,7 +42,28 @@
       .replace(/[^а-яa-z0-9]+/gi, " ")
       .trim()
       .replace(/\s+/g, " ");
-    return /^(а )?(что ты можешь рассказать|что можешь рассказать|о чем ты можешь рассказать|что ты знаешь|что ты умеешь|что ты можешь|чем ты можешь помочь|чем можешь помочь|какой помощи ты можешь оказать|какой помощи|какая помощь|какую помощь ты можешь оказать|какую помощь|в чем ты можешь помочь|в чем можешь помочь|с чем ты можешь помочь|с чем можешь помочь|чем именно ты можешь помочь|чем именно можешь помочь|какие у тебя возможности|какие темы ты знаешь)$/.test(phrase);
+    if (/^(а )?(что ты можешь рассказать|что можешь рассказать|о чем ты можешь рассказать|что ты знаешь|что ты умеешь|что ты можешь|чем ты можешь помочь|чем можешь помочь|какой помощи ты можешь оказать|какой помощи|какая помощь|какую помощь ты можешь оказать|какую помощь|в чем ты можешь помочь|в чем можешь помочь|с чем ты можешь помочь|с чем можешь помочь|чем именно ты можешь помочь|чем именно можешь помочь|какие у тебя возможности|какие темы ты знаешь)$/.test(phrase)) {
+      return true;
+    }
+    return false;
+  }
+
+  async function matchesAssistantCapabilitiesRequest(question) {
+    if (isAssistantCapabilitiesRequest(question)) return true;
+    if (typeof root.analyzeRussianText !== "function") return false;
+    try {
+      const analysis = await root.analyzeRussianText(question);
+      const normalized = String(analysis.normalizedText || "")
+        .toLocaleLowerCase("ru").replace(/ё/g, "е")
+        .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
+      // The noun is matched by lemma, so помощь/помощи/помощью share one route.
+      // The interrogative is recognized as a grammatical family, not a form list.
+      return /^(?:а )?(?:как[а-я]*|чем|в чем|с чем)(?: .*)?\bпомощь\b$/.test(normalized)
+        || /^(?:а )?(?:чем|с чем|в чем)(?: ты)? (?:мочь|уметь)? ?(?:помочь|помогать)$/.test(normalized);
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Capability morphology check unavailable:", error);
+      return false;
+    }
   }
 
   function buildAssistantCapabilitiesAnswer() {
@@ -84,6 +105,7 @@
     isSubstantiveConversationMessage,
     buildConversationSummary,
     isAssistantCapabilitiesRequest,
+    matchesAssistantCapabilitiesRequest,
     buildAssistantCapabilitiesAnswer,
     handleSmallTalk
   });

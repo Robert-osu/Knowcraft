@@ -98,8 +98,9 @@
     if (!contentWords.length || contentWords.length > 7) return null;
     // Every meaningful word must have appeared in the immediately preceding
     // assistant answer. This deliberately avoids reviving stale topics.
-    const previousWords = new Set(previous.split(" "));
-    if (!contentWords.every(word => previousWords.has(word))) return null;
+    const stem = word => word.replace(/(иями|ями|ами|ого|его|ому|ему|ыми|ими|иях|ах|ях|ов|ев|ей|ам|ям|ом|ем|ой|ый|ий|ая|ое|ые|ую|юю|ы|и|а|я|е|у|ю)$/u, "");
+    const previousWords = new Set(previous.split(" ").map(stem));
+    if (!contentWords.every(word => previousWords.has(stem(word)))) return null;
     // Do not reinterpret common conversational acknowledgements as topic echoes.
     if (/^(да|нет|ладно|хорошо|понятно|спасибо|ага|угу)$/.test(normalized)) return null;
     return "Поясни тему «" + normalized + "» в Knowcraft и расскажи, что она означает в игре.";

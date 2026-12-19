@@ -46,6 +46,12 @@ print("Speaker IDs:", speaker)
 print("Prepared[5]:", prepared[5])
 print("Type IDs:", type_ids)
 
+# Exact inputs for browser-side ONNX Runtime comparison.
+print("\\nBROWSER DURATION INPUTS:")
+print("TOKENS:", tokens.detach().cpu().tolist())
+print("SPEAKER:", speaker.detach().cpu().tolist())
+print("TYPE_IDS:", type_ids.detach().cpu().tolist())
+
 print("\nPITCH WRAPPER SOURCE:")
 try:
     print(inspect.getsource(type(model_data.pitch_predictor).forward))

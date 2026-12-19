@@ -151,6 +151,45 @@
     return clauses;
   }
 
+  async function buildAssertionPlan(properties, entity) {
+    const assertions = [];
+    const number = entity.plural ? "plural" : "singular";
+
+    if (properties.occupiesCell === true) {
+      assertions.push({
+        factKey: "properties.occupiesCell",
+        value: true,
+        text: await realizeOccupancy(entity)
+      });
+    }
+    if (typeof properties.passable === "boolean") {
+      assertions.push({
+        factKey: "properties.passable",
+        value: properties.passable,
+        text: properties.passable
+          ? entity.through + " можно пройти"
+          : entity.through + " пройти нельзя"
+      });
+    }
+    if (typeof properties.minable === "boolean") {
+      assertions.push({
+        factKey: "properties.minable",
+        value: properties.minable,
+        text: entity.minableObject + (properties.minable ? " можно добывать" : " нельзя добывать")
+      });
+    }
+
+    return {
+      entityId: entity.lemma,
+      realization: number,
+      assertions
+    };
+  }
+
+  function getAssertionText(plan) {
+    return plan.assertions.map(assertion => assertion.text).filter(Boolean);
+  }
+
   function findNumericFact(question, facts) {
     if (typeof root.factInference?.resolve === "function") {
       const resolved = root.factInference.resolve(question, facts);
@@ -204,7 +243,8 @@
     if (!type) return null;
 
     const properties = facts.properties || {};
-    const propertyClauses = await describeProperties(properties, entity);
+    const answerPlan = await buildAssertionPlan(properties, entity);
+    const propertyClauses = getAssertionText(answerPlan);
     let text = "";
 
     if (type === "description") {
@@ -249,7 +289,14 @@
       generated: true,
       realization: entity.plural ? "plural" : "singular",
       questionType: type,
-      sourceEntryId: entry.id
+      sourceEntryId: entry.id,
+      answerPlan: {
+        status: "verified",
+        entityId: answerPlan.entityId,
+        realization: answerPlan.realization,
+        assertions: answerPlan.assertions
+      },
+      factProvenance: answerPlan.assertions.map(assertion => assertion.factKey)
     };
   }
 

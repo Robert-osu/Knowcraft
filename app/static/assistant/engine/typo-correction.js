@@ -126,8 +126,11 @@
     }
     const lexicalEntry = { ...entry, lemma, partOfSpeech };
     const sharedFeatures = root.morphologyEngine?.featuresForForm(word, lexicalEntry);
+    const inferredFeatures = sharedFeatures && Object.keys(sharedFeatures).length
+      ? sharedFeatures
+      : inferMorphFeatures(word, lemma, partOfSpeech, entry.gender);
     const features = {
-      ...(sharedFeatures || inferMorphFeatures(word, lemma, partOfSpeech, entry.gender)),
+      ...inferredFeatures,
       ...(override?.features || {})
     };
     let analyses = morphologyIndex.get(word);

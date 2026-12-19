@@ -230,6 +230,17 @@
       const right = propertyText(item.key, item.right, false);
       return left && right ? matches[0].name + ": " + left + "; " + matches[1].name + ": " + right : null;
     }).filter(Boolean);
+    const usedKeys = new Set([
+      ...comparison.shared.filter(item => propertyText(item.key, item.value, true)).map(item => item.key),
+      ...comparison.different.filter(item => propertyText(item.key, item.left, false) && propertyText(item.key, item.right, false)).map(item => item.key)
+    ]);
+    const usedFacts = registry.facts.filter(fact =>
+      [matches[0].id, matches[1].id].includes(fact.entityId) &&
+      usedKeys.has(fact.key) && fact.verification?.status === "verified"
+    );
+    const expectedFactCount = usedKeys.size * 2;
+    if (usedKeys.size && usedFacts.length !== expectedFactCount) return null;
+
     const parts = [];
     if (shared.length) parts.push("Общее: " + shared.join("; ") + ".");
     if (differences.length) parts.push("Различия: " + differences.join("; ") + ".");
@@ -250,12 +261,12 @@
       generated: true,
       questionType: "concept-comparison",
       sourceEntryId: null,
-      factProvenance: [
-        ...registry.facts.filter(fact =>
-          [matches[0].id, matches[1].id].includes(fact.entityId) &&
-          fact.verification?.status === "verified"
-        ).map(fact => fact.id)
-      ]
+      factProvenance: usedFacts.map(fact => fact.id),
+      validation: {
+        status: usedFacts.length === expectedFactCount && expectedFactCount > 0 ? "verified" : "unverified",
+        reason: "comparison-source-facts-checked",
+        checkedAssertions: usedFacts.length
+      }
     };
   }
 

@@ -31,7 +31,7 @@
     const properties = facts.properties || {};
     const gender = grammar.gender;
     const pronoun = plural ? "них" : gender === "f" ? "неё" : gender === "m" || gender === "n" ? "него" : null;
-    const object = plural ? "их" : gender === "f" ? "их" : gender === "m" || gender === "n" ? "его" : null;
+    const object = plural ? "их" : gender === "f" ? "её" : gender === "m" || gender === "n" ? "его" : null;
     let text = null;
 
     if (/^(что такое|кто такой|кто такая|расскажи о|расскажи про)\s/.test(q)) {

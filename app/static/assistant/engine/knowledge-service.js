@@ -375,6 +375,9 @@
     realizePhrase(parts) {
       return root.factRealizer?.realizePhrase(parts) || Promise.resolve("");
     },
+    realizeCountedNoun(lemma, count, options) {
+      return root.morphologyEngine?.realizeCountedNoun(lemma, count, options) || Promise.resolve(null);
+    },
     evaluateLogic,
     getFactRegistry(knowledge) {
       return knowledge?.registry || root.knowledgeSchema?.buildRegistry(knowledge, knowledge?.ontology) || null;

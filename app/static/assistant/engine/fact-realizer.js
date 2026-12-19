@@ -142,11 +142,13 @@
     const assertions = [];
     const number = entity.plural ? "plural" : "singular";
 
-    if (properties.occupiesCell === true) {
+    if (typeof properties.occupiesCell === "boolean") {
       assertions.push({
         factKey: "properties.occupiesCell",
-        value: true,
-        text: await realizeOccupancy(entity)
+        value: properties.occupiesCell,
+        text: properties.occupiesCell
+          ? await realizeOccupancy(entity)
+          : entity.pronoun + " не занимает отдельную клетку"
       });
     }
     if (typeof properties.passable === "boolean") {

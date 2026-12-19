@@ -48,9 +48,22 @@
     });
   };
 
-  function entryText(entry) {
-    return String(entry.searchText || [...(entry.questions || []), ...(entry.keywords || []), entry.answer || ""].join(". "))
-      .replace(/\s+/g, " ").trim();
+  function entryTexts(entry) {
+    const clean = value => String(value || "").replace(/\s+/g, " ").trim();
+    const questions = clean((entry.questions || []).join(". "));
+    const keywords = clean((entry.keywords || []).join(". "));
+    const summary = clean(entry.searchText || entry.answer || "");
+    const channels = [];
+    if (questions) channels.push({ kind: "questions", text: questions, weight: 1 });
+    if (keywords) channels.push({ kind: "keywords", text: keywords, weight: 0.94 });
+    if (summary && summary !== questions && summary !== keywords) {
+      channels.push({ kind: "summary", text: summary, weight: 0.88 });
+    }
+    if (!channels.length) {
+      const fallback = clean(entry.answer || "");
+      if (fallback) channels.push({ kind: "summary", text: fallback, weight: 0.88 });
+    }
+    return channels;
   }
 
   // Knowledge objects may be recreated for every question (for example, when
@@ -61,19 +74,36 @@
   const queryVectorCache = new Map();
   const MAX_QUERY_CACHE = 64;
 
-  function knowledgeSignature(entries, texts) {
-    return entries.map((entry, index) => String(entry.id || index) + ":" + texts[index]).join("\n");
+  function knowledgeSignature(entries, channels) {
+    return entries.map((entry, index) =>
+      String(entry.id || index) + ":" + channels[index].map(channel => channel.kind + "=" + channel.text).join("|")
+    ).join("\n");
   }
 
   async function buildIndex(knowledge) {
     const entries = Array.isArray(knowledge?.entries) ? knowledge.entries : [];
     if (!entries.length) return [];
-    const texts = entries.map(entryText);
-    const signature = knowledgeSignature(entries, texts);
+    const channels = entries.map(entryTexts);
+    const signature = knowledgeSignature(entries, channels);
     if (indexedSignature === signature && indexPromise) return indexPromise;
     indexedSignature = signature;
-    indexPromise = root.embedAssistantTexts(texts, "passage: ")
-      .then(vectors => entries.map((entry, index) => ({ entry, vector: vectors[index] })))
+
+    const flattened = [];
+    channels.forEach((entryChannels, entryIndex) => {
+      entryChannels.forEach(channel => flattened.push({ entryIndex, ...channel }));
+    });
+    indexPromise = root.embedAssistantTexts(flattened.map(item => item.text), "passage: ")
+      .then(vectors => {
+        const grouped = entries.map(entry => ({ entry, vectors: [] }));
+        flattened.forEach((item, index) => {
+          grouped[item.entryIndex].vectors.push({
+            kind: item.kind,
+            weight: item.weight,
+            vector: vectors[index]
+          });
+        });
+        return grouped;
+      })
       .catch(error => {
         if (indexedSignature === signature) {
           indexedSignature = null;
@@ -110,10 +140,18 @@
     const index = await buildIndex(knowledge);
     if (!index.length) return null;
     const queryVector = await embedQuery(cleanQuestion);
-    const ranked = index.map(item => ({
-      entry: item.entry,
-      semanticScore: dot(queryVector, item.vector)
-    })).sort((a, b) => b.semanticScore - a.semanticScore);
+    const ranked = index.map(item => {
+      const channelScores = item.vectors.map(channel => ({
+        kind: channel.kind,
+        score: dot(queryVector, channel.vector) * channel.weight
+      })).sort((a, b) => b.score - a.score);
+      return {
+        entry: item.entry,
+        semanticScore: channelScores[0]?.score || 0,
+        matchedChannel: channelScores[0]?.kind || "none",
+        channelScores
+      };
+    }).sort((a, b) => b.semanticScore - a.semanticScore);
 
     const best = ranked[0];
     const second = ranked[1];

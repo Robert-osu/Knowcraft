@@ -278,9 +278,18 @@
         if (left === "они" && features.person === 3 && features.number === "plural") score = Math.max(score, 1.8);
       }
       if (analysis.partOfSpeech === "noun") {
-        if (/^(какая|эта|моя|твоя|одна)$/u.test(left) && features.gender === "feminine") score = Math.max(score, 0.8);
-        if (/^(какое|это|мое|твое|одно)$/u.test(left) && features.gender === "neuter") score = Math.max(score, 0.8);
-        if (/^(какой|этот|мой|твой|один)$/u.test(left) && features.gender === "masculine") score = Math.max(score, 0.8);
+        if (/^(какая|эта|моя|твоя|одна)$/u.test(left) && features.gender === "feminine" && features.number !== "plural") score = Math.max(score, 0.9);
+        if (/^(какое|это|мое|твое|одно)$/u.test(left) && features.gender === "neuter" && features.number !== "plural") score = Math.max(score, 0.9);
+        if (/^(какой|этот|мой|твой|один)$/u.test(left) && features.gender === "masculine" && features.number !== "plural") score = Math.max(score, 0.9);
+        if (/^(какие|эти|мои|твои|многие)$/u.test(left) && features.number === "plural") score = Math.max(score, 1.0);
+
+        const cases = features.cases || (features.case ? [features.case] : []);
+        const requiredCase = /^(к|ко)$/u.test(left) ? "dative" :
+          /^(без|для|из|от|до|около|у)$/u.test(left) ? "genitive" :
+          /^(о|об|обо|при)$/u.test(left) ? "prepositional" :
+          /^(над|под|между)$/u.test(left) ? "instrumental" : "";
+        if (requiredCase && cases.includes(requiredCase)) score = Math.max(score, 1.7);
+        if (requiredCase && cases.length && !cases.includes(requiredCase)) score -= 0.6;
       }
     }
     return score;

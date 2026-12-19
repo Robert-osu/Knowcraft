@@ -895,6 +895,7 @@
       candidate.semanticScore = baselineVector && index > 0
         ? (semanticSimilarity - 1) * 1.5
         : 0;
+      candidate.semanticAvailable = Boolean(baselineVector);
       candidate.finalScore = candidate.score + candidate.phraseScore + candidate.semanticScore;
     }
 
@@ -1017,7 +1018,7 @@
         diagnostics: {
           phraseScore: best.phraseScore || 0,
           semanticSimilarityScore: best.semanticScore || 0,
-          semanticScoringAvailable: Boolean(best.semanticScore || best.semanticScore === 0 && typeof root.embedAssistantTexts === "function")
+          semanticScoringAvailable: Boolean(best.semanticAvailable)
         }
       };
     } catch (error) {

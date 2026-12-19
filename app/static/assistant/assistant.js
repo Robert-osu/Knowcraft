@@ -76,6 +76,9 @@
       const match = previous.match(/(сканирование|добыча|эволюция|навык|кристалл|ресурс|робот|характеристика)/i);
       if (match) return "Что именно ты хочешь узнать о " + topics[match[1].toLocaleLowerCase("ru")] + "?";
     }
+    if (/^(?:а )?(?:что это|что значит|что означает|как это|как это работает|почему|зачем|а почему|а зачем|а как|и как|подробнее|расскажи подробнее|что дальше|а дальше)$/.test(normalized)) {
+      return "Поясни предыдущий ответ: «" + previous + "». Ответь на мой вопрос: " + String(value || "").trim();
+    }
     return null;
   }
   root.resolveEllipticalQuestion = resolveEllipticalQuestion;

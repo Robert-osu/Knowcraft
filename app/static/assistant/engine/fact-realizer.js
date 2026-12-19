@@ -202,6 +202,20 @@
     };
   }
 
+  function detectQuestionPolarity(question, type) {
+    const q = normalize(question);
+    if (type === "occupancy") {
+      return /(?:\\bне\\s+занима\\w*|\\bне\\s+зан\\w*\\s+клетк)/u.test(q) ? false : true;
+    }
+    if (type === "passability") {
+      return /(?:\\bнепроходим\\w*|\\bне\\s+проходим\\w*|\\bнельзя\\s+(?:пройти|проехать)|\\bневозможно\\s+(?:пройти|проехать))/u.test(q) ? false : true;
+    }
+    if (type === "minability") {
+      return /(?:\\bне\\s+добываем\\w*|\\bнедобываем\\w*|\\bнельзя\\s+(?:добыть|добывать)|\\bневозможно\\s+(?:добыть|добывать))/u.test(q) ? false : true;
+    }
+    return true;
+  }
+
   function findNumericFact(question, facts) {
     if (typeof root.factInference?.resolve === "function") {
       const resolved = root.factInference.resolve(question, facts);
@@ -253,6 +267,7 @@
 
     const type = detectQuestionType(question);
     if (!type) return null;
+    const expectedValue = detectQuestionPolarity(question, type);
 
     const properties = facts.properties || {};
     let answerPlan = await buildAssertionPlan(properties, entity);
@@ -288,22 +303,26 @@
       if (!assertion) return null;
       const objectName = await inflectEntity(entity, "accusative", entity.plural ? "plural" : "singular");
       const throughPhrase = entity.plural ? entity.through : "через " + (objectName || entity.lemma);
-      text = assertion.value
-        ? "Да, " + throughPhrase + " можно пройти."
-        : "Нет, " + throughPhrase + " пройти нельзя.";
+      const statement = assertion.value
+        ? throughPhrase + " можно пройти."
+        : throughPhrase + " пройти нельзя.";
+      text = (assertion.value === expectedValue ? "Да, " : "Нет, ") + statement;
     } else if (type === "minability") {
       const assertion = selectedByKey["properties.minable"];
       if (!assertion) return null;
       const objectName = await inflectEntity(entity, "accusative", entity.plural ? "plural" : "singular");
-      text = assertion.value
-        ? "Да, можно добывать " + (objectName || entity.object) + "."
-        : "Нет, добывать " + (objectName || entity.object) + " нельзя.";
+      const statement = assertion.value
+        ? "можно добывать " + (objectName || entity.object) + "."
+        : "добывать " + (objectName || entity.object) + " нельзя.";
+      text = (assertion.value === expectedValue ? "Да, " : "Нет, ") + statement;
     } else if (type === "occupancy") {
       const assertion = selectedByKey["properties.occupiesCell"];
       if (!assertion) return null;
-      text = assertion.value
-        ? "Да, " + (await realizeOccupancy(entity)).toLocaleLowerCase("ru") + "."
-        : "Нет, объект не занимает отдельную клетку.";
+      const subject = entity.subject;
+      const statement = assertion.value
+        ? (await realizeOccupancy(entity)).toLocaleLowerCase("ru") + "."
+        : subject + " не занимает отдельную клетку.";
+      text = (assertion.value === expectedValue ? "Да, " : "Нет, ") + statement;
     }
 
     if (!text) return null;
@@ -316,6 +335,7 @@
       generated: true,
       realization: entity.plural ? "plural" : "singular",
       questionType: type,
+      questionPolarity: expectedValue ? "positive" : "negative",
       sourceEntryId: entry.id,
       answerPlan: {
         status: "verified",

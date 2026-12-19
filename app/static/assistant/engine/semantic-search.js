@@ -49,28 +49,50 @@
   };
 
   function entryText(entry) {
-    return [...(entry.questions || []), ...(entry.keywords || []), entry.answer || ""].join(". ");
+    return String(entry.searchText || [...(entry.questions || []), ...(entry.keywords || []), entry.answer || ""].join(". "))
+      .replace(/\\s+/g, " ").trim();
   }
 
-  let indexedKnowledge = null;
+  // Knowledge objects may be recreated for every question (for example, when
+  // live skill progress is attached). Cache by the actual searchable content,
+  // not by object identity, so unchanged entries are embedded only once.
+  let indexedSignature = null;
   let indexPromise = null;
+  const queryVectorCache = new Map();
+  const MAX_QUERY_CACHE = 64;
+
+  function knowledgeSignature(entries, texts) {
+    return entries.map((entry, index) => String(entry.id || index) + ":" + texts[index]).join("\\n");
+  }
 
   async function buildIndex(knowledge) {
-    if (indexedKnowledge === knowledge && indexPromise) return indexPromise;
-    indexedKnowledge = knowledge;
-    indexPromise = (async () => {
-      const entries = Array.isArray(knowledge?.entries) ? knowledge.entries : [];
-      if (!entries.length) return [];
-      const vectors = await root.embedAssistantTexts(entries.map(entryText), "passage: ");
-      return entries.map((entry, index) => ({ entry, vector: vectors[index] }));
-    })().catch(error => {
-      if (indexedKnowledge === knowledge) {
-        indexedKnowledge = null;
-        indexPromise = null;
-      }
-      throw error;
-    });
+    const entries = Array.isArray(knowledge?.entries) ? knowledge.entries : [];
+    if (!entries.length) return [];
+    const texts = entries.map(entryText);
+    const signature = knowledgeSignature(entries, texts);
+    if (indexedSignature === signature && indexPromise) return indexPromise;
+    indexedSignature = signature;
+    indexPromise = root.embedAssistantTexts(texts, "passage: ")
+      .then(vectors => entries.map((entry, index) => ({ entry, vector: vectors[index] })))
+      .catch(error => {
+        if (indexedSignature === signature) {
+          indexedSignature = null;
+          indexPromise = null;
+        }
+        throw error;
+      });
     return indexPromise;
+  }
+
+  async function embedQuery(question) {
+    const key = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\\s+/g, " ").trim();
+    if (queryVectorCache.has(key)) return queryVectorCache.get(key);
+    const [vector] = await root.embedAssistantTexts([question], "query: ");
+    queryVectorCache.set(key, vector);
+    if (queryVectorCache.size > MAX_QUERY_CACHE) {
+      queryVectorCache.delete(queryVectorCache.keys().next().value);
+    }
+    return vector;
   }
 
   function dot(a, b) {
@@ -87,7 +109,7 @@
 
     const index = await buildIndex(knowledge);
     if (!index.length) return null;
-    const [queryVector] = await root.embedAssistantTexts([cleanQuestion], "query: ");
+    const queryVector = await embedQuery(cleanQuestion);
     const ranked = index.map(item => ({
       entry: item.entry,
       semanticScore: dot(queryVector, item.vector)
@@ -98,17 +120,19 @@
     if (!best) return null;
     const keywordResult = root.searchKnowledge(cleanQuestion, knowledge);
     const keywordScore = keywordResult?.score || 0;
-    const keywordAgreement = keywordResult?.entry?.id === best.entry.id && keywordScore >= 0.35;
+    const keywordAgreement = keywordResult?.entry?.id === best.entry.id && keywordScore >= 0.25;
     const semanticMargin = second ? best.semanticScore - second.semanticScore : 1;
 
-    if (queryTerms.length === 1 && (!keywordAgreement || semanticMargin < 0.04)) return null;
+    // A strong lexical match may rescue a semantically close result, while a
+    // semantic match remains useful when wording differs substantially.
+    const normalizedSemantic = Math.max(0, Math.min(1, (best.semanticScore - 0.25) / 0.55));
+    const lexicalBoost = keywordAgreement ? Math.min(0.22, keywordScore * 0.22) : 0;
+    const score = Math.min(1, normalizedSemantic * 0.82 + lexicalBoost);
+
+    if (queryTerms.length === 1 && (!keywordAgreement || semanticMargin < 0.025)) return null;
     if (!keywordAgreement && best.semanticScore < 0.62) return null;
     if (!keywordAgreement && semanticMargin < 0.025 && best.semanticScore < 0.72) return null;
 
-    const normalizedSemantic = Math.max(0, Math.min(1, (best.semanticScore - 0.25) / 0.55));
-    const score = keywordAgreement
-      ? normalizedSemantic * 0.65 + keywordScore * 0.35
-      : normalizedSemantic * 0.8;
     return {
       entry: best.entry, score, semanticScore: best.semanticScore, semanticMargin,
       keywordScore, keywordAgreement, method: "hybrid"

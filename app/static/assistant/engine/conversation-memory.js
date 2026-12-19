@@ -4,6 +4,7 @@
   const MAX_TURNS = 16, MAX_FACTS = 32, MAX_TEXT = 420;
   const turns = [];
   const facts = new Map();
+  const onceKeys = new Set();
   let currentTopic = null, sequence = 0, lastAssistantAct = null;
   let knowledgeContext = null;
 
@@ -34,6 +35,8 @@
   function addTurn(role, text, metadata = {}) {
     const value = clean(text);
     if (!value) return;
+    if (metadata.onceKey && onceKeys.has(metadata.onceKey)) return;
+    if (metadata.onceKey) onceKeys.add(metadata.onceKey);
     // Loading/progress messages are not part of the meaningful conversation.
     if (role === "assistant" && /^(сейчас (определю|попробую)|приняла\. ищу|сохраняю текущие координаты|прокладываю путь|ищу точку)/i.test(value)) return;
     const turn = { role, text: value, topic: metadata.topic || null, timestamp: ++sequence };
@@ -118,6 +121,6 @@
     getKnowledgeContext() {
       return knowledgeContext ? { ...knowledgeContext, items: [...knowledgeContext.items] } : null;
     },
-    clear() { turns.length = 0; facts.clear(); currentTopic = null; lastAssistantAct = null; knowledgeContext = null; }
+    clear() { turns.length = 0; facts.clear(); onceKeys.clear(); currentTopic = null; lastAssistantAct = null; knowledgeContext = null; }
   });
 })();

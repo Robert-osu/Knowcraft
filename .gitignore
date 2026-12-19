@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+data/devroadmap.db
+data/devroadmap.db-shm
+data/devroadmap.db-wal

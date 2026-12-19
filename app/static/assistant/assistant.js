@@ -229,6 +229,19 @@
     return answer;
   }
 
+  function handleAssistantCapabilities(question) {
+    const phrase = String(question || "").toLocaleLowerCase("ru")
+      .replace(/ё/g, "е")
+      .replace(/[^а-яa-z0-9]+/gi, " ")
+      .trim()
+      .replace(/\s+/g, " ");
+    return /^(а )?(что ты можешь рассказать|что можешь рассказать|о чем ты можешь рассказать|что ты знаешь|что ты умеешь|что ты можешь|чем ты можешь помочь|чем можешь помочь|какие у тебя возможности|какие темы ты знаешь)$/.test(phrase);
+  }
+
+  function buildAssistantCapabilitiesAnswer() {
+    return "Я могу рассказать о Knowcraft и помочь разобраться в его механиках: исследовании мира, управлении роботом, добыче кристаллов и скал, сканировании, характеристиках, навыках и эволюции. Могу объяснять, как работают игровые системы, подсказывать команды для робота и отвечать на вопросы о твоём прогрессе. Также могу поддержать обычный разговор и помнить недавний контекст нашей беседы. Что из этого тебе интересно?";
+  }
+
   function handleSmallTalk(intent, question) {
     const replies = {
       greeting: "Привет! Можешь спросить меня о механиках Knowcraft или просто поболтать.",
@@ -306,6 +319,11 @@
     const currentRequest = Number.isInteger(event.detail?.requestId)
       ? event.detail.requestId
       : ++requestId;
+
+    if (handleAssistantCapabilities(question)) {
+      respond(buildAssistantCapabilitiesAnswer());
+      return;
+    }
 
     const conversationalReply = root.conversationMemory?.resolveAssistantReply?.(question);
     if (conversationalReply?.type === "offer_reply") {

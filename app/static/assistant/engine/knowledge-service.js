@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-6";
+  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-7";
   const skillDefinitionsUrl = "/static/worlds/2d/evolution/shared/skills.json";
   let knowledgePromise = null;
   let skillDefinitionsPromise = null;
@@ -131,7 +131,8 @@
 
   function assessKnowledgeEvidence(result) {
     if (!result?.entry) return { decision: "unknown", confidence: 0, reason: "no-evidence" };
-    if (result.entry.verification?.status !== "verified") {
+    const status = result.entry.verification?.status;
+    if (status !== "verified" && !(status === "planned" && result.entry.plannedAnswer)) {
       return { decision: "unknown", confidence: 0, reason: "entry-not-source-verified" };
     }
     const lexical = Number(result.keywordScore ?? result.score ?? 0);
@@ -204,7 +205,9 @@
     }
     if (!result) return null;
     const evidence = assessKnowledgeEvidence(result);
-    const answer = formatEvidenceAwareAnswer(result.entry);
+    const answer = result.entry.verification?.status === "planned"
+      ? { text: result.entry.plannedAnswer, knownParts: 0, unknownParts: 1, partial: false }
+      : formatEvidenceAwareAnswer(result.entry);
     return { ...result, knowledgeEvidence: evidence, knowledgeAnswer: answer };
   }
 

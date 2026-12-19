@@ -192,21 +192,32 @@
   }
 
   root.searchKnowledgeSemantically = async function searchKnowledgeSemantically(question, knowledge) {
+    const searchStartedAt = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+    const timingsMs = {};
+    const now = () => typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+    const mark = (name, startedAt) => { timingsMs[name] = Math.round((now() - startedAt) * 100) / 100; };
     const cleanQuestion = String(question || "").trim();
     const queryTerms = cleanQuestion.toLocaleLowerCase("ru").replace(/ё/g, "е")
       .match(/[A-Za-zА-Яа-яЁё0-9]+/g) || [];
     if (cleanQuestion.replace(/[^A-Za-zА-Яа-яЁё0-9]/g, "").length < 3) return null;
 
+    let stageStartedAt = now();
     const ontology = await root.loadGameOntology();
+    mark("ontologyLoad", stageStartedAt);
     const conceptMap = getConceptMap(ontology);
     const matchedConcepts = matchQueryConcepts(cleanQuestion, ontology);
     const expandedConcepts = new Set(matchedConcepts);
     for (const id of matchedConcepts) {
       for (const ancestor of conceptLineage(id, conceptMap)) expandedConcepts.add(ancestor.id);
     }
+    stageStartedAt = now();
     const index = await buildIndex(knowledge, ontology);
+    mark("knowledgeIndexBuild", stageStartedAt);
     if (!index.length) return null;
+    stageStartedAt = now();
     const queryVector = await embedQuery(cleanQuestion);
+    mark("queryEmbedding", stageStartedAt);
+    stageStartedAt = now();
     const ranked = index.map(item => {
       const channelScores = item.vectors.map(channel => ({
         kind: channel.kind,
@@ -246,6 +257,8 @@
     // descendants/ancestors without overriding a weak semantic match.
     const conceptBoost = best.conceptAgreement ? 0.12 : 0;
     const score = Math.min(1, normalizedSemantic * 0.76 + lexicalBoost + conceptBoost);
+    mark("rankingAndHybridScoring", stageStartedAt);
+    timingsMs.total = Math.round((now() - searchStartedAt) * 100) / 100;
 
     if (queryTerms.length === 1 && !keywordAgreement && !best.conceptAgreement) return null;
     if (queryTerms.length === 1 && semanticMargin < 0.025 && !best.conceptAgreement) return null;
@@ -254,7 +267,8 @@
 
     return {
       entry: best.entry, score, semanticScore: best.semanticScore, semanticMargin,
-      keywordScore, keywordAgreement, conceptAgreement: best.conceptAgreement, matchedConcepts: [...matchedConcepts], method: "hybrid-ontology"
+      keywordScore, keywordAgreement, conceptAgreement: best.conceptAgreement, matchedConcepts: [...matchedConcepts],
+      method: "hybrid-ontology", timingsMs
     };
   };
 

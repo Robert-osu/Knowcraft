@@ -201,7 +201,7 @@
       }
       return;
     }
-    root.conversationMemory?.addTurn("assistant", output);
+    root.conversationMemory?.addTurn("assistant", output, { act: options.act, topic: options.topic });
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text: output } }));
   }
 
@@ -325,12 +325,16 @@
       : ++requestId;
 
     if (isConversationSummaryRequest(question)) {
-      respond(buildConversationSummary());
+      const summary = root.conversationMemory?.getSummary?.();
+      const hasPriorMessages = (summary?.userMessages || []).some(value =>
+        Boolean(value) && !isConversationSummaryRequest(value)
+      );
+      respond(buildConversationSummary(), { act: hasPriorMessages ? "answer" : "offer" });
       return;
     }
 
     if (handleAssistantCapabilities(question)) {
-      respond(buildAssistantCapabilitiesAnswer());
+      respond(buildAssistantCapabilitiesAnswer(), { act: "offer" });
       return;
     }
 

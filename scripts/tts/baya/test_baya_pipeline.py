@@ -100,6 +100,33 @@ if accentor is not None:
                 print(inspect.getsource(method))
             except Exception as error:
                 print("SOURCE UNAVAILABLE:", repr(error))
+    # Inspect the two actual SileroStress components and their backing resources.
+    print("\\nSTRESS COMPONENTS:")
+    for component_name in ("accentor", "homosolver"):
+        component = getattr(accentor, component_name, None)
+        print("\\nCOMPONENT:", component_name, repr(component))
+        if component is None:
+            continue
+        component_type = type(component)
+        print("TYPE:", component_type)
+        print("MODULE:", getattr(component_type, "__module__", None))
+        try:
+            print("SOURCE FILE:", inspect.getfile(component_type))
+        except Exception as error:
+            print("SOURCE FILE UNAVAILABLE:", repr(error))
+        try:
+            print("CLASS SOURCE:")
+            print(inspect.getsource(component_type))
+        except Exception as error:
+            print("CLASS SOURCE UNAVAILABLE:", repr(error))
+        try:
+            state = vars(component)
+            print("OBJECT STATE:")
+            for key, value in state.items():
+                rendered = repr(value)
+                print(key + ":", rendered[:12000])
+        except Exception as error:
+            print("OBJECT STATE UNAVAILABLE:", repr(error))
 for name in ("phons", "phon_sep", "symbols", "accentor", "lang"):
     try:
         value = getattr(package, name)

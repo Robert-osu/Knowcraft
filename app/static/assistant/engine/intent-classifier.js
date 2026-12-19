@@ -227,7 +227,7 @@
         console.warn("[Knowcraft assistant] Morphology normalization unavailable:", error);
         return { normalizedText: classificationText, tokens: [] };
       })
-      : { normalizedText: correction.text || value, tokens: [] };
+      : { normalizedText: classificationText, tokens: [] };
     const morphologyText = normalizeText(morphology.normalizedText || classificationText);
 
     if (classifiedText.replace(/[^a-zа-я0-9]/gi, "").length < 3) {

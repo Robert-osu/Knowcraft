@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-9";
+  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-10";
   const skillDefinitionsUrl = "/static/worlds/2d/evolution/shared/skills.json";
   let knowledgePromise = null;
   let skillDefinitionsPromise = null;
@@ -183,7 +183,9 @@
   }
 
   function evaluateLogic(facts, rules) {
-    return root.logicEngine?.evaluate(facts, rules) || {
+    const records = Array.isArray(facts) ? facts
+      : root.knowledgeSchema?.toLogicFacts(facts?.registry || facts) || [];
+    return root.logicEngine?.evaluate(records, rules) || {
       facts: [], conclusions: [], conflicts: [], appliedRules: [], rejectedRules: [], complete: false
     };
   }
@@ -227,6 +229,9 @@
     addSkillKnowledge,
     findAnswer,
     buildFactAnswer,
-    evaluateLogic
+    evaluateLogic,
+    getFactRegistry(knowledge) {
+      return knowledge?.registry || root.knowledgeSchema?.buildRegistry(knowledge) || null;
+    }
   });
 })();

@@ -457,18 +457,21 @@
         matchedConcepts: result?.matchedConcepts || [],
         matchedEntryId: result?.entry?.id || null,
         matchedTopic: result?.entry?.topic || null,
-        semanticTimingsMs: result?.timingsMs || null
+        semanticTimingsMs: result?.timingsMs || null,
+        knowledgeConfidence: result?.knowledgeEvidence?.confidence ?? 0,
+        knowledgeDecision: result?.knowledgeEvidence?.decision || "unknown",
+        knowledgeEvidenceReason: result?.knowledgeEvidence?.reason || "no-evidence"
       });
 
-      if (!result || root.getConfidenceLevel(result.score) === "low") {
-        respond("Пока не нашла точного ответа. Попробуй сформулировать вопрос иначе или уточни, о какой механике игры идёт речь.");
+      if (!result || result.knowledgeEvidence?.decision !== "answer") {
+        respond("Я пока не знаю этого факта: в моей базе нет достаточно надёжного подтверждения. Это не означает, что факт неверен или что такой механики не существует.");
         return;
       }
       rememberAnswer(result, knowledge.entries.filter(entry => String(entry.id || "").startsWith("skill-")).map(entry => ({
         name: entry.answer?.split(".")[0] || entry.id.replace(/^skill-/, "")
       })));
-      if (root.getConfidenceLevel(result.score) === "medium") {
-        respond("Возможно, ты имеешь в виду тему «" + result.entry.topic + "». " + result.entry.answer, { vary: true, key: "knowledge:" + result.entry.id });
+      if (result.knowledgeEvidence?.level === "medium") {
+        respond("По найденным сведениям, вероятно, речь о теме «" + result.entry.topic + "». " + result.entry.answer, { vary: true, key: "knowledge:" + result.entry.id });
         return;
       }
       respond(result.entry.answer, { vary: true, key: "knowledge:" + result.entry.id });

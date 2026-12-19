@@ -205,13 +205,13 @@
   function detectQuestionPolarity(question, type) {
     const q = normalize(question);
     if (type === "occupancy") {
-      return /(?:\\bне\\s+занима\\w*|\\bне\\s+зан\\w*\\s+клетк)/u.test(q) ? false : true;
+      return /(?:\bне\s+занима\w*|\bне\s+зан\w*\s+клетк)/u.test(q) ? false : true;
     }
     if (type === "passability") {
-      return /(?:\\bнепроходим\\w*|\\bне\\s+проходим\\w*|\\bнельзя\\s+(?:пройти|проехать)|\\bневозможно\\s+(?:пройти|проехать))/u.test(q) ? false : true;
+      return /(?:\bнепроходим\w*|\bне\s+проходим\w*|\bнельзя\s+(?!ли\b)(?:пройти|проехать)|\bневозможно\s+(?:пройти|проехать))/u.test(q) ? false : true;
     }
     if (type === "minability") {
-      return /(?:\\bне\\s+добываем\\w*|\\bнедобываем\\w*|\\bнельзя\\s+(?:добыть|добывать)|\\bневозможно\\s+(?:добыть|добывать))/u.test(q) ? false : true;
+      return /(?:\bне\s+добываем\w*|\bнедобываем\w*|\bнельзя\s+(?!ли\b)(?:добыть|добывать)|\bневозможно\s+(?:добыть|добывать))/u.test(q) ? false : true;
     }
     return true;
   }

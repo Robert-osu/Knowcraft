@@ -164,9 +164,12 @@
     return knowledgePromise;
   }
 
-  function respond(text) {
-    root.conversationMemory?.addTurn("assistant", text);
-    window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text } }));
+  function respond(text, options = {}) {
+    const output = options.vary && typeof root.varyResponse === "function"
+      ? root.varyResponse(text, options.key || "assistant")
+      : text;
+    root.conversationMemory?.addTurn("assistant", output);
+    window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text: output } }));
   }
 
   function isConversationSummaryRequest(value) {
@@ -215,7 +218,7 @@
         return true;
       }
     }
-    respond(replies[intent]);
+    respond(replies[intent], { vary: true, key: "smalltalk:" + intent });
     return true;
   }
 
@@ -396,10 +399,10 @@
         name: entry.answer?.split(".")[0] || entry.id.replace(/^skill-/, "")
       })));
       if (root.getConfidenceLevel(result.score) === "medium") {
-        respond("Возможно, ты имеешь в виду тему «" + result.entry.topic + "». " + result.entry.answer);
+        respond("Возможно, ты имеешь в виду тему «" + result.entry.topic + "». " + result.entry.answer, { vary: true, key: "knowledge:" + result.entry.id });
         return;
       }
-      respond(result.entry.answer);
+      respond(result.entry.answer, { vary: true, key: "knowledge:" + result.entry.id });
     } catch (error) {
       console.error("[Knowcraft assistant]", error);
       if (currentRequest === requestId) {

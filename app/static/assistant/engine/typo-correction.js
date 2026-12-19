@@ -333,7 +333,8 @@
     const before = fullText.slice(Math.max(0, start - 2), start);
     const after = fullText.slice(end, Math.min(fullText.length, end + 2));
     // Do not rewrite words embedded in URLs, email-like strings, paths or coordinates.
-    if (/[/:@.\\\\-\\d]$/u.test(before) || /^[/:@.\\\\-\\d]/u.test(after)) {
+    if (/[/:@.-]$/u.test(before) || /\\\\$/u.test(before) || /\\d$/u.test(before) ||
+        /^[/:@.-]/u.test(after) || /^\\\\/u.test(after) || /^\\d/u.test(after)) {
       return true;
     }
     // Preserve text explicitly enclosed in quotation marks.

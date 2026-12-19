@@ -178,36 +178,8 @@
     };
   }
 
-  // A small deterministic realizer. Grammar metadata describes words, not new facts.
-  // Return null for unsupported forms so the curated answer remains available.
   function buildFactAnswer(question, entry) {
-    const f = entry?.facts;
-    if (entry?.verification?.status !== "verified" || !f?.subject || !f.kind) return null;
-    const q = String(question || "").toLowerCase().replace(/ё/g, "е").trim();
-    const name = String(f.name || "").toLowerCase().replace(/ё/g, "е");
-    const words = q.match(/[а-яa-z]+/g) || [];
-    const forms = [name, ...(f.grammar?.forms || [])].map(x => String(x).toLowerCase().replace(/ё/g, "е"));
-    if (!name || !words.some(w => forms.includes(w))) return null;
-    const p = f.properties || {};
-    const gender = f.grammar?.gender;
-    const pronoun = gender === "f" ? "неё" : gender === "m" || gender === "n" ? "него" : null;
-    const object = gender === "f" ? "её" : gender === "m" || gender === "n" ? "его" : null;
-    const subject = f.subject;
-    let text = null;
-    if (/^(что такое|кто такой|кто такая|расскажи о|расскажи про)\s/.test(q)) {
-      const parts = [subject + " — " + f.kind + "."];
-      if (p.occupiesCell === true) parts.push("Объект занимает клетку.");
-      if (p.passable === false) parts.push(pronoun ? "Через " + pronoun + " нельзя пройти." : "Через этот объект нельзя пройти.");
-      if (p.minable === true) parts.push(object ? "Можно добывать " + object + "." : "Этот объект можно добывать.");
-      text = parts.join(" ");
-    } else if (/^(можно ли|можно|нельзя ли)\s+(пройти|проходить|проехать)\s/.test(q) && typeof p.passable === "boolean") {
-      const through = pronoun ? "через " + pronoun : "через этот объект";
-      text = p.passable ? "Да, " + through + " можно пройти." : "Нет, " + through + " пройти нельзя.";
-    } else if (/^(можно ли|можно|нельзя ли)\s+(добыть|добывать)\s/.test(q) && typeof p.minable === "boolean") {
-      const target = object || "этот объект";
-      text = p.minable ? "Да, можно добывать " + target + "." : "Нет, нельзя добывать " + target + ".";
-    }
-    return text ? { text, knownParts: 1, unknownParts: 0, partial: false, generated: true } : null;
+    return root.factRealizer?.buildFactAnswer(question, entry) || null;
   }
 
   async function findAnswer(question, knowledge) {

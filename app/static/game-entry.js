@@ -48,7 +48,8 @@
   ];
 
   versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
-  versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-32");
+  versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=morphology-engine-1");
+  versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-33");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-3");
   versionedScripts.push("/static/assistant/engine/command-router.js?v=command-router-2");

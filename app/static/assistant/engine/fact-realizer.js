@@ -115,7 +115,10 @@
         partial: false,
         generated: true,
         realization: entity.plural ? "plural" : "singular",
-        questionType: "numeric-property",
+        questionType: numericFact.origin === "derived" ? "derived-numeric-property" : "numeric-property",
+        factOrigin: numericFact.origin || "stored",
+        factFormula: numericFact.formula || null,
+        factProvenance: Array.isArray(numericFact.provenance) ? numericFact.provenance : [numericFact.key].filter(Boolean),
         sourceEntryId: entry.id
       };
     }

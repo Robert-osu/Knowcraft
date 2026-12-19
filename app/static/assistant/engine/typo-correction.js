@@ -904,35 +904,31 @@
     return preserveCase(rawWord, best.word);
   }
 
+  // Public morphology API is owned by morphology-engine.js. Keep these
+  // historical names as compatibility adapters for existing callers.
   root.analyzeRussianWord = async function analyzeRussianWord(value) {
+    if (typeof root.morphologyEngine?.analyzeWord === "function") return root.morphologyEngine.analyzeWord(value);
     const dictionary = await loadDictionary();
     return analyzeMorphology(value, dictionary);
   };
 
-  // Build a morphology-aware representation without destroying the original
-  // wording. Only replace a token when the project lexicon gives one clear lemma.
   root.analyzeRussianText = async function analyzeRussianText(value) {
-    const source = String(value || "");
-    const dictionary = await loadDictionary();
+    if (typeof root.morphologyEngine?.analyzeText === "function") return root.morphologyEngine.analyzeText(value);
+    const source = String(value || ""), dictionary = await loadDictionary();
     const matches = [...source.matchAll(/[а-яёa-z0-9-]+/giu)];
-    const tokens = await Promise.all(matches.map(async match => {
-      const surface = normalizeWord(match[0]);
-      const analyses = analyzeMorphology(surface, dictionary);
-      const lemmas = [...new Set(analyses.map(item => item.lemma))];
-      const lemma = lemmas.length === 1 ? lemmas[0] : surface;
+    const tokens = matches.map(match => {
+      const surface = normalizeWord(match[0]), analyses = analyzeMorphology(surface, dictionary);
+      const lemmas = [...new Set(analyses.map(item => item.lemma))], lemma = lemmas.length === 1 ? lemmas[0] : surface;
       return { surface, lemma, normalized: lemma, analyses, ambiguous: lemmas.length > 1 };
-    }));
-    let normalizedText = "";
-    let cursor = 0;
+    });
+    let normalizedText = "", cursor = 0;
     for (let index = 0; index < matches.length; index += 1) {
       const match = matches[index];
       normalizedText += source.slice(cursor, match.index) + tokens[index].lemma;
       cursor = match.index + match[0].length;
     }
-    normalizedText += source.slice(cursor);
-    return { originalText: source, normalizedText, tokens };
+    return { originalText: source, normalizedText: normalizedText + source.slice(cursor), tokens };
   };
-
 
   function buildBeamText(original, tokens, words) {
     let text = "";

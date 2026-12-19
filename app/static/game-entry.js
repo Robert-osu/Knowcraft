@@ -54,7 +54,7 @@
   versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-35");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
-  versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-9");
+  versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-10");
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=knowledge-service-2");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-6");
   versionedScripts.push("/static/assistant/engine/response-variation.js?v=response-variation-2");

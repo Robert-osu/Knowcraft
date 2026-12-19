@@ -56,18 +56,51 @@
 
   let requestId = 0;
   let responseCollector = null;
+  const diagnosticHistory = [];
+  let latestDiagnostic = {};
+
+  function updateDiagnostic(values) {
+    latestDiagnostic = { ...latestDiagnostic, ...values };
+  }
+
+  function recordDiagnosticTurn(role, text) {
+    const value = String(text || "").trim();
+    if (!value) return;
+    diagnosticHistory.push({ role, text: value });
+    if (diagnosticHistory.length > 8) diagnosticHistory.shift();
+  }
+
+  root.getDiagnosticReport = function getDiagnosticReport() {
+    return [
+      "Knowcraft / Комплекс — диагностический контекст",
+      "Последние реплики:",
+      ...(diagnosticHistory.length
+        ? diagnosticHistory.map(turn => (turn.role === "user" ? "Пользователь: " : "Комплекс: ") + turn.text)
+        : ["(реплик пока нет)"]),
+      "",
+      "Последний запрос и обработка:",
+      JSON.stringify(latestDiagnostic, null, 2)
+    ].join("\n");
+  };
 
   function respond(text, options = {}) {
     const output = options.vary && typeof root.varyResponse === "function"
       ? root.varyResponse(text, options.key || "assistant")
       : text;
+    const isProgress = /^(?:сейчас (?:определю|попробую)|сейчас попробую разобраться|прокладываю путь|приняла\. ищу|сохраняю текущие координаты|ищу точку)/i.test(output);
     if (responseCollector && responseCollector.requestId === requestId) {
-      if (!/^(?:сейчас (?:определю|попробую)|сейчас попробую разобраться|прокладываю путь|приняла\. ищу|сохраняю текущие координаты|ищу точку)/i.test(output)) {
+      if (!isProgress) {
         responseCollector.answers.push(output);
+        recordDiagnosticTurn("assistant", output);
+        updateDiagnostic({ answer: output, stage: "answered" });
       }
       return;
     }
     root.conversationMemory?.addTurn("assistant", output, { act: options.act, topic: options.topic });
+    if (!isProgress) {
+      recordDiagnosticTurn("assistant", output);
+      updateDiagnostic({ answer: output, stage: "answered" });
+    }
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text: output } }));
   }
 
@@ -101,7 +134,20 @@
   async function handleSingleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
-    if (!event.detail?.compoundPart) root.conversationMemory?.addTurn("user", question);
+    if (!event.detail?.compoundPart) {
+      root.conversationMemory?.addTurn("user", question);
+      recordDiagnosticTurn("user", question);
+    }
+    updateDiagnostic({
+      receivedAt: new Date().toISOString(),
+      question,
+      stage: "received",
+      correctedText: null,
+      corrections: [],
+      intent: null,
+      searchQuestion: null,
+      answer: null
+    });
     const currentRequest = Number.isInteger(event.detail?.requestId)
       ? event.detail.requestId
       : ++requestId;
@@ -131,6 +177,11 @@
       : { text: question, corrections: [] };
     if (currentRequest !== requestId) return;
     const understoodQuestion = correction.text || question;
+    updateDiagnostic({
+      stage: "corrected",
+      correctedText: understoodQuestion,
+      corrections: correction.corrections || []
+    });
 
     if (root.dialogManager.isConversationSummaryRequest(understoodQuestion)) {
       const summary = root.conversationMemory?.getSummary?.();
@@ -154,6 +205,17 @@
     try {
       const classification = await root.classifyIntent(question, { correction });
       if (currentRequest !== requestId) return;
+      updateDiagnostic({
+        stage: "classified",
+        intent: classification.intent || null,
+        classificationMethod: classification.method || null,
+        classificationScore: classification.score ?? null,
+        classificationMargin: classification.margin ?? null,
+        command: classification.command ? {
+          type: classification.command.type || classification.command.action || null,
+          target: classification.command.target || null
+        } : null
+      });
 
       if (root.dialogManager.handleSmallTalk(classification.intent, classification.correctedText || question, respond)) return;
 
@@ -205,8 +267,27 @@
       const searchQuestion = contextualFollowUp
         ? [contextualQuestion, memoryDetails].filter(Boolean).join(" Контекст диалога: ")
         : originalSearchQuestion;
+      updateDiagnostic({
+        stage: "searching",
+        contextualQuestion,
+        memoryContextUsed: Boolean(memoryContext || root.conversationMemory?.getKnowledgeContext?.()),
+        searchQuestion
+      });
       const result = await root.knowledgeService.findAnswer(searchQuestion, knowledge);
       if (currentRequest !== requestId) return;
+      updateDiagnostic({
+        stage: result ? "search-complete" : "no-match",
+        searchMethod: result?.method || (typeof root.searchKnowledgeSemantically === "function" ? "keyword-fallback-or-no-semantic-match" : "keyword"),
+        resultScore: result?.score ?? null,
+        semanticScore: result?.semanticScore ?? null,
+        semanticMargin: result?.semanticMargin ?? null,
+        keywordScore: result?.keywordScore ?? null,
+        keywordAgreement: result?.keywordAgreement ?? null,
+        conceptAgreement: result?.conceptAgreement ?? null,
+        matchedConcepts: result?.matchedConcepts || [],
+        matchedEntryId: result?.entry?.id || null,
+        matchedTopic: result?.entry?.topic || null
+      });
 
       if (!result || root.getConfidenceLevel(result.score) === "low") {
         respond("Пока не нашла точного ответа. Попробуй сформулировать вопрос иначе или уточни, о какой механике игры идёт речь.");
@@ -222,6 +303,10 @@
       respond(result.entry.answer, { vary: true, key: "knowledge:" + result.entry.id });
     } catch (error) {
       console.error("[Knowcraft assistant]", error);
+      updateDiagnostic({
+        stage: "error",
+        error: String(error?.message || error).slice(0, 500)
+      });
       if (currentRequest === requestId) {
         respond("Не удалось обработать сообщение. Попробуй ещё раз немного позже.");
       }
@@ -265,6 +350,13 @@
 
     const currentRequest = ++requestId;
     root.conversationMemory?.addTurn("user", question);
+    recordDiagnosticTurn("user", question);
+    updateDiagnostic({
+      receivedAt: new Date().toISOString(),
+      question,
+      stage: "compound-question",
+      compoundParts: parts
+    });
     const answers = [];
 
     for (let index = 0; index < parts.length; index += 1) {

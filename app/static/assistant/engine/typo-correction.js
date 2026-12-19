@@ -134,12 +134,14 @@
           if (frequencies.size >= MAX_DICTIONARY_WORDS) break;
         }
 
-        // Project vocabulary carries explicit lemma/POS links for local morphology.
+        // Project vocabulary stores lexical metadata and optional per-form overrides.
         for (const entry of projectEntries) {
           const forms = Array.isArray(entry.forms) ? entry.forms : [];
           const category = String(entry.category || "general");
-          const partOfSpeech = ["action", "verb"].includes(category) ? "verb" :
-            ["resource", "entity", "attribute", "mechanic", "assistant"].includes(category) ? "noun" : "unknown";
+          const entryPartOfSpeech = entry.partOfSpeech ||
+            (["action", "verb"].includes(category) ? "verb" :
+              ["resource", "entity", "attribute", "mechanic", "assistant"].includes(category) ? "noun" : "unknown");
+          const lemma = normalizeWord(entry.lemma);
           for (const rawForm of [entry.lemma, ...forms]) {
             const word = normalizeWord(rawForm);
             if (!/^[а-я]{2,}$/u.test(word)) continue;
@@ -149,22 +151,22 @@
                 addIndexEntry(deleteIndex, signature, word);
               }
             }
+            const override = entry.formOverrides?.[word] || {};
+            const partOfSpeech = override.partOfSpeech || entryPartOfSpeech;
+            const features = {
+              ...inferMorphFeatures(word, lemma, partOfSpeech, entry.gender),
+              ...(override.features || {})
+            };
             let analyses = morphologyIndex.get(word);
             if (!analyses) {
               analyses = [];
               morphologyIndex.set(word, analyses);
             }
-            if (!analyses.some(item => item.lemma === normalizeWord(entry.lemma))) {
-              analyses.push({
-                lemma: normalizeWord(entry.lemma),
-                partOfSpeech,
-                category,
-                features: inferMorphFeatures(word, normalizeWord(entry.lemma), partOfSpeech)
-              });
+            if (!analyses.some(item => item.lemma === lemma && item.partOfSpeech === partOfSpeech)) {
+              analyses.push({ lemma, partOfSpeech, category, features });
             }
           }
         }
-
         return { frequencies, deleteIndex, morphologyIndex };
       }).catch(error => {
         dictionaryPromise = null;
@@ -174,8 +176,11 @@
     return dictionaryPromise;
   }
 
-  function inferMorphFeatures(word, lemma, partOfSpeech) {
+  function inferMorphFeatures(word, lemma, partOfSpeech, lexicalGender = "") {
     if (partOfSpeech === "verb") {
+      if (/(?:йте|йте|ьте|ай|яй|уй|уйте|и|ите|й|удь|удьте)$/u.test(word)) {
+        return { form: "imperative" };
+      }
       const endings = [
         ["ешь", { person: 2, number: "singular", tense: "present" }],
         ["ишь", { person: 2, number: "singular", tense: "present" }],
@@ -189,49 +194,64 @@
         ["ит", { person: 3, number: "singular", tense: "present" }],
         ["ю", { person: 1, number: "singular", tense: "present" }],
         ["у", { person: 1, number: "singular", tense: "present" }],
-        ["ла", { gender: "feminine", number: "singular", tense: "past" }],
+        ["ала", { gender: "feminine", number: "singular", tense: "past" }],
+        ["яли", { number: "plural", tense: "past" }],
+        ["ала", { gender: "feminine", number: "singular", tense: "past" }],
         ["ло", { gender: "neuter", number: "singular", tense: "past" }],
         ["ли", { number: "plural", tense: "past" }],
         ["л", { gender: "masculine", number: "singular", tense: "past" }]
       ];
-      const match = endings.find(([ending]) => word.length > ending.length + 1 && word.endsWith(ending));
+      const match = endings.find(([ending]) =>
+        word.length > ending.length + 1 && word.endsWith(ending)
+      );
       if (match) return { ...match[1] };
-      if (word === lemma || word.endsWith("ть")) return { form: "infinitive" };
-      if (/(?:йте|ай|яй)$/u.test(word)) return { form: "imperative" };
+      if (word === lemma || word.endsWith("ть") || word.endsWith("ться")) {
+        return { form: "infinitive" };
+      }
       return {};
     }
+
     if (partOfSpeech === "noun") {
-      const gender = /[ая]$/u.test(lemma) ? "feminine" : /[ое]$/u.test(lemma) ? "neuter" : "masculine";
-      if (word === lemma) return { gender, number: "singular", case: "nominative" };
-      const endings = [
-        ["ами", { number: "plural", case: "instrumental" }],
-        ["ями", { number: "plural", case: "instrumental" }],
-        ["ах", { number: "plural", case: "prepositional" }],
-        ["ях", { number: "plural", case: "prepositional" }],
-        ["ами", { number: "plural", case: "instrumental" }],
-        ["ями", { number: "plural", case: "instrumental" }],
-        ["ов", { number: "plural", case: "genitive" }],
-        ["ей", { number: "plural", case: "genitive" }],
-        ["ам", { number: "plural", case: "dative" }],
-        ["ям", { number: "plural", case: "dative" }],
-        ["ы", { number: "plural", case: "nominative" }],
-        ["и", { number: "plural", case: "nominative" }],
-        ["а", { number: "singular", case: "genitive" }],
-        ["я", { number: "singular", case: "genitive" }],
-        ["у", { number: "singular", case: "accusative" }],
-        ["ю", { number: "singular", case: "accusative" }],
-        ["е", { number: "singular", case: "prepositional" }],
-        ["ом", { number: "singular", case: "instrumental" }],
-        ["ой", { number: "singular", case: "instrumental" }],
-        ["ою", { number: "singular", case: "instrumental" }]
+      const gender = lexicalGender ||
+        (/[ая]$/u.test(lemma) ? "feminine" : /[ое]$/u.test(lemma) ? "neuter" : "masculine");
+      const pluralEndings = [
+        ["ами", "instrumental"], ["ями", "instrumental"],
+        ["ах", "prepositional"], ["ях", "prepositional"],
+        ["ам", "dative"], ["ям", "dative"],
+        ["ов", "genitive"], ["ев", "genitive"], ["ей", "genitive"],
+        ["ы", "nominative"], ["и", "nominative"]
       ];
-      const match = endings.find(([ending]) => word.length > ending.length + 1 && word.endsWith(ending));
-      if (match) return { gender, ...match[1] };
-      return { gender, number: "singular", case: "nominative" };
+      for (const [ending, grammaticalCase] of pluralEndings) {
+        if (word.length > ending.length + 1 && word.endsWith(ending)) {
+          return { gender, number: "plural", case: grammaticalCase, cases: [grammaticalCase] };
+        }
+      }
+
+      const singularEndings = [
+        ["ом", ["instrumental"]], ["ем", ["instrumental"]],
+        ["ой", ["instrumental"]], ["ою", ["instrumental"]],
+        ["ами", ["instrumental"]], ["ями", ["instrumental"]],
+        ["у", gender === "masculine" ? ["dative"] : ["accusative"]],
+        ["ю", gender === "masculine" ? ["dative"] : ["accusative"]],
+        ["е", ["dative", "prepositional"]],
+        ["и", ["genitive", "dative", "prepositional"]],
+        ["а", gender === "masculine" ? ["genitive", "accusative"] : ["genitive"]],
+        ["я", gender === "masculine" ? ["genitive", "accusative"] : ["genitive"]]
+      ];
+      for (const [ending, cases] of singularEndings) {
+        if (word.length > ending.length + 1 && word.endsWith(ending)) {
+          return {
+            gender,
+            number: "singular",
+            ...(cases.length === 1 ? { case: cases[0] } : {}),
+            cases
+          };
+        }
+      }
+      return { gender, number: "singular", case: "nominative", cases: ["nominative"] };
     }
     return {};
   }
-
   function analyzeMorphology(word, dictionary) {
     const normalized = normalizeWord(word);
     return (dictionary.morphologyIndex.get(normalized) || []).map(item => ({

@@ -142,7 +142,9 @@
   async function findAnswer(question, knowledge) {
     if (typeof root.searchKnowledgeSemantically === "function") {
       try {
-        return await root.searchKnowledgeSemantically(question, knowledge);
+        const semanticResult = await root.searchKnowledgeSemantically(question, knowledge);
+        if (semanticResult) return semanticResult;
+        console.info("[Knowcraft assistant] Semantic search found no confident match; falling back to keyword search.");
       } catch (error) {
         console.warn("[Knowcraft assistant] Semantic search unavailable; using keyword search.", error);
       }

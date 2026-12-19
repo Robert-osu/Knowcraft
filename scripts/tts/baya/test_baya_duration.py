@@ -85,6 +85,7 @@ class Pitch(nn.Module):
         super().__init__()
         self.embedding = nn.Embedding(47, 64)
         self.speaker_embedding = nn.Embedding(5, 64)
+        self.type_embedding = nn.Embedding(12, 64)
         self.pos_scale = nn.Parameter(torch.zeros(1))
         self.register_buffer("pe", torch.zeros(5000, 1, 64))
 
@@ -95,9 +96,10 @@ class Pitch(nn.Module):
         self.norm = nn.LayerNorm(64)
         self.lin = nn.Linear(64, 1)
 
-    def forward(self, tokens, speaker):
+    def forward(self, tokens, speaker, type_ids):
         x = self.embedding(tokens)
         x = x + self.speaker_embedding(speaker).unsqueeze(1)
+        x = x + self.type_embedding(type_ids)
 
         x = x.transpose(0, 1)
         x = x + self.pos_scale * self.pe[:x.size(0)]
@@ -223,8 +225,15 @@ print(
 original = p.models[0].pitch_predictor.pitch_pred
 source = original.state_dict()
 
+speaker_ids = torch.tensor(sp, dtype=torch.long)
+type_ids = r[5].reshape(1, 1).long()
+original_wrapper = p.models[0].pitch_predictor
+orig_mask = a[0] == 0
+
 with torch.no_grad():
-    reference = original(a[0], r[5])
+    reference = original_wrapper(
+        a[0], speaker_ids, orig_mask, type_ids, None, None
+    ).transpose(1, 2)
 
 model = Pitch()
 
@@ -249,7 +258,7 @@ for name, target in model.state_dict().items():
 model.eval()
 
 with torch.no_grad():
-    result = model(a[0], r[5])
+    result = model(a[0], speaker_ids, type_ids)
 
 print('\nOriginal:', reference.flatten())
 print('Rebuilt: ', result.flatten())
@@ -263,9 +272,9 @@ onnx_path = 'app/static/models/baya/onnx/baya_pitch.onnx'
 
 torch.onnx.export(
     model,
-    (a[0], r[5]),
+    (a[0], speaker_ids, type_ids),
     onnx_path,
-    input_names=['tokens', 'speaker'],
+    input_names=['tokens', 'speaker', 'type_ids'],
     output_names=['pitch'],
     dynamic_axes={
         'tokens': {1: 'sequence_length'},
@@ -289,7 +298,8 @@ onnx_result = session.run(
     ['pitch'],
     {
         'tokens': a[0].cpu().numpy().astype(np.int64),
-        'speaker': r[5].cpu().numpy().astype(np.int64)
+        'speaker': speaker_ids.cpu().numpy().astype(np.int64),
+        'type_ids': type_ids.cpu().numpy().astype(np.int64)
     }
 )[0]
 

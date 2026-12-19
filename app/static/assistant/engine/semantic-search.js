@@ -243,9 +243,10 @@
         semanticScore: channelScores[0]?.score || 0,
         matchedChannel: channelScores[0]?.kind || "none",
         conceptAgreement,
+        rankScore: (channelScores[0]?.score || 0) + (conceptAgreement ? 0.06 : 0),
         channelScores
       };
-    }).sort((a, b) => b.semanticScore - a.semanticScore);
+    }).sort((a, b) => b.rankScore - a.rankScore);
 
     const best = ranked[0];
     const second = ranked[1];
@@ -253,7 +254,7 @@
     const keywordResult = root.searchKnowledge(cleanQuestion, knowledge);
     const keywordScore = keywordResult?.score || 0;
     const keywordAgreement = keywordResult?.entry?.id === best.entry.id && keywordScore >= 0.25;
-    const semanticMargin = second ? best.semanticScore - second.semanticScore : 1;
+    const semanticMargin = second ? best.rankScore - second.rankScore : 1;
 
     // A strong lexical match may rescue a semantically close result, while a
     // semantic match remains useful when wording differs substantially.

@@ -1068,15 +1068,55 @@
     }
     const passed = results.filter(item => item.passed).length;
     const morphologyPassed = morphologyResults.filter(item => item.passed).length;
+    const correctionCases = results.filter(item => item.expected !== item.input);
+    const unchangedCases = results.filter(item => item.expected === item.input);
+    const changedOutputs = results.filter(item => item.actual !== item.input);
+    const exactCorrections = correctionCases.filter(item => item.actual === item.expected);
+    const falseCorrections = changedOutputs.filter(item => item.expected === item.input);
+    const wrongCorrections = changedOutputs.filter(item =>
+      item.expected !== item.input && item.actual !== item.expected
+    );
+    const missedCorrections = correctionCases.filter(item => item.actual === item.input);
+    const percent = (numerator, denominator) =>
+      denominator ? Math.round(numerator / denominator * 10000) / 100 : null;
+    const categoryMetrics = {};
+    for (const item of results) {
+      const category = item.kind || "uncategorized";
+      if (!categoryMetrics[category]) {
+        categoryMetrics[category] = { total: 0, passed: 0, failed: 0 };
+      }
+      categoryMetrics[category].total += 1;
+      if (item.passed) categoryMetrics[category].passed += 1;
+      else categoryMetrics[category].failed += 1;
+    }
     return {
       total: results.length,
       passed,
       failed: results.length - passed,
+      accuracy: percent(passed, results.length),
+      metrics: {
+        correctionCases: correctionCases.length,
+        unchangedCases: unchangedCases.length,
+        exactCorrections: exactCorrections.length,
+        changedOutputs: changedOutputs.length,
+        falseCorrections: falseCorrections.length,
+        wrongCorrections: wrongCorrections.length,
+        missedCorrections: missedCorrections.length,
+        correctionPrecision: percent(exactCorrections.length, changedOutputs.length),
+        correctionRecall: percent(exactCorrections.length, correctionCases.length),
+        unchangedAccuracy: percent(
+          unchangedCases.filter(item => item.actual === item.input).length,
+          unchangedCases.length
+        ),
+        falseCorrectionRate: percent(falseCorrections.length, unchangedCases.length),
+        categories: categoryMetrics
+      },
       results,
       morphology: {
         total: morphologyResults.length,
         passed: morphologyPassed,
         failed: morphologyResults.length - morphologyPassed,
+        accuracy: percent(morphologyPassed, morphologyResults.length),
         results: morphologyResults
       }
     };

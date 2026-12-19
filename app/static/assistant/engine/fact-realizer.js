@@ -43,7 +43,7 @@
           const before = String(question).slice(0, token.index).toLocaleLowerCase("ru");
           const after = String(question).slice(token.index + token[0].length).toLocaleLowerCase("ru");
           const genitiveCue = /(?:^|\s)(?:у|около|возле|без|для|из|от|до|вокруг)\s+$/u.test(before);
-          const pluralCue = /(?:^|\s)(?:через|сквозь|между|эти|все)\s+$/u.test(before)
+          const pluralCue = /(?:^|\s)(?:через|сквозь|между|эти|все|добывать|добыть|собирать|видеть)\s+$/u.test(before)
             || /^(?:что такое|кто такие|опиши|расскажи про)\s+$/u.test(before)
             || /^\s+(?:занимают|находятся|стоят|лежат|могут|добывают|добывать|добыть|собирать|разрушают)(?=\s|[?!,.]|$)/u.test(after);
           plural = pluralCue && !genitiveCue;

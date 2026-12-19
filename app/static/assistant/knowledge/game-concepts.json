@@ -1,0 +1,320 @@
+{
+  "version": 1,
+  "language": "ru",
+  "description": "Единая онтология игровых понятий Knowcraft. Алиасы принадлежат понятиям; действия ссылаются на способности и сущности, а не дублируют их семантику.",
+  "roots": [
+    {
+      "id": "world_object",
+      "name": "Объект мира",
+      "type": "concept"
+    },
+    {
+      "id": "capability",
+      "name": "Способность",
+      "type": "concept"
+    },
+    {
+      "id": "robot",
+      "name": "Робот",
+      "type": "entity"
+    },
+    {
+      "id": "game_system",
+      "name": "Игровая система",
+      "type": "concept"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "mineable_object",
+      "name": "Добываемый объект",
+      "type": "world_object",
+      "parent": "world_object",
+      "description": "Объект мира, который можно разрушать или добывать ради ресурсов.",
+      "relations": {
+        "requires_capability": "rock_destruction"
+      }
+    },
+    {
+      "id": "rock",
+      "name": "Горная порода",
+      "type": "mineable_object",
+      "parent": "mineable_object",
+      "description": "Твёрдый природный объект, который можно разрушить.",
+      "aliases": [
+        "порода",
+        "породы",
+        "камень",
+        "камни",
+        "скала",
+        "скалы",
+        "скальную породу"
+      ]
+    },
+    {
+      "id": "stone-cliff",
+      "name": "Скала",
+      "type": "entity",
+      "parent": "rock",
+      "source": {
+        "registry": "app/static/worlds/2d/world-entities.js",
+        "entity_id": "stone-cliff"
+      },
+      "aliases": [
+        "скала",
+        "скалы",
+        "каменный выступ"
+      ],
+      "properties_ref": "world_entity_registry"
+    },
+    {
+      "id": "mineral",
+      "name": "Минерал",
+      "type": "mineable_object",
+      "parent": "mineable_object",
+      "description": "Минеральное образование, которое можно добыть.",
+      "aliases": [
+        "минерал",
+        "минералы"
+      ]
+    },
+    {
+      "id": "crystal-cluster",
+      "name": "Кристаллы",
+      "type": "entity",
+      "parent": "mineral",
+      "source": {
+        "registry": "app/static/worlds/2d/world-entities.js",
+        "entity_id": "crystal-cluster"
+      },
+      "aliases": [
+        "кристалл",
+        "кристаллы",
+        "кристалла",
+        "кристаллов",
+        "скопление кристаллов"
+      ],
+      "properties_ref": "world_entity_registry"
+    },
+    {
+      "id": "earth",
+      "name": "Земля",
+      "type": "entity",
+      "parent": "world_object",
+      "source": {
+        "registry": "app/static/worlds/2d/world-entities.js",
+        "entity_id": "earth"
+      },
+      "aliases": [
+        "земля",
+        "грунт",
+        "почва"
+      ],
+      "properties_ref": "world_entity_registry"
+    },
+    {
+      "id": "rock_destruction",
+      "name": "Разрушение породы",
+      "type": "capability",
+      "parent": "capability",
+      "description": "Воздействовать на твёрдые природные объекты, разрушать их и получать ресурсы.",
+      "skill_ref": "rock_destruction",
+      "actions": [
+        "mine"
+      ],
+      "targets": [
+        "stone-cliff",
+        "crystal-cluster"
+      ],
+      "relations": {
+        "performed_by": "rock_destroyer"
+      }
+    },
+    {
+      "id": "rock_destroyer",
+      "name": "Разрушитель пород",
+      "type": "profession",
+      "parent": "robot",
+      "description": "Активная производственная профессия робота: разрушение скал и кристаллов ради ресурсов.",
+      "active_profile_ref": "skills.json#active_profession",
+      "capabilities": [
+        "rock_destruction"
+      ]
+    },
+    {
+      "id": "mining",
+      "name": "Добыча",
+      "type": "action",
+      "parent": "rock_destruction",
+      "description": "Найти доступный добываемый объект, подойти к нему и разрушать до получения ресурса.",
+      "command_action": "mine",
+      "capability": "rock_destruction",
+      "command_forms": [
+        "добудь",
+        "добуди",
+        "добывай",
+        "добыть",
+        "добывать",
+        "копай",
+        "копать",
+        "выкопай",
+        "выкопать",
+        "разрушь",
+        "разрушить",
+        "сломай",
+        "сломать",
+        "раздроби",
+        "раздробить",
+        "разбей",
+        "разбить",
+        "измельчи",
+        "измельчить",
+        "кроши",
+        "крошить"
+      ],
+      "target_concepts": [
+        "stone-cliff",
+        "crystal-cluster"
+      ],
+      "default_targets": [
+        "stone-cliff",
+        "crystal-cluster"
+      ]
+    },
+    {
+      "id": "movement",
+      "name": "Передвижение",
+      "type": "capability",
+      "parent": "capability",
+      "skill_ref": "movement",
+      "actions": [
+        "move_to",
+        "go_to_location"
+      ]
+    },
+    {
+      "id": "scanning",
+      "name": "Сканирование",
+      "type": "capability",
+      "parent": "capability",
+      "skill_ref": "scanning",
+      "actions": [
+        "scan"
+      ]
+    },
+    {
+      "id": "evolution",
+      "name": "Эволюция",
+      "type": "game_system",
+      "parent": "game_system",
+      "aliases": [
+        "эволюция",
+        "развитие робота",
+        "улучшение робота"
+      ]
+    },
+    {
+      "id": "experience",
+      "name": "Опыт",
+      "type": "game_system",
+      "parent": "game_system",
+      "aliases": [
+        "опыт",
+        "xp",
+        "очки опыта"
+      ]
+    },
+    {
+      "id": "inventory",
+      "name": "Инвентарь",
+      "type": "game_system",
+      "parent": "game_system",
+      "aliases": [
+        "инвентарь",
+        "хранилище",
+        "запас ресурсов"
+      ]
+    },
+    {
+      "id": "robot_power",
+      "name": "Мощность",
+      "type": "attribute",
+      "parent": "robot",
+      "attribute_ref": "power",
+      "aliases": [
+        "мощность",
+        "сила робота"
+      ]
+    },
+    {
+      "id": "robot_speed",
+      "name": "Скорость",
+      "type": "attribute",
+      "parent": "robot",
+      "attribute_ref": "movement_speed",
+      "aliases": [
+        "скорость",
+        "быстрота"
+      ]
+    },
+    {
+      "id": "robot_durability",
+      "name": "Прочность",
+      "type": "attribute",
+      "parent": "robot",
+      "attribute_ref": "durability",
+      "aliases": [
+        "прочность",
+        "защита"
+      ]
+    }
+  ],
+  "speech_acts": {
+    "information": [
+      "как",
+      "где",
+      "когда",
+      "почему",
+      "зачем",
+      "сколько",
+      "что",
+      "какой",
+      "какая",
+      "какие",
+      "можно ли",
+      "можешь ли",
+      "сможешь ли",
+      "нужно ли",
+      "есть ли",
+      "умеешь ли",
+      "расскажи",
+      "объясни",
+      "подскажи"
+    ],
+    "modal_action": [
+      "можешь",
+      "можешь ли ты",
+      "сможешь",
+      "сможешь ли ты",
+      "могла бы ты",
+      "не могла бы ты",
+      "мог бы ты",
+      "не мог бы ты",
+      "можно тебя попросить"
+    ],
+    "explicit_request": [
+      "хочу чтобы ты",
+      "прошу тебя",
+      "я прошу тебя",
+      "мне нужно чтобы ты"
+    ]
+  },
+  "professions": {
+    "active_profile_ref": "app/static/worlds/2d/evolution/shared/skills.json#active_profession",
+    "generic_work_phrases": [
+      "работай",
+      "приступай к работе",
+      "занимайся своей работой"
+    ]
+  }
+}

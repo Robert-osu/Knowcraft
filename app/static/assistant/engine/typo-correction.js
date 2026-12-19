@@ -118,6 +118,7 @@
 
         const frequencies = new Map();
         const deleteIndex = new Map();
+        const morphologyIndex = new Map();
 
         for (const line of source.split(/\r?\n/)) {
           const match = line.trim().match(/^([а-яё]+)\s+(\d+)$/i);
@@ -133,26 +134,135 @@
           if (frequencies.size >= MAX_DICTIONARY_WORDS) break;
         }
 
-        // Project terms and their explicit inflections are valid vocabulary.
+        // Project vocabulary carries explicit lemma/POS links for local morphology.
         for (const entry of projectEntries) {
           const forms = Array.isArray(entry.forms) ? entry.forms : [];
+          const category = String(entry.category || "general");
+          const partOfSpeech = ["action", "verb"].includes(category) ? "verb" :
+            ["resource", "entity", "attribute", "mechanic", "assistant"].includes(category) ? "noun" : "unknown";
           for (const rawForm of [entry.lemma, ...forms]) {
             const word = normalizeWord(rawForm);
-            if (!/^[а-я]{2,}$/u.test(word) || frequencies.has(word)) continue;
-            frequencies.set(word, 50000);
-            for (const signature of deleteVariants(word)) {
-              addIndexEntry(deleteIndex, signature, word);
+            if (!/^[а-я]{2,}$/u.test(word)) continue;
+            if (!frequencies.has(word)) {
+              frequencies.set(word, 50000);
+              for (const signature of deleteVariants(word)) {
+                addIndexEntry(deleteIndex, signature, word);
+              }
+            }
+            let analyses = morphologyIndex.get(word);
+            if (!analyses) {
+              analyses = [];
+              morphologyIndex.set(word, analyses);
+            }
+            if (!analyses.some(item => item.lemma === normalizeWord(entry.lemma))) {
+              analyses.push({
+                lemma: normalizeWord(entry.lemma),
+                partOfSpeech,
+                category,
+                features: inferMorphFeatures(word, normalizeWord(entry.lemma), partOfSpeech)
+              });
             }
           }
         }
 
-        return { frequencies, deleteIndex };
+        return { frequencies, deleteIndex, morphologyIndex };
       }).catch(error => {
         dictionaryPromise = null;
         throw error;
       });
     }
     return dictionaryPromise;
+  }
+
+  function inferMorphFeatures(word, lemma, partOfSpeech) {
+    if (partOfSpeech === "verb") {
+      const endings = [
+        ["ешь", { person: 2, number: "singular", tense: "present" }],
+        ["ишь", { person: 2, number: "singular", tense: "present" }],
+        ["ете", { person: 2, number: "plural", tense: "present" }],
+        ["ите", { person: 2, number: "plural", tense: "present" }],
+        ["ем", { person: 1, number: "plural", tense: "present" }],
+        ["им", { person: 1, number: "plural", tense: "present" }],
+        ["ют", { person: 3, number: "plural", tense: "present" }],
+        ["ут", { person: 3, number: "plural", tense: "present" }],
+        ["ет", { person: 3, number: "singular", tense: "present" }],
+        ["ит", { person: 3, number: "singular", tense: "present" }],
+        ["ю", { person: 1, number: "singular", tense: "present" }],
+        ["у", { person: 1, number: "singular", tense: "present" }],
+        ["ла", { gender: "feminine", number: "singular", tense: "past" }],
+        ["ло", { gender: "neuter", number: "singular", tense: "past" }],
+        ["ли", { number: "plural", tense: "past" }],
+        ["л", { gender: "masculine", number: "singular", tense: "past" }]
+      ];
+      const match = endings.find(([ending]) => word.length > ending.length + 1 && word.endsWith(ending));
+      if (match) return { ...match[1] };
+      if (word === lemma || word.endsWith("ть")) return { form: "infinitive" };
+      if (/(?:йте|ай|яй)$/u.test(word)) return { form: "imperative" };
+      return {};
+    }
+    if (partOfSpeech === "noun") {
+      const gender = /[ая]$/u.test(lemma) ? "feminine" : /[ое]$/u.test(lemma) ? "neuter" : "masculine";
+      const endings = [
+        ["ами", { number: "plural", case: "instrumental" }],
+        ["ями", { number: "plural", case: "instrumental" }],
+        ["ах", { number: "plural", case: "prepositional" }],
+        ["ях", { number: "plural", case: "prepositional" }],
+        ["ами", { number: "plural", case: "instrumental" }],
+        ["ями", { number: "plural", case: "instrumental" }],
+        ["ов", { number: "plural", case: "genitive" }],
+        ["ей", { number: "plural", case: "genitive" }],
+        ["ам", { number: "plural", case: "dative" }],
+        ["ям", { number: "plural", case: "dative" }],
+        ["ы", { number: "plural", case: "nominative" }],
+        ["и", { number: "plural", case: "nominative" }],
+        ["а", { number: "singular", case: "genitive" }],
+        ["я", { number: "singular", case: "genitive" }],
+        ["у", { number: "singular", case: "accusative" }],
+        ["ю", { number: "singular", case: "accusative" }],
+        ["е", { number: "singular", case: "prepositional" }],
+        ["ом", { number: "singular", case: "instrumental" }],
+        ["ой", { number: "singular", case: "instrumental" }],
+        ["ою", { number: "singular", case: "instrumental" }]
+      ];
+      const match = endings.find(([ending]) => word.length > ending.length + 1 && word.endsWith(ending));
+      if (match) return { gender, ...match[1] };
+      return { gender, number: "singular", case: "nominative" };
+    }
+    return {};
+  }
+
+  function analyzeMorphology(word, dictionary) {
+    const normalized = normalizeWord(word);
+    return (dictionary.morphologyIndex.get(normalized) || []).map(item => ({
+      word: normalized,
+      lemma: item.lemma,
+      partOfSpeech: item.partOfSpeech,
+      category: item.category,
+      features: { ...item.features }
+    }));
+  }
+
+  function morphologicalAgreementScore(candidate, leftWord, rightWord, dictionary) {
+    const analyses = dictionary.morphologyIndex.get(normalizeWord(candidate)) || [];
+    if (!analyses.length) return 0;
+    const left = normalizeWord(leftWord);
+    let score = 0;
+    for (const analysis of analyses) {
+      const features = analysis.features;
+      if (analysis.partOfSpeech === "verb") {
+        if (left === "ты" && features.person === 2 && features.number === "singular") score = Math.max(score, 2.4);
+        if (left === "вы" && features.person === 2 && features.number === "plural") score = Math.max(score, 2.2);
+        if (left === "я" && features.person === 1 && features.number === "singular") score = Math.max(score, 2.0);
+        if (left === "мы" && features.person === 1 && features.number === "plural") score = Math.max(score, 2.0);
+        if (left === "они" && features.person === 3 && features.number === "plural") score = Math.max(score, 1.8);
+      }
+      if (analysis.partOfSpeech === "noun") {
+        if (/^(какая|эта|моя|твоя|одна)$/u.test(left) && features.gender === "feminine") score = Math.max(score, 0.8);
+        if (/^(какое|это|мое|твое|одно)$/u.test(left) && features.gender === "neuter") score = Math.max(score, 0.8);
+        if (/^(какой|этот|мой|твой|один)$/u.test(left) && features.gender === "masculine") score = Math.max(score, 0.8);
+      }
+    }
+    return score;
   }
 
   function preserveCase(original, corrected) {
@@ -368,12 +478,15 @@
       const grammar = grammaticalContextScore(
         candidate, context.leftWord, context.rightWord
       );
+      const morphologyAgreement = morphologicalAgreementScore(
+        candidate, context.leftWord, context.rightWord, dictionary
+      );
 
       // Frequency is only a prior. Agreement and local phrase evidence have
       // independent weights so rare but grammatically fitting forms can win.
       const frequencyScore = Math.log10(frequency + 1);
       const score = frequencyScore - distance * 2.25 +
-        keyboard * 1.15 + morphology + phrase + grammar +
+        keyboard * 1.15 + morphology + phrase + grammar + morphologyAgreement +
         (edit.transposition ? 0.9 : 0) +
         (edit.omission ? 0.45 : 0) +
         (edit.duplication ? 0.35 : 0) +
@@ -381,7 +494,7 @@
 
       ranked.push({
         word: candidate, distance, frequency, keyboard,
-        morphology, phrase, grammar, edit, score
+        morphology, phrase, grammar, morphologyAgreement, edit, score
       });
     }
     ranked.sort((a, b) => b.score - a.score || a.distance - b.distance);
@@ -426,6 +539,11 @@
 
     return preserveCase(rawWord, best.word);
   }
+
+  root.analyzeRussianWord = async function analyzeRussianWord(value) {
+    const dictionary = await loadDictionary();
+    return analyzeMorphology(value, dictionary);
+  };
 
   root.correctAssistantText = async function correctAssistantText(value) {
     const original = String(value || "");

@@ -84,14 +84,14 @@
 
   function nextVariant(key, original, choices) {
     const signature = key + "|" + original;
-    const previous = history.get(signature) || [];
+    const previous = (history.get(signature) || []).slice(-2);
     const cursor = cursors.get(signature) || 0;
     for (let offset = 0; offset < choices.length; offset += 1) {
       const index = (cursor + offset) % choices.length;
       const candidate = choices[index];
       if (!previous.includes(candidate)) {
         cursors.set(signature, (index + 1) % choices.length);
-        history.set(signature, [...previous, candidate].slice(-3));
+        history.set(signature, [...previous, candidate].slice(-2));
         return candidate;
       }
     }
@@ -105,13 +105,13 @@
 
     for (const [phrase, choices] of alternatives) {
       if (!output.includes(phrase)) continue;
-      const replacement = nextVariant(key || "default", phrase, choices);
+      const replacement = nextVariant(key || "default", phrase, [phrase, ...choices]);
       output = output.replace(phrase, replacement);
     }
 
     const recent = history.get("response|" + (key || "default")) || [];
     if (recent.includes(output)) return source;
-    history.set("response|" + (key || "default"), [...recent, output].slice(-3));
+    history.set("response|" + (key || "default"), [...recent, output].slice(-2));
     return output;
   }
 

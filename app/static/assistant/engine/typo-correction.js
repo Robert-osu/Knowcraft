@@ -359,6 +359,14 @@
           cases: ["nominative"]
         };
       }
+      if (lemma.endsWith("ия") && word === lemma.slice(0, -1) + "ей") {
+        return {
+          gender,
+          number: "singular",
+          case: "instrumental",
+          cases: ["instrumental"]
+        };
+      }
       if (word.endsWith("и") && (lemma.endsWith("ия") || (lemma.endsWith("ь") && gender === "feminine"))) {
         return {
           gender,

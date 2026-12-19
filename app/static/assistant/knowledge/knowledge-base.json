@@ -389,6 +389,12 @@
       "verification": {
         "status": "verified",
         "review": "world-entity-registry-2026-12-19"
+      },
+      "facts": {
+        "name": "робот",
+        "subject": "Робот",
+        "kind": "игровой персонаж, которым ты управляешь в мире Knowcraft",
+        "properties": {}
       }
     },
     {
@@ -412,6 +418,16 @@
       "verification": {
         "status": "verified",
         "review": "world-entity-registry-2026-12-19"
+      },
+      "facts": {
+        "name": "скала",
+        "subject": "Скала",
+        "kind": "выступ твёрдой каменной породы",
+        "properties": {
+          "minable": true,
+          "passable": false,
+          "occupiesCell": true
+        }
       }
     },
     {
@@ -434,6 +450,16 @@
       "verification": {
         "status": "verified",
         "review": "world-entity-registry-2026-12-19"
+      },
+      "facts": {
+        "name": "кристалл",
+        "subject": "Кристалл",
+        "kind": "ресурс",
+        "properties": {
+          "minable": true,
+          "passable": false,
+          "occupiesCell": true
+        }
       }
     },
     {

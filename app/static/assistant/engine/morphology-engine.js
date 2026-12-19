@@ -267,5 +267,59 @@
     }).join(" ");
   }
 
-  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,analyzeWord,analyzeText,realizePhrase,getLexicalEntry:async lemma=>(await lexicon()).byLemma.get(norm(lemma))||null});
+
+  const COUNT_ONES = {
+    masculine:["","один","два","три","четыре","пять","шесть","семь","восемь","девять"],
+    feminine:["","одна","две","три","четыре","пять","шесть","семь","восемь","девять"],
+    neuter:["","одно","два","три","четыре","пять","шесть","семь","восемь","девять"]
+  };
+  const COUNT_TEENS=["десять","одиннадцать","двенадцать","тринадцать","четырнадцать","пятнадцать","шестнадцать","семнадцать","восемнадцать","девятнадцать"];
+  const COUNT_TENS=["","","двадцать","тридцать","сорок","пятьдесят","шестьдесят","семьдесят","восемьдесят","девяносто"];
+  const COUNT_HUNDREDS=["","сто","двести","триста","четыреста","пятьсот","шестьсот","семьсот","восемьсот","девятьсот"];
+
+  function countWords(value, gender) {
+    if (!Number.isSafeInteger(value) || value < 0 || value > 999) return null;
+    if (value === 0) return "ноль";
+    const words=[];
+    const hundreds=Math.floor(value/100), rest=value%100;
+    if(hundreds)words.push(COUNT_HUNDREDS[hundreds]);
+    if(rest>=10&&rest<=19) words.push(COUNT_TEENS[rest-10]);
+    else {
+      const tens=Math.floor(rest/10), ones=rest%10;
+      if(tens)words.push(COUNT_TENS[tens]);
+      if(ones)words.push(COUNT_ONES[gender]?.[ones]||COUNT_ONES.masculine[ones]);
+    }
+    return words.join(" ");
+  }
+
+  async function realizeCountedNoun(lemma, count, options={}) {
+    const data=await lexicon(), entry=data.byLemma.get(norm(lemma));
+    if(!entry||entry.partOfSpeech!=="noun"||!entry.nounClass) return null;
+    const numeric=Number(count);
+    if(!Number.isSafeInteger(numeric)||numeric<0||numeric>999)return null;
+    const gender=entry.gender||"masculine";
+    const lastTwo=numeric%100, lastOne=numeric%10;
+    const singular=lastOne===1&&lastTwo!==11;
+    const genitiveSingular=!singular&&lastOne>=2&&lastOne<=4&&!(lastTwo>=12&&lastTwo<=14);
+    const nounNumber=singular?"singular":genitiveSingular?"singular":"plural";
+    const nounCase=singular?"nominative":"genitive";
+    const nounForm=noun(entry,{number:nounNumber,case:nounCase});
+    if(!nounForm)return null;
+    const numeral=countWords(numeric,gender);
+    if(!numeral)return null;
+    const parts=[numeral];
+    if(options.adjective){
+      const adjectiveLemma=norm(options.adjective);
+      const adjectiveFeatures=singular
+        ? {number:"singular",case:"nominative",gender,animate:Boolean(entry.animate)}
+        : {number:"plural",case:"genitive",gender,animate:Boolean(entry.animate)};
+      const adjectiveForm=adjective(adjectiveLemma,adjectiveFeatures);
+      if(!adjectiveForm)return null;
+      parts.push(adjectiveForm);
+    }
+    parts.push(nounForm);
+    return parts.join(" ");
+  }
+
+  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,analyzeWord,analyzeText,realizePhrase,realizeCountedNoun,getLexicalEntry:async lemma=>(await lexicon()).byLemma.get(norm(lemma))||null});
 })();

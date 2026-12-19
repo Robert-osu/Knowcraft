@@ -259,6 +259,38 @@
     );
   }
 
+  function getRelatedConcepts(registry, conceptId, options = {}) {
+    const allowed = Array.isArray(options.types) ? new Set(options.types) : null;
+    const includeUnverified = options.includeUnverified === true;
+    const concepts = new Map((registry?.concepts || []).map(item => [item.id, item]));
+    return (registry?.relations || []).filter(relation =>
+      relation.from === conceptId &&
+      (!allowed || allowed.has(relation.type)) &&
+      (includeUnverified || relation.verification?.status === "verified")
+    ).map(relation => ({
+      relation: relation.type,
+      status: relation.verification?.status || "unverified",
+      concept: concepts.get(relation.to) || null,
+      targetId: relation.to
+    }));
+  }
+
+  function getEntityProfile(registry, entityId, options = {}) {
+    const entity = (registry?.entities || []).find(item => item.id === entityId) || null;
+    if (!entity) return null;
+    return {
+      entity,
+      facts: getEntityFacts(registry, entityId, options),
+      related: getRelatedConcepts(registry, entityId, {
+        includeUnverified: options.includeUnverified === true
+      }),
+      statements: (registry?.statements || []).filter(item =>
+        item.entityId === entityId &&
+        (options.includeUnverified === true || item.status === "verified")
+      )
+    };
+  }
+
   function compareEntities(registry, leftId, rightId) {
     const left = (registry?.entities || []).find(item => item.id === leftId);
     const right = (registry?.entities || []).find(item => item.id === rightId);
@@ -280,7 +312,7 @@
 
   root.knowledgeSchema = Object.freeze({
     normalize, buildRegistry, toLogicFacts, getConcept, findConcepts,
-    getEntityFacts, compareEntities,
+    getEntityFacts, getRelatedConcepts, getEntityProfile, compareEntities,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))
   });
 })();

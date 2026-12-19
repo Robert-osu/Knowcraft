@@ -460,7 +460,10 @@
         semanticTimingsMs: result?.timingsMs || null,
         knowledgeConfidence: result?.knowledgeEvidence?.confidence ?? 0,
         knowledgeDecision: result?.knowledgeEvidence?.decision || "unknown",
-        knowledgeEvidenceReason: result?.knowledgeEvidence?.reason || "no-evidence"
+        knowledgeEvidenceReason: result?.knowledgeEvidence?.reason || "no-evidence",
+        knownParts: result?.knowledgeAnswer?.knownParts ?? 0,
+        unknownParts: result?.knowledgeAnswer?.unknownParts ?? 0,
+        partialKnowledgeAnswer: Boolean(result?.knowledgeAnswer?.partial)
       });
 
       if (!result || result.knowledgeEvidence?.decision !== "answer") {
@@ -471,10 +474,10 @@
         name: entry.answer?.split(".")[0] || entry.id.replace(/^skill-/, "")
       })));
       if (result.knowledgeEvidence?.level === "medium") {
-        respond("По найденным сведениям, вероятно, речь о теме «" + result.entry.topic + "». " + result.entry.answer, { vary: true, key: "knowledge:" + result.entry.id });
+        respond("По найденным сведениям, вероятно, речь о теме «" + result.entry.topic + "». " + result.knowledgeAnswer.text, { vary: true, key: "knowledge:" + result.entry.id });
         return;
       }
-      respond(result.entry.answer, { vary: true, key: "knowledge:" + result.entry.id });
+      respond(result.knowledgeAnswer?.text || result.entry.answer, { vary: true, key: "knowledge:" + result.entry.id });
     } catch (error) {
       console.error("[Knowcraft assistant]", error);
       updateDiagnostic({

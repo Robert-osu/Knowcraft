@@ -855,14 +855,22 @@
     const baselineNaturalness = scorePhraseNaturalness(
       original, tokens, baselineWords, dictionary
     );
-    const candidates = beams.map(beam => ({
-      ...beam,
-      text: buildBeamText(original, tokens, beam.words),
-      naturalness: scorePhraseNaturalness(
-        original, tokens, beam.words, dictionary
-      )
-    }));
-    const semanticTexts = [original, ...candidates.map(item => item.text)];
+    const candidates = [{
+      words: baselineWords,
+      changes: [],
+      score: 0,
+      text: original,
+      naturalness: baselineNaturalness
+    }, ...beams
+      .filter(beam => beam.changes.length > 0)
+      .map(beam => ({
+        ...beam,
+        text: buildBeamText(original, tokens, beam.words),
+        naturalness: scorePhraseNaturalness(
+          original, tokens, beam.words, dictionary
+        )
+      }))];
+    const semanticTexts = [original, ...candidates.slice(1).map(item => item.text)];
     let semanticVectors = null;
 
     // Reuse the already-loaded E5 worker through its public embedding API.
@@ -880,11 +888,11 @@
     for (let index = 0; index < candidates.length; index += 1) {
       const candidate = candidates[index];
       const naturalnessDelta = candidate.naturalness - baselineNaturalness;
-      const semanticSimilarity = baselineVector
-        ? cosineSimilarity(baselineVector, semanticVectors[index + 1])
-        : 0;
+      const semanticSimilarity = baselineVector && index > 0
+        ? cosineSimilarity(baselineVector, semanticVectors[index])
+        : 1;
       candidate.phraseScore = naturalnessDelta * 0.35;
-      candidate.semanticScore = baselineVector
+      candidate.semanticScore = baselineVector && index > 0
         ? (semanticSimilarity - 1) * 1.5
         : 0;
       candidate.finalScore = candidate.score + candidate.phraseScore + candidate.semanticScore;

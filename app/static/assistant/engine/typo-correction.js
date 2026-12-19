@@ -123,7 +123,7 @@
       }
       case "feminine-ya": {
         const stem = lemma.slice(0,-1);
-        add(stem+"и", stem+"ию", stem+"ией");
+        add(stem+"и", stem+"ю", stem+"ей");
         add(stem+"ии", stem+"ий", stem+"иям", stem+"иями", stem+"иях");
         break;
       }
@@ -158,12 +158,12 @@
     const reflexive = Boolean(entry.reflexive || /ся$|сь$/u.test(lemma));
     const suffix = reflexive ? "ся" : "";
     let present = [];
-    if (entry.verbClass === "ova") {
-      present = ["ую","уешь","ует","уем","уете","уют"].map(end => stem+end+suffix);
-    } else if (entry.verbClass === "e") {
-      present = ["ю","ешь","ет","ем","ете","ют"].map(end => stem+end+suffix);
+    if (reflexive) {
+      present = ["юсь","ешься","ется","емся","етесь","ются"].map(end => stem+end);
+    } else if (entry.verbClass === "ova") {
+      present = ["ую","уешь","ует","уем","уете","уют"].map(end => stem+end);
     } else {
-      present = ["ю","ешь","ет","ем","ете","ют"].map(end => stem+end+suffix);
+      present = ["ю","ешь","ет","ем","ете","ют"].map(end => stem+end);
     }
     const past = [
       pastStem+"л"+(reflexive?"ся":""), pastStem+"ла"+(reflexive?"сь":""),

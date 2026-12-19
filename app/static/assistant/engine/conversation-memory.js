@@ -90,7 +90,7 @@
     if (lastAssistantAct.act === "offer" && asksForTopics) {
       return { type: "offer_reply", previous: lastAssistantAct, topic: lastAssistantAct.topic };
     }
-    const shortFollowUp = /^(а )?(почему|зачем|как|каким образом|и что|что еще|а еще|подробнее|расскажи подробнее|а дальше|что дальше)$/.test(normalized);
+    const shortFollowUp = /^(а )?(почему|зачем|как|каким образом|быстрее|медленнее|эффективнее|дольше|сколько|и что|что еще|а еще|а если|подробнее|расскажи подробнее|а дальше|что дальше)$/.test(normalized);
     if (shortFollowUp && (currentTopic || lastAssistantAct.topic)) {
       return { type: "follow_up", previous: lastAssistantAct, topic: currentTopic || lastAssistantAct.topic };
     }

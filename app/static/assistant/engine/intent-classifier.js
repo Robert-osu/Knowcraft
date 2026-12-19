@@ -147,6 +147,10 @@
     { intent: "feedback", phrases: ["не то", "неправильно", "я имел в виду другое", "ты не поняла"] }
   ];
 
+  function isGameplayQuestion(text) {
+    return /^(?:как (?:добыва|копа|разруш|лома|майн)|что нужно чтобы (?:добыва|копа)|как начать (?:добыва|копа)|как работает добыч)/.test(text);
+  }
+
   function findDirectIntent(text) {
     for (const group of directPhrases) {
       if (group.phrases.some(phrase => text === phrase || text.startsWith(phrase + " "))) {
@@ -239,6 +243,12 @@
     const text = normalizeText(value);
     if (text.replace(/[^a-zа-я0-9]/gi, "").length < 3) {
       return { intent: "unknown", score: 0, margin: 0 };
+    }
+
+    // Route clear mining/how-to questions directly to the gameplay knowledge base.
+    // They are informational questions, not executable mining commands.
+    if (isGameplayQuestion(text)) {
+      return { intent: "gameplay", score: 1, margin: 1, method: "gameplay-question" };
     }
 
     const directIntent = findDirectIntent(text);

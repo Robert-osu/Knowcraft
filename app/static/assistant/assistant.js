@@ -171,7 +171,7 @@
 
   function isConversationSummaryRequest(value) {
     const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\\s+/g, " ");
+      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
     return /(?:о чем я говорил|о чем мы говорили|что я обсуждал|что мы обсуждали|что обсуждали|напомни (?:мне )?(?:разговор|обсуждение|к чему пришли)|к чему мы пришли|что мы решили|что я спрашивал|что я спрашивала|напомни контекст|кратко перескажи (?:разговор|обсуждение))/.test(text);
   }
 
@@ -181,13 +181,13 @@
     const messages = (summary.userMessages || []).filter(Boolean);
     if (!messages.length) return "Пока у меня недостаточно сохранённых реплик, чтобы надёжно пересказать наш разговор.";
     const excerpts = messages.slice(-4).map(value => {
-      const text = String(value).replace(/\\s+/g, " ").trim();
+      const text = String(value).replace(/\s+/g, " ").trim();
       return text.length > 150 ? text.slice(0, 147) + "…" : text;
     });
     let answer = "Ты говорил о следующем: " + excerpts.join("; ") + ".";
     if (summary.topic) answer += " Основная тема последнего обсуждения — " + summary.topic + ".";
     if (summary.latestAnswer && /(?:решили|нужно|следующ|сдела|добав|исправ|реализ)/i.test(summary.latestAnswer)) {
-      const conclusion = summary.latestAnswer.replace(/\\s+/g, " ").trim();
+      const conclusion = summary.latestAnswer.replace(/\s+/g, " ").trim();
       answer += " Последний зафиксированный вывод: " + (conclusion.length > 180 ? conclusion.slice(0, 177) + "…" : conclusion);
     }
     return answer;
@@ -208,7 +208,7 @@
         .replace(/ё/g, "е")
         .replace(/[^а-яa-z0-9]+/gi, " ")
         .trim()
-        .replace(/\\s+/g, " ");
+        .replace(/\s+/g, " ");
       if (/^(что|че) (ты )?делаешь$/.test(phrase) || /^чем (ты )?занимаешься$/.test(phrase)) {
         respond("Сейчас я наблюдаю за твоими действиями в мире Knowcraft и готова подсказать, как добывать ресурсы, сканировать местность и развивать робота.");
         return true;

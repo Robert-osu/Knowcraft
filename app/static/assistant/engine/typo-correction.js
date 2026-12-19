@@ -795,6 +795,108 @@
     return analyzeMorphology(value, dictionary);
   };
 
+
+  function buildBeamText(original, tokens, words) {
+    let text = "";
+    let cursor = 0;
+    for (let index = 0; index < tokens.length; index += 1) {
+      const match = tokens[index];
+      text += original.slice(cursor, match.index) + words[index];
+      cursor = match.index + match[0].length;
+    }
+    return text + original.slice(cursor);
+  }
+
+  function scorePhraseNaturalness(text, tokens, words, dictionary) {
+    const normalized = words.map(normalizeWord);
+    if (!normalized.length) return 0;
+    let frequencyTotal = 0;
+    let grammarTotal = 0;
+    let grammarChecks = 0;
+
+    for (let index = 0; index < normalized.length; index += 1) {
+      const frequency = dictionary.frequencies.get(normalized[index]) || 1;
+      frequencyTotal += Math.log10(frequency + 1);
+      if (index > 0) {
+        grammarTotal += morphologicalAgreementScore(
+          normalized[index], normalized[index - 1], normalized[index + 1] || "", dictionary
+        );
+        grammarTotal += grammaticalContextScore(
+          normalized[index], normalized[index - 1], normalized[index + 1] || ""
+        );
+        grammarChecks += 1;
+      }
+    }
+
+    // Length-normalized features prevent short messages from receiving an
+    // artificial advantage. This score is used only as a delta from the
+    // untouched input, never as standalone evidence for a correction.
+    const meanFrequency = frequencyTotal / normalized.length;
+    const meanGrammar = grammarChecks ? grammarTotal / grammarChecks : 0;
+    return meanFrequency * 0.12 + meanGrammar * 0.3;
+  }
+
+  function cosineSimilarity(left, right) {
+    if (!left || !right || !left.length || !right.length) return 0;
+    let dot = 0;
+    let leftNorm = 0;
+    let rightNorm = 0;
+    const length = Math.min(left.length, right.length);
+    for (let index = 0; index < length; index += 1) {
+      dot += left[index] * right[index];
+      leftNorm += left[index] * left[index];
+      rightNorm += right[index] * right[index];
+    }
+    return leftNorm && rightNorm ? dot / Math.sqrt(leftNorm * rightNorm) : 0;
+  }
+
+  async function rankFinalBeams(beams, original, tokens, dictionary) {
+    const baselineWords = tokens.map(item => item[0]);
+    const baselineNaturalness = scorePhraseNaturalness(
+      original, tokens, baselineWords, dictionary
+    );
+    const candidates = beams.map(beam => ({
+      ...beam,
+      text: buildBeamText(original, tokens, beam.words),
+      naturalness: scorePhraseNaturalness(
+        original, tokens, beam.words, dictionary
+      )
+    }));
+    const semanticTexts = [original, ...candidates.map(item => item.text)];
+    let semanticVectors = null;
+
+    // Reuse the already-loaded E5 worker through its public embedding API.
+    // E5 similarity is a meaning-preservation signal, not a probability of
+    // grammaticality. If it is unavailable, lexical scoring still works.
+    if (typeof root.embedAssistantTexts === "function" && candidates.length > 1) {
+      try {
+        semanticVectors = await root.embedAssistantTexts(semanticTexts, "query: ");
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Phrase semantic scoring unavailable:", error);
+      }
+    }
+
+    const baselineVector = semanticVectors?.[0];
+    for (let index = 0; index < candidates.length; index += 1) {
+      const candidate = candidates[index];
+      const naturalnessDelta = candidate.naturalness - baselineNaturalness;
+      const semanticSimilarity = baselineVector
+        ? cosineSimilarity(baselineVector, semanticVectors[index + 1])
+        : 0;
+      candidate.phraseScore = naturalnessDelta * 0.35;
+      candidate.semanticScore = baselineVector
+        ? (semanticSimilarity - 1) * 1.5
+        : 0;
+      candidate.finalScore = candidate.score + candidate.phraseScore + candidate.semanticScore;
+    }
+
+    // The unchanged input is an explicit baseline. Phrase-level signals can
+    // choose among already-qualified corrections, but cannot create one.
+    return candidates.sort((a, b) =>
+      b.finalScore - a.finalScore || a.changes.length - b.changes.length
+    );
+  }
+
   root.correctAssistantText = async function correctAssistantText(value) {
     const original = String(value || "");
     try {
@@ -896,19 +998,20 @@
         beams = nextBeams.slice(0, MAX_BEAM_WIDTH);
       }
 
-      const best = beams[0] || { words: tokens.map(item => item[0]), changes: [] };
+      const rankedBeams = await rankFinalBeams(beams, original, tokens, dictionary);
+      const best = rankedBeams[0] || {
+        words: tokens.map(item => item[0]), changes: [], text: original
+      };
       if (!best.changes.length) return { text: original, corrections: [] };
-
-      let correctedText = "";
-      let cursor = 0;
-      for (let index = 0; index < tokens.length; index += 1) {
-        const match = tokens[index];
-        correctedText += original.slice(cursor, match.index);
-        correctedText += best.words[index];
-        cursor = match.index + match[0].length;
-      }
-      correctedText += original.slice(cursor);
-      return { text: correctedText, corrections: best.changes };
+      return {
+        text: best.text,
+        corrections: best.changes,
+        diagnostics: {
+          phraseScore: best.phraseScore || 0,
+          semanticSimilarityScore: best.semanticScore || 0,
+          semanticScoringAvailable: Boolean(best.semanticScore || best.semanticScore === 0 && typeof root.embedAssistantTexts === "function")
+        }
+      };
     } catch (error) {
       console.warn("[Knowcraft assistant] Typo correction unavailable.", error);
       return { text: original, corrections: [] };

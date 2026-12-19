@@ -55,7 +55,7 @@
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-ontology-7");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-4");
   versionedScripts.push("/static/assistant/engine/response-variation.js?v=response-variation-2");
-  versionedScripts.push("/static/assistant/assistant.js?v=assistant-29");
+  versionedScripts.push("/static/assistant/assistant.js?v=assistant-30");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-1");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

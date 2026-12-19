@@ -309,7 +309,9 @@
   async function resolveProfessionAction(value) {
     const text = normalizeText(value);
     if (!text) return null;
-    const genericWorkRequest = /^(?:работай|приступай к работе|занимайся своей работой)$/.test(text);
+    const ontology = await loadGameOntology();
+    const workPhrases = ontology?.professions?.generic_work_phrases || ["работай"];
+    const genericWorkRequest = workPhrases.some(phrase => normalizeText(phrase) === text);
     if (!genericWorkRequest && !isImperativeRequest(text)) return null;
     try {
       const profile = await loadActiveProfession();

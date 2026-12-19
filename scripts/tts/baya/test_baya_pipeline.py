@@ -48,7 +48,7 @@ def describe_component(name, obj):
             print(f"    SAMPLE: {list(value.items())[:5] if isinstance(value, dict) else list(value)[:5]}")
 
 
-accentor = model_data.accentor
+accentor = package.accentor
 describe_component("ACCENTOR", accentor.accentor)
 describe_component("HOMOSOLVER", accentor.homosolver)
 

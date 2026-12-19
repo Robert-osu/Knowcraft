@@ -152,6 +152,27 @@
     };
   }
 
+  function formatEvidenceAwareAnswer(entry) {
+    const parts = Array.isArray(entry?.knowledgeParts) ? entry.knowledgeParts : [];
+    if (!parts.length) return {
+      text: String(entry?.answer || ""),
+      knownParts: 1,
+      unknownParts: 0,
+      partial: false
+    };
+    const known = parts.filter(part => part?.status === "known" && String(part.text || "").trim());
+    const unknown = parts.filter(part => part?.status === "unknown" && String(part.text || "").trim());
+    const sections = [];
+    if (known.length) sections.push("Что мне известно:\n" + known.map(part => "• " + part.text.trim()).join("\n"));
+    if (unknown.length) sections.push("Чего я пока не знаю:\n" + unknown.map(part => "• " + part.text.trim()).join("\n"));
+    return {
+      text: sections.join("\n\n"),
+      knownParts: known.length,
+      unknownParts: unknown.length,
+      partial: known.length > 0 && unknown.length > 0
+    };
+  }
+
   async function findAnswer(question, knowledge) {
     let result = null;
     if (typeof root.searchKnowledgeSemantically === "function") {
@@ -179,7 +200,8 @@
     }
     if (!result) return null;
     const evidence = assessKnowledgeEvidence(result);
-    return { ...result, knowledgeEvidence: evidence };
+    const answer = formatEvidenceAwareAnswer(result.entry);
+    return { ...result, knowledgeEvidence: evidence, knowledgeAnswer: answer };
   }
 
   root.knowledgeService = Object.freeze({

@@ -143,6 +143,7 @@
         : ([...(entry.questions || []).slice(0, 2), ...(entry.keywords || []).slice(0, 3)].join(" ") || entry.topic || ""),
       items: isOverview ? skillNames : []
     };
+    root.conversationMemory?.setTopic(matchedSkill ? "навык " + matchedSkill : entry.topic || entry.questions?.[0] || "Knowcraft");
   }
 
   let requestId = 0;
@@ -164,6 +165,7 @@
   }
 
   function respond(text) {
+    root.conversationMemory?.addTurn("assistant", text);
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text } }));
   }
 
@@ -235,6 +237,7 @@
   async function handleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
+    root.conversationMemory?.addTurn("user", question);
     const currentRequest = ++requestId;
 
     // Emergency stop is handled before typo correction and semantic inference:
@@ -323,7 +326,8 @@
         return;
       }
 
-      const contextualFollowUp = isContextualFollowUp(classification.correctedText || question) && !!conversationContext;
+      const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || question);
+      const contextualFollowUp = (isContextualFollowUp(classification.correctedText || question) && !!conversationContext) || !!memoryContext;
       if (classification.intent !== "gameplay" && !contextualFollowUp) {
         respond("Не совсем поняла, что ты имеешь в виду. Можешь уточнить вопрос или связать его с механикой игры?");
         return;
@@ -341,8 +345,15 @@
         console.warn("[Knowcraft assistant] Could not load dynamic skill knowledge:", error);
       }
       const originalSearchQuestion = classification.correctedText || question;
+      const contextualQuestion = contextualizeQuestion(originalSearchQuestion, knowledge);
+      const memoryDetails = memoryContext
+        ? [memoryContext.topic ? "Текущая тема: " + memoryContext.topic : "",
+            memoryContext.facts.slice(-5).map(item => item.text).join(" "),
+            memoryContext.recent.slice(-4).map(turn => turn.role + ": " + turn.text).join(" ")]
+            .filter(Boolean).join(" ")
+        : "";
       const searchQuestion = contextualFollowUp
-        ? contextualizeQuestion(originalSearchQuestion, knowledge)
+        ? [contextualQuestion, memoryDetails].filter(Boolean).join(" Контекст диалога: ")
         : originalSearchQuestion;
       const result = await findAnswer(searchQuestion, knowledge);
       if (currentRequest !== requestId) return;

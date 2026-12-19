@@ -474,6 +474,42 @@
             "скалам",
             "скалами",
             "скалах"
+          ],
+          "kindParts": [
+            {
+              "lemma": "выступ",
+              "partOfSpeech": "noun",
+              "features": {
+                "case": "nominative",
+                "number": "singular"
+              }
+            },
+            {
+              "lemma": "твёрдый",
+              "partOfSpeech": "adjective",
+              "features": {
+                "case": "genitive",
+                "gender": "feminine",
+                "number": "singular"
+              }
+            },
+            {
+              "lemma": "каменный",
+              "partOfSpeech": "adjective",
+              "features": {
+                "case": "genitive",
+                "gender": "feminine",
+                "number": "singular"
+              }
+            },
+            {
+              "lemma": "порода",
+              "partOfSpeech": "noun",
+              "features": {
+                "case": "genitive",
+                "number": "singular"
+              }
+            }
           ]
         }
       }

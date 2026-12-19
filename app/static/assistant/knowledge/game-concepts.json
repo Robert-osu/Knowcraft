@@ -26,6 +26,30 @@
   ],
   "concepts": [
     {
+      "id": "game_system",
+      "name": "Игровая система",
+      "type": "concept",
+      "description": "Система игровых механик, прогрессии и управления состоянием."
+    },
+    {
+      "id": "robot",
+      "name": "Робот",
+      "type": "entity",
+      "description": "Игровой персонаж, которым управляет игрок."
+    },
+    {
+      "id": "capability",
+      "name": "Способность",
+      "type": "concept",
+      "description": "Функциональная возможность робота, позволяющая выполнять связанные игровые действия."
+    },
+    {
+      "id": "world_object",
+      "name": "Объект мира",
+      "type": "concept",
+      "description": "Любой объект, существующий в игровом мире."
+    },
+    {
       "id": "mineable_object",
       "name": "Добываемый объект",
       "type": "world_object",

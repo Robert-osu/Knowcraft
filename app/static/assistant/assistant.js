@@ -234,8 +234,8 @@
 
   function isLiveViewCountQuestion(value) {
     const text=String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е");
-    return /(?:^|\\s)сколько(?:\\s|$)/u.test(text)
-      && /\\b(?:видишь|видно|перед тобой|перед собой|в поле зрения|в кадре|в моем обзоре|в моем поле зрения)\\b/u.test(text);
+    return /(?:^|\s)сколько(?:\s|$)/u.test(text)
+      && /\b(?:видишь|видно|перед тобой|перед собой|в поле зрения|в кадре|в моем обзоре|в моем поле зрения)\b/u.test(text);
   }
 
   async function answerLiveViewCount(question) {
@@ -248,8 +248,8 @@
       return "Я пока не могу определить, что находится в текущем окне мира: игровая область ещё не готова.";
     }
     const text=String(question||"").toLocaleLowerCase("ru").replace(/ё/g,"е");
-    const wantsRock=/\\b(?:скал|камн)\\w*/u.test(text);
-    const wantsCrystal=/\\bкристалл\\w*/u.test(text);
+    const wantsRock=/\b(?:скал|камн)\w*/u.test(text);
+    const wantsCrystal=/\bкристалл\w*/u.test(text);
     const includeBoth=!wantsRock&&!wantsCrystal;
     const counts=snapshot.counts||{};
     const parts=[];

@@ -84,7 +84,7 @@
 
   function normalizeConceptText(value) {
     return String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^a-zа-я0-9]+/gi, " ").trim().replace(/\\s+/g, " ");
+      .replace(/[^a-zа-я0-9]+/gi, " ").trim().replace(/\s+/g, " ");
   }
 
   function matchQueryConcepts(question, ontology) {
@@ -264,7 +264,8 @@
     const conceptBoost = best.conceptAgreement ? 0.12 : 0;
     const score = Math.min(1, normalizedSemantic * 0.76 + lexicalBoost + conceptBoost);
 
-    if (queryTerms.length === 1 && (!keywordAgreement || semanticMargin < 0.025)) return null;
+    if (queryTerms.length === 1 && !keywordAgreement && !best.conceptAgreement) return null;
+    if (queryTerms.length === 1 && semanticMargin < 0.025 && !best.conceptAgreement) return null;
     if (!keywordAgreement && !best.conceptAgreement && best.semanticScore < 0.62) return null;
     if (!keywordAgreement && !best.conceptAgreement && semanticMargin < 0.025 && best.semanticScore < 0.72) return null;
 

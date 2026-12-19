@@ -160,35 +160,19 @@ with torch.no_grad():
         None,
         None,
     )
-    raw_original_pitch = model_data.pitch_predictor.pitch_pred(
-        tokens,
-        type_ids.squeeze(1),
-    )
-    # pitch_pred returns [batch, sequence, 1], while the wrapper and
-    # ONNX pipeline use [batch, 1, sequence].
-    raw_original_pitch = raw_original_pitch.transpose(1, 2)
 
 onnx_pitch = run_onnx(
     pitch_onnx,
     tokens,
-    type_ids.squeeze(1),
+    speaker,
+    type_ids,
 )
 
 onnx_pitch = np.transpose(onnx_pitch, (0, 2, 1))
 
 print(
-    "Raw pitch_pred vs ONNX max error:",
-    np.max(np.abs(raw_original_pitch.numpy() - onnx_pitch)),
-)
-print(
-    "Wrapper vs raw pitch_pred max error:",
-    np.max(np.abs(original_pitch.numpy() - raw_original_pitch.numpy())),
-)
-print(
-    "Pitch predictor max error:",
-    np.max(np.abs(
-        original_pitch.numpy() - onnx_pitch
-    )),
+    "Full pitch wrapper vs ONNX max error:",
+    np.max(np.abs(original_pitch.numpy() - onnx_pitch)),
 )
 
 print("Original pitch:", tuple(original_pitch.shape))

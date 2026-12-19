@@ -224,7 +224,12 @@
     const classifiedText = normalizeText(correction.text || value);
 
     if (classifiedText.replace(/[^a-zа-я0-9]/gi, "").length < 3) {
-      return { intent: "unknown", score: 0, margin: 0, corrections: correction.corrections || [] };
+      return {
+        intent: "unknown", score: 0, margin: 0,
+        method: "too-short",
+        rejectionReason: "Текст слишком короткий для классификации.",
+        corrections: correction.corrections || []
+      };
     }
 
     // Corrected text is now the common input for question routing and intent
@@ -312,6 +317,15 @@
         intent: "unknown",
         score: best?.score || 0,
         margin,
+        method: "e5-threshold-rejected",
+        rejectionReason: !best ? "Нет доступных категорий."
+          : best.score < threshold ? "Оценка лучшей категории ниже порога."
+          : "Разница между двумя лучшими категориями меньше минимального порога.",
+        threshold,
+        bestIntent: best?.intent || null,
+        bestExamples: best?.examples || [],
+        secondIntent: second?.intent || null,
+        secondScore: second?.score ?? null,
         correctedText: correction.corrections?.length ? correction.text : undefined,
         corrections: correction.corrections || []
       };
@@ -324,6 +338,11 @@
       score: best.score,
       margin,
       method: correction.corrections?.length ? "symspell+e5" : "e5",
+      bestIntent: best.intent,
+      bestExamples: best.examples,
+      secondIntent: second?.intent || null,
+      secondScore: second?.score ?? null,
+      threshold,
       correctedText: correction.corrections?.length ? correction.text : undefined,
       corrections: correction.corrections || []
     };

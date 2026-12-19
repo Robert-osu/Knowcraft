@@ -353,32 +353,39 @@
     const analyses = dictionary.morphologyIndex.get(normalizeWord(candidate)) || [];
     if (!analyses.length) return 0;
     const left = normalizeWord(leftWord);
-    let score = 0;
+    let bestScore = 0;
+
     for (const analysis of analyses) {
-      const features = analysis.features;
+      const features = analysis.features || {};
+      let analysisScore = 0;
       if (analysis.partOfSpeech === "verb") {
-        if (left === "ты" && features.person === 2 && features.number === "singular") score = Math.max(score, 2.4);
-        if (left === "вы" && features.person === 2 && features.number === "plural") score = Math.max(score, 2.2);
-        if (left === "я" && features.person === 1 && features.number === "singular") score = Math.max(score, 2.0);
-        if (left === "мы" && features.person === 1 && features.number === "plural") score = Math.max(score, 2.0);
-        if (left === "они" && features.person === 3 && features.number === "plural") score = Math.max(score, 1.8);
+        if (left === "ты" && features.person === 2 && features.number === "singular") analysisScore = Math.max(analysisScore, 2.4);
+        if (left === "вы" && features.person === 2 && features.number === "plural") analysisScore = Math.max(analysisScore, 2.2);
+        if (left === "я" && features.person === 1 && features.number === "singular") analysisScore = Math.max(analysisScore, 2.0);
+        if (left === "мы" && features.person === 1 && features.number === "plural") analysisScore = Math.max(analysisScore, 2.0);
+        if (left === "они" && features.person === 3 && features.number === "plural") analysisScore = Math.max(analysisScore, 1.8);
       }
+
       if (analysis.partOfSpeech === "noun") {
-        if (/^(какая|эта|моя|твоя|одна)$/u.test(left) && features.gender === "feminine" && features.number !== "plural") score = Math.max(score, 0.9);
-        if (/^(какое|это|мое|твое|одно)$/u.test(left) && features.gender === "neuter" && features.number !== "plural") score = Math.max(score, 0.9);
-        if (/^(какой|этот|мой|твой|один)$/u.test(left) && features.gender === "masculine" && features.number !== "plural") score = Math.max(score, 0.9);
-        if (/^(какие|эти|мои|твои|многие)$/u.test(left) &&  (features.number === "plural" || features.numbers?.includes("plural"))) score = Math.max(score, 1.0);
+        const pluralPossible = features.number === "plural" || features.numbers?.includes("plural");
+        const singularPossible = features.number === "singular" ||
+          features.numbers?.includes("singular") || !features.number;
+        if (/^(какая|эта|моя|твоя|одна)$/u.test(left) && features.gender === "feminine" && singularPossible) analysisScore = Math.max(analysisScore, 0.9);
+        if (/^(какое|это|мое|твое|одно)$/u.test(left) && features.gender === "neuter" && singularPossible) analysisScore = Math.max(analysisScore, 0.9);
+        if (/^(какой|этот|мой|твой|один)$/u.test(left) && features.gender === "masculine" && singularPossible) analysisScore = Math.max(analysisScore, 0.9);
+        if (/^(какие|эти|мои|твои|многие)$/u.test(left) && pluralPossible) analysisScore = Math.max(analysisScore, 1.0);
 
         const cases = features.cases || (features.case ? [features.case] : []);
         const requiredCase = /^(к|ко)$/u.test(left) ? "dative" :
           /^(без|для|из|от|до|около|у)$/u.test(left) ? "genitive" :
           /^(о|об|обо|при)$/u.test(left) ? "prepositional" :
           /^(над|под|между)$/u.test(left) ? "instrumental" : "";
-        if (requiredCase && cases.includes(requiredCase)) score = Math.max(score, 1.7);
-        if (requiredCase && cases.length && !cases.includes(requiredCase)) score -= 0.6;
+        if (requiredCase && cases.includes(requiredCase)) analysisScore = Math.max(analysisScore, 1.7);
+        else if (requiredCase && cases.length) analysisScore -= 0.6;
       }
+      bestScore = Math.max(bestScore, analysisScore);
     }
-    return score;
+    return bestScore;
   }
 
   function preserveCase(original, corrected) {

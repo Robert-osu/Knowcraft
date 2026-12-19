@@ -22,7 +22,8 @@
   ];
 
   const CONTEXT_PATTERNS = [
-    { pattern: /\bкакая\s+помо[щш]ь\b/u, expected: "помощь", weight: 7 },
+    { pattern: /\bкакая(?:\s+\S+){0,3}\s+помо[щш]ь?\b/u, expected: "помощь", weight: 7 },
+    { pattern: /\bдобудь\s+кристал{1,2}\b/u, expected: "добудь", weight: 7 },
     { pattern: /\bчто\s+ты\s+уме[её]ш[ьъ]?\b/u, expected: "умеешь", weight: 7 },
     { pattern: /\bрасс?кажи\s+о\s+себе\b/u, expected: "расскажи", weight: 5 },
     { pattern: /\bдобуд[ьи]?\s+кристал{1,2}\b/u, expected: "кристалл", weight: 6 },
@@ -281,7 +282,7 @@
     if (partOfSpeech === "verb") {
       const reflexive = word.endsWith("ся") || word.endsWith("сь");
       const base = reflexive ? word.slice(0, -2) : word;
-      const imperativeEndings = ["йте", "йте", "ьте", "ай", "яй", "уй", "и", "й", "удь"];
+      const imperativeEndings = ["йте", "ьте", "ай", "яй", "уй", "й", "удь"];
       if (imperativeEndings.some(ending =>
         base.length > ending.length + 1 && base.endsWith(ending)
       )) {
@@ -890,7 +891,7 @@
       if (margin < (originalIsKnown ? 1.5 : 0.45)) return null;
       if (best.score < (originalIsKnown ? 7 : 2.2)) return null;
     } else {
-      if (word.length < 6 || best.frequency < 10000) return null;
+      if (word.length < 5 || best.frequency < 10000) return null;
       if (margin < 1.4 || best.score < 4.2) return null;
     }
 
@@ -1170,6 +1171,7 @@
       const actual = await root.correctAssistantText(item.input);
       results.push({
         id: item.id,
+        kind: item.kind || "uncategorized",
         input: item.input,
         expected: item.expected,
         actual: actual.text,
@@ -1183,9 +1185,13 @@
       const analysis = analyses.find(candidate =>
         candidate.lemma === item.lemma && candidate.partOfSpeech === item.partOfSpeech
       );
-      const featureChecks = Object.entries(item.features || {}).every(([key, expected]) =>
-        analysis && analysis.features[key] === expected
-      );
+      const featureChecks = Object.entries(item.features || {}).every(([key, expected]) => {
+        if (!analysis) return false;
+        const actual = analysis.features[key];
+        return Array.isArray(expected)
+          ? Array.isArray(actual) && JSON.stringify(actual) === JSON.stringify(expected)
+          : actual === expected;
+      });
       const caseChecks = !item.cases || (
         analysis && item.cases.every(value => (analysis.features.cases || []).includes(value))
       );

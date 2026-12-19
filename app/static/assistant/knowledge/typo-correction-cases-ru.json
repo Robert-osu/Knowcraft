@@ -16,6 +16,13 @@
       "kind": "correction"
     },
     {
+      "id": "greeting-keyboard-typo",
+      "input": "привяу",
+      "expected": "привет",
+      "kind": "correction",
+      "note": "Исправление по контексту приветствия, без хранения ошибочной формы в словаре."
+    },
+    {
       "id": "ability-typo",
       "input": "что ты умеиш",
       "expected": "что ты умеешь",

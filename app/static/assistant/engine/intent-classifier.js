@@ -293,7 +293,7 @@
           score: 0.4,
           margin: 1,
           method: "keyword-fallback",
-          correctedText: correction.corrections?.length ? correction.text : undefined,
+          correctedText: options.contextText || (correction.corrections?.length ? correction.text : undefined),
           corrections: correction.corrections || []
         };
       }
@@ -342,7 +342,7 @@
         bestExamples: best?.examples || [],
         secondIntent: second?.intent || null,
         secondScore: second?.score ?? null,
-        correctedText: correction.corrections?.length ? correction.text : undefined,
+        correctedText: options.contextText || (correction.corrections?.length ? correction.text : undefined),
         corrections: correction.corrections || []
       };
     }
@@ -360,7 +360,7 @@
       secondIntent: second?.intent || null,
       secondScore: second?.score ?? null,
       threshold,
-      correctedText: correction.corrections?.length ? correction.text : undefined,
+      correctedText: options.contextText || (correction.corrections?.length ? correction.text : undefined),
       corrections: correction.corrections || []
     };
   };

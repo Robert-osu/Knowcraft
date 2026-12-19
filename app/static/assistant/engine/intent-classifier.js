@@ -209,6 +209,74 @@
       || parseGameCommand(requestText);
   }
 
+  let gameOntologyPromise = null;
+
+  function loadGameOntology() {
+    if (!gameOntologyPromise) {
+      gameOntologyPromise = fetch("/static/assistant/knowledge/game-concepts.json", {
+        credentials: "same-origin"
+      }).then(response => {
+        if (!response.ok) throw new Error("Не удалось загрузить словарь игровых понятий.");
+        return response.json();
+      }).then(data => data && Array.isArray(data.concepts) ? data : null)
+        .catch(error => {
+          gameOntologyPromise = null;
+          console.warn("[Knowcraft assistant] Game ontology unavailable:", error);
+          return null;
+        });
+    }
+    return gameOntologyPromise;
+  }
+
+  function conceptMatches(text, concept) {
+    const aliases = Array.isArray(concept.aliases) ? concept.aliases : [];
+    return aliases.some(alias => {
+      const normalized = normalizeText(alias);
+      return normalized && (" " + text + " ").includes(" " + normalized + " ");
+    });
+  }
+
+  async function resolveOntologyMiningRequest(value) {
+    const originalText = normalizeText(value);
+    if (!originalText) return null;
+
+    const modalMatch = originalText.match(/^(?:(?:а )?(?:можешь ли ты|можешь|сможешь ли ты|сможешь|могла бы ты|не могла бы ты|мог бы ты|не мог бы ты|не мог бы|можно тебя попросить) )(.+)$/);
+    const explicitRequestMatch = originalText.match(/^(?:я прошу тебя|прошу тебя|мне нужно чтобы ты|хочу чтобы ты) (.+)$/);
+    const isModal = Boolean(modalMatch);
+    const commandText = normalizeText(modalMatch?.[1] || explicitRequestMatch?.[1] || originalText);
+    if (isModal && !commandText) return null;
+
+    const ontology = await loadGameOntology();
+    if (!ontology) return null;
+    const mining = ontology.concepts.find(concept => concept.id === "mining");
+    if (!mining?.command_action || !Array.isArray(mining.command_forms)) return null;
+
+    const words = commandText.split(" ").filter(Boolean);
+    const verbIndex = words.findIndex(word => mining.command_forms.includes(word));
+    const hasExplicitRequest = Boolean(explicitRequestMatch);
+    const hasImperative = verbIndex === 0 || (verbIndex === 1 && words[0] === "пожалуйста");
+    if (!isModal && !hasExplicitRequest && !hasImperative) return null;
+    if (words.includes("не")) return null;
+
+    const targetConcepts = ontology.concepts.filter(concept =>
+      (mining.target_concepts || []).includes(concept.id)
+    );
+    const matchedTargets = targetConcepts.filter(concept => conceptMatches(commandText, concept));
+    const targets = matchedTargets.length ? matchedTargets : (mining.default_targets || []);
+    const types = targets.map(id => {
+      const concept = ontology.concepts.find(item => item.id === id);
+      return concept?.id === "crystal-cluster" ? "crystal"
+        : concept?.id === "stone-cliff" ? "rock" : null;
+    }).filter(Boolean);
+    if (!types.length) return null;
+
+    const command = { action: mining.command_action, args: { types }, conceptId: mining.id, capabilityId: mining.capability };
+    if (isModal) {
+      return { intent: "ambiguous_action", suggestedCommand: command, score: 1, margin: 1, method: "ontology-modal-action" };
+    }
+    return { intent: "command", mode: "action", command, score: 1, margin: 1, method: "ontology-concept" };
+  }
+
   let professionProfilePromise = null;
   let professionVectorPromise = null;
 
@@ -327,6 +395,10 @@
 
   root.classifyIntent = async function classifyIntent(value) {
     const text = normalizeText(value);
+    // Resolve speech act and game concepts before legacy phrase rules.
+    // A modal ability question is never treated as permission to execute.
+    const ontologyRequest = await resolveOntologyMiningRequest(value);
+    if (ontologyRequest) return ontologyRequest;
     // A modal question about an action is not consent to execute it.
     const ambiguousAction = parseAmbiguousActionRequest(value);
     if (ambiguousAction) {

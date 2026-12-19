@@ -4,7 +4,7 @@
   const MAX_TURNS = 16, MAX_FACTS = 32, MAX_TEXT = 420;
   const turns = [];
   const facts = new Map();
-  let currentTopic = null, sequence = 0;
+  let currentTopic = null, sequence = 0, lastAssistantAct = null;
 
   function clean(value) {
     return String(value || "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
@@ -35,7 +35,13 @@
     if (!value) return;
     // Loading/progress messages are not part of the meaningful conversation.
     if (role === "assistant" && /^(сейчас (определю|попробую)|приняла\. ищу|сохраняю текущие координаты|прокладываю путь|ищу точку)/i.test(value)) return;
-    turns.push({ role, text: value, topic: metadata.topic || null, timestamp: ++sequence });
+    const turn = { role, text: value, topic: metadata.topic || null, timestamp: ++sequence };
+    turns.push(turn);
+    if (role === "assistant") {
+      const act = metadata.act || (/можешь спросить|могу (подсказать|рассказать)|давай поговорим/i.test(value)
+        ? "offer" : /\?\s*$/.test(value) ? "question" : "answer");
+      lastAssistantAct = { act, text: value, topic: metadata.topic || currentTopic, timestamp: turn.timestamp };
+    }
     while (turns.length > MAX_TURNS) turns.shift();
     if (role === "user") extractUserFacts(value);
     if (metadata.topic) currentTopic = clean(metadata.topic);
@@ -45,7 +51,7 @@
     const lastUser = [...recent].reverse().find(turn => turn.role === "user");
     const relevantFacts = [...facts.values()].slice(-12);
     return {
-      topic: currentTopic, recent, facts: relevantFacts, lastUserMessage: lastUser?.text || "",
+      topic: currentTopic, recent, facts: relevantFacts, lastUserMessage: lastUser?.text || "", lastAssistant: lastAssistantAct,
       text: [
         currentTopic ? "Текущая тема: " + currentTopic : "",
         relevantFacts.length ? "Известные сведения: " + relevantFacts.map(item => "[" + item.kind + "] " + item.text).join(" | ") : "",
@@ -76,6 +82,21 @@
     };
   }
 
+  function resolveAssistantReply(query) {
+    const normalized = normalize(query);
+    if (!lastAssistantAct || normalized.length > 100) return null;
+    const asksForTopics = /^(а )?(о чем|про что)( еще)?$/.test(normalized)
+      || /^(какие темы|о чем можно поговорить|что ты можешь рассказать)$/.test(normalized);
+    if (lastAssistantAct.act === "offer" && asksForTopics) {
+      return { type: "offer_reply", previous: lastAssistantAct, topic: lastAssistantAct.topic };
+    }
+    const shortFollowUp = /^(а )?(почему|зачем|как|каким образом|и что|что еще|а еще|подробнее|расскажи подробнее|а дальше|что дальше)$/.test(normalized);
+    if (shortFollowUp && (currentTopic || lastAssistantAct.topic)) {
+      return { type: "follow_up", previous: lastAssistantAct, topic: currentTopic || lastAssistantAct.topic };
+    }
+    return null;
+  }
+
   function resolveFollowUp(query) {
     const context = getContext(), normalized = normalize(query);
     const refersBack = /^(а |и )?(он|она|оно|они|его|ее|их|это|этот|эта|эти|там|туда|так)\b/.test(normalized)
@@ -85,8 +106,8 @@
     return context;
   }
   root.conversationMemory = Object.freeze({
-    addTurn, getContext, getSummary, resolveFollowUp,
+    addTurn, getContext, getSummary, resolveFollowUp, resolveAssistantReply,
     setTopic(topic) { if (topic) currentTopic = clean(topic); },
-    clear() { turns.length = 0; facts.clear(); currentTopic = null; }
+    clear() { turns.length = 0; facts.clear(); currentTopic = null; lastAssistantAct = null; }
   });
 })();

@@ -80,6 +80,32 @@
   }
   root.resolveEllipticalQuestion = resolveEllipticalQuestion;
 
+  // Treat a short phrase repeated from the assistant's latest answer as a
+  // conversational topic echo, not as a fresh command or an isolated intent.
+  function resolveTopicEcho(value) {
+    const normalized = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
+      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
+    if (!normalized || normalized.length > 90) return null;
+    const context = root.conversationMemory?.getContext?.();
+    const recent = context?.recent || [];
+    if (recent.length < 2 || recent.at(-1)?.role !== "user" || recent.at(-2)?.role !== "assistant") return null;
+    const previous = String(recent.at(-2).text || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
+      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
+    if (!previous || previous.length > 900) return null;
+    const words = normalized.split(" ").filter(Boolean);
+    const ignored = new Set(["а", "и", "в", "во", "на", "о", "об", "про", "по", "это", "этот", "эта", "эти", "что", "как", "где", "почему", "зачем", "мне", "ты", "вы", "из", "для"]);
+    const contentWords = words.filter(word => !ignored.has(word));
+    if (!contentWords.length || contentWords.length > 7) return null;
+    // Every meaningful word must have appeared in the immediately preceding
+    // assistant answer. This deliberately avoids reviving stale topics.
+    if (!contentWords.every(word => new RegExp("(?:^| )" + word.replace(/[.*+?^\u007b\u007d()|[\]\\]/g, "\\  root.resolveEllipticalQuestion = resolveEllipticalQuestion;
+
+  function contextualizeQuestion(question, knowledge) {") + "(?: |$)").test(previous))) return null;
+    // Do not reinterpret common conversational acknowledgements as topic echoes.
+    if (/^(да|нет|ладно|хорошо|понятно|спасибо|ага|угу)$/.test(normalized)) return null;
+    return "Поясни тему «" + normalized + "» в Knowcraft и расскажи, что она означает в игре.";
+  }
+
   function contextualizeQuestion(question, knowledge) {
     const context = root.conversationMemory?.getKnowledgeContext?.();
     if (!context) return question;

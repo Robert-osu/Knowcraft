@@ -150,7 +150,24 @@
       "category": "mechanic",
       "partOfSpeech": "noun",
       "gender": "feminine",
-      "nounClass": "feminine-ya"
+      "nounClass": "feminine-ya",
+      "exceptions": {
+        "эволюции": {
+          "features": {
+            "numbers": [
+              "singular",
+              "plural"
+            ],
+            "cases": [
+              "genitive",
+              "dative",
+              "prepositional",
+              "nominative"
+            ],
+            "ambiguous": true
+          }
+        }
+      }
     },
     {
       "lemma": "инвентарь",

@@ -48,24 +48,6 @@
     });
   };
 
-  let ontologyPromise = null;
-
-  function loadGameOntology() {
-    if (!ontologyPromise) {
-      ontologyPromise = fetch("/static/assistant/knowledge/game-concepts.json", {
-        credentials: "same-origin"
-      }).then(response => {
-        if (!response.ok) throw new Error("Не удалось загрузить онтологию игровых понятий.");
-        return response.json();
-      }).catch(error => {
-        ontologyPromise = null;
-        console.warn("[Knowcraft assistant] Ontology enrichment unavailable:", error);
-        return null;
-      });
-    }
-    return ontologyPromise;
-  }
-
   function getConceptMap(ontology) {
     return new Map((ontology?.concepts || []).map(concept => [concept.id, concept]));
   }
@@ -215,7 +197,7 @@
       .match(/[A-Za-zА-Яа-яЁё0-9]+/g) || [];
     if (cleanQuestion.replace(/[^A-Za-zА-Яа-яЁё0-9]/g, "").length < 3) return null;
 
-    const ontology = await loadGameOntology();
+    const ontology = await root.loadGameOntology();
     const conceptMap = getConceptMap(ontology);
     const matchedConcepts = matchQueryConcepts(cleanQuestion, ontology);
     const expandedConcepts = new Set(matchedConcepts);

@@ -191,6 +191,13 @@
     }
 
     if (root.dialogManager.isAssistantCapabilitiesRequest(understoodQuestion)) {
+      updateDiagnostic({
+        stage: "classified",
+        intent: "assistant_capabilities",
+        classificationMethod: "direct-dialog-rule",
+        classificationScore: 1,
+        classificationMargin: 1
+      });
       respond(root.dialogManager.buildAssistantCapabilitiesAnswer(), { act: "offer" });
       return;
     }
@@ -212,6 +219,12 @@
         classifierCorrectedText: classification.correctedText || null,
         classificationScore: classification.score ?? null,
         classificationMargin: classification.margin ?? null,
+        classificationThreshold: classification.threshold ?? null,
+        classificationRejectionReason: classification.rejectionReason || null,
+        classifierBestIntent: classification.bestIntent || null,
+        classifierBestExamples: classification.bestExamples || [],
+        classifierSecondIntent: classification.secondIntent || null,
+        classifierSecondScore: classification.secondScore ?? null,
         command: classification.command ? {
           type: classification.command.type || classification.command.action || null,
           target: classification.command.target || null

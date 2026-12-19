@@ -78,7 +78,8 @@
 
   function resolveFollowUp(query) {
     const context = getContext(), normalized = normalize(query);
-    const refersBack = /^(а |и )?(он|она|оно|они|его|ее|их|это|этот|эта|эти|там|туда|так|почему|зачем|как|сколько|какой|какая|какие|что насчет|подробнее|а дальше)/.test(normalized)
+    const refersBack = /^(а |и )?(он|она|оно|они|его|ее|их|это|этот|эта|эти|там|туда|так)\b/.test(normalized)
+      || /^(подробнее|расскажи подробнее|а подробнее|что насчет (него|нее|этого|этой|них)|а насчет (него|нее|этого|этой|них)|а почему так|почему так|а зачем так|что дальше|а дальше)$/.test(normalized)
       || /^(а |и )?(первый|второй|третий|четвертый|последний|предыдущий)$/.test(normalized);
     if (normalized.length > 80 || !refersBack || (!context.topic && !context.lastUserMessage)) return null;
     return context;

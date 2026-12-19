@@ -14,21 +14,48 @@
     ресурсы: ["ресурс"]
   };
   const stopWords = new Set(["как", "что", "мне", "я", "мой", "моя", "мои", "это", "этот", "эта", "эти", "для", "чтобы", "нужно", "надо", "можно", "ли", "не", "же", "а", "и", "в", "на", "по", "из", "с", "у", "к"]);
+  // A conservative Russian suffix stemmer lets different grammatical forms
+  // meet without requiring every case/conjugation in the knowledge base.
+  const suffixes = [
+    "иями", "ями", "ами", "иями", "ого", "ему", "ому", "ыми", "ими",
+    "ать", "ять", "ить", "еть", "уть", "ыть", "ать", "ять",
+    "ался", "ялась", "ались", "илась", "ились", "ывать", "ивать",
+    "ами", "ями", "ах", "ях", "ов", "ев", "ей", "ам", "ям",
+    "ом", "ем", "ой", "ей", "ую", "юю", "ая", "яя", "ое", "ее",
+    "ые", "ие", "ый", "ий", "ой", "ть", "ти", "ет", "ют", "ит",
+    "ат", "ят", "им", "ите", "ете", "ишь", "ешь", "ла", "ли",
+    "а", "я", "ы", "и", "у", "ю", "е", "о"
+  ].sort((a, b) => b.length - a.length);
+
+  function stem(token) {
+    if (token.length < 5) return token;
+    for (const suffix of suffixes) {
+      if (token.endsWith(suffix) && token.length - suffix.length >= 3) {
+        return token.slice(0, -suffix.length);
+      }
+    }
+    return token;
+  }
+
   function normalize(value) {
     return String(value || "").toLocaleLowerCase("ru")
       .replace(/ё/g, "е")
       .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim().split(/\s+/).filter(token => token.length > 2 && !stopWords.has(token));
+      .trim().split(/\s+/)
+      .filter(token => token.length > 2 && !stopWords.has(token));
   }
   root.searchKnowledge = function searchKnowledge(question, knowledge) {
     const queryTokens = normalize(question);
     if (!queryTokens.length || !Array.isArray(knowledge?.entries)) return null;
-    const expanded = new Set(queryTokens);
-    queryTokens.forEach(token => (synonyms[token] || []).forEach(word => expanded.add(word)));
+    const expanded = new Set(queryTokens.map(stem));
+    queryTokens.forEach(token => {
+      expanded.add(stem(token));
+      (synonyms[token] || []).forEach(word => expanded.add(stem(word)));
+    });
     let best = null;
     for (const entry of knowledge.entries) {
       const searchable = [...(entry.questions || []), ...(entry.keywords || [])].join(" ");
-      const targetTokens = new Set(normalize(searchable));
+      const targetTokens = new Set(normalize(searchable).map(stem));
       let matches = 0;
       for (const token of expanded) if (targetTokens.has(token)) matches += 1;
       const coverage = matches / Math.max(1, queryTokens.length);

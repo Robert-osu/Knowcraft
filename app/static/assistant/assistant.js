@@ -94,6 +94,56 @@
     };
     return { ...knowledge, entries: [...knowledge.entries.filter(entry => entry.id !== summary.id && !String(entry.id).startsWith("skill-")), summary, ...entries] };
   }
+  let conversationContext = null;
+
+  function isContextualFollowUp(value) {
+    const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
+      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\\s+/g, " ");
+    if (!text || text.length > 90) return false;
+    return /^(?:а |и )?(?:первый|второй|третий|четвертый|последний|предыдущий)(?:й|ая|ое|ие)?$/.test(text)
+      || /^(?:а |и )?(?:он|она|оно|они|его|ее|их|этот|эта|это|эти)\\b/.test(text)
+      || /^(?:а |и )?(?:как|почему|зачем|сколько|какой|какая|какие|что|где|чем)\\b/.test(text)
+      || /^(?:подробнее|расскажи подробнее|а подробнее|что насчет|а насчет)\\b/.test(text);
+  }
+
+  function contextualizeQuestion(question, knowledge) {
+    if (!conversationContext) return question;
+    const text = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
+    let subject = conversationContext.subject || "";
+    const ordinal = text.match(/\\b(первый|второй|третий|четвертый|последний)\\b/);
+    if (ordinal && conversationContext.items?.length) {
+      const index = ordinal[1] === "первый" ? 0
+        : ordinal[1] === "второй" ? 1
+        : ordinal[1] === "третий" ? 2
+        : ordinal[1] === "четвертый" ? 3
+        : conversationContext.items.length - 1;
+      const selected = conversationContext.items[index];
+      if (selected) subject = selected;
+    }
+    if (!subject && conversationContext.entryId) {
+      const previousEntry = knowledge.entries.find(entry => entry.id === conversationContext.entryId);
+      subject = previousEntry?.topic || "";
+    }
+    if (!subject) return question;
+    return String(question).trim() + " " + subject + " " + (subject.startsWith("навык ") ? "" : "тема ");
+  }
+
+  function rememberAnswer(result, skills) {
+    if (!result?.entry) return;
+    const entry = result.entry;
+    const isOverview = entry.id === "player-skills-overview";
+    const skillNames = Array.isArray(skills) ? skills.map(skill => String(skill.name || skill.id)) : [];
+    const skillEntry = String(entry.id || "").startsWith("skill-");
+    const matchedSkill = skillEntry
+      ? skillNames.find(name => entry.questions?.some(question => question.includes(name))) || entry.answer?.split(".")[0]
+      : null;
+    conversationContext = {
+      entryId: entry.id,
+      subject: matchedSkill ? "навык " + matchedSkill : (entry.topic || ""),
+      items: isOverview ? skillNames : []
+    };
+  }
+
   let requestId = 0;
   let activeCommandTaskId = null;
 
@@ -272,7 +322,8 @@
         return;
       }
 
-      if (classification.intent !== "gameplay") {
+      const contextualFollowUp = isContextualFollowUp(classification.correctedText || question) && !!conversationContext;
+      if (classification.intent !== "gameplay" && !contextualFollowUp) {
         respond("Не совсем поняла, что ты имеешь в виду. Можешь уточнить вопрос или связать его с механикой игры?");
         return;
       }
@@ -288,7 +339,10 @@
       } catch (error) {
         console.warn("[Knowcraft assistant] Could not load dynamic skill knowledge:", error);
       }
-      const searchQuestion = classification.correctedText || question;
+      const originalSearchQuestion = classification.correctedText || question;
+      const searchQuestion = contextualFollowUp
+        ? contextualizeQuestion(originalSearchQuestion, knowledge)
+        : originalSearchQuestion;
       const result = await findAnswer(searchQuestion, knowledge);
       if (currentRequest !== requestId) return;
 
@@ -296,6 +350,9 @@
         respond("Пока не нашла точного ответа. Попробуй сформулировать вопрос иначе или уточни, о какой механике игры идёт речь.");
         return;
       }
+      rememberAnswer(result, knowledge.entries.filter(entry => String(entry.id || "").startsWith("skill-")).map(entry => ({
+        name: entry.answer?.split(".")[0] || entry.id.replace(/^skill-/, "")
+      })));
       if (root.getConfidenceLevel(result.score) === "medium") {
         respond("Возможно, ты имеешь в виду тему «" + result.entry.topic + "». " + result.entry.answer);
         return;

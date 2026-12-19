@@ -148,6 +148,16 @@ try:
 except Exception as error:
     print("FX_DURS SCRIPT CODE UNAVAILABLE:", repr(error))
 
+print("CAP_SOS MODULE:", model_data.cap_sos)
+try:
+    print("CAP_SOS SCRIPT CODE:", model_data.cap_sos.code)
+except Exception as error:
+    print("CAP_SOS SCRIPT CODE UNAVAILABLE:", repr(error))
+try:
+    print("CAP_SOS GRAPH:", model_data.cap_sos.forward.graph)
+except Exception as error:
+    print("CAP_SOS GRAPH UNAVAILABLE:", repr(error))
+
 # Apply original duration postprocessing
 with torch.no_grad():
     dur_hat = torch.clamp(

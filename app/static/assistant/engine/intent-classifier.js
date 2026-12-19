@@ -221,14 +221,14 @@
     const correction = options.correction || (typeof root.correctAssistantText === "function"
       ? await root.correctAssistantText(value)
       : { text: value, corrections: [] });
-    const classifiedText = normalizeText(correction.text || value);
+    const classificationText = options.contextText || correction.text || value;\n    const classifiedText = normalizeText(classificationText);
     const morphology = typeof root.analyzeRussianText === "function"
-      ? await root.analyzeRussianText(correction.text || value).catch(error => {
+      ? await root.analyzeRussianText(classificationText).catch(error => {
         console.warn("[Knowcraft assistant] Morphology normalization unavailable:", error);
-        return { normalizedText: correction.text || value, tokens: [] };
+        return { normalizedText: classificationText, tokens: [] };
       })
       : { normalizedText: correction.text || value, tokens: [] };
-    const morphologyText = normalizeText(morphology.normalizedText || correction.text || value);
+    const morphologyText = normalizeText(morphology.normalizedText || classificationText);
 
     if (classifiedText.replace(/[^a-zа-я0-9]/gi, "").length < 3) {
       return {
@@ -247,7 +247,7 @@
         intent: "gameplay", mode: "information", score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+gameplay-question" : "gameplay-question",
         morphologyText,
-        correctedText: correction.corrections?.length ? correction.text : undefined,
+        correctedText: options.contextText || (correction.corrections?.length ? correction.text : undefined),
         corrections: correction.corrections || []
       };
     }
@@ -260,7 +260,7 @@
         score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+phrase" : "phrase",
         morphologyText,
-        correctedText: correction.corrections?.length ? correction.text : undefined,
+        correctedText: options.contextText || (correction.corrections?.length ? correction.text : undefined),
         corrections: correction.corrections || []
       };
     }

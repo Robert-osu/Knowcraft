@@ -321,6 +321,11 @@
 
       if (handleSmallTalk(classification.intent, classification.correctedText || question)) return;
 
+      if (classification.intent === "ambiguous_action") {
+        respond("Ты спрашиваешь, могу ли я это сделать, или поручаешь выполнить? Если хочешь, чтобы я начала, скажи команду прямо — например: «добудь кристалл».");
+        return;
+      }
+
       if (classification.intent === "command") {
         const gameAgent = window.KnowcraftGameAgent;
         const command = classification.command;

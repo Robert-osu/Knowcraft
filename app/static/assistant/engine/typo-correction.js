@@ -520,13 +520,13 @@
     const analyses = dictionary.morphologyIndex.get(normalizeWord(candidate)) || [];
     if (!analyses.length) return 0;
     const leftWords = (context.leftWords || [context.leftWord]).map(normalizeWord);
-    const rightWords = (context.rightWords || [context.rightWord]).map(normalizeWord);
     const preceding = leftWords.slice(-4);
     const nearest = preceding[preceding.length - 1] || "";
-    let score = 0;
+    let bestScore = 0;
 
     for (const analysis of analyses) {
       const features = analysis.features || {};
+      let analysisScore = 0;
       if (analysis.partOfSpeech === "verb") {
         const subjectIndex = preceding.findLastIndex(word =>
           /^(ты|вы|я|мы|они)$/u.test(word)
@@ -538,13 +538,16 @@
             (subject === "вы" && features.person === 2 && features.number === "plural") ||
             (subject === "я" && features.person === 1 && features.number === "singular") ||
             (subject === "мы" && features.person === 1 && features.number === "plural") ||
-            (subject === "они" && features.person === 3 && (features.number === "plural" || features.numbers?.includes("plural")));
-          if (compatible) score += subjectIndex === preceding.length - 1 ? 1.0 : 1.8;
+            (subject === "они" && features.person === 3 && features.number === "plural");
+          if (compatible) analysisScore = Math.max(analysisScore, subjectIndex === preceding.length - 1 ? 1.0 : 1.8);
         }
       }
 
       if (analysis.partOfSpeech === "noun") {
         const cases = features.cases || (features.case ? [features.case] : []);
+        const pluralPossible = features.number === "plural" || features.numbers?.includes("plural");
+        const singularPossible = features.number === "singular" ||
+          features.numbers?.includes("singular") || !features.number;
         const governingPreposition = [...preceding].reverse().find(word =>
           /^(к|ко|без|для|из|от|до|около|у|о|об|обо|при|над|под|между)$/u.test(word)
         );
@@ -552,8 +555,8 @@
           const requiredCase = /^(к|ко)$/u.test(governingPreposition) ? "dative" :
             /^(без|для|из|от|до|около|у)$/u.test(governingPreposition) ? "genitive" :
             /^(о|об|обо|при)$/u.test(governingPreposition) ? "prepositional" : "instrumental";
-          if (cases.includes(requiredCase)) score += 1.5;
-          else if (cases.length) score -= 0.7;
+          if (cases.includes(requiredCase)) analysisScore = Math.max(analysisScore, 1.5);
+          else if (cases.length) analysisScore -= 0.7;
         }
 
         const determiner = [...preceding].reverse().find(word =>
@@ -561,25 +564,27 @@
         );
         if (determiner) {
           const compatible =
-            (/^(какая|эта|моя|твоя|одна)$/u.test(determiner) && features.gender === "feminine" && features.number !== "plural") ||
-            (/^(какое|это|мое|твое|одно)$/u.test(determiner) && features.gender === "neuter" && features.number !== "plural") ||
-            (/^(какой|этот|мой|твой|один)$/u.test(determiner) && features.gender === "masculine" && features.number !== "plural") ||
-            (/^(какие|эти|мои|твои)$/u.test(determiner) && features.number === "plural");
-          if (compatible) score += 1.1;
+            (/^(какая|эта|моя|твоя|одна)$/u.test(determiner) && features.gender === "feminine" && singularPossible) ||
+            (/^(какое|это|мое|твое|одно)$/u.test(determiner) && features.gender === "neuter" && singularPossible) ||
+            (/^(какой|этот|мой|твой|один)$/u.test(determiner) && features.gender === "masculine" && singularPossible) ||
+            (/^(какие|эти|мои|твои)$/u.test(determiner) && pluralPossible);
+          if (compatible) analysisScore = Math.max(analysisScore, 1.1);
         }
 
         const quantifier = [...preceding].reverse().find(word =>
           /^(много|мало|немного|несколько)$/u.test(word)
         );
-        if (quantifier && (features.number === "plural" || features.numbers?.includes("plural")) &&
-            cases.includes("genitive")) score += 1.8;
-        if (/^(два|две|три|четыре)$/u.test(nearest) &&
-            features.number === "plural" &&
-            (cases.includes("accusative") || cases.includes("nominative")) &&
-            (features.number === "plural" || features.numbers?.includes("plural"))) score += 0.8;
+        if (quantifier && pluralPossible && cases.includes("genitive")) {
+          analysisScore = Math.max(analysisScore, 1.8);
+        }
+        if (/^(два|две|три|четыре)$/u.test(nearest) && pluralPossible &&
+            (cases.includes("accusative") || cases.includes("nominative"))) {
+          analysisScore = Math.max(analysisScore, 0.8);
+        }
       }
+      bestScore = Math.max(bestScore, analysisScore);
     }
-    return score;
+    return bestScore;
   }
 
   function collectCandidates(word, dictionary) {

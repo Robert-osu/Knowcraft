@@ -209,6 +209,75 @@
       || parseGameCommand(requestText);
   }
 
+  let professionProfilePromise = null;
+  let professionVectorPromise = null;
+
+  async function loadActiveProfession() {
+    if (!professionProfilePromise) {
+      professionProfilePromise = fetch("/static/worlds/2d/evolution/shared/skills.json", {
+        credentials: "same-origin"
+      }).then(response => {
+        if (!response.ok) throw new Error("Не удалось загрузить профессию робота.");
+        return response.json();
+      }).then(data => data.active_profession || null).catch(error => {
+        professionProfilePromise = null;
+        throw error;
+      });
+    }
+    return professionProfilePromise;
+  }
+
+  function isImperativeRequest(value) {
+    const text = normalizeText(value).replace(/^(?:пожалуйста )/, "");
+    const first = text.split(" ")[0] || "";
+    // Detect grammatical instruction forms instead of maintaining verb synonyms.
+    return /(?:й|и|ай|яй|уй|ь)$/.test(first)
+      || /^(?:добыть|разрушить|сломать|копать)$/.test(first)
+      || /^(?:надо|нужно|пора) (?:тебе )?/.test(text)
+      || /^(?:хочу чтобы ты|прошу тебя|я прошу тебя) /.test(text);
+  }
+
+  async function resolveProfessionAction(value) {
+    const text = normalizeText(value);
+    if (!text) return null;
+    const profile = await loadActiveProfession();
+    if (!profile?.action || !profile?.description) return null;
+
+    // A generic "get to work" request delegates to the active profession.
+    if (/^(?:работай|приступай к работе|занимайся своей работой)$/.test(text)) {
+      return {
+        action: profile.action,
+        args: profile.args || {},
+        profession: profile.name,
+        score: 1,
+        method: "active-profession"
+      };
+    }
+
+    if (!isImperativeRequest(text) || typeof root.embedAssistantTexts !== "function") return null;
+    if (!professionVectorPromise) {
+      professionVectorPromise = root.embedAssistantTexts([profile.description], "passage: ")
+        .then(vectors => vectors[0])
+        .catch(error => {
+          professionVectorPromise = null;
+          throw error;
+        });
+    }
+    const [queryVector, professionVector] = await Promise.all([
+      root.embedAssistantTexts([text], "query: ").then(vectors => vectors[0]),
+      professionVectorPromise
+    ]);
+    const score = dot(queryVector, professionVector);
+    if (score < 0.48) return null;
+    return {
+      action: profile.action,
+      args: profile.args || {},
+      profession: profile.name,
+      score,
+      method: "profession-semantic"
+    };
+  }
+
   function parseGameCommand(value) {
     const text = normalizeText(value);
     const tokens = text.split(" ").filter(Boolean);
@@ -271,6 +340,18 @@
 
     const rawSaveLocation = parseSaveLocationCommand(value);
     if (rawSaveLocation) return { intent: "command", mode: "action", command: rawSaveLocation, score: 1, margin: 1, method: "command" };
+
+    const professionCommand = informationRequest ? null : await resolveProfessionAction(value);
+    if (professionCommand) {
+      return {
+        intent: "command",
+        mode: "action",
+        command: professionCommand,
+        score: professionCommand.score,
+        margin: 1,
+        method: professionCommand.method
+      };
+    }
 
     const rawGameCommand = informationRequest ? null : parseGameCommand(value);
     if (rawGameCommand) {
@@ -341,6 +422,21 @@
     const correctedExplicitActionRequest = /^(?:(?:ты )?(?:сможешь|можешь)|пожалуйста (?:сможешь|можешь)) (?:мне )?(?:пожалуйста )?(?:добыть|найти и добыть|добудь|добуди|добывай|копать|копай|выкопать|выкопай|разрушить|разрушь|сломать|сломай)\b/.test(classifiedText);
     const correctedInformationRequest = !correctedExplicitActionRequest
       && /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|нужно ли|есть ли|умеешь ли|умеешь|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\b/.test(classifiedText);
+    const correctedProfessionCommand = correctedInformationRequest
+      ? null
+      : await resolveProfessionAction(classifiedText);
+    if (correctedProfessionCommand) {
+      return {
+        intent: "command",
+        mode: "action",
+        command: correctedProfessionCommand,
+        score: correctedProfessionCommand.score,
+        margin: 1,
+        method: correctedProfessionCommand.method,
+        correctedText: correction.corrections?.length ? correction.text : undefined,
+        corrections: correction.corrections || []
+      };
+    }
     const gameCommand = correctedInformationRequest ? null : parseGameCommand(classifiedText);
     if (gameCommand) {
       return {

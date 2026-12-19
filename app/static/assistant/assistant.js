@@ -307,6 +307,12 @@
       ? event.detail.requestId
       : ++requestId;
 
+    const conversationalReply = root.conversationMemory?.resolveAssistantReply?.(question);
+    if (conversationalReply?.type === "offer_reply") {
+      respond("Можем поговорить о Knowcraft: например, о добыче ресурсов, сканировании, развитии робота, навыках или исследовании мира. Или можем обсудить что-нибудь вне игры — выбирай, что тебе интереснее.");
+      return;
+    }
+
     // Emergency stop is handled before typo correction and semantic inference:
     // it must remain available even if the embedding model is still loading.
     if (isStopCommand(question)) {
@@ -412,7 +418,8 @@
         return;
       }
 
-      const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || question);
+      const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || question)
+        || (conversationalReply?.type === "follow_up" ? root.conversationMemory?.getContext(question) : null);
       const contextualFollowUp = (isContextualFollowUp(classification.correctedText || question) && !!conversationContext) || !!memoryContext;
       if (classification.intent !== "gameplay" && !contextualFollowUp) {
         respond("Не совсем поняла, что ты имеешь в виду. Можешь уточнить вопрос или связать его с механикой игры?");

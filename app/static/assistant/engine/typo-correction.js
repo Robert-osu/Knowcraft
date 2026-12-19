@@ -294,6 +294,25 @@
         }
       }
 
+      // Some inflected forms are genuinely ambiguous across number and case.
+      // Keep both readings instead of forcing a plural-only interpretation.
+      if (gender === "feminine" && /[ая]$/u.test(lemma) && word === lemma.slice(0, -1) + "ы") {
+        return {
+          gender,
+          numbers: ["singular", "plural"],
+          cases: ["genitive", "nominative"],
+          ambiguous: true
+        };
+      }
+      if (gender === "feminine" && lemma.endsWith("я") && word === lemma.slice(0, -1) + "и") {
+        return {
+          gender,
+          numbers: ["singular", "plural"],
+          cases: ["genitive", "dative", "prepositional", "nominative"],
+          ambiguous: true
+        };
+      }
+
       const singularEndings = [
         ["ом", ["instrumental"]], ["ем", ["instrumental"]], ["ью", ["instrumental"]],
         ["ой", ["instrumental"]], ["ою", ["instrumental"]],
@@ -545,10 +564,12 @@
         const quantifier = [...preceding].reverse().find(word =>
           /^(много|мало|немного|несколько)$/u.test(word)
         );
-        if (quantifier && features.number === "plural" && cases.includes("genitive")) score += 1.8;
+        if (quantifier && (features.number === "plural" || features.numbers?.includes("plural")) &&
+            cases.includes("genitive")) score += 1.8;
         if (/^(два|две|три|четыре)$/u.test(nearest) &&
             features.number === "plural" &&
-            (cases.includes("accusative") || cases.includes("nominative"))) score += 0.8;
+            (cases.includes("accusative") || cases.includes("nominative")) &&
+            (features.number === "plural" || features.numbers?.includes("plural"))) score += 0.8;
       }
     }
     return score;

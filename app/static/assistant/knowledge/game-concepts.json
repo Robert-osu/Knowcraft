@@ -263,13 +263,14 @@
     },
     {
       "id": "robot_speed",
-      "name": "Скорость",
+      "name": "Скорость передвижения",
       "type": "attribute",
       "parent": "robot",
       "attribute_ref": "movement_speed",
       "aliases": [
-        "скорость",
-        "быстрота"
+        "скорость передвижения",
+        "скорость движения",
+        "быстрота передвижения"
       ]
     },
     {
@@ -281,6 +282,77 @@
       "aliases": [
         "прочность",
         "защита"
+      ]
+    },
+    {
+      "id": "robot_action_speed",
+      "name": "Скорость выполнения действий",
+      "type": "attribute",
+      "parent": "robot",
+      "attribute_ref": "speed",
+      "aliases": [
+        "скорость действий",
+        "скорость работы"
+      ]
+    },
+    {
+      "id": "robot_precision",
+      "name": "Точность",
+      "type": "attribute",
+      "parent": "robot",
+      "attribute_ref": "precision",
+      "aliases": [
+        "точность",
+        "точность действий"
+      ]
+    },
+    {
+      "id": "robot_efficiency",
+      "name": "Энергоэффективность",
+      "type": "attribute",
+      "parent": "robot",
+      "attribute_ref": "efficiency",
+      "aliases": [
+        "энергоэффективность",
+        "расход энергии",
+        "экономия энергии"
+      ]
+    },
+    {
+      "id": "robot_cargo_capacity",
+      "name": "Грузоподъёмность",
+      "type": "attribute",
+      "parent": "robot",
+      "attribute_ref": "cargo_capacity",
+      "aliases": [
+        "грузоподъемность",
+        "грузоподъёмность",
+        "вместимость",
+        "сколько ресурсов нести"
+      ]
+    },
+    {
+      "id": "robot_repair_efficiency",
+      "name": "Эффективность ремонта",
+      "type": "attribute",
+      "parent": "robot",
+      "attribute_ref": "repair_efficiency",
+      "aliases": [
+        "эффективность ремонта",
+        "скорость ремонта",
+        "ремонт"
+      ]
+    },
+    {
+      "id": "robot_environmental_resistance",
+      "name": "Сопротивление окружающей среде",
+      "type": "attribute",
+      "parent": "robot",
+      "attribute_ref": "environmental_resistance",
+      "aliases": [
+        "сопротивление среде",
+        "устойчивость к среде",
+        "защита от среды"
       ]
     }
   ],

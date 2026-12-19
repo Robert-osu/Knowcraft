@@ -367,7 +367,7 @@
         if (/^(какая|эта|моя|твоя|одна)$/u.test(left) && features.gender === "feminine" && features.number !== "plural") score = Math.max(score, 0.9);
         if (/^(какое|это|мое|твое|одно)$/u.test(left) && features.gender === "neuter" && features.number !== "plural") score = Math.max(score, 0.9);
         if (/^(какой|этот|мой|твой|один)$/u.test(left) && features.gender === "masculine" && features.number !== "plural") score = Math.max(score, 0.9);
-        if (/^(какие|эти|мои|твои|многие)$/u.test(left) && features.number === "plural") score = Math.max(score, 1.0);
+        if (/^(какие|эти|мои|твои|многие)$/u.test(left) &&  (features.number === "plural" || features.numbers?.includes("plural"))) score = Math.max(score, 1.0);
 
         const cases = features.cases || (features.case ? [features.case] : []);
         const requiredCase = /^(к|ко)$/u.test(left) ? "dative" :
@@ -531,7 +531,7 @@
             (subject === "вы" && features.person === 2 && features.number === "plural") ||
             (subject === "я" && features.person === 1 && features.number === "singular") ||
             (subject === "мы" && features.person === 1 && features.number === "plural") ||
-            (subject === "они" && features.person === 3 && features.number === "plural");
+            (subject === "они" && features.person === 3 && (features.number === "plural" || features.numbers?.includes("plural")));
           if (compatible) score += subjectIndex === preceding.length - 1 ? 1.0 : 1.8;
         }
       }

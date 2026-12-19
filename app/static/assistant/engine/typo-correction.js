@@ -1047,7 +1047,7 @@
     const original = String(value || "");
     try {
       const dictionary = await loadDictionary();
-      const tokens = [...original.matchAll(/[А-Яа-яЁё]{3,}/gu)];
+      const tokens = [...original.matchAll(/[А-Яа-яЁё]{2,}/gu)];
       if (!tokens.length) return { text: original, corrections: [] };
 
       // Each beam contains one coherent partial reading of the sentence.

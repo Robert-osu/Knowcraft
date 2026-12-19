@@ -51,7 +51,7 @@
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-32");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/command-router.js?v=command-router-1");
-  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-32");
+  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-33");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-8");
@@ -60,7 +60,7 @@
   versionedScripts.push("/static/assistant/engine/response-variation.js?v=response-variation-2");
   versionedScripts.push("/static/assistant/engine/dialog-manager.js?v=dialog-manager-3");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
-  versionedScripts.push("/static/assistant/assistant.js?v=assistant-40");
+  versionedScripts.push("/static/assistant/assistant.js?v=assistant-41");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-1");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

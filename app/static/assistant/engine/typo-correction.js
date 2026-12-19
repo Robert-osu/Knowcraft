@@ -521,8 +521,10 @@
       word, context.leftWord, context.rightWord
     ) + phraseContextScore(
       word, word, context.fullText, context.start, context.end
+    ) + morphologicalAgreementScore(
+      word, context.leftWord, context.rightWord, dictionary
     );
-    const candidateContext = best.grammar + best.phrase;
+    const candidateContext = best.grammar + best.phrase + best.morphologyAgreement;
     const contextGain = candidateContext - originalContext;
 
     // A valid dictionary word may be a typo too, but only when the candidate

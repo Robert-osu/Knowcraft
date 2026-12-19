@@ -170,5 +170,12 @@
     };
   }
 
-  root.factRealizer = Object.freeze({ buildFactAnswer });
+  async function realizePhrase(parts) {
+    if (typeof root.morphologyEngine?.realizePhrase !== "function") {
+      return (parts || []).map(part => String(part.lemma || "")).filter(Boolean).join(" ");
+    }
+    return root.morphologyEngine.realizePhrase(parts);
+  }
+
+  root.factRealizer = Object.freeze({ buildFactAnswer, realizePhrase });
 })();

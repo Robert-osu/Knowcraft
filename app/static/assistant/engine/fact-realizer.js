@@ -242,7 +242,7 @@
   }
 
   function isCountQuestion(question) {
-    return /(?:^|\\s)сколько(?:\\s|$)/u.test(normalize(question));
+    return /(?:^|\s)сколько(?:\s|$)/u.test(normalize(question));
   }
 
   function findCountFact(facts) {
@@ -250,7 +250,7 @@
     const countKeys=new Set(["count","quantity","objectcount","entitycount","totalcount","total"]);
     for(const [key,record] of Object.entries(properties)){
       if(!record||!Number.isFinite(record.value))continue;
-      const normalizedKey=normalize(key).replace(/[\\s_-]+/gu,"");
+      const normalizedKey=normalize(key).replace(/[\s_-]+/gu,"");
       const isCount=countKeys.has(normalizedKey)||record.measure==="count"||record.kind==="count"||record.type==="count";
       if(isCount)return {...record,key:record.key||key};
     }

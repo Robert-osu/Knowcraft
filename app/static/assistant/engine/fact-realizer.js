@@ -66,13 +66,16 @@
   }
 
   async function inflectEntity(entity, grammaticalCase, number) {
-    if (!entity?.lemma || typeof root.morphologyEngine?.inflect !== "function") return null;
+    if (!entity?.lemma || typeof root.morphologyEngine?.realizePhrase !== "function") return null;
     try {
-      return await root.morphologyEngine.inflect(entity.lemma, {
+      return await root.morphologyEngine.realizePhrase([{
+        lemma: entity.lemma,
         partOfSpeech: "noun",
-        case: grammaticalCase,
-        number: number || (entity.plural ? "plural" : "singular")
-      });
+        features: {
+          case: grammaticalCase,
+          number: number || (entity.plural ? "plural" : "singular")
+        }
+      }]);
     } catch (error) {
       console.warn("[Knowcraft assistant] Entity inflection unavailable:", error);
       return null;

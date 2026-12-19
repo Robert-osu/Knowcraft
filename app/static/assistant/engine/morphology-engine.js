@@ -171,7 +171,9 @@
 
   async function inflect(lemma,features={}) {
     const data=await lexicon(), entry=data.byLemma.get(norm(lemma));
-    return entry?form(entry,features):null;
+    if(entry)return form(entry,features);
+    if(features.partOfSpeech==="adjective")return adjective(norm(lemma),features);
+    return null;
   }
 
   async function analyzeWord(word) {
@@ -235,10 +237,12 @@
   async function realizePhrase(parts=[]){
     const data=await lexicon(),items=parts.map(x=>({...x,lemma:norm(x.lemma)}));
     return items.map((part,index)=>{
-      const entry=data.byLemma.get(part.lemma);if(!entry)return part.lemma;
+      const entry=data.byLemma.get(part.lemma);
       let f={...(part.features||{})};
+      if(!entry&&part.partOfSpeech==="adjective")return adjective(part.lemma,f)||part.lemma;
+      if(!entry)return part.lemma;
       if(part.agreeWith!==undefined){const target=items[Number(part.agreeWith)];if(target)f={...(target.features||{}),...f};}
-      if(entry.partOfSpeech==="adjective"&&!f.gender){
+      if(part.partOfSpeech==="adjective"&&!f.gender){
         const nounPart=items.find(x=>x.partOfSpeech==="noun"),nounEntry=nounPart&&data.byLemma.get(nounPart.lemma);
         if(nounPart)f={gender:nounEntry?.gender||"masculine",number:nounPart.features?.number||"singular",case:nounPart.features?.case||"nominative",animate:Boolean(nounEntry?.animate),...f};
       }

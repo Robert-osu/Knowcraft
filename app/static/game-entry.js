@@ -50,7 +50,7 @@
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-7");
   versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-13");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
-  versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-2");
+  versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-3");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-worker-3");
   versionedScripts.push("/static/assistant/assistant.js?v=assistant-14");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-1");

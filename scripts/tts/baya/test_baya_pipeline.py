@@ -133,6 +133,9 @@ with torch.no_grad():
         tokens,
         type_ids.squeeze(1),
     )
+    # pitch_pred returns [batch, sequence, 1], while the wrapper and
+    # ONNX pipeline use [batch, 1, sequence].
+    raw_original_pitch = raw_original_pitch.transpose(1, 2)
 
 onnx_pitch = run_onnx(
     pitch_onnx,

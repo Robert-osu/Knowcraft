@@ -417,6 +417,30 @@
         .knowcraft-assistant-choice:nth-child(2) {
           background: rgba(0, 25, 48, 0.72);
         }
+        .knowcraft-assistant-copy-context {
+          box-sizing: border-box;
+          min-height: 30px;
+          width: 66.6667%;
+          align-self: flex-start;
+          padding: 6px 12px;
+          border: 1px solid rgba(89, 229, 255, 0.24);
+          border-radius: 6px;
+          background: rgba(0, 8, 20, 0.58);
+          color: rgba(170, 226, 237, 0.78);
+          font: 500 11px/1.3 system-ui, sans-serif;
+          text-align: left;
+          cursor: pointer;
+          pointer-events: auto;
+        }
+        .knowcraft-assistant-copy-context:hover {
+          border-color: rgba(89, 229, 255, 0.72);
+          color: #d9fbff;
+          background: rgba(0, 42, 62, 0.82);
+        }
+        .knowcraft-assistant-copy-context:focus-visible {
+          outline: 1px solid #59e5ff;
+          outline-offset: 2px;
+        }
         .knowcraft-assistant-dialog-text {
           position: absolute;
           z-index: 1;
@@ -589,6 +613,44 @@
         });
         assistantChoices.append(choice);
       });
+
+      const copyContextButton = document.createElement("button");
+      copyContextButton.type = "button";
+      copyContextButton.className = "knowcraft-assistant-copy-context";
+      copyContextButton.textContent = "Скопировать контекст ответа";
+      copyContextButton.setAttribute("aria-label", "Скопировать диагностический контекст последнего ответа");
+      copyContextButton.title = "Скопировать последние вопросы, ответ и этапы обработки Комплексом";
+      copyContextButton.addEventListener("click", async () => {
+        const report = window.KnowcraftAssistant?.getDiagnosticReport?.();
+        if (!report) {
+          copyContextButton.textContent = "Контекст недоступен";
+          return;
+        }
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(report);
+          } else {
+            const temporary = document.createElement("textarea");
+            temporary.value = report;
+            temporary.setAttribute("readonly", "");
+            temporary.style.position = "fixed";
+            temporary.style.opacity = "0";
+            document.body.append(temporary);
+            temporary.select();
+            const copied = document.execCommand("copy");
+            temporary.remove();
+            if (!copied) throw new Error("Clipboard copy was rejected");
+          }
+          copyContextButton.textContent = "Контекст скопирован";
+        } catch (error) {
+          console.warn("[Knowcraft assistant] Could not copy diagnostic context:", error);
+          copyContextButton.textContent = "Не удалось скопировать";
+        }
+        window.setTimeout(() => {
+          copyContextButton.textContent = "Скопировать контекст ответа";
+        }, 1800);
+      });
+      assistantChoices.append(copyContextButton);
 
       assistantPanelFrame = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       assistantPanelFrame.setAttribute("class", "knowcraft-assistant-panel-frame");

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "language": "ru",
   "description": "Локальный словарь терминов и словоформ проекта Knowcraft. Не является словарём исправлений: все формы считаются допустимыми написаниями.",
   "entries": [
@@ -12,7 +12,8 @@
         "Комплексу",
         "Комплексом",
         "Комплексе"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "робот",
@@ -28,7 +29,8 @@
         "роботам",
         "роботами",
         "роботах"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "скала",
@@ -43,7 +45,8 @@
         "скалам",
         "скалами",
         "скалах"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "кристалл",
@@ -59,7 +62,8 @@
         "кристаллам",
         "кристаллами",
         "кристаллах"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "порода",
@@ -74,7 +78,8 @@
         "породам",
         "породами",
         "породах"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "минерал",
@@ -90,7 +95,8 @@
         "минералам",
         "минералами",
         "минералах"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "добывать",
@@ -116,7 +122,8 @@
         "добудете",
         "добудут",
         "добыть"
-      ]
+      ],
+      "partOfSpeech": "verb"
     },
     {
       "lemma": "сканировать",
@@ -134,7 +141,42 @@
         "сканирование",
         "сканер",
         "сканером"
-      ]
+      ],
+      "partOfSpeech": "verb",
+      "formOverrides": {
+        "сканирование": {
+          "partOfSpeech": "noun",
+          "features": {
+            "gender": "neuter",
+            "number": "singular",
+            "cases": [
+              "nominative",
+              "accusative"
+            ]
+          }
+        },
+        "сканер": {
+          "partOfSpeech": "noun",
+          "features": {
+            "gender": "masculine",
+            "number": "singular",
+            "cases": [
+              "nominative",
+              "accusative"
+            ]
+          }
+        },
+        "сканером": {
+          "partOfSpeech": "noun",
+          "features": {
+            "gender": "masculine",
+            "number": "singular",
+            "cases": [
+              "instrumental"
+            ]
+          }
+        }
+      }
     },
     {
       "lemma": "перемещение",
@@ -148,7 +190,32 @@
         "перемещаться",
         "перемещаюсь",
         "перемещается"
-      ]
+      ],
+      "partOfSpeech": "noun",
+      "formOverrides": {
+        "перемещаться": {
+          "partOfSpeech": "verb",
+          "features": {
+            "form": "infinitive"
+          }
+        },
+        "перемещаюсь": {
+          "partOfSpeech": "verb",
+          "features": {
+            "person": 1,
+            "number": "singular",
+            "tense": "present"
+          }
+        },
+        "перемещается": {
+          "partOfSpeech": "verb",
+          "features": {
+            "person": 3,
+            "number": "singular",
+            "tense": "present"
+          }
+        }
+      }
     },
     {
       "lemma": "эволюция",
@@ -159,7 +226,8 @@
         "эволюцию",
         "эволюцией",
         "эволюциями"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "инвентарь",
@@ -170,7 +238,8 @@
         "инвентарю",
         "инвентарем",
         "инвентаре"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "ресурс",
@@ -186,7 +255,8 @@
         "ресурсам",
         "ресурсами",
         "ресурсах"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "прочность",
@@ -196,7 +266,8 @@
         "прочности",
         "прочностью",
         "прочностей"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "мощность",
@@ -206,7 +277,8 @@
         "мощности",
         "мощностью",
         "мощностей"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "грузоподъёмность",
@@ -218,7 +290,8 @@
         "грузоподъемности",
         "грузоподъёмностью",
         "грузоподъемностью"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "опыт",
@@ -230,7 +303,8 @@
         "опытом",
         "опыте",
         "очки опыта"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "способность",
@@ -240,7 +314,8 @@
         "способности",
         "способностью",
         "способностей"
-      ]
+      ],
+      "partOfSpeech": "noun"
     },
     {
       "lemma": "уметь",
@@ -256,7 +331,8 @@
         "умел",
         "умела",
         "умели"
-      ]
+      ],
+      "partOfSpeech": "verb"
     },
     {
       "lemma": "работать",
@@ -273,7 +349,8 @@
         "работала",
         "работали",
         "работай"
-      ]
+      ],
+      "partOfSpeech": "verb"
     },
     {
       "lemma": "помощь",

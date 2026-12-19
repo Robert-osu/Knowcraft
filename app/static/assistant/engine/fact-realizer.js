@@ -177,6 +177,28 @@
     return plan.assertions.map(assertion => assertion.text).filter(Boolean);
   }
 
+  function joinAssertions(assertions) {
+    const clauses = (assertions || []).map(value => String(value || "").trim()).filter(Boolean);
+    if (clauses.length < 2) return clauses[0] || "";
+    if (clauses.length === 2) return clauses[0] + " и " + clauses[1];
+    return clauses.slice(0, -1).join(", ") + " и " + clauses[clauses.length - 1];
+  }
+
+  function selectAssertions(plan, questionType) {
+    const allowedFacts = {
+      description: ["kind", "properties.occupiesCell", "properties.passable", "properties.minable"],
+      properties: ["properties.occupiesCell", "properties.passable", "properties.minable"],
+      passability: ["properties.passable"],
+      minability: ["properties.minable"],
+      occupancy: ["properties.occupiesCell"]
+    }[questionType] || [];
+
+    return {
+      ...plan,
+      assertions: plan.assertions.filter(assertion => allowedFacts.includes(assertion.factKey))
+    };
+  }
+
   function findNumericFact(question, facts) {
     if (typeof root.factInference?.resolve === "function") {
       const resolved = root.factInference.resolve(question, facts);
@@ -230,7 +252,7 @@
     if (!type) return null;
 
     const properties = facts.properties || {};
-    const answerPlan = await buildAssertionPlan(properties, entity);
+    let answerPlan = await buildAssertionPlan(properties, entity);
     if (type === "description") {
       answerPlan.assertions.unshift({
         factKey: "kind",
@@ -238,48 +260,54 @@
         text: await realizeKind(entity)
       });
     }
-    const propertyClauses = getAssertionText(answerPlan).filter((_, index) =>
-      type !== "description" || index > 0
-    );
+    answerPlan = selectAssertions(answerPlan, type);
+    const selected = answerPlan.assertions;
+    const selectedByKey = Object.fromEntries(selected.map(assertion => [assertion.factKey, assertion]));
     let text = "";
 
     if (type === "description") {
-      text = entity.subject + " — " + answerPlan.assertions[0].text + ".";
-      if (propertyClauses.length) text += " " + capitalize(propertyClauses[0]) + (propertyClauses.length > 1 ? ", " + propertyClauses.slice(1).join(", ") : "") + ".";
+      const definition = selectedByKey.kind;
+      if (!definition) return null;
+      text = entity.subject + " — " + definition.text + ".";
+      const propertyTexts = selected.filter(assertion => assertion.factKey !== "kind").map(assertion => {
+        const clause = assertion.text;
+        return clause ? clause[0].toLocaleLowerCase("ru") + clause.slice(1) : "";
+      });
+      if (propertyTexts.length) text += " " + capitalize(joinAssertions(propertyTexts)) + ".";
     } else if (type === "properties") {
-      if (!propertyClauses.length) return null;
-      const clauses = propertyClauses.map((clause, index) => index === 0
-        ? clause[0].toLocaleLowerCase("ru") + clause.slice(1)
-        : clause);
-      text = entity.subject + ": " + clauses.join(", ") + ".";
+      const clauses = selected.map(assertion => assertion.text).filter(Boolean);
+      if (!clauses.length) return null;
+      text = entity.subject + ": " + joinAssertions(clauses.map(clause =>
+        clause[0].toLocaleLowerCase("ru") + clause.slice(1)
+      )) + ".";
     } else if (type === "passability") {
-      if (typeof properties.passable !== "boolean") return null;
+      const assertion = selectedByKey["properties.passable"];
+      if (!assertion) return null;
       const objectName = await inflectEntity(entity, "accusative", entity.plural ? "plural" : "singular");
       const throughPhrase = entity.plural ? entity.through : "через " + (objectName || entity.lemma);
-      text = properties.passable
+      text = assertion.value
         ? "Да, " + throughPhrase + " можно пройти."
         : "Нет, " + throughPhrase + " пройти нельзя.";
     } else if (type === "minability") {
-      if (typeof properties.minable !== "boolean") return null;
+      const assertion = selectedByKey["properties.minable"];
+      if (!assertion) return null;
       const objectName = await inflectEntity(entity, "accusative", entity.plural ? "plural" : "singular");
-      text = properties.minable
+      text = assertion.value
         ? "Да, можно добывать " + (objectName || entity.object) + "."
         : "Нет, добывать " + (objectName || entity.object) + " нельзя.";
     } else if (type === "occupancy") {
-      if (typeof properties.occupiesCell !== "boolean") return null;
-      text = properties.occupiesCell
+      const assertion = selectedByKey["properties.occupiesCell"];
+      if (!assertion) return null;
+      text = assertion.value
         ? "Да, " + (await realizeOccupancy(entity)).toLocaleLowerCase("ru") + "."
         : "Нет, объект не занимает отдельную клетку.";
     }
 
     if (!text) return null;
-    const usedPropertyCount = type === "description" || type === "properties"
-      ? propertyClauses.length
-      : 1;
 
     return {
       text,
-      knownParts: (type === "description" ? 1 : 0) + usedPropertyCount,
+      knownParts: selected.length,
       unknownParts: 0,
       partial: false,
       generated: true,
@@ -290,9 +318,9 @@
         status: "verified",
         entityId: answerPlan.entityId,
         realization: answerPlan.realization,
-        assertions: answerPlan.assertions
+        assertions: selected
       },
-      factProvenance: answerPlan.assertions.map(assertion => assertion.factKey)
+      factProvenance: selected.map(assertion => assertion.factKey)
     };
   }
 

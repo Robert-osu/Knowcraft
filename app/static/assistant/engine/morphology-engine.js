@@ -69,7 +69,13 @@
     const exceptions=entry.exceptions||{};
     for(const [form,meta] of Object.entries(exceptions)){
       const target=meta.features||{};
-      if(Object.keys(f).length && Object.entries(f).every(([k,v])=>target[k]===v)) return form;
+      const matches=Object.entries(f).every(([key,value])=>{
+        if(target[key]===value)return true;
+        if(key==="number"&&target.form==="imperative")
+          return (form.endsWith("те")?"plural":"singular")===value;
+        return false;
+      });
+      if(Object.keys(f).length&&matches&&Object.entries(target).every(([key,value])=>f[key]===value))return form;
     }
     const l=entry.lemma, reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(l));
     const stem=norm(entry.presentStem||l.replace(/ся$|сь$|ть$/u,""));
@@ -137,7 +143,12 @@
       if(surface===norm(entry.lemma))features.push({form:"infinitive"});
     }
     const exception=entry.exceptions?.[surface];
-    if(exception?.features)features.push(exception.features);
+    if(exception?.features){
+      const exceptionFeatures={...exception.features};
+      if(exceptionFeatures.form==="imperative"&&!exceptionFeatures.number)
+        exceptionFeatures.number=surface.endsWith("те")?"plural":"singular";
+      features.push(exceptionFeatures);
+    }
     if(!features.length&&surface===norm(entry.lemma)&&entry.partOfSpeech==="noun")
       features.push({gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"]});
     if(!features.length)return {};

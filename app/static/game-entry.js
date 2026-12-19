@@ -47,7 +47,7 @@
     "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"
   ];
 
-  versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-5");
+  versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-7");
   versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-17");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");

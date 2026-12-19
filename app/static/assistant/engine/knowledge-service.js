@@ -270,9 +270,43 @@
     };
   }
 
+  function validateGeneratedAnswer(answer, knowledge, entry = null) {
+    if (!answer?.generated) return { valid: true, reason: "not-generated" };
+    const validation = answer.validation;
+    if (validation?.status !== "verified" || !(validation.checkedAssertions > 0)) {
+      return { valid: false, reason: "missing-validation-evidence" };
+    }
+    if (answer.questionType === "concept-comparison") {
+      const registry = knowledge?.registry || root.knowledgeSchema?.buildRegistry(knowledge, knowledge?.ontology);
+      const ids = new Set((registry?.facts || [])
+        .filter(fact => fact.verification?.status === "verified")
+        .map(fact => fact.id));
+      const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
+      if (!provenance.length || provenance.length !== validation.checkedAssertions ||
+          provenance.some(id => !ids.has(id))) {
+        return { valid: false, reason: "comparison-provenance-invalid" };
+      }
+      return { valid: true, reason: "comparison-provenance-verified" };
+    }
+    if (!entry || answer.sourceEntryId !== entry.id) {
+      return { valid: false, reason: "source-entry-mismatch" };
+    }
+    const assertionCount = answer.answerPlan?.assertions?.length || 0;
+    const provenanceCount = Array.isArray(answer.factProvenance) ? answer.factProvenance.length : 0;
+    if (assertionCount && assertionCount !== validation.checkedAssertions) {
+      return { valid: false, reason: "assertion-count-mismatch" };
+    }
+    if (!assertionCount && !provenanceCount) {
+      return { valid: false, reason: "empty-provenance" };
+    }
+    return { valid: true, reason: "generated-answer-verified" };
+  }
+
   async function findAnswer(question, knowledge) {
     const comparisonAnswer = buildConceptComparison(question, knowledge);
     if (comparisonAnswer) {
+      const comparisonValidation = validateGeneratedAnswer(comparisonAnswer, knowledge);
+      if (!comparisonValidation.valid) return null;
       return {
         entry: {
           id: "ontology-comparison",
@@ -318,9 +352,14 @@
     }
     if (!result) return null;
     const evidence = assessKnowledgeEvidence(result);
-    const answer = result.entry.verification?.status === "planned"
+    let answer = result.entry.verification?.status === "planned"
       ? { text: result.entry.plannedAnswer, knownParts: 0, unknownParts: 1, partial: false }
       : ((await buildFactAnswer(question, result.entry)) || formatEvidenceAwareAnswer(result.entry));
+    const answerValidation = validateGeneratedAnswer(answer, knowledge, result.entry);
+    if (!answerValidation.valid) {
+      answer = formatEvidenceAwareAnswer(result.entry);
+      answer.validation = { status: "unverified", reason: answerValidation.reason };
+    }
     return { ...result, knowledgeEvidence: evidence, knowledgeAnswer: answer };
   }
 

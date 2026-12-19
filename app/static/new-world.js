@@ -818,6 +818,7 @@
   if (!agentMovementApi) throw new Error("Agent movement must load before the game renderer");
   const agentMovement = agentMovementApi.create({
     getState: () => worldAgent.getState(),
+    getVisibleResources: () => getVisibleResourcesSnapshot(),
     getControlRevision: () => worldAgent.getControlRevision(),
     getPlayer: () => player,
     getTileSize: () => TILE_SIZE,
@@ -862,6 +863,45 @@
     stopMining: () => miningController.stopAndWait(),
     timeoutMs: 660000
   });
+
+  function getVisibleResourcesSnapshot() {
+    if (!tileWorld?.map || !player || !canvas?.getBoundingClientRect) {
+      return { ready:false, reason:"world-not-ready", scope:"viewport", counts:{ rocks:0, crystals:0, total:0 }, objects:[] };
+    }
+    const bounds=canvas.getBoundingClientRect();
+    if (!(bounds.width>0) || !(bounds.height>0)) {
+      return { ready:false, reason:"viewport-unavailable", scope:"viewport", counts:{ rocks:0, crystals:0, total:0 }, objects:[] };
+    }
+    // WorldSceneRenderer presents the simulation at half scale (2x canvas
+    // scale), with the player kept at the center of the active viewport.
+    const renderScale=2;
+    const halfWidth=bounds.width/(2*renderScale);
+    const halfHeight=bounds.height/(2*renderScale);
+    const left=Math.floor((player.x-halfWidth)/TILE_SIZE);
+    const top=Math.floor((player.y-halfHeight)/TILE_SIZE);
+    const right=Math.floor((player.x+halfWidth-0.001)/TILE_SIZE);
+    const bottom=Math.floor((player.y+halfHeight-0.001)/TILE_SIZE);
+    const objects=[];
+    let rocks=0,crystals=0;
+    for(let y=top;y<=bottom;y++){
+      for(let x=left;x<=right;x++){
+        const stored=tileWorld.map.getTile(x,y,"ground");
+        const tileId=stored?.tileId||tileIdFor(x,y);
+        if(tileId!=="stone-cliff"&&tileId!=="crystal-cluster")continue;
+        const type=tileId==="stone-cliff"?"rock":"crystal";
+        if(type==="rock")rocks+=1;else crystals+=1;
+        objects.push({type,tileX:x,tileY:y});
+      }
+    }
+    return {
+      ready:true,
+      scope:"current-viewport",
+      mapRevision:Number.isInteger(tileWorld.map.revision)?tileWorld.map.revision:null,
+      bounds:{left,top,right,bottom},
+      counts:{rocks,crystals,total:rocks+crystals},
+      objects
+    };
+  }
 
   // Public, deliberately narrow API for the assistant and future task planner.
   window.KnowcraftGameAgent = Object.freeze({

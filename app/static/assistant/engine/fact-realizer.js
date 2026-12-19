@@ -259,6 +259,32 @@
     return null;
   }
 
+  function validateNumericFact(fact, facts, entry) {
+    if (entry?.verification?.status !== "verified" || !fact || !Number.isFinite(fact.value)) {
+      return { valid: false, reason: "numeric-source-not-verified", checked: 0 };
+    }
+    if (fact.origin === "derived") {
+      const allowed = new Set(["sum", "multiply", "divide", "percent_increase"]);
+      const inputs = Array.isArray(fact.provenance) ? fact.provenance : [];
+      const sourceFacts = facts?.numericProperties || {};
+      if (!allowed.has(fact.formula) || !inputs.length) {
+        return { valid: false, reason: "invalid-derived-fact", checked: 0 };
+      }
+      for (const key of inputs) {
+        const source = sourceFacts[key];
+        if (!source || !Number.isFinite(source.value)) {
+          return { valid: false, reason: "missing-derived-input", factKey: key, checked: 0 };
+        }
+      }
+      return { valid: true, reason: "derived-from-recorded-numeric-facts", checked: inputs.length };
+    }
+    const source = facts?.numericProperties?.[fact.key];
+    if (!source || !Number.isFinite(source.value) || source.value !== fact.value) {
+      return { valid: false, reason: "stored-numeric-fact-mismatch", checked: 0 };
+    }
+    return { valid: true, reason: "stored-numeric-fact", checked: 1 };
+  }
+
   function formatNumericValue(value) {
     return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 }).format(value);
   }
@@ -272,6 +298,8 @@
 
     const numericFact = findNumericFact(question, facts);
     if (numericFact) {
+      const numericValidation = validateNumericFact(numericFact, facts, entry);
+      if (!numericValidation.valid) return null;
       const label = String(numericFact.label || "Значение").trim();
       const unit = String(numericFact.unit || "").trim();
       const value = formatNumericValue(numericFact.value);
@@ -286,6 +314,11 @@
         factOrigin: numericFact.origin || "stored",
         factFormula: numericFact.formula || null,
         factProvenance: Array.isArray(numericFact.provenance) ? numericFact.provenance : [numericFact.key].filter(Boolean),
+        validation: {
+          status: "verified",
+          reason: numericValidation.reason,
+          checkedAssertions: numericValidation.checked
+        },
         sourceEntryId: entry.id
       };
     }

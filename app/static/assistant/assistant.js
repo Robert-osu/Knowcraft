@@ -106,26 +106,7 @@
       ? event.detail.requestId
       : ++requestId;
 
-    if (root.dialogManager.isConversationSummaryRequest(question)) {
-      const summary = root.conversationMemory?.getSummary?.();
-      const hasPriorMessages = (summary?.userMessages || []).some(root.dialogManager.isSubstantiveConversationMessage);
-      respond(root.dialogManager.buildConversationSummary(), { act: hasPriorMessages ? "answer" : "offer" });
-      return;
-    }
-
-    if (root.dialogManager.isAssistantCapabilitiesRequest(question)) {
-      respond(root.dialogManager.buildAssistantCapabilitiesAnswer(), { act: "offer" });
-      return;
-    }
-
-    const conversationalReply = root.conversationMemory?.resolveAssistantReply?.(question);
-    if (conversationalReply?.type === "offer_reply") {
-      respond("Можем поговорить о Knowcraft: например, о добыче ресурсов, сканировании, развитии робота, навыках или исследовании мира. Или можем обсудить что-нибудь вне игры — выбирай, что тебе интереснее.");
-      return;
-    }
-
-    // Emergency stop is handled before typo correction and semantic inference:
-    // it must remain available even if the embedding model is still loading.
+    // Exact emergency stop always wins over typo correction and all dialogue routing.
     if (isStopCommand(question)) {
       const gameAgent = window.KnowcraftGameAgent;
       if (typeof gameAgent?.cancel !== "function") {
@@ -143,9 +124,35 @@
       return;
     }
 
+    // Correct text for dialogue/question understanding only. The classifier still
+    // checks exact commands against the untouched original message first.
+    const correction = typeof root.correctAssistantText === "function"
+      ? await root.correctAssistantText(question)
+      : { text: question, corrections: [] };
+    if (currentRequest !== requestId) return;
+    const understoodQuestion = correction.text || question;
+
+    if (root.dialogManager.isConversationSummaryRequest(understoodQuestion)) {
+      const summary = root.conversationMemory?.getSummary?.();
+      const hasPriorMessages = (summary?.userMessages || []).some(root.dialogManager.isSubstantiveConversationMessage);
+      respond(root.dialogManager.buildConversationSummary(), { act: hasPriorMessages ? "answer" : "offer" });
+      return;
+    }
+
+    if (root.dialogManager.isAssistantCapabilitiesRequest(understoodQuestion)) {
+      respond(root.dialogManager.buildAssistantCapabilitiesAnswer(), { act: "offer" });
+      return;
+    }
+
+    const conversationalReply = root.conversationMemory?.resolveAssistantReply?.(understoodQuestion);
+    if (conversationalReply?.type === "offer_reply") {
+      respond("Можем поговорить о Knowcraft: например, о добыче ресурсов, сканировании, развитии робота, навыках или исследовании мира. Или можем обсудить что-нибудь вне игры — выбирай, что тебе интереснее.");
+      return;
+    }
+
     respond("Сейчас определю, о чём ты спрашиваешь…");
     try {
-      const classification = await root.classifyIntent(question);
+      const classification = await root.classifyIntent(question, { correction });
       if (currentRequest !== requestId) return;
 
       if (root.dialogManager.handleSmallTalk(classification.intent, classification.correctedText || question, respond)) return;

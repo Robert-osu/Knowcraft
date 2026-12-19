@@ -50,7 +50,8 @@
   versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-7");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
-  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-27");
+  versionedScripts.push("/static/assistant/engine/command-router.js?v=command-router-1");
+  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-28");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-8");

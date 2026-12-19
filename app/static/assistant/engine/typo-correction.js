@@ -290,6 +290,63 @@
     return candidates;
   }
 
+  function editEvidence(original, candidate) {
+    const evidence = { transposition: false, omission: false, duplication: false, adjacentKeys: 0 };
+    if (original.length === candidate.length) {
+      for (let i = 0; i < original.length - 1; i += 1) {
+        if (original[i] !== candidate[i] &&
+            original[i] === candidate[i + 1] &&
+            original[i + 1] === candidate[i]) {
+          evidence.transposition = true;
+          break;
+        }
+      }
+      let substitutions = 0;
+      for (let i = 0; i < original.length; i += 1) {
+        if (original[i] === candidate[i]) continue;
+        substitutions += 1;
+        for (const row of KEY_ROWS) {
+          const position = row.indexOf(original[i]);
+          if (position >= 0 &&
+              (row[position - 1] === candidate[i] || row[position + 1] === candidate[i])) {
+            evidence.adjacentKeys += 1;
+            break;
+          }
+        }
+      }
+      if (substitutions) evidence.adjacentKeys /= substitutions;
+    } else {
+      const longer = original.length > candidate.length ? original : candidate;
+      const shorter = original.length > candidate.length ? candidate : original;
+      for (let i = 0; i < longer.length; i += 1) {
+        if (longer.slice(0, i) + longer.slice(i + 1) === shorter) {
+          evidence.omission = true;
+          if (i > 0 && longer[i] === longer[i - 1]) evidence.duplication = true;
+          break;
+        }
+      }
+    }
+    return evidence;
+  }
+
+  function isProtectedToken(fullText, start, end) {
+    const before = fullText.slice(Math.max(0, start - 2), start);
+    const after = fullText.slice(end, Math.min(fullText.length, end + 2));
+    // Do not rewrite words embedded in URLs, email-like strings, paths or coordinates.
+    if (/[/:@.\\\\-\\d]$/u.test(before) || /^[/:@.\\\\-\\d]/u.test(after)) {
+      return true;
+    }
+    // Preserve text explicitly enclosed in quotation marks.
+    const prefix = fullText.slice(0, start);
+    const lastOpen = Math.max(prefix.lastIndexOf('"'), prefix.lastIndexOf("«"), prefix.lastIndexOf("“"));
+    const lastClose = Math.max(prefix.lastIndexOf('"', lastOpen - 1), prefix.lastIndexOf("»"), prefix.lastIndexOf("”"));
+    if (lastOpen > lastClose) {
+      const tail = fullText.slice(end);
+      if (tail.includes('"') || tail.includes("»") || tail.includes("”")) return true;
+    }
+    return false;
+  }
+
   function rankCandidates(word, candidates, dictionary, context) {
     const ranked = [];
     for (const candidate of candidates) {
@@ -300,6 +357,7 @@
 
       const frequency = dictionary.frequencies.get(candidate) || 0;
       const keyboard = keyboardDistance(word, candidate);
+      const edit = editEvidence(word, candidate);
       const morphology = morphologyScore(
         word, candidate, context.leftWord, context.rightWord
       );
@@ -314,11 +372,15 @@
       // independent weights so rare but grammatically fitting forms can win.
       const frequencyScore = Math.log10(frequency + 1);
       const score = frequencyScore - distance * 2.25 +
-        keyboard * 1.15 + morphology + phrase + grammar;
+        keyboard * 1.15 + morphology + phrase + grammar +
+        (edit.transposition ? 0.9 : 0) +
+        (edit.omission ? 0.45 : 0) +
+        (edit.duplication ? 0.35 : 0) +
+        edit.adjacentKeys * 0.45;
 
       ranked.push({
         word: candidate, distance, frequency, keyboard,
-        morphology, phrase, grammar, score
+        morphology, phrase, grammar, edit, score
       });
     }
     ranked.sort((a, b) => b.score - a.score || a.distance - b.distance);
@@ -382,6 +444,10 @@
         const rawWord = match[0];
         const start = match.index;
         const end = start + rawWord.length;
+        if (isProtectedToken(correctedText, start, end)) {
+          correctedByIndex.set(index, rawWord);
+          continue;
+        }
         const previous = correctedByIndex.get(index - 1) || tokens[index - 1]?.[0] || "";
         const next = correctedByIndex.get(index + 1) || tokens[index + 1]?.[0] || "";
         const corrected = correctWord(rawWord, dictionary, {

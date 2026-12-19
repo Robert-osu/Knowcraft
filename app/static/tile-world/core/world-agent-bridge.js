@@ -196,6 +196,7 @@
       interruptForPlayerInput,
       getControlRevision: () => controlRevision,
       getStatus: runtime.getStatus,
+      waitForIdle: runtime.waitForIdle,
       getActions: runtime.getActions,
       destroy: runtime.destroy
     });

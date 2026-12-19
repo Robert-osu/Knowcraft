@@ -250,57 +250,12 @@
       };
     }
 
-    const movement = commandRouter.parseMovementCommand(classifiedText);
-    if (movement) {
-      return {
-        intent: "command", mode: "action", command: movement, score: 1, margin: 1,
-        method: correction.corrections?.length ? "symspell+command" : "command",
-        correctedText: correction.corrections?.length ? correction.text : undefined,
-        corrections: correction.corrections || []
-      };
-    }
+    // Corrected wording is for understanding, not authorization. Movement and
+    // saved-location commands must match the untouched original message above.
 
-    const saveLocation = commandRouter.parseSaveLocationCommand(classifiedText);
-    if (saveLocation) {
-      return {
-        intent: "command", mode: "action", command: saveLocation, score: 1, margin: 1,
-        method: correction.corrections?.length ? "symspell+command" : "command",
-        correctedText: correction.corrections?.length ? correction.text : undefined,
-        corrections: correction.corrections || []
-      };
-    }
-
-    const correctedExplicitActionRequest = /^(?:(?:ты )?(?:сможешь|можешь)|пожалуйста (?:сможешь|можешь)) (?:мне )?(?:пожалуйста )?(?:добыть|найти и добыть|добудь|добуди|добывай|копать|копай|выкопать|выкопай|разрушить|разрушь|сломать|сломай)\b/.test(classifiedText);
-    const correctedInformationRequest = !correctedExplicitActionRequest
-      && /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|нужно ли|есть ли|умеешь ли|умеешь|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\b/.test(classifiedText);
-    const correctedProfessionCommand = correctedInformationRequest
-      ? null
-      : await commandRouter.resolveProfessionAction(classifiedText);
-    if (correctedProfessionCommand) {
-      return {
-        intent: "command",
-        mode: "action",
-        command: correctedProfessionCommand,
-        score: correctedProfessionCommand.score,
-        margin: 1,
-        method: correctedProfessionCommand.method,
-        correctedText: correction.corrections?.length ? correction.text : undefined,
-        corrections: correction.corrections || []
-      };
-    }
-    const gameCommand = correctedInformationRequest ? null : commandRouter.parseGameCommand(classifiedText);
-    if (gameCommand) {
-      return {
-        intent: "command",
-        mode: "action",
-        command: gameCommand,
-        score: 1,
-        margin: 1,
-        method: correction.corrections?.length ? "symspell+command" : "command",
-        correctedText: correction.corrections?.length ? correction.text : undefined,
-        corrections: correction.corrections || []
-      };
-    }
+    // Never execute a command inferred only from typo-corrected text. The
+    // original message has already had all exact command forms checked above.
+    const correctedInformationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|нужно ли|есть ли|умеешь ли|умеешь|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\\b/.test(classifiedText);
     let queryVector;
     let prototypes;
     try {

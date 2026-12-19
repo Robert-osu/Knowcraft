@@ -470,14 +470,23 @@
         respond("Я пока не знаю этого факта: в моей базе нет достаточно надёжного подтверждения. Это не означает, что факт неверен или что такой механики не существует.");
         return;
       }
+      const verifiedAnswerText = String(result.knowledgeAnswer?.text || "").trim();
+      if (!verifiedAnswerText) {
+        updateDiagnostic({
+          knowledgeDecision: "unknown",
+          knowledgeEvidenceReason: "empty-verified-answer"
+        });
+        respond("Я пока не знаю этого факта: для него не удалось сформировать подтверждённый ответ.");
+        return;
+      }
       rememberAnswer(result, knowledge.entries.filter(entry => String(entry.id || "").startsWith("skill-")).map(entry => ({
         name: entry.answer?.split(".")[0] || entry.id.replace(/^skill-/, "")
       })));
       if (result.knowledgeEvidence?.level === "medium") {
-        respond("По найденным сведениям, вероятно, речь о теме «" + result.entry.topic + "». " + result.knowledgeAnswer.text, { vary: true, key: "knowledge:" + result.entry.id });
+        respond("По найденным сведениям, вероятно, речь о теме «" + result.entry.topic + "». " + verifiedAnswerText, { vary: true, key: "knowledge:" + result.entry.id });
         return;
       }
-      respond(result.knowledgeAnswer?.text || result.entry.answer, { vary: true, key: "knowledge:" + result.entry.id });
+      respond(verifiedAnswerText, { vary: true, key: "knowledge:" + result.entry.id });
     } catch (error) {
       console.error("[Knowcraft assistant]", error);
       updateDiagnostic({

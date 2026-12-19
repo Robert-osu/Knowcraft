@@ -256,6 +256,7 @@
         .knowcraft-assistant-panel-frame {
           position: absolute;
           z-index: 8;
+          transform: translateY(-8px);
           pointer-events: none;
           left: calc(4px - var(--assistant-panel-base, 280px) - 34px);
           right: -16px;

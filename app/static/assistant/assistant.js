@@ -342,7 +342,7 @@
 
     const conversationalReply = root.conversationMemory?.resolveAssistantReply?.(routedQuestion);
     if (conversationalReply?.type === "offer_reply") {
-      respond("Можем поговорить о Knowcraft: например, о добыче ресурсов, сканировании, развитии робота, навыках или исследовании мира. Или можем обсудить что-нибудь вне игры — выбирай, что тебе интереснее.");
+      respond("Можем поговорить о подтверждённых механиках Knowcraft — например, о перемещении, добыче или сканировании. Или обсудить что-нибудь вне игры — выбирай, что тебе интереснее.");
       return;
     }
 

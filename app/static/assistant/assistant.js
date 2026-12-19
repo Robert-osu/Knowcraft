@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-3";
+  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-5";
   const identity = Object.freeze({ name: "Комплекс", projectName: "Knowcraft" });
   root.identity = identity;
   function isContextualFollowUp(value) {

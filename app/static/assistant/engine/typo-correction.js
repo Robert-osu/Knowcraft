@@ -94,6 +94,116 @@
     bucket.push(word);
   }
 
+
+  function uniqueWords(values) {
+    return [...new Set(values.map(normalizeWord).filter(word => /^[а-я]{2,}$/u.test(word)))];
+  }
+
+  // Generate productive forms from a lemma. Only irregular forms stay in the
+  // lexicon as exceptions; ordinary case/person endings belong to morphology.
+  function generateNounForms(entry) {
+    const lemma = normalizeWord(entry.lemma);
+    const forms = [lemma];
+    const add = (...values) => forms.push(...values);
+    const endsWithSibilant = /[гкхжчшщц]$/u.test(lemma);
+
+    switch (entry.nounClass) {
+      case "masculine-hard": {
+        const plural = endsWithSibilant ? "и" : "ы";
+        add(lemma+"а", lemma+"у", lemma+(endsWithSibilant ? "ем" : "ом"), lemma+"е");
+        add(lemma+plural, lemma+(endsWithSibilant ? "ев" : "ов"), lemma+"ам", lemma+"ами", lemma+"ах");
+        if (entry.animate) add(lemma+"а");
+        break;
+      }
+      case "feminine-a": {
+        const stem = lemma.slice(0,-1), i = /[гкхжчшщц]$/u.test(stem);
+        add(stem+(i?"и":"ы"), stem+"е", stem+"у", stem+"ой");
+        add(stem+(i?"и":"ы"), stem, stem+"ам", stem+"ами", stem+"ах");
+        break;
+      }
+      case "feminine-ya": {
+        const stem = lemma.slice(0,-1);
+        add(stem+"и", stem+"ию", stem+"ией");
+        add(stem+"ии", stem+"ий", stem+"иям", stem+"иями", stem+"иях");
+        break;
+      }
+      case "feminine-soft": {
+        const stem = lemma.slice(0,-1);
+        add(stem+"и", lemma, stem+"ью");
+        add(stem+"и", stem+"ей", stem+"ям", stem+"ями", stem+"ях");
+        break;
+      }
+      case "masculine-soft": {
+        const stem = lemma.slice(0,-1);
+        add(stem+"я", stem+"ю", stem+"ем", stem+"е");
+        add(stem+"и", stem+"ей", stem+"ям", stem+"ями", stem+"ях");
+        break;
+      }
+      case "neuter-e": {
+        const stem = lemma.slice(0,-1);
+        add(stem+"я", stem+"ю", lemma, stem+"ем", stem+"и");
+        add(stem+"я", stem+"й", stem+"ям", stem+"ями", stem+"ях");
+        break;
+      }
+      default:
+        return [lemma];
+    }
+    return uniqueWords(forms);
+  }
+
+  function generateVerbForms(entry) {
+    const lemma = normalizeWord(entry.lemma);
+    const stem = normalizeWord(entry.presentStem || lemma.replace(/ся$|сь$|ть$/u, ""));
+    const pastStem = normalizeWord(entry.pastStem || stem);
+    const reflexive = Boolean(entry.reflexive || /ся$|сь$/u.test(lemma));
+    const suffix = reflexive ? "ся" : "";
+    let present = [];
+    if (entry.verbClass === "ova") {
+      present = ["ую","уешь","ует","уем","уете","уют"].map(end => stem+end+suffix);
+    } else if (entry.verbClass === "e") {
+      present = ["ю","ешь","ет","ем","ете","ют"].map(end => stem+end+suffix);
+    } else {
+      present = ["ю","ешь","ет","ем","ете","ют"].map(end => stem+end+suffix);
+    }
+    const past = [
+      pastStem+"л"+(reflexive?"ся":""), pastStem+"ла"+(reflexive?"сь":""),
+      pastStem+"ло"+(reflexive?"сь":""), pastStem+"ли"+(reflexive?"сь":"")
+    ];
+    const imperativeStem = normalizeWord(entry.imperativeStem || stem);
+    const imperative = entry.imperative === false ? [] : [
+      imperativeStem+(entry.verbClass === "e" ? "й" : "й")+suffix,
+      imperativeStem+(entry.verbClass === "e" ? "йте" : "йте")+suffix
+    ];
+    return uniqueWords([lemma, ...present, ...past, ...imperative]);
+  }
+
+  function generateProjectForms(entry) {
+    if (Array.isArray(entry.forms) && entry.forms.length) return uniqueWords([entry.lemma, ...entry.forms]);
+    if (entry.partOfSpeech === "noun" && entry.nounClass) return generateNounForms(entry);
+    if (entry.partOfSpeech === "verb" && entry.verbClass) return generateVerbForms(entry);
+    return uniqueWords([entry.lemma]);
+  }
+
+  function registerProjectWord(word, entry, lemma, partOfSpeech, override, frequencies, deleteIndex, morphologyIndex) {
+    if (!/^[а-я]{2,}$/u.test(word)) return;
+    if (!frequencies.has(word)) {
+      frequencies.set(word, 50000);
+      for (const signature of deleteVariants(word)) addIndexEntry(deleteIndex, signature, word);
+    }
+    const features = {
+      ...inferMorphFeatures(word, lemma, partOfSpeech, entry.gender),
+      ...(override?.features || {})
+    };
+    let analyses = morphologyIndex.get(word);
+    if (!analyses) {
+      analyses = [];
+      morphologyIndex.set(word, analyses);
+    }
+    if (!analyses.some(item => item.lemma === lemma && item.partOfSpeech === partOfSpeech)) {
+      analyses.push({ lemma, partOfSpeech, category: entry.category || "general", features });
+    }
+  }
+
   async function loadDictionary() {
     if (!dictionaryPromise) {
       dictionaryPromise = fetch(DICTIONARY_URL, {
@@ -136,37 +246,23 @@
           if (frequencies.size >= MAX_DICTIONARY_WORDS) break;
         }
 
-        // Project vocabulary stores lexical metadata and optional per-form overrides.
+        // The project lexicon stores lemmas and declension/conjugation classes.
+        // Morphology generates regular forms; only lexical exceptions are listed.
         for (const entry of projectEntries) {
-          const forms = Array.isArray(entry.forms) ? entry.forms : [];
-          const category = String(entry.category || "general");
-          const entryPartOfSpeech = entry.partOfSpeech ||
-            (["action", "verb"].includes(category) ? "verb" :
-              ["resource", "entity", "attribute", "mechanic", "assistant"].includes(category) ? "noun" : "unknown");
           const lemma = normalizeWord(entry.lemma);
-          for (const rawForm of [entry.lemma, ...forms]) {
-            const word = normalizeWord(rawForm);
-            if (!/^[а-я]{2,}$/u.test(word)) continue;
-            if (!frequencies.has(word)) {
-              frequencies.set(word, 50000);
-              for (const signature of deleteVariants(word)) {
-                addIndexEntry(deleteIndex, signature, word);
-              }
-            }
-            const override = entry.formOverrides?.[word] || {};
-            const partOfSpeech = override.partOfSpeech || entryPartOfSpeech;
-            const features = {
-              ...inferMorphFeatures(word, lemma, partOfSpeech, entry.gender),
-              ...(override.features || {})
-            };
-            let analyses = morphologyIndex.get(word);
-            if (!analyses) {
-              analyses = [];
-              morphologyIndex.set(word, analyses);
-            }
-            if (!analyses.some(item => item.lemma === lemma && item.partOfSpeech === partOfSpeech)) {
-              analyses.push({ lemma, partOfSpeech, category, features });
-            }
+          if (!lemma) continue;
+          const basePartOfSpeech = entry.partOfSpeech ||
+            (["action", "verb"].includes(entry.category) ? "verb" :
+              ["resource", "entity", "attribute", "mechanic", "assistant"].includes(entry.category) ? "noun" : "unknown");
+          const generatedForms = generateProjectForms(entry);
+          for (const word of generatedForms) {
+            const override = entry.exceptions?.[word] || {};
+            const partOfSpeech = override.partOfSpeech || basePartOfSpeech;
+            registerProjectWord(word, entry, lemma, partOfSpeech, override, frequencies, deleteIndex, morphologyIndex);
+          }
+          for (const [rawWord, override] of Object.entries(entry.exceptions || {})) {
+            const word = normalizeWord(rawWord);
+            registerProjectWord(word, entry, lemma, override.partOfSpeech || basePartOfSpeech, override, frequencies, deleteIndex, morphologyIndex);
           }
         }
         return { frequencies, deleteIndex, morphologyIndex };

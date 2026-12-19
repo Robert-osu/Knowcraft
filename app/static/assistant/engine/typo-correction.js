@@ -514,7 +514,7 @@
   }
 
   const CONTEXT_ADVERBS = new Set([
-    "вообще", "действительно", "уже", "ещё", "еще", "сейчас",
+    "вообще", "действительно", "уже", "ещё", "еще", "сейчас", "очень", "крайне", "вполне", "достаточно", "всегда", "иногда", "часто", "редко", "снова",
     "быстро", "медленно", "хорошо", "плохо", "обычно", "наверное",
     "возможно", "точно", "просто", "почти", "тоже", "лишь", "даже",
     "подробнее", "сильно", "довольно", "совсем", "постоянно"
@@ -528,14 +528,28 @@
     return CONTEXT_ADVERBS.has(word) || isAdjectiveLikeModifier(word);
   }
 
+  function adjectiveFormSupportsCase(word, grammaticalCase) {
+    const endingsByCase = {
+      genitive: ["ого", "его", "ой", "ей", "ых", "их"],
+      dative: ["ому", "ему", "ой", "ей", "ым", "им"],
+      instrumental: ["ым", "им", "ой", "ей", "ыми", "ими"],
+      prepositional: ["ом", "ем", "ой", "ей", "ых", "их"]
+    };
+    return (endingsByCase[grammaticalCase] || []).some(ending =>
+      word.length > ending.length + 1 && word.endsWith(ending)
+    );
+  }
+
   function findGoverningPreposition(words) {
     const prepositions = /^(к|ко|без|для|из|от|до|около|у|о|об|обо|при|над|под|между)$/u;
+    const modifiers = [];
     for (let index = words.length - 1; index >= Math.max(0, words.length - 6); index -= 1) {
       const word = words[index];
-      if (prepositions.test(word)) return word;
+      if (prepositions.test(word)) return { word, modifiers };
       if (!isTransparentContextWord(word)) break;
+      modifiers.push(word);
     }
-    return "";
+    return null;
   }
 
   // Scores grammatical relations across a short phrase window, not only
@@ -580,11 +594,17 @@
           features.numbers?.includes("singular") || !features.number;
         const governingPreposition = findGoverningPreposition(preceding);
         if (governingPreposition) {
-          const requiredCase = /^(к|ко)$/u.test(governingPreposition) ? "dative" :
-            /^(без|для|из|от|до|около|у)$/u.test(governingPreposition) ? "genitive" :
-            /^(о|об|обо|при)$/u.test(governingPreposition) ? "prepositional" : "instrumental";
-          if (cases.includes(requiredCase)) analysisScore = Math.max(analysisScore, 1.5);
-          else if (cases.length) analysisScore -= 0.7;
+          const requiredCase = /^(к|ко)$/u.test(governingPreposition.word) ? "dative" :
+            /^(без|для|из|от|до|около|у)$/u.test(governingPreposition.word) ? "genitive" :
+            /^(о|об|обо|при)$/u.test(governingPreposition.word) ? "prepositional" : "instrumental";
+          const modifiersFit = governingPreposition.modifiers.every(word =>
+            CONTEXT_ADVERBS.has(word) || adjectiveFormSupportsCase(word, requiredCase)
+          );
+          if (cases.includes(requiredCase) && modifiersFit) {
+            analysisScore = Math.max(analysisScore, 1.5);
+          } else if (cases.length) {
+            analysisScore -= 0.7;
+          }
         }
 
         const determiner = [...preceding].reverse().find(word =>

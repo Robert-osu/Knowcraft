@@ -165,12 +165,18 @@
 
   let responseCollector = null;
 
+  async function waitForCompoundTask(gameAgent, task, currentRequest) {
+    if (!task?.taskId || typeof gameAgent.waitForIdle !== "function") return;
+    await gameAgent.waitForIdle();
+    if (currentRequest !== requestId) return;
+  }
+
   function respond(text, options = {}) {
     const output = options.vary && typeof root.varyResponse === "function"
       ? root.varyResponse(text, options.key || "assistant")
       : text;
     if (responseCollector && responseCollector.requestId === requestId) {
-      if (!/^(сейчас (?:определю|попробую)|сейчас попробую разобраться)/i.test(output)) {
+      if (!/^(?:сейчас (?:определю|попробую)|сейчас попробую разобраться|прокладываю путь|приняла\. ищу|сохраняю текущие координаты|ищу точку)/i.test(output)) {
         responseCollector.answers.push(output);
       }
       return;
@@ -330,6 +336,7 @@
             const task = gameAgent.saveLocation(command.args?.name);
             activeCommandTaskId = task.taskId;
             respond("Сохраняю текущие координаты под именем «" + command.args.name + "»…");
+            if (event.detail?.compoundPart) await waitForCompoundTask(gameAgent, task, currentRequest);
             return;
           }
           if (command.action === "move_to" || command.action === "go_to_location") {
@@ -343,6 +350,7 @@
             } else {
               respond("Ищу точку «" + command.args.name + "» и прокладываю маршрут…");
             }
+            if (event.detail?.compoundPart) await waitForCompoundTask(gameAgent, task, currentRequest);
             return;
           }
           if (command.action === "mine") {
@@ -362,6 +370,7 @@
               ? (target[0] === "crystal" ? "кристалл" : "скалу")
               : "ближайшие ресурсы";
             respond("Приняла. Ищу " + targetLabel + " и начинаю добычу.");
+            if (event.detail?.compoundPart) await waitForCompoundTask(gameAgent, task, currentRequest);
             return;
           }
           respond("Я распознала команду, но пока не умею выполнять это действие.");
@@ -473,7 +482,7 @@
       activeCommandTaskId = null;
       const details = result.result || {};
       if (result.action === "mine" && details.mined) {
-        respondOutsideCollector("Готово! Ресурс добыт.");
+        respond("Готово! Ресурс добыт.");
       } else if ((result.action === "move_to" || result.action === "go_to_location") && details.reached) {
         // go_to_location wraps the movement result; inspect its nested destination
         // and stopping tile so saved blocked locations are reported accurately too.
@@ -491,13 +500,13 @@
 
         if (stoppedAdjacent) {
           const actualPosition = stoppingAt.x + ", " + stoppingAt.y;
-          respondOutsideCollector("Точка " + label + " занята или недоступна. Я подошла к ней и остановилась рядом, на координатах " + actualPosition + ".");
+          respond("Точка " + label + " занята или недоступна. Я подошла к ней и остановилась рядом, на координатах " + actualPosition + ".");
         } else {
-          respondOutsideCollector("Я пришла к точке " + label + ".");
+          respond("Я пришла к точке " + label + ".");
         }
       } else if (result.action === "save_location" && details.saved) {
         const point = details.location;
-        respondOutsideCollector("Запомнила «" + point.name + "»: координаты " + point.tileX + ", " + point.tileY + ". Точка сохранена для этого мира.");
+        respond("Запомнила «" + point.name + "»: координаты " + point.tileX + ", " + point.tileY + ". Точка сохранена для этого мира.");
       }
       return;
     }
@@ -505,7 +514,7 @@
     const failure = status.lastError;
     if (failure?.taskId === activeCommandTaskId) {
       activeCommandTaskId = null;
-      respondOutsideCollector("Не удалось выполнить команду: " + failure.message);
+      respond("Не удалось выполнить команду: " + failure.message);
     }
   });
 

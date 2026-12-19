@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "language": "ru",
   "purpose": "Ручной регрессионный набор для проверки написания. Поле expected — результат коррекции текста, а не команда для выполнения.",
   "cases": [
@@ -64,6 +64,88 @@
       "input": "перемести робота в -12 7",
       "expected": "перемести робота в -12 7",
       "kind": "no-change"
+    }
+  ],
+  "morphologyCases": [
+    {
+      "id": "verb-second-person",
+      "input": "умеешь",
+      "lemma": "уметь",
+      "partOfSpeech": "verb",
+      "features": {
+        "person": 2,
+        "number": "singular",
+        "tense": "present"
+      }
+    },
+    {
+      "id": "verb-imperative",
+      "input": "добудь",
+      "lemma": "добывать",
+      "partOfSpeech": "verb",
+      "features": {
+        "form": "imperative"
+      }
+    },
+    {
+      "id": "noun-instrumental",
+      "input": "кристаллом",
+      "lemma": "кристалл",
+      "partOfSpeech": "noun",
+      "features": {
+        "case": "instrumental"
+      }
+    },
+    {
+      "id": "noun-soft-sign",
+      "input": "помощью",
+      "lemma": "помощь",
+      "partOfSpeech": "noun",
+      "features": {
+        "case": "instrumental",
+        "gender": "feminine"
+      }
+    },
+    {
+      "id": "noun-soft-sign-genitive",
+      "input": "прочности",
+      "lemma": "прочность",
+      "partOfSpeech": "noun",
+      "features": {
+        "gender": "feminine"
+      },
+      "cases": [
+        "genitive",
+        "dative",
+        "prepositional"
+      ]
+    },
+    {
+      "id": "mixed-pos-noun",
+      "input": "сканером",
+      "lemma": "сканировать",
+      "partOfSpeech": "noun",
+      "features": {
+        "case": "instrumental"
+      }
+    },
+    {
+      "id": "mixed-pos-verb",
+      "input": "перемещаться",
+      "lemma": "перемещение",
+      "partOfSpeech": "verb",
+      "features": {
+        "form": "infinitive"
+      }
+    },
+    {
+      "id": "noun-instrumental-ya",
+      "input": "эволюцией",
+      "lemma": "эволюция",
+      "partOfSpeech": "noun",
+      "features": {
+        "case": "instrumental"
+      }
     }
   ]
 }

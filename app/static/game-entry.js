@@ -58,9 +58,9 @@
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=knowledge-service-1");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-5");
   versionedScripts.push("/static/assistant/engine/response-variation.js?v=response-variation-2");
-  versionedScripts.push("/static/assistant/engine/dialog-manager.js?v=dialog-manager-2");
+  versionedScripts.push("/static/assistant/engine/dialog-manager.js?v=dialog-manager-3");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
-  versionedScripts.push("/static/assistant/assistant.js?v=assistant-37");
+  versionedScripts.push("/static/assistant/assistant.js?v=assistant-38");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-1");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

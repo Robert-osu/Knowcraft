@@ -154,6 +154,20 @@
   let responseCollector = null;
   const diagnosticHistory = [];
   let latestDiagnostic = {};
+  let diagnosticStartedAt = 0;
+  const diagnosticTimings = {};
+  const monotonicNow = () => typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now() : Date.now();
+
+  function recordStageTiming(name, startedAt) {
+    diagnosticTimings[name] = Math.round((monotonicNow() - startedAt) * 100) / 100;
+    updateDiagnostic({
+      timingsMs: { ...diagnosticTimings },
+      totalElapsedMs: diagnosticStartedAt
+        ? Math.round((monotonicNow() - diagnosticStartedAt) * 100) / 100
+        : null
+    });
+  }
 
   function updateDiagnostic(values) {
     latestDiagnostic = { ...latestDiagnostic, ...values };
@@ -198,7 +212,14 @@
     root.conversationMemory?.addTurn("assistant", output, { act: options.act, topic: options.topic });
     if (!isProgress) {
       recordDiagnosticTurn("assistant", output);
-      updateDiagnostic({ answer: output, stage: "answered" });
+      updateDiagnostic({
+        answer: output,
+        stage: "answered",
+        totalElapsedMs: diagnosticStartedAt
+          ? Math.round((monotonicNow() - diagnosticStartedAt) * 100) / 100
+          : null,
+        timingsMs: { ...diagnosticTimings }
+      });
     }
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text: output } }));
   }
@@ -237,6 +258,8 @@
       root.conversationMemory?.addTurn("user", question);
       recordDiagnosticTurn("user", question);
     }
+    diagnosticStartedAt = monotonicNow();
+    for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
     latestDiagnostic = {
       receivedAt: new Date().toISOString(),
       question,
@@ -271,13 +294,17 @@
 
     // Correct text for dialogue/question understanding only. The classifier still
     // checks exact commands against the untouched original message first.
+    const correctionStartedAt = monotonicNow();
     const correction = typeof root.correctAssistantText === "function"
       ? await root.correctAssistantText(question)
       : { text: question, corrections: [] };
+    recordStageTiming("textCorrection", correctionStartedAt);
     if (currentRequest !== requestId) return;
+    const contextStartedAt = monotonicNow();
     const understoodQuestion = correction.text || question;
     const topicEchoQuestion = resolveTopicEcho(understoodQuestion);
     const contextualQuestionForRouting = resolveEllipticalQuestion(understoodQuestion) || topicEchoQuestion;
+    recordStageTiming("contextResolution", contextStartedAt);
     const routedQuestion = contextualQuestionForRouting || understoodQuestion;
     updateDiagnostic({
       stage: "corrected",
@@ -314,6 +341,7 @@
     respond("Сейчас определю, о чём ты спрашиваешь…");
     try {
       const contextualInformationFollowUp = Boolean(contextualQuestionForRouting && !/помощь/i.test(contextualQuestionForRouting));
+      const classificationStartedAt = monotonicNow();
       const classification = topicEchoQuestion || contextualInformationFollowUp
         ? {
             intent: "gameplay",
@@ -324,6 +352,7 @@
             correctedText: contextualQuestionForRouting
           }
         : await root.classifyIntent(question, { correction, contextText: contextualQuestionForRouting || undefined });
+      recordStageTiming("intentClassification", classificationStartedAt);
       if (currentRequest !== requestId) return;
       updateDiagnostic({
         stage: "classified",
@@ -373,11 +402,15 @@
       }
 
       respond("Сейчас попробую разобраться…");
+      const knowledgeLoadStartedAt = monotonicNow();
       const baseKnowledge = await root.knowledgeService.loadKnowledge();
+      recordStageTiming("knowledgeBaseLoad", knowledgeLoadStartedAt);
       if (currentRequest !== requestId) return;
       let knowledge = baseKnowledge;
       try {
+        const skillsLoadStartedAt = monotonicNow();
         const skills = await root.knowledgeService.loadPlayerSkills();
+        recordStageTiming("playerSkillsLoad", skillsLoadStartedAt);
         if (currentRequest !== requestId) return;
         knowledge = root.knowledgeService.addSkillKnowledge(baseKnowledge, skills);
       } catch (error) {
@@ -400,7 +433,9 @@
         memoryContextUsed: Boolean(memoryContext || root.conversationMemory?.getKnowledgeContext?.()),
         searchQuestion
       });
+      const knowledgeSearchStartedAt = monotonicNow();
       const result = await root.knowledgeService.findAnswer(searchQuestion, knowledge);
+      recordStageTiming("knowledgeSearchTotal", knowledgeSearchStartedAt);
       if (currentRequest !== requestId) return;
       updateDiagnostic({
         stage: result ? "search-complete" : "no-match",
@@ -413,7 +448,8 @@
         conceptAgreement: result?.conceptAgreement ?? null,
         matchedConcepts: result?.matchedConcepts || [],
         matchedEntryId: result?.entry?.id || null,
-        matchedTopic: result?.entry?.topic || null
+        matchedTopic: result?.entry?.topic || null,
+        semanticTimingsMs: result?.timingsMs || null
       });
 
       if (!result || root.getConfidenceLevel(result.score) === "low") {

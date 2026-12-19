@@ -221,8 +221,8 @@
       "разрушь", "сломай"
     ]);
     const imperativeIndex = tokens.findIndex(token => imperativeVerbs.has(token));
-    const explicitRequest = /^(?:пожалуйста )?(?:сможешь|можешь) (?:пожалуйста )?(?:добудь|добуди|добывай|копай|выкопай|разрушь|сломай)\b/.test(text)
-      || /^(?:я прошу тебя|прошу тебя|мне нужно чтобы ты|хочу чтобы ты) (?:пожалуйста )?(?:добыл[аи]?|добудь|добуди|добывал[аи]?|копал[аи]?|выкопал[аи]?|разрушил[аи]?|сломал[аи]?)\b/.test(text);
+    const explicitRequest = /^(?:(?:ты )?(?:сможешь|можешь)|пожалуйста (?:сможешь|можешь)) (?:мне )?(?:пожалуйста )?(?:добыть|найти и добыть|добудь|добуди|добывай|копать|копай|выкопать|выкопай|разрушить|разрушь|сломать|сломай)\b/.test(text)
+      || /^(?:я прошу тебя|прошу тебя|мне нужно чтобы ты|хочу чтобы ты) (?:пожалуйста )?(?:добыл[аи]?|добыть|добудь|добуди|добывал[аи]?|копал[аи]?|копать|выкопал[аи]?|выкопать|разрушил[аи]?|разрушить|сломал[аи]?|сломать)\b/.test(text);
     const startsWithImperative = imperativeIndex === 0
       || (imperativeIndex === 1 && tokens[0] === "пожалуйста");
     if (!startsWithImperative && !explicitRequest) return null;
@@ -252,7 +252,9 @@
     const text = normalizeText(value);
     // Classify the speech act before routing: an explanation request must never
     // be converted into a game action just because it mentions an action verb.
-    const informationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\b/.test(text);
+    const explicitActionRequest = /^(?:(?:ты )?(?:сможешь|можешь)|пожалуйста (?:сможешь|можешь)) (?:мне )?(?:пожалуйста )?(?:добыть|найти и добыть|добудь|добуди|добывай|копать|копай|выкопать|выкопай|разрушить|разрушь|сломать|сломай)\b/.test(text);
+    const informationRequest = !explicitActionRequest
+      && /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\b/.test(text);
     // Recognize exact commands before correction so coordinates, saved names,
     // and resource terms are never rewritten unnecessarily.
     const rawMovement = parseMovementCommand(value);

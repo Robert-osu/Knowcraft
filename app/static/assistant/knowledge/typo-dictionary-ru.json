@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "language": "ru",
   "description": "Локальный словарь терминов и словоформ проекта Knowcraft. Не является словарём исправлений: все формы считаются допустимыми написаниями.",
   "entries": [
@@ -13,7 +13,8 @@
         "Комплексом",
         "Комплексе"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "masculine"
     },
     {
       "lemma": "робот",
@@ -30,7 +31,8 @@
         "роботами",
         "роботах"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "masculine"
     },
     {
       "lemma": "скала",
@@ -46,7 +48,8 @@
         "скалами",
         "скалах"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "feminine"
     },
     {
       "lemma": "кристалл",
@@ -63,7 +66,8 @@
         "кристаллами",
         "кристаллах"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "masculine"
     },
     {
       "lemma": "порода",
@@ -79,7 +83,8 @@
         "породами",
         "породах"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "feminine"
     },
     {
       "lemma": "минерал",
@@ -96,7 +101,8 @@
         "минералами",
         "минералах"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "masculine"
     },
     {
       "lemma": "добывать",
@@ -123,7 +129,8 @@
         "добудут",
         "добыть"
       ],
-      "partOfSpeech": "verb"
+      "partOfSpeech": "verb",
+      "gender": "masculine"
     },
     {
       "lemma": "сканировать",
@@ -176,7 +183,8 @@
             ]
           }
         }
-      }
+      },
+      "gender": "masculine"
     },
     {
       "lemma": "перемещение",
@@ -215,7 +223,8 @@
             "tense": "present"
           }
         }
-      }
+      },
+      "gender": "neuter"
     },
     {
       "lemma": "эволюция",
@@ -227,7 +236,8 @@
         "эволюцией",
         "эволюциями"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "feminine"
     },
     {
       "lemma": "инвентарь",
@@ -239,7 +249,8 @@
         "инвентарем",
         "инвентаре"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "masculine"
     },
     {
       "lemma": "ресурс",
@@ -256,7 +267,8 @@
         "ресурсами",
         "ресурсах"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "masculine"
     },
     {
       "lemma": "прочность",
@@ -267,7 +279,8 @@
         "прочностью",
         "прочностей"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "feminine"
     },
     {
       "lemma": "мощность",
@@ -278,7 +291,8 @@
         "мощностью",
         "мощностей"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "feminine"
     },
     {
       "lemma": "грузоподъёмность",
@@ -291,7 +305,8 @@
         "грузоподъёмностью",
         "грузоподъемностью"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "feminine"
     },
     {
       "lemma": "опыт",
@@ -304,7 +319,8 @@
         "опыте",
         "очки опыта"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "masculine"
     },
     {
       "lemma": "способность",
@@ -315,7 +331,8 @@
         "способностью",
         "способностей"
       ],
-      "partOfSpeech": "noun"
+      "partOfSpeech": "noun",
+      "gender": "feminine"
     },
     {
       "lemma": "уметь",
@@ -332,7 +349,8 @@
         "умела",
         "умели"
       ],
-      "partOfSpeech": "verb"
+      "partOfSpeech": "verb",
+      "gender": "masculine"
     },
     {
       "lemma": "работать",
@@ -350,7 +368,8 @@
         "работали",
         "работай"
       ],
-      "partOfSpeech": "verb"
+      "partOfSpeech": "verb",
+      "gender": "masculine"
     },
     {
       "lemma": "помощь",
@@ -359,7 +378,8 @@
         "помощь",
         "помощи",
         "помощью"
-      ]
+      ],
+      "gender": "feminine"
     }
   ]
 }

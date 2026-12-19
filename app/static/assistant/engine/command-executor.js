@@ -78,7 +78,14 @@
           // Replace the previous autonomous task before submitting another one.
           await cancel(gameAgent);
           if (!context.isCurrentRequest(currentRequest)) return;
-          const task = gameAgent.mineNearest(command.args?.types || ["crystal", "rock"]);
+          const types = command.args?.types;
+          if (!Array.isArray(types) || !types.length
+            || types.some(type => type !== "crystal" && type !== "rock")) {
+            respond("Не поняла, какой ресурс нужно добывать. Уточни команду: «добудь кристалл» или «добудь скалу».");
+            return;
+          }
+          // Do not submit a mining task until its resource target is explicit.
+          const task = gameAgent.mineNearest(types);
           activeTaskId = task.taskId;
           activeRequestId = currentRequest;
           const target = command.args?.types || [];

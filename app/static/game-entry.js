@@ -21,7 +21,7 @@
     "/static/tile-world/core/shadow-renderer.js?v=shadow-renderer-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-renderer-1",
-    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-108",
+    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-109",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-6",
     "/static/tile-world/core/world-hud.js?v=world-hud-8",
@@ -56,11 +56,11 @@
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-8");
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=knowledge-service-1");
-  versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-5");
+  versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-6");
   versionedScripts.push("/static/assistant/engine/response-variation.js?v=response-variation-2");
   versionedScripts.push("/static/assistant/engine/dialog-manager.js?v=dialog-manager-3");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
-  versionedScripts.push("/static/assistant/assistant.js?v=assistant-44");
+  versionedScripts.push("/static/assistant/assistant.js?v=assistant-45");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-1");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

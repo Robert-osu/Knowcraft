@@ -873,6 +873,7 @@
     mineNearest: (types = ["crystal", "rock"]) => worldAgent.submitTask("mine", { types }),
     cancel: () => worldAgent.cancel(),
     getStatus: () => worldAgent.getStatus(),
+    waitForIdle: () => worldAgent.waitForIdle(),
     getActions: () => worldAgent.getActions(),
     findPath: goal => {
       const state = worldAgent.getState();

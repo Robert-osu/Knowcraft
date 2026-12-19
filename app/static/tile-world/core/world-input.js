@@ -18,8 +18,20 @@
 
     if (!playerController) throw new TypeError("World input requires a player controller");
 
+    // Keep physical player keys separately: interrupting an autonomous task clears
+    // the shared movement set, but must not discard keys the player is holding.
+    const manualKeys = new Set();
+    const keyCodeFor = key => ({ w: "KeyW", a: "KeyA", s: "KeyS", d: "KeyD" })[key];
+
+    function restoreManualMovement() {
+      for (const key of manualKeys) {
+        playerController.handleKeyDown({ code: keyCodeFor(key), key });
+      }
+    }
+
     function handleKeyDown(event) {
       if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) {
+        manualKeys.clear();
         onTypingStart();
         return;
       }
@@ -46,11 +58,18 @@
         return;
       }
 
-      if (!playerController.movementKey(event)) return;
+      const key = playerController.movementKey(event);
+      if (!key) return;
       event.preventDefault();
+      if (getMiningMode() !== "off") {
+        if (!event.repeat) onPlayerInput({ type: "movement", code: event.code });
+        return;
+      }
+      manualKeys.add(key);
       if (!event.repeat) onPlayerInput({ type: "movement", code: event.code });
-      if (getMiningMode() !== "off") return;
-      playerController.handleKeyDown(event);
+      // onPlayerInput cancels the agent and clears its movement state. Reapply
+      // every physically held player key so diagonal WASD input remains intact.
+      restoreManualMovement();
     }
 
     function handleKeyUp(event) {
@@ -63,16 +82,22 @@
       }
       // Mining freezes movement and clears pressed keys. Ignore late keyup events
       // from keys held before mining started, otherwise they can start tile snapping.
+      const key = playerController.movementKey(event);
+      if (key) manualKeys.delete(key);
       if (getMiningMode() !== "off") return;
       playerController.handleKeyUp(event);
     }
 
     function reset(detail = {}) {
+      manualKeys.clear();
       onReset(detail);
     }
 
     function handleFocusIn(event) {
-      if (isTypingTarget(event.target)) onTypingStart();
+      if (isTypingTarget(event.target)) {
+        manualKeys.clear();
+        onTypingStart();
+      }
     }
 
     function handleWorldChange(event) {

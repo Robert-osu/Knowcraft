@@ -40,6 +40,7 @@
       kind,
       through: plural ? "через них" : gender === "f" ? "через неё" : "через него",
       object: plural ? "их" : gender === "f" ? "её" : gender === "m" || gender === "n" ? "его" : "этот объект",
+      pronoun: plural ? "они" : gender === "f" ? "она" : gender === "n" ? "оно" : "он",
       occupies: plural ? "они занимают клетки" : gender === "f" ? "она занимает клетку" : "он занимает клетку",
       minableObject: plural ? "их" : gender === "f" ? "её" : "его"
     };
@@ -92,7 +93,8 @@
     const number = entity.plural ? "plural" : "singular";
     try {
       const phrase = await root.morphologyEngine.realizePhrase([
-        { lemma: entity.lemma, partOfSpeech: "noun", features: { case: "nominative", number } },
+        { lemma: entity.pronoun, partOfSpeech: "pronoun" },
+        { lemma: "занимать", partOfSpeech: "verb", features: { person: 3, number, tense: "present" } },
         { lemma: "занимать", partOfSpeech: "verb", features: { person: 3, number, tense: "present" } },
         { lemma: "клетка", partOfSpeech: "noun", features: { case: "accusative", number } }
       ]);
@@ -108,12 +110,11 @@
     const number = entity.plural ? "plural" : "singular";
     const accusative = await inflectEntity(entity, "accusative", number);
     const objectName = accusative || entity.object;
-    const throughPhrase = entity.plural ? entity.through : "через " + (accusative || entity.lemma);
     if (properties.occupiesCell === true) clauses.push(await realizeOccupancy(entity));
-    if (properties.passable === true) clauses.push(throughPhrase + " можно пройти");
-    if (properties.passable === false) clauses.push(throughPhrase + " пройти нельзя");
-    if (properties.minable === true) clauses.push("можно добывать " + objectName);
-    if (properties.minable === false) clauses.push("добывать " + objectName + " нельзя");
+    if (properties.passable === true) clauses.push(entity.through + " можно пройти");
+    if (properties.passable === false) clauses.push(entity.through + " пройти нельзя");
+    if (properties.minable === true) clauses.push(entity.minableObject + " можно добывать");
+    if (properties.minable === false) clauses.push(entity.minableObject + " нельзя добывать");
     return clauses;
   }
 
@@ -175,7 +176,7 @@
 
     if (type === "description") {
       text = entity.subject + " — " + entity.kind + ".";
-      if (propertyClauses.length) text += " " + propertyClauses.join(", ") + ".";
+      if (propertyClauses.length) text += " " + capitalize(propertyClauses[0]) + (propertyClauses.length > 1 ? ", " + propertyClauses.slice(1).join(", ") : "") + ".";
     } else if (type === "properties") {
       if (!propertyClauses.length) return null;
       text = entity.subject + ": " + propertyClauses.join(", ") + ".";

@@ -576,6 +576,11 @@
     const before = fullText.slice(Math.max(0, tokenStart - 35), tokenStart);
     const after = fullText.slice(tokenEnd, Math.min(fullText.length, tokenEnd + 35));
     const local = normalizeWord(before + " " + candidate + " " + after);
+    // Do not turn an infinitive after a modal verb into an imperative command.
+    if (candidate === "добудь" &&
+        /(?:^|[^а-яё])(?:можешь|может|могу|можем|можете|могут)\s+добудь(?=$|[^а-яё])/u.test(local)) {
+      return 0;
+    }
     let score = 0;
     for (const item of CONTEXT_PATTERNS) {
       if (item.expected === candidate && item.pattern.test(local)) score += item.weight;
@@ -693,7 +698,7 @@
             (subject === "я" && features.person === 1 && features.number === "singular") ||
             (subject === "мы" && features.person === 1 && features.number === "plural") ||
             (subject === "они" && features.person === 3 && features.number === "plural");
-          if (compatible) analysisScore = Math.max(analysisScore, subjectIndex === preceding.length - 1 ? 1.0 : 1.8);
+          if (compatible) analysisScore = Math.max(analysisScore, subjectIndex === preceding.length - 1 ? 1.0 : 2.8);
         }
       }
 

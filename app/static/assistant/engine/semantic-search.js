@@ -48,7 +48,80 @@
     });
   };
 
-  function entryTexts(entry) {
+  let ontologyPromise = null;
+
+  function loadGameOntology() {
+    if (!ontologyPromise) {
+      ontologyPromise = fetch("/static/assistant/knowledge/game-concepts.json", {
+        credentials: "same-origin"
+      }).then(response => {
+        if (!response.ok) throw new Error("Не удалось загрузить онтологию игровых понятий.");
+        return response.json();
+      }).catch(error => {
+        ontologyPromise = null;
+        console.warn("[Knowcraft assistant] Ontology enrichment unavailable:", error);
+        return null;
+      });
+    }
+    return ontologyPromise;
+  }
+
+  function getConceptMap(ontology) {
+    return new Map((ontology?.concepts || []).map(concept => [concept.id, concept]));
+  }
+
+  function conceptLineage(id, conceptMap) {
+    const result = [];
+    const visited = new Set();
+    let current = conceptMap.get(id);
+    while (current && !visited.has(current.id)) {
+      visited.add(current.id);
+      result.push(current);
+      current = current.parent ? conceptMap.get(current.parent) : null;
+    }
+    return result;
+  }
+
+  function normalizeConceptText(value) {
+    return String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
+      .replace(/[^a-zа-я0-9]+/gi, " ").trim().replace(/\\s+/g, " ");
+  }
+
+  function matchQueryConcepts(question, ontology) {
+    const text = " " + normalizeConceptText(question) + " ";
+    const matches = new Set();
+    const concepts = ontology?.concepts || [];
+    for (const concept of concepts) {
+      const labels = [concept.name, ...(concept.aliases || [])];
+      if (labels.some(label => {
+        const normalized = normalizeConceptText(label);
+        return normalized && text.includes(" " + normalized + " ");
+      })) matches.add(concept.id);
+    }
+    return matches;
+  }
+
+  function entryConceptContext(entry, conceptMap) {
+    const refs = Array.isArray(entry.concept_refs) ? entry.concept_refs : [];
+    const concepts = [];
+    const seen = new Set();
+    for (const id of refs) {
+      for (const concept of conceptLineage(id, conceptMap)) {
+        if (seen.has(concept.id)) continue;
+        seen.add(concept.id);
+        concepts.push(concept);
+      }
+    }
+    if (!concepts.length) return "";
+    return concepts.map(concept => [
+      concept.name,
+      concept.type,
+      concept.description || "",
+      ...(concept.aliases || [])
+    ].filter(Boolean).join(". ")).join(". ");
+  }
+
+  function entryTexts(entry, conceptMap) {
     const clean = value => String(value || "").replace(/\s+/g, " ").trim();
     const channels = [];
     for (const question of Array.isArray(entry.questions) ? entry.questions : []) {
@@ -61,6 +134,8 @@
     if (summary && !channels.some(channel => channel.text === summary)) {
       channels.push({ kind: "summary", text: summary, weight: 0.88 });
     }
+    const conceptContext = clean(entryConceptContext(entry, conceptMap));
+    if (conceptContext) channels.push({ kind: "concepts", text: conceptContext, weight: 0.92 });
     if (!channels.length) {
       const fallback = clean(entry.answer || "");
       if (fallback) channels.push({ kind: "summary", text: fallback, weight: 0.88 });
@@ -82,10 +157,11 @@
     ).join("\n");
   }
 
-  async function buildIndex(knowledge) {
+  async function buildIndex(knowledge, ontology) {
     const entries = Array.isArray(knowledge?.entries) ? knowledge.entries : [];
     if (!entries.length) return [];
-    const channels = entries.map(entryTexts);
+    const conceptMap = getConceptMap(ontology);
+    const channels = entries.map(entry => entryTexts(entry, conceptMap));
     const signature = knowledgeSignature(entries, channels);
     if (indexedSignature === signature && indexPromise) return indexPromise;
     indexedSignature = signature;
@@ -139,7 +215,14 @@
       .match(/[A-Za-zА-Яа-яЁё0-9]+/g) || [];
     if (cleanQuestion.replace(/[^A-Za-zА-Яа-яЁё0-9]/g, "").length < 3) return null;
 
-    const index = await buildIndex(knowledge);
+    const ontology = await loadGameOntology();
+    const conceptMap = getConceptMap(ontology);
+    const matchedConcepts = matchQueryConcepts(cleanQuestion, ontology);
+    const expandedConcepts = new Set(matchedConcepts);
+    for (const id of matchedConcepts) {
+      for (const ancestor of conceptLineage(id, conceptMap)) expandedConcepts.add(ancestor.id);
+    }
+    const index = await buildIndex(knowledge, ontology);
     if (!index.length) return null;
     const queryVector = await embedQuery(cleanQuestion);
     const ranked = index.map(item => {
@@ -147,10 +230,19 @@
         kind: channel.kind,
         score: dot(queryVector, channel.vector) * channel.weight
       })).sort((a, b) => b.score - a.score);
+      const linkedConcepts = new Set(item.entry.concept_refs || []);
+      let conceptAgreement = false;
+      for (const id of linkedConcepts) {
+        if (expandedConcepts.has(id)) {
+          conceptAgreement = true;
+          break;
+        }
+      }
       return {
         entry: item.entry,
         semanticScore: channelScores[0]?.score || 0,
         matchedChannel: channelScores[0]?.kind || "none",
+        conceptAgreement,
         channelScores
       };
     }).sort((a, b) => b.semanticScore - a.semanticScore);
@@ -167,15 +259,18 @@
     // semantic match remains useful when wording differs substantially.
     const normalizedSemantic = Math.max(0, Math.min(1, (best.semanticScore - 0.25) / 0.55));
     const lexicalBoost = keywordAgreement ? Math.min(0.22, keywordScore * 0.22) : 0;
-    const score = Math.min(1, normalizedSemantic * 0.82 + lexicalBoost);
+    // Ontology agreement rewards entries linked to the exact concept or its
+    // descendants/ancestors without overriding a weak semantic match.
+    const conceptBoost = best.conceptAgreement ? 0.12 : 0;
+    const score = Math.min(1, normalizedSemantic * 0.76 + lexicalBoost + conceptBoost);
 
     if (queryTerms.length === 1 && (!keywordAgreement || semanticMargin < 0.025)) return null;
-    if (!keywordAgreement && best.semanticScore < 0.62) return null;
-    if (!keywordAgreement && semanticMargin < 0.025 && best.semanticScore < 0.72) return null;
+    if (!keywordAgreement && !best.conceptAgreement && best.semanticScore < 0.62) return null;
+    if (!keywordAgreement && !best.conceptAgreement && semanticMargin < 0.025 && best.semanticScore < 0.72) return null;
 
     return {
       entry: best.entry, score, semanticScore: best.semanticScore, semanticMargin,
-      keywordScore, keywordAgreement, method: "hybrid"
+      keywordScore, keywordAgreement, conceptAgreement: best.conceptAgreement, matchedConcepts: [...matchedConcepts], method: "hybrid-ontology"
     };
   };
 

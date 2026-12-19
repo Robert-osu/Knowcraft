@@ -93,6 +93,64 @@
     return stem+ending+(reflexive?(person===2&&number==="plural"?"сь":"ся"):"");
   }
 
+  function generateForms(entry) {
+    if (!entry) return [];
+    const forms=new Set([norm(entry.lemma)]);
+    if(entry.partOfSpeech==="noun"&&entry.nounClass){
+      for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
+        const value=noun(entry,{case:grammaticalCase,number});if(value)forms.add(value);
+      }
+    } else if(entry.partOfSpeech==="verb"){
+      for(const person of [1,2,3])for(const number of ["singular","plural"]){
+        const value=verb(entry,{person,number,tense:"present"});if(value)forms.add(value);
+      }
+      for(const gender of ["masculine","feminine","neuter"]){
+        const value=verb(entry,{gender,number:"singular",tense:"past"});if(value)forms.add(value);
+      }
+      const pluralPast=verb(entry,{number:"plural",tense:"past"});if(pluralPast)forms.add(pluralPast);
+      for(const number of ["singular","plural"]){
+        const value=verb(entry,{number,form:"imperative"});if(value)forms.add(value);
+      }
+    }
+    for(const value of Object.keys(entry.exceptions||{}))forms.add(norm(value));
+    return [...forms].filter(Boolean);
+  }
+
+  function featuresForForm(word,entry) {
+    const surface=norm(word), features=[];
+    if(entry.partOfSpeech==="noun"&&entry.nounClass){
+      for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
+        if(noun(entry,{case:grammaticalCase,number})===surface)
+          features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
+      }
+    } else if(entry.partOfSpeech==="verb"){
+      for(const person of [1,2,3])for(const number of ["singular","plural"]){
+        if(verb(entry,{person,number,tense:"present"})===surface)features.push({person,number,tense:"present"});
+      }
+      for(const gender of ["masculine","feminine","neuter"]){
+        if(verb(entry,{gender,number:"singular",tense:"past"})===surface)features.push({gender,number:"singular",tense:"past"});
+      }
+      if(verb(entry,{number:"plural",tense:"past"})===surface)features.push({number:"plural",tense:"past"});
+      for(const number of ["singular","plural"]){
+        if(verb(entry,{number,form:"imperative"})===surface)features.push({number,form:"imperative"});
+      }
+      if(surface===norm(entry.lemma))features.push({form:"infinitive"});
+    }
+    const exception=entry.exceptions?.[surface];
+    if(exception?.features)features.push(exception.features);
+    if(!features.length&&surface===norm(entry.lemma)&&entry.partOfSpeech==="noun")
+      features.push({gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"]});
+    if(!features.length)return {};
+    const merged={};
+    for(const item of features)Object.assign(merged,item);
+    const cases=[...new Set(features.flatMap(item=>item.cases|| (item.case?[item.case]:[])))];
+    const numbers=[...new Set(features.map(item=>item.number).filter(Boolean))];
+    if(cases.length){merged.cases=cases;if(cases.length===1)merged.case=cases[0];else delete merged.case;}
+    if(numbers.length>1){merged.numbers=numbers;delete merged.number;}
+    if(features.length>1)merged.ambiguous=true;
+    return merged;
+  }
+
   function form(entry,features={}) {
     if(entry.partOfSpeech==="noun") return noun(entry,features);
     if(entry.partOfSpeech==="verb") return verb(entry,features);
@@ -177,5 +235,5 @@
     }).join(" ");
   }
 
-  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,analyzeWord,analyzeText,realizePhrase,getLexicalEntry:async lemma=>(await lexicon()).byLemma.get(norm(lemma))||null});
+  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,analyzeWord,analyzeText,realizePhrase,getLexicalEntry:async lemma=>(await lexicon()).byLemma.get(norm(lemma))||null});
 })();

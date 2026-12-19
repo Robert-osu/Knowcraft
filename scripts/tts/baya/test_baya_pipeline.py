@@ -42,6 +42,38 @@ pitch_coefs = merged[3]
 orig_mask = tokens == 0
 type_ids = prepared[5].reshape(1, 1).long()
 
+# Inspect the remaining text frontend: this is the only missing bridge from raw text to ONNX inputs.
+print("\\nTEXT FRONTEND COMPONENTS:")
+for label, value in [
+    ("PROCESS_SIMPLE_TEXT", getattr(package, "process_simple_text", None)),
+    ("PROCESS_SSML", getattr(package, "process_ssml", None)),
+    ("PREPROCESS_TACOTRON", getattr(package, "preprocess_tacotron", None)),
+    ("ACCENTOR", getattr(package, "accentor", None)),
+]:
+    print("\\n" + label + " OBJECT:", value)
+    if value is not None:
+        try:
+            print(label + " SOURCE:")
+            print(inspect.getsource(value))
+        except Exception as error:
+            print(label + " SOURCE UNAVAILABLE:", repr(error))
+        code = getattr(value, "code", None)
+        if code:
+            print(label + " SCRIPT CODE:")
+            print(code)
+        graph = getattr(value, "graph", None)
+        if graph is not None:
+            print(label + " GRAPH:")
+            print(graph)
+
+print("\\nTEXT FRONTEND CONFIG:")
+for name in ("phons", "phon_sep", "symbols", "accentor", "lang"):
+    try:
+        value = getattr(package, name)
+        print(name.upper() + ":", repr(value))
+    except Exception as error:
+        print(name.upper() + " UNAVAILABLE:", repr(error))
+
 # Source needed to port Baya text preprocessing and pitch adjustment to JavaScript.
 for label, method in [
     ("PREPARE_TTS_MODEL_INPUT", package.prepare_tts_model_input),

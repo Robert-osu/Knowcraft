@@ -10,25 +10,13 @@ model.unpack_q_model()
 accentor = model.packages[0].accentor.accentor
 embedding = accentor.model.embedding
 
-print("N-gram entries:", len(embedding.ngram_dict))
-print("Exception entries:", len(accentor.exceptions))
+module = importer.import_module("models.modules")
+function = getattr(module, "word_ngrams", None)
+if function is None:
+    print("word_ngrams not found in models.modules")
+else:
+    print(inspect.getsource(function))
 
-module = importer.import_module("models.accentor")
-for name in ("word_ngrams", "validate_ngrams"):
-    function = getattr(module, name, None)
-    if function is not None:
-        print(f"\n--- {name} ---")
-        print(inspect.getsource(function))
-
-for name in ("_tokenize", "_get_model_preds", "_get_positions", "_accentuate_exception"):
-    method = getattr(type(accentor), name, None)
-    if method is None:
-        continue
-    print(f"\n--- AccentorNgram.{name} ---")
-    try:
-        print(inspect.getsource(method))
-    except (OSError, TypeError):
-        print("Source unavailable")
-
-print("\n--- Embedding forward ---")
-print(embedding.code[:1800])
+print("\nN-gram sample:")
+for word in ("привет", "мир", "замок"):
+    print(word, function(word, 1, len(word) + 3))

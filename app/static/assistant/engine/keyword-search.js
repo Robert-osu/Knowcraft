@@ -63,6 +63,6 @@
       const score = Math.min(1, coverage * 0.72 + precision * 0.28);
       if (!best || score > best.score) best = { entry, score };
     }
-    return best;
+    return best && best.score > 0 ? best : null;
   };
 })();

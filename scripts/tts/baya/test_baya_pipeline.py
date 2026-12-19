@@ -136,6 +136,18 @@ print(
     )),
 )
 
+# Duration postprocessing diagnostics for the browser port.
+print("DURATION_RATE:", duration_rate.detach().cpu().tolist())
+print("FX_DURS MODULE:", model_data.fx_durs)
+try:
+    print("FX_DURS SOURCE:", inspect.getsource(model_data.fx_durs))
+except Exception as error:
+    print("FX_DURS SOURCE UNAVAILABLE:", repr(error))
+try:
+    print("FX_DURS SCRIPT CODE:", model_data.fx_durs.code)
+except Exception as error:
+    print("FX_DURS SCRIPT CODE UNAVAILABLE:", repr(error))
+
 # Apply original duration postprocessing
 with torch.no_grad():
     dur_hat = torch.clamp(
@@ -144,10 +156,16 @@ with torch.no_grad():
     )
 
     dur_hat = dur_hat.squeeze(-1)
+    print("DURATION AFTER EXP/ROUND:", dur_hat.detach().cpu().tolist())
 
     dur_hat = model_data.fx_durs(dur_hat, 5, False)
+    print("DURATION AFTER FX_DURS #1:", dur_hat.detach().cpu().tolist())
+
     dur_hat = torch.round(dur_hat / duration_rate)
+    print("DURATION AFTER RATE:", dur_hat.detach().cpu().tolist())
+
     dur_hat = model_data.fx_durs(dur_hat, 5, False)
+    print("DURATION AFTER FX_DURS #2:", dur_hat.detach().cpu().tolist())
 
 
 

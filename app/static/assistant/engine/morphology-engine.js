@@ -108,16 +108,45 @@
   async function analyzeWord(word) {
     const data=await lexicon(), surface=norm(word), results=[];
     for(const entry of data.entries){
-      const forms=new Set([entry.lemma,...Object.keys(entry.exceptions||{})]);
-      if(entry.partOfSpeech==="noun"&&entry.nounClass)
-        for(const c of CASES)for(const n of ["singular","plural"]){const value=noun(entry,{case:c,number:n});if(value)forms.add(value);}
-      if(entry.partOfSpeech==="verb"){
-        for(const p of [1,2,3])for(const n of ["singular","plural"]){const value=verb(entry,{person:p,number:n,tense:"present"});if(value)forms.add(value);}
-        for(const g of ["masculine","feminine","neuter"]){const value=verb(entry,{gender:g,number:"singular",tense:"past"});if(value)forms.add(value);}
-        const pluralPast=verb(entry,{number:"plural",tense:"past"});if(pluralPast)forms.add(pluralPast);
-        for(const n of ["singular","plural"]){const value=verb(entry,{number:n,form:"imperative"});if(value)forms.add(value);}
+      const analyses=new Map();
+      const add=(form,features={})=>{
+        if(!form)return;
+        const current=analyses.get(form)||{};
+        const cases=[...new Set([...(current.cases||[]),...(features.cases||[]),...(features.case?[features.case]:[])])];
+        analyses.set(form,{...current,...features,...(cases.length?{cases}: {})});
+      };
+      add(entry.lemma,entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"]}:{});
+      if(entry.partOfSpeech==="noun"&&entry.nounClass){
+        for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
+          const form=noun(entry,{case:grammaticalCase,number});
+          add(form,{gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
+        }
       }
-      if(forms.has(surface))results.push({word:surface,lemma:entry.lemma,partOfSpeech:entry.partOfSpeech,category:entry.category||"general",features:{...(entry.exceptions?.[surface]?.features||{}),...(surface===entry.lemma&&entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"]}:{})}});
+      if(entry.partOfSpeech==="verb"){
+        for(const person of [1,2,3])for(const number of ["singular","plural"]){
+          const form=verb(entry,{person,number,tense:"present"});
+          add(form,{person,number,tense:"present"});
+        }
+        for(const gender of ["masculine","feminine","neuter"]){
+          const form=verb(entry,{gender,number:"singular",tense:"past"});
+          add(form,{gender,number:"singular",tense:"past"});
+        }
+        const pluralPast=verb(entry,{number:"plural",tense:"past"});
+        add(pluralPast,{number:"plural",tense:"past"});
+        for(const number of ["singular","plural"]){
+          const form=verb(entry,{number,form:"imperative"});
+          add(form,{number,form:"imperative"});
+        }
+        add(entry.lemma,{form:"infinitive"});
+      }
+      for(const [exceptionForm,meta] of Object.entries(entry.exceptions||{})){
+        add(exceptionForm,meta.features||{});
+      }
+      if(!analyses.has(surface))continue;
+      results.push({
+        word:surface,lemma:entry.lemma,partOfSpeech:entry.partOfSpeech,
+        category:entry.category||"general",features:analyses.get(surface)
+      });
     }
     return results;
   }

@@ -126,6 +126,12 @@
     const surface=norm(word), features=[];
     if(entry.partOfSpeech==="noun"&&entry.nounClass){
       for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
+        if(grammaticalCase==="accusative"){
+          const accusative=noun(entry,{case:"accusative",number});
+          const nominative=noun(entry,{case:"nominative",number});
+          const genitive=noun(entry,{case:"genitive",number});
+          if(accusative===nominative||(Boolean(entry.animate)&&accusative===genitive))continue;
+        }
         if(noun(entry,{case:grammaticalCase,number})===surface)
           features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
       }
@@ -189,6 +195,12 @@
       add(entry.lemma,entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"]}:{});
       if(entry.partOfSpeech==="noun"&&entry.nounClass){
         for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
+          if(grammaticalCase==="accusative"){
+            const accusative=noun(entry,{case:"accusative",number});
+            const nominative=noun(entry,{case:"nominative",number});
+            const genitive=noun(entry,{case:"genitive",number});
+            if(accusative===nominative||(Boolean(entry.animate)&&accusative===genitive))continue;
+          }
           const form=noun(entry,{case:grammaticalCase,number});
           add(form,{gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
         }

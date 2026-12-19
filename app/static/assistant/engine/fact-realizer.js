@@ -47,7 +47,7 @@
   function detectQuestionType(question) {
     const q = normalize(question);
     if (/^(что такое|кто такой|кто такая|расскажи о|расскажи про|что представляет собой|что за)\s/.test(q)
-      || /^(какие свойства|что известно о|опиши)\s/.test(q)) return "description";
+      || /^(что известно о|опиши)\\s/.test(q)) return "description";
 
     if (/(можно ли|можно|нельзя ли|получится ли)\s+(пройти|проходить|проехать)|(?:пройти|проехать)\s+через|проходим\w*/.test(q)) {
       return "passability";

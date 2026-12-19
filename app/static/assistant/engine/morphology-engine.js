@@ -1,0 +1,152 @@
+(() => {
+  "use strict";
+  const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json";
+  const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
+  const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
+  let promise = null;
+
+  async function lexicon() {
+    if (!promise) promise = fetch(URL,{credentials:"same-origin",cache:"force-cache"})
+      .then(async response => {
+        if (!response.ok) throw new Error("Не удалось загрузить морфологический лексикон.");
+        const data = await response.json(), entries = Array.isArray(data.entries) ? data.entries : [];
+        return { entries, byLemma:new Map(entries.map(entry => [norm(entry.lemma),{...entry,lemma:norm(entry.lemma)}])) };
+      }).catch(error => { promise=null; throw error; });
+    return promise;
+  }
+
+  function noun(entry, f) {
+    const l=entry.lemma, c=f.case||"nominative", n=f.number||"singular", anim=f.animate??Boolean(entry.animate);
+    if (!CASES.includes(c)) return null;
+    if (n==="singular") {
+      const stem=l.slice(0,-1), soft=/ь$/u.test(l), sibilant=/[гкхжчшщц]$/u.test(l);
+      const tables={
+        "masculine-hard":{nominative:l,genitive:l+"а",dative:l+"у",accusative:anim?l+"а":l,instrumental:l+(sibilant?"ем":"ом"),prepositional:l+"е"},
+        "masculine-soft":{nominative:l,genitive:stem+"я",dative:stem+"ю",accusative:anim?stem+"я":l,instrumental:stem+"ем",prepositional:stem+"е"},
+        "feminine-a":{nominative:l,genitive:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),dative:stem+"е",accusative:stem+"у",instrumental:stem+"ой",prepositional:stem+"е"},
+        "feminine-ya":{nominative:l,genitive:stem+"и",dative:stem+"и",accusative:stem+"ю",instrumental:stem+"ей",prepositional:stem+"и"},
+        "feminine-soft":{nominative:l,genitive:stem+"и",dative:stem+"и",accusative:l,instrumental:stem+"ью",prepositional:stem+"и"},
+        "neuter-e":{nominative:l,genitive:stem+"я",dative:stem+"ю",accusative:l,instrumental:stem+"ем",prepositional:stem+"и"}
+      };
+      return tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);
+    }
+    if (n!=="plural") return null;
+    const stem=l.slice(0,-1), sibilant=/[гкхжчшщц]$/u.test(l);
+    const tables={
+      "masculine-hard":{nominative:l+(sibilant?"и":"ы"),genitive:l+(sibilant?"ей":"ов"),dative:l+"ам",accusative:anim?l+(sibilant?"ей":"ов"):l+(sibilant?"и":"ы"),instrumental:l+"ами",prepositional:l+"ах"},
+      "masculine-soft":{nominative:stem+"и",genitive:stem+"ей",dative:stem+"ям",accusative:anim?stem+"ей":stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
+      "feminine-a":{nominative:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),genitive:stem,dative:stem+"ам",accusative:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),instrumental:stem+"ами",prepositional:stem+"ах"},
+      "feminine-ya":{nominative:stem+"и",genitive:stem+"й",dative:stem+"ям",accusative:stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
+      "feminine-soft":{nominative:stem+"и",genitive:stem+"ей",dative:stem+"ям",accusative:stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
+      "neuter-e":{nominative:stem+"я",genitive:stem+"й",dative:stem+"ям",accusative:stem+"я",instrumental:stem+"ями",prepositional:stem+"ях"}
+    };
+    return tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);
+  }
+
+  function adjective(l,f) {
+    const c=f.case||"nominative", n=f.number||"singular", g=f.gender||"masculine", anim=Boolean(f.animate);
+    if (!CASES.includes(c)) return null;
+    const soft=l.endsWith("ий"), stem=l.replace(/(ый|ий|ой)$/u,"");
+    if (stem===l) return null;
+    if (n==="plural") {
+      const t=soft?{nominative:"ие",genitive:"их",dative:"им",accusative:anim?"их":"ие",instrumental:"ими",prepositional:"их"}
+        :{nominative:"ые",genitive:"ых",dative:"ым",accusative:anim?"ых":"ые",instrumental:"ыми",prepositional:"ых"};
+      return stem+t[c];
+    }
+    const tables={
+      masculine:soft?{nominative:"ий",genitive:"его",dative:"ему",accusative:anim?"его":"ий",instrumental:"им",prepositional:"ем"}
+        :{nominative:l.endsWith("ой")?"ой":"ый",genitive:"ого",dative:"ому",accusative:anim?"ого":(l.endsWith("ой")?"ой":"ый"),instrumental:"ым",prepositional:"ом"},
+      neuter:soft?{nominative:"ее",genitive:"его",dative:"ему",accusative:"ее",instrumental:"им",prepositional:"ем"}
+        :{nominative:"ое",genitive:"ого",dative:"ому",accusative:"ое",instrumental:"ым",prepositional:"ом"},
+      feminine:soft?{nominative:"яя",genitive:"ей",dative:"ей",accusative:"юю",instrumental:"ей",prepositional:"ей"}
+        :{nominative:"ая",genitive:"ой",dative:"ой",accusative:"ую",instrumental:"ой",prepositional:"ой"}
+    };
+    return tables[g]?.[c] ? stem+tables[g][c] : null;
+  }
+
+  function verb(entry,f) {
+    const exceptions=entry.exceptions||{};
+    for(const [form,meta] of Object.entries(exceptions)){
+      const target=meta.features||{};
+      if(Object.keys(f).length && Object.entries(f).every(([k,v])=>target[k]===v)) return form;
+    }
+    const l=entry.lemma, reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(l));
+    const stem=norm(entry.presentStem||l.replace(/ся$|сь$|ть$/u,""));
+    const past=norm(entry.pastStem||stem), number=f.number||"singular", tense=f.tense||"present";
+    if(f.form==="infinitive"||tense==="infinitive") return l;
+    if(f.form==="imperative"||f.mood==="imperative"){
+      const base=norm(entry.imperativeStem||stem);
+      const ending=entry.verbClass==="ova"?"уй":"й";
+      return base+ending+(number==="plural"?"те":"")+(reflexive?(number==="plural"?"сь":"ся"):"");
+    }
+    if(tense==="past"){
+      const ending=number==="plural"?"ли":f.gender==="feminine"?"ла":f.gender==="neuter"?"ло":"л";
+      return past+ending+(reflexive?(ending==="л"?"ся":"сь"):"");
+    }
+    if(tense!=="present"&&tense!=="future") return null;
+    const person=Number(f.person||3), key=person+"-"+number;
+    const table=entry.verbClass==="ova"
+      ?{"1-singular":"ую","2-singular":"уешь","3-singular":"ует","1-plural":"уем","2-plural":"уете","3-plural":"уют"}
+      :{"1-singular":"ю","2-singular":"ешь","3-singular":"ет","1-plural":"ем","2-plural":"ете","3-plural":"ют"};
+    const ending=table[key]; if(!ending)return null;
+    return stem+ending+(reflexive?(person===2&&number==="plural"?"сь":"ся"):"");
+  }
+
+  function form(entry,features={}) {
+    if(entry.partOfSpeech==="noun") return noun(entry,features);
+    if(entry.partOfSpeech==="verb") return verb(entry,features);
+    if(entry.partOfSpeech==="adjective") return adjective(entry.lemma,features);
+    return (features.case||"nominative")==="nominative"?entry.lemma:null;
+  }
+
+  async function inflect(lemma,features={}) {
+    const data=await lexicon(), entry=data.byLemma.get(norm(lemma));
+    return entry?form(entry,features):null;
+  }
+
+  async function analyzeWord(word) {
+    const data=await lexicon(), surface=norm(word), results=[];
+    for(const entry of data.entries){
+      const forms=new Set([entry.lemma,...Object.keys(entry.exceptions||{})]);
+      if(entry.partOfSpeech==="noun"&&entry.nounClass)
+        for(const c of CASES)for(const n of ["singular","plural"]){const value=noun(entry,{case:c,number:n});if(value)forms.add(value);}
+      if(entry.partOfSpeech==="verb"){
+        for(const p of [1,2,3])for(const n of ["singular","plural"]){const value=verb(entry,{person:p,number:n,tense:"present"});if(value)forms.add(value);}
+        for(const g of ["masculine","feminine","neuter"]){const value=verb(entry,{gender:g,number:"singular",tense:"past"});if(value)forms.add(value);}
+        const pluralPast=verb(entry,{number:"plural",tense:"past"});if(pluralPast)forms.add(pluralPast);
+        for(const n of ["singular","plural"]){const value=verb(entry,{number:n,form:"imperative"});if(value)forms.add(value);}
+      }
+      if(forms.has(surface))results.push({word:surface,lemma:entry.lemma,partOfSpeech:entry.partOfSpeech,category:entry.category||"general",features:{...(entry.exceptions?.[surface]?.features||{}),...(surface===entry.lemma&&entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"]}:{})}});
+    }
+    return results;
+  }
+
+  async function analyzeText(value){
+    const source=String(value||""), matches=[...source.matchAll(/[а-яёa-z0-9-]+/giu)];
+    const tokens=await Promise.all(matches.map(async match=>{
+      const surface=norm(match[0]),analyses=await analyzeWord(surface),lemmas=[...new Set(analyses.map(x=>x.lemma))];
+      const lemma=lemmas.length===1?lemmas[0]:surface;
+      return {surface,lemma,normalized:lemma,analyses,ambiguous:lemmas.length>1};
+    }));
+    let normalizedText="",cursor=0;
+    for(let i=0;i<matches.length;i++){const m=matches[i];normalizedText+=source.slice(cursor,m.index)+tokens[i].lemma;cursor=m.index+m[0].length;}
+    return {originalText:source,normalizedText:normalizedText+source.slice(cursor),tokens};
+  }
+
+  async function realizePhrase(parts=[]){
+    const data=await lexicon(),items=parts.map(x=>({...x,lemma:norm(x.lemma)}));
+    return items.map((part,index)=>{
+      const entry=data.byLemma.get(part.lemma);if(!entry)return part.lemma;
+      let f={...(part.features||{})};
+      if(part.agreeWith!==undefined){const target=items[Number(part.agreeWith)];if(target)f={...(target.features||{}),...f};}
+      if(entry.partOfSpeech==="adjective"&&!f.gender){
+        const nounPart=items.find(x=>x.partOfSpeech==="noun"),nounEntry=nounPart&&data.byLemma.get(nounPart.lemma);
+        if(nounPart)f={gender:nounEntry?.gender||"masculine",number:nounPart.features?.number||"singular",case:nounPart.features?.case||"nominative",animate:Boolean(nounEntry?.animate),...f};
+      }
+      return form(entry,f)||part.lemma;
+    }).join(" ");
+  }
+
+  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,analyzeWord,analyzeText,realizePhrase,getLexicalEntry:async lemma=>(await lexicon()).byLemma.get(norm(lemma))||null});
+})();

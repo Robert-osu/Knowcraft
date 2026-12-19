@@ -67,6 +67,39 @@ for label, value in [
             print(graph)
 
 print("\\nTEXT FRONTEND CONFIG:")
+for name in ("alphabet", "symbol_to_id", "sos_token", "eos_token", "phon_sep", "phons"):
+    try:
+        value = getattr(package, name)
+        print(name.upper() + ":", repr(value))
+    except Exception as error:
+        print(name.upper() + " UNAVAILABLE:", repr(error))
+
+print("\\nPREPARE_TEXT_INPUT SOURCE:")
+try:
+    print(inspect.getsource(package.prepare_text_input))
+except Exception as error:
+    print("SOURCE UNAVAILABLE:", repr(error))
+
+print("\\nACCENTOR DETAILS:")
+accentor = getattr(package, "accentor", None)
+if accentor is not None:
+    print("TYPE:", type(accentor))
+    for name in ("__dict__", "model", "device", "symbols", "vocab", "word_to_stress", "stress_dict"):
+        try:
+            value = getattr(accentor, name)
+            if name == "__dict__" and isinstance(value, dict):
+                value = {key: repr(item)[:500] for key, item in value.items()}
+            print(name.upper() + ":", repr(value)[:5000])
+        except Exception as error:
+            print(name.upper() + " UNAVAILABLE:", repr(error))
+    for name in ("__call__", "forward", "put_stress", "stress", "predict"):
+        method = getattr(type(accentor), name, None)
+        if method is not None:
+            try:
+                print("\\nACCENTOR " + name.upper() + " SOURCE:")
+                print(inspect.getsource(method))
+            except Exception as error:
+                print("SOURCE UNAVAILABLE:", repr(error))
 for name in ("phons", "phon_sep", "symbols", "accentor", "lang"):
     try:
         value = getattr(package, name)

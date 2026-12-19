@@ -165,7 +165,7 @@
 
 
 
-  root.classifyIntent = async function classifyIntent(value) {
+  root.classifyIntent = async function classifyIntent(value, options = {}) {
     const text = normalizeText(value);
     // Resolve speech act and game concepts before legacy phrase rules.
     // A modal ability question is never treated as permission to execute.
@@ -218,9 +218,9 @@
 
     // Correct likely misspellings locally before semantic intent classification.
     // The original user message remains untouched in the conversation UI.
-    const correction = typeof root.correctAssistantText === "function"
+    const correction = options.correction || (typeof root.correctAssistantText === "function"
       ? await root.correctAssistantText(value)
-      : { text: value, corrections: [] };
+      : { text: value, corrections: [] });
     const classifiedText = normalizeText(correction.text || value);
 
     if (classifiedText.replace(/[^a-zа-я0-9]/gi, "").length < 3) {

@@ -74,12 +74,45 @@
     return clauses;
   }
 
+  function findNumericFact(question, facts) {
+    const words = getWords(question);
+    const numericProperties = facts.numericProperties || {};
+    for (const [key, fact] of Object.entries(numericProperties)) {
+      if (!fact || typeof fact.value !== "number" || !Number.isFinite(fact.value)) continue;
+      const labels = [key, fact.label, ...(fact.aliases || [])];
+      if (!includesAny(words, labels.flatMap(label => getWords(label)))) continue;
+      return fact;
+    }
+    return null;
+  }
+
+  function formatNumericValue(value) {
+    return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 }).format(value);
+  }
+
   function buildFactAnswer(question, entry) {
     const facts = entry?.facts;
     if (entry?.verification?.status !== "verified" || !facts?.subject || !facts.kind || !facts.name) return null;
 
     const entity = resolveEntity(question, facts);
     if (!entity) return null;
+
+    const numericFact = findNumericFact(question, facts);
+    if (numericFact) {
+      const label = String(numericFact.label || "Значение").trim();
+      const unit = String(numericFact.unit || "").trim();
+      const value = formatNumericValue(numericFact.value);
+      return {
+        text: label + ": " + value + (unit ? " " + unit : "") + ".",
+        knownParts: 1,
+        unknownParts: 0,
+        partial: false,
+        generated: true,
+        realization: entity.plural ? "plural" : "singular",
+        questionType: "numeric-property",
+        sourceEntryId: entry.id
+      };
+    }
 
     const type = detectQuestionType(question);
     if (!type) return null;

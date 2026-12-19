@@ -241,6 +241,22 @@
     return true;
   }
 
+  function isCountQuestion(question) {
+    return /(?:^|\\s)сколько(?:\\s|$)/u.test(normalize(question));
+  }
+
+  function findCountFact(facts) {
+    const properties=facts?.numericProperties||{};
+    const countKeys=new Set(["count","quantity","objectcount","entitycount","totalcount","total"]);
+    for(const [key,record] of Object.entries(properties)){
+      if(!record||!Number.isFinite(record.value))continue;
+      const normalizedKey=normalize(key).replace(/[\\s_-]+/gu,"");
+      const isCount=countKeys.has(normalizedKey)||record.measure==="count"||record.kind==="count"||record.type==="count";
+      if(isCount)return {...record,key:record.key||key};
+    }
+    return null;
+  }
+
   function findNumericFact(question, facts) {
     if (typeof root.factInference?.resolve === "function") {
       const resolved = root.factInference.resolve(question, facts);
@@ -295,6 +311,41 @@
 
     const entity = await resolveEntity(question, facts);
     if (!entity) return null;
+
+    if (isCountQuestion(question)) {
+      const countFact=findCountFact(facts);
+      if(!countFact)return null;
+      const countValidation=validateNumericFact(countFact,facts,entry);
+      if(!countValidation.valid||!Number.isSafeInteger(countFact.value)||countFact.value<0)return null;
+      if(typeof root.morphologyEngine?.realizeCountedNoun!=="function")return null;
+      const countedPhrase=await root.morphologyEngine.realizeCountedNoun(
+        facts.grammar?.lemma||facts.name,
+        countFact.value,
+        countFact.adjective?{adjective:countFact.adjective}:{}
+      );
+      if(!countedPhrase)return null;
+      return {
+        text: capitalize(countedPhrase)+".",
+        knownParts:1,
+        unknownParts:0,
+        partial:false,
+        generated:true,
+        realization:"counted-noun",
+        questionType:"entity-count",
+        sourceEntryId:entry.id,
+        answerPlan:{
+          status:"verified",
+          entityId:facts.grammar?.lemma||facts.name,
+          assertions:[{factKey:"numericProperties."+countFact.key,value:countFact.value,text:countedPhrase}]
+        },
+        factProvenance:[countFact.key],
+        validation:{
+          status:"verified",
+          reason:countValidation.reason,
+          checkedAssertions:countValidation.checked
+        }
+      };
+    }
 
     const numericFact = findNumericFact(question, facts);
     if (numericFact) {

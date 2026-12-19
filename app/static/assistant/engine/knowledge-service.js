@@ -128,17 +128,58 @@
     return knowledgePromise;
   }
 
+  function assessKnowledgeEvidence(result) {
+    if (!result?.entry) return { decision: "unknown", confidence: 0, reason: "no-evidence" };
+    const lexical = Number(result.keywordScore ?? result.score ?? 0);
+    const semantic = Number(result.semanticScore ?? 0);
+    const margin = Number(result.semanticMargin ?? 0);
+    const lexicalAgreement = Boolean(result.keywordAgreement);
+    const conceptAgreement = Boolean(result.conceptAgreement);
+    if (lexicalAgreement && lexical >= 0.78) {
+      return { decision: "answer", confidence: Math.min(1, 0.82 + (lexical - 0.78) * 0.8), reason: "strong-lexical-evidence", level: "high" };
+    }
+    if (conceptAgreement && semantic >= 0.72 && margin >= 0.025) {
+      return { decision: "answer", confidence: Math.min(0.9, 0.68 + (semantic - 0.72) * 0.7 + Math.min(margin, 0.1)), reason: "semantic-and-concept-agreement", level: "medium" };
+    }
+    if (lexicalAgreement && lexical >= 0.48 && semantic >= 0.62) {
+      return { decision: "answer", confidence: 0.66, reason: "lexical-and-semantic-agreement", level: "medium" };
+    }
+    return {
+      decision: "unknown",
+      confidence: Math.max(0, Math.min(0.59, semantic * 0.5 + lexical * 0.2)),
+      reason: !lexicalAgreement && !conceptAgreement ? "thematic-similarity-without-grounding" : "insufficient-or-ambiguous-evidence",
+      level: "low"
+    };
+  }
+
   async function findAnswer(question, knowledge) {
+    let result = null;
     if (typeof root.searchKnowledgeSemantically === "function") {
       try {
-        const semanticResult = await root.searchKnowledgeSemantically(question, knowledge);
-        if (semanticResult) return semanticResult;
-        console.info("[Knowcraft assistant] Semantic search found no confident match; falling back to keyword search.");
+        result = await root.searchKnowledgeSemantically(question, knowledge);
       } catch (error) {
-        console.warn("[Knowcraft assistant] Semantic search unavailable; using keyword search.", error);
+        console.warn("[Knowcraft assistant] Semantic search unavailable.", error);
       }
     }
-    return root.searchKnowledge(question, knowledge);
+    if (!result) {
+      const lexical = root.searchKnowledge(question, knowledge);
+      // Keyword-only retrieval is accepted only for a near-exact question match.
+      if (lexical?.score >= 0.9) {
+        result = {
+          entry: lexical.entry,
+          score: lexical.score,
+          keywordScore: lexical.score,
+          keywordAgreement: true,
+          semanticScore: null,
+          semanticMargin: null,
+          conceptAgreement: false,
+          method: "strict-keyword-only"
+        };
+      }
+    }
+    if (!result) return null;
+    const evidence = assessKnowledgeEvidence(result);
+    return { ...result, knowledgeEvidence: evidence };
   }
 
   root.knowledgeService = Object.freeze({

@@ -217,6 +217,7 @@
         ["ала", { gender: "feminine", number: "singular", tense: "past" }],
         ["яла", { gender: "feminine", number: "singular", tense: "past" }],
         ["ила", { gender: "feminine", number: "singular", tense: "past" }],
+        ["ла", { gender: "feminine", number: "singular", tense: "past" }],
         ["оло", { gender: "neuter", number: "singular", tense: "past" }],
         ["ило", { gender: "neuter", number: "singular", tense: "past" }],
         ["ло", { gender: "neuter", number: "singular", tense: "past" }],

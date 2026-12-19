@@ -288,7 +288,7 @@
 
     // Corrected text is now the common input for question routing and intent
     // matching; the original text was already checked for exact game commands.
-    if (isGameplayQuestion(classifiedText) || informationRequest) {
+    if (isGameplayQuestion(classifiedText)) {
       return {
         intent: "gameplay", mode: "information", score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+gameplay-question" : "gameplay-question",
@@ -300,7 +300,9 @@
     const directIntent = findDirectIntent(text) || findDirectIntent(classifiedText);
     if (directIntent) {
       return {
-        intent: directIntent, score: 1, margin: 1,
+        intent: directIntent,
+        mode: directIntent === "identity" || directIntent === "player_identity" ? "information" : "conversation",
+        score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+phrase" : "phrase",
         correctedText: correction.corrections?.length ? correction.text : undefined,
         corrections: correction.corrections || []
@@ -327,7 +329,9 @@
       };
     }
 
-    const correctedInformationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\b/.test(classifiedText);
+    const correctedExplicitActionRequest = /^(?:(?:ты )?(?:сможешь|можешь)|пожалуйста (?:сможешь|можешь)) (?:мне )?(?:пожалуйста )?(?:добыть|найти и добыть|добудь|добуди|добывай|копать|копай|выкопать|выкопай|разрушить|разрушь|сломать|сломай)\b/.test(classifiedText);
+    const correctedInformationRequest = !correctedExplicitActionRequest
+      && /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|нужно ли|есть ли|умеешь ли|умеешь|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\b/.test(classifiedText);
     const gameCommand = correctedInformationRequest ? null : parseGameCommand(classifiedText);
     if (gameCommand) {
       return {
@@ -378,6 +382,8 @@
 
     return {
       intent: best.intent,
+      mode: best.intent === "gameplay" || best.intent === "identity" || best.intent === "player_identity"
+        ? "information" : "conversation",
       score: best.score,
       margin,
       method: correction.corrections?.length ? "symspell+e5" : "e5",

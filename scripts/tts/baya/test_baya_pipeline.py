@@ -54,6 +54,17 @@ except Exception as error:
 print("\nPITCH PREDICTOR MODULE:")
 print(model_data.pitch_predictor)
 
+print("\nPITCH PREDICTOR SCRIPT CODE:")
+try:
+    print(model_data.pitch_predictor.code)
+except Exception as error:
+    print("Code unavailable:", repr(error))
+print("\nPITCH PREDICTOR FORWARD GRAPH:")
+try:
+    print(model_data.pitch_predictor.forward.graph)
+except Exception as error:
+    print("Graph unavailable:", repr(error))
+
 print("Tokens:", tuple(tokens.shape))
 
 # --------------------------------------------------

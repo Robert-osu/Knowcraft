@@ -202,20 +202,21 @@
   function parseGameCommand(value) {
     const text = normalizeText(value);
     const tokens = text.split(" ").filter(Boolean);
-    if (!tokens.length || tokens.includes("не") || new Set([
-      "как", "где", "что", "почему", "зачем", "можно", "умеет", "расскажи", "объясни"
-    ]).has(tokens[0])) {
-      return null;
-    }
+    if (!tokens.length) return null;
 
-    // Match complete normalized tokens: JavaScript word boundaries do not
-    // treat Cyrillic letters as word characters.
-    const miningVerbs = new Set([
-      "добудь", "добуди", "добыть", "добывай", "добывать",
-      "копай", "копать", "выкопай", "выкопать",
-      "разрушь", "разрушить", "сломай", "сломать"
+    // A resource verb anywhere in a sentence is not enough to start an action.
+    // Accept only clear imperatives or explicit requests addressed to the assistant.
+    const imperativeVerbs = new Set([
+      "добудь", "добуди", "добывай", "копай", "выкопай",
+      "разрушь", "сломай"
     ]);
-    if (!tokens.some(token => miningVerbs.has(token))) return null;
+    const imperativeIndex = tokens.findIndex(token => imperativeVerbs.has(token));
+    const explicitRequest = /^(?:пожалуйста )?(?:сможешь|можешь) (?:пожалуйста )?(?:добудь|добуди|добывай|копай|выкопай|разрушь|сломай)\b/.test(text)
+      || /^(?:я прошу тебя|прошу тебя|мне нужно чтобы ты|хочу чтобы ты) (?:пожалуйста )?(?:добыл[аи]?|добудь|добуди|добывал[аи]?|копал[аи]?|выкопал[аи]?|разрушил[аи]?|сломал[аи]?)\b/.test(text);
+    const startsWithImperative = imperativeIndex === 0
+      || (imperativeIndex === 1 && tokens[0] === "пожалуйста");
+    if (!startsWithImperative && !explicitRequest) return null;
+    if (tokens.includes("не")) return null;
 
     const mentionsCrystal = tokens.some(token => token.startsWith("кристалл"));
     const mentionsRock = tokens.some(token =>
@@ -225,8 +226,6 @@
       ["ресурс", "все", "всё", "что-нибудь", "нибудь"].some(prefix => token.startsWith(prefix))
     );
 
-    // Preserve both resource types when the player explicitly mentions both.
-    // If no resource is named, keep the nearest-resource default.
     const types = mentionsAnyResource || (!mentionsCrystal && !mentionsRock)
       ? ["crystal", "rock"]
       : [
@@ -241,18 +240,22 @@
 
   root.classifyIntent = async function classifyIntent(value) {
     const text = normalizeText(value);
+    // Classify the speech act before routing: an explanation request must never
+    // be converted into a game action just because it mentions an action verb.
+    const informationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\b/.test(text);
     // Recognize exact commands before correction so coordinates, saved names,
     // and resource terms are never rewritten unnecessarily.
     const rawMovement = parseMovementCommand(value);
-    if (rawMovement) return { intent: "command", command: rawMovement, score: 1, margin: 1, method: "command" };
+    if (rawMovement) return { intent: "command", mode: "action", command: rawMovement, score: 1, margin: 1, method: "command" };
 
     const rawSaveLocation = parseSaveLocationCommand(value);
-    if (rawSaveLocation) return { intent: "command", command: rawSaveLocation, score: 1, margin: 1, method: "command" };
+    if (rawSaveLocation) return { intent: "command", mode: "action", command: rawSaveLocation, score: 1, margin: 1, method: "command" };
 
-    const rawGameCommand = parseGameCommand(value);
+    const rawGameCommand = informationRequest ? null : parseGameCommand(value);
     if (rawGameCommand) {
       return {
         intent: "command",
+        mode: "action",
         command: rawGameCommand,
         score: 1,
         margin: 1,
@@ -273,9 +276,9 @@
 
     // Corrected text is now the common input for question routing and intent
     // matching; the original text was already checked for exact game commands.
-    if (isGameplayQuestion(classifiedText)) {
+    if (isGameplayQuestion(classifiedText) || informationRequest) {
       return {
-        intent: "gameplay", score: 1, margin: 1,
+        intent: "gameplay", mode: "information", score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+gameplay-question" : "gameplay-question",
         correctedText: correction.corrections?.length ? correction.text : undefined,
         corrections: correction.corrections || []
@@ -295,7 +298,7 @@
     const movement = parseMovementCommand(classifiedText);
     if (movement) {
       return {
-        intent: "command", command: movement, score: 1, margin: 1,
+        intent: "command", mode: "action", command: movement, score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+command" : "command",
         correctedText: correction.corrections?.length ? correction.text : undefined,
         corrections: correction.corrections || []
@@ -305,17 +308,19 @@
     const saveLocation = parseSaveLocationCommand(classifiedText);
     if (saveLocation) {
       return {
-        intent: "command", command: saveLocation, score: 1, margin: 1,
+        intent: "command", mode: "action", command: saveLocation, score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+command" : "command",
         correctedText: correction.corrections?.length ? correction.text : undefined,
         corrections: correction.corrections || []
       };
     }
 
-    const gameCommand = parseGameCommand(classifiedText);
+    const correctedInformationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\b/.test(classifiedText);
+    const gameCommand = correctedInformationRequest ? null : parseGameCommand(classifiedText);
     if (gameCommand) {
       return {
         intent: "command",
+        mode: "action",
         command: gameCommand,
         score: 1,
         margin: 1,

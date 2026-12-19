@@ -249,7 +249,7 @@
     {
       "id": "mixed-pos-noun",
       "input": "сканером",
-      "lemma": "сканировать",
+      "lemma": "сканер",
       "partOfSpeech": "noun",
       "features": {
         "case": "instrumental"
@@ -258,7 +258,7 @@
     {
       "id": "mixed-pos-verb",
       "input": "перемещаться",
-      "lemma": "перемещение",
+      "lemma": "перемещаться",
       "partOfSpeech": "verb",
       "features": {
         "form": "infinitive"
@@ -396,7 +396,7 @@
     {
       "id": "verb-reflexive-present-3sg",
       "input": "перемещается",
-      "lemma": "перемещение",
+      "lemma": "перемещаться",
       "partOfSpeech": "verb",
       "features": {
         "person": 3,
@@ -411,11 +411,11 @@
       "partOfSpeech": "noun",
       "features": {
         "gender": "feminine",
+        "ambiguous": true,
         "numbers": [
           "singular",
           "plural"
-        ],
-        "ambiguous": true
+        ]
       },
       "cases": [
         "genitive",
@@ -429,11 +429,11 @@
       "partOfSpeech": "noun",
       "features": {
         "gender": "feminine",
+        "ambiguous": true,
         "numbers": [
           "singular",
           "plural"
-        ],
-        "ambiguous": true
+        ]
       },
       "cases": [
         "genitive",

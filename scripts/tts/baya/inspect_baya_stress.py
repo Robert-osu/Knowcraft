@@ -41,6 +41,16 @@ print("NGRAM COUNT:", len(ngram))
 print("NGRAM SAMPLE:", list(ngram.items())[:12])
 describe_script_model("ACCENTOR MODEL", accentor.model)
 
+section("ACCENTOR EMBEDDING")
+embedding = accentor.model.embedding
+print("FORWARD:")
+try:
+    print(embedding.code[:5000])
+except Exception as error:
+    print("SOURCE UNAVAILABLE:", type(error).__name__)
+print("SUBMODULES:", [(name, type(module).__name__) for name, module in embedding.named_modules()])
+print("ATTRIBUTES:", [(key, type(value).__name__, len(value) if isinstance(value, (dict, list, tuple)) else value if isinstance(value, (str, int, float, bool)) else None) for key, value in embedding.__dict__.items() if not key.startswith("_")])
+
 accentor_module = inspect.getmodule(type(accentor))
 for function_name in ("validate_ngrams", "init_jit_model"):
     function = getattr(accentor_module, function_name, None)

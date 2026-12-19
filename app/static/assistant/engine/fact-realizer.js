@@ -321,7 +321,7 @@
       const subject = entity.subject;
       const statement = assertion.value
         ? (await realizeOccupancy(entity)).toLocaleLowerCase("ru") + "."
-        : subject + " не занимает отдельную клетку.";
+        : subject + (entity.plural ? " не занимают отдельные клетки." : " не занимает отдельную клетку.");
       text = (assertion.value === expectedValue ? "Да, " : "Нет, ") + statement;
     }
 

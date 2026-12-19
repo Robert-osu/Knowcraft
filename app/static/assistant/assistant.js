@@ -273,7 +273,8 @@
       : { text: question, corrections: [] };
     if (currentRequest !== requestId) return;
     const understoodQuestion = correction.text || question;
-    const contextualQuestionForRouting = resolveEllipticalQuestion(understoodQuestion);
+    const topicEchoQuestion = resolveTopicEcho(understoodQuestion);
+    const contextualQuestionForRouting = resolveEllipticalQuestion(understoodQuestion) || topicEchoQuestion;
     const routedQuestion = contextualQuestionForRouting || understoodQuestion;
     updateDiagnostic({
       stage: "corrected",
@@ -309,7 +310,16 @@
 
     respond("Сейчас определю, о чём ты спрашиваешь…");
     try {
-      const classification = await root.classifyIntent(question, { correction, contextText: contextualQuestionForRouting || undefined });
+      const classification = topicEchoQuestion
+        ? {
+            intent: "gameplay",
+            mode: "information",
+            score: 1,
+            margin: 1,
+            method: "conversation-topic-echo",
+            correctedText: topicEchoQuestion
+          }
+        : await root.classifyIntent(question, { correction, contextText: contextualQuestionForRouting || undefined });
       if (currentRequest !== requestId) return;
       updateDiagnostic({
         stage: "classified",

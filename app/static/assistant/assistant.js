@@ -256,7 +256,10 @@
   });
 
   window.addEventListener("knowcraft:agent-interrupted", () => {
+    if (activeCommandTaskId == null) return;
     activeCommandTaskId = null;
+    requestId += 1;
+    respond("Отменила своё действие — ты перехватил управление роботом.");
   });
 
   window.addEventListener("knowcraft:assistant-query", handleQuestion);

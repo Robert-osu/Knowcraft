@@ -450,6 +450,11 @@
     respond(combined);
   }
 
-  window.addEventListener("knowcraft:assistant-query", handleQuestion);
+  window.addEventListener("knowcraft:assistant-query", event => {
+    handleQuestion(event).catch(error => {
+      console.error("[Knowcraft assistant] Unhandled dialogue error:", error);
+      respond("Не удалось обработать сообщение. Попробуй ещё раз немного позже.");
+    });
+  });
   root.ready = true;
 })();

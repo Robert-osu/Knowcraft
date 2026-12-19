@@ -263,7 +263,14 @@
     const comparisonAnswer = buildConceptComparison(question, knowledge);
     if (comparisonAnswer) {
       return {
-        entry: null,
+        entry: {
+          id: "ontology-comparison",
+          topic: "world-concepts",
+          questions: [String(question || "")],
+          keywords: ["сравнение понятий"],
+          answer: comparisonAnswer.text,
+          verification: { status: "verified" }
+        },
         knowledgeAnswer: comparisonAnswer,
         knowledgeEvidence: {
           decision: comparisonAnswer.knownParts > 0 ? "answer" : "unknown",

@@ -5,6 +5,7 @@
   const turns = [];
   const facts = new Map();
   let currentTopic = null, sequence = 0, lastAssistantAct = null;
+  let knowledgeContext = null;
 
   function clean(value) {
     return String(value || "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
@@ -108,6 +109,15 @@
   root.conversationMemory = Object.freeze({
     addTurn, getContext, getSummary, resolveFollowUp, resolveAssistantReply,
     setTopic(topic) { if (topic) currentTopic = clean(topic); },
-    clear() { turns.length = 0; facts.clear(); currentTopic = null; lastAssistantAct = null; }
+    setKnowledgeContext(context) {
+      knowledgeContext = context && typeof context === "object"
+        ? { entryId: context.entryId || null, subject: clean(context.subject),
+            items: Array.isArray(context.items) ? context.items.map(clean).filter(Boolean) : [] }
+        : null;
+    },
+    getKnowledgeContext() {
+      return knowledgeContext ? { ...knowledgeContext, items: [...knowledgeContext.items] } : null;
+    },
+    clear() { turns.length = 0; facts.clear(); currentTopic = null; lastAssistantAct = null; knowledgeContext = null; }
   });
 })();

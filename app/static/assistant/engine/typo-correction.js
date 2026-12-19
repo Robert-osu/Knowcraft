@@ -199,7 +199,10 @@
       analyses = [];
       morphologyIndex.set(word, analyses);
     }
-    if (!analyses.some(item => item.lemma === lemma && item.partOfSpeech === partOfSpeech)) {
+    const existing = analyses.find(item => item.lemma === lemma && item.partOfSpeech === partOfSpeech);
+    if (existing) {
+      existing.features = { ...existing.features, ...features };
+    } else {
       analyses.push({ lemma, partOfSpeech, category: entry.category || "general", features });
     }
   }

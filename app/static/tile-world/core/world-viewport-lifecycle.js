@@ -569,7 +569,10 @@
         choice.textContent = option.label;
         choice.addEventListener("click", () => {
           if (option.id === "repeat") {
-            setAssistantMessage(assistantMessageCharacters.join(""));
+            // The initial greeting may not have been stored yet.
+            // Repeating an empty message must never hide the dialog.
+            const previousMessage = assistantMessageCharacters.join("").trim();
+            setAssistantMessage(previousMessage || "Привет! Я рядом, если понадобится помощь.");
             return;
           }
           const replies = {

@@ -313,14 +313,15 @@
 
     respond("Сейчас определю, о чём ты спрашиваешь…");
     try {
-      const classification = topicEchoQuestion
+      const contextualInformationFollowUp = Boolean(contextualQuestionForRouting && !/помощь/i.test(contextualQuestionForRouting));
+      const classification = topicEchoQuestion || contextualInformationFollowUp
         ? {
             intent: "gameplay",
             mode: "information",
             score: 1,
             margin: 1,
-            method: "conversation-topic-echo",
-            correctedText: topicEchoQuestion
+            method: topicEchoQuestion ? "conversation-topic-echo" : "conversation-context-follow-up",
+            correctedText: contextualQuestionForRouting
           }
         : await root.classifyIntent(question, { correction, contextText: contextualQuestionForRouting || undefined });
       if (currentRequest !== requestId) return;

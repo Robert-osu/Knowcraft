@@ -189,8 +189,10 @@
       const add=(form,features={})=>{
         if(!form)return;
         const current=analyses.get(form)||{}, merged={...current,...features};
-        const cases=[...new Set([...(current.cases||[]),...(features.cases||[]),...(features.case?[features.case]:[])])];
-        const numbers=[...new Set([...(current.numbers||[]),...(current.number?[current.number]:[]),...(features.numbers||[]),...(features.number?[features.number]:[])])];
+        const caseOrder=["genitive","dative","prepositional","nominative","accusative","instrumental"];
+        const numberOrder=["singular","plural"];
+        const cases=[...new Set([...(current.cases||[]),...(features.cases||[]),...(features.case?[features.case]:[])])].sort((a,b)=>caseOrder.indexOf(a)-caseOrder.indexOf(b));
+        const numbers=[...new Set([...(current.numbers||[]),...(current.number?[current.number]:[]),...(features.numbers||[]),...(features.number?[features.number]:[])])].sort((a,b)=>numberOrder.indexOf(a)-numberOrder.indexOf(b));
         if(cases.length){merged.cases=cases;if(cases.length===1)merged.case=cases[0];else delete merged.case;}
         if(numbers.length>1){merged.numbers=numbers;delete merged.number;merged.ambiguous=true;}
         else if(numbers.length===1)merged.number=numbers[0];

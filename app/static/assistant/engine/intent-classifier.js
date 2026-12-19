@@ -414,7 +414,7 @@
       };
     }
     // Classify information-seeking language before attempting command parsing.
-    const informationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|можешь ли|можешь|сможешь ли|сможешь|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\\b/.test(text);
+    const informationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|можно ли|можешь ли|можешь|сможешь ли|сможешь|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\b/.test(text);
     // Recognize exact commands before correction so coordinates, saved names,
     // and resource terms are never rewritten unnecessarily.
     const rawMovement = parseMovementCommand(value);

@@ -167,6 +167,50 @@
       "features": {
         "case": "instrumental"
       }
+    },
+    {
+      "id": "noun-genitive-plural-zero",
+      "input": "скал",
+      "lemma": "скала",
+      "partOfSpeech": "noun",
+      "features": {
+        "gender": "feminine",
+        "number": "plural",
+        "case": "genitive"
+      }
+    },
+    {
+      "id": "noun-genitive-plural-soft-sign",
+      "input": "прочностей",
+      "lemma": "прочность",
+      "partOfSpeech": "noun",
+      "features": {
+        "gender": "feminine",
+        "number": "plural",
+        "case": "genitive"
+      }
+    },
+    {
+      "id": "noun-genitive-plural-ov",
+      "input": "роботов",
+      "lemma": "робот",
+      "partOfSpeech": "noun",
+      "features": {
+        "gender": "masculine",
+        "number": "plural",
+        "case": "genitive"
+      }
+    },
+    {
+      "id": "noun-instrumental-plural",
+      "input": "кристаллами",
+      "lemma": "кристалл",
+      "partOfSpeech": "noun",
+      "features": {
+        "gender": "masculine",
+        "number": "plural",
+        "case": "instrumental"
+      }
     }
   ]
 }

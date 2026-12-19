@@ -42,6 +42,23 @@ pitch_coefs = merged[3]
 orig_mask = tokens == 0
 type_ids = prepared[5].reshape(1, 1).long()
 
+# Source needed to port Baya text preprocessing and pitch adjustment to JavaScript.
+for label, method in [
+    ("PREPARE_TTS_MODEL_INPUT", package.prepare_tts_model_input),
+    ("MERGE_BATCH_MODEL", package.merge_batch_model),
+    ("UPDATE_PITCH_COEF", model_data.update_pitch_coef),
+    ("CAP_SOS", model_data.cap_sos),
+]:
+    print("\\n" + label + " SOURCE:")
+    try:
+        print(inspect.getsource(method))
+    except Exception as error:
+        print("SOURCE UNAVAILABLE:", repr(error))
+    code = getattr(method, "code", None)
+    if code:
+        print(label + " SCRIPT CODE:")
+        print(code)
+
 print("Speaker IDs:", speaker)
 print("Prepared[5]:", prepared[5])
 print("Type IDs:", type_ids)

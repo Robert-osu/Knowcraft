@@ -104,79 +104,11 @@
   // Generate productive forms from a lemma. Only irregular forms stay in the
   // lexicon as exceptions; ordinary case/person endings belong to morphology.
   function generateNounForms(entry) {
-    const lemma = normalizeWord(entry.lemma);
-    const forms = [lemma];
-    const add = (...values) => forms.push(...values);
-    const endsWithSibilant = /[гкхжчшщц]$/u.test(lemma);
-
-    switch (entry.nounClass) {
-      case "masculine-hard": {
-        const plural = endsWithSibilant ? "и" : "ы";
-        add(lemma+"а", lemma+"у", lemma+(endsWithSibilant ? "ем" : "ом"), lemma+"е");
-        add(lemma+plural, lemma+(endsWithSibilant ? "ев" : "ов"), lemma+"ам", lemma+"ами", lemma+"ах");
-        if (entry.animate) add(lemma+"а");
-        break;
-      }
-      case "feminine-a": {
-        const stem = lemma.slice(0,-1), i = /[гкхжчшщц]$/u.test(stem);
-        add(stem+(i?"и":"ы"), stem+"е", stem+"у", stem+"ой");
-        add(stem+(i?"и":"ы"), stem, stem+"ам", stem+"ами", stem+"ах");
-        break;
-      }
-      case "feminine-ya": {
-        const stem = lemma.slice(0,-1);
-        add(stem+"и", stem+"ю", stem+"ей");
-        add(stem+"и", stem+"ий", stem+"иям", stem+"иями", stem+"иях");
-        break;
-      }
-      case "feminine-soft": {
-        const stem = lemma.slice(0,-1);
-        add(stem+"и", lemma, stem+"ью");
-        add(stem+"и", stem+"ей", stem+"ям", stem+"ями", stem+"ях");
-        break;
-      }
-      case "masculine-soft": {
-        const stem = lemma.slice(0,-1);
-        add(stem+"я", stem+"ю", stem+"ем", stem+"е");
-        add(stem+"и", stem+"ей", stem+"ям", stem+"ями", stem+"ях");
-        break;
-      }
-      case "neuter-e": {
-        const stem = lemma.slice(0,-1);
-        add(stem+"я", stem+"ю", lemma, stem+"ем", stem+"и");
-        add(stem+"я", stem+"й", stem+"ям", stem+"ями", stem+"ях");
-        break;
-      }
-      default:
-        return [lemma];
-    }
-    return uniqueWords(forms);
+    return root.morphologyEngine?.generateForms(entry) || [normalizeWord(entry.lemma)];
   }
 
   function generateVerbForms(entry) {
-    const lemma = normalizeWord(entry.lemma);
-    const stem = normalizeWord(entry.presentStem || lemma.replace(/ся$|сь$|ть$/u, ""));
-    const pastStem = normalizeWord(entry.pastStem || stem);
-    const reflexive = Boolean(entry.reflexive || /ся$|сь$/u.test(lemma));
-    const suffix = reflexive ? "ся" : "";
-    let present = [];
-    if (reflexive) {
-      present = ["юсь","ешься","ется","емся","етесь","ются"].map(end => stem+end);
-    } else if (entry.verbClass === "ova") {
-      present = ["ую","уешь","ует","уем","уете","уют"].map(end => stem+end);
-    } else {
-      present = ["ю","ешь","ет","ем","ете","ют"].map(end => stem+end);
-    }
-    const past = [
-      pastStem+"л"+(reflexive?"ся":""), pastStem+"ла"+(reflexive?"сь":""),
-      pastStem+"ло"+(reflexive?"сь":""), pastStem+"ли"+(reflexive?"сь":"")
-    ];
-    const imperativeStem = normalizeWord(entry.imperativeStem || stem);
-    const imperative = entry.imperative === false ? [] : [
-      imperativeStem+(entry.verbClass === "e" ? "й" : "й")+suffix,
-      imperativeStem+(entry.verbClass === "e" ? "йте" : "йте")+suffix
-    ];
-    return uniqueWords([lemma, ...present, ...past, ...imperative]);
+    return root.morphologyEngine?.generateForms(entry) || [normalizeWord(entry.lemma)];
   }
 
   function generateProjectForms(entry) {
@@ -192,8 +124,10 @@
       frequencies.set(word, 50000);
       for (const signature of deleteVariants(word)) addIndexEntry(deleteIndex, signature, word);
     }
+    const lexicalEntry = { ...entry, lemma, partOfSpeech };
+    const sharedFeatures = root.morphologyEngine?.featuresForForm(word, lexicalEntry);
     const features = {
-      ...inferMorphFeatures(word, lemma, partOfSpeech, entry.gender),
+      ...(sharedFeatures || inferMorphFeatures(word, lemma, partOfSpeech, entry.gender)),
       ...(override?.features || {})
     };
     let analyses = morphologyIndex.get(word);

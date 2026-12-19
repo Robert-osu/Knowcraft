@@ -202,6 +202,7 @@
     }
     if (partOfSpeech === "noun") {
       const gender = /[ая]$/u.test(lemma) ? "feminine" : /[ое]$/u.test(lemma) ? "neuter" : "masculine";
+      if (word === lemma) return { gender, number: "singular", case: "nominative" };
       const endings = [
         ["ами", { number: "plural", case: "instrumental" }],
         ["ями", { number: "plural", case: "instrumental" }],

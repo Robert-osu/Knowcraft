@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-2";
+  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-3";
   const skillDefinitionsUrl = "/static/worlds/2d/evolution/shared/skills.json";
   let knowledgePromise = null;
   let skillDefinitionsPromise = null;
@@ -100,6 +100,7 @@
         "Как мне развивать робота?"
       ],
       keywords: ["навыки", "умения", "прокачка", "уровень навыка", "опыт навыков", ...skills.flatMap(skill => [skill.name, skill.id])],
+      searchText: "Общий обзор навыков робота: список навыков, названия, развитие, уровни и прогресс опыта. Вопросы о том, какие навыки есть и как они прокачаны.",
       answer: skills.length
         ? "Вот твои навыки и их текущий прогресс:\n" + skills.map(skill => {
             const progress = skill.progress;

@@ -199,6 +199,16 @@
     return null;
   }
 
+  function parseAmbiguousActionRequest(value) {
+    const text = normalizeText(value);
+    const modal = text.match(/^(?:(?:а )?(?:можешь ли ты|можешь|сможешь ли ты|сможешь|могла бы ты|не могла бы ты|мог бы ты|не мог бы ты|не мог бы|можно тебя попросить) )(.+)$/);
+    if (!modal) return null;
+    const requestText = modal[1].replace(/^(?:пожалуйста )/, "");
+    return parseMovementCommand(requestText)
+      || parseSaveLocationCommand(requestText)
+      || parseGameCommand(requestText);
+  }
+
   function parseGameCommand(value) {
     const text = normalizeText(value);
     const tokens = text.split(" ").filter(Boolean);

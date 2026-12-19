@@ -138,8 +138,18 @@
   function isImperativeRequest(value) {
     const text = normalizeText(value).replace(/^(?:пожалуйста )/, "");
     const first = text.split(" ")[0] || "";
-    // Detect grammatical instruction forms instead of maintaining verb synonyms.
-    return /(?:й|и|ай|яй|уй|ь)$/.test(first)
+    // Questions and noun/adjective forms must never be interpreted as orders.
+    if (/^(?:что|кто|кого|кому|кем|чем|какой|какая|какое|какие|какими|где|куда|откуда|когда|почему|зачем|сколько|видишь|слышишь)\b/.test(text)) {
+      return false;
+    }
+    // Avoid treating every word ending in -и (for example, "какими") as an order.
+    const explicitImperatives = new Set([
+      "иди", "приди", "подойди", "перейди", "найди", "помоги",
+      "принеси", "скажи", "посмотри", "покажи", "включи", "выключи",
+      "сохрани", "запомни", "останови", "вернись"
+    ]);
+    return /(?:й|ай|яй|уй|ь)$/.test(first)
+      || explicitImperatives.has(first)
       || /^(?:добыть|разрушить|сломать|копать)$/.test(first)
       || /^(?:надо|нужно|пора) (?:тебе )?/.test(text)
       || /^(?:хочу чтобы ты|прошу тебя|я прошу тебя) /.test(text);

@@ -1,4 +1,5 @@
 import torch
+import inspect
 import numpy as np
 import onnxruntime as ort
 
@@ -44,6 +45,14 @@ type_ids = prepared[5].reshape(1, 1).long()
 print("Speaker IDs:", speaker)
 print("Prepared[5]:", prepared[5])
 print("Type IDs:", type_ids)
+
+print("\nPITCH WRAPPER SOURCE:")
+try:
+    print(inspect.getsource(type(model_data.pitch_predictor).forward))
+except Exception as error:
+    print("Source unavailable:", repr(error))
+print("\nPITCH PREDICTOR MODULE:")
+print(model_data.pitch_predictor)
 
 print("Tokens:", tuple(tokens.shape))
 

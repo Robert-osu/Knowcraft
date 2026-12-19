@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "language": "ru",
+  "purpose": "Ручной регрессионный набор для проверки написания. Поле expected — результат коррекции текста, а не команда для выполнения.",
+  "cases": [
+    {
+      "id": "help-typo",
+      "input": "какая помошь",
+      "expected": "какая помощь",
+      "kind": "correction"
+    },
+    {
+      "id": "greeting-transposition",
+      "input": "приевт",
+      "expected": "привет",
+      "kind": "correction"
+    },
+    {
+      "id": "ability-typo",
+      "input": "что ты умеиш",
+      "expected": "что ты умеешь",
+      "kind": "correction"
+    },
+    {
+      "id": "mining-command-typo",
+      "input": "добуд кристал",
+      "expected": "добудь кристалл",
+      "kind": "correction",
+      "note": "Исправление текста не авторизует выполнение команды."
+    },
+    {
+      "id": "tell-about-yourself",
+      "input": "раскажи о себе",
+      "expected": "расскажи о себе",
+      "kind": "correction"
+    },
+    {
+      "id": "negative-coordinates",
+      "input": "иди в -5 5",
+      "expected": "иди в -5 5",
+      "kind": "no-change"
+    },
+    {
+      "id": "valid-rare-word",
+      "input": "я изучаю минералогию",
+      "expected": "я изучаю минералогию",
+      "kind": "no-change"
+    },
+    {
+      "id": "valid-game-term",
+      "input": "расскажи про грузоподъёмность",
+      "expected": "расскажи про грузоподъёмность",
+      "kind": "no-change"
+    },
+    {
+      "id": "question-not-command",
+      "input": "можешь добыть кристалл?",
+      "expected": "можешь добыть кристалл?",
+      "kind": "no-change",
+      "note": "Вопрос о возможности не должен превращаться в поручение."
+    },
+    {
+      "id": "preserve-numbers",
+      "input": "перемести робота в -12 7",
+      "expected": "перемести робота в -12 7",
+      "kind": "no-change"
+    }
+  ]
+}

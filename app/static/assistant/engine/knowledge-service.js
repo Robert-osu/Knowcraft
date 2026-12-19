@@ -182,6 +182,12 @@
     return root.factRealizer?.buildFactAnswer(question, entry) || null;
   }
 
+  function evaluateLogic(facts, rules) {
+    return root.logicEngine?.evaluate(facts, rules) || {
+      facts: [], conclusions: [], conflicts: [], appliedRules: [], rejectedRules: [], complete: false
+    };
+  }
+
   async function findAnswer(question, knowledge) {
     let result = null;
     if (typeof root.searchKnowledgeSemantically === "function") {
@@ -220,6 +226,7 @@
     loadPlayerSkills,
     addSkillKnowledge,
     findAnswer,
-    buildFactAnswer
+    buildFactAnswer,
+    evaluateLogic
   });
 })();

@@ -244,11 +244,20 @@
 
     const properties = facts.properties || {};
     const answerPlan = await buildAssertionPlan(properties, entity);
-    const propertyClauses = getAssertionText(answerPlan);
+    if (type === "description") {
+      answerPlan.assertions.unshift({
+        factKey: "kind",
+        value: facts.kind,
+        text: await realizeKind(entity)
+      });
+    }
+    const propertyClauses = getAssertionText(answerPlan).filter((_, index) =>
+      type !== "description" || index > 0
+    );
     let text = "";
 
     if (type === "description") {
-      text = entity.subject + " — " + await realizeKind(entity) + ".";
+      text = entity.subject + " — " + answerPlan.assertions[0].text + ".";
       if (propertyClauses.length) text += " " + capitalize(propertyClauses[0]) + (propertyClauses.length > 1 ? ", " + propertyClauses.slice(1).join(", ") : "") + ".";
     } else if (type === "properties") {
       if (!propertyClauses.length) return null;

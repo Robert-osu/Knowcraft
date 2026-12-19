@@ -226,7 +226,9 @@
       ? await root.correctAssistantText(question)
       : { text: question, corrections: [] };
     if (currentRequest !== requestId) return;
-    const understoodQuestion = correction.text || question;\n    const contextualQuestionForRouting = resolveEllipticalQuestion(understoodQuestion);\n    const routedQuestion = contextualQuestionForRouting || understoodQuestion;
+    const understoodQuestion = correction.text || question;
+    const contextualQuestionForRouting = resolveEllipticalQuestion(understoodQuestion);
+    const routedQuestion = contextualQuestionForRouting || understoodQuestion;
     updateDiagnostic({
       stage: "corrected",
       correctedText: understoodQuestion,

@@ -247,6 +247,9 @@
     const keywordResult = root.searchKnowledge(cleanQuestion, knowledge);
     const keywordScore = keywordResult?.score || 0;
 
+    const keywordAgreement = keywordResult?.entry?.id === best.entry.id && keywordScore >= 0.25;
+    const semanticMargin = second ? best.rankScore - second.rankScore : 1;
+
     // A near-exact lexical match is stronger evidence than a tiny semantic
     // embedding difference between unrelated knowledge entries.
     if (keywordResult?.entry && keywordScore >= 0.78 && keywordResult.entry.id !== best.entry.id) {
@@ -265,9 +268,6 @@
         timingsMs
       };
     }
-
-    const keywordAgreement = keywordResult?.entry?.id === best.entry.id && keywordScore >= 0.25;
-    const semanticMargin = second ? best.rankScore - second.rankScore : 1;
 
     // A strong lexical match may rescue a semantically close result, while a
     // semantic match remains useful when wording differs substantially.

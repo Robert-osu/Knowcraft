@@ -803,10 +803,10 @@
           end,
           leftWord: previous,
           rightWord: next,
-          leftWords: tokens.slice(Math.max(0, index - 4), index).map((item, offset) =>
-            correctedByIndex.get(Math.max(0, index - 4) + offset) || item[0]
+          leftWords: tokens.slice(Math.max(0, index - 6), index).map((item, offset) =>
+            correctedByIndex.get(Math.max(0, index - 6) + offset) || item[0]
           ),
-          rightWords: tokens.slice(index + 1, index + 5).map((item, offset) =>
+          rightWords: tokens.slice(index + 1, index + 7).map((item, offset) =>
             correctedByIndex.get(index + 1 + offset) || item[0]
           )
         });

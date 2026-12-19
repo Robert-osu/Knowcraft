@@ -240,6 +240,46 @@
     return score;
   }
 
+  // Lightweight Russian agreement and collocation evidence. This is deliberately
+  // separate from semantic intent classification and never authorizes actions.
+  function grammaticalContextScore(candidate, leftWord, rightWord) {
+    const left = normalizeWord(leftWord);
+    const right = normalizeWord(rightWord);
+    let score = 0;
+
+    const secondPerson = /^(ты)$/u.test(left);
+    const politeSecondPerson = /^(вы)$/u.test(left);
+    const firstPerson = /^(я)$/u.test(left);
+    const feminineDeterminer = /^(какая|эта|моя|твоя|одна)$/u.test(left);
+    const neuterDeterminer = /^(какое|это|мое|твое|одно)$/u.test(left);
+    const pluralDeterminer = /^(какие|эти|мои|твои)$/u.test(left);
+
+    if (secondPerson && /(?:ешь|ишь)$/u.test(candidate)) score += 1.8;
+    if (politeSecondPerson && /(?:ете|ите)$/u.test(candidate)) score += 1.5;
+    if (firstPerson && /(?:ю|у|аю|яю|ываю)$/u.test(candidate)) score += 1.2;
+
+    if (feminineDeterminer && /(?:а|я)$/u.test(candidate)) score += 1.4;
+    if (neuterDeterminer && /(?:о|е)$/u.test(candidate)) score += 1.4;
+    if (pluralDeterminer && /(?:ы|и)$/u.test(candidate)) score += 1.1;
+
+    // Common Russian government patterns help distinguish inflected forms.
+    if (/^(о|об|обо)$/u.test(left) && /(?:е|и)$/u.test(candidate)) score += 0.35;
+    if (/^(к|ко)$/u.test(left) && /(?:у|ю|е)$/u.test(candidate)) score += 0.25;
+    if (/^(без|для|из|от|до|около)$/u.test(left) && /(?:а|я|ы|и)$/u.test(candidate)) score += 0.25;
+
+    // Verb + object collocations found in the game's vocabulary.
+    if (/^(добудь|добывай|добудете)$/u.test(left) &&
+        /^(кристалл|скалу|ресурс|минерал)$/u.test(candidate)) score += 1.5;
+    if (/^(добыть|добывать)$/u.test(left) &&
+        /^(кристалл|скалу|ресурс|минерал)$/u.test(candidate)) score += 1.0;
+    if (/^(расскажи|расскажите)$/u.test(left) && /^(себе|мне|нам)$/u.test(candidate)) score += 1.0;
+    if (/^(о|об)$/u.test(left) && /^(себе|роботе|сканировании|эволюции)$/u.test(candidate)) score += 0.8;
+
+    if (/^(кристалл|скалу|ресурс|минерал)$/u.test(right) &&
+        /^(добудь|добывай|добудете)$/u.test(candidate)) score += 1.5;
+    return score;
+  }
+
   function collectCandidates(word, dictionary) {
     const candidates = new Set();
     for (const signature of deleteVariants(word)) {
@@ -266,16 +306,19 @@
       const phrase = phraseContextScore(
         word, candidate, context.fullText, context.start, context.end
       );
+      const grammar = grammaticalContextScore(
+        candidate, context.leftWord, context.rightWord
+      );
 
-      // Frequency is a prior, not the decision: local grammatical and phrase
-      // evidence can outweigh a merely more common spelling.
+      // Frequency is only a prior. Agreement and local phrase evidence have
+      // independent weights so rare but grammatically fitting forms can win.
       const frequencyScore = Math.log10(frequency + 1);
       const score = frequencyScore - distance * 2.25 +
-        keyboard * 1.15 + morphology + phrase;
+        keyboard * 1.15 + morphology + phrase + grammar;
 
       ranked.push({
         word: candidate, distance, frequency, keyboard,
-        morphology, phrase, score
+        morphology, phrase, grammar, score
       });
     }
     ranked.sort((a, b) => b.score - a.score || a.distance - b.distance);
@@ -297,12 +340,21 @@
     const runnerUp = ranked[1];
     const margin = runnerUp ? best.score - runnerUp.score : 99;
 
-    // Existing dictionary words are only changed with strong phrase evidence.
-    if (originalIsKnown && best.phrase < 5) return null;
+    const originalContext = grammaticalContextScore(
+      word, context.leftWord, context.rightWord
+    ) + phraseContextScore(
+      word, word, context.fullText, context.start, context.end
+    );
+    const candidateContext = best.grammar + best.phrase;
+    const contextGain = candidateContext - originalContext;
+
+    // A valid dictionary word may be a typo too, but only when the candidate
+    // is substantially better in context. Similar spellings alone are not enough.
+    if (originalIsKnown && contextGain < 2.5) return null;
 
     if (best.distance === 1) {
       if (best.frequency < (word.length <= 3 ? 100000 : 500)) return null;
-      if (margin < (originalIsKnown ? 4.5 : 0.45)) return null;
+      if (margin < (originalIsKnown ? 1.5 : 0.45)) return null;
       if (best.score < (originalIsKnown ? 7 : 2.2)) return null;
     } else {
       if (word.length < 6 || best.frequency < 10000) return null;

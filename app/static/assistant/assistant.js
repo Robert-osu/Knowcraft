@@ -133,7 +133,7 @@
         return;
       }
       try {
-        await root.commandExecutor.cancel(gameAgent);
+        await commandExecutor.cancel(gameAgent);
         if (currentRequest !== requestId) return;
         respond("Остановила все текущие действия робота и дождалась выключения добычи.");
       } catch (error) {
@@ -156,7 +156,7 @@
       }
 
       if (classification.intent === "command") {
-        await root.commandExecutor.execute(
+        await commandExecutor.execute(
           classification.command,
           window.KnowcraftGameAgent,
           currentRequest,

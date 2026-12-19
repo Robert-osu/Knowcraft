@@ -319,6 +319,12 @@
     addSkillKnowledge,
     findAnswer,
     buildFactAnswer,
+    inflectWord(lemma, features) {
+      return root.morphologyEngine?.inflect(lemma, features) || Promise.resolve(null);
+    },
+    realizePhrase(parts) {
+      return root.factRealizer?.realizePhrase(parts) || Promise.resolve("");
+    },
     evaluateLogic,
     getFactRegistry(knowledge) {
       return knowledge?.registry || root.knowledgeSchema?.buildRegistry(knowledge, knowledge?.ontology) || null;

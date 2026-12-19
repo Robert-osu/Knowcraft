@@ -234,7 +234,7 @@
   function toLogicFacts(registry) {
     return (registry?.facts || []).filter(fact => fact.verification?.status === "verified")
       .map(fact => ({
-        id: fact.id, key: fact.entityId + "." + fact.key, value: fact.value,
+        id: fact.id, key: fact.key, value: fact.value,
         label: fact.label, verification: fact.verification,
         source: fact.source?.entryId || fact.id
       }));

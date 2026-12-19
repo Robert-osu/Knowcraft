@@ -1114,8 +1114,9 @@
               minimumScore = originalIsKnown ? 7 : 2.2;
             } else {
               if (word.length < 5 || candidate.frequency < 10000) continue;
-              minimumMargin = 1.4;
-              minimumScore = 4.2;
+              const strongSubjectAgreement = candidate.extendedAgreement >= 2.5;
+              minimumMargin = strongSubjectAgreement ? 1.2 : 1.4;
+              minimumScore = strongSubjectAgreement ? 3.2 : 4.2;
             }
             if (margin < minimumMargin || candidate.score < minimumScore) continue;
 

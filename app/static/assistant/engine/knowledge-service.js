@@ -302,8 +302,8 @@
     return { valid: true, reason: "generated-answer-verified" };
   }
 
-  function findCountQuestionEntry(question, knowledge) {
-    if (!/(?:^|\s)сколько(?:\s|$)/u.test(String(question||"").toLocaleLowerCase("ru"))) return null;
+  function findCountQuestionEntries(question, knowledge) {
+    if (!/(?:^|\s)сколько(?:\s|$)/u.test(String(question||"").toLocaleLowerCase("ru"))) return [];
     const words=new Set((String(question||"").toLocaleLowerCase("ru").replace(/ё/g,"е").match(/[а-я]+/gu)||[]));
     const matches=[];
     for(const entry of knowledge?.entries||[]){
@@ -314,11 +314,24 @@
         .map(value=>String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е"));
       if(forms.some(form=>form&&words.has(form)))matches.push(entry);
     }
-    return matches.length===1?matches[0]:null;
+    return matches;
   }
 
   async function findAnswer(question, knowledge) {
-    const countEntry=findCountQuestionEntry(question,knowledge);
+    const countEntries=findCountQuestionEntries(question,knowledge);
+    if(countEntries.length>1){
+      return {
+        entry:null,
+        knowledgeAnswer:{
+          text:"Ты спрашиваешь о количестве сразу нескольких объектов. Уточни, какой именно объект нужно посчитать.",
+          knownParts:0,unknownParts:1,partial:false,generated:false,
+          questionType:"entity-count"
+        },
+        knowledgeEvidence:{decision:"unknown",confidence:0,reason:"ambiguous-count-entities",level:"low"},
+        method:"ambiguous-count-question"
+      };
+    }
+    const countEntry=countEntries[0]||null;
     if(countEntry){
       const countAnswer=await buildFactAnswer(question,countEntry);
       if(countAnswer){

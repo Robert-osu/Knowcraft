@@ -221,7 +221,8 @@
     const correction = options.correction || (typeof root.correctAssistantText === "function"
       ? await root.correctAssistantText(value)
       : { text: value, corrections: [] });
-    const classificationText = options.contextText || correction.text || value;\n    const classifiedText = normalizeText(classificationText);
+    const classificationText = options.contextText || correction.text || value;
+    const classifiedText = normalizeText(classificationText);
     const morphology = typeof root.analyzeRussianText === "function"
       ? await root.analyzeRussianText(classificationText).catch(error => {
         console.warn("[Knowcraft assistant] Morphology normalization unavailable:", error);

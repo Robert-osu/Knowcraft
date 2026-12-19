@@ -7,6 +7,8 @@
   const MAX_DICTIONARY_WORDS = 40000;
   const MIN_WORD_LENGTH = 3;
   const MAX_CORRECTIONS_PER_MESSAGE = 2;
+  const MAX_BEAM_WIDTH = 8;
+  const MAX_BEAM_CANDIDATES = 3;
   const MAX_EDIT_DISTANCE = 2;
 
   let dictionaryPromise = null;
@@ -797,52 +799,116 @@
     const original = String(value || "");
     try {
       const dictionary = await loadDictionary();
-      let corrections = 0;
-      const changes = [];
       const tokens = [...original.matchAll(/[А-Яа-яЁё]{3,}/gu)];
-      const correctedByIndex = new Map();
+      if (!tokens.length) return { text: original, corrections: [] };
 
-      let correctedText = original;
-      // Work right-to-left: earlier source offsets stay stable, while each
-      // next decision can use already-corrected words to its right.
-      for (let index = tokens.length - 1; index >= 0; index -= 1) {
-        if (corrections >= MAX_CORRECTIONS_PER_MESSAGE) break;
+      // Each beam contains one coherent partial reading of the sentence.
+      // The unchanged spelling is always retained as a safe alternative.
+      let beams = [{ words: [], score: 0, changes: [] }];
+
+      for (let index = 0; index < tokens.length; index += 1) {
         const match = tokens[index];
         const rawWord = match[0];
+        const word = normalizeWord(rawWord);
         const start = match.index;
         const end = start + rawWord.length;
-        if (isProtectedToken(correctedText, start, end)) {
-          correctedByIndex.set(index, rawWord);
-          continue;
-        }
-        const previous = correctedByIndex.get(index - 1) || tokens[index - 1]?.[0] || "";
-        const next = correctedByIndex.get(index + 1) || tokens[index + 1]?.[0] || "";
-        const corrected = correctWord(rawWord, dictionary, {
-          fullText: correctedText,
-          start,
-          end,
-          leftWord: previous,
-          rightWord: next,
-          leftWords: tokens.slice(Math.max(0, index - 6), index).map((item, offset) =>
-            correctedByIndex.get(Math.max(0, index - 6) + offset) || item[0]
-          ),
-          rightWords: tokens.slice(index + 1, index + 7).map((item, offset) =>
-            correctedByIndex.get(index + 1 + offset) || item[0]
-          )
-        });
-        if (!corrected || normalizeWord(corrected) === normalizeWord(rawWord)) {
-          correctedByIndex.set(index, rawWord);
-          continue;
+        const nextBeams = [];
+
+        for (const beam of beams) {
+          const previousWords = beam.words;
+          const leftWords = previousWords.slice(-6).map(normalizeWord);
+          const rightWords = tokens.slice(index + 1, index + 7).map(item => normalizeWord(item[0]));
+          const leftWord = leftWords[leftWords.length - 1] || "";
+          const rightWord = rightWords[0] || "";
+          const context = {
+            fullText: original, start, end, leftWord, rightWord, leftWords, rightWords
+          };
+
+          // Unchanged spelling remains a valid path in every circumstance.
+          nextBeams.push({
+            words: [...previousWords, rawWord],
+            score: beam.score,
+            changes: beam.changes
+          });
+
+          if (beam.changes.length >= MAX_CORRECTIONS_PER_MESSAGE ||
+              word.length < MIN_WORD_LENGTH ||
+              isProtectedToken(original, start, end)) continue;
+
+          const candidates = collectCandidates(word, dictionary);
+          if (!candidates.size) continue;
+          const ranked = rankCandidates(word, candidates, dictionary, context);
+          if (!ranked.length) continue;
+
+          const originalIsKnown = dictionary.frequencies.has(word);
+          const originalContext =
+            grammaticalContextScore(word, leftWord, rightWord) +
+            phraseContextScore(word, word, original, start, end) +
+            morphologicalAgreementScore(word, leftWord, rightWord, dictionary) +
+            extendedMorphologyContextScore(word, context, dictionary);
+
+          for (let candidateIndex = 0;
+               candidateIndex < Math.min(MAX_BEAM_CANDIDATES, ranked.length);
+               candidateIndex += 1) {
+            const candidate = ranked[candidateIndex];
+            const runnerUp = ranked[candidateIndex + 1];
+            const margin = runnerUp ? candidate.score - runnerUp.score : 99;
+            const candidateContext = candidate.grammar + candidate.phrase +
+              candidate.morphologyAgreement + candidate.extendedAgreement;
+            const contextGain = candidateContext - originalContext;
+            if (originalIsKnown && contextGain < 2.5) continue;
+
+            let minimumScore;
+            let minimumMargin;
+            if (candidate.distance === 1) {
+              if (candidate.frequency < (word.length <= 3 ? 100000 : 500)) continue;
+              minimumMargin = originalIsKnown ? 1.5 : 0.45;
+              minimumScore = originalIsKnown ? 7 : 2.2;
+            } else {
+              if (word.length < 6 || candidate.frequency < 10000) continue;
+              minimumMargin = 1.4;
+              minimumScore = 4.2;
+            }
+            if (margin < minimumMargin || candidate.score < minimumScore) continue;
+
+            let gain = candidate.score - minimumScore;
+            // A choice may also improve agreement with the preceding word.
+            if (previousWords.length) {
+              const previous = normalizeWord(previousWords[previousWords.length - 1]);
+              const beforePrevious = normalizeWord(previousWords[previousWords.length - 2] || "");
+              const pairWithCandidate = grammaticalContextScore(previous, beforePrevious, candidate.word);
+              const pairWithOriginal = grammaticalContextScore(previous, beforePrevious, word);
+              gain += (pairWithCandidate - pairWithOriginal) * 0.5;
+            }
+
+            const correctedWord = preserveCase(rawWord, candidate.word);
+            nextBeams.push({
+              words: [...previousWords, correctedWord],
+              score: beam.score + gain,
+              changes: [...beam.changes, { from: rawWord, to: correctedWord }]
+            });
+          }
         }
 
-        correctedText = correctedText.slice(0, start) + corrected +
-          correctedText.slice(end);
-        correctedByIndex.set(index, corrected);
-        corrections += 1;
-        changes.unshift({ from: rawWord, to: corrected });
+        nextBeams.sort((a, b) =>
+          b.score - a.score || a.changes.length - b.changes.length
+        );
+        beams = nextBeams.slice(0, MAX_BEAM_WIDTH);
       }
 
-      return { text: correctedText, corrections: changes };
+      const best = beams[0] || { words: tokens.map(item => item[0]), changes: [] };
+      if (!best.changes.length) return { text: original, corrections: [] };
+
+      let correctedText = "";
+      let cursor = 0;
+      for (let index = 0; index < tokens.length; index += 1) {
+        const match = tokens[index];
+        correctedText += original.slice(cursor, match.index);
+        correctedText += best.words[index];
+        cursor = match.index + match[0].length;
+      }
+      correctedText += original.slice(cursor);
+      return { text: correctedText, corrections: best.changes };
     } catch (error) {
       console.warn("[Knowcraft assistant] Typo correction unavailable.", error);
       return { text: original, corrections: [] };

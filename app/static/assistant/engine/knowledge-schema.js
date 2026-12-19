@@ -179,26 +179,58 @@
       for (const conceptId of refs) {
         relations.push({
           id: entry.id + ":references:" + conceptId,
-          from: entry.id, to: conceptId, type: "knowledge_about",
+          from: conceptId, to: entry.id, type: "has_knowledge",
           verification: clone(entry.verification), source: sourceFor(entry, conceptId)
         });
       }
 
-      for (const part of Array.isArray(entry.knowledgeParts) ? entry.knowledgeParts : []) {
+      // Preserve every knowledge entry as a sourced statement, even when it
+      // has not yet been decomposed into atomic properties. Its status remains
+      // the entry's status; prose is never silently promoted to verified facts.
+      const parts = Array.isArray(entry.knowledgeParts) ? entry.knowledgeParts : [];
+      for (let index = 0; index < parts.length; index += 1) {
+        const part = parts[index];
         if (!part || !String(part.text || "").trim()) continue;
+        const status = part.status === "unknown" ? "unknown"
+          : part.status === "known" && entry.verification.status === "verified" ? "verified"
+          : entry.verification.status;
         statements.push({
-          id: entry.id + ":statement:" + statements.length, entityId: concreteRef,
-          type: "statement", text: String(part.text).trim(),
-          status: part.status === "known" && entry.verification.status === "verified" ? "verified"
-            : part.status === "unknown" ? "unknown" : entry.verification.status,
-          verification: clone(entry.verification), source: sourceFor(entry, entry.id)
+          id: entry.id + ":statement:" + index,
+          entityId: concreteRef,
+          conceptIds: refs.slice(),
+          type: "statement",
+          text: String(part.text).trim(),
+          status,
+          verification: clone(entry.verification),
+          source: sourceFor(entry, entry.id)
         });
       }
-      if (entry.verification.status === "planned" && String(entry.plannedAnswer || "").trim()) {
+
+      const answerText = String(entry.answer || "").trim();
+      if (answerText && !parts.length && entry.verification.status !== "planned") {
         statements.push({
-          id: entry.id + ":planned", entityId: concreteRef, type: "statement",
-          text: String(entry.plannedAnswer).trim(), status: "planned",
-          verification: clone(entry.verification), source: sourceFor(entry, entry.id)
+          id: entry.id + ":answer",
+          entityId: concreteRef,
+          conceptIds: refs.slice(),
+          type: "answer_statement",
+          text: answerText,
+          status: entry.verification.status,
+          verification: clone(entry.verification),
+          source: sourceFor(entry, entry.id)
+        });
+      }
+
+      const plannedText = String(entry.plannedAnswer || "").trim();
+      if (plannedText && entry.verification.status === "planned") {
+        statements.push({
+          id: entry.id + ":planned",
+          entityId: concreteRef,
+          conceptIds: refs.slice(),
+          type: "statement",
+          text: plannedText,
+          status: "planned",
+          verification: clone(entry.verification),
+          source: sourceFor(entry, entry.id)
         });
       }
     }

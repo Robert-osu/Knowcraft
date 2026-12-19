@@ -278,22 +278,6 @@
         };
       }
 
-      const pluralEndings = [
-        ["ами", "instrumental"], ["ями", "instrumental"],
-        ["ах", "prepositional"], ["ях", "prepositional"],
-        ["ам", "dative"], ["ям", "dative"],
-        ["ов", "genitive"], ["ев", "genitive"], ["ей", "genitive"],
-        ["ы", "nominative"], ["и", "nominative"]
-      ];
-      for (const [ending, grammaticalCase] of pluralEndings) {
-        if (word.length > ending.length + 1 && word.endsWith(ending)) {
-          // -ей is genitive plural for feminine soft-sign nouns; for other
-          // paradigms it may be an instrumental singular ending.
-          if (ending === "ей" && !(gender === "feminine" && lemma.endsWith("ь"))) continue;
-          return { gender, number: "plural", case: grammaticalCase, cases: [grammaticalCase] };
-        }
-      }
-
       // Some inflected forms are genuinely ambiguous across number and case.
       // Keep both readings instead of forcing a plural-only interpretation.
       if (gender === "feminine" && /[ая]$/u.test(lemma) && word === lemma.slice(0, -1) + "ы") {
@@ -311,6 +295,22 @@
           cases: ["genitive", "dative", "prepositional", "nominative"],
           ambiguous: true
         };
+      }
+
+      const pluralEndings = [
+        ["ами", "instrumental"], ["ями", "instrumental"],
+        ["ах", "prepositional"], ["ях", "prepositional"],
+        ["ам", "dative"], ["ям", "dative"],
+        ["ов", "genitive"], ["ев", "genitive"], ["ей", "genitive"],
+        ["ы", "nominative"], ["и", "nominative"]
+      ];
+      for (const [ending, grammaticalCase] of pluralEndings) {
+        if (word.length > ending.length + 1 && word.endsWith(ending)) {
+          // -ей is genitive plural for feminine soft-sign nouns; for other
+          // paradigms it may be an instrumental singular ending.
+          if (ending === "ей" && !(gender === "feminine" && lemma.endsWith("ь"))) continue;
+          return { gender, number: "plural", case: grammaticalCase, cases: [grammaticalCase] };
+        }
       }
 
       const singularEndings = [

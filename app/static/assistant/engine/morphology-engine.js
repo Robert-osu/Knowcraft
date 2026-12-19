@@ -50,7 +50,8 @@
     const soft=l.endsWith("ий"), stem=l.replace(/(ый|ий|ой)$/u,"");
     if (stem===l) return null;
     if (n==="plural") {
-      const t=soft?{nominative:"ие",genitive:"их",dative:"им",accusative:anim?"их":"ие",instrumental:"ими",prepositional:"их"}
+      const iEnding=soft||/[гкхжчшщ]$/u.test(stem);
+      const t=iEnding?{nominative:"ие",genitive:"их",dative:"им",accusative:anim?"их":"ие",instrumental:"ими",prepositional:"их"}
         :{nominative:"ые",genitive:"ых",dative:"ым",accusative:anim?"ых":"ые",instrumental:"ыми",prepositional:"ых"};
       return stem+t[c];
     }
@@ -310,9 +311,10 @@
     const parts=[numeral];
     if(options.adjective){
       const adjectiveLemma=norm(options.adjective);
+      const adjectiveCase=singular?"nominative":genitiveSingular&&gender==="feminine"?"nominative":"genitive";
       const adjectiveFeatures=singular
         ? {number:"singular",case:"nominative",gender,animate:Boolean(entry.animate)}
-        : {number:"plural",case:"genitive",gender,animate:Boolean(entry.animate)};
+        : {number:"plural",case:adjectiveCase,gender,animate:Boolean(entry.animate)};
       const adjectiveForm=adjective(adjectiveLemma,adjectiveFeatures);
       if(!adjectiveForm)return null;
       parts.push(adjectiveForm);

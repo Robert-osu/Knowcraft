@@ -18,18 +18,18 @@
   // assistant turn. A second user turn invalidates that antecedent.
   function resolveEllipticalQuestion(value) {
     const normalized = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\\s+/g, " ");
+      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
     const context = root.conversationMemory?.getContext?.();
     const recent = context?.recent || [];
     if (recent.length < 2 || recent.at(-1)?.role !== "user" || recent.at(-2)?.role !== "assistant") return null;
-    const previous = String(recent.at(-2).text || "").replace(/\\s+/g, " ").trim();
+    const previous = String(recent.at(-2).text || "").replace(/\s+/g, " ").trim();
     if (!previous || previous.length > 420) return null;
 
     const patterns = [
-      { test: /^(?:а )?какая$/, verbs: /(?:предложить|нужна|оказать|подобрать)\\s+(?:тебе\\s+)?(помощь|поддержку|подсказку|информацию|механику|команду|характеристику)\\b/i },
-      { test: /^(?:а )?какой$/, verbs: /(?:рассказать про|рассказать о|объяснить|предложить)\\s+(?:тебе\\s+)?(кристалл|ресурс|навык|робот|предмет|вариант|способ|инструмент)\\b/i },
-      { test: /^(?:а )?какое$/, verbs: /(?:рассказать про|рассказать о|объяснить)\\s+(?:тебе\\s+)?(действие|улучшение|направление|место)\\b/i },
-      { test: /^(?:а )?какие$/, verbs: /(?:рассказать про|рассказать о|перечислить|предложить)\\s+(?:тебе\\s+)?(навыки|ресурсы|возможности|команды|характеристики)\\b/i }
+      { test: /^(?:а )?какая$/, verbs: /(?:предложить|нужна|оказать|подобрать)\s+(?:тебе\s+)?(помощь|поддержку|подсказку|информацию|механику|команду|характеристику)\b/i },
+      { test: /^(?:а )?какой$/, verbs: /(?:рассказать про|рассказать о|объяснить|предложить)\s+(?:тебе\s+)?(кристалл|ресурс|навык|робот|предмет|вариант|способ|инструмент)\b/i },
+      { test: /^(?:а )?какое$/, verbs: /(?:рассказать про|рассказать о|объяснить)\s+(?:тебе\s+)?(действие|улучшение|направление|место)\b/i },
+      { test: /^(?:а )?какие$/, verbs: /(?:рассказать про|рассказать о|перечислить|предложить)\s+(?:тебе\s+)?(навыки|ресурсы|возможности|команды|характеристики)\b/i }
     ];
     for (const item of patterns) {
       if (!item.test.test(normalized)) continue;
@@ -38,24 +38,25 @@
     }
 
     if (/^(?:а )?где$/.test(normalized)) {
-      const match = previous.match(/\\b(кристалл|ресурс|робот|игрок|пещера|база|скала|руда)\\b[\\s\\S]{0,55}\\b(?:находится|расположен|расположена|лежит)\\b/i)
-        || previous.match(/\\b(?:находится|расположен|расположена|лежит)\\b[\\s\\S]{0,35}\\b(кристалл|ресурс|робот|игрок|пещера|база|скала|руда)\\b/i);
+      const match = previous.match(/\b(кристалл|ресурс|робот|игрок|пещера|база|скала|руда)\b[\s\S]{0,55}\b(?:находится|расположен|расположена|лежит)\b/i)
+        || previous.match(/\b(?:находится|расположен|расположена|лежит)\b[\s\S]{0,35}\b(кристалл|ресурс|робот|игрок|пещера|база|скала|руда)\b/i);
       if (match) return "Где находится " + match[1].toLocaleLowerCase("ru") + "?";
     }
 
     if (/^(?:а )?зачем$/.test(normalized)) {
-      const match = previous.match(/\\b(исследовать|добывать|сканировать|улучшать|развивать|строить)\\s+([а-яё-]+(?:\\s+[а-яё-]+){0,2})/i);
+      const match = previous.match(/\b(исследовать|добывать|сканировать|улучшать|развивать|строить)\s+([а-яё-]+(?:\s+[а-яё-]+){0,2})/i);
       if (match) return "Зачем " + match[1].toLocaleLowerCase("ru") + " " + match[2].toLocaleLowerCase("ru") + "?";
     }
 
     if (/^(?:а )?что именно$/.test(normalized)) {
       const topic = context.topic || "";
       if (topic) return "Что именно ты хочешь узнать о теме " + topic + "?";
-      const match = previous.match(/\\b(сканирование|добыча|эволюция|навык|кристалл|ресурс|робот|характеристика)\\b/i);
+      const match = previous.match(/\b(сканирование|добыча|эволюция|навык|кристалл|ресурс|робот|характеристика)\b/i);
       if (match) return "Что именно о " + match[1].toLocaleLowerCase("ru") + "?";
     }
     return null;
   }
+  root.resolveEllipticalQuestion = resolveEllipticalQuestion;
 
   function contextualizeQuestion(question, knowledge) {
     const context = root.conversationMemory?.getKnowledgeContext?.();

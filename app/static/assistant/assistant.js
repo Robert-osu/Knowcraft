@@ -138,7 +138,7 @@
       root.conversationMemory?.addTurn("user", question);
       recordDiagnosticTurn("user", question);
     }
-    updateDiagnostic({
+    latestDiagnostic = {
       receivedAt: new Date().toISOString(),
       question,
       stage: "received",
@@ -147,7 +147,7 @@
       intent: null,
       searchQuestion: null,
       answer: null
-    });
+    };
     const currentRequest = Number.isInteger(event.detail?.requestId)
       ? event.detail.requestId
       : ++requestId;
@@ -209,6 +209,7 @@
         stage: "classified",
         intent: classification.intent || null,
         classificationMethod: classification.method || null,
+        classifierCorrectedText: classification.correctedText || null,
         classificationScore: classification.score ?? null,
         classificationMargin: classification.margin ?? null,
         command: classification.command ? {
@@ -351,12 +352,12 @@
     const currentRequest = ++requestId;
     root.conversationMemory?.addTurn("user", question);
     recordDiagnosticTurn("user", question);
-    updateDiagnostic({
+    latestDiagnostic = {
       receivedAt: new Date().toISOString(),
       question,
       stage: "compound-question",
       compoundParts: parts
-    });
+    };
     const answers = [];
 
     for (let index = 0; index < parts.length; index += 1) {

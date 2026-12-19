@@ -303,7 +303,7 @@
   }
 
   function findCountQuestionEntry(question, knowledge) {
-    if (!/(?:^|\\s)сколько(?:\\s|$)/u.test(String(question||"").toLocaleLowerCase("ru"))) return null;
+    if (!/(?:^|\s)сколько(?:\s|$)/u.test(String(question||"").toLocaleLowerCase("ru"))) return null;
     const words=new Set((String(question||"").toLocaleLowerCase("ru").replace(/ё/g,"е").match(/[а-я]+/gu)||[]));
     const matches=[];
     for(const entry of knowledge?.entries||[]){

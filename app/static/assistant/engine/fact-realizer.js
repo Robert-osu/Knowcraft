@@ -176,6 +176,31 @@
     };
   }
 
+  function validateAssertionPlan(plan, facts, entry) {
+    if (entry?.verification?.status !== "verified") {
+      return { valid: false, reason: "entry-not-verified", checked: 0 };
+    }
+    const properties = facts?.properties || {};
+    let checked = 0;
+    for (const assertion of plan?.assertions || []) {
+      let actual;
+      if (assertion.factKey === "kind") actual = facts.kind;
+      else if (assertion.factKey.startsWith("properties.")) {
+        actual = properties[assertion.factKey.slice("properties.".length)];
+      } else {
+        return { valid: false, reason: "unsupported-assertion", factKey: assertion.factKey, checked };
+      }
+      if (actual === undefined || actual === null) {
+        return { valid: false, reason: "missing-source-fact", factKey: assertion.factKey, checked };
+      }
+      if (actual !== assertion.value) {
+        return { valid: false, reason: "fact-value-mismatch", factKey: assertion.factKey, checked };
+      }
+      checked += 1;
+    }
+    return { valid: checked > 0, reason: checked ? "all-assertions-grounded" : "empty-plan", checked };
+  }
+
   function getAssertionText(plan) {
     return plan.assertions.map(assertion => assertion.text).filter(Boolean);
   }
@@ -279,6 +304,8 @@
       });
     }
     answerPlan = selectAssertions(answerPlan, type);
+    const validation = validateAssertionPlan(answerPlan, facts, entry);
+    if (!validation.valid) return null;
     const selected = answerPlan.assertions;
     const selectedByKey = Object.fromEntries(selected.map(assertion => [assertion.factKey, assertion]));
     let text = "";
@@ -342,6 +369,11 @@
         entityId: answerPlan.entityId,
         realization: answerPlan.realization,
         assertions: selected
+      },
+      validation: {
+        status: "verified",
+        reason: validation.reason,
+        checkedAssertions: validation.checked
       },
       factProvenance: selected.map(assertion => assertion.factKey)
     };

@@ -19,8 +19,9 @@
   function resolveEntity(question, facts) {
     const grammar = facts.grammar || {};
     const words = getWords(question);
-    const singularForms = [facts.name, ...(grammar.forms || [])];
     const pluralForms = grammar.pluralForms || [];
+    const singularForms = [facts.name, ...(grammar.forms || [])]
+      .filter(form => !pluralForms.map(normalize).includes(normalize(form)));
     const singularMatch = includesAny(words, singularForms);
     const pluralMatch = includesAny(words, pluralForms);
     if (!singularMatch && !pluralMatch) return null;

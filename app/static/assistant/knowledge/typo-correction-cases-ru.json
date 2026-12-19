@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "language": "ru",
   "purpose": "Ручной регрессионный набор для проверки написания. Поле expected — результат коррекции текста, а не команда для выполнения.",
   "cases": [
@@ -134,6 +134,62 @@
       "expected": "расскажи о новом большом кристалле",
       "kind": "no-change",
       "note": "Согласованная предложная группа не должна переписываться."
+    },
+    {
+      "id": "greeting-natural-unchanged",
+      "input": "Привет, Комплекс! Как дела?",
+      "expected": "Привет, Комплекс! Как дела?",
+      "kind": "no-change",
+      "category": "greeting"
+    },
+    {
+      "id": "ability-question-natural-unchanged",
+      "input": "Что ты умеешь делать?",
+      "expected": "Что ты умеешь делать?",
+      "kind": "no-change",
+      "category": "grammar"
+    },
+    {
+      "id": "ability-and-scan-typo",
+      "input": "что ты умееш сканировать?",
+      "expected": "что ты умеешь сканировать?",
+      "kind": "correction",
+      "category": "verb-agreement"
+    },
+    {
+      "id": "resource-question-typo",
+      "input": "какая помош мне нужна?",
+      "expected": "какая помощь мне нужна?",
+      "kind": "correction",
+      "category": "noun-agreement"
+    },
+    {
+      "id": "resource-command-single-typo",
+      "input": "добудь кристал",
+      "expected": "добудь кристалл",
+      "kind": "correction",
+      "category": "game-vocabulary"
+    },
+    {
+      "id": "polite-request-unchanged",
+      "input": "Расскажи, пожалуйста, о себе.",
+      "expected": "Расскажи, пожалуйста, о себе.",
+      "kind": "no-change",
+      "category": "punctuation"
+    },
+    {
+      "id": "coordinates-with-punctuation-unchanged",
+      "input": "Перемести робота в -5, 5.",
+      "expected": "Перемести робота в -5, 5.",
+      "kind": "no-change",
+      "category": "coordinates"
+    },
+    {
+      "id": "rare-valid-word-unchanged",
+      "input": "Я хочу изучать минералогию.",
+      "expected": "Я хочу изучать минералогию.",
+      "kind": "no-change",
+      "category": "rare-vocabulary"
     }
   ],
   "morphologyCases": [

@@ -101,6 +101,9 @@
   function varyResponse(value, key) {
     const source = String(value || "");
     if (!source || source.length > 4000) return source;
+    // Knowledge-base answers are source-controlled facts: never rewrite them
+    // through the legacy phrase catalogue, which may contain stale mechanics.
+    if (String(key || "").startsWith("knowledge:")) return source;
     let output = source;
 
     for (const [phrase, choices] of alternatives) {

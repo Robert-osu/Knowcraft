@@ -653,12 +653,39 @@
         corrections: actual.corrections
       });
     }
+    const morphologyResults = [];
+    for (const item of payload.morphologyCases || []) {
+      const analyses = await root.analyzeRussianWord(item.input);
+      const analysis = analyses.find(candidate =>
+        candidate.lemma === item.lemma && candidate.partOfSpeech === item.partOfSpeech
+      );
+      const featureChecks = Object.entries(item.features || {}).every(([key, expected]) =>
+        analysis && analysis.features[key] === expected
+      );
+      const caseChecks = !item.cases || (
+        analysis && item.cases.every(value => (analysis.features.cases || []).includes(value))
+      );
+      morphologyResults.push({
+        id: item.id,
+        input: item.input,
+        expectedLemma: item.lemma,
+        actual: analysis || null,
+        passed: Boolean(analysis && featureChecks && caseChecks)
+      });
+    }
     const passed = results.filter(item => item.passed).length;
+    const morphologyPassed = morphologyResults.filter(item => item.passed).length;
     return {
       total: results.length,
       passed,
       failed: results.length - passed,
-      results
+      results,
+      morphology: {
+        total: morphologyResults.length,
+        passed: morphologyPassed,
+        failed: morphologyResults.length - morphologyPassed,
+        results: morphologyResults
+      }
     };
   };
 

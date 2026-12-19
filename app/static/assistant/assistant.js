@@ -47,7 +47,11 @@
     for (const item of patterns) {
       if (!item.test.test(normalized)) continue;
       const match = previous.match(item.verbs);
-      if (match) return value.trim().replace(/[?!.]*$/, "") + " " + (nounForms[match[1].toLocaleLowerCase("ru")] || match[1]) + "?";
+      if (match) {
+        const prefix = value.trim().replace(/[?!.]*$/, "");
+        return prefix.charAt(0).toLocaleUpperCase("ru") + prefix.slice(1) + " "
+          + (nounForms[match[1].toLocaleLowerCase("ru")] || match[1]) + "?";
+      }
     }
 
     if (/^(?:а )?где$/.test(normalized)) {

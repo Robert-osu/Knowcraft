@@ -18,6 +18,40 @@ package = model.packages[0]
 model_data = package.models[0].eval()
 tacotron = model_data.tacotron.eval()
 
+
+# --------------------------------------------------
+# Russian stress components (compact inspection)
+# --------------------------------------------------
+
+import inspect
+
+
+def describe_component(name, obj):
+    cls = type(obj)
+    print(f"\\n{name}: {cls.__module__}.{cls.__name__}")
+    print("SOURCE:", inspect.getsourcefile(cls))
+    print("METHODS:", [
+        method for method in ("__call__", "forward", "process", "predict")
+        if callable(getattr(cls, method, None))
+    ])
+
+    for key, value in vars(obj).items():
+        value_type = f"{type(value).__module__}.{type(value).__name__}"
+        details = ""
+        if isinstance(value, (dict, list, tuple, set)):
+            details = f", size={len(value)}"
+        elif isinstance(value, str):
+            details = f", value={value[:100]!r}"
+        print(f"  {key}: {value_type}{details}")
+
+        if key in ("homodict", "yohomodict"):
+            print(f"    SAMPLE: {list(value.items())[:5] if isinstance(value, dict) else list(value)[:5]}")
+
+
+accentor = model_data.accentor
+describe_component("ACCENTOR", accentor.accentor)
+describe_component("HOMOSOLVER", accentor.homosolver)
+
 speaker = torch.tensor([1], dtype=torch.long)
 text = "Привет, мир."
 

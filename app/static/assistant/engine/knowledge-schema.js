@@ -307,6 +307,21 @@
     }));
   }
 
+  function getConceptStatements(registry, conceptId, options = {}) {
+    return (registry?.statements || []).filter(item =>
+      (item.entityId === conceptId || (item.conceptIds || []).includes(conceptId)) &&
+      (options.includeUnverified === true || item.status === "verified")
+    );
+  }
+
+  function getConceptRelations(registry, conceptId, options = {}) {
+    const includeUnverified = options.includeUnverified === true;
+    return (registry?.relations || []).filter(relation =>
+      (relation.from === conceptId || relation.to === conceptId) &&
+      (includeUnverified || relation.verification?.status === "verified")
+    );
+  }
+
   function getEntityProfile(registry, entityId, options = {}) {
     const entity = (registry?.entities || []).find(item => item.id === entityId) || null;
     if (!entity) return null;
@@ -317,7 +332,7 @@
         includeUnverified: options.includeUnverified === true
       }),
       statements: (registry?.statements || []).filter(item =>
-        item.entityId === entityId &&
+        (item.entityId === entityId || (item.conceptIds || []).includes(entityId)) &&
         (options.includeUnverified === true || item.status === "verified")
       )
     };
@@ -344,7 +359,7 @@
 
   root.knowledgeSchema = Object.freeze({
     normalize, buildRegistry, toLogicFacts, getConcept, findConcepts,
-    getEntityFacts, getRelatedConcepts, getEntityProfile, compareEntities,
+    getEntityFacts, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))
   });
 })();

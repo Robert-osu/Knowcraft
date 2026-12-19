@@ -188,9 +188,13 @@
       const analyses=new Map();
       const add=(form,features={})=>{
         if(!form)return;
-        const current=analyses.get(form)||{};
+        const current=analyses.get(form)||{}, merged={...current,...features};
         const cases=[...new Set([...(current.cases||[]),...(features.cases||[]),...(features.case?[features.case]:[])])];
-        analyses.set(form,{...current,...features,...(cases.length?{cases}: {})});
+        const numbers=[...new Set([...(current.numbers||[]),...(current.number?[current.number]:[]),...(features.numbers||[]),...(features.number?[features.number]:[])])];
+        if(cases.length){merged.cases=cases;if(cases.length===1)merged.case=cases[0];else delete merged.case;}
+        if(numbers.length>1){merged.numbers=numbers;delete merged.number;merged.ambiguous=true;}
+        else if(numbers.length===1)merged.number=numbers[0];
+        analyses.set(form,merged);
       };
       add(entry.lemma,entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"]}:{});
       if(entry.partOfSpeech==="noun"&&entry.nounClass){

@@ -125,6 +125,10 @@ with torch.no_grad():
         None,
         None,
     )
+    raw_original_pitch = model_data.pitch_predictor.pitch_pred(
+        tokens,
+        type_ids.squeeze(1),
+    )
 
 onnx_pitch = run_onnx(
     pitch_onnx,
@@ -134,6 +138,14 @@ onnx_pitch = run_onnx(
 
 onnx_pitch = np.transpose(onnx_pitch, (0, 2, 1))
 
+print(
+    "Raw pitch_pred vs ONNX max error:",
+    np.max(np.abs(raw_original_pitch.numpy() - onnx_pitch)),
+)
+print(
+    "Wrapper vs raw pitch_pred max error:",
+    np.max(np.abs(original_pitch.numpy() - raw_original_pitch.numpy())),
+)
 print(
     "Pitch predictor max error:",
     np.max(np.abs(

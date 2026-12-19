@@ -865,10 +865,11 @@
   });
 
   function getVisibleResourcesSnapshot() {
-    if (!tileWorld?.map || !player || !canvas?.getBoundingClientRect) {
+    const visibleCanvas=zoomed&&zoomCanvas?zoomCanvas:canvas;
+    if (!tileWorld?.map || !player || !visibleCanvas?.getBoundingClientRect) {
       return { ready:false, reason:"world-not-ready", scope:"viewport", counts:{ rocks:0, crystals:0, total:0 }, objects:[] };
     }
-    const bounds=canvas.getBoundingClientRect();
+    const bounds=visibleCanvas.getBoundingClientRect();
     if (!(bounds.width>0) || !(bounds.height>0)) {
       return { ready:false, reason:"viewport-unavailable", scope:"viewport", counts:{ rocks:0, crystals:0, total:0 }, objects:[] };
     }

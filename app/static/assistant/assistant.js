@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-2";
+  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-3";
   const identity = Object.freeze({ name: "Комплекс", projectName: "Knowcraft" });
   root.identity = identity;
   function isContextualFollowUp(value) {
@@ -24,6 +24,13 @@
     if (recent.length < 2 || recent.at(-1)?.role !== "user" || recent.at(-2)?.role !== "assistant") return null;
     const previous = String(recent.at(-2).text || "").replace(/\s+/g, " ").trim();
     if (!previous || previous.length > 420) return null;
+
+    // Resolve questions that challenge or clarify the assistant's immediately
+    // preceding claim about observing the player's actions.
+    if (/^(?:а )?(?:какими действиями|что ты видишь|что именно ты видишь|что можешь видеть|что именно можешь видеть)$/.test(normalized)
+      && /(?:наблюдаю за твоими действиями|вижу твои действия|слежу за твоими действиями)/i.test(previous)) {
+      return "Что именно Комплекс может наблюдать в игровом мире Knowcraft?";
+    }
 
     if (/^(?:а )?какая$/.test(normalized) && /помощ[ьи]/i.test(previous)) return "Какая помощь?";
     if (/^(?:а )?какую$/.test(normalized) && /помощ[ьи]/i.test(previous)) return "Какую помощь?";

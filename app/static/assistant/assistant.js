@@ -113,8 +113,6 @@
     };
     return { ...knowledge, entries: [...knowledge.entries.filter(entry => entry.id !== summary.id && !String(entry.id).startsWith("skill-")), summary, ...entries] };
   }
-  let conversationContext = null;
-
   function isContextualFollowUp(value) {
     const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
       .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
@@ -125,21 +123,22 @@
   }
 
   function contextualizeQuestion(question, knowledge) {
-    if (!conversationContext) return question;
+    const context = root.conversationMemory?.getKnowledgeContext?.();
+    if (!context) return question;
     const text = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
-    let subject = conversationContext.subject || "";
+    let subject = context.subject || "";
     const ordinal = text.match(/\b(первый|второй|третий|четвертый|последний)\b/);
-    if (ordinal && conversationContext.items?.length) {
+    if (ordinal && context.items?.length) {
       const index = ordinal[1] === "первый" ? 0
         : ordinal[1] === "второй" ? 1
         : ordinal[1] === "третий" ? 2
         : ordinal[1] === "четвертый" ? 3
-        : conversationContext.items.length - 1;
-      const selected = conversationContext.items[index];
+        : context.items.length - 1;
+      const selected = context.items[index];
       if (selected) subject = "навык " + selected;
     }
-    if (!subject && conversationContext.entryId) {
-      const previousEntry = knowledge.entries.find(entry => entry.id === conversationContext.entryId);
+    if (!subject && context.entryId) {
+      const previousEntry = knowledge.entries.find(entry => entry.id === context.entryId);
       subject = previousEntry?.topic || "";
     }
     if (!subject) return question;
@@ -155,12 +154,12 @@
     const matchedSkill = skillEntry
       ? skillNames.find(name => entry.questions?.some(question => question.includes(name))) || entry.answer?.split(".")[0]
       : null;
-    conversationContext = {
+    root.conversationMemory?.setKnowledgeContext?.({
       entryId: entry.id,
       subject: matchedSkill ? "навык " + matchedSkill
         : ([...(entry.questions || []).slice(0, 2), ...(entry.keywords || []).slice(0, 3)].join(" ") || entry.topic || ""),
       items: isOverview ? skillNames : []
-    };
+    });
     root.conversationMemory?.setTopic(matchedSkill ? "навык " + matchedSkill : entry.topic || entry.questions?.[0] || "Knowcraft");
   }
 
@@ -454,7 +453,7 @@
 
       const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || question)
         || (conversationalReply?.type === "follow_up" ? root.conversationMemory?.getContext(question) : null);
-      const contextualFollowUp = (isContextualFollowUp(classification.correctedText || question) && !!conversationContext) || !!memoryContext;
+      const contextualFollowUp = (isContextualFollowUp(classification.correctedText || question) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
       if (classification.intent !== "gameplay" && !contextualFollowUp) {
         respond("Не совсем поняла, что ты имеешь в виду. Можешь уточнить вопрос или связать его с механикой игры?");
         return;

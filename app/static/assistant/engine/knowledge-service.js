@@ -252,6 +252,14 @@
       const registry = knowledge?.registry || this.getFactRegistry(knowledge);
       return root.knowledgeSchema?.compareEntities(registry, leftId, rightId)
         || { found: false, shared: [], different: [], unknown: [] };
+    },
+    getRelatedConcepts(knowledge, conceptId, options) {
+      const registry = knowledge?.registry || this.getFactRegistry(knowledge);
+      return root.knowledgeSchema?.getRelatedConcepts(registry, conceptId, options) || [];
+    },
+    getEntityProfile(knowledge, entityId, options) {
+      const registry = knowledge?.registry || this.getFactRegistry(knowledge);
+      return root.knowledgeSchema?.getEntityProfile(registry, entityId, options) || null;
     }
   });
 })();

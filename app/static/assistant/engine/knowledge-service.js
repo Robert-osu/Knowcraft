@@ -24,7 +24,7 @@
   }
 
   async function loadPlayerSkills() {
-    const definitions = await loadSkillDefinitions();
+    const definitions = (await loadSkillDefinitions()).filter(definition => definition.status === "active");
     return Promise.all(definitions.map(async definition => {
       let progress = null;
       try {
@@ -52,7 +52,7 @@
       environmental_resistance: "robot_environmental_resistance"
     };
     if (!knowledge || !Array.isArray(knowledge.entries)) return knowledge;
-    const entries = skills.map(skill => {
+    const entries = skills.filter(skill => skill.status === "active").map(skill => {
       const name = String(skill.name || skill.id);
       const progress = skill.progress;
       const levelText = progress
@@ -85,6 +85,7 @@
       };
     });
     const summary = {
+      verification: { status: "unverified", reason: "Skill definitions are draft unless explicitly marked active." },
       id: "player-skills-overview",
       topic: "skills",
       concept_refs: [...new Set(skills.flatMap(skill => [
@@ -130,6 +131,9 @@
 
   function assessKnowledgeEvidence(result) {
     if (!result?.entry) return { decision: "unknown", confidence: 0, reason: "no-evidence" };
+    if (result.entry.verification?.status !== "verified") {
+      return { decision: "unknown", confidence: 0, reason: "entry-not-source-verified" };
+    }
     const lexical = Number(result.keywordScore ?? result.score ?? 0);
     const semantic = Number(result.semanticScore ?? 0);
     const margin = Number(result.semanticMargin ?? 0);

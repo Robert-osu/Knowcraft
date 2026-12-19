@@ -211,6 +211,50 @@
         "number": "plural",
         "case": "instrumental"
       }
+    },
+    {
+      "id": "noun-lemma-nominative-feminine",
+      "input": "скала",
+      "lemma": "скала",
+      "partOfSpeech": "noun",
+      "features": {
+        "gender": "feminine",
+        "number": "singular",
+        "case": "nominative"
+      }
+    },
+    {
+      "id": "noun-lemma-nominative-ya",
+      "input": "эволюция",
+      "lemma": "эволюция",
+      "partOfSpeech": "noun",
+      "features": {
+        "gender": "feminine",
+        "number": "singular",
+        "case": "nominative"
+      }
+    },
+    {
+      "id": "noun-lemma-nominative-masculine",
+      "input": "робот",
+      "lemma": "робот",
+      "partOfSpeech": "noun",
+      "features": {
+        "gender": "masculine",
+        "number": "singular",
+        "case": "nominative"
+      }
+    },
+    {
+      "id": "noun-lemma-nominative-soft-sign",
+      "input": "прочность",
+      "lemma": "прочность",
+      "partOfSpeech": "noun",
+      "features": {
+        "gender": "feminine",
+        "number": "singular",
+        "case": "nominative"
+      }
     }
   ]
 }

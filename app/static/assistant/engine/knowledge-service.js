@@ -347,6 +347,14 @@
     getEntityProfile(knowledge, entityId, options) {
       const registry = knowledge?.registry || this.getFactRegistry(knowledge);
       return root.knowledgeSchema?.getEntityProfile(registry, entityId, options) || null;
+    },
+    getConceptStatements(knowledge, conceptId, options) {
+      const registry = knowledge?.registry || this.getFactRegistry(knowledge);
+      return root.knowledgeSchema?.getConceptStatements(registry, conceptId, options) || [];
+    },
+    getConceptRelations(knowledge, conceptId, options) {
+      const registry = knowledge?.registry || this.getFactRegistry(knowledge);
+      return root.knowledgeSchema?.getConceptRelations(registry, conceptId, options) || [];
     }
   });
 })();

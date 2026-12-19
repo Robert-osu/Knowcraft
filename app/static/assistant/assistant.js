@@ -138,6 +138,9 @@
       ? root.varyResponse(text, options.key || "assistant")
       : text;
     const isProgress = /^(?:сейчас (?:определю|попробую)|сейчас попробую разобраться|прокладываю путь|приняла\. ищу|сохраняю текущие координаты|ищу точку)/i.test(output);
+    if (isProgress) {
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: true } }));
+    }
     if (responseCollector && responseCollector.requestId === requestId) {
       if (!isProgress) {
         responseCollector.answers.push(output);
@@ -146,6 +149,7 @@
       }
       return;
     }
+    window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: false } }));
     root.conversationMemory?.addTurn("assistant", output, { act: options.act, topic: options.topic });
     if (!isProgress) {
       recordDiagnosticTurn("assistant", output);
@@ -412,6 +416,7 @@
   async function handleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
+    window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: true } }));
     const parts = root.splitCompoundQuestions?.(question) || [question];
     if (parts.length < 2) return handleSingleQuestion(event);
 

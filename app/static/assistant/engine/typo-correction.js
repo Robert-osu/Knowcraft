@@ -214,6 +214,16 @@
     if (partOfSpeech === "noun") {
       const gender = lexicalGender ||
         (/[ая]$/u.test(lemma) ? "feminine" : /[ое]$/u.test(lemma) ? "neuter" : "masculine");
+      // A dictionary lemma is its nominative singular form. Check it before
+      // suffix heuristics, otherwise lemmas ending in -а/-я are misread as genitive.
+      if (word === lemma) {
+        return {
+          gender,
+          number: "singular",
+          case: "nominative",
+          cases: ["nominative"]
+        };
+      }
       if (word.endsWith("и") && (lemma.endsWith("ия") || (lemma.endsWith("ь") && gender === "feminine"))) {
         return {
           gender,

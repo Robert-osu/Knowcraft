@@ -164,10 +164,18 @@
     return knowledgePromise;
   }
 
+  let responseCollector = null;
+
   function respond(text, options = {}) {
     const output = options.vary && typeof root.varyResponse === "function"
       ? root.varyResponse(text, options.key || "assistant")
       : text;
+    if (responseCollector) {
+      if (!/^(сейчас (?:определю|попробую)|сейчас попробую разобраться)/i.test(output)) {
+        responseCollector.push(output);
+      }
+      return;
+    }
     root.conversationMemory?.addTurn("assistant", output);
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text: output } }));
   }
@@ -262,11 +270,13 @@
     ]).has(text);
   }
 
-  async function handleQuestion(event) {
+  async function handleSingleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
-    root.conversationMemory?.addTurn("user", question);
-    const currentRequest = ++requestId;
+    if (!event.detail?.compoundPart) root.conversationMemory?.addTurn("user", question);
+    const currentRequest = Number.isInteger(event.detail?.requestId)
+      ? event.detail.requestId
+      : ++requestId;
 
     // Emergency stop is handled before typo correction and semantic inference:
     // it must remain available even if the embedding model is still loading.
@@ -409,6 +419,36 @@
         respond("Не удалось обработать сообщение. Попробуй ещё раз немного позже.");
       }
     }
+  }
+
+  async function handleQuestion(event) {
+    const question = String(event.detail?.text || "").trim();
+    if (!question) return;
+    const parts = root.splitCompoundQuestions?.(question) || [question];
+    if (parts.length < 2) return handleSingleQuestion(event);
+
+    const currentRequest = ++requestId;
+    root.conversationMemory?.addTurn("user", question);
+    const answers = [];
+
+    for (let index = 0; index < parts.length; index += 1) {
+      if (currentRequest !== requestId) return;
+      const collected = [];
+      responseCollector = collected;
+      try {
+        await handleSingleQuestion({
+          detail: { text: parts[index], compoundPart: true, requestId: currentRequest }
+        });
+      } finally {
+        responseCollector = null;
+      }
+      const answer = collected.filter(Boolean).join(" ");
+      answers.push(answer || "Не удалось получить ответ на этот вопрос.");
+    }
+
+    if (currentRequest !== requestId) return;
+    const combined = answers.map((answer, index) => (index + 1) + ". " + answer).join("\n\n");
+    respond(combined);
   }
 
   window.addEventListener("knowcraft:agent-status", event => {

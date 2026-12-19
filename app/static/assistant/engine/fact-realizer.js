@@ -82,13 +82,34 @@
     }
   }
 
+  function capitalize(value) {
+    const text = String(value || "");
+    return text ? text[0].toLocaleUpperCase("ru") + text.slice(1) : text;
+  }
+
+  async function realizeOccupancy(entity) {
+    if (typeof root.morphologyEngine?.realizePhrase !== "function") return entity.occupies;
+    const number = entity.plural ? "plural" : "singular";
+    try {
+      const phrase = await root.morphologyEngine.realizePhrase([
+        { lemma: entity.lemma, partOfSpeech: "noun", features: { case: "nominative", number } },
+        { lemma: "занимать", partOfSpeech: "verb", features: { person: 3, number, tense: "present" } },
+        { lemma: "клетка", partOfSpeech: "noun", features: { case: "accusative", number } }
+      ]);
+      return capitalize(phrase);
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Occupancy phrase realization unavailable:", error);
+      return entity.occupies;
+    }
+  }
+
   async function describeProperties(properties, entity) {
     const clauses = [];
     const number = entity.plural ? "plural" : "singular";
     const accusative = await inflectEntity(entity, "accusative", number);
     const objectName = accusative || entity.object;
     const throughPhrase = entity.plural ? entity.through : "через " + (accusative || entity.lemma);
-    if (properties.occupiesCell === true) clauses.push(entity.occupies);
+    if (properties.occupiesCell === true) clauses.push(await realizeOccupancy(entity));
     if (properties.passable === true) clauses.push(throughPhrase + " можно пройти");
     if (properties.passable === false) clauses.push(throughPhrase + " пройти нельзя");
     if (properties.minable === true) clauses.push("можно добывать " + objectName);
@@ -174,7 +195,7 @@
     } else if (type === "occupancy") {
       if (typeof properties.occupiesCell !== "boolean") return null;
       text = properties.occupiesCell
-        ? (entity.plural ? "Да, каждый из этих объектов занимает клетку." : "Да, объект занимает одну клетку.")
+        ? "Да, " + (await realizeOccupancy(entity)).toLocaleLowerCase("ru") + "."
         : "Нет, объект не занимает отдельную клетку.";
     }
 

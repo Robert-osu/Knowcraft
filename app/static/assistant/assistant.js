@@ -66,7 +66,9 @@
           "Расскажи о навыке " + name + "."
         ],
         keywords: [name, skill.id, ...(skill.actions || []), ...(skill.attribute_bonus_targets || [])],
-        answer: name + ". " + levelText + " " + actions + " " + attributes
+        searchText: [name, skill.id, ...(skill.actions || []), ...(skill.attribute_bonus_targets || []),
+        "навык умение способность развитие прокачка уровень робота"].join(". "),
+      answer: name + ". " + levelText + " " + actions + " " + attributes
       };
     });
     const summary = {

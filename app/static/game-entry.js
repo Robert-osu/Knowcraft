@@ -51,14 +51,14 @@
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-32");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/command-router.js?v=command-router-2");
-  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-35");
+  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-36");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-11");
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=knowledge-service-5");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-6");
   versionedScripts.push("/static/assistant/engine/response-variation.js?v=response-variation-3");
-  versionedScripts.push("/static/assistant/engine/dialog-manager.js?v=dialog-manager-5");
+  versionedScripts.push("/static/assistant/engine/dialog-manager.js?v=dialog-manager-6");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
   versionedScripts.push("/static/assistant/assistant.js?v=assistant-56");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-1");

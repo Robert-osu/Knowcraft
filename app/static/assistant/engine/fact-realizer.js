@@ -35,6 +35,7 @@
     const gender = grammar.gender;
     return {
       plural,
+      lemma: grammar.lemma || facts.name,
       subject,
       kind,
       through: plural ? "через них" : gender === "f" ? "через неё" : "через него",
@@ -64,13 +65,31 @@
     return null;
   }
 
-  function describeProperties(properties, entity) {
+  async function inflectEntity(entity, grammaticalCase, number) {
+    if (!entity?.lemma || typeof root.morphologyEngine?.inflect !== "function") return null;
+    try {
+      return await root.morphologyEngine.inflect(entity.lemma, {
+        partOfSpeech: "noun",
+        case: grammaticalCase,
+        number: number || (entity.plural ? "plural" : "singular")
+      });
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Entity inflection unavailable:", error);
+      return null;
+    }
+  }
+
+  async function describeProperties(properties, entity) {
     const clauses = [];
+    const number = entity.plural ? "plural" : "singular";
+    const accusative = await inflectEntity(entity, "accusative", number);
+    const objectName = accusative || entity.object;
+    const throughPhrase = entity.plural ? entity.through : "через " + (accusative || entity.lemma);
     if (properties.occupiesCell === true) clauses.push(entity.occupies);
-    if (properties.passable === true) clauses.push(entity.through + " можно пройти");
-    if (properties.passable === false) clauses.push(entity.through + " пройти нельзя");
-    if (properties.minable === true) clauses.push("можно добывать " + entity.minableObject);
-    if (properties.minable === false) clauses.push("добывать " + entity.minableObject + " нельзя");
+    if (properties.passable === true) clauses.push(throughPhrase + " можно пройти");
+    if (properties.passable === false) clauses.push(throughPhrase + " пройти нельзя");
+    if (properties.minable === true) clauses.push("можно добывать " + objectName);
+    if (properties.minable === false) clauses.push("добывать " + objectName + " нельзя");
     return clauses;
   }
 
@@ -96,7 +115,7 @@
     return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 }).format(value);
   }
 
-  function buildFactAnswer(question, entry) {
+  async function buildFactAnswer(question, entry) {
     const facts = entry?.facts;
     if (entry?.verification?.status !== "verified" || !facts?.subject || !facts.kind || !facts.name) return null;
 
@@ -127,7 +146,7 @@
     if (!type) return null;
 
     const properties = facts.properties || {};
-    const propertyClauses = describeProperties(properties, entity);
+    const propertyClauses = await describeProperties(properties, entity);
     let text = "";
 
     if (type === "description") {
@@ -138,14 +157,17 @@
       text = entity.subject + ": " + propertyClauses.join(", ") + ".";
     } else if (type === "passability") {
       if (typeof properties.passable !== "boolean") return null;
+      const objectName = await inflectEntity(entity, "accusative", entity.plural ? "plural" : "singular");
+      const throughPhrase = entity.plural ? entity.through : "через " + (objectName || entity.lemma);
       text = properties.passable
-        ? "Да, " + entity.through + " можно пройти."
-        : "Нет, " + entity.through + " пройти нельзя.";
+        ? "Да, " + throughPhrase + " можно пройти."
+        : "Нет, " + throughPhrase + " пройти нельзя.";
     } else if (type === "minability") {
       if (typeof properties.minable !== "boolean") return null;
+      const objectName = await inflectEntity(entity, "accusative", entity.plural ? "plural" : "singular");
       text = properties.minable
-        ? "Да, можно добывать " + entity.object + "."
-        : "Нет, добывать " + entity.object + " нельзя.";
+        ? "Да, можно добывать " + (objectName || entity.object) + "."
+        : "Нет, добывать " + (objectName || entity.object) + " нельзя.";
     } else if (type === "occupancy") {
       if (typeof properties.occupiesCell !== "boolean") return null;
       text = properties.occupiesCell

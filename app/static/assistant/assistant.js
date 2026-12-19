@@ -230,6 +230,7 @@
     updateDiagnostic({
       stage: "corrected",
       correctedText: understoodQuestion,
+      contextualRewrite: contextualQuestionForRouting || null,
       corrections: correction.corrections || []
     });
 

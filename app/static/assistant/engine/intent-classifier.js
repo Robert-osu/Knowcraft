@@ -222,11 +222,19 @@
       ? await root.correctAssistantText(value)
       : { text: value, corrections: [] });
     const classifiedText = normalizeText(correction.text || value);
+    const morphology = typeof root.analyzeRussianText === "function"
+      ? await root.analyzeRussianText(correction.text || value).catch(error => {
+        console.warn("[Knowcraft assistant] Morphology normalization unavailable:", error);
+        return { normalizedText: correction.text || value, tokens: [] };
+      })
+      : { normalizedText: correction.text || value, tokens: [] };
+    const morphologyText = normalizeText(morphology.normalizedText || correction.text || value);
 
     if (classifiedText.replace(/[^a-zа-я0-9]/gi, "").length < 3) {
       return {
         intent: "unknown", score: 0, margin: 0,
         method: "too-short",
+        morphologyText,
         rejectionReason: "Текст слишком короткий для классификации.",
         corrections: correction.corrections || []
       };
@@ -234,22 +242,24 @@
 
     // Corrected text is now the common input for question routing and intent
     // matching; the original text was already checked for exact game commands.
-    if (isGameplayQuestion(classifiedText)) {
+    if (isGameplayQuestion(classifiedText) || isGameplayQuestion(morphologyText)) {
       return {
         intent: "gameplay", mode: "information", score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+gameplay-question" : "gameplay-question",
+        morphologyText,
         correctedText: correction.corrections?.length ? correction.text : undefined,
         corrections: correction.corrections || []
       };
     }
 
-    const directIntent = findDirectIntent(text) || findDirectIntent(classifiedText);
+    const directIntent = findDirectIntent(text) || findDirectIntent(classifiedText) || findDirectIntent(morphologyText);
     if (directIntent) {
       return {
         intent: directIntent,
         mode: directIntent === "identity" || directIntent === "player_identity" ? "information" : "conversation",
         score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+phrase" : "phrase",
+        morphologyText,
         correctedText: correction.corrections?.length ? correction.text : undefined,
         corrections: correction.corrections || []
       };
@@ -264,10 +274,14 @@
     let queryVector;
     let prototypes;
     try {
-      [queryVector, prototypes] = await Promise.all([
-        root.embedAssistantTexts([classifiedText], "query: ").then(vectors => vectors[0]),
+      const semanticQueries = [...new Set([classifiedText, morphologyText].filter(Boolean))];
+      const [queryVectors, prototypesResult] = await Promise.all([
+        root.embedAssistantTexts(semanticQueries, "query: "),
         buildPrototypes()
       ]);
+      queryVector = queryVectors[0];
+      prototypes = prototypesResult;
+      var morphologyQueryVector = queryVectors[1] || queryVectors[0];
     } catch (error) {
       console.warn("[Knowcraft assistant] Semantic intent classification unavailable:", error);
       // Preserve useful question answering when the local model/worker cannot
@@ -295,7 +309,8 @@
     const exampleScores = prototypes.map(item => ({
       intent: item.intent,
       example: item.example,
-      score: dot(queryVector, item.vector)
+      // Raw wording remains the primary signal; morphology can strengthen a match.
+      score: Math.max(dot(queryVector, item.vector), dot(morphologyQueryVector, item.vector))
     }));
     const ranked = [...new Set(exampleScores.map(item => item.intent))].map(intent => {
       const matches = exampleScores.filter(item => item.intent === intent)
@@ -318,6 +333,7 @@
         score: best?.score || 0,
         margin,
         method: "e5-threshold-rejected",
+        morphologyText,
         rejectionReason: !best ? "Нет доступных категорий."
           : best.score < threshold ? "Оценка лучшей категории ниже порога."
           : "Разница между двумя лучшими категориями меньше минимального порога.",
@@ -338,6 +354,7 @@
       score: best.score,
       margin,
       method: correction.corrections?.length ? "symspell+e5" : "e5",
+      morphologyText,
       bestIntent: best.intent,
       bestExamples: best.examples,
       secondIntent: second?.intent || null,

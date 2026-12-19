@@ -371,28 +371,34 @@
       let corrections = 0;
       const changes = [];
       const tokens = [...original.matchAll(/[А-Яа-яЁё]{3,}/gu)];
+      const correctedByIndex = new Map();
 
       let correctedText = original;
-      // Work right-to-left so source offsets remain valid while replacing.
+      // Work right-to-left: earlier source offsets stay stable, while each
+      // next decision can use already-corrected words to its right.
       for (let index = tokens.length - 1; index >= 0; index -= 1) {
         if (corrections >= MAX_CORRECTIONS_PER_MESSAGE) break;
         const match = tokens[index];
         const rawWord = match[0];
         const start = match.index;
         const end = start + rawWord.length;
-        const previous = tokens[index - 1]?.[0] || "";
-        const next = tokens[index + 1]?.[0] || "";
+        const previous = correctedByIndex.get(index - 1) || tokens[index - 1]?.[0] || "";
+        const next = correctedByIndex.get(index + 1) || tokens[index + 1]?.[0] || "";
         const corrected = correctWord(rawWord, dictionary, {
-          fullText: original,
+          fullText: correctedText,
           start,
           end,
           leftWord: previous,
           rightWord: next
         });
-        if (!corrected || normalizeWord(corrected) === normalizeWord(rawWord)) continue;
+        if (!corrected || normalizeWord(corrected) === normalizeWord(rawWord)) {
+          correctedByIndex.set(index, rawWord);
+          continue;
+        }
 
         correctedText = correctedText.slice(0, start) + corrected +
           correctedText.slice(end);
+        correctedByIndex.set(index, corrected);
         corrections += 1;
         changes.unshift({ from: rawWord, to: corrected });
       }

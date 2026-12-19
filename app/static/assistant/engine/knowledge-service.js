@@ -121,6 +121,7 @@
           if (!response.ok) throw new Error("Не удалось загрузить базу знаний помощника.");
           return response.json();
         })
+        .then(data => root.knowledgeSchema?.normalize(data) || data)
         .catch(error => {
           knowledgePromise = null;
           throw error;

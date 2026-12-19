@@ -75,6 +75,10 @@
   }
 
   function findNumericFact(question, facts) {
+    if (typeof root.factInference?.resolve === "function") {
+      const resolved = root.factInference.resolve(question, facts);
+      if (resolved) return resolved;
+    }
     const normalizedQuestion = normalize(question);
     const numericProperties = facts.numericProperties || {};
     for (const [key, fact] of Object.entries(numericProperties)) {

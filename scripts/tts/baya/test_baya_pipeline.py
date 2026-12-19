@@ -47,7 +47,7 @@ print("Prepared[5]:", prepared[5])
 print("Type IDs:", type_ids)
 
 # Exact inputs for browser-side ONNX Runtime comparison.
-print("\\nBROWSER DURATION INPUTS:")
+print("\nBROWSER DURATION INPUTS:")
 print("TOKENS:", tokens.detach().cpu().tolist())
 print("SPEAKER:", speaker.detach().cpu().tolist())
 print("TYPE_IDS:", type_ids.detach().cpu().tolist())
@@ -127,6 +127,8 @@ onnx_duration = run_onnx(
     type_ids,
 )
 
+print("PYTHON DURATION:", original_duration.detach().cpu().numpy().reshape(-1).tolist())
+print("ONNX DURATION:", onnx_duration.reshape(-1).tolist())
 print(
     "Duration predictor max error:",
     np.max(np.abs(

@@ -427,6 +427,73 @@
     return score;
   }
 
+  // Scores grammatical relations across a short phrase window, not only
+  // the immediately adjacent token. This helps when adverbs or adjectives
+  // separate the words that govern one another.
+  function extendedMorphologyContextScore(candidate, context, dictionary) {
+    const analyses = dictionary.morphologyIndex.get(normalizeWord(candidate)) || [];
+    if (!analyses.length) return 0;
+    const leftWords = (context.leftWords || [context.leftWord]).map(normalizeWord);
+    const rightWords = (context.rightWords || [context.rightWord]).map(normalizeWord);
+    const preceding = leftWords.slice(-4);
+    const nearest = preceding[preceding.length - 1] || "";
+    let score = 0;
+
+    for (const analysis of analyses) {
+      const features = analysis.features || {};
+      if (analysis.partOfSpeech === "verb") {
+        const subjectIndex = preceding.findLastIndex(word =>
+          /^(ты|вы|я|мы|они)$/u.test(word)
+        );
+        if (subjectIndex >= 0) {
+          const subject = preceding[subjectIndex];
+          const compatible =
+            (subject === "ты" && features.person === 2 && features.number === "singular") ||
+            (subject === "вы" && features.person === 2 && features.number === "plural") ||
+            (subject === "я" && features.person === 1 && features.number === "singular") ||
+            (subject === "мы" && features.person === 1 && features.number === "plural") ||
+            (subject === "они" && features.person === 3 && features.number === "plural");
+          if (compatible) score += subjectIndex === preceding.length - 1 ? 1.0 : 1.8;
+        }
+      }
+
+      if (analysis.partOfSpeech === "noun") {
+        const cases = features.cases || (features.case ? [features.case] : []);
+        const governingPreposition = [...preceding].reverse().find(word =>
+          /^(к|ко|без|для|из|от|до|около|у|о|об|обо|при|над|под|между)$/u.test(word)
+        );
+        if (governingPreposition) {
+          const requiredCase = /^(к|ко)$/u.test(governingPreposition) ? "dative" :
+            /^(без|для|из|от|до|около|у)$/u.test(governingPreposition) ? "genitive" :
+            /^(о|об|обо|при)$/u.test(governingPreposition) ? "prepositional" : "instrumental";
+          if (cases.includes(requiredCase)) score += 1.5;
+          else if (cases.length) score -= 0.7;
+        }
+
+        const determiner = [...preceding].reverse().find(word =>
+          /^(какая|какое|какой|какие|эта|это|этот|эти|моя|мое|мой|мои|твоя|твое|твой|твои|одна|одно|один)$/u.test(word)
+        );
+        if (determiner) {
+          const compatible =
+            (/^(какая|эта|моя|твоя|одна)$/u.test(determiner) && features.gender === "feminine" && features.number !== "plural") ||
+            (/^(какое|это|мое|твое|одно)$/u.test(determiner) && features.gender === "neuter" && features.number !== "plural") ||
+            (/^(какой|этот|мой|твой|один)$/u.test(determiner) && features.gender === "masculine" && features.number !== "plural") ||
+            (/^(какие|эти|мои|твои)$/u.test(determiner) && features.number === "plural");
+          if (compatible) score += 1.1;
+        }
+
+        const quantifier = [...preceding].reverse().find(word =>
+          /^(много|мало|немного|несколько)$/u.test(word)
+        );
+        if (quantifier && features.number === "plural" && cases.includes("genitive")) score += 1.8;
+        if (/^(два|две|три|четыре)$/u.test(nearest) &&
+            features.number === "plural" &&
+            (cases.includes("accusative") || cases.includes("nominative"))) score += 0.8;
+      }
+    }
+    return score;
+  }
+
   function collectCandidates(word, dictionary) {
     const candidates = new Set();
     for (const signature of deleteVariants(word)) {
@@ -518,12 +585,13 @@
       const morphologyAgreement = morphologicalAgreementScore(
         candidate, context.leftWord, context.rightWord, dictionary
       );
+      const extendedAgreement = extendedMorphologyContextScore(candidate, context, dictionary);
 
       // Frequency is only a prior. Agreement and local phrase evidence have
       // independent weights so rare but grammatically fitting forms can win.
       const frequencyScore = Math.log10(frequency + 1);
       const score = frequencyScore - distance * 2.25 +
-        keyboard * 1.15 + morphology + phrase + grammar + morphologyAgreement +
+        keyboard * 1.15 + morphology + phrase + grammar + morphologyAgreement + extendedAgreement +
         (edit.transposition ? 0.9 : 0) +
         (edit.omission ? 0.45 : 0) +
         (edit.duplication ? 0.35 : 0) +
@@ -531,7 +599,7 @@
 
       ranked.push({
         word: candidate, distance, frequency, keyboard,
-        morphology, phrase, grammar, morphologyAgreement, edit, score
+        morphology, phrase, grammar, morphologyAgreement, extendedAgreement, edit, score
       });
     }
     ranked.sort((a, b) => b.score - a.score || a.distance - b.distance);
@@ -559,8 +627,8 @@
       word, word, context.fullText, context.start, context.end
     ) + morphologicalAgreementScore(
       word, context.leftWord, context.rightWord, dictionary
-    );
-    const candidateContext = best.grammar + best.phrase + best.morphologyAgreement;
+    ) + extendedMorphologyContextScore(word, context, dictionary);
+    const candidateContext = best.grammar + best.phrase + best.morphologyAgreement + best.extendedAgreement;
     const contextGain = candidateContext - originalContext;
 
     // A valid dictionary word may be a typo too, but only when the candidate
@@ -613,7 +681,13 @@
           start,
           end,
           leftWord: previous,
-          rightWord: next
+          rightWord: next,
+          leftWords: tokens.slice(Math.max(0, index - 4), index).map((item, offset) =>
+            correctedByIndex.get(Math.max(0, index - 4) + offset) || item[0]
+          ),
+          rightWords: tokens.slice(index + 1, index + 5).map((item, offset) =>
+            correctedByIndex.get(index + 1 + offset) || item[0]
+          )
         });
         if (!corrected || normalizeWord(corrected) === normalizeWord(rawWord)) {
           correctedByIndex.set(index, rawWord);

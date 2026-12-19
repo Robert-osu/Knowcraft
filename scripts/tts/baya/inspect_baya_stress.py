@@ -2,27 +2,14 @@ import re
 import zipfile
 
 MODEL_PATH = "app/static/models/м5_6/v5_6_ru.pt"
+TARGET = ".data/ts_code/code/__torch__/models/modules.py"
 
 with zipfile.ZipFile(MODEL_PATH) as archive:
-    matches = []
-    for name in archive.namelist():
-        if not name.endswith(".py"):
-            continue
-        try:
-            source = archive.read(name).decode("utf-8")
-        except (UnicodeDecodeError, KeyError):
-            continue
-        match = re.search(
-            r"(?ms)^def word_ngrams\\b.*?(?=^def |^class |\\Z)",
-            source,
-        )
-        if match:
-            matches.append((name, match.group(0).rstrip()))
-            break
+    source = archive.read("ru_emph_q_public/" + TARGET).decode("utf-8")
 
-if not matches:
-    print("word_ngrams source not found in package archive")
+match = re.search(r"(?ms)^def word_ngrams\\b.*?(?=^def |^class |\\Z)", source)
+if match:
+    print(match.group(0).rstrip())
 else:
-    name, source = matches[0]
-    print("Source:", name)
-    print(source)
+    print("word_ngrams not found; available functions:")
+    print("\\n".join(re.findall(r"^def \\w+", source, re.M)))

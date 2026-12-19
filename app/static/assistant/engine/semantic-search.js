@@ -50,7 +50,7 @@
 
   function entryText(entry) {
     return String(entry.searchText || [...(entry.questions || []), ...(entry.keywords || []), entry.answer || ""].join(". "))
-      .replace(/\\s+/g, " ").trim();
+      .replace(/\s+/g, " ").trim();
   }
 
   // Knowledge objects may be recreated for every question (for example, when
@@ -62,7 +62,7 @@
   const MAX_QUERY_CACHE = 64;
 
   function knowledgeSignature(entries, texts) {
-    return entries.map((entry, index) => String(entry.id || index) + ":" + texts[index]).join("\\n");
+    return entries.map((entry, index) => String(entry.id || index) + ":" + texts[index]).join("\n");
   }
 
   async function buildIndex(knowledge) {
@@ -85,7 +85,7 @@
   }
 
   async function embedQuery(question) {
-    const key = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\\s+/g, " ").trim();
+    const key = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\s+/g, " ").trim();
     if (queryVectorCache.has(key)) return queryVectorCache.get(key);
     const [vector] = await root.embedAssistantTexts([question], "query: ");
     queryVectorCache.set(key, vector);

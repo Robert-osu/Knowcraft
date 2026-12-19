@@ -73,6 +73,38 @@
       if (assistantSprite) assistantSprite.setAttribute("aria-expanded", String(isVisible));
     }
 
+    function setAssistantThinking(thinking) {
+      if (!assistantDialogText) return;
+      if (thinking) {
+        if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
+        assistantAnimationRaf = 0;
+        assistantAnimationLastTime = null;
+        assistantAnimationElapsed = 0;
+        assistantAnimationEnabled = false;
+        assistantMessageCharacters = [];
+        assistantDialogText.classList.add("is-thinking");
+        assistantDialogText.replaceChildren(document.createTextNode("Думаю"));
+        const dots = document.createElement("span");
+        dots.className = "knowcraft-assistant-thinking-dots";
+        dots.setAttribute("aria-hidden", "true");
+        for (let index = 0; index < 3; index += 1) {
+          const dot = document.createElement("span");
+          dot.textContent = "·";
+          dot.style.animationDelay = (index * 180) + "ms";
+          dots.append(dot);
+        }
+        assistantDialogText.append(dots);
+        setAssistantDialogVisible(true);
+        renderAssistantFrame(assistantFrameCount - 1);
+        return;
+      }
+      assistantDialogText.classList.remove("is-thinking");
+    }
+
+    function handleAssistantThinking(event) {
+      setAssistantThinking(event.detail?.thinking !== false);
+    }
+
     function syncAssistantAnimation() {
       if (!assistantSprite) return;
       const shouldPause = Boolean(
@@ -142,6 +174,7 @@
 
     function setAssistantMessage(message, visible = true) {
       if (!assistantDialog || !assistantDialogText) return;
+      assistantDialogText.classList.remove("is-thinking");
       const fullText = String(message ?? "");
       assistantMessageCharacters = Array.from(fullText);
       if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
@@ -470,6 +503,28 @@
         .knowcraft-assistant-dialog-text::-webkit-scrollbar {
           display: none;
         }
+        .knowcraft-assistant-dialog-text.is-thinking {
+          display: flex;
+          align-items: center;
+          gap: 2px;
+          color: #a9f4ff;
+          font-style: italic;
+          letter-spacing: 0.035em;
+        }
+        .knowcraft-assistant-thinking-dots {
+          display: inline-flex;
+          align-items: center;
+          gap: 1px;
+          padding-left: 2px;
+        }
+        .knowcraft-assistant-thinking-dots span {
+          opacity: 0.25;
+          animation: knowcraft-assistant-thinking-pulse 900ms ease-in-out infinite;
+        }
+        @keyframes knowcraft-assistant-thinking-pulse {
+          0%, 60%, 100% { opacity: 0.25; transform: translateY(0); }
+          30% { opacity: 1; transform: translateY(-2px); }
+        }
 
       `;
       document.head.append(style);
@@ -579,6 +634,7 @@
         event.preventDefault();
         const question = assistantInput.value.trim();
         if (!question) return;
+        setAssistantThinking(true);
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-query", {
           detail: { text: question }
         }));
@@ -695,6 +751,7 @@
       document.addEventListener("visibilitychange", syncAssistantAnimation);
       window.addEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
       window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
+      window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
     }
 
     function moveAssistantWidget(parent) {

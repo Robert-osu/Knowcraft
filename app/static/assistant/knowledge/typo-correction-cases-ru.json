@@ -298,6 +298,42 @@
         "number": "singular",
         "tense": "present"
       }
+    },
+    {
+      "id": "noun-ambiguous-skaly",
+      "input": "скалы",
+      "lemma": "скала",
+      "partOfSpeech": "noun",
+      "features": {
+        "gender": "feminine",
+        "numbers": [
+          "singular",
+          "plural"
+        ],
+        "ambiguous": true
+      },
+      "cases": [
+        "genitive",
+        "nominative"
+      ]
+    },
+    {
+      "id": "noun-ambiguous-porody",
+      "input": "породы",
+      "lemma": "порода",
+      "partOfSpeech": "noun",
+      "features": {
+        "gender": "feminine",
+        "numbers": [
+          "singular",
+          "plural"
+        ],
+        "ambiguous": true
+      },
+      "cases": [
+        "genitive",
+        "nominative"
+      ]
     }
   ]
 }

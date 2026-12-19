@@ -95,7 +95,6 @@
       const phrase = await root.morphologyEngine.realizePhrase([
         { lemma: entity.pronoun, partOfSpeech: "pronoun" },
         { lemma: "занимать", partOfSpeech: "verb", features: { person: 3, number, tense: "present" } },
-        { lemma: "занимать", partOfSpeech: "verb", features: { person: 3, number, tense: "present" } },
         { lemma: "клетка", partOfSpeech: "noun", features: { case: "accusative", number } }
       ]);
       return capitalize(phrase);
@@ -179,7 +178,10 @@
       if (propertyClauses.length) text += " " + capitalize(propertyClauses[0]) + (propertyClauses.length > 1 ? ", " + propertyClauses.slice(1).join(", ") : "") + ".";
     } else if (type === "properties") {
       if (!propertyClauses.length) return null;
-      text = entity.subject + ": " + propertyClauses.join(", ") + ".";
+      const clauses = propertyClauses.map((clause, index) => index === 0
+        ? clause[0].toLocaleLowerCase("ru") + clause.slice(1)
+        : clause);
+      text = entity.subject + ": " + clauses.join(", ") + ".";
     } else if (type === "passability") {
       if (typeof properties.passable !== "boolean") return null;
       const objectName = await inflectEntity(entity, "accusative", entity.plural ? "plural" : "singular");

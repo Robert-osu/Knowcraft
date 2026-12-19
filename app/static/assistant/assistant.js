@@ -190,7 +190,7 @@
       return;
     }
 
-    if (root.dialogManager.isAssistantCapabilitiesRequest(understoodQuestion)) {
+    if (await root.dialogManager.matchesAssistantCapabilitiesRequest(understoodQuestion)) {
       updateDiagnostic({
         stage: "classified",
         intent: "assistant_capabilities",

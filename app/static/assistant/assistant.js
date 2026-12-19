@@ -298,6 +298,7 @@
       }
       try {
         activeCommandTaskId = null;
+        activeCommandRequestId = null;
         await gameAgent.cancel();
         if (currentRequest !== requestId) return;
         respond("Остановила все текущие действия робота и дождалась выключения добычи.");
@@ -343,6 +344,7 @@
           }
           if (command.action === "move_to" || command.action === "go_to_location") {
             activeCommandTaskId = null;
+            activeCommandRequestId = null;
             await gameAgent.cancel();
             if (currentRequest !== requestId) return;
             const task = gameAgent.submitTask(command.action, command.args || {});
@@ -364,6 +366,7 @@
             // A new mining request replaces the previous autonomous task.
             // Cancel first so the old task cannot block the new one in the runtime queue.
             activeCommandTaskId = null;
+            activeCommandRequestId = null;
             await gameAgent.cancel();
             if (currentRequest !== requestId) return;
             const task = gameAgent.mineNearest(command.args?.types || ["crystal", "rock"]);
@@ -522,6 +525,8 @@
       } else if (result.action === "save_location" && details.saved) {
         const point = details.location;
         respondForTask(taskRequestId, "Запомнила «" + point.name + "»: координаты " + point.tileX + ", " + point.tileY + ". Точка сохранена для этого мира.");
+      } else {
+        respondForTask(taskRequestId, "Действие завершилось, но я не смогла подтвердить результат.");
       }
       return;
     }

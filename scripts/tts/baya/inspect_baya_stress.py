@@ -58,6 +58,36 @@ for function_name in ("validate_ngrams", "init_jit_model"):
         section("ACCENTOR " + function_name.upper())
         print(inspect.getsource(function))
 
+
+section("ACCENTOR IMPLEMENTATION MODULES")
+print("ACCENTOR CLASS:", type(accentor).__module__, type(accentor).__name__)
+print("ACCENTOR MODEL CLASS:", type(accentor.model).__module__, type(accentor.model).__name__)
+for module_name in ("models.modules", "models.accentor", "models.accentor_ngram"):
+    try:
+        module = importer.import_module(module_name)
+    except Exception as error:
+        print("MODULE", module_name, "UNAVAILABLE:", type(error).__name__, str(error)[:160])
+        continue
+    section("MODULE " + module_name)
+    for function_name in ("word_ngrams", "validate_ngrams", "init_jit_model"):
+        function = getattr(module, function_name, None)
+        if function is not None:
+            print("FUNCTION:", function_name)
+            try:
+                print(inspect.getsource(function))
+            except (OSError, TypeError):
+                print("SOURCE UNAVAILABLE")
+    print("MATCHING NAMES:", [name for name in dir(module) if "ngram" in name.lower() or "accent" in name.lower()])
+
+for owner_name, owner in (("accentor", accentor), ("accentor_model", accentor.model), ("embedding", embedding)):
+    section("OBJECT " + owner_name)
+    print("MODULE:", type(owner).__module__)
+    print("CLASS SOURCE:")
+    try:
+        print(inspect.getsource(type(owner))[:7000])
+    except (OSError, TypeError):
+        print("SOURCE UNAVAILABLE")
+
 section("HOMOSOLVER RESOURCES")
 print("MODEL DIR:", homosolver.model_dir)
 if os.path.isdir(homosolver.model_dir):

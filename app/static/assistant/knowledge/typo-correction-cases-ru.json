@@ -255,6 +255,49 @@
         "number": "singular",
         "case": "nominative"
       }
+    },
+    {
+      "id": "verb-past-feminine-umet",
+      "input": "умела",
+      "lemma": "уметь",
+      "partOfSpeech": "verb",
+      "features": {
+        "gender": "feminine",
+        "number": "singular",
+        "tense": "past"
+      }
+    },
+    {
+      "id": "verb-past-neuter-rabotat",
+      "input": "работало",
+      "lemma": "работать",
+      "partOfSpeech": "verb",
+      "features": {
+        "gender": "neuter",
+        "number": "singular",
+        "tense": "past"
+      }
+    },
+    {
+      "id": "verb-past-plural-umet",
+      "input": "умели",
+      "lemma": "уметь",
+      "partOfSpeech": "verb",
+      "features": {
+        "number": "plural",
+        "tense": "past"
+      }
+    },
+    {
+      "id": "verb-reflexive-present-3sg",
+      "input": "перемещается",
+      "lemma": "перемещение",
+      "partOfSpeech": "verb",
+      "features": {
+        "person": 3,
+        "number": "singular",
+        "tense": "present"
+      }
     }
   ]
 }

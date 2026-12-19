@@ -1,385 +1,230 @@
 {
-  "version": 3,
+  "version": 4,
   "language": "ru",
-  "description": "Локальный словарь терминов и словоформ проекта Knowcraft. Не является словарём исправлений: все формы считаются допустимыми написаниями.",
+  "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
     {
       "lemma": "Комплекс",
       "category": "assistant",
-      "forms": [
-        "Комплекс",
-        "Комплекса",
-        "Комплексу",
-        "Комплексом",
-        "Комплексе"
-      ],
       "partOfSpeech": "noun",
-      "gender": "masculine"
+      "gender": "masculine",
+      "nounClass": "masculine-hard"
     },
     {
       "lemma": "робот",
       "category": "entity",
-      "forms": [
-        "робот",
-        "робота",
-        "роботу",
-        "роботом",
-        "роботе",
-        "роботы",
-        "роботов",
-        "роботам",
-        "роботами",
-        "роботах"
-      ],
       "partOfSpeech": "noun",
-      "gender": "masculine"
+      "gender": "masculine",
+      "nounClass": "masculine-hard",
+      "animate": true
     },
     {
       "lemma": "скала",
       "category": "resource",
-      "forms": [
-        "скала",
-        "скалы",
-        "скалу",
-        "скале",
-        "скалой",
-        "скал",
-        "скалам",
-        "скалами",
-        "скалах"
-      ],
       "partOfSpeech": "noun",
-      "gender": "feminine"
+      "gender": "feminine",
+      "nounClass": "feminine-a"
     },
     {
       "lemma": "кристалл",
       "category": "resource",
-      "forms": [
-        "кристалл",
-        "кристалла",
-        "кристаллу",
-        "кристаллом",
-        "кристалле",
-        "кристаллы",
-        "кристаллов",
-        "кристаллам",
-        "кристаллами",
-        "кристаллах"
-      ],
       "partOfSpeech": "noun",
-      "gender": "masculine"
+      "gender": "masculine",
+      "nounClass": "masculine-hard"
     },
     {
       "lemma": "порода",
       "category": "resource",
-      "forms": [
-        "порода",
-        "породы",
-        "породу",
-        "породе",
-        "породой",
-        "пород",
-        "породам",
-        "породами",
-        "породах"
-      ],
       "partOfSpeech": "noun",
-      "gender": "feminine"
+      "gender": "feminine",
+      "nounClass": "feminine-a"
     },
     {
       "lemma": "минерал",
       "category": "resource",
-      "forms": [
-        "минерал",
-        "минерала",
-        "минералу",
-        "минералом",
-        "минерале",
-        "минералы",
-        "минералов",
-        "минералам",
-        "минералами",
-        "минералах"
-      ],
       "partOfSpeech": "noun",
-      "gender": "masculine"
+      "gender": "masculine",
+      "nounClass": "masculine-hard"
     },
     {
       "lemma": "добывать",
       "category": "action",
-      "forms": [
-        "добывать",
-        "добываю",
-        "добываешь",
-        "добывает",
-        "добываем",
-        "добываете",
-        "добывают",
-        "добывал",
-        "добывала",
-        "добывали",
-        "добывай",
-        "добывайте",
-        "добудь",
-        "добудьте",
-        "добуду",
-        "добудет",
-        "добудем",
-        "добудете",
-        "добудут",
-        "добыть"
-      ],
       "partOfSpeech": "verb",
-      "gender": "masculine"
-    },
-    {
-      "lemma": "сканировать",
-      "category": "action",
-      "forms": [
-        "сканировать",
-        "сканирую",
-        "сканируешь",
-        "сканирует",
-        "сканируем",
-        "сканируете",
-        "сканируют",
-        "сканируй",
-        "сканируйте",
-        "сканирование",
-        "сканер",
-        "сканером"
-      ],
-      "partOfSpeech": "verb",
-      "formOverrides": {
-        "сканирование": {
-          "partOfSpeech": "noun",
+      "verbClass": "a",
+      "presentStem": "добыва",
+      "pastStem": "добыва",
+      "imperativeStem": "добыва",
+      "exceptions": {
+        "добудь": {
           "features": {
-            "gender": "neuter",
-            "number": "singular",
-            "cases": [
-              "nominative",
-              "accusative"
-            ]
+            "form": "imperative"
           }
         },
-        "сканер": {
-          "partOfSpeech": "noun",
+        "добудьте": {
           "features": {
-            "gender": "masculine",
-            "number": "singular",
-            "cases": [
-              "nominative",
-              "accusative"
-            ]
+            "form": "imperative"
           }
         },
-        "сканером": {
-          "partOfSpeech": "noun",
-          "features": {
-            "gender": "masculine",
-            "number": "singular",
-            "cases": [
-              "instrumental"
-            ]
-          }
-        }
-      },
-      "gender": "masculine"
-    },
-    {
-      "lemma": "перемещение",
-      "category": "mechanic",
-      "forms": [
-        "перемещение",
-        "перемещения",
-        "перемещению",
-        "перемещением",
-        "перемещении",
-        "перемещаться",
-        "перемещаюсь",
-        "перемещается"
-      ],
-      "partOfSpeech": "noun",
-      "formOverrides": {
-        "перемещаться": {
-          "partOfSpeech": "verb",
-          "features": {
-            "form": "infinitive"
-          }
-        },
-        "перемещаюсь": {
-          "partOfSpeech": "verb",
+        "добуду": {
           "features": {
             "person": 1,
             "number": "singular",
             "tense": "present"
           }
         },
-        "перемещается": {
-          "partOfSpeech": "verb",
+        "добудет": {
           "features": {
             "person": 3,
             "number": "singular",
             "tense": "present"
           }
+        },
+        "добудем": {
+          "features": {
+            "person": 1,
+            "number": "plural",
+            "tense": "present"
+          }
+        },
+        "добудете": {
+          "features": {
+            "person": 2,
+            "number": "plural",
+            "tense": "present"
+          }
+        },
+        "добудут": {
+          "features": {
+            "person": 3,
+            "number": "plural",
+            "tense": "present"
+          }
+        },
+        "добыть": {
+          "features": {
+            "form": "infinitive"
+          }
         }
-      },
-      "gender": "neuter"
+      }
+    },
+    {
+      "lemma": "сканировать",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "verbClass": "ova",
+      "presentStem": "сканир",
+      "pastStem": "сканирова"
+    },
+    {
+      "lemma": "сканирование",
+      "category": "mechanic",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e"
+    },
+    {
+      "lemma": "сканер",
+      "category": "mechanic",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard"
+    },
+    {
+      "lemma": "перемещение",
+      "category": "mechanic",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e"
+    },
+    {
+      "lemma": "перемещаться",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "перемеща",
+      "pastStem": "перемеща",
+      "reflexive": true
     },
     {
       "lemma": "эволюция",
       "category": "mechanic",
-      "forms": [
-        "эволюция",
-        "эволюции",
-        "эволюцию",
-        "эволюцией",
-        "эволюциями"
-      ],
       "partOfSpeech": "noun",
-      "gender": "feminine"
+      "gender": "feminine",
+      "nounClass": "feminine-ya"
     },
     {
       "lemma": "инвентарь",
       "category": "mechanic",
-      "forms": [
-        "инвентарь",
-        "инвентаря",
-        "инвентарю",
-        "инвентарем",
-        "инвентаре"
-      ],
       "partOfSpeech": "noun",
-      "gender": "masculine"
+      "gender": "masculine",
+      "nounClass": "masculine-soft"
     },
     {
       "lemma": "ресурс",
       "category": "mechanic",
-      "forms": [
-        "ресурс",
-        "ресурса",
-        "ресурсу",
-        "ресурсом",
-        "ресурсе",
-        "ресурсы",
-        "ресурсов",
-        "ресурсам",
-        "ресурсами",
-        "ресурсах"
-      ],
       "partOfSpeech": "noun",
-      "gender": "masculine"
+      "gender": "masculine",
+      "nounClass": "masculine-hard"
     },
     {
       "lemma": "прочность",
       "category": "attribute",
-      "forms": [
-        "прочность",
-        "прочности",
-        "прочностью",
-        "прочностей"
-      ],
       "partOfSpeech": "noun",
-      "gender": "feminine"
+      "gender": "feminine",
+      "nounClass": "feminine-soft"
     },
     {
       "lemma": "мощность",
       "category": "attribute",
-      "forms": [
-        "мощность",
-        "мощности",
-        "мощностью",
-        "мощностей"
-      ],
       "partOfSpeech": "noun",
-      "gender": "feminine"
+      "gender": "feminine",
+      "nounClass": "feminine-soft"
     },
     {
       "lemma": "грузоподъёмность",
       "category": "attribute",
-      "forms": [
-        "грузоподъёмность",
-        "грузоподъемность",
-        "грузоподъёмности",
-        "грузоподъемности",
-        "грузоподъёмностью",
-        "грузоподъемностью"
-      ],
       "partOfSpeech": "noun",
-      "gender": "feminine"
+      "gender": "feminine",
+      "nounClass": "feminine-soft"
     },
     {
       "lemma": "опыт",
       "category": "mechanic",
-      "forms": [
-        "опыт",
-        "опыта",
-        "опыту",
-        "опытом",
-        "опыте",
-        "очки опыта"
-      ],
       "partOfSpeech": "noun",
-      "gender": "masculine"
+      "gender": "masculine",
+      "nounClass": "masculine-hard"
     },
     {
       "lemma": "способность",
       "category": "mechanic",
-      "forms": [
-        "способность",
-        "способности",
-        "способностью",
-        "способностей"
-      ],
       "partOfSpeech": "noun",
-      "gender": "feminine"
+      "gender": "feminine",
+      "nounClass": "feminine-soft"
     },
     {
       "lemma": "уметь",
       "category": "verb",
-      "forms": [
-        "уметь",
-        "умею",
-        "умеешь",
-        "умеет",
-        "умеем",
-        "умеете",
-        "умеют",
-        "умел",
-        "умела",
-        "умели"
-      ],
       "partOfSpeech": "verb",
-      "gender": "masculine"
+      "verbClass": "e",
+      "presentStem": "уме",
+      "pastStem": "уме",
+      "imperativeStem": "уме"
     },
     {
       "lemma": "работать",
       "category": "verb",
-      "forms": [
-        "работать",
-        "работаю",
-        "работаешь",
-        "работает",
-        "работаем",
-        "работаете",
-        "работают",
-        "работал",
-        "работала",
-        "работали",
-        "работай"
-      ],
       "partOfSpeech": "verb",
-      "gender": "masculine"
+      "verbClass": "a",
+      "presentStem": "работа",
+      "pastStem": "работа",
+      "imperativeStem": "работа"
     },
     {
       "lemma": "помощь",
       "category": "general",
-      "forms": [
-        "помощь",
-        "помощи",
-        "помощью"
-      ],
-      "gender": "feminine"
+      "partOfSpeech": "noun",
+      "gender": "feminine",
+      "nounClass": "feminine-soft"
     }
   ]
 }

@@ -221,21 +221,37 @@
           cases: ["genitive", "dative", "prepositional"]
         };
       }
+      // Genitive plural has several productive patterns, including a zero
+      // ending (скала -> скал) and -ей for many feminine soft-sign nouns.
+      if ((/[ая]$/u.test(lemma) && word === lemma.slice(0, -1)) ||
+          (gender === "feminine" && lemma.endsWith("ь") &&
+            word === lemma.slice(0, -1) + "ей")) {
+        return {
+          gender,
+          number: "plural",
+          case: "genitive",
+          cases: ["genitive"]
+        };
+      }
+
       const pluralEndings = [
         ["ами", "instrumental"], ["ями", "instrumental"],
         ["ах", "prepositional"], ["ях", "prepositional"],
         ["ам", "dative"], ["ям", "dative"],
-        ["ов", "genitive"], ["ев", "genitive"],
+        ["ов", "genitive"], ["ев", "genitive"], ["ей", "genitive"],
         ["ы", "nominative"], ["и", "nominative"]
       ];
       for (const [ending, grammaticalCase] of pluralEndings) {
         if (word.length > ending.length + 1 && word.endsWith(ending)) {
+          // -ей is genitive plural for feminine soft-sign nouns; for other
+          // paradigms it may be an instrumental singular ending.
+          if (ending === "ей" && !(gender === "feminine" && lemma.endsWith("ь"))) continue;
           return { gender, number: "plural", case: grammaticalCase, cases: [grammaticalCase] };
         }
       }
 
       const singularEndings = [
-        ["ом", ["instrumental"]], ["ем", ["instrumental"]], ["ью", ["instrumental"]], ["ей", ["instrumental"]],
+        ["ом", ["instrumental"]], ["ем", ["instrumental"]], ["ью", ["instrumental"]],
         ["ой", ["instrumental"]], ["ою", ["instrumental"]],
         ["ами", ["instrumental"]], ["ями", ["instrumental"]],
         ["у", gender === "masculine" ? ["dative"] : ["accusative"]],

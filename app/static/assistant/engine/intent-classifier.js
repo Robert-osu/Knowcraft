@@ -240,42 +240,49 @@
   async function resolveProfessionAction(value) {
     const text = normalizeText(value);
     if (!text) return null;
-    const profile = await loadActiveProfession();
-    if (!profile?.action || !profile?.description) return null;
+    const genericWorkRequest = /^(?:работай|приступай к работе|занимайся своей работой)$/.test(text);
+    if (!genericWorkRequest && !isImperativeRequest(text)) return null;
+    try {
+      const profile = await loadActiveProfession();
+      if (!profile?.action || !profile?.description) return null;
 
-    // A generic "get to work" request delegates to the active profession.
-    if (/^(?:работай|приступай к работе|занимайся своей работой)$/.test(text)) {
+      // A generic work request delegates to the robot's active profession.
+      if (genericWorkRequest) {
+        return {
+          action: profile.action,
+          args: profile.args || {},
+          profession: profile.name,
+          score: 1,
+          method: "active-profession"
+        };
+      }
+
+      if (typeof root.embedAssistantTexts !== "function") return null;
+      if (!professionVectorPromise) {
+        professionVectorPromise = root.embedAssistantTexts([profile.description], "passage: ")
+          .then(vectors => vectors[0])
+          .catch(error => {
+            professionVectorPromise = null;
+            throw error;
+          });
+      }
+      const [queryVector, professionVector] = await Promise.all([
+        root.embedAssistantTexts([text], "query: ").then(vectors => vectors[0]),
+        professionVectorPromise
+      ]);
+      const score = dot(queryVector, professionVector);
+      if (score < 0.48) return null;
       return {
         action: profile.action,
         args: profile.args || {},
         profession: profile.name,
-        score: 1,
-        method: "active-profession"
+        score,
+        method: "profession-semantic"
       };
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Profession intent resolution unavailable:", error);
+      return null;
     }
-
-    if (!isImperativeRequest(text) || typeof root.embedAssistantTexts !== "function") return null;
-    if (!professionVectorPromise) {
-      professionVectorPromise = root.embedAssistantTexts([profile.description], "passage: ")
-        .then(vectors => vectors[0])
-        .catch(error => {
-          professionVectorPromise = null;
-          throw error;
-        });
-    }
-    const [queryVector, professionVector] = await Promise.all([
-      root.embedAssistantTexts([text], "query: ").then(vectors => vectors[0]),
-      professionVectorPromise
-    ]);
-    const score = dot(queryVector, professionVector);
-    if (score < 0.48) return null;
-    return {
-      action: profile.action,
-      args: profile.args || {},
-      profession: profile.name,
-      score,
-      method: "profession-semantic"
-    };
   }
 
   function parseGameCommand(value) {

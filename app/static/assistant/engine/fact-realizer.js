@@ -7,58 +7,124 @@
     return String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   }
 
-  function isPluralQuestion(question, grammar) {
-    const words = normalize(question).match(/[а-яa-z]+/g) || [];
-    const pluralForms = (grammar?.pluralForms || []).map(normalize);
-    return pluralForms.length > 0 && words.some(word => pluralForms.includes(word));
+  function getWords(value) {
+    return normalize(value).match(/[а-яa-z]+/g) || [];
+  }
+
+  function includesAny(words, values) {
+    const normalized = (Array.isArray(values) ? values : []).map(normalize).filter(Boolean);
+    return words.some(word => normalized.includes(word));
+  }
+
+  function resolveEntity(question, facts) {
+    const grammar = facts.grammar || {};
+    const words = getWords(question);
+    const singularForms = [facts.name, ...(grammar.forms || [])];
+    const pluralForms = grammar.pluralForms || [];
+    const singularMatch = includesAny(words, singularForms);
+    const pluralMatch = includesAny(words, pluralForms);
+    if (!singularMatch && !pluralMatch) return null;
+
+    // Prefer plural only when a plural form is present and no singular form is present.
+    const plural = pluralMatch && !singularMatch;
+    const subject = plural ? grammar.pluralSubject : facts.subject;
+    const kind = plural ? grammar.pluralKind : facts.kind;
+    if (!subject || !kind) return null;
+
+    const gender = grammar.gender;
+    return {
+      plural,
+      subject,
+      kind,
+      through: plural ? "через них" : gender === "f" ? "через неё" : "через него",
+      object: plural ? "их" : gender === "f" ? "её" : gender === "m" || gender === "n" ? "его" : "этот объект",
+      occupies: plural ? "они занимают клетки" : gender === "f" ? "она занимает клетку" : "он занимает клетку",
+      minableObject: plural ? "их" : gender === "f" ? "её" : "его"
+    };
+  }
+
+  function detectQuestionType(question) {
+    const q = normalize(question);
+    if (/^(что такое|кто такой|кто такая|расскажи о|расскажи про|что представляет собой|что за)\s/.test(q)
+      || /^(какие свойства|что известно о|опиши)\s/.test(q)) return "description";
+
+    if (/(можно ли|можно|нельзя ли|получится ли)\s+(пройти|проходить|проехать)|(?:пройти|проехать)\s+через|проходим\w*/.test(q)) {
+      return "passability";
+    }
+    if (/(можно ли|можно|нельзя ли|получится ли)\s+(добыть|добывать|добывается)|добываем\w*/.test(q)) {
+      return "minability";
+    }
+    if (/занима\w*\s+(?:ли\s+)?(?:одну\s+)?клетк|сколько\s+клеток\s+занима/.test(q)) {
+      return "occupancy";
+    }
+    if (/^(какие свойства|что умеет|что можно делать с|что можно сделать с)\s/.test(q)) {
+      return "properties";
+    }
+    return null;
+  }
+
+  function describeProperties(properties, entity) {
+    const clauses = [];
+    if (properties.occupiesCell === true) clauses.push(entity.occupies);
+    if (properties.passable === true) clauses.push(entity.through + " можно пройти");
+    if (properties.passable === false) clauses.push(entity.through + " пройти нельзя");
+    if (properties.minable === true) clauses.push("можно добывать " + entity.minableObject);
+    if (properties.minable === false) clauses.push("добывать " + entity.minableObject + " нельзя");
+    return clauses;
   }
 
   function buildFactAnswer(question, entry) {
     const facts = entry?.facts;
-    if (entry?.verification?.status !== "verified" || !facts?.subject || !facts.kind) return null;
+    if (entry?.verification?.status !== "verified" || !facts?.subject || !facts.kind || !facts.name) return null;
 
-    const q = normalize(question);
-    const words = q.match(/[а-яa-z]+/g) || [];
-    const grammar = facts.grammar || {};
-    const forms = [facts.name, ...(grammar.forms || []), ...(grammar.pluralForms || [])].map(normalize);
-    if (!facts.name || !words.some(word => forms.includes(word))) return null;
+    const entity = resolveEntity(question, facts);
+    if (!entity) return null;
 
-    const plural = isPluralQuestion(q, grammar);
-    const subject = plural ? grammar.pluralSubject : facts.subject;
-    const kind = plural ? grammar.pluralKind : facts.kind;
-    if (plural && (!subject || !kind)) return null;
+    const type = detectQuestionType(question);
+    if (!type) return null;
 
     const properties = facts.properties || {};
-    const gender = grammar.gender;
-    const pronoun = plural ? "них" : gender === "f" ? "неё" : gender === "m" || gender === "n" ? "него" : null;
-    const object = plural ? "их" : gender === "f" ? "её" : gender === "m" || gender === "n" ? "его" : null;
-    let text = null;
+    const propertyClauses = describeProperties(properties, entity);
+    let text = "";
 
-    if (/^(что такое|кто такой|кто такая|расскажи о|расскажи про)\s/.test(q)) {
-      const clauses = [];
-      if (properties.occupiesCell === true) clauses.push(plural ? "они занимают клетки" : gender === "f" ? "она занимает клетку" : "он занимает клетку");
-      if (properties.passable === false) clauses.push(plural ? "через них нельзя пройти" : (gender === "f" ? "через неё нельзя пройти" : "через него нельзя пройти"));
-      if (properties.minable === true) clauses.push(plural ? "их можно добывать" : "его можно добывать");
-      const description = subject + " — " + kind + ".";
-      text = clauses.length ? description + " " + clauses.join(", ") + "." : description;
-    } else if (/^(можно ли|можно|нельзя ли)\s+(пройти|проходить|проехать)\s/.test(q)
-      && typeof properties.passable === "boolean") {
-      const through = plural ? "через них" : gender === "f" ? "через неё" : "через него";
-      text = properties.passable ? "Да, " + through + " можно пройти." : "Нет, " + through + " пройти нельзя.";
-    } else if (/^(можно ли|можно|нельзя ли)\s+(добыть|добывать)\s/.test(q)
-      && typeof properties.minable === "boolean") {
-      const target = plural ? "их" : object || "этот объект";
-      text = properties.minable ? "Да, можно добывать " + target + "." : "Нет, нельзя добывать " + target + ".";
+    if (type === "description") {
+      text = entity.subject + " — " + entity.kind + ".";
+      if (propertyClauses.length) text += " " + propertyClauses.join(", ") + ".";
+    } else if (type === "properties") {
+      if (!propertyClauses.length) return null;
+      text = entity.subject + ": " + propertyClauses.join(", ") + ".";
+    } else if (type === "passability") {
+      if (typeof properties.passable !== "boolean") return null;
+      text = properties.passable
+        ? "Да, " + entity.through + " можно пройти."
+        : "Нет, " + entity.through + " пройти нельзя.";
+    } else if (type === "minability") {
+      if (typeof properties.minable !== "boolean") return null;
+      text = properties.minable
+        ? "Да, можно добывать " + entity.object + "."
+        : "Нет, добывать " + entity.object + " нельзя.";
+    } else if (type === "occupancy") {
+      if (typeof properties.occupiesCell !== "boolean") return null;
+      text = properties.occupiesCell
+        ? (entity.plural ? "Да, каждый из этих объектов занимает клетку." : "Да, объект занимает одну клетку.")
+        : "Нет, объект не занимает отдельную клетку.";
     }
 
-    return text ? {
+    if (!text) return null;
+    const usedPropertyCount = type === "description" || type === "properties"
+      ? propertyClauses.length
+      : 1;
+
+    return {
       text,
-      knownParts: 1 + Object.values(properties).filter(value => value === true || value === false).length,
+      knownParts: (type === "description" ? 1 : 0) + usedPropertyCount,
       unknownParts: 0,
       partial: false,
       generated: true,
-      realization: plural ? "plural" : "singular"
-    } : null;
+      realization: entity.plural ? "plural" : "singular",
+      questionType: type,
+      sourceEntryId: entry.id
+    };
   }
 
   root.factRealizer = Object.freeze({ buildFactAnswer });

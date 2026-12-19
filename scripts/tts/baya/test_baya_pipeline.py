@@ -41,6 +41,10 @@ pitch_coefs = merged[3]
 orig_mask = tokens == 0
 type_ids = prepared[5].reshape(1, 1).long()
 
+print("Speaker IDs:", speaker)
+print("Prepared[5]:", prepared[5])
+print("Type IDs:", type_ids)
+
 print("Tokens:", tuple(tokens.shape))
 
 # --------------------------------------------------

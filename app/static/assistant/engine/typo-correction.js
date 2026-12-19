@@ -3,6 +3,7 @@
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const DICTIONARY_URL = "/static/assistant/knowledge/frequency-dictionary-ru.txt";
+  const PROJECT_DICTIONARY_URL = "/static/assistant/knowledge/typo-dictionary-ru.json";
   const MAX_DICTIONARY_WORDS = 40000;
   const MIN_WORD_LENGTH = 3;
   const MAX_CORRECTIONS_PER_MESSAGE = 2;
@@ -10,26 +11,7 @@
 
   let dictionaryPromise = null;
 
-  // Project vocabulary is kept separate from the general frequency dictionary.
-  const supplementalWords = [
-    "помоги", "помогите", "пожалуйста", "подскажи", "объясни",
-    "покажи", "повтори", "продолжай", "привет", "здравствуйте",
-    "сканируй", "сканирование", "сканировать", "робот", "робота",
-    "скала", "скалы", "скалу", "скале", "скалой", "скалою", "скал",
-    "скалами", "скалах",
-    "кристалл", "кристалла", "кристаллу", "кристаллом", "кристалле",
-    "кристаллы", "кристаллов", "кристаллам", "кристаллами", "кристаллах",
-    "добудь", "добудьте", "добуду", "добудет", "добудем",
-    "добыть", "добывай", "добывайте", "добываю", "добывает",
-    "добываем", "добывать", "добыча", "добычи", "добычу",
-    "ресурсы", "инвентарь", "эволюция", "грузоподъемность",
-    "грузоподъемности", "делаешь", "делаю", "делает", "делаем",
-    "делаете", "делают", "умеешь", "умею", "умеет", "умеем",
-    "умеете", "умеют", "занимаешься", "занимаюсь", "занимается",
-    "занимаемся", "занимаетесь", "поживаешь", "работаешь",
-    "думаешь", "говоришь", "отвечаешь", "сейчас", "сегодня",
-    "зачем", "почему", "какой", "какая", "какое"
-  ];
+  // Project vocabulary is maintained in a dedicated JSON file.
 
   const KEY_ROWS = [
     "йцукенгшщзхъ",
@@ -115,10 +97,25 @@
       dictionaryPromise = fetch(DICTIONARY_URL, {
         credentials: "same-origin",
         cache: "force-cache"
-      }).then(response => {
+      }).then(async response => {
         if (!response.ok) throw new Error("Не удалось загрузить русский словарь.");
-        return response.text();
-      }).then(source => {
+        const source = await response.text();
+        let projectEntries = [];
+        try {
+          const projectResponse = await fetch(PROJECT_DICTIONARY_URL, {
+            credentials: "same-origin",
+            cache: "force-cache"
+          });
+          if (projectResponse.ok) {
+            const projectDictionary = await projectResponse.json();
+            if (projectDictionary && Array.isArray(projectDictionary.entries)) {
+              projectEntries = projectDictionary.entries;
+            }
+          }
+        } catch (error) {
+          console.warn("[Knowcraft assistant] Project typo dictionary unavailable:", error);
+        }
+
         const frequencies = new Map();
         const deleteIndex = new Map();
 
@@ -136,12 +133,16 @@
           if (frequencies.size >= MAX_DICTIONARY_WORDS) break;
         }
 
-        for (const rawWord of supplementalWords) {
-          const word = normalizeWord(rawWord);
-          if (frequencies.has(word)) continue;
-          frequencies.set(word, 50000);
-          for (const signature of deleteVariants(word)) {
-            addIndexEntry(deleteIndex, signature, word);
+        // Project terms and their explicit inflections are valid vocabulary.
+        for (const entry of projectEntries) {
+          const forms = Array.isArray(entry.forms) ? entry.forms : [];
+          for (const rawForm of [entry.lemma, ...forms]) {
+            const word = normalizeWord(rawForm);
+            if (!/^[а-я]{2,}$/u.test(word) || frequencies.has(word)) continue;
+            frequencies.set(word, 50000);
+            for (const signature of deleteVariants(word)) {
+              addIndexEntry(deleteIndex, signature, word);
+            }
           }
         }
 

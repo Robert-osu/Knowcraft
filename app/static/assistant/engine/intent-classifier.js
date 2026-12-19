@@ -105,17 +105,14 @@
       const vectors = await root.embedAssistantTexts(phrases, "passage: ");
       let offset = 0;
 
-      return categories.map(category => {
+      return categories.flatMap(category => {
         const categoryVectors = vectors.slice(offset, offset + examples[category].length);
         offset += examples[category].length;
-
-        const centroid = new Array(categoryVectors[0]?.length || 0).fill(0);
-        for (const vector of categoryVectors) {
-          for (let index = 0; index < centroid.length; index += 1) {
-            centroid[index] += vector[index];
-          }
-        }
-        return { intent: category, vector: normalize(centroid) };
+        return categoryVectors.map((vector, index) => ({
+          intent: category,
+          example: examples[category][index],
+          vector
+        }));
       });
     })().catch(error => {
       prototypesPromise = null;
@@ -156,7 +153,7 @@
 
   function findDirectIntent(text) {
     for (const group of directPhrases) {
-      if (group.phrases.some(phrase => text === phrase || text.startsWith(phrase + " "))) {
+      if (group.phrases.some(phrase => text === phrase)) {
         return group.intent;
       }
     }
@@ -337,10 +334,19 @@
       buildPrototypes()
     ]);
 
-    const ranked = prototypes.map(item => ({
+    const exampleScores = prototypes.map(item => ({
       intent: item.intent,
+      example: item.example,
       score: dot(queryVector, item.vector)
-    })).sort((a, b) => b.score - a.score);
+    }));
+    const ranked = [...new Set(exampleScores.map(item => item.intent))].map(intent => {
+      const matches = exampleScores.filter(item => item.intent === intent)
+        .sort((a, b) => b.score - a.score);
+      // Keep the strongest example, with a small contribution from the second
+      // match when two distinct examples support the same intent.
+      const score = matches[0].score * 0.8 + (matches[1]?.score || 0) * 0.2;
+      return { intent, score, examples: matches.slice(0, 2) };
+    }).sort((a, b) => b.score - a.score);
 
     const best = ranked[0];
     const second = ranked[1];

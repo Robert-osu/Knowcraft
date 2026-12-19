@@ -247,7 +247,7 @@
 
   function findCountFact(facts) {
     const properties=facts?.numericProperties||{};
-    const countKeys=new Set(["count","quantity","objectcount","entitycount","totalcount","total"]);
+    const countKeys=new Set(["count","quantity","objectcount","entitycount","totalcount"]);
     for(const [key,record] of Object.entries(properties)){
       if(!record||!Number.isFinite(record.value))continue;
       const normalizedKey=normalize(key).replace(/[\s_-]+/gu,"");

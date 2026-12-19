@@ -217,8 +217,9 @@
     // A resource verb anywhere in a sentence is not enough to start an action.
     // Accept only clear imperatives or explicit requests addressed to the assistant.
     const imperativeVerbs = new Set([
-      "добудь", "добуди", "добывай", "копай", "выкопай",
-      "разрушь", "сломай"
+      "добудь", "добуди", "добывай", "добыть", "добывать",
+      "копай", "копать", "выкопай", "выкопать",
+      "разрушь", "разрушить", "сломай", "сломать"
     ]);
     const imperativeIndex = tokens.findIndex(token => imperativeVerbs.has(token));
     const explicitRequest = /^(?:(?:ты )?(?:сможешь|можешь)|пожалуйста (?:сможешь|можешь)) (?:мне )?(?:пожалуйста )?(?:добыть|найти и добыть|добудь|добуди|добывай|копать|копай|выкопать|выкопай|разрушить|разрушь|сломать|сломай)\b/.test(text)

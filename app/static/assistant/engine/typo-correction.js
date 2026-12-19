@@ -22,12 +22,12 @@
   ];
 
   const CONTEXT_PATTERNS = [
-    { pattern: /\bкакая(?:\s+\S+){0,3}\s+помо[щш]ь?\b/u, expected: "помощь", weight: 7 },
-    { pattern: /\bдобудь\s+кристал{1,2}\b/u, expected: "добудь", weight: 7 },
-    { pattern: /\bчто\s+ты\s+уме[её]ш[ьъ]?\b/u, expected: "умеешь", weight: 7 },
-    { pattern: /\bрасс?кажи\s+о\s+себе\b/u, expected: "расскажи", weight: 5 },
-    { pattern: /\bдобуд[ьи]?\s+кристал{1,2}\b/u, expected: "кристалл", weight: 6 },
-    { pattern: /\bдобуд[ьи]?\s+скал[ауые]?\b/u, expected: "скалу", weight: 5 }
+    { pattern: /(?:^|[^а-яё])какая(?:\s+\S+){0,3}\s+помо[щш]ь?(?=$|[^а-яё])/u, expected: "помощь", weight: 7 },
+    { pattern: /(?:^|[^а-яё])добудь\s+кристал{1,2}(?=$|[^а-яё])/u, expected: "добудь", weight: 7 },
+    { pattern: /(?:^|[^а-яё])что\s+ты\s+уме[её]ш[ьъ]?(?=$|[^а-яё])/u, expected: "умеешь", weight: 7 },
+    { pattern: /(?:^|[^а-яё])расс?кажи\s+о\s+себе(?=$|[^а-яё])/u, expected: "расскажи", weight: 5 },
+    { pattern: /(?:^|[^а-яё])добуд[ьи]?\s+кристал{1,2}(?=$|[^а-яё])/u, expected: "кристалл", weight: 6 },
+    { pattern: /(?:^|[^а-яё])добуд[ьи]?\s+скал[ауые]?(?=$|[^а-яё])/u, expected: "скалу", weight: 5 }
   ];
 
   function normalizeWord(value) {
@@ -1108,7 +1108,7 @@
               minimumMargin = originalIsKnown ? 1.5 : 0.45;
               minimumScore = originalIsKnown ? 7 : 2.2;
             } else {
-              if (word.length < 6 || candidate.frequency < 10000) continue;
+              if (word.length < 5 || candidate.frequency < 10000) continue;
               minimumMargin = 1.4;
               minimumScore = 4.2;
             }

@@ -55,16 +55,7 @@
   }
 
   let requestId = 0;
-  let activeCommandTaskId = null;
-  let activeCommandRequestId = null;
-
   let responseCollector = null;
-
-  async function waitForCompoundTask(gameAgent, task, currentRequest) {
-    if (!task?.taskId || typeof gameAgent.waitForIdle !== "function") return;
-    await gameAgent.waitForIdle();
-    if (currentRequest !== requestId) return;
-  }
 
   function respond(text, options = {}) {
     const output = options.vary && typeof root.varyResponse === "function"
@@ -142,9 +133,7 @@
         return;
       }
       try {
-        activeCommandTaskId = null;
-        activeCommandRequestId = null;
-        await gameAgent.cancel();
+        await root.commandExecutor.cancel(gameAgent);
         if (currentRequest !== requestId) return;
         respond("Остановила все текущие действия робота и дождалась выключения добычи.");
       } catch (error) {
@@ -167,69 +156,15 @@
       }
 
       if (classification.intent === "command") {
-        const gameAgent = window.KnowcraftGameAgent;
-        const command = classification.command;
-        if (!command || typeof gameAgent?.submitTask !== "function") {
-          respond("Игровой исполнитель пока не готов. Попробуй повторить команду после загрузки мира.");
-          return;
-        }
-
-        try {
-          if (command.action === "save_location") {
-            if (typeof gameAgent.saveLocation !== "function") {
-              respond("Сохранение координат пока недоступно.");
-              return;
-            }
-            const task = gameAgent.saveLocation(command.args?.name);
-            activeCommandTaskId = task.taskId;
-            activeCommandRequestId = currentRequest;
-            respond("Сохраняю текущие координаты под именем «" + command.args.name + "»…");
-            if (event.detail?.compoundPart) await waitForCompoundTask(gameAgent, task, currentRequest);
-            return;
+        await root.commandExecutor.execute(
+          classification.command,
+          window.KnowcraftGameAgent,
+          currentRequest,
+          {
+            compoundPart: Boolean(event.detail?.compoundPart),
+            isCurrentRequest: value => value === requestId
           }
-          if (command.action === "move_to" || command.action === "go_to_location") {
-            activeCommandTaskId = null;
-            activeCommandRequestId = null;
-            await gameAgent.cancel();
-            if (currentRequest !== requestId) return;
-            const task = gameAgent.submitTask(command.action, command.args || {});
-            activeCommandTaskId = task.taskId;
-            activeCommandRequestId = currentRequest;
-            if (command.action === "move_to") {
-              respond("Прокладываю путь к координатам " + command.args.x + ", " + command.args.y + "…");
-            } else {
-              respond("Ищу точку «" + command.args.name + "» и прокладываю маршрут…");
-            }
-            if (event.detail?.compoundPart) await waitForCompoundTask(gameAgent, task, currentRequest);
-            return;
-          }
-          if (command.action === "mine") {
-            if (typeof gameAgent.mineNearest !== "function") {
-              respond("Команда добычи пока недоступна.");
-              return;
-            }
-            // A new mining request replaces the previous autonomous task.
-            // Cancel first so the old task cannot block the new one in the runtime queue.
-            activeCommandTaskId = null;
-            activeCommandRequestId = null;
-            await gameAgent.cancel();
-            if (currentRequest !== requestId) return;
-            const task = gameAgent.mineNearest(command.args?.types || ["crystal", "rock"]);
-            activeCommandTaskId = task.taskId;
-            activeCommandRequestId = currentRequest;
-            const target = command.args?.types || [];
-            const targetLabel = target.length === 1
-              ? (target[0] === "crystal" ? "кристалл" : "скалу")
-              : "ближайшие ресурсы";
-            respond("Приняла. Ищу " + targetLabel + " и начинаю добычу.");
-            if (event.detail?.compoundPart) await waitForCompoundTask(gameAgent, task, currentRequest);
-            return;
-          }
-          respond("Я распознала команду, но пока не умею выполнять это действие.");
-        } catch (error) {
-          console.error("[Knowcraft assistant] Game command failed:", error);
-          respond("Не получилось запустить действие: " + (error?.message || "неизвестная ошибка"));
-        }
+        );
         return;
       }
 
@@ -305,6 +240,16 @@
     }
   }
 
+  root.commandExecutor = root.commandExecutor || window.KnowcraftAssistant.commandExecutor;
+  const commandExecutor = root.commandExecutor.create({
+    respond,
+    respondForTask,
+    onInterrupted() {
+      requestId += 1;
+      respondOutsideCollector("Отменила своё действие — ты перехватил управление роботом.");
+    }
+  });
+
   async function handleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
@@ -334,65 +279,6 @@
     const combined = answers.map((answer, index) => (index + 1) + ". " + answer).join("\n\n");
     respond(combined);
   }
-
-  window.addEventListener("knowcraft:agent-status", event => {
-    const status = event.detail || {};
-    if (activeCommandTaskId == null) return;
-
-    const result = status.lastResult;
-    if (result?.taskId === activeCommandTaskId) {
-      const taskRequestId = activeCommandRequestId;
-      activeCommandTaskId = null;
-      activeCommandRequestId = null;
-      const details = result.result || {};
-      if (result.action === "mine" && details.mined) {
-        respondForTask(taskRequestId, "Готово! Ресурс добыт.");
-      } else if ((result.action === "move_to" || result.action === "go_to_location") && details.reached) {
-        // go_to_location wraps the movement result; inspect its nested destination
-        // and stopping tile so saved blocked locations are reported accurately too.
-        const movement = details.movement || details;
-        const location = details.location;
-        const destination = movement.destination || (location
-          ? { x: location.tileX, y: location.tileY }
-          : details.destination);
-        const label = result.action === "go_to_location"
-          ? "«" + (location?.name || "сохранённой точке") + "»"
-          : destination.x + ", " + destination.y;
-        const stoppingAt = movement.stoppingAt;
-        const stoppedAdjacent = stoppingAt && destination
-          && (stoppingAt.x !== destination.x || stoppingAt.y !== destination.y);
-
-        if (stoppedAdjacent) {
-          const actualPosition = stoppingAt.x + ", " + stoppingAt.y;
-          respondForTask(taskRequestId, "Точка " + label + " занята или недоступна. Я подошла к ней и остановилась рядом, на координатах " + actualPosition + ".");
-        } else {
-          respondForTask(taskRequestId, "Я пришла к точке " + label + ".");
-        }
-      } else if (result.action === "save_location" && details.saved) {
-        const point = details.location;
-        respondForTask(taskRequestId, "Запомнила «" + point.name + "»: координаты " + point.tileX + ", " + point.tileY + ". Точка сохранена для этого мира.");
-      } else {
-        respondForTask(taskRequestId, "Действие завершилось, но я не смогла подтвердить результат.");
-      }
-      return;
-    }
-
-    const failure = status.lastError;
-    if (failure?.taskId === activeCommandTaskId) {
-      const taskRequestId = activeCommandRequestId;
-      activeCommandTaskId = null;
-      activeCommandRequestId = null;
-      respondForTask(taskRequestId, "Не удалось выполнить команду: " + failure.message);
-    }
-  });
-
-  window.addEventListener("knowcraft:agent-interrupted", () => {
-    if (activeCommandTaskId == null) return;
-    activeCommandTaskId = null;
-    activeCommandRequestId = null;
-    requestId += 1;
-    respondOutsideCollector("Отменила своё действие — ты перехватил управление роботом.");
-  });
 
   window.addEventListener("knowcraft:assistant-query", handleQuestion);
   root.ready = true;

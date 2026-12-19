@@ -52,6 +52,18 @@ accentor = package.accentor
 describe_component("ACCENTOR", accentor.accentor)
 describe_component("HOMOSOLVER", accentor.homosolver)
 
+print("\\nACCENTOR SOURCE:")
+print(inspect.getsource(type(accentor.accentor)))
+print("\\nHOMOSOLVER SOURCE:")
+print(inspect.getsource(type(accentor.homosolver)))
+print("\\nTOKENIZER:")
+tokenizer = accentor.homosolver.tokenizer
+print("CLASS:", type(tokenizer).__module__ + "." + type(tokenizer).__name__)
+for key, value in vars(tokenizer).items():
+    value_type = f"{type(value).__module__}.{type(value).__name__}"
+    details = f", size={len(value)}" if hasattr(value, "__len__") else ""
+    print(f"  {key}: {value_type}{details}")
+
 speaker = torch.tensor([1], dtype=torch.long)
 text = "Привет, мир."
 

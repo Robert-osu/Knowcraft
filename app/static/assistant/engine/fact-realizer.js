@@ -38,6 +38,7 @@
       lemma: grammar.lemma || facts.name,
       subject,
       kind,
+      kindParts: !plural && Array.isArray(grammar.kindParts) ? grammar.kindParts : null,
       through: plural ? "через них" : gender === "f" ? "через неё" : "через него",
       object: plural ? "их" : gender === "f" ? "её" : gender === "m" || gender === "n" ? "его" : "этот объект",
       pronoun: plural ? "они" : gender === "f" ? "она" : gender === "n" ? "оно" : "он",
@@ -86,6 +87,16 @@
   function capitalize(value) {
     const text = String(value || "");
     return text ? text[0].toLocaleUpperCase("ru") + text.slice(1) : text;
+  }
+
+  async function realizeKind(entity) {
+    if (!Array.isArray(entity.kindParts) || typeof root.morphologyEngine?.realizePhrase !== "function") return entity.kind;
+    try {
+      return await root.morphologyEngine.realizePhrase(entity.kindParts);
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Description phrase realization unavailable:", error);
+      return entity.kind;
+    }
   }
 
   async function realizeOccupancy(entity) {
@@ -174,7 +185,7 @@
     let text = "";
 
     if (type === "description") {
-      text = entity.subject + " — " + entity.kind + ".";
+      text = entity.subject + " — " + await realizeKind(entity) + ".";
       if (propertyClauses.length) text += " " + capitalize(propertyClauses[0]) + (propertyClauses.length > 1 ? ", " + propertyClauses.slice(1).join(", ") : "") + ".";
     } else if (type === "properties") {
       if (!propertyClauses.length) return null;

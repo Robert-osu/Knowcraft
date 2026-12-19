@@ -255,6 +255,7 @@
     const verbIndex = words.findIndex(word => mining.command_forms.includes(word));
     const hasExplicitRequest = Boolean(explicitRequestMatch);
     const hasImperative = verbIndex === 0 || (verbIndex === 1 && words[0] === "пожалуйста");
+    if (isModal && verbIndex < 0) return null;
     if (!isModal && !hasExplicitRequest && !hasImperative) return null;
     if (words.includes("не")) return null;
 

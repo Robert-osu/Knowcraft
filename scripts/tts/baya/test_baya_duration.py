@@ -85,7 +85,7 @@ class Pitch(nn.Module):
         super().__init__()
         self.embedding = nn.Embedding(47, 64)
         self.speaker_embedding = nn.Embedding(5, 64)
-        self.type_embedding = nn.Embedding(6, 64)
+        self.type_embedding = nn.Embedding(12, 64)
         self.pos_scale = nn.Parameter(torch.zeros(1))
         self.register_buffer("pe", torch.zeros(5000, 1, 64))
 

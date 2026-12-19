@@ -52,7 +52,8 @@
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-worker-3");
-  versionedScripts.push("/static/assistant/assistant.js?v=assistant-15");
+  versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-1");
+  versionedScripts.push("/static/assistant/assistant.js?v=assistant-16");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-1");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

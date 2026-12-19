@@ -13,6 +13,50 @@
       || /^(?:подробнее|расскажи подробнее|а подробнее|что насчет (?:него|нее|этого|этой|них)|а насчет (?:него|нее|этого|этой|них)|а почему так|почему так|а зачем так|что дальше|а дальше)$/.test(text);
   }
 
+
+  // Resolve a short elliptical question only against the immediately preceding
+  // assistant turn. A second user turn invalidates that antecedent.
+  function resolveEllipticalQuestion(value) {
+    const normalized = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
+      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\\s+/g, " ");
+    const context = root.conversationMemory?.getContext?.();
+    const recent = context?.recent || [];
+    if (recent.length < 2 || recent.at(-1)?.role !== "user" || recent.at(-2)?.role !== "assistant") return null;
+    const previous = String(recent.at(-2).text || "").replace(/\\s+/g, " ").trim();
+    if (!previous || previous.length > 420) return null;
+
+    const patterns = [
+      { test: /^(?:а )?какая$/, verbs: /(?:предложить|нужна|оказать|подобрать)\\s+(?:тебе\\s+)?(помощь|поддержку|подсказку|информацию|механику|команду|характеристику)\\b/i },
+      { test: /^(?:а )?какой$/, verbs: /(?:рассказать про|рассказать о|объяснить|предложить)\\s+(?:тебе\\s+)?(кристалл|ресурс|навык|робот|предмет|вариант|способ|инструмент)\\b/i },
+      { test: /^(?:а )?какое$/, verbs: /(?:рассказать про|рассказать о|объяснить)\\s+(?:тебе\\s+)?(действие|улучшение|направление|место)\\b/i },
+      { test: /^(?:а )?какие$/, verbs: /(?:рассказать про|рассказать о|перечислить|предложить)\\s+(?:тебе\\s+)?(навыки|ресурсы|возможности|команды|характеристики)\\b/i }
+    ];
+    for (const item of patterns) {
+      if (!item.test.test(normalized)) continue;
+      const match = previous.match(item.verbs);
+      if (match) return value.trim().replace(/[?!.]*$/, "") + " " + match[1] + "?";
+    }
+
+    if (/^(?:а )?где$/.test(normalized)) {
+      const match = previous.match(/\\b(кристалл|ресурс|робот|игрок|пещера|база|скала|руда)\\b[\\s\\S]{0,55}\\b(?:находится|расположен|расположена|лежит)\\b/i)
+        || previous.match(/\\b(?:находится|расположен|расположена|лежит)\\b[\\s\\S]{0,35}\\b(кристалл|ресурс|робот|игрок|пещера|база|скала|руда)\\b/i);
+      if (match) return "Где находится " + match[1].toLocaleLowerCase("ru") + "?";
+    }
+
+    if (/^(?:а )?зачем$/.test(normalized)) {
+      const match = previous.match(/\\b(исследовать|добывать|сканировать|улучшать|развивать|строить)\\s+([а-яё-]+(?:\\s+[а-яё-]+){0,2})/i);
+      if (match) return "Зачем " + match[1].toLocaleLowerCase("ru") + " " + match[2].toLocaleLowerCase("ru") + "?";
+    }
+
+    if (/^(?:а )?что именно$/.test(normalized)) {
+      const topic = context.topic || "";
+      if (topic) return "Что именно ты хочешь узнать о теме " + topic + "?";
+      const match = previous.match(/\\b(сканирование|добыча|эволюция|навык|кристалл|ресурс|робот|характеристика)\\b/i);
+      if (match) return "Что именно о " + match[1].toLocaleLowerCase("ru") + "?";
+    }
+    return null;
+  }
+
   function contextualizeQuestion(question, knowledge) {
     const context = root.conversationMemory?.getKnowledgeContext?.();
     if (!context) return question;
@@ -176,7 +220,7 @@
       ? await root.correctAssistantText(question)
       : { text: question, corrections: [] };
     if (currentRequest !== requestId) return;
-    const understoodQuestion = correction.text || question;
+    const understoodQuestion = correction.text || question;\n    const contextualQuestionForRouting = resolveEllipticalQuestion(understoodQuestion);\n    const routedQuestion = contextualQuestionForRouting || understoodQuestion;
     updateDiagnostic({
       stage: "corrected",
       correctedText: understoodQuestion,
@@ -190,7 +234,7 @@
       return;
     }
 
-    if (await root.dialogManager.matchesAssistantCapabilitiesRequest(understoodQuestion)) {
+    if (await root.dialogManager.matchesAssistantCapabilitiesRequest(routedQuestion)) {
       updateDiagnostic({
         stage: "classified",
         intent: "assistant_capabilities",
@@ -202,7 +246,7 @@
       return;
     }
 
-    const conversationalReply = root.conversationMemory?.resolveAssistantReply?.(understoodQuestion);
+    const conversationalReply = root.conversationMemory?.resolveAssistantReply?.(routedQuestion);
     if (conversationalReply?.type === "offer_reply") {
       respond("Можем поговорить о Knowcraft: например, о добыче ресурсов, сканировании, развитии робота, навыках или исследовании мира. Или можем обсудить что-нибудь вне игры — выбирай, что тебе интереснее.");
       return;
@@ -210,7 +254,7 @@
 
     respond("Сейчас определю, о чём ты спрашиваешь…");
     try {
-      const classification = await root.classifyIntent(question, { correction });
+      const classification = await root.classifyIntent(question, { correction, contextText: contextualQuestionForRouting || undefined });
       if (currentRequest !== requestId) return;
       updateDiagnostic({
         stage: "classified",
@@ -251,9 +295,9 @@
         return;
       }
 
-      const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || question)
+      const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || routedQuestion)
         || (conversationalReply?.type === "follow_up" ? root.conversationMemory?.getContext(question) : null);
-      const contextualFollowUp = (isContextualFollowUp(classification.correctedText || question) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
+      const contextualFollowUp = (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
       if (classification.intent !== "gameplay" && !contextualFollowUp) {
         respond("Не совсем поняла, что ты имеешь в виду. Можешь уточнить вопрос или связать его с механикой игры?");
         return;

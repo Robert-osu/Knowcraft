@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -258,6 +258,13 @@
       "presentStem": "занима",
       "pastStem": "занима",
       "imperativeStem": "занима"
+    },
+    {
+      "lemma": "выступ",
+      "category": "world",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard"
     }
   ]
 }

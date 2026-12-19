@@ -137,6 +137,7 @@
   // This prevents the embedding model from confusing "кто ты" with a game question.
   const directPhrases = [
     { intent: "identity", phrases: ["кто ты", "кто ты такой", "кто ты такая", "как тебя зовут", "что ты умеешь", "расскажи о себе"] },
+    { intent: "project_about", phrases: ["что за проект", "что за проект такой", "что это за проект", "что такое knowcraft", "что за knowcraft", "расскажи о проекте", "расскажи про проект", "для чего этот проект", "в чем идея проекта", "в чем смысл проекта"] },
     { intent: "player_identity", phrases: ["кто я", "кто я такой", "кто я такая", "что я такое", "что я за", "кем я являюсь"] },
     { intent: "thanks", phrases: ["спасибо", "спс", "благодарю", "спасибо большое"] },
     { intent: "greeting", phrases: ["привет", "здравствуй", "здравствуйте", "хай", "доброе утро", "добрый день", "добрый вечер"] },
@@ -257,7 +258,7 @@
     if (directIntent) {
       return {
         intent: directIntent,
-        mode: directIntent === "identity" || directIntent === "player_identity" ? "information" : "conversation",
+        mode: directIntent === "identity" || directIntent === "player_identity" || directIntent === "project_about" ? "information" : "conversation",
         score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+phrase" : "phrase",
         morphologyText,

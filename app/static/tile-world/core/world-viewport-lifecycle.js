@@ -221,10 +221,12 @@
           position: absolute;
           right: calc(100% - 4px);
           bottom: 162px;
-          width: calc(var(--assistant-panel-base, 220px) + 18px);
-          min-height: 76px;
+          width: calc(var(--assistant-panel-base, 280px) + 18px);
+          min-height: 90px;
+          padding: 4px 2px;
+          box-sizing: border-box;
           color: #e8fbff;
-          font: 500 14px/1.5 system-ui, sans-serif;
+          font: 500 15px/1.55 system-ui, sans-serif;
           letter-spacing: 0.01em;
           overflow-wrap: anywhere;
           pointer-events: none;
@@ -255,11 +257,11 @@
           position: absolute;
           z-index: 8;
           pointer-events: none;
-          left: calc(4px - var(--assistant-panel-base, 220px) - 34px);
+          left: calc(4px - var(--assistant-panel-base, 280px) - 34px);
           right: -16px;
           top: calc(100% - 280px);
           bottom: 22px;
-          width: calc(var(--assistant-panel-base, 220px) + 50px);
+          width: calc(var(--assistant-panel-base, 280px) + 50px);
           overflow: visible;
           color: rgba(89, 229, 255, 0.78);
           filter: drop-shadow(0 0 3px rgba(0, 234, 255, 0.12));
@@ -319,7 +321,7 @@
           position: absolute;
           top: calc(100% - 154px);
           right: calc(100% - 4px);
-          width: calc(var(--assistant-panel-base, 220px) + 18px);
+          width: calc(var(--assistant-panel-base, 280px) + 18px);
           display: flex;
           flex-direction: column;
           gap: 7px;
@@ -472,7 +474,7 @@
         "bottom:18px",
         "z-index:7",
         "width:276px",
-        "--assistant-panel-base:220px",
+        "--assistant-panel-base:280px",
         "aspect-ratio:1",
         "pointer-events:none",
         "overflow:visible",

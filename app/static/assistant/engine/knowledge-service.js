@@ -181,8 +181,8 @@
     };
   }
 
-  function buildFactAnswer(question, entry) {
-    return root.factRealizer?.buildFactAnswer(question, entry) || null;
+  async function buildFactAnswer(question, entry) {
+    return await root.factRealizer?.buildFactAnswer(question, entry) || null;
   }
 
   function evaluateLogic(facts, rules) {
@@ -309,7 +309,7 @@
     const evidence = assessKnowledgeEvidence(result);
     const answer = result.entry.verification?.status === "planned"
       ? { text: result.entry.plannedAnswer, knownParts: 0, unknownParts: 1, partial: false }
-      : (buildFactAnswer(question, result.entry) || formatEvidenceAwareAnswer(result.entry));
+      : ((await buildFactAnswer(question, result.entry)) || formatEvidenceAwareAnswer(result.entry));
     return { ...result, knowledgeEvidence: evidence, knowledgeAnswer: answer };
   }
 

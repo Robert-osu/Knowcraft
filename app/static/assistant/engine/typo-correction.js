@@ -513,6 +513,31 @@
     return score;
   }
 
+  const CONTEXT_ADVERBS = new Set([
+    "вообще", "действительно", "уже", "ещё", "еще", "сейчас",
+    "быстро", "медленно", "хорошо", "плохо", "обычно", "наверное",
+    "возможно", "точно", "просто", "почти", "тоже", "лишь", "даже",
+    "подробнее", "сильно", "довольно", "совсем", "постоянно"
+  ]);
+
+  function isAdjectiveLikeModifier(word) {
+    return /(?:ого|его|ому|ему|ыми|ими|ых|их|ой|ей|ую|юю|ая|яя|ое|ее|ые|ие|ый|ий|ым|им|ом|ем)$/u.test(word);
+  }
+
+  function isTransparentContextWord(word) {
+    return CONTEXT_ADVERBS.has(word) || isAdjectiveLikeModifier(word);
+  }
+
+  function findGoverningPreposition(words) {
+    const prepositions = /^(к|ко|без|для|из|от|до|около|у|о|об|обо|при|над|под|между)$/u;
+    for (let index = words.length - 1; index >= Math.max(0, words.length - 6); index -= 1) {
+      const word = words[index];
+      if (prepositions.test(word)) return word;
+      if (!isTransparentContextWord(word)) break;
+    }
+    return "";
+  }
+
   // Scores grammatical relations across a short phrase window, not only
   // the immediately adjacent token. This helps when adverbs or adjectives
   // separate the words that govern one another.
@@ -520,7 +545,7 @@
     const analyses = dictionary.morphologyIndex.get(normalizeWord(candidate)) || [];
     if (!analyses.length) return 0;
     const leftWords = (context.leftWords || [context.leftWord]).map(normalizeWord);
-    const preceding = leftWords.slice(-4);
+    const preceding = leftWords.slice(-6);
     const nearest = preceding[preceding.length - 1] || "";
     let bestScore = 0;
 
@@ -528,9 +553,14 @@
       const features = analysis.features || {};
       let analysisScore = 0;
       if (analysis.partOfSpeech === "verb") {
-        const subjectIndex = preceding.findLastIndex(word =>
-          /^(ты|вы|я|мы|они)$/u.test(word)
-        );
+        let subjectIndex = -1;
+        for (let index = preceding.length - 1; index >= Math.max(0, preceding.length - 6); index -= 1) {
+          if (/^(ты|вы|я|мы|они)$/u.test(preceding[index])) {
+            subjectIndex = index;
+            break;
+          }
+          if (!CONTEXT_ADVERBS.has(preceding[index])) break;
+        }
         if (subjectIndex >= 0) {
           const subject = preceding[subjectIndex];
           const compatible =
@@ -548,9 +578,7 @@
         const pluralPossible = features.number === "plural" || features.numbers?.includes("plural");
         const singularPossible = features.number === "singular" ||
           features.numbers?.includes("singular") || !features.number;
-        const governingPreposition = [...preceding].reverse().find(word =>
-          /^(к|ко|без|для|из|от|до|около|у|о|об|обо|при|над|под|между)$/u.test(word)
-        );
+        const governingPreposition = findGoverningPreposition(preceding);
         if (governingPreposition) {
           const requiredCase = /^(к|ко)$/u.test(governingPreposition) ? "dative" :
             /^(без|для|из|от|до|около|у)$/u.test(governingPreposition) ? "genitive" :

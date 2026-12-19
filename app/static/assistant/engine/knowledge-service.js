@@ -116,12 +116,14 @@
 
   function loadKnowledge() {
     if (!knowledgePromise) {
-      knowledgePromise = fetch(knowledgeUrl, { credentials: "same-origin" })
-        .then(response => {
+      knowledgePromise = Promise.all([
+        fetch(knowledgeUrl, { credentials: "same-origin" }).then(response => {
           if (!response.ok) throw new Error("Не удалось загрузить базу знаний помощника.");
           return response.json();
-        })
-        .then(data => root.knowledgeSchema?.normalize(data) || data)
+        }),
+        typeof root.loadGameOntology === "function" ? root.loadGameOntology() : Promise.resolve(null)
+      ])
+        .then(([data, ontology]) => root.knowledgeSchema?.normalize(data, ontology) || data)
         .catch(error => {
           knowledgePromise = null;
           throw error;
@@ -232,7 +234,24 @@
     buildFactAnswer,
     evaluateLogic,
     getFactRegistry(knowledge) {
-      return knowledge?.registry || root.knowledgeSchema?.buildRegistry(knowledge) || null;
+      return knowledge?.registry || root.knowledgeSchema?.buildRegistry(knowledge, knowledge?.ontology) || null;
+    },
+    getConcept(knowledge, conceptId) {
+      const registry = knowledge?.registry || this.getFactRegistry(knowledge);
+      return root.knowledgeSchema?.getConcept(registry, conceptId) || null;
+    },
+    findConcepts(knowledge, query) {
+      const registry = knowledge?.registry || this.getFactRegistry(knowledge);
+      return root.knowledgeSchema?.findConcepts(registry, query) || [];
+    },
+    getEntityFacts(knowledge, entityId, options) {
+      const registry = knowledge?.registry || this.getFactRegistry(knowledge);
+      return root.knowledgeSchema?.getEntityFacts(registry, entityId, options) || [];
+    },
+    compareEntities(knowledge, leftId, rightId) {
+      const registry = knowledge?.registry || this.getFactRegistry(knowledge);
+      return root.knowledgeSchema?.compareEntities(registry, leftId, rightId)
+        || { found: false, shared: [], different: [], unknown: [] };
     }
   });
 })();

@@ -2,13 +2,27 @@ from pathlib import Path
 import zipfile
 
 MODEL_PATH = "app/static/models/м5_6/v5_6_ru.pt"
-ARCHIVE_PATH = "ru_emph_q_public/models/accentor.py"
-OUTPUT_PATH = Path("/tmp/baya_accentor_source.py")
+OUTPUT_DIR = Path("/tmp/baya_accentor_assets")
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 with zipfile.ZipFile(MODEL_PATH) as archive:
-    source = archive.read(ARCHIVE_PATH).decode("utf-8")
+    members = archive.infolist()
+    relevant = [
+        item for item in members
+        if any(term in item.filename.lower() for term in (
+            "ngram", "exception", "accentor", "emph", "stress"
+        ))
+        or item.filename.lower().endswith((".gz", ".txt"))
+    ]
 
-OUTPUT_PATH.write_text(source, encoding="utf-8")
-print(f"Extracted: {ARCHIVE_PATH}")
-print(f"Saved to: {OUTPUT_PATH}")
-print(f"Lines: {len(source.splitlines())}")
+    print(f"Archive members: {len(members)}")
+    print(f"Relevant members: {len(relevant)}")
+    for item in relevant:
+        print(f"{item.file_size:>12}  {item.filename}")
+
+    source_path = "ru_emph_q_public/tts_package/multi_acc_v3_package.py"
+    if source_path in archive.namelist():
+        source = archive.read(source_path).decode("utf-8")
+        output = OUTPUT_DIR / "multi_acc_v3_package.py"
+        output.write_text(source, encoding="utf-8")
+        print(f"\nPackage source saved: {output}")

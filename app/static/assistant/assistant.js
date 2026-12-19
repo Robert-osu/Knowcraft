@@ -297,7 +297,7 @@
 
       const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || routedQuestion)
         || (conversationalReply?.type === "follow_up" ? root.conversationMemory?.getContext(question) : null);
-      const contextualFollowUp = (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
+      const contextualFollowUp = Boolean(contextualQuestionForRouting) || (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
       if (classification.intent !== "gameplay" && !contextualFollowUp) {
         respond("Не совсем поняла, что ты имеешь в виду. Можешь уточнить вопрос или связать его с механикой игры?");
         return;

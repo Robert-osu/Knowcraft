@@ -193,7 +193,87 @@
     };
   }
 
+  function buildConceptComparison(question, knowledge) {
+    const q = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
+    if (!/(чем|разниц|отлич|сравн|общее|похож)/.test(q)) return null;
+    const registry = knowledge?.registry || root.knowledgeSchema?.buildRegistry(knowledge, knowledge?.ontology);
+    const concepts = registry?.concepts || [];
+    const matches = [];
+    for (const concept of concepts) {
+      if (concept.type !== "entity") continue;
+      const aliases = [concept.name, ...(concept.aliases || [])]
+        .filter(value => String(value || "").trim().length >= 3)
+        .sort((a, b) => String(b).length - String(a).length);
+      const matchedAlias = aliases.find(alias =>
+        q.includes(String(alias).toLocaleLowerCase("ru").replace(/ё/g, "е"))
+      );
+      if (matchedAlias && !matches.some(item => item.id === concept.id)) {
+        matches.push({ id: concept.id, name: concept.name, alias: matchedAlias.length });
+      }
+    }
+    matches.sort((a, b) => b.alias - a.alias);
+    if (matches.length !== 2) return null;
+    const comparison = root.knowledgeSchema?.compareEntities(registry, matches[0].id, matches[1].id);
+    if (!comparison?.found) return null;
+
+    const propertyText = (key, value, both = false) => {
+      const subject = both ? "оба объекта" : "этот объект";
+      if (key === "properties.minable") return value ? (both ? "оба объекта можно добывать" : subject + " можно добывать") : (both ? "ни один из объектов нельзя добывать" : subject + " нельзя добывать");
+      if (key === "properties.passable") return value ? (both ? "через оба объекта можно пройти" : "через этот объект можно пройти") : (both ? "через оба объекта пройти нельзя" : "через этот объект пройти нельзя");
+      if (key === "properties.occupiesCell") return value ? (both ? "оба объекта занимают по одной клетке" : "объект занимает одну клетку") : (both ? "ни один из объектов не занимает отдельную клетку" : "объект не занимает отдельную клетку");
+      return null;
+    };
+
+    const shared = comparison.shared.map(item => propertyText(item.key, item.value, true)).filter(Boolean);
+    const differences = comparison.different.map(item => {
+      const left = propertyText(item.key, item.left, false);
+      const right = propertyText(item.key, item.right, false);
+      return left && right ? matches[0].name + ": " + left + "; " + matches[1].name + ": " + right : null;
+    }).filter(Boolean);
+    const parts = [];
+    if (shared.length) parts.push("Общее: " + shared.join("; ") + ".");
+    if (differences.length) parts.push("Различия: " + differences.join("; ") + ".");
+    if (!differences.length) parts.push("Подтверждённых различий по известным свойствам пока нет.");
+    if (comparison.unknown.length) parts.push("По некоторым другим свойствам данных недостаточно для сравнения.");
+    if (!shared.length && !differences.length) {
+      return {
+        text: "Я распознала " + matches[0].name + " и " + matches[1].name + ", но в базе пока нет достаточных подтверждённых свойств для их сравнения.",
+        knownParts: 0, unknownParts: 1, partial: false, generated: true,
+        questionType: "concept-comparison", sourceEntryId: null
+      };
+    }
+    return {
+      text: matches[0].name + " и " + matches[1].name + ". " + parts.join(" "),
+      knownParts: shared.length + differences.length,
+      unknownParts: comparison.unknown.length ? 1 : 0,
+      partial: comparison.unknown.length > 0,
+      generated: true,
+      questionType: "concept-comparison",
+      sourceEntryId: null,
+      factProvenance: [
+        ...registry.facts.filter(fact =>
+          [matches[0].id, matches[1].id].includes(fact.entityId) &&
+          fact.verification?.status === "verified"
+        ).map(fact => fact.id)
+      ]
+    };
+  }
+
   async function findAnswer(question, knowledge) {
+    const comparisonAnswer = buildConceptComparison(question, knowledge);
+    if (comparisonAnswer) {
+      return {
+        entry: null,
+        knowledgeAnswer: comparisonAnswer,
+        knowledgeEvidence: {
+          decision: comparisonAnswer.knownParts > 0 ? "answer" : "unknown",
+          confidence: comparisonAnswer.knownParts > 0 ? 0.9 : 0,
+          reason: "ontology-backed-entity-comparison",
+          level: comparisonAnswer.knownParts > 0 ? "high" : "low"
+        },
+        method: "ontology-comparison"
+      };
+    }
     let result = null;
     if (typeof root.searchKnowledgeSemantically === "function") {
       try {

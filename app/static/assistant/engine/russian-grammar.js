@@ -217,7 +217,14 @@
 
   function mkDetCN(determiner, nounPhrase) {
     if (determiner?.category !== "Det" || nounPhrase?.category !== "CN") return null;
-    return node("CN", { ...nounPhrase, determiner });
+    return node("CN", {
+      ...nounPhrase,
+      determiner,
+      numeral: determiner.numeral?.value != null
+        ? Object.freeze({ value: Number(determiner.numeral.value), surface: determiner.numeral.surface || null })
+        : nounPhrase.numeral || null,
+      agreement: determiner.agreement || nounPhrase.agreement
+    });
   }
   function mkQuant(lemma, options = {}) {
     if (!lemma && options.kind !== "article") return null;
@@ -1227,7 +1234,17 @@
       return targetCase === "nominative" || np.grammaticalCase === targetCase
         ? np.text.trim() : null;
     }
-    if (np.cn?.numeral) return realizeNumeralCN(np.cn, np.agreement, targetCase, np.animate);
+    if (np.cn?.numeral) {
+      const phrase = await realizeNumeralCN(np.cn, np.agreement, targetCase, np.animate);
+      if (!phrase) return null;
+      if (np.cn.determiner?.quant) {
+        const det = { ...np.cn.determiner, numeral: null };
+        const quant = await realizeDeterminer(det, np.agreement, targetCase, np.animate);
+        if (quant) return phrase.split(" ").length > 1
+          ? phrase.replace(/^\S+/u, first => first + " " + quant) : quant + " " + phrase;
+      }
+      return phrase;
+    }
     const morphology = root.morphologyEngine;
     if (typeof morphology?.realizePhrase !== "function") return null;
     let parts = [];
@@ -1285,8 +1302,8 @@
     if (!realized) return null;
     if (np.cn?.determiner) {
       const determiner = await realizeDeterminer(np.cn.determiner, np.agreement, targetCase, np.animate);
-      if (!determiner) return null;
-      realized = determiner + " " + realized;
+      if (determiner == null) return null;
+      if (determiner) realized = determiner + " " + realized;
     }
     for (const item of np.cn?.relationalComplements || []) {
       const complement = await realizeNP(item.phrase, item.frame.case);

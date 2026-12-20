@@ -166,7 +166,9 @@
     const syntax = relationConfig?.relations?.[input.predicate]?.syntax;
     if (!grammar || !syntax) return null;
 
-    const subject = await toNP(input.subject, "nominative");
+    const subjectCase = syntax.kind === "relational-noun"
+      ? (syntax.subjectCase || "genitive") : "nominative";
+    const subject = await toNP(input.subject, subjectCase);
     if (!subject) return null;
 
     if (syntax.kind === "copula") {

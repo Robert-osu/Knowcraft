@@ -967,36 +967,51 @@ def create_fact(payload: FactCreate, db: Session = Depends(get_db)):
     if db.get(GraphNode, payload.subject_id) is None:
         raise HTTPException(status_code=404, detail="Узел-субъект не найден.")
     timestamp = now_iso()
-    fact = db.scalar(select(GraphFact).where(
-        GraphFact.logical_key == payload.logical_key, GraphFact.valid_to.is_(None)
-    ).order_by(GraphFact.recorded_at.desc()))
-    operation = "update" if fact else "create"
-    if fact:
-        fact.subject_id = payload.subject_id
-        fact.predicate = payload.predicate
-        fact.value_json = dump_json(payload.value)
-        fact.status = payload.status
-        fact.confidence = payload.confidence
-        fact.source_json = dump_json(payload.source)
-        fact.context_json = dump_json(payload.context)
-        fact.recorded_at = timestamp
-        fact.valid_from = None
-        fact.valid_to = None
-        fact.supersedes_id = None
-    else:
-        fact = GraphFact(
-            logical_key=payload.logical_key, subject_id=payload.subject_id,
-            predicate=payload.predicate, value_json=dump_json(payload.value),
-            status=payload.status, confidence=payload.confidence,
-            source_json=dump_json(payload.source), context_json=dump_json(payload.context),
-            recorded_at=timestamp,
-        )
-        db.add(fact)
-    record_revision(db, "fact", payload.logical_key, operation,
-                    payload.model_dump(), payload.actor)
+    # Each submission is an independent piece of evidence. Never overwrite another
+    # source's assertion under the same logical key: opposite verified values must
+    # remain available for conflict analysis and provenance.
+    fact = GraphFact(
+        logical_key=payload.logical_key, subject_id=payload.subject_id,
+        predicate=payload.predicate, value_json=dump_json(payload.value),
+        status=payload.status, confidence=payload.confidence,
+        source_json=dump_json(payload.source), context_json=dump_json(payload.context),
+        recorded_at=timestamp,
+    )
+    db.add(fact)
+    record_revision(db, "fact", payload.logical_key, "add_evidence",
+                    {**payload.model_dump(), "fact_id": fact.id}, payload.actor)
     db.commit()
     db.refresh(fact)
     return serialize_fact(fact, db.get(GraphNode, fact.subject_id))
+
+
+@router.get("/conflicts")
+def list_fact_conflicts(db: Session = Depends(get_db)):
+    """Return logical claims with independently verified, opposite boolean evidence."""
+    facts = db.scalars(select(GraphFact).where(
+        GraphFact.valid_to.is_(None),
+        GraphFact.status == "verified",
+    ).order_by(GraphFact.recorded_at.asc())).all()
+    grouped: dict[str, dict[bool, list[GraphFact]]] = {}
+    for fact in facts:
+        value = load_json(fact.value_json)
+        if not isinstance(value, bool):
+            continue
+        grouped.setdefault(fact.logical_key, {True: [], False: []})[value].append(fact)
+
+    conflicts = []
+    for logical_key, polarities in grouped.items():
+        if not polarities[True] or not polarities[False]:
+            continue
+        conflicts.append({
+            "logical_key": logical_key,
+            "truth": "conflict",
+            "asserts": [serialize_fact(item, db.get(GraphNode, item.subject_id))
+                        for item in polarities[True]],
+            "refutes": [serialize_fact(item, db.get(GraphNode, item.subject_id))
+                        for item in polarities[False]],
+        })
+    return {"count": len(conflicts), "conflicts": conflicts}
 
 
 @router.post("/relations")

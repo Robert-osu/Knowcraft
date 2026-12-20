@@ -71,6 +71,13 @@ def store_dialogue_turn(payload: DialogueTurnPayload, db: Session = Depends(get_
             id=payload.turn_id, session_id=payload.session_id, role=payload.role,
             text=payload.text.strip(), topic=payload.topic, created_at=now_iso(),
         ))
+        db.flush()
+        old_ids = db.scalars(
+            select(DialogueTurn.id).where(DialogueTurn.session_id == payload.session_id)
+            .order_by(DialogueTurn.created_at.desc(), DialogueTurn.id.desc()).offset(1000)
+        ).all()
+        if old_ids:
+            db.query(DialogueTurn).filter(DialogueTurn.id.in_(old_ids)).delete(synchronize_session=False)
         db.commit()
     return {"stored": True, "duplicate": existing is not None}
 

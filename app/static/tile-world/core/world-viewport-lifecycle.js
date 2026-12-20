@@ -46,6 +46,7 @@
     let assistantSpriteStyle = null;
     let assistantWorldActive = true;
     let assistantAnimationEnabled = false;
+    let assistantSpeechActive = false;
     let assistantHolderPositionChanged = false;
     let assistantAnimationElapsed = 0;
     let assistantAnimationLastTime = null;
@@ -147,7 +148,7 @@
       assistantDialogText.textContent = assistantMessageCharacters.slice(0, visibleCharacters).join("");
       assistantDialogText.scrollTop = assistantDialogText.scrollHeight;
 
-      if (visibleCharacters >= assistantMessageCharacters.length) {
+      if (visibleCharacters >= assistantMessageCharacters.length && !assistantSpeechActive) {
         renderAssistantFrame(assistantFrameCount - 1);
         assistantAnimationEnabled = false;
         assistantAnimationLastTime = null;
@@ -195,6 +196,28 @@
       assistantDialogText.textContent = "";
       renderAssistantFrame(0);
       assistantAnimationEnabled = true;
+      syncAssistantAnimation();
+    }
+
+    function handleAssistantSpeechStart() {
+      assistantSpeechActive = true;
+      if (assistantMessageCharacters.length) {
+        assistantAnimationEnabled = true;
+        syncAssistantAnimation();
+      }
+    }
+
+    function handleAssistantSpeechEnd() {
+      assistantSpeechActive = false;
+      const textFinished = assistantAnimationElapsed >= assistantMessageCharacters.length * assistantTypingInterval;
+      if (textFinished) {
+        assistantAnimationEnabled = false;
+        assistantAnimationLastTime = null;
+        if (assistantSprite) {
+          renderAssistantFrame(assistantFrameCount - 1);
+          assistantSprite.classList.add("is-paused");
+        }
+      }
       syncAssistantAnimation();
     }
 
@@ -756,6 +779,8 @@
       document.addEventListener("visibilitychange", syncAssistantAnimation);
       window.addEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
       window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
+      window.addEventListener("knowcraft:assistant-speech-start", handleAssistantSpeechStart);
+      window.addEventListener("knowcraft:assistant-speech-end", handleAssistantSpeechEnd);
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
     }
 
@@ -1423,6 +1448,8 @@
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
         window.removeEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
         window.removeEventListener("knowcraft:assistant-message", handleAssistantMessage);
+        window.removeEventListener("knowcraft:assistant-speech-start", handleAssistantSpeechStart);
+        window.removeEventListener("knowcraft:assistant-speech-end", handleAssistantSpeechEnd);
         assistantAnimationEnabled = false;
         if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
         assistantAnimationRaf = 0;

@@ -3201,7 +3201,7 @@
       "id": "verb-conjugation-classes",
       "label": "Классы спряжения и личные формы глагола",
       "status": "partial",
-      "evidence": "morphology-engine.js: principalParts (1sg/3sg), GF conjugation I/I'/II endings, explicit past/imperative stems; lexicon annotations remain limited"
+      "evidence": "morphology-engine.js: GF makeVerbPresFut personal endings for I/I'/II, explicit 1sg/3sg principal parts, past stem and imperative metadata; lexical annotations expanded to regular and irregular verbs. Full Zaliznyak index families and accent classes remain incomplete."
     },
     {
       "id": "verb-stem-alternations",
@@ -3231,7 +3231,7 @@
       "id": "verb-imperative",
       "label": "Образование повелительного наклонения по парадигмам",
       "status": "partial",
-      "evidence": "morphology-engine.js"
+      "evidence": "morphology-engine.js: GF makeVerbImp decision structure via explicit imperativeBase, imperativeStress and conjugationType; legacy explicit imperativeStem and full forms retained. Complete Zaliznyak stress/index coverage remains."
     },
     {
       "id": "verb-passive-voice",

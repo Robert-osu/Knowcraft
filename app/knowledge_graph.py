@@ -1015,12 +1015,15 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
     if any(item is None or item.status != "verified" for item in premises):
         raise HTTPException(status_code=409, detail="Все использованные предпосылки должны быть подтверждены.")
     timestamp = now_iso()
-    fact = db.scalar(select(GraphFact).where(
+    candidates = db.scalars(select(GraphFact).where(
         GraphFact.logical_key == payload.logical_key,
         GraphFact.value_json == dump_json(payload.value),
         GraphFact.valid_to.is_(None),
-        GraphFact.source_json.like('%"type":"logical-derivation"%'),
-    ).order_by(GraphFact.recorded_at.desc()))
+    ).order_by(GraphFact.recorded_at.desc())).all()
+    fact = next((
+        item for item in candidates
+        if load_json(item.source_json, {}).get("type") == "logical-derivation"
+    ), None)
     if fact is None:
         fact = GraphFact(
             logical_key=payload.logical_key, subject_id=payload.subject_id,

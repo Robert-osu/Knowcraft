@@ -22,6 +22,9 @@
       },
       "questionFocus": [
         "classification"
+      ],
+      "subjectRoleAliases": [
+        "*"
       ]
     },
     "belongs_to": {
@@ -361,5 +364,11 @@
         "Какие задачи способен выполнять этот помощник?"
       ]
     }
-  ]
+  ],
+  "composition": {
+    "maxDepth": 2,
+    "maxSupportingFacts": 3,
+    "requireRoleContinuity": true,
+    "allowUniversalSubjectRole": true
+  }
 }

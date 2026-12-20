@@ -174,7 +174,7 @@
   function mkNum(value) {
     const number = Number(value);
     return Number.isInteger(number) && CARDINALS[number]
-      ? node("Num", { value: number, number: number === 1 ? "singular" : "plural", surface: CARDINALS[number].masculine }) : null;
+      ? node("Num", { value: number, number: number === 1 ? "singular" : "plural" }) : null;
   }
 
   function mkNumCN(numeral, nounPhrase) {
@@ -193,8 +193,9 @@
       3: { nominative: "три", accusative: animateAccusative ? "трёх" : "три" },
       4: { nominative: "четыре", accusative: animateAccusative ? "четырёх" : "четыре" }
     };
-    const numeral = cn.numeral.surface || numeralForms[value]?.[grammaticalCase] || CARDINALS[value].plural;
-    const nounNumber = value === 1 ? "singular" : value <= 4 ? "singular" : "plural";
+    const numeral = cn.numeral.surface || numeralForms[value]?.[grammaticalCase] || CARDINALS[value]?.plural;
+    if (!numeral) return null;
+    const nounNumber = value === 1 ? "singular" : value <= 4 && !animateAccusative ? "singular" : "plural";
     const nounCase = value === 1 ? grammaticalCase : "genitive";
     const morphology = root.morphologyEngine;
     if (typeof morphology?.realizePhrase !== "function") return null;
@@ -203,9 +204,9 @@
       lemma: modifier.lemma, partOfSpeech: "adjective", agreeWith: headIndex,
       features: value === 1
         ? { case: grammaticalCase, number: "singular", gender, animate }
-        : { case: "genitive", number: "plural", gender, animate: false }
+        : { case: "genitive", number: "plural", gender, animate: animateAccusative }
     }));
-    parts.push({ lemma: cn.head.lemma, partOfSpeech: "noun", features: { case: nounCase, number: nounNumber, animate: false } });
+    parts.push({ lemma: cn.head.lemma, partOfSpeech: "noun", features: { case: nounCase, number: nounNumber, animate: animateAccusative } });
     const noun = String(await morphology.realizePhrase(parts) || "").trim();
     return noun ? numeral + " " + noun : null;
   }

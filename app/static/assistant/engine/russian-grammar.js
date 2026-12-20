@@ -408,13 +408,42 @@
     return node("Adv", { text: String(text) });
   }
 
-  const SUBORDINATORS = new Set(["когда", "пока", "прежде чем", "после того как", "потому что", "так как", "если", "если бы", "хотя", "несмотря на то что", "чтобы", "для того чтобы"]);
+  const SUBORDINATORS = new Set([
+    "когда", "пока", "прежде чем", "перед тем как", "до того как",
+    "после того как", "как только", "едва", "в то время как",
+    "потому что", "так как", "если", "если бы", "хотя",
+    "несмотря на то что", "чтобы", "для того чтобы"
+  ]);
+  const TEMPORAL_RELATIONS = Object.freeze({
+    "когда": "overlap",
+    "пока": "simultaneous",
+    "прежде чем": "posterior",
+    "перед тем как": "posterior",
+    "до того как": "posterior",
+    "после того как": "anterior",
+    "как только": "anterior",
+    "едва": "anterior",
+    "в то время как": "simultaneous"
+  });
+  function resolveTemporalRelation(conjunction, explicitRelation = null) {
+    if (explicitRelation != null) {
+      return ["simultaneous", "anterior", "posterior", "overlap"].includes(explicitRelation)
+        ? explicitRelation : null;
+    }
+    return TEMPORAL_RELATIONS[normalize(conjunction)] || null;
+  }
   function mkAdvCl(conjunction, sentence, options = {}) {
     const marker = normalize(conjunction);
     if (!SUBORDINATORS.has(marker) || sentence?.category !== "S") return null;
-    const temporalRelation = options.temporalRelation || null;
-    if (temporalRelation && !["simultaneous", "anterior", "posterior", "overlap"].includes(temporalRelation)) return null;
-    return node("AdvCl", { conjunction: marker, sentence, temporalRelation });
+    const temporalRelation = resolveTemporalRelation(marker, options.temporalRelation);
+    if (options.temporalRelation != null && !temporalRelation) return null;
+    return node("AdvCl", {
+      conjunction: marker,
+      sentence,
+      temporalRelation,
+      temporalRelationSource: options.temporalRelation ? "explicit" : temporalRelation ? "conjunction" : null,
+      temporalScope: temporalRelation ? "subordinate-to-matrix-event" : null
+    });
   }
 
   function mkGerund(verb, options = {}) {
@@ -750,6 +779,7 @@
     getVerb,
     mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkNum, mkNumCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
     mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
+    resolveTemporalRelation,
     realizeNP, realizePP
   });
 })();

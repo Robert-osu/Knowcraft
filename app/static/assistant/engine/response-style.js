@@ -40,16 +40,16 @@
       || /^\s*\d+[.)]\s/mu.test(text)) return text;
 
     let result = text.trim();
-    if (level >= 35) {
+    if (level >= 20) {
       result = result
         .replace(/\s*(?:Если хочешь|Если понадобится|Могу подробнее рассказать|Хочешь, я подробнее расскажу)[^.!?]*[.!?]?\s*$/iu, "")
         .replace(/\s*(?:Что хочешь узнать|О чём тебе хотелось бы поговорить|Чем ещё помочь)\??\s*$/iu, "")
         .trim();
     }
 
-    if (level >= 60) {
+    if (level >= 40) {
       const sentences = result.match(/[^.!?]+[.!?]+|[^.!?]+$/gu) || [result];
-      const limit = level >= 90 ? 1 : level >= 75 ? 2 : 3;
+      const limit = level >= 95 ? 1 : level >= 80 ? 2 : level >= 60 ? 3 : 4;
       if (sentences.length > limit) result = sentences.slice(0, limit).join(" ").trim();
     }
 

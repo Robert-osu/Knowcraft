@@ -69,7 +69,7 @@
     } else if (features.mood === "conditional") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, {
         tense: "past", number,
-        ...(number === "singular" ? { gender: agreement.gender || "masculine" } : {})
+        ...(number === "singular" ? { gender: features.gender || agreement.gender || "masculine" } : {})
       });
     } else if (features.tense === "past") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, {

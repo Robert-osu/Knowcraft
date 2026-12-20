@@ -242,6 +242,15 @@ async function run() {
   const objectRelativeCN = grammar.mkRelCN(grammar.mkCN(grammar.mkN("робот", lexicon.робот)), objectRelative);
   assert.equal(await grammar.realizeNP(grammar.mkNP(objectRelativeCN)),
     "робот, которому Я помогаю");
+  const he = grammar.mkNP(grammar.mkPron("он"));
+  assert.equal(await grammar.realizeNP(he, "dative"), "ему");
+  const pronounObjectVP = grammar.mkVP(grammarVerb, [he]);
+  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, pronounObjectVP))),
+    "Я помогаю ему.");
+  const she = grammar.mkNP(grammar.mkPron("она"));
+  assert.equal(she.agreement.person, 3);
+  assert.equal(she.agreement.gender, "feminine");
+  assert.equal(await grammar.realizeNP(she), "она");
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);
 

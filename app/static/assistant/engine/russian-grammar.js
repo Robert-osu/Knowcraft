@@ -412,8 +412,61 @@
     "когда", "пока", "прежде чем", "перед тем как", "до того как",
     "после того как", "как только", "едва", "в то время как",
     "потому что", "так как", "поскольку", "ибо", "если", "если бы", "хотя",
-    "несмотря на то что", "пусть", "пускай", "чтобы", "для того чтобы"
+    "несмотря на то что", "пусть", "пускай", "чтобы", "для того чтобы",
+    "как будто", "будто", "словно", "так что", "настолько что", "столько что",
+    "до такой степени что"
   ]);
+  const COMPARISON_RELATIONS = Object.freeze({
+    "как будто": "similative",
+    "будто": "similative",
+    "словно": "similative"
+  });
+  const RESULT_RELATIONS = Object.freeze({
+    "так что": "result",
+    "настолько что": "degree-result",
+    "столько что": "degree-result",
+    "до такой степени что": "degree-result"
+  });
+  function resolveComparisonRelation(conjunction) {
+    return COMPARISON_RELATIONS[normalize(conjunction)] || null;
+  }
+  function resolveResultRelation(conjunction) {
+    return RESULT_RELATIONS[normalize(conjunction)] || null;
+  }
+  function interpretComparisonResultClause(adverbial, matrixFeatures) {
+    if (adverbial?.category !== "AdvCl") return adverbial;
+    const subordinateFeatures = adverbial.sentence?.clause?.features || {};
+    if (adverbial.comparisonRelation) {
+      return Object.freeze({
+        ...adverbial,
+        comparisonInterpretation: Object.freeze({
+          relation: adverbial.comparisonRelation,
+          marker: adverbial.conjunction,
+          scope: "subordinate-to-matrix-proposition",
+          matrixTense: matrixFeatures?.tense || "unknown",
+          subordinateTense: subordinateFeatures.tense || "unknown",
+          factuality: "not-inferred",
+          comparisonBasis: "unspecified"
+        })
+      });
+    }
+    if (adverbial.resultRelation) {
+      return Object.freeze({
+        ...adverbial,
+        resultInterpretation: Object.freeze({
+          relation: adverbial.resultRelation,
+          marker: adverbial.conjunction,
+          scope: "matrix-event-to-subordinate-result",
+          matrixTense: matrixFeatures?.tense || "unknown",
+          subordinateTense: subordinateFeatures.tense || "unknown",
+          degreeSource: adverbial.resultRelation === "degree-result" ? "explicit-marker" : "not-specified",
+          causality: "result-link-not-causal-proof"
+        })
+      });
+    }
+    return adverbial;
+  }
+
   const TEMPORAL_RELATIONS = Object.freeze({
     "когда": "overlap",
     "пока": "simultaneous",
@@ -446,7 +499,9 @@
       conditionType,
       conditionTypeSource: options.conditionType ? "explicit" : conditionType ? "conjunction" : null,
       discourseRelation: resolveDiscourseRelation(marker),
-      clauseRelation: resolveClauseRelation(marker, "adverbial")
+      clauseRelation: resolveClauseRelation(marker, "adverbial"),
+      comparisonRelation: resolveComparisonRelation(marker),
+      resultRelation: resolveResultRelation(marker)
     });
   }
 
@@ -673,7 +728,7 @@
     if (!features) return null;
     const adverbials = (options.adverbials || [])
       .filter(item => ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))
-      .map(item => interpretPurposeClause(interpretDiscourseClause(interpretConditionalClause(interpretTemporalClause(item, features), features), features), features));
+      .map(item => interpretComparisonResultClause(interpretPurposeClause(interpretDiscourseClause(interpretConditionalClause(interpretTemporalClause(item, features), features), features), features), features));
     return node("VP", {
       verb,
       complements: Object.freeze(complements.slice()),
@@ -907,6 +962,7 @@
     mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkNum, mkNumCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
     mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation,
+    resolveComparisonRelation, resolveResultRelation,
     realizeNP, realizePP
   });
 })();

@@ -126,11 +126,12 @@
   function mkConjNP(phrases, conjunction = "и") {
     if (!Array.isArray(phrases) || phrases.length < 2
       || phrases.some(item => item?.category !== "NP")
-      || !["и", "или"].includes(conjunction)) return null;
+      || !["и", "или"].includes(conjunction)
+      || phrases.some(item => item.grammaticalCase !== phrases[0].grammaticalCase)) return null;
     const person = Math.min(...phrases.map(item => Number(item.agreement?.person || 3)));
     return node("NP", {
       members: Object.freeze(phrases.slice()), conjunction,
-      grammaticalCase: "nominative",
+      grammaticalCase: phrases[0].grammaticalCase,
       agreement: Object.freeze({ person, number: "plural", gender: "masculine" }),
       animate: phrases.every(item => item.animate)
     });
@@ -228,7 +229,8 @@
     if (np.members) {
       const members = [];
       for (const member of np.members) {
-        const phrase = await realizeNP(member, targetCase);
+        const inflectable = member.cn || member.parts || member.members;
+        const phrase = await realizeNP(inflectable ? mkNP(member, { grammaticalCase: targetCase }) : member, targetCase);
         if (!phrase) return null;
         members.push(phrase);
       }

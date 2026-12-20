@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 3,
+  "version": 4,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -70,7 +70,8 @@
       "Sentence analysis currently creates a lexical lattice; it is not a full syntactic parser.",
       "Adapter mappings are partial bridges, not certified full GF linearization equivalence.",
       "Short adjective forms and productive comparative/superlative formation still require lexical paradigms or dedicated rules.",
-      "Minor noun cases are supported by the paradigm schema but are not yet populated in the current lexicon."
+      "Minor noun cases are supported by the paradigm schema but are not yet populated in the current lexicon.",
+      "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated."
     ]
   },
   "measurement": {
@@ -100,9 +101,9 @@
     "russianMechanisms": {
       "total": 38,
       "implemented": 3,
-      "partial": 23,
-      "missing": 12,
-      "weightedPercent": 38.16
+      "partial": 25,
+      "missing": 10,
+      "weightedPercent": 40.79
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -113,7 +114,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 4,
       "lexiconEntries": 59,
-      "lexiconVersion": 9
+      "lexiconVersion": 10
     }
   }
 }

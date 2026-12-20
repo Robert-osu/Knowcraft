@@ -1654,8 +1654,8 @@
             entry: null,
             dialogueClaim: candidate,
             knowledgeAnswer: {
-              text: "Кажется, в одном из наших прошлых разговоров упоминалось: «" + original
-                + "». Я сохранила это как утверждение из диалога, но оно пока не подтверждено независимо.",
+              text: "В одном из наших прошлых разговоров прозвучало: «" + original
+                + "». Я могу учитывать это как версию, но пока не буду выдавать за подтверждённый факт.",
               generated: true,
               unverified: true,
               epistemicStatus: "unverified-dialogue-claim",

@@ -40,6 +40,10 @@
     let assistantSprite = null;
     let assistantDialog = null;
     let assistantDialogText = null;
+    let assistantThoughtPanel = null;
+    let assistantThoughtList = null;
+    let assistantThoughtToggle = null;
+    const assistantThoughtEntries = [];
     let assistantChoices = null;
     let assistantPanelFrame = null;
     let assistantCloseButton = null;
@@ -106,6 +110,28 @@
 
     function handleAssistantThinking(event) {
       setAssistantThinking(event.detail?.thinking !== false);
+    }
+
+    function handleAssistantThought(event) {
+      const detail = event.detail || {};
+      const stage = String(detail.stage || "Обработка").slice(0, 80);
+      const summary = String(detail.summary || "").slice(0, 240);
+      if (!summary || !assistantThoughtList) return;
+      assistantThoughtEntries.push({ stage, summary, timestamp: detail.timestamp || new Date().toISOString() });
+      if (assistantThoughtEntries.length > 10) assistantThoughtEntries.shift();
+      const fragment = document.createDocumentFragment();
+      for (const entry of assistantThoughtEntries) {
+        const item = document.createElement("li");
+        const heading = document.createElement("strong");
+        heading.textContent = entry.stage;
+        const message = document.createElement("span");
+        message.textContent = entry.summary;
+        item.append(heading, message);
+        fragment.append(item);
+      }
+      assistantThoughtList.replaceChildren(fragment);
+      assistantThoughtList.scrollTop = assistantThoughtList.scrollHeight;
+      assistantThoughtPanel.hidden = false;
     }
 
     function syncAssistantAnimation() {
@@ -624,6 +650,66 @@
           accent-color: #59e5ff;
           cursor: pointer;
         }
+        .knowcraft-assistant-thought-panel {
+          position: absolute;
+          z-index: 12;
+          right: 2px;
+          bottom: calc(100% - 8px);
+          width: min(320px, 82vw);
+          max-height: 184px;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          border: 1px solid rgba(89, 229, 255, .38);
+          border-radius: 8px;
+          background: rgba(0, 8, 20, .96);
+          color: #d9f8ff;
+          box-shadow: 0 0 16px rgba(0, 210, 255, .10);
+          pointer-events: auto;
+          font: 11px/1.35 system-ui, sans-serif;
+        }
+        .knowcraft-assistant-thought-panel[hidden] { display: none !important; }
+        .knowcraft-assistant-thought-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 7px 9px;
+          border-bottom: 1px solid rgba(89, 229, 255, .2);
+          color: #59e5ff;
+          font-weight: 700;
+          letter-spacing: .035em;
+        }
+        .knowcraft-assistant-thought-toggle {
+          padding: 1px 5px;
+          border: 0;
+          background: transparent;
+          color: #a9f4ff;
+          cursor: pointer;
+          font: inherit;
+        }
+        .knowcraft-assistant-thought-list {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          margin: 0;
+          padding: 8px 10px 9px 24px;
+          overflow: auto;
+          scrollbar-width: thin;
+          scrollbar-color: rgba(89, 229, 255, .45) transparent;
+        }
+        .knowcraft-assistant-thought-list li { padding-left: 1px; }
+        .knowcraft-assistant-thought-list strong {
+          display: block;
+          margin-bottom: 1px;
+          color: #80eaff;
+          font-size: 10px;
+          font-weight: 700;
+        }
+        .knowcraft-assistant-thought-list span {
+          display: block;
+          color: rgba(220, 244, 250, .82);
+        }
         @keyframes knowcraft-assistant-thinking-pulse {
           0%, 60%, 100% { opacity: 0.25; transform: translateY(0); }
           30% { opacity: 1; transform: translateY(-2px); }
@@ -892,7 +978,32 @@
       });
 
       assistantDialogGroup.append(assistantPanelFrame, assistantCloseButton, assistantDialog, assistantChoices);
-      assistantWidget.append(assistantDialogGroup, assistantSprite);
+      assistantThoughtPanel = document.createElement("section");
+      assistantThoughtPanel.className = "knowcraft-assistant-thought-panel";
+      assistantThoughtPanel.setAttribute("aria-label", "Краткий журнал обработки Комплекса");
+      const thoughtHeader = document.createElement("div");
+      thoughtHeader.className = "knowcraft-assistant-thought-header";
+      const thoughtTitle = document.createElement("span");
+      thoughtTitle.textContent = "ХОД ОБРАБОТКИ";
+      assistantThoughtToggle = document.createElement("button");
+      assistantThoughtToggle.type = "button";
+      assistantThoughtToggle.className = "knowcraft-assistant-thought-toggle";
+      assistantThoughtToggle.textContent = "Скрыть";
+      assistantThoughtToggle.setAttribute("aria-expanded", "true");
+      assistantThoughtList = document.createElement("ol");
+      assistantThoughtList.className = "knowcraft-assistant-thought-list";
+      const initialThought = document.createElement("li");
+      initialThought.textContent = "Ожидаю сообщения и фоновые задачи.";
+      assistantThoughtList.append(initialThought);
+      assistantThoughtToggle.addEventListener("click", () => {
+        const collapsed = !assistantThoughtList.hidden;
+        assistantThoughtList.hidden = collapsed;
+        assistantThoughtToggle.textContent = collapsed ? "Показать" : "Скрыть";
+        assistantThoughtToggle.setAttribute("aria-expanded", String(!collapsed));
+      });
+      thoughtHeader.append(thoughtTitle, assistantThoughtToggle);
+      assistantThoughtPanel.append(thoughtHeader, assistantThoughtList);
+      assistantWidget.append(assistantThoughtPanel, assistantDialogGroup, assistantSprite);
 
       assistantWorldActive = isActive();
       assistantWidget.hidden = !assistantWorldActive;
@@ -905,6 +1016,7 @@
       window.addEventListener("knowcraft:assistant-speech-progress", handleAssistantSpeechProgress);
       window.addEventListener("knowcraft:assistant-speech-end", handleAssistantSpeechEnd);
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
+      window.addEventListener("knowcraft:assistant-thought", handleAssistantThought);
     }
 
     function moveAssistantWidget(parent) {

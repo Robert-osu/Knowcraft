@@ -132,11 +132,6 @@
     return norm(value).replace(/(?:ся|сь)$/u,"");
   }
 
-  function reflexiveSuffix(value, reflexive) {
-    if(!reflexive)return "";
-    return /(?:ешь|ёшь|ишь|ете|ёте|ите|ут|ют|ат|ят|л|ла|ло|ли|й|и|ь)$/u.test(value) ? "ся" : "ся";
-  }
-
   function principalPartVerb(entry, features) {
     const pp=entry.paradigm?.verb?.principalParts;
     if(!pp?.present1sg||!pp?.present3sg)return null;
@@ -193,8 +188,6 @@
     else if(tense==="past")explicit=paradigm?.past?.[number==="plural"?"plural":f.gender||"masculine"];
     else if(tense==="present"||tense==="future")explicit=paradigm?.[tense]?.[personKey]??paradigm?.present?.[personKey];
     if(explicit)return explicit;
-    const principal=principalPartVerb(entry,f);
-    if(principal)return principal;
     const exceptions=entry.exceptions||{};
     for(const [form,meta] of Object.entries(exceptions)){
       const target=meta.features||{};
@@ -205,6 +198,8 @@
       });
       if(Object.keys(f).length&&matches&&Object.entries(target).every(([key,value])=>f[key]===value))return form;
     }
+    if(f.form==="infinitive"||tense==="infinitive")return l;
+    if(paradigm?.principalParts)return principalPartVerb(entry,f);
     const l=entry.lemma, reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(l));
     const stem=norm(entry.presentStem||l.replace(/ся$|сь$|ть$/u,""));
     const past=norm(entry.pastStem||stem);

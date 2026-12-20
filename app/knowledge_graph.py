@@ -299,8 +299,6 @@ def initialize_knowledge_graph() -> None:
             if status not in ALLOWED_STATUSES:
                 status = "unverified"
             properties = dict(facts.get("properties") or {})
-            if facts.get("kind") is not None:
-                properties["kind"] = facts["kind"]
             for atomic_fact in entry.get("atomicFacts") or []:
                 if not isinstance(atomic_fact, dict):
                     continue

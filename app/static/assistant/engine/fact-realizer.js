@@ -813,6 +813,7 @@
           type: "atom",
           truth: node.truth || "unknown",
           text: String(text).trim(),
+          reliability: realized?.reliability || null,
           factProvenance: Array.isArray(realized?.factProvenance)
             ? realized.factProvenance
             : [node.fact_id].filter(Boolean)
@@ -826,6 +827,7 @@
           type: "not",
           truth: node.truth || "unknown",
           text: "не (" + child.text + ")",
+          reliability: child.reliability,
           factProvenance: child.factProvenance
         };
       }
@@ -843,10 +845,24 @@
       }
       if (!realizedChildren.length) return null;
       const separator = node.type === "and" ? " и " : " или ";
+      const childScores = realizedChildren.map(item => item.reliability?.score)
+        .filter(value => typeof value === "number" && Number.isFinite(value));
+      const reliabilityScore = childScores.length === realizedChildren.length
+        ? (node.type === "and" ? Math.min(...childScores) : Math.max(...childScores))
+        : null;
       return {
         type: node.type,
         truth: node.truth || "unknown",
         text: realizedChildren.map(item => item.text).join(separator),
+        reliability: reliabilityScore === null ? null : {
+          score: reliabilityScore,
+          reliability_level: Math.min(6, Math.max(1, Math.round(reliabilityScore * 6))),
+          reliability_label: ["unknown", "minimal", "low", "moderate", "high", "very_high", "exceptional"][
+            Math.min(6, Math.max(1, Math.round(reliabilityScore * 6)))
+          ],
+          truth_state: node.truth === "true" ? "supported" : node.truth === "false" ? "refuted" : "unknown",
+          combination: node.type === "and" ? "and_minimum" : "or_maximum"
+        },
         factProvenance: [...new Set(realizedChildren.flatMap(item => item.factProvenance))]
       };
     }
@@ -869,8 +885,10 @@
       knownParts: realized.factProvenance.length,
       unknownParts: realized.truth === "unknown" ? 1 : 0,
       partial: realized.truth === "unknown",
+      reliability: realized.reliability || null,
       answerPlan: {
         truth: realized.truth,
+        reliability: realized.reliability || null,
         proofTree,
         realizedTree: realized
       },

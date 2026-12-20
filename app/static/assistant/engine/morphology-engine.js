@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=17";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=18";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -230,7 +230,7 @@
     }
     if(tense==="past"){
       const genderKey=n==="plural"?"plural":features.gender||"masculine";
-      value=pp.past?.[genderKey]||com+rule.past[genderKey];
+      value=pp.past?.[genderKey]||(special==="jti"?rule.past[genderKey]:com+rule.past[genderKey]);
     } else if(tense==="present"||tense==="future"){
       value=pp.present?.[key]||com+rule.present[key];
     }

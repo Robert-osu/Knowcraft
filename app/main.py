@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
 import math
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field, field_validator
 
 from .database import get_db
+from .dialogue_scheduler import router as dialogue_router, run_thought_scheduler
 from .flashcards import router as flashcards_router
 from .knowledge_graph import router as knowledge_graph_router
 from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, GameAchievementCounter, GameAchievementReward, GameAchievementUnlock, GameCharacterProgress, SkillProgress, Topic, TopicProgressEvent
@@ -30,7 +32,15 @@ ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize_database()
-    yield
+    worker = asyncio.create_task(run_thought_scheduler())
+    try:
+        yield
+    finally:
+        worker.cancel()
+        try:
+            await worker
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(
@@ -43,6 +53,7 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.mount("/anki-media", StaticFiles(directory=ANKI_MEDIA_DIR), name="anki-media")
 app.include_router(flashcards_router)
 app.include_router(knowledge_graph_router)
+app.include_router(dialogue_router)
 
 
 class SkillProgressUpdate(BaseModel):

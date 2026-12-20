@@ -558,6 +558,8 @@
       if (!root.semanticMessage?.create) {
         throw new Error("SemanticMessage module is not loaded.");
       }
+      const semanticTurnId = globalThis.crypto?.randomUUID?.()
+        || ("turn-" + Date.now() + "-" + currentRequest);
       const semanticMessage = root.semanticMessage.create({
         source: {
           originalText: question,
@@ -566,7 +568,7 @@
           provenance: {
             origin: "conversation",
             speaker: "user",
-            turnId: "request-" + currentRequest,
+            turnId: semanticTurnId,
             recordedAt: new Date().toISOString()
           }
         },

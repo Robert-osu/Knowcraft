@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import threading
 from typing import Any
 from urllib.request import urlopen
 
@@ -45,7 +46,7 @@ class NemoExecutionError(RuntimeError):
     """Nemo was available but could not execute a generated reasoning program."""
 
 
-def _find_binary() -> str:
+def _resolve_binary() -> str:
     configured = os.getenv("NEMO_BINARY", "").strip()
     if configured:
         path = Path(configured).expanduser()
@@ -110,6 +111,27 @@ def _find_binary() -> str:
             raise NemoUnavailable(f"Could not install the Nemo executable: {error}") from error
 
     return str(binary)
+
+
+
+_BINARY_LOCK = threading.Lock()
+_BINARY_PATH: str | None = None
+_BINARY_ERROR: str | None = None
+
+
+def _find_binary() -> str:
+    global _BINARY_PATH, _BINARY_ERROR
+    with _BINARY_LOCK:
+        if _BINARY_PATH:
+            return _BINARY_PATH
+        if _BINARY_ERROR:
+            raise NemoUnavailable(_BINARY_ERROR)
+        try:
+            _BINARY_PATH = _resolve_binary()
+            return _BINARY_PATH
+        except NemoUnavailable as error:
+            _BINARY_ERROR = str(error)
+            raise
 
 
 def _json_value(value: Any) -> str:

@@ -461,7 +461,9 @@
     if (structure?.category === "Imp") {
       const predicate = await realizeVerbPhrase(structure.predicate, { person: 2, number: structure.number || "singular", gender: "masculine" });
       if (!predicate) return null;
-      const text = [structure.adverb ? await realizeAdverb(structure.adverb) : "", predicate].filter(Boolean).join(" ");
+      const adverb = structure.adverb?.category === "PP" ? await root.russianGrammar.realizePP(structure.adverb)
+        : structure.adverb ? await realizeAdverb(structure.adverb) : "";
+      const text = [adverb, predicate].filter(Boolean).join(" ");
       return embedded ? text : capitalize(text) + "!";
     }
     if (structure?.category === "QS" || structure?.category === "QCl") {
@@ -555,7 +557,7 @@
       for (const modifier of structure.sentenceModifiers || []) {
         const adverb = modifier.adverb;
         let text = adverb.category === "PP" ? await grammar.realizePP(adverb)
-          : adverb.category === "AdvCl" ? await realizeStructure(adverb.sentence, true)
+          : adverb.category === "AdvCl" ? (await realizeStructure(adverb.sentence, true)).replace(/^/u, adverb.conjunction + " ")
             : await realizeAdverb(adverb);
         if (!text) return null;
         sentence = text + (modifier.extended ? ", " : " ") + sentence;

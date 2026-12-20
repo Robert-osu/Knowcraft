@@ -83,8 +83,8 @@ test("extracts canonical ontology mentions and preserves ambiguity", () => {
   const meaning = knowledgeSchema.extractMeaning(registry, "Кристалл и кристалл, камень и кристаллический объект.");
 
   assert.equal(meaning.entities.length, 2);
-  assert.deepEqual(meaning.entities.map(item => item.conceptId), ["crystal", "crystal"]);
+  assert.equal(Array.from(meaning.entities, item => item.conceptId).join(","), "crystal,crystal");
   assert.equal(meaning.unresolved.length, 1);
-  assert.deepEqual(meaning.unresolved[0].conceptIds, ["rock", "stone"]);
+  assert.equal(Array.from(meaning.unresolved[0].conceptIds).join(","), "rock,stone");
   assert.equal(meaning.concepts.length, 0);
 });

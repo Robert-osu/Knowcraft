@@ -459,7 +459,6 @@
         actionPhrases.push(actionPhrase);
         selected.push(fact);
       }
-      const verb = perspective === "first_person" ? "помогать" : "помогать";
       if (!recipientPhrase) return null;
       const coordinated = actionPhrases.length < 2 ? actionPhrases[0]
         : actionPhrases.slice(0, -1).join(", ") + " и " + actionPhrases[actionPhrases.length - 1];

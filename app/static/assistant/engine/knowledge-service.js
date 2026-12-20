@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=structured-facts-1";
+  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=structured-facts-2";
   const skillDefinitionsUrl = "/static/worlds/2d/evolution/shared/skills.json";
   let knowledgePromise = null;
   let skillDefinitionsPromise = null;

@@ -595,8 +595,8 @@
       };
     }
     if (!/(?:^|\s)сколько(?:\s|$)/u.test(q)) return null;
-    const wantsRock = /\b(?:скал|камн)\w*/u.test(q);
-    const wantsCrystal = /\bкристалл\w*/u.test(q);
+    const wantsRock = /(?:^|\s)(?:скал|камн)\p{L}*/u.test(q);
+    const wantsCrystal = /(?:^|\s)кристалл\p{L}*/u.test(q);
     const includeBoth = !wantsRock && !wantsCrystal;
     const counts = snapshot.counts || {};
     const morphology = root.morphologyEngine;

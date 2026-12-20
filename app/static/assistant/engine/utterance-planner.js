@@ -297,7 +297,7 @@
         const first = clauses.shift();
         const coordinated = clauses.length === 1 ? clauses[0]
           : clauses.slice(0, -1).join(", ") + " и " + clauses[clauses.length - 1];
-        text = subjectName + first + (coordinated ? ", " + coordinated : "") + ".";
+        text = subjectName + " " + first + (coordinated ? ", " + coordinated : "") + ".";
       } else {
         text = sentences.join(" ");
       }

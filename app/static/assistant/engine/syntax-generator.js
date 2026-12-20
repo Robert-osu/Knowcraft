@@ -84,7 +84,10 @@
     if (!finiteVerb) return null;
     const adverbials = [];
     for (const adverbial of vp.adverbials) {
-      const text = adverbial?.text || await realizePart(adverbial);
+      const text = adverbial?.category === "PP"
+        ? await grammar.realizePP(adverbial)
+        : adverbial?.text || await realizePart(adverbial);
+      if (!text) return null;
       if (text) adverbials.push(clean(text));
     }
 

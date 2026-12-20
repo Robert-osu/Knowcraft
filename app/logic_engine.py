@@ -11,6 +11,7 @@ from typing import Any
 
 
 logger = logging.getLogger(__name__)
+_NEMO_FALLBACK_REPORTED = False
 
 TruthValue = bool | None
 FactResolver = Callable[[str], TruthValue]
@@ -562,7 +563,10 @@ def match_relation_rule(
     try:
         return match_relation_rule_with_nemo(rule, facts, max_matches=max_matches)
     except NemoUnavailable as error:
-        logger.warning("Nemo unavailable; using bounded Python rule matcher: %s", error)
+        global _NEMO_FALLBACK_REPORTED
+        if not _NEMO_FALLBACK_REPORTED:
+            logger.warning("Nemo unavailable; using bounded Python rule matcher: %s", error)
+            _NEMO_FALLBACK_REPORTED = True
         return _match_relation_rule_python(rule, facts, max_matches=max_matches)
 
 

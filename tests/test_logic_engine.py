@@ -267,5 +267,61 @@ class ThreeValuedLogicTests(unittest.TestCase):
         self.assertEqual(truth_label(None), "unknown")
 
 
+class RelationalRuleUnificationTests(unittest.TestCase):
+    def setUp(self):
+        self.rule = {
+            "premises": [
+                {"subject_id": {"var": "x"}, "predicate": "is_a", "value": "living_thing"},
+                {"subject_id": {"var": "x"}, "predicate": "has_property", "value": "mortal"},
+            ],
+            "conclusion": {
+                "subject_id": {"var": "x"}, "predicate": "is_a", "value": "mortal"
+            },
+        }
+        self.facts = [
+            {"id": "f1", "subject_id": "socrates", "predicate": "is_a", "value": "living_thing", "status": "verified", "valid_to": None},
+            {"id": "f2", "subject_id": "socrates", "predicate": "has_property", "value": "mortal", "status": "verified", "valid_to": None},
+            {"id": "f3", "subject_id": "plato", "predicate": "is_a", "value": "living_thing", "status": "unverified", "valid_to": None},
+            {"id": "f4", "subject_id": "socrates", "predicate": "has_property", "value": "mortal", "status": "verified", "valid_to": "retired"},
+        ]
+
+    def test_joins_patterns_using_shared_variable(self):
+        from app.logic_engine import match_relation_rule
+        matches = match_relation_rule(self.rule, self.facts)
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0]["bindings"], {"x": "socrates"})
+        self.assertEqual(matches[0]["premise_fact_ids"], ["f1", "f2"])
+        self.assertEqual(matches[0]["conclusion"], {
+            "subject_id": "socrates", "predicate": "is_a", "value": "mortal"
+        })
+
+    def test_same_variable_must_match_across_all_patterns(self):
+        from app.logic_engine import match_relation_rule
+        facts = self.facts[:2] + [
+            {"id": "f5", "subject_id": "someone_else", "predicate": "has_property",
+             "value": "mortal", "status": "verified", "valid_to": None}
+        ]
+        matches = match_relation_rule(self.rule, facts)
+        self.assertEqual([item["bindings"]["x"] for item in matches], ["socrates"])
+
+    def test_unverified_and_retired_facts_never_support_a_match(self):
+        from app.logic_engine import match_relation_rule
+        self.assertEqual(match_relation_rule(self.rule, self.facts[2:]), [])
+
+    def test_rejects_unbound_conclusion_variable(self):
+        from app.logic_engine import match_relation_rule
+        rule = {
+            "premises": self.rule["premises"],
+            "conclusion": {"subject_id": {"var": "missing"}, "predicate": "p", "value": True},
+        }
+        with self.assertRaises(FormulaValidationError):
+            match_relation_rule(rule, self.facts)
+
+    def test_match_limit_is_enforced(self):
+        from app.logic_engine import match_relation_rule
+        with self.assertRaises(FormulaValidationError):
+            match_relation_rule(self.rule, self.facts, max_matches=101)
+
+
 if __name__ == "__main__":
     unittest.main()

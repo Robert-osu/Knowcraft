@@ -1413,7 +1413,7 @@
         }
       }))
     };
-    const logicalComposition = await root.factRealizer?.buildLogicExplanation(
+    const logicalComposition = await root.responseRealizer?.realizeLogicalProof(
       proofTree,
       realizeLogicAtom,
       { mode: "fact-composition" }
@@ -1493,7 +1493,7 @@
       proofTree = proofFormula?.evaluation?.explanation || null;
     }
     if (proofTree) {
-      const logicalAnswer = await root.factRealizer?.buildLogicExplanation(
+      const logicalAnswer = await root.responseRealizer?.realizeLogicalProof(
         proofTree,
         context.realizeLogicAtom || realizeLogicAtom
       );
@@ -1533,7 +1533,7 @@
           && nodes.has(fact.subject.id) && nodes.has(fact.object.id)
         );
         const questionProof = await resolveQuestionLogic(parsedQuestionLogic, verifiedFacts, relationRegistry, context);
-        const proofAnswer = await root.factRealizer?.buildLogicExplanation(questionProof, realizeLogicAtom);
+        const proofAnswer = await root.responseRealizer?.realizeLogicalProof(questionProof, realizeLogicAtom);
         if (proofAnswer) {
           const provenance = proofAnswer.factProvenance || [];
           const usedFacts = new Set(verifiedFacts.map(fact => fact.id));
@@ -1762,7 +1762,7 @@
     findAnswer,
     buildFactAnswer,
     buildLogicExplanation(proofTree, realizeAtom, options) {
-      return root.factRealizer?.buildLogicExplanation(proofTree, realizeAtom, options) || Promise.resolve(null);
+      return root.responseRealizer?.realizeLogicalProof(proofTree, realizeAtom, options) || Promise.resolve(null);
     },
     buildTopicSuggestions,
     inflectWord(lemma, features) {

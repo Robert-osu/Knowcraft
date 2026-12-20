@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 17,
+  "version": 18,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -2192,8 +2192,8 @@
           "kind": "fun",
           "name": "all_Predet",
           "signature": "Predet",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2227,8 +2227,8 @@
           "kind": "fun",
           "name": "and_Conj",
           "signature": "Conj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2262,8 +2262,8 @@
           "kind": "fun",
           "name": "both7and_DConj",
           "signature": "Conj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2290,15 +2290,15 @@
           "kind": "fun",
           "name": "can8know_VV",
           "signature": "VV",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "can_VV",
           "signature": "VV",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2311,29 +2311,29 @@
           "kind": "fun",
           "name": "either7or_DConj",
           "signature": "Conj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "every_Det",
           "signature": "Det",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "everybody_NP",
           "signature": "NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "everything_NP",
           "signature": "NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2346,8 +2346,8 @@
           "kind": "fun",
           "name": "few_Det",
           "signature": "Det",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2402,8 +2402,8 @@
           "kind": "fun",
           "name": "how8many_IDet",
           "signature": "IDet",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2451,36 +2451,36 @@
           "kind": "fun",
           "name": "less_CAdv",
           "signature": "CAdv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "many_Det",
           "signature": "Det",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "more_CAdv",
           "signature": "CAdv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "most_Predet",
           "signature": "Predet",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "much_Det",
           "signature": "Det",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2507,15 +2507,15 @@
           "kind": "fun",
           "name": "only_Predet",
           "signature": "Predet",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "or_Conj",
           "signature": "Conj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2549,8 +2549,8 @@
           "kind": "fun",
           "name": "quite_Adv",
           "signature": "AdA",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2570,29 +2570,29 @@
           "kind": "fun",
           "name": "someSg_Det",
           "signature": "Det",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "somePl_Det",
           "signature": "Det",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "somebody_NP",
           "signature": "NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "something_NP",
           "signature": "NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2605,8 +2605,8 @@
           "kind": "fun",
           "name": "that_Quant",
           "signature": "Quant",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2654,8 +2654,8 @@
           "kind": "fun",
           "name": "this_Quant",
           "signature": "Quant",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2696,8 +2696,8 @@
           "kind": "fun",
           "name": "want_VV",
           "signature": "VV",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2745,8 +2745,8 @@
           "kind": "fun",
           "name": "which_IQuant",
           "signature": "IQuant",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2815,22 +2815,22 @@
           "kind": "fun",
           "name": "no_Quant",
           "signature": "Quant",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "not_Predet",
           "signature": "Predet",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "if_then_Conj",
           "signature": "Conj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2850,15 +2850,15 @@
           "kind": "fun",
           "name": "nobody_NP",
           "signature": "NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "nothing_NP",
           "signature": "NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2871,15 +2871,15 @@
           "kind": "fun",
           "name": "as_CAdv",
           "signature": "CAdv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "have_V2",
           "signature": "V2",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -4021,8 +4021,8 @@
     "counting": "Each distinct abstract fun/data constructor is one item; categories and paradigmatic mechanisms are tracked separately. Structural contains closed-class lexical constructors and is included because the assistant needs these grammatical operators.",
     "counts": {
       "constructors": 349,
-      "mappedPartial": 159,
-      "missing": 190,
+      "mappedPartial": 272,
+      "missing": 77,
       "categories": 74,
       "categoriesPartial": 59,
       "localCategories": 18,
@@ -4031,8 +4031,8 @@
       "mechanismsPartial": 64,
       "mechanismsMissing": 8,
       "categoryMissing": 15,
-      "modulesPartial": 9,
-      "modulesMissing": 6
+      "modulesPartial": 12,
+      "modulesMissing": 3
     }
   },
   "transferNotes": [
@@ -4066,6 +4066,20 @@
         "Anteriority is retained in AST but full perfect/anterior morphology is not yet realized.",
         "Conditional tense uses past morphology plus conditional mood metadata; complete conditional paradigms are not yet provided.",
         "ProgrVP currently preserves the VP and marks aspectual strategy; it does not invent a separate progressive auxiliary."
+      ]
+    },
+    {
+      "version": 18,
+      "modules": [
+        "Structural"
+      ],
+      "changes": [
+        "Added typed bridges for core closed-class determiners, predeterminers, quantifiers, fixed NP lexemes, comparative adverbs, conjunctions, interrogative determiners and common modal/possessive verbs.",
+        "Added generic adjective-paradigm realization for structural determiners and fixed nominative realization for lexical NP items."
+      ],
+      "limitations": [
+        "Several fixed NP lexemes are nominative-only; distributive conjunctions have typed paired markers but no complete category-specific linearization.",
+        "Modal VV realization depends on lexical verb morphology and does not reproduce every GF modal paradigm."
       ]
     }
   ]

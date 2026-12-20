@@ -1547,10 +1547,10 @@
                 answerPlan: { ...proofAnswer.answerPlan, parsedQuestionLogic, proofTree: questionProof }
               },
               knowledgeEvidence: {
-                decision: proofAnswer.answerPlan?.truth === "unknown" ? "unknown" : "answer",
-                confidence: proofAnswer.answerPlan?.truth === "unknown" ? 0.25 : 0.93,
-                reason: "question-connectives-resolved-through-verified-fact-provenance",
-                level: proofAnswer.answerPlan?.truth === "unknown" ? "low" : "high"
+                decision: proofAnswer.reliability?.score == null ? "unknown" : "answer",
+                confidence: proofAnswer.reliability?.score ?? 0,
+                reason: "question-connectives-resolved-through-verified-facts-and-evidence-reliability",
+                level: proofAnswer.reliability?.reliability_label || "unknown"
               },
               method: "question-logic-proof"
             };

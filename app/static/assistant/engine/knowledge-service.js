@@ -168,6 +168,43 @@
     return logicalRulesPromise;
   }
 
+  async function claimNextVerificationPrompt() {
+    const response = await fetch("/api/knowledge-graph/verification/prompts/next", {
+      method: "POST", credentials: "same-origin"
+    });
+    if (!response.ok) throw new Error("Не удалось получить вопрос для проверки вывода.");
+    return (await response.json()).prompt || null;
+  }
+
+  async function submitVerificationResponse(promptId, responseText, stance = "unclear", respondentKey = null) {
+    const response = await fetch(
+      "/api/knowledge-graph/verification/prompts/" + encodeURIComponent(promptId) + "/responses",
+      {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          response_text: String(responseText || "").trim(),
+          stance,
+          respondent_key: respondentKey
+        })
+      }
+    );
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.detail || "Не удалось сохранить свидетельство.");
+    }
+    return response.json();
+  }
+
+  async function loadVerificationPrompt(promptId) {
+    const response = await fetch(
+      "/api/knowledge-graph/verification/prompts/" + encodeURIComponent(promptId),
+      { credentials: "same-origin" }
+    );
+    if (!response.ok) throw new Error("Не удалось загрузить историю проверки.");
+    return response.json();
+  }
+
   function assessKnowledgeEvidence(result) {
     if (!result?.entry) return { decision: "unknown", confidence: 0, reason: "no-evidence" };
     const status = result.entry.verification?.status;
@@ -1416,6 +1453,9 @@
   root.knowledgeService = Object.freeze({
     loadKnowledge,
     loadVerifiedLogicalRules,
+    claimNextVerificationPrompt,
+    submitVerificationResponse,
+    loadVerificationPrompt,
     loadSkillDefinitions,
     loadPlayerSkills,
     addSkillKnowledge,

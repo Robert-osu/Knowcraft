@@ -16,150 +16,6 @@
   }
 
 
-  // Resolve a short elliptical question only against the immediately preceding
-  // assistant turn. A second user turn invalidates that antecedent.
-  function resolveEllipticalQuestion(value) {
-    const normalized = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
-    const context = root.conversationMemory?.getContext?.();
-    const recent = context?.recent || [];
-    if (recent.length < 2 || recent.at(-1)?.role !== "user" || recent.at(-2)?.role !== "assistant") return null;
-    const previous = String(recent.at(-2).text || "").replace(/\s+/g, " ").trim();
-    if (!previous || previous.length > 420) return null;
-
-    // A one-word "игры?" can clarify a preceding question about mechanics.
-    // Resolve it against the earlier user turn instead of echoing the assistant's
-    // generic clarification back into a fabricated broad question.
-    const priorUser = [...recent.slice(0, -2)].reverse().find(turn => turn.role === "user");
-    const priorUserText = String(priorUser?.text || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
-    const previousNormalized = previous.toLocaleLowerCase("ru").replace(/ё/g, "е");
-    if (/^(?:игра|игры|игре|игру)$/.test(normalized)
-      && /механик/.test(priorUserText)
-      && /механик.{0,80}игр|игр.{0,80}механик/.test(previousNormalized)) {
-      return "Какие игровые механики уже реализованы в Knowcraft?";
-    }
-
-    // Resolve questions that challenge or clarify the assistant's immediately
-    // preceding claim about observing the player's actions.
-    const asksWhatIsObserved = /(?:какими действиями|что ты видишь|что именно ты видишь|что можешь видеть|что именно можешь видеть)/.test(normalized);
-    const previousClaimsObservation = /(?:наблюдаю за твоими действиями|вижу твои действия|слежу за твоими действиями)/i.test(previous);
-    if (asksWhatIsObserved && previousClaimsObservation) {
-      return "Что именно Комплекс может наблюдать в игровом мире Knowcraft?";
-    }
-
-    if (/^(?:а )?какая$/.test(normalized) && /помощ[ьи]/i.test(previous)) return "Какая помощь?";
-    if (/^(?:а )?какую$/.test(normalized) && /помощ[ьи]/i.test(previous)) return "Какую помощь?";
-
-    const nounForms = {
-      кристалл: "кристалл", кристалле: "кристалл",
-      ресурс: "ресурс", ресурсе: "ресурс",
-      навык: "навык", навыке: "навык",
-      робот: "робот", роботе: "робот",
-      предмет: "предмет", предмете: "предмет",
-      вариант: "вариант", варианте: "вариант",
-      способ: "способ", способе: "способ",
-      инструмент: "инструмент", инструменте: "инструмент"
-    };
-    const patterns = [
-      { test: /^(?:а )?какая$/, verbs: /(?:предложить|нужна|оказать|подобрать)\s+(?:тебе\s+)?(помощь|поддержку|подсказку|информацию|механику|команду|характеристику)/i },
-      { test: /^(?:а )?какой$/, verbs: /(?:рассказать про|рассказать о|объяснить|предложить)\s+(?:тебе\s+)?(кристалл(?:е)?|ресурс(?:е)?|навык(?:е)?|робот(?:е)?|предмет(?:е)?|вариант(?:е)?|способ(?:е)?|инструмент(?:е)?)/i },
-      { test: /^(?:а )?какое$/, verbs: /(?:рассказать про|рассказать о|объяснить)\s+(?:тебе\s+)?(действие|улучшение|направление|место)/i },
-      { test: /^(?:а )?какие$/, verbs: /(?:рассказать про|рассказать о|перечислить|предложить)\s+(?:тебе\s+)?(навыки|ресурсы|возможности|команды|характеристики)/i }
-    ];
-    for (const item of patterns) {
-      if (!item.test.test(normalized)) continue;
-      const match = previous.match(item.verbs);
-      if (match) {
-        const prefix = value.trim().replace(/[?!.]*$/, "");
-        return prefix.charAt(0).toLocaleUpperCase("ru") + prefix.slice(1) + " "
-          + (nounForms[match[1].toLocaleLowerCase("ru")] || match[1]) + "?";
-      }
-    }
-
-    if (/^(?:а )?где$/.test(normalized)) {
-      const match = previous.match(/(кристалл|ресурс|робот|игрок|пещера|база|скала|руда)[\s\S]{0,55}(?:находится|расположен|расположена|лежит)/i)
-        || previous.match(/(?:находится|расположен|расположена|лежит)[\s\S]{0,35}(кристалл|ресурс|робот|игрок|пещера|база|скала|руда)/i);
-      if (match) return "Где находится " + match[1].toLocaleLowerCase("ru") + "?";
-    }
-
-    if (/^(?:а )?зачем$/.test(normalized)) {
-      const match = previous.match(/(исследовать|добывать|сканировать|улучшать|развивать|строить)\s+([а-яё-]+(?:\s+[а-яё-]+){0,2})/i);
-      if (match) return "Зачем " + match[1].toLocaleLowerCase("ru") + " " + match[2].toLocaleLowerCase("ru") + "?";
-    }
-
-    if (/^(?:а )?что именно$/.test(normalized)) {
-      const topic = context.topic || "";
-      if (topic) return "Что именно ты хочешь узнать о теме " + topic + "?";
-      const topics = {
-        "сканирование": "сканировании", "добыча": "добыче", "эволюция": "эволюции",
-        "навык": "навыке", "кристалл": "кристалле", "ресурс": "ресурсе",
-        "робот": "роботе", "характеристика": "характеристике"
-      };
-      const match = previous.match(/(сканирование|добыча|эволюция|навык|кристалл|ресурс|робот|характеристика)/i);
-      if (match) return "Что именно ты хочешь узнать о " + topics[match[1].toLocaleLowerCase("ru")] + "?";
-    }
-    if (/^(?:а )?(?:что это|что значит|что означает|как это|как это работает|почему|зачем|а почему|а зачем|а как|и как|а|подробнее|расскажи подробнее|что дальше|а дальше)$/.test(normalized)) {
-      return "Поясни предыдущий ответ: «" + previous + "». Ответь на мой вопрос: " + String(value || "").trim();
-    }
-    return null;
-  }
-  root.resolveEllipticalQuestion = resolveEllipticalQuestion;
-
-  // Treat a short phrase repeated from the assistant's latest answer as a
-  // conversational topic echo, not as a fresh command or an isolated intent.
-  function resolveTopicEcho(value) {
-    const normalized = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
-    if (!normalized || normalized.length > 90) return null;
-    // Topic echo is reserved for elliptical noun fragments (for example, "игры?").
-    // A complete utterance with a speaker or question word keeps its own meaning.
-    if (/^(?:я|ты|вы|мы|он|она|оно|они|кто|что|как|где|когда|почему|зачем|сколько|есть ли|можно ли|нужно ли)\b/.test(normalized)) return null;
-    const context = root.conversationMemory?.getContext?.();
-    const recent = context?.recent || [];
-    if (recent.length < 2 || recent.at(-1)?.role !== "user" || recent.at(-2)?.role !== "assistant") return null;
-    const previous = String(recent.at(-2).text || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
-    if (!previous || previous.length > 900) return null;
-    // Generic clarification prompts are not a meaningful topic source.
-    if (/^(?:не совсем поняла|не совсем понял)/.test(previous)
-      || /можешь уточнить вопрос.*связать его с механик.*игр/.test(previous)) return null;
-    const words = normalized.split(" ").filter(Boolean);
-    const ignored = new Set(["а", "и", "в", "во", "на", "о", "об", "про", "по", "это", "этот", "эта", "эти", "что", "как", "где", "почему", "зачем", "мне", "ты", "вы", "из", "для"]);
-    const contentWords = words.filter(word => !ignored.has(word));
-    if (!contentWords.length || contentWords.length > 7) return null;
-    // Every meaningful word must have appeared in the immediately preceding
-    // assistant answer. This deliberately avoids reviving stale topics.
-    const stem = word => word.replace(/(иями|ями|ами|ого|его|ому|ему|ыми|ими|иях|ах|ях|ов|ев|ей|ам|ям|ом|ем|ой|ый|ий|ая|ое|ые|ую|юю|ы|и|а|я|е|у|ю)$/u, "");
-    const previousWords = new Set(previous.split(" ").map(stem));
-    if (!contentWords.every(word => previousWords.has(stem(word)))) return null;
-    // Do not reinterpret common conversational acknowledgements as topic echoes.
-    if (/^(да|нет|ладно|хорошо|понятно|спасибо|ага|угу)$/.test(normalized)) return null;
-    return "Поясни тему «" + normalized + "» в Knowcraft и расскажи, что она означает в игре.";
-  }
-
-  function contextualizeQuestion(question, knowledge) {
-    const context = root.conversationMemory?.getKnowledgeContext?.();
-    if (!context) return question;
-    const text = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
-    let subject = context.subject || "";
-    const ordinal = text.match(/\b(первый|второй|третий|четвертый|последний)\b/);
-    if (ordinal && context.items?.length) {
-      const index = ordinal[1] === "первый" ? 0
-        : ordinal[1] === "второй" ? 1
-        : ordinal[1] === "третий" ? 2
-        : ordinal[1] === "четвертый" ? 3
-        : context.items.length - 1;
-      const selected = context.items[index];
-      if (selected) subject = "навык " + selected;
-    }
-    if (!subject && context.entryId) {
-      const previousEntry = knowledge.entries.find(entry => entry.id === context.entryId);
-      subject = previousEntry?.topic || "";
-    }
-    if (!subject) return question;
-    return String(question).trim() + " " + subject + " " + (subject.startsWith("навык ") ? "" : "тема ");
-  }
-
   function rememberAnswer(result, skills) {
     if (!result?.entry) return;
     const entry = result.entry;
@@ -497,62 +353,49 @@
       return;
     }
     const resolvedReference = memoryContext?.resolvedReference || null;
-    const referenceRewrite = resolvedReference
-      ? String(understoodQuestion).trim() + " Объект вопроса: " + resolvedReference.entity + "."
-      : null;
-    const topicEchoQuestion = resolveTopicEcho(understoodQuestion);
-    const contextualQuestionForRouting = referenceRewrite
-      || resolveEllipticalQuestion(understoodQuestion) || topicEchoQuestion;
+    const contextResolution = {
+      status: unresolvedReferences.length ? "ambiguous"
+        : resolvedReference ? "resolved"
+        : memoryContext ? "contextual"
+        : "none",
+      strategy: resolvedReference ? resolvedReference.source || "dialogue-reference"
+        : memoryContext ? "dialogue-context"
+        : null,
+      references: resolvedReference ? [resolvedReference] : [],
+      unresolved: unresolvedReferences
+    };
     recordStageTiming("contextResolution", contextStartedAt);
-    const routedQuestion = contextualQuestionForRouting || understoodQuestion;
+    const routedQuestion = understoodQuestion;
     updateDiagnostic({
       stage: "corrected",
       correctedText: understoodQuestion,
-      contextualRewrite: contextualQuestionForRouting || null,
+      contextualRewrite: null,
+      contextResolution,
       corrections: correction.corrections || []
     });
 
     respond("Сейчас определю, о чём ты спрашиваешь…");
     try {
-      const contextualInformationFollowUp = Boolean(contextualQuestionForRouting && !/помощь/i.test(contextualQuestionForRouting));
-      const normalizedRoutingText = String(understoodQuestion || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
-      const directMechanicsQuestion = /механик\p{L}*/u.test(normalizedRoutingText)
-        && /^(?:а\s+)?(?:какие|какая|какой|что|расскажи|объясни|есть ли)(?:\s|$)/u.test(normalizedRoutingText);
-      const directMechanicsRewrite = directMechanicsQuestion
-        ? "Какие игровые механики уже реализованы в Knowcraft?"
-        : null;
       const classificationStartedAt = monotonicNow();
-      // Classify the corrected user message before applying any conversational
-      // context rewrite. A topic echo or elliptical follow-up must never replace
-      // an independently recognized speech act (greeting, thanks, small talk,
-      // identity question, etc.) with a forced knowledge/gameplay query.
-      const originalClassification = await root.classifyIntent(question, { correction });
-      const hasIndependentIntent = originalClassification
-        && originalClassification.intent !== "unknown"
-        && originalClassification.intent !== "gameplay"
-        && originalClassification.intent !== "continuation";
-      const contextualRewriteApplied = !hasIndependentIntent
-        && Boolean(topicEchoQuestion || contextualInformationFollowUp || directMechanicsQuestion);
-      const classification = hasIndependentIntent
-        ? originalClassification
-        : contextualRewriteApplied
-          ? {
-              intent: "gameplay",
-              mode: "information",
-              score: 1,
-              margin: 1,
-              method: topicEchoQuestion ? "conversation-topic-echo"
-                : directMechanicsQuestion ? "direct-game-mechanics-question"
-                : "conversation-context-follow-up",
-              correctedText: directMechanicsRewrite || contextualQuestionForRouting
-            }
-          : await root.classifyIntent(question, {
-              correction,
-              contextText: contextualQuestionForRouting || undefined
-            });
+      // Classify only the user's corrected utterance. Dialogue context is
+      // carried separately and is never converted into replacement wording.
+      let classification = await root.classifyIntent(question, { correction });
+      const contextualFollowUp = Boolean(memoryContext && isContextualFollowUp(understoodQuestion));
+      if (classification?.intent === "unknown" && contextualFollowUp) {
+        classification = {
+          ...classification,
+          intent: "continuation",
+          mode: "information",
+          method: "structured-dialogue-reference"
+        };
+      }
+      const contextualRewriteApplied = false;
+      const hasIndependentIntent = classification?.intent !== "unknown"
+        && classification?.intent !== "continuation";
       updateDiagnostic({
-        contextualRewrite: contextualRewriteApplied ? contextualQuestionForRouting : null,
-        contextualRewriteRejected: hasIndependentIntent ? contextualQuestionForRouting : null
+        contextualRewrite: null,
+        contextualRewriteRejected: null,
+        contextResolution
       });
       recordStageTiming("intentClassification", classificationStartedAt);
       if (currentRequest !== requestId) return;
@@ -752,9 +595,7 @@
       }
 
       const contextualFollowUp = Boolean(contextualRewriteApplied) || (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
-      let semanticQuestion = classification.correctedText
-        || (hasIndependentIntent ? understoodQuestion : routedQuestion)
-        || question;
+      let semanticQuestion = classification.correctedText || understoodQuestion || question;
       if (classification.intent === "assistant_role") {
         // Preserve the user's actual question; append the entity name only to
         // bind retrieval to the assistant's verified fact record.
@@ -763,11 +604,6 @@
         semanticQuestion = "Кто такая Комплекс?";
       } else if (classification.intent === "player_identity") {
         semanticQuestion = "Кто я в Knowcraft?";
-      } else if (resolvedReference) {
-        semanticQuestion = String(understoodQuestion).trim() + " " + resolvedReference.entity;
-      } else if (classification.intent === "continuation" || classification.intent === "feedback") {
-        const topic = memoryContext?.topic || root.conversationMemory?.getKnowledgeContext?.()?.subject;
-        semanticQuestion = topic ? "Расскажи подробнее о " + topic + " в Knowcraft." : "О чём можно поговорить в Knowcraft?";
       } else if (classification.intent === "project_about") {
         semanticQuestion = "Что такое Knowcraft?";
       }
@@ -788,19 +624,19 @@
         console.warn("[Knowcraft assistant] Could not load dynamic skill knowledge:", error);
       }
       const originalSearchQuestion = semanticQuestion;
-      const contextualQuestion = contextualizeQuestion(originalSearchQuestion, knowledge);
       const memoryDetails = memoryContext
         ? [memoryContext.topic ? "Текущая тема: " + memoryContext.topic : "",
-            memoryContext.facts.slice(-5).map(item => item.text).join(" "),
-            memoryContext.recent.slice(-4).map(turn => turn.role + ": " + turn.text).join(" ")]
+            (memoryContext.facts || []).slice(-5).map(item => item.text).join(" "),
+            (memoryContext.recent || []).slice(-4).map(turn => turn.role + ": " + turn.text).join(" ")]
             .filter(Boolean).join(" ")
         : "";
-      const searchQuestion = contextualFollowUp
-        ? [contextualQuestion, memoryDetails].filter(Boolean).join(" Контекст диалога: ")
-        : originalSearchQuestion;
+      // Keep the retrieval query faithful to the user's words. Context is a
+      // separate input, not text appended to or substituted for the query.
+      const searchQuestion = originalSearchQuestion;
       updateDiagnostic({
         stage: "searching",
-        contextualQuestion,
+        contextualQuestion: originalSearchQuestion,
+        contextResolution,
         memoryContextUsed: Boolean(memoryContext || root.conversationMemory?.getKnowledgeContext?.()),
         searchQuestion
       });

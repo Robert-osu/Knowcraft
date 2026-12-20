@@ -120,40 +120,58 @@
     // A semantic relation is not evidence by itself. Only explicit evidential
     // wording opens the evidence path; ordinary assertions stay claims.
     const sourceText = String(message.source.correctedText || message.source.originalText || "");
-    const supportCue = /(?:я\s+(?:лично\s+)?(?:проверил|проверила|наблюдал|наблюдала|видел|видела|измерил|измерила)|могу подтвердить|подтверждается|по документации|в документации указано|в исходном коде видно|в логах видно|на практике проверено|вот (?:ссылка|лог|результат|доказательство))/iu.test(sourceText);
-    const refuteCue = /(?:я\s+(?:лично\s+)?(?:проверил|проверила|обнаружил|обнаружила)\s+.{0,80}(?:ошибк|неверн|опроверг)|(?:это|утверждение|факт)\s+(?:неверно|ошибочно|не подтверждается|опровергнуто)|не соответствует действительности|проверка показала обратное)/iu.test(sourceText);
-    let evidenceResult = { submitted: 0, reason: "no_explicit_evidence_cue" };
-    if (supportCue || refuteCue) {
-      const evidenceClaims = claims.filter(claim =>
-        claim && claim.assertion === false
-        && [ "assertion", "hypothesis" ].includes(claim.speechAct)
-        && mentionById.has(claim.subjectConceptId)
-        && mentionById.has(claim.objectConceptId)
-      ).slice(0, 8);
-      const evidenceResponses = await Promise.all(evidenceClaims.map(async claim => {
-        const evidenceResponse = await fetch("/api/assistant/dialogue-evidence/match", {
-          method: "POST", credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            subject_concept_id: String(claim.subjectConceptId),
-            object_concept_id: String(claim.objectConceptId),
-            predicate: String(claim.predicate || ""),
-            stance: refuteCue || claim.polarity === "negative" ? "refutes" : "supports",
-            evidence_text: sourceText.slice(0, 3000),
-            source_key: dialogueSession,
-            source_message_id: String(provenance.turnId || message.id || ""),
-            source_speaker: String(provenance.speaker || "user"),
-            source_origin: String(provenance.origin || "conversation")
-          })
-        });
-        if (!evidenceResponse.ok) throw new Error("Dialogue evidence match failed: " + evidenceResponse.status);
-        return evidenceResponse.json();
-      }));
-      evidenceResult = {
-        submitted: evidenceResponses.filter(item => item.stored).length,
-        matches: evidenceResponses
-      };
+    const supportCue = /(?:я\s+(?:лично\s+)?(?:проверил|проверила|наблюдал|наблюдала|видел|видела|измерил|измерила)|могу подтвердить|подтверждается|по документации|в документации указано|в исходном коде видно|в логах видно|на практике проверено|вот (?:ссылка|лог|результат|доказательство))/iu;
+    const refuteCue = /(?:я\s+(?:лично\s+)?(?:проверил|проверила|обнаружил|обнаружила)\s+.{0,80}(?:ошибк|неверн|опроверг)|(?:это|утверждение|факт)\s+(?:неверно|ошибочно|не подтверждается|опровергнуто)|не соответствует действительности|проверка показала обратное)/iu;
+    function clauseForClaim(claim) {
+      const start = Number(claim?.evidence?.start), end = Number(claim?.evidence?.end);
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return "";
+      const left = Math.max(sourceText.lastIndexOf(".", start - 1), sourceText.lastIndexOf("!", start - 1),
+        sourceText.lastIndexOf("?", start - 1), sourceText.lastIndexOf(";", start - 1),
+        sourceText.lastIndexOf("\n", start - 1)) + 1;
+      const stops = [".", "!", "?", ";", "\n"].map(mark => sourceText.indexOf(mark, end)).filter(pos => pos >= 0);
+      const right = stops.length ? Math.min(...stops) : sourceText.length;
+      return sourceText.slice(left, right).trim();
     }
+    let evidenceResult = { submitted: 0, reason: "no_claim_scoped_evidence" };
+    const evidenceClaims = claims.filter(claim =>
+      claim && claim.assertion === false
+      && ["assertion", "hypothesis"].includes(claim.speechAct)
+      && mentionById.has(claim.subjectConceptId)
+      && mentionById.has(claim.objectConceptId)
+    ).slice(0, 8);
+    const evidenceResponses = await Promise.all(evidenceClaims.map(async claim => {
+      const evidenceText = clauseForClaim(claim);
+      // Evidence cues outside the clause containing this exact semantic
+      // relation must never affect its stance.
+      if (!evidenceText || (!supportCue.test(evidenceText) && !refuteCue.test(evidenceText))) {
+        return { stored: false, reason: "no_evidence_cue_in_claim_clause" };
+      }
+      // Negation belongs to the extracted proposition. A refutation phrase
+      // whose scope cannot be resolved by the relation parser remains unclear.
+      const stance = claim.polarity === "negative" ? "refutes"
+        : refuteCue.test(evidenceText) ? "unclear" : "supports";
+      const evidenceResponse = await fetch("/api/assistant/dialogue-evidence/match", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject_concept_id: String(claim.subjectConceptId),
+          object_concept_id: String(claim.objectConceptId),
+          predicate: String(claim.predicate || ""),
+          stance,
+          evidence_text: evidenceText.slice(0, 3000),
+          source_key: dialogueSession,
+          source_message_id: String(provenance.turnId || message.id || ""),
+          source_speaker: String(provenance.speaker || "user"),
+          source_origin: String(provenance.origin || "conversation")
+        })
+      });
+      if (!evidenceResponse.ok) throw new Error("Dialogue evidence match failed: " + evidenceResponse.status);
+      return evidenceResponse.json();
+    }));
+    evidenceResult = {
+      submitted: evidenceResponses.filter(item => item.stored).length,
+      matches: evidenceResponses
+    };
     return { submitted: submissions.length, submissionId, evidence: evidenceResult };
   }
 

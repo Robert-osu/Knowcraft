@@ -1169,29 +1169,32 @@
 
     const objectText = typeof objectValue === "string"
       ? objectValue
-      : String(objectValue?.name || objectValue?.metadata?.lemma || objectValue?.id || "");
+      : String(objectValue?.metadata?.lemma || objectValue?.name || objectValue?.id || "");
     if (!objectText) return null;
 
     const grammar = root.russianGrammar;
     let objectCase = "nominative";
+    let subjectCase = "nominative";
     if (syntax.kind === "verb") {
       const verb = await grammar?.getVerb?.(syntax.verbLemma);
       if (!verb || verb.complements.length !== 1) return null;
       objectCase = verb.complements[0].case;
+    } else if (syntax.kind === "relational-noun") {
+      subjectCase = syntax.subjectCase || "genitive";
     }
     const object = await root.utterancePlanner.realizeConcept({
       name: objectText,
-      grammar: objectValue?.grammar || objectValue?.metadata?.grammar || {},
+      grammar: objectValue?.grammar || objectValue?.metadata?.grammar
+        || (objectValue?.metadata?.lemma ? { lemma: objectValue.metadata.lemma } : {}),
       agreement: objectValue?.agreement || objectValue?.metadata?.agreement || {},
       number: objectValue?.number || objectValue?.metadata?.number
     }, objectCase);
     if (!object) return null;
 
-    const subject = grammar?.mkNP({
-      text: firstPerson ? "Я" : subjectName,
-      grammaticalCase: "nominative",
+    const subject = await root.utterancePlanner.realizeConcept({
+      name: firstPerson ? "Я" : subjectName,
       agreement: { person: firstPerson ? 1 : 3, number: "singular" }
-    });
+    }, subjectCase);
     if (!subject) return null;
     const text = await root.utterancePlanner.realizeRelation({
       predicate,

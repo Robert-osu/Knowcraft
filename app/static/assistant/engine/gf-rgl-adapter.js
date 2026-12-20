@@ -2,8 +2,8 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 7;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=7";
+  const VERSION = 8;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=8";
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator
@@ -97,7 +97,10 @@
     AdAdv: "mkAdAdv",
     PositAdAAdj: "mkPositAdAAdj",
     SubjS: "mkSubjS",
-    AdnCAdv: "mkAdnCAdv"
+    AdnCAdv: "mkAdnCAdv",
+    EmbedS: "mkEmbedS",
+    EmbedQS: "mkEmbedQS",
+    EmbedVP: "mkEmbedVP"
   });
 
   const MODULES = Object.freeze({

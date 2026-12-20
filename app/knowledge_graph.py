@@ -1470,6 +1470,28 @@ def get_formula(logical_key: str, db: Session = Depends(get_db)):
     return serialize_formula(formula, db)
 
 
+@router.get("/rules")
+def list_logical_rules(
+    verified_only: bool = Query(default=True),
+    db: Session = Depends(get_db),
+):
+    """Expose curated rule facts to the assistant's inference layer."""
+    statement = select(GraphFact).where(
+        GraphFact.predicate == "logical_rule",
+        GraphFact.valid_to.is_(None),
+    )
+    if verified_only:
+        statement = statement.where(GraphFact.status == "verified")
+    facts = db.scalars(statement.order_by(GraphFact.logical_key.asc())).all()
+    return {
+        "rules": [{
+            **serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
+            "rule": load_json(fact.value_json, {}),
+        } for fact in facts],
+        "count": len(facts),
+    }
+
+
 @router.get("/stats")
 def graph_stats(db: Session = Depends(get_db)):
     from sqlalchemy import func

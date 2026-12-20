@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/static/icon.png?v=app-icon-1">
   <script>try { document.documentElement.dataset.theme = localStorage.getItem("knowcraft-theme") === "neural" ? "neural" : "light"; } catch (_) { document.documentElement.dataset.theme = "light"; }</script>
   <script>try { if (localStorage.getItem("devroadmap:sidebar-island-collapsed:v1") === "1") document.documentElement.classList.add("island-state-restoring"); } catch (_) {}</script>
-  <link rel="stylesheet" href="/static/settings.css?v=system-font-default-1">
+  <link rel="stylesheet" href="/static/settings.css?v=assistant-training-toggle-1">
   <link rel="stylesheet" href="/static/styles.css?v=brand-reach-16-1">
   <link rel="stylesheet" href="/static/knowledge-grid.css?v=spider-restore-unique-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
@@ -360,6 +360,28 @@
     <section class="content-section hidden" id="settings-view">
       <div class="section-heading"><div><div class="eyebrow">PREFERENCES</div><h2>Настройки</h2></div></div>
       <div class="settings-panel">
+        <div class="settings-group assistant-training-settings-group">
+          <label class="assistant-training-toggle" for="assistant-training-mode">
+            <span>
+              <strong>Режим обучения Комплекса</strong>
+              <small>Сохраняет и анализирует сообщения, но отвечает только на прямые вопросы и необходимые игровые команды.</small>
+            </span>
+            <input id="assistant-training-mode" type="checkbox" checked>
+            <span class="assistant-training-switch" aria-hidden="true"></span>
+          </label>
+          <p class="settings-help">Включён по умолчанию. Настройка сохраняется на этом устройстве.</p>
+          <script>
+            (() => {
+              const key = "knowcraft-assistant-training-mode";
+              const toggle = document.getElementById("assistant-training-mode");
+              if (!toggle) return;
+              try { toggle.checked = localStorage.getItem(key) !== "0"; } catch (_) { toggle.checked = true; }
+              toggle.addEventListener("change", () => {
+                try { localStorage.setItem(key, toggle.checked ? "1" : "0"); } catch (_) {}
+              });
+            })();
+          </script>
+        </div>
         <div class="settings-group current-world-settings-group">
           <label class="field-label" for="current-world-select">Текущий мир</label>
           <select id="current-world-select" class="full-input">

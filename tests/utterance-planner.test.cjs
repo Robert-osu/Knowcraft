@@ -145,6 +145,7 @@ async function run() {
   assert.equal(grammar.mkConjNP([coordinated]), null);
 
   const syntax = window.KnowcraftAssistant.syntaxGenerator;
+  const sender = grammar.mkNP({ text: "Я", grammaticalCase: "nominative", agreement: { person: 1, number: "singular" } });
   const robotNP = grammar.mkNP(grammar.mkCN(grammar.mkN("робот", lexicon.робот)));
   const projectNP = grammar.mkNP(grammar.mkCN(grammar.mkN("проект", lexicon.проект)));
   const helpVP = grammar.mkVP(grammarVerb, [robotNP]);
@@ -169,8 +170,8 @@ async function run() {
   assert.equal(grammar.mkPP(grammar.mkPrep("к", "dative"), null), null);
   const go = await grammar.getVerb("помогать");
   const withAdjunct = grammar.mkVP(go, [robotNP], { adverbials: [toProject] });
-  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, withAdjunct)),
-    "Я к проекту помогаю роботу.");
+  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, withAdjunct))),
+    "Я помогаю роботу к проекту.");
   const modified = grammar.mkModCN(grammar.mkCN(grammar.mkN("робот", lexicon.робот)), toProject);
   assert.equal(await grammar.realizeNP(grammar.mkNP(modified)), "робот к проекту");
 
@@ -188,7 +189,6 @@ async function run() {
   const recipient = grammar.mkNP(grammar.mkCN(grammar.mkN("робот", lexicon.робот), []), {
     grammaticalCase: "dative"
   });
-  const sender = grammar.mkNP({ text: "Я", grammaticalCase: "nominative", agreement: { person: 1, number: "singular" } });
   const transferVP = grammar.mkVP(v3, [letter, recipient]);
   const transferSentence = await window.KnowcraftAssistant.syntaxGenerator.realizeStructure(
     grammar.mkS(grammar.mkCl(sender, transferVP))

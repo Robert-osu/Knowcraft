@@ -636,6 +636,14 @@ def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[s
                     continue
                 relational_proof = load_json(derivation.proof_json, {})
                 if relational_proof.get("kind") == "relational-rule":
+                    if rule_value.get("pattern") != relational_proof.get("pattern"):
+                        proof_states.append(("disputed", 0.0))
+                        record_revision(db, "derivation", derivation.id, "recheck", {
+                            "status": "disputed", "reason": "relational-rule-pattern-changed",
+                            "rule_fact_id": rule_fact.id,
+                            "triggered_by": sorted(changed_fact_ids),
+                        }, "logic_engine")
+                        continue
                     premise_records = [
                         db.get(GraphFact, premise_id) for premise_id in premise_ids
                     ]

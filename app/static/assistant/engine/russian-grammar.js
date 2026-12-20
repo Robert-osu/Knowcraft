@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=1";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -63,6 +63,22 @@
     });
   }
 
+  const PERSONAL_PRONOUNS = Object.freeze({
+    я: { person: 1, number: "singular", gender: null, forms: { nominative: "я", genitive: "меня", dative: "мне", accusative: "меня", instrumental: "мной", prepositional: "мне" } },
+    ты: { person: 2, number: "singular", gender: null, forms: { nominative: "ты", genitive: "тебя", dative: "тебе", accusative: "тебя", instrumental: "тобой", prepositional: "тебе" } },
+    он: { person: 3, number: "singular", gender: "masculine", forms: { nominative: "он", genitive: "его", dative: "ему", accusative: "его", instrumental: "им", prepositional: "нём" } },
+    она: { person: 3, number: "singular", gender: "feminine", forms: { nominative: "она", genitive: "её", dative: "ей", accusative: "её", instrumental: "ею", prepositional: "ней" } },
+    оно: { person: 3, number: "singular", gender: "neuter", forms: { nominative: "оно", genitive: "его", dative: "ему", accusative: "его", instrumental: "им", prepositional: "нём" } },
+    мы: { person: 1, number: "plural", gender: null, forms: { nominative: "мы", genitive: "нас", dative: "нам", accusative: "нас", instrumental: "нами", prepositional: "нас" } },
+    вы: { person: 2, number: "plural", gender: null, forms: { nominative: "вы", genitive: "вас", dative: "вам", accusative: "вас", instrumental: "вами", prepositional: "вас" } },
+    они: { person: 3, number: "plural", gender: null, forms: { nominative: "они", genitive: "их", dative: "им", accusative: "их", instrumental: "ими", prepositional: "них" } }
+  });
+
+  function mkPron(lemma) {
+    const normalized = normalize(lemma);
+    const entry = PERSONAL_PRONOUNS[normalized];
+    return entry ? node("Pron", { lemma: normalized, person: entry.person, number: entry.number, gender: entry.gender }) : null;
+  }
   function mkA(lemma) {
     return lemma ? node("A", { lemma: normalize(lemma) }) : null;
   }
@@ -165,19 +181,21 @@
         grammaticalCase: validCase(options.grammaticalCase || source.grammaticalCase || "nominative")
       });
     }
+    const pronoun = source?.category === "Pron" ? source : null;
     const cn = source?.category === "CN" ? source : null;
     const head = cn?.head || null;
     const agreement = options.agreement || source?.agreement || {};
     const number = options.number || agreement.number || source?.number || "singular";
     return node("NP", {
       cn,
+      pronoun,
       parts: Array.isArray(source?.parts) ? source.parts : null,
       text: typeof source === "string" ? source : (typeof source?.text === "string" ? source.text : null),
       grammaticalCase: validCase(options.grammaticalCase || source?.grammaticalCase || "nominative"),
       agreement: Object.freeze({
-        person: Number(agreement.person || options.person || 3),
-        number,
-        gender: agreement.gender || options.gender || head?.gender || source?.gender || "masculine"
+        person: Number(agreement.person || options.person || pronoun?.person || 3),
+        number: pronoun?.number || number,
+        gender: agreement.gender || options.gender || pronoun?.gender || head?.gender || source?.gender || "masculine"
       }),
       animate: options.animate ?? source?.animate ?? (head?.animacy === "animate")
     });
@@ -399,6 +417,9 @@
   async function realizeNP(np, grammaticalCase = null) {
     if (np?.category !== "NP") return null;
     const targetCase = validCase(grammaticalCase || np.grammaticalCase || "nominative");
+    if (np.pronoun) {
+      return PERSONAL_PRONOUNS[np.pronoun.lemma]?.forms[targetCase] || null;
+    }
     if (np.members) {
       const members = [];
       for (const member of np.members) {
@@ -492,7 +513,7 @@
     categories: Object.freeze([...CATEGORIES]),
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkA2, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
+    mkN, mkA, mkA2, mkPron, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
     mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS,
     realizeNP, realizePP
   });

@@ -44,7 +44,29 @@
           ]
         }
       },
-      "searchText": "Создатель Knowcraft — Majin, пользователь, который создал проект."
+      "searchText": "Создатель Knowcraft — Majin, пользователь, который создал проект.",
+      "atomicFacts": [
+        {
+          "id": "project-type",
+          "predicate": "is_a",
+          "object": "персональный инструмент для обучения и развития через практику"
+        },
+        {
+          "id": "project-progress-evidence",
+          "predicate": "tracks_progress_by",
+          "object": "фактам выполненных действий"
+        },
+        {
+          "id": "project-gameplay-role",
+          "predicate": "uses_game_mechanics_for",
+          "object": "поддержания интереса к обучению"
+        },
+        {
+          "id": "project-creator",
+          "predicate": "created_by",
+          "object": "Majin"
+        }
+      ]
     },
     {
       "id": "assistant-role",
@@ -91,7 +113,34 @@
             "Комплексе"
           ]
         }
-      }
+      },
+      "atomicFacts": [
+        {
+          "id": "assistant-role-type",
+          "predicate": "is_a",
+          "object": "виртуальный помощник"
+        },
+        {
+          "id": "assistant-role-project",
+          "predicate": "belongs_to",
+          "object": "Knowcraft"
+        },
+        {
+          "id": "assistant-role-help-onboard",
+          "predicate": "helps",
+          "object": "новым игрокам освоиться"
+        },
+        {
+          "id": "assistant-role-help-mechanics",
+          "predicate": "helps",
+          "object": "разобраться в основных игровых механиках"
+        },
+        {
+          "id": "assistant-role-help-start",
+          "predicate": "helps",
+          "object": "сделать первые шаги в игре"
+        }
+      ]
     },
     {
       "id": "assistant-conversation",

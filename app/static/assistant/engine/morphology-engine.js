@@ -325,5 +325,73 @@
     return parts.join(" ");
   }
 
-  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,analyzeWord,analyzeText,realizePhrase,realizeCountedNoun,getLexicalEntry:async lemma=>(await lexicon()).byLemma.get(norm(lemma))||null});
+
+  // Shared input contract for the future syntactic parser. This stage only
+  // supplies token boundaries and lexical readings; it never invents a parse.
+  function tokenizeForAnalysis(value) {
+    const source=String(value||"");
+    const pattern=/[а-яёa-z0-9]+(?:[-'][а-яёa-z0-9]+)*/giu;
+    const tokens=[];
+    let match;
+    while((match=pattern.exec(source))){
+      const surface=match[0];
+      tokens.push({
+        index:tokens.length,
+        surface,
+        normalized:norm(surface),
+        start:match.index,
+        end:match.index+surface.length,
+        precedingText:source.slice(tokens.length?tokens[tokens.length-1].end:0,match.index)
+      });
+    }
+    return {source,tokens};
+  }
+
+  async function analyzeSentence(value,options={}) {
+    const {source,tokens}=tokenizeForAnalysis(value);
+    const analyzed=await Promise.all(tokens.map(async token=>{
+      const readings=await analyzeWord(token.normalized);
+      return {
+        ...token,
+        readings,
+        unknown:readings.length===0,
+        ambiguous:readings.length>1
+      };
+    }));
+    const lattice={
+      type:"LexicalLattice",
+      version:1,
+      source,
+      tokens:analyzed.map(token=>({
+        index:token.index,
+        span:{start:token.start,end:token.end},
+        surface:token.surface,
+        normalized:token.normalized,
+        candidates:token.readings.map((reading,index)=>({
+          id:token.index+":"+index,
+          lemma:reading.lemma,
+          partOfSpeech:reading.partOfSpeech,
+          category:reading.category,
+          features:{...reading.features}
+        }))
+      }))
+    };
+    // A parser can be plugged in later without changing tokenization or the
+    // morphology API. It must consume the lattice and return explicit parses.
+    const parser=root.syntaxParser;
+    let syntax=null;
+    if(options.parse===true&&typeof parser?.parse==="function"){
+      syntax=await parser.parse(lattice,options);
+    }
+    return {
+      type:"SentenceAnalysis",
+      version:1,
+      source,
+      tokens:analyzed,
+      lattice,
+      syntax,
+      status:syntax?"parsed":"lexical-analysis-only"
+    };
+  }
+  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,getLexicalEntry:async lemma=>(await lexicon()).byLemma.get(norm(lemma))||null});
 })();

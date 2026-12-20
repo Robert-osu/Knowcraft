@@ -49,8 +49,8 @@
 
   versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
   versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=morphology-engine-3");
-  versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=russian-grammar-7");
-  versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-7");
+  versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=russian-grammar-8");
+  versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-8");
   versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=utterance-planner-4");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-34");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");

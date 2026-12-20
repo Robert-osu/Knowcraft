@@ -4,8 +4,25 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=structured-facts-2";
   const skillDefinitionsUrl = "/static/worlds/2d/evolution/shared/skills.json";
+  const relationSemanticsUrl = "/static/assistant/knowledge/relation-semantics.json?v=1";
   let knowledgePromise = null;
   let skillDefinitionsPromise = null;
+  let relationSemanticsPromise = null;
+
+  function loadRelationSemantics() {
+    if (!relationSemanticsPromise) {
+      relationSemanticsPromise = fetch(relationSemanticsUrl, { credentials: "same-origin" })
+        .then(response => {
+          if (!response.ok) throw new Error("Не удалось загрузить семантическую модель отношений.");
+          return response.json();
+        })
+        .catch(error => {
+          relationSemanticsPromise = null;
+          throw error;
+        });
+    }
+    return relationSemanticsPromise;
+  }
 
   function loadSkillDefinitions() {
     if (!skillDefinitionsPromise) {
@@ -493,20 +510,45 @@
     return String(predicate || "related_to").replace(/[_-]+/gu, " ").trim();
   }
 
-  function realizeKnownPredicate(predicate, subjectName, objectText, firstPerson) {
-    const subject = firstPerson ? "Я" : subjectName;
-    if (predicate === "helps") {
-      return (firstPerson ? "Помогаю " : subject + " помогает ") + objectText + ".";
+  function applyRelationTemplate(template, subjectName, objectText) {
+    return String(template || "")
+      .replace(/\{subject\}/gu, subjectName)
+      .replace(/\{object\}/gu, objectText);
+  }
+
+  async function realizeRelation(predicate, subjectName, objectText, firstPerson) {
+    let registry = null;
+    try {
+      registry = await loadRelationSemantics();
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Relation semantics unavailable:", error);
     }
-    if (predicate === "tracks_progress_by") {
-      return (firstPerson ? "Отслеживаю прогресс по " : subject + " отслеживает прогресс по ")
-        + objectText + ".";
+    const definition = registry?.relations?.[predicate];
+    const realization = definition?.realization;
+    const template = firstPerson
+      ? realization?.firstPerson
+      : realization?.thirdPerson;
+    if (template) {
+      return {
+        text: applyRelationTemplate(template, subjectName, objectText),
+        meaning: definition.meaning || "unspecified",
+        subjectRole: definition.subjectRole || null,
+        objectRole: definition.objectRole || null,
+        strategy: realization.strategy || "template"
+      };
     }
-    if (predicate === "uses_game_mechanics_for") {
-      return (firstPerson ? "Использую игровые механики " : subject + " использует игровые механики ")
-        + objectText + ".";
-    }
-    return null;
+
+    const fallback = registry?.default?.realization || {};
+    const prefix = firstPerson ? fallback.firstPerson : fallback.thirdPerson;
+    const label = readablePredicate(predicate);
+    return {
+      text: applyRelationTemplate(prefix, subjectName, objectText)
+        + label + (fallback.separator || ": ") + objectText + ".",
+      meaning: registry?.default?.meaning || "unspecified_relation",
+      subjectRole: null,
+      objectRole: null,
+      strategy: "labeled_relation"
+    };
   }
 
   async function buildGraphCandidateAnswer(question, retrieval) {
@@ -536,8 +578,16 @@
 
     const q = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
     const creatorQuestion = /(?:кто\s+создал|кто\s+автор|кто\s+разработчик|создател)/u.test(q);
+    let relationRegistry = null;
+    try {
+      relationRegistry = await loadRelationSemantics();
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Relation semantics unavailable:", error);
+    }
     const selectedFacts = creatorQuestion
-      ? selectedGroup.facts.filter(fact => /(?:created_by|creator|author|developer)/iu.test(fact.predicate))
+      ? selectedGroup.facts.filter(fact =>
+          relationRegistry?.relations?.[fact.predicate]?.meaning === "authorship_or_creation"
+        )
       : selectedGroup.facts;
     if (!selectedFacts.length) return null;
 
@@ -551,23 +601,9 @@
       const objectText = await realizeGraphObject(fact.object, graph);
       if (!objectText) continue;
       const predicate = String(fact.predicate || "");
-      if (/^is_a$/u.test(predicate)) {
-        clauses.push((firstPerson ? "Я — " : subjectName + " — ") + objectText + ".");
-      } else if (/^belongs_to$/u.test(predicate)) {
-        clauses.push((firstPerson ? "Я отношусь к " : subjectName + " относится к ") + objectText + ".");
-      } else if (/^created_by$/u.test(predicate)) {
-        clauses.push("Создатель " + subjectName + " — " + objectText + ".");
-      } else {
-        const realized = realizeKnownPredicate(predicate, subjectName, objectText, firstPerson);
-        if (realized) clauses.push(realized);
-        else {
-          // Unknown predicates remain expressible: the graph's relation type is
-          // rendered as a neutral, explicit property label instead of being dropped.
-          const label = readablePredicate(predicate);
-          clauses.push((firstPerson ? "У меня" : "У " + subjectName)
-            + " зафиксирована связь «" + label + "»: " + objectText + ".");
-        }
-      }
+      const realized = await realizeRelation(predicate, subjectName, objectText, firstPerson);
+      if (!realized?.text) continue;
+      clauses.push(realized.text);
       used.push(fact);
     }
     if (!clauses.length || !used.length) return null;

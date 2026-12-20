@@ -471,6 +471,26 @@
               }
             ]
           }
+        },
+        {
+          "id": "virtual-assistant-function-help",
+          "subject": {
+            "id": "virtual-assistant",
+            "name": "Виртуальный помощник",
+            "perspective": "category"
+          },
+          "predicate": "defines_function",
+          "object": {
+            "type": "action",
+            "id": "helping",
+            "verb": {
+              "lemma": "помогать",
+              "partOfSpeech": "verb",
+              "features": {
+                "form": "infinitive"
+              }
+            }
+          }
         }
       ]
     },

@@ -3466,6 +3466,84 @@
       "label": "Пассивный залог PassV2 и возвратное дополнение ReflVP",
       "status": "partial",
       "evidence": "russian-grammar.js: mkPassV2, mkReflVP; syntax-generator.js: reflexive passive realization. Passive reflexive constructions are represented; complete GF passive paradigms and agent phrases remain incomplete."
+    },
+    {
+      "id": "verb-question-complement-family",
+      "label": "Вопросительные глагольные дополнения VQ и V2Q",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; mkVQ, mkV2Q, mkComplVQ; встроенные QS реализуются как придаточные вопросительные конструкции."
+    },
+    {
+      "id": "verb-slash-v2-object",
+      "label": "Незаполненная объектная валентность V2 через SlashV2a",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; mkSlashV2a + mkComplSlash; падежная рамка сохраняется."
+    },
+    {
+      "id": "verb-slash-v3-first-object",
+      "label": "Незаполненная первая валентность V3 через Slash2V3",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; mkSlash2V3 сохраняет вторую NP-валентность; ComplSlash восстанавливает исходный порядок."
+    },
+    {
+      "id": "verb-slash-v3-second-object",
+      "label": "Незаполненная вторая валентность V3 через Slash3V3",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; mkSlash3V3 сохраняет первую NP-валентность; ComplSlash восстанавливает исходный порядок."
+    },
+    {
+      "id": "verb-slash-v2v",
+      "label": "SlashV2V: объектная лакуна при сохранённом инфинитивном дополнении",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; Реализованы SlashV2V и ComplSlash для NP + VP рамки."
+    },
+    {
+      "id": "verb-slash-v2s",
+      "label": "SlashV2S: объектная лакуна при сохранённом клаузальном дополнении",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; Реализованы SlashV2S и ComplSlash для NP + S рамки."
+    },
+    {
+      "id": "verb-slash-v2q",
+      "label": "SlashV2Q: объектная лакуна при сохранённом вопросительном дополнении",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; Реализованы SlashV2Q и ComplSlash для NP + QS рамки."
+    },
+    {
+      "id": "verb-slash-v2a",
+      "label": "SlashV2A: объектная лакуна при сохранённом предикативном AP",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; Реализованы SlashV2A и ComplSlash для NP + AP рамки."
+    },
+    {
+      "id": "verb-slash-completion",
+      "label": "Заполнение VPSlash через ComplSlash",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; Проверены V2 и V3, а также рамки с VP/S/QS/AP."
+    },
+    {
+      "id": "verb-modal-slash-composition",
+      "label": "Вложение незаполненной конструкции под VV через SlashVV",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; SlashVV сохраняет вложенную VPSlash и заполняется с восстановлением VP."
+    },
+    {
+      "id": "verb-reflexive-slash-composition",
+      "label": "Возвратное заполнение VPSlash через ReflVP",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; ReflVP принимает VPSlash и формирует возвратное местоимение с падежом лакуны."
+    },
+    {
+      "id": "verb-phrase-adverbial-modifiers",
+      "label": "Наречные модификаторы VP: AdvVP, ExtAdvVP, AdVVP",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; Добавление обычных, вынесенных и preverbal AdV модификаторов к VP."
+    },
+    {
+      "id": "verb-slash-adverbial-modifiers",
+      "label": "Наречные модификаторы VPSlash: AdvVPSlash и AdVVPSlash",
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js; Модификаторы сохраняют незаполненную валентность VPSlash."
     }
   ],
   "measurement": {

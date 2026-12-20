@@ -37,6 +37,16 @@ class DialogueClaim(BaseModel):
     temporalScope: str = Field(default="unspecified", max_length=80)
     sourceTurn: int | None = None
     references: list[dict] = Field(default_factory=list, max_length=8)
+    semanticClaimId: str | None = Field(default=None, max_length=120)
+    speechAct: str | None = Field(default=None, pattern="^(assertion|hypothesis)$")
+    subjectConceptId: str | None = Field(default=None, max_length=180)
+    objectConceptId: str | None = Field(default=None, max_length=180)
+    sourceMessageId: str | None = Field(default=None, max_length=120)
+    sourceSpeaker: str | None = Field(default=None, max_length=40)
+    sourceOrigin: str | None = Field(default=None, max_length=80)
+    sourceRecordedAt: str | None = Field(default=None, max_length=40)
+    originalText: str | None = Field(default=None, max_length=420)
+    correctedText: str | None = Field(default=None, max_length=420)
 
 
 class DialogueSubmission(BaseModel):
@@ -134,11 +144,17 @@ def process_one_claim_batch() -> bool:
         for index, claim in enumerate(payload["claims"]):
             subject = claim["subject"]
             # Keep claims distinct from curated entities; never promote a user assertion.
-            node_id = "dialogue-subject:" + hashlib.sha256(subject.casefold().encode()).hexdigest()
-            node = db.get(GraphNode, node_id)
+            concept_id = claim.get("subjectConceptId")
+            node = db.get(GraphNode, concept_id) if concept_id else None
+            node_id = node.id if node else "dialogue-subject:" + hashlib.sha256(subject.casefold().encode()).hexdigest()
+            if node is None:
+                node = db.get(GraphNode, node_id)
             if node is None:
                 node = GraphNode(id=node_id, node_type="dialogue_subject", name=subject,
-                                 aliases_json="[]", metadata_json="{}",
+                                 aliases_json="[]", metadata_json=dump_json({
+                                     "semantic_concept_id": concept_id,
+                                     "origin": "semantic-message"
+                                 } if concept_id else {}),
                                  created_at=now_iso(), updated_at=now_iso())
                 db.add(node)
                 db.flush()

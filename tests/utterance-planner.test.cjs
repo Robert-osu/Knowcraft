@@ -64,6 +64,9 @@ const window = {
           if (features.tense === "present") return features.person === 1 ? "помогаю" : "помогает";
         }
         if (lemma === "относиться") return "относится";
+        if (lemma === "хотеть") return features.form === "infinitive" ? "хотеть" : "хочу";
+        if (lemma === "читать") return features.form === "infinitive" ? "читать" : null;
+        if (lemma === "знать") return features.form === "infinitive" ? "знать" : "знаю";
         if (lemma === "передавать") {
           if (features.tense === "past") return "передавал";
           if (features.tense === "present") return features.person === 1 ? "передаю" : "передаёт";
@@ -197,6 +200,14 @@ async function run() {
   const n3Phrase = grammar.mkNP(grammar.mkComplN3(n3, genitiveProject, instrumentalRobot));
   assert.equal(await grammar.realizeNP(n3Phrase), "обмен проекта роботом");
 
+  const infinitiveVP = grammar.mkVP(grammar.mkV("читать"), [], { mood: "infinitive" });
+  const wantVP = grammar.mkVP(grammar.mkVV("хотеть"), [infinitiveVP]);
+  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, wantVP))),
+    "Я хочу читать.");
+  const subordinate = grammar.mkS(grammar.mkCl(robotNP, helpProjectVP));
+  const knowVP = grammar.mkVP(grammar.mkVS("знать"), [subordinate]);
+  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, knowVP))),
+    "Я знаю что робот помогает проекту.");
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);
 

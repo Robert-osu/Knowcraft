@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 5,
+  "version": 14,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1925,8 +1925,8 @@
           "kind": "fun",
           "name": "ConjRS",
           "signature": "Conj -> ListRS -> RS",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkConjRS"
         },
         {
           "kind": "fun",
@@ -1946,40 +1946,40 @@
           "kind": "fun",
           "name": "ConjAdv",
           "signature": "Conj -> ListAdv -> Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkConjAdv"
         },
         {
           "kind": "fun",
           "name": "ConjAdV",
           "signature": "Conj -> ListAdV -> AdV",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkConjAdV"
         },
         {
           "kind": "fun",
           "name": "ConjIAdv",
           "signature": "Conj -> ListIAdv -> IAdv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkConjIAdv"
         },
         {
           "kind": "fun",
           "name": "ConjCN",
           "signature": "Conj -> ListCN -> CN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkConjCN"
         },
         {
           "kind": "fun",
           "name": "ConjDet",
           "signature": "Conj -> ListDAP -> Det",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkConjDet"
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "missing"
+      "bridgeStatus": "partial"
     },
     {
       "name": "Phrase",
@@ -1993,138 +1993,138 @@
           "kind": "fun",
           "name": "PhrUtt",
           "signature": "PConj -> Utt -> Voc -> Phr",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPhrUtt"
         },
         {
           "kind": "fun",
           "name": "UttS",
           "signature": "S -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttS"
         },
         {
           "kind": "fun",
           "name": "UttQS",
           "signature": "QS -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttQS"
         },
         {
           "kind": "fun",
           "name": "UttImpSg",
           "signature": "Pol -> Imp -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttImp"
         },
         {
           "kind": "fun",
           "name": "UttImpPl",
           "signature": "Pol -> Imp -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttImp"
         },
         {
           "kind": "fun",
           "name": "UttImpPol",
           "signature": "Pol -> Imp -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttImp"
         },
         {
           "kind": "fun",
           "name": "UttIP",
           "signature": "IP -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttIP"
         },
         {
           "kind": "fun",
           "name": "UttIAdv",
           "signature": "IAdv -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttIAdv"
         },
         {
           "kind": "fun",
           "name": "UttNP",
           "signature": "NP -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttNP"
         },
         {
           "kind": "fun",
           "name": "UttAdv",
           "signature": "Adv -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttAdv"
         },
         {
           "kind": "fun",
           "name": "UttVP",
           "signature": "VP -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttVP"
         },
         {
           "kind": "fun",
           "name": "UttCN",
           "signature": "CN -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttCN"
         },
         {
           "kind": "fun",
           "name": "UttCard",
           "signature": "Card -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttCard"
         },
         {
           "kind": "fun",
           "name": "UttAP",
           "signature": "AP -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttAP"
         },
         {
           "kind": "fun",
           "name": "UttInterj",
           "signature": "Interj -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUttInterj"
         },
         {
           "kind": "fun",
           "name": "NoPConj",
           "signature": "PConj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNoPConj"
         },
         {
           "kind": "fun",
           "name": "PConjConj",
           "signature": "Conj -> PConj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPConjConj"
         },
         {
           "kind": "fun",
           "name": "NoVoc",
           "signature": "Voc",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNoVoc"
         },
         {
           "kind": "fun",
           "name": "VocNP",
           "signature": "NP -> Voc",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkVocNP"
         }
       ],
-      "nativeStatus": "missing",
-      "bridgeStatus": "missing"
+      "nativeStatus": "partial",
+      "bridgeStatus": "partial"
     },
     {
       "name": "Text",
@@ -2138,33 +2138,33 @@
           "kind": "fun",
           "name": "TEmpty",
           "signature": "Text",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkTEmpty"
         },
         {
           "kind": "fun",
           "name": "TFullStop",
           "signature": "Phr -> Text -> Text",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkTFullStop"
         },
         {
           "kind": "fun",
           "name": "TQuestMark",
           "signature": "Phr -> Text -> Text",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkTQuestMark"
         },
         {
           "kind": "fun",
           "name": "TExclMark",
           "signature": "Phr -> Text -> Text",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkTExclMark"
         }
       ],
-      "nativeStatus": "missing",
-      "bridgeStatus": "missing"
+      "nativeStatus": "partial",
+      "bridgeStatus": "partial"
     },
     {
       "name": "Structural",
@@ -4021,8 +4021,8 @@
     "counting": "Each distinct abstract fun/data constructor is one item; categories and paradigmatic mechanisms are tracked separately. Structural contains closed-class lexical constructors and is included because the assistant needs these grammatical operators.",
     "counts": {
       "constructors": 349,
-      "mappedPartial": 127,
-      "missing": 222,
+      "mappedPartial": 156,
+      "missing": 193,
       "categories": 74,
       "categoriesPartial": 59,
       "localCategories": 18,
@@ -4031,8 +4031,8 @@
       "mechanismsPartial": 64,
       "mechanismsMissing": 8,
       "categoryMissing": 15,
-      "modulesPartial": 7,
-      "modulesMissing": 8
+      "modulesPartial": 9,
+      "modulesMissing": 6
     }
   }
 }

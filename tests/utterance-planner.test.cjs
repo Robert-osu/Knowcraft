@@ -181,6 +181,13 @@ async function run() {
   assert.equal(await grammar.realizeNP(coordinated), "робот и проект");
   assert.equal(await grammar.realizeNP(coordinated, "dative"), "роботу и проекту");
   assert.equal(grammar.mkConjNP([coordinated]), null);
+  const feminineNP = grammar.mkNP(grammar.mkCN(grammar.mkN("система", lexicon.система)));
+  const declinedFeminineNP = grammar.mkNP(feminineNP, { grammaticalCase: "dative" });
+  assert.equal(declinedFeminineNP.agreement.gender, "feminine");
+  assert.equal(declinedFeminineNP.agreement.number, "singular");
+  assert.equal(declinedFeminineNP.features.case, "dative");
+  assert.equal(await grammar.realizeNP(declinedFeminineNP), "системе");
+  assert.equal(await grammar.realizeNP(declinedFeminineNP, "genitive"), "системы");
 
   const syntax = window.KnowcraftAssistant.syntaxGenerator;
   const sender = grammar.mkNP({ text: "Я", grammaticalCase: "nominative", agreement: { person: 1, number: "singular" } });
@@ -195,6 +202,10 @@ async function run() {
   assert.equal(pastFeatureVP.features.polarity, "negative");
   assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, pastFeatureVP))),
     "Я не помогал роботу.");
+  const feminineSubject = grammar.mkNP({ text: "Система", agreement: { person: 3, number: "singular", gender: "feminine" } });
+  const femininePastVP = grammar.mkVP(grammar.mkV("работать"), [], { tense: "past" });
+  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(feminineSubject, femininePastVP))),
+    "Система работала.");
   assert.equal(grammar.mkVP(grammarVerb, [robotNP], { features: { mood: "unknown" } }), null);
   const coordinatedVP = grammar.mkConjVP([helpVP, helpProjectVP]);
   assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, coordinatedVP))),

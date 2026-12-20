@@ -437,12 +437,14 @@
     if (!SUBORDINATORS.has(marker) || sentence?.category !== "S") return null;
     const temporalRelation = resolveTemporalRelation(marker, options.temporalRelation);
     if (options.temporalRelation != null && !temporalRelation) return null;
+    const conditionType = resolveConditionalType(marker, options.conditionType);
+    if (options.conditionType != null && !conditionType) return null;
     return node("AdvCl", {
-      conjunction: marker,
-      sentence,
-      temporalRelation,
+      conjunction: marker, sentence, temporalRelation,
       temporalRelationSource: options.temporalRelation ? "explicit" : temporalRelation ? "conjunction" : null,
-      temporalScope: temporalRelation ? "subordinate-to-matrix-event" : null
+      temporalScope: temporalRelation ? "subordinate-to-matrix-event" : null,
+      conditionType,
+      conditionTypeSource: options.conditionType ? "explicit" : conditionType ? "conjunction" : null
     });
   }
 
@@ -534,14 +536,13 @@
   }
 
   function interpretTemporalClause(adverbial, matrixFeatures) {
-    if (adverbial?.category !== "AdvCl") return adverbial;
+    if (adverbial?.category !== "AdvCl" || !adverbial.temporalRelation) return adverbial;
     const subordinateFeatures = adverbial.sentence?.clause?.features || {};
-    const relation = adverbial.temporalRelation || null;
+    const relation = adverbial.temporalRelation;
     return Object.freeze({
       ...adverbial,
       temporalInterpretation: Object.freeze({
-        relation,
-        source: adverbial.temporalRelationSource || null,
+        relation, source: adverbial.temporalRelationSource || null,
         matrixTense: matrixFeatures?.tense || null,
         subordinateTense: subordinateFeatures.tense || null,
         matrixAspect: matrixFeatures?.aspect || null,
@@ -551,6 +552,33 @@
             : relation === "simultaneous" ? "same-time"
               : relation === "overlap" ? "overlapping-events" : "undetermined",
         tenseAdjustment: "none"
+      })
+    });
+  }
+
+  const CONDITIONAL_TYPES = new Set(["open", "hypothetical", "counterfactual", "unknown"]);
+  function resolveConditionalType(conjunction, explicitType = null) {
+    if (explicitType != null) return CONDITIONAL_TYPES.has(explicitType) ? explicitType : null;
+    const marker = normalize(conjunction);
+    return marker === "если бы" ? "hypothetical" : marker === "если" ? "open" : null;
+  }
+  function interpretConditionalClause(adverbial, matrixFeatures) {
+    if (adverbial?.category !== "AdvCl" || !adverbial.conditionType) return adverbial;
+    const subordinateFeatures = adverbial.sentence?.clause?.features || {};
+    return Object.freeze({
+      ...adverbial,
+      conditionalInterpretation: Object.freeze({
+        type: adverbial.conditionType,
+        source: adverbial.conditionTypeSource,
+        marker: adverbial.conjunction,
+        protasisMood: subordinateFeatures.mood || "unknown",
+        apodosisMood: matrixFeatures?.mood || "unknown",
+        protasisTense: subordinateFeatures.tense || "unknown",
+        apodosisTense: matrixFeatures?.tense || "unknown",
+        moodAgreement: subordinateFeatures.mood && matrixFeatures?.mood
+          ? subordinateFeatures.mood === matrixFeatures.mood ? "aligned" : "mixed"
+          : "undetermined",
+        automaticMoodAdjustment: "none"
       })
     });
   }
@@ -571,7 +599,7 @@
     if (!features) return null;
     const adverbials = (options.adverbials || [])
       .filter(item => ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))
-      .map(item => interpretTemporalClause(item, features));
+      .map(item => interpretConditionalClause(interpretTemporalClause(item, features), features));
     return node("VP", {
       verb,
       complements: Object.freeze(complements.slice()),
@@ -804,7 +832,7 @@
     getVerb,
     mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkNum, mkNumCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
     mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
-    resolveTemporalRelation,
+    resolveTemporalRelation, resolveConditionalType,
     realizeNP, realizePP
   });
 })();

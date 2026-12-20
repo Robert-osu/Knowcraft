@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=1";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "N2", "CN", "NP", "Prep", "Adv", "V", "V2", "V3", "VP", "Comp", "Cl", "S", "ConjVP", "ConjS"]);
+  const CATEGORIES = new Set(["N", "A", "N2", "CN", "NP", "Prep", "Adv", "V", "V2", "V3", "VP", "Comp", "Cl", "S", "ConjVP", "ConjS", "AP"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -217,9 +217,21 @@
     return node("ConjS", { members: Object.freeze(sentences.slice()), conjunction });
   }
 
+  function mkAP(adjective) {
+    if (adjective?.category !== "A") return null;
+    return node("AP", { members: Object.freeze([adjective]), conjunction: null });
+  }
+
+  function mkConjAP(phrases, conjunction = "и") {
+    if (!Array.isArray(phrases) || phrases.length < 2
+      || phrases.some(item => item?.category !== "AP")
+      || !["и", "или"].includes(conjunction)) return null;
+    return node("AP", { members: Object.freeze(phrases.slice()), conjunction });
+  }
+
   function mkComp(complement, options = {}) {
-    if (complement?.category !== "NP") return null;
-    return node("Comp", { complement, copula: options.copula || "dash" });
+    if (!["NP", "AP"].includes(complement?.category)) return null;
+    return node("Comp", { complement, copula: options.copula || (complement.category === "AP" ? "none" : "dash") });
   }
 
   function mkCl(subject, predicate, options = {}) {
@@ -324,7 +336,7 @@
     loadValencyLexicon,
     getVerb,
     mkN, mkA, mkN2, mkCN, mkComplN2, mkNP, mkConjNP, mkPrep, mkAdv,
-    mkV, mkV2, mkV3, mkVP, mkConjVP, mkConjS, mkComp, mkCl, mkS,
+    mkV, mkV2, mkV3, mkVP, mkConjVP, mkConjS, mkAP, mkConjAP, mkComp, mkCl, mkS,
     realizeNP
   });
 })();

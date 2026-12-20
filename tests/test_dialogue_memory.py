@@ -5,10 +5,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
-from app.knowledge_graph import GraphFact, get_fact_reliability
+from app.knowledge_graph import GraphEvidence, GraphFact, get_fact_reliability
 from app.dialogue_scheduler import (
     DialogueClaim,
     DialogueSubmission,
+    DialogueEvidenceSubmission,
+    enqueue_dialogue_evidence,
     DialogueInbox,
     enqueue_claims,
     process_one_claim_batch,
@@ -111,6 +113,70 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         self.assertEqual(reliability["source_assessment"]["status"], "unassessed")
         self.assertIsNone(reliability["source_assessment"]["reliability"])
         self.assertEqual(reliability["source_assessment"]["speaker"], "user")
+
+    def test_dialogue_evidence_is_pending_and_same_source_is_grouped(self):
+        from app.knowledge_graph import GraphNode
+        from app.knowledge_reliability import assess_evidence
+
+        node = GraphNode(
+            id="evidence-subject", node_type="concept", name="Knowcraft",
+            aliases_json="[]", metadata_json="{}",
+            created_at="2026-12-20T10:00:00+00:00",
+            updated_at="2026-12-20T10:00:00+00:00",
+        )
+        self.db.add(node)
+        fact = GraphFact(
+            id="evidence-fact-0001", logical_key="knowcraft:created_by",
+            subject_id=node.id, predicate="created_by",
+            value_json='{"value":"Majin"}', status="unverified", confidence=0.0,
+            source_json="{}", context_json="{}",
+            recorded_at="2026-12-20T10:00:00+00:00",
+        )
+        self.db.add(fact)
+        self.db.commit()
+
+        first = DialogueEvidenceSubmission(
+            fact_id=fact.id, stance="supports",
+            evidence_text="Я видел историю создания проекта.",
+            source_key="browser-session-user-1", source_message_id="message-001",
+            source_speaker="user",
+        )
+        first_result = enqueue_dialogue_evidence(first, self.db)
+        duplicate = enqueue_dialogue_evidence(first, self.db)
+        repeated = enqueue_dialogue_evidence(DialogueEvidenceSubmission(
+            fact_id=fact.id, stance="supports",
+            evidence_text="Я уже говорил об этом ранее.",
+            source_key="browser-session-user-1", source_message_id="message-002",
+            source_speaker="user",
+        ), self.db)
+        counter = enqueue_dialogue_evidence(DialogueEvidenceSubmission(
+            fact_id=fact.id, stance="refutes",
+            evidence_text="Есть сведения, противоречащие этому.",
+            source_key="browser-session-user-2", source_message_id="message-003",
+            source_speaker="user",
+        ), self.db)
+
+        self.assertFalse(first_result["duplicate"])
+        self.assertTrue(duplicate["duplicate"])
+        self.assertFalse(repeated["duplicate"])
+        self.assertNotEqual(first_result["independence_group"], counter["independence_group"])
+
+        records = self.db.query(GraphEvidence).filter(GraphEvidence.fact_id == fact.id).all()
+        self.assertEqual(len(records), 3)
+        self.assertTrue(all(item.assessment_status == "pending" for item in records))
+        self.assertTrue(all(item.strength == 0.0 for item in records))
+        self.assertEqual(records[0].independence_group, records[1].independence_group)
+
+        assessment = assess_evidence([{
+            "stance": item.stance,
+            "strength": item.strength,
+            "independence_group": item.independence_group,
+            "assessment_status": item.assessment_status,
+        } for item in records], assessed_at="2026-12-20T12:00:00Z")
+        self.assertEqual(assessment["truth_state"], "unknown")
+        self.assertEqual(assessment["reliability_level"], 0)
+        self.assertEqual(assessment["counts"]["pending"], 3)
+
 
     def test_sessions_are_isolated(self):
         store_dialogue_turn(DialogueTurnPayload(

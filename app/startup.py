@@ -2,7 +2,7 @@ import uuid
 
 from sqlalchemy import inspect, text
 
-from . import models, knowledge_graph  # noqa: F401 — register ORM models
+from . import models, knowledge_graph, dialogue_scheduler  # noqa: F401 — register ORM models
 from .database import Base, SessionLocal, engine
 from .seed import migrate_topic_identity, seed_topics
 

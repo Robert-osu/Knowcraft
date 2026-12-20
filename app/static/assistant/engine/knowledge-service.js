@@ -8,6 +8,7 @@
   let knowledgePromise = null;
   let skillDefinitionsPromise = null;
   let relationSemanticsPromise = null;
+  let logicalRulesPromise = null;
 
   function loadRelationSemantics() {
     if (!relationSemanticsPromise) {
@@ -147,6 +148,24 @@
         });
     }
     return knowledgePromise;
+  }
+
+  function loadVerifiedLogicalRules() {
+    if (!logicalRulesPromise) {
+      logicalRulesPromise = fetch("/api/knowledge-graph/rules?verified_only=true", {
+        credentials: "same-origin"
+      })
+        .then(response => {
+          if (!response.ok) throw new Error("Не удалось загрузить подтверждённые логические правила.");
+          return response.json();
+        })
+        .then(data => Array.isArray(data.rules) ? data.rules : [])
+        .catch(error => {
+          logicalRulesPromise = null;
+          throw error;
+        });
+    }
+    return logicalRulesPromise;
   }
 
   function assessKnowledgeEvidence(result) {
@@ -1396,6 +1415,7 @@
 
   root.knowledgeService = Object.freeze({
     loadKnowledge,
+    loadVerifiedLogicalRules,
     loadSkillDefinitions,
     loadPlayerSkills,
     addSkillKnowledge,

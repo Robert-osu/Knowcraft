@@ -47,6 +47,8 @@
     let assistantWorldActive = true;
     let assistantAnimationEnabled = false;
     let assistantSpeechActive = false;
+    let assistantSpeechHasProgress = false;
+    let assistantSpeechProgress = 0;
     let assistantHolderPositionChanged = false;
     let assistantAnimationElapsed = 0;
     let assistantAnimationLastTime = null;
@@ -141,10 +143,14 @@
       assistantAnimationLastTime = timestamp;
       assistantAnimationElapsed += delta;
 
-      const visibleCharacters = Math.min(
-        assistantMessageCharacters.length,
-        Math.floor(assistantAnimationElapsed / assistantTypingInterval)
-      );
+      const visibleCharacters = assistantSpeechActive
+        ? (assistantSpeechHasProgress
+          ? Math.floor(assistantMessageCharacters.length * assistantSpeechProgress)
+          : 0)
+        : Math.min(
+          assistantMessageCharacters.length,
+          Math.floor(assistantAnimationElapsed / assistantTypingInterval)
+        );
       assistantDialogText.textContent = assistantMessageCharacters.slice(0, visibleCharacters).join("");
       assistantDialogText.scrollTop = assistantDialogText.scrollHeight;
 
@@ -201,22 +207,52 @@
 
     function handleAssistantSpeechStart() {
       assistantSpeechActive = true;
+      assistantSpeechHasProgress = false;
+      assistantSpeechProgress = 0;
       if (assistantMessageCharacters.length) {
         assistantAnimationEnabled = true;
         syncAssistantAnimation();
       }
     }
 
-    function handleAssistantSpeechEnd() {
+    function handleAssistantSpeechProgress(event) {
+      const progress = Number(event.detail?.progress);
+      if (!assistantSpeechActive || !Number.isFinite(progress)) return;
+      assistantSpeechHasProgress = true;
+      assistantSpeechProgress = Math.max(0, Math.min(1, progress));
+    }
+
+    function handleAssistantSpeechEnd(event) {
       assistantSpeechActive = false;
-      const textFinished = assistantAnimationElapsed >= assistantMessageCharacters.length * assistantTypingInterval;
-      if (textFinished) {
+      if (event.detail?.cancelled) {
+        assistantSpeechHasProgress = false;
+        assistantSpeechProgress = 0;
         assistantAnimationEnabled = false;
         assistantAnimationLastTime = null;
-        if (assistantSprite) {
-          renderAssistantFrame(assistantFrameCount - 1);
-          assistantSprite.classList.add("is-paused");
-        }
+        syncAssistantAnimation();
+        return;
+      }
+
+      if (event.detail?.error) {
+        assistantSpeechHasProgress = false;
+        assistantSpeechProgress = 0;
+        assistantAnimationElapsed = 0;
+        assistantAnimationEnabled = assistantMessageCharacters.length > 0;
+        syncAssistantAnimation();
+        return;
+      }
+
+      assistantSpeechHasProgress = true;
+      assistantSpeechProgress = 1;
+      if (assistantDialogText) {
+        assistantDialogText.textContent = assistantMessageCharacters.join("");
+        assistantDialogText.scrollTop = assistantDialogText.scrollHeight;
+      }
+      assistantAnimationEnabled = false;
+      assistantAnimationLastTime = null;
+      if (assistantSprite) {
+        renderAssistantFrame(assistantFrameCount - 1);
+        assistantSprite.classList.add("is-paused");
       }
       syncAssistantAnimation();
     }
@@ -866,6 +902,7 @@
       window.addEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
       window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
       window.addEventListener("knowcraft:assistant-speech-start", handleAssistantSpeechStart);
+      window.addEventListener("knowcraft:assistant-speech-progress", handleAssistantSpeechProgress);
       window.addEventListener("knowcraft:assistant-speech-end", handleAssistantSpeechEnd);
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
     }
@@ -1535,6 +1572,7 @@
         window.removeEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
         window.removeEventListener("knowcraft:assistant-message", handleAssistantMessage);
         window.removeEventListener("knowcraft:assistant-speech-start", handleAssistantSpeechStart);
+        window.removeEventListener("knowcraft:assistant-speech-progress", handleAssistantSpeechProgress);
         window.removeEventListener("knowcraft:assistant-speech-end", handleAssistantSpeechEnd);
         assistantAnimationEnabled = false;
         if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);

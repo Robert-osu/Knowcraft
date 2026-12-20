@@ -499,6 +499,14 @@
           }
         }
       }
+    },
+    {
+      "lemma": "создатель",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard",
+      "animate": true
     }
   ]
 }

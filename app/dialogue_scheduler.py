@@ -477,14 +477,15 @@ def process_relational_inference_batch() -> bool:
             max_rounds=3,
             max_new_derivations=20,
         )
-        result["task"] = "relational-inference"
-        result["completed_at"] = now_iso()
-        db.add(ThoughtResult(
-            id=str(uuid.uuid4()),
-            result_json=dump_json(result),
-            created_at=result["completed_at"],
-        ))
-        db.commit()
+        if result.get("new_derivations"):
+            result["task"] = "relational-inference"
+            result["completed_at"] = now_iso()
+            db.add(ThoughtResult(
+                id=str(uuid.uuid4()),
+                result_json=dump_json(result),
+                created_at=result["completed_at"],
+            ))
+            db.commit()
     if result.get("new_derivations"):
         logger.info(
             "Relational inference created %s derivations in %s rounds",

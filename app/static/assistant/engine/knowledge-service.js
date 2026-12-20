@@ -196,6 +196,15 @@
     return response.json();
   }
 
+  async function skipVerificationPrompt(promptId) {
+    const response = await fetch(
+      "/api/knowledge-graph/verification/prompts/" + encodeURIComponent(promptId) + "/skip",
+      { method: "POST", credentials: "same-origin" }
+    );
+    if (!response.ok) throw new Error("Не удалось пропустить вопрос проверки.");
+    return response.json();
+  }
+
   async function loadVerificationPrompt(promptId) {
     const response = await fetch(
       "/api/knowledge-graph/verification/prompts/" + encodeURIComponent(promptId),
@@ -1455,6 +1464,7 @@
     loadVerifiedLogicalRules,
     claimNextVerificationPrompt,
     submitVerificationResponse,
+    skipVerificationPrompt,
     loadVerificationPrompt,
     loadSkillDefinitions,
     loadPlayerSkills,

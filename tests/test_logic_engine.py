@@ -246,6 +246,21 @@ class ThreeValuedLogicTests(unittest.TestCase):
         self.assertEqual(result["facts"]["derived"]["status"], "verified")
         self.assertEqual(result["facts"]["derived"]["confidence"], 0.74)
 
+    def test_entailment_resolves_each_fact_once(self):
+        calls = []
+        expression = formula(
+            "and",
+            {"type": "atom", "fact_id": "a"},
+            {"type": "atom", "fact_id": "a"},
+        )
+        result = check_entailment(
+            [expression],
+            {"type": "atom", "fact_id": "a"},
+            resolve_fact=lambda fact_id: calls.append(fact_id) or True,
+        )
+        self.assertEqual(result["status"], "entailed")
+        self.assertEqual(calls, ["a"])
+
     def test_truth_labels(self):
         self.assertEqual(truth_label(True), "true")
         self.assertEqual(truth_label(False), "false")

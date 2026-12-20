@@ -49,92 +49,92 @@
   "categories": [
     {
       "name": "Text",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "Phr",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "Utt",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "Voc",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "PConj",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "Interj",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "SC",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "Adv",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "partial"
     },
     {
       "name": "AdV",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "AdA",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "AdN",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "IAdv",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "partial"
     },
     {
       "name": "CAdv",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "Temp",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "Tense",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "Pol",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "Ant",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
       "name": "MU",
-      "sourceModule": "Cat",
+      "sourceModule": "Common",
       "status": "missing"
     },
     {
@@ -815,7 +815,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "partial",
+      "bridgeStatus": "partial"
     },
     {
       "name": "Verb",
@@ -1028,7 +1030,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "partial",
+      "bridgeStatus": "partial"
     },
     {
       "name": "Adjective",
@@ -1115,7 +1119,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "partial",
+      "bridgeStatus": "partial"
     },
     {
       "name": "Adverb",
@@ -1181,7 +1187,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "partial",
+      "bridgeStatus": "partial"
     },
     {
       "name": "Numeral",
@@ -1548,7 +1556,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "partial",
+      "bridgeStatus": "missing"
     },
     {
       "name": "Sentence",
@@ -1691,7 +1701,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "partial",
+      "bridgeStatus": "partial"
     },
     {
       "name": "Question",
@@ -1820,7 +1832,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "partial",
+      "bridgeStatus": "missing"
     },
     {
       "name": "Relative",
@@ -1865,7 +1879,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "partial",
+      "bridgeStatus": "partial"
     },
     {
       "name": "Conjunction",
@@ -1938,7 +1954,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "partial",
+      "bridgeStatus": "missing"
     },
     {
       "name": "Phrase",
@@ -2081,7 +2099,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "missing",
+      "bridgeStatus": "missing"
     },
     {
       "name": "Text",
@@ -2119,7 +2139,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "missing",
+      "bridgeStatus": "missing"
     },
     {
       "name": "Structural",
@@ -2843,7 +2865,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "partial",
+      "bridgeStatus": "missing"
     },
     {
       "name": "Idiom",
@@ -2951,7 +2975,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "missing",
+      "bridgeStatus": "missing"
     },
     {
       "name": "Tense",
@@ -3024,7 +3050,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "partial",
+      "bridgeStatus": "missing"
     },
     {
       "name": "Names",
@@ -3097,7 +3125,9 @@
           "status": "missing",
           "method": null
         }
-      ]
+      ],
+      "nativeStatus": "missing",
+      "bridgeStatus": "missing"
     }
   ],
   "mechanisms": [
@@ -3327,7 +3357,10 @@
       "localCategories": 18,
       "mechanisms": 34,
       "mechanismsPartial": 22,
-      "mechanismsMissing": 12
+      "mechanismsMissing": 12,
+      "categoryMissing": 41,
+      "modulesPartial": 11,
+      "modulesMissing": 4
     }
   }
 }

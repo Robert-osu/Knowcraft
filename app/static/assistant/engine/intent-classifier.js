@@ -272,11 +272,9 @@
         score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+phrase" : "phrase",
         morphologyText,
-        correctedText: directIntent === "assistant_role"
-          ? "кто такая Комплекс"
-          : directIntent === "project_about"
-            ? "что такое Knowcraft"
-            : options.contextText || (correction.corrections?.length ? correction.text : undefined),
+        correctedText: directIntent === "project_about"
+          ? "что такое Knowcraft"
+          : options.contextText || (correction.corrections?.length ? correction.text : undefined),
         corrections: correction.corrections || []
       };
     }

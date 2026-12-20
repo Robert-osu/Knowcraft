@@ -283,9 +283,16 @@ def import_semantic_terms(db: Session, parent_id: str, value: Any, relation_pref
             "knowledge_graph_import": True, "lemma": str(lemma),
             "part_of_speech": part_of_speech,
         }, timestamp)
+        grammatical_features = dict(value.get("features") or {})
+        for source_key, feature_key in (
+            ("grammaticalCase", "case"), ("number", "number"),
+            ("gender", "gender"), ("animate", "animate"),
+        ):
+            if feature_key not in grammatical_features and value.get(source_key) is not None:
+                grammatical_features[feature_key] = value[source_key]
         term_source = {
             **provenance,
-            "features": value.get("features") or {},
+            "features": grammatical_features,
             "agree_with": value.get("agreeWith"),
         }
         ensure_semantic_relation(

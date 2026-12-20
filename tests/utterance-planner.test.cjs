@@ -69,6 +69,10 @@ const window = {
         if (features.partOfSpeech === "adjective" || features.partOfSpeech === "noun") {
           return forms[lemma + ":" + (features.case || "nominative") + ":" + (features.number || "singular")] || lemma;
         }
+        if (lemma === "работать") {
+          if (features.tense === "past") return features.gender === "feminine" ? "работала" : "работал";
+          if (features.tense === "present") return "работает";
+        }
         if (lemma === "помогать") {
           if (features.form === "infinitive") return "помогать";
           if (features.tense === "past") return "помогал";

@@ -423,18 +423,7 @@ def process_one_claim_batch() -> bool:
                                  "subject_concept_id": claim.get("subjectConceptId"),
                                  "object_concept_id": claim.get("objectConceptId"),
                                  "temporal_scope": claim["temporalScope"],
-                                 "references": claim["references"],
-                                 "epistemic": {
-                                     # Conversation statements are retained as
-                                     # reported knowledge, not discarded or
-                                     # promoted to objectively verified facts.
-                                     "status": "reported" if claim.get("speechAct") == "assertion" else "hypothesis",
-                                     "source_role": "conversation_primary_source",
-                                     "source_reliability": "not_assessed",
-                                     "usable_with_attribution": True,
-                                     "independent_evidence_count": 0,
-                                     "repetition_increases_confidence": False,
-                                 }}), recorded_at=now_iso())
+                                 "references": claim["references"]}), recorded_at=now_iso())
             db.add(fact)
             db.flush()
             logical_check = explain_formula(

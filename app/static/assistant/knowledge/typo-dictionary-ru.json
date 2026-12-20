@@ -1,5 +1,5 @@
 {
-  "version": 9,
+  "version": 10,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -570,12 +570,16 @@
     }
   ],
   "morphologySchema": {
-    "version": 1,
+    "version": 2,
     "paradigmShape": {
-      "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}",
+      "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}; optional stemAlternations.{singular|plural}.{case}, endingVariants.{singular|plural}.{case}.{unstressed|stressed}, and stressSchema",
       "adjective": "paradigm.adjective.full.{masculine|feminine|neuter|plural}.{case}; optional short, comparative and superlative",
       "verb": "paradigm.verb.present.{person-number}, past.{masculine|feminine|neuter|plural}, imperative.{singular|plural}, infinitive"
     },
-    "rule": "Explicit paradigm forms take precedence over productive class rules and exception fallbacks. Only attested lexical forms belong in explicit paradigms."
+    "rule": "Explicit paradigm forms take precedence over productive class rules and exception fallbacks. Only attested lexical forms belong in explicit paradigms.",
+    "rules": [
+      "Noun stemAlternations are explicit per-form stem replacements; endingVariants select suffixes by stressSchema. Stress is not printed as an accent mark.",
+      "Only verified GF stress schemas have ending-selection tables; unsupported schemas default to unstressed."
+    ]
   }
 }

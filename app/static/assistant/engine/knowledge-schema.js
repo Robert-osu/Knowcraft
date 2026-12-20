@@ -284,6 +284,57 @@
     );
   }
 
+  function extractMeaning(registry, text) {
+    const source = normalizeText(text);
+    if (!source) return { entities: [], concepts: [], unresolved: [] };
+    const byId = new Map((registry?.concepts || []).map(item => [item.id, item]));
+    const aliases = [];
+    for (const concept of registry?.concepts || []) {
+      for (const alias of [concept.name, ...(concept.aliases || [])]) {
+        const value = normalizeText(alias).replace(/\\s+/g, " ");
+        if (value) aliases.push({ value, conceptId: concept.id });
+      }
+    }
+    aliases.sort((a, b) => b.value.length - a.value.length);
+    const occupied = [];
+    const entities = [], concepts = [], unresolved = [];
+    const seen = new Set();
+    for (const alias of aliases) {
+      const escaped = alias.value.split(" ").map(part =>
+        part.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\  function getEntityFacts(registry, entityId, options = {}) {")
+      ).join("\\\\s+");
+      const pattern = new RegExp("(^|[^\\\\p{L}\\\\p{N}])(" + escaped + ")(?=$|[^\\\\p{L}\\\\p{N}])", "giu");
+      let match;
+      while ((match = pattern.exec(source))) {
+        const start = match.index + match[1].length;
+        const end = start + match[2].length;
+        if (occupied.some(range => start < range.end && end > range.start)) continue;
+        const key = start + ":" + end;
+        if (seen.has(key)) continue;
+        const candidates = aliases.filter(item => item.value === alias.value)
+          .map(item => item.conceptId).filter((id, index, all) => all.indexOf(id) === index);
+        const mention = {
+          surface: String(text).slice(start, end),
+          start, end,
+          conceptIds: candidates,
+          status: candidates.length === 1 ? "resolved" : "ambiguous"
+        };
+        if (candidates.length === 1) {
+          const concept = byId.get(candidates[0]);
+          mention.conceptId = concept.id;
+          mention.type = concept.type || "concept";
+          (mention.type === "entity" ? entities : concepts).push(mention);
+        } else {
+          unresolved.push(mention);
+        }
+        occupied.push({ start, end });
+        seen.add(key);
+        break;
+      }
+    }
+    return { entities, concepts, unresolved };
+  }
+
   function getEntityFacts(registry, entityId, options = {}) {
     const includeUnverified = options.includeUnverified === true;
     return (registry?.facts || []).filter(fact =>
@@ -359,7 +410,7 @@
 
   root.knowledgeSchema = Object.freeze({
     normalize, buildRegistry, toLogicFacts, getConcept, findConcepts,
-    getEntityFacts, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities,
+    getEntityFacts, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities, extractMeaning,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))
   });
 })();

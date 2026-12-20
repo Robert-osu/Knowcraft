@@ -562,7 +562,11 @@
         answerQuestionType: result?.knowledgeAnswer?.questionType || null,
         factProvenance: result?.knowledgeAnswer?.factProvenance || [],
         sourceFactKeys: result?.knowledgeAnswer?.answerPlan?.assertions?.map(item => item.factKey) || [],
-        answerValidation: result?.knowledgeAnswer?.validation || null
+        answerValidation: result?.knowledgeAnswer?.validation || null,
+        logicalFormulaId: result?.knowledgeAnswer?.answerPlan?.formulaId || null,
+        logicalFormulaKey: result?.knowledgeAnswer?.answerPlan?.logicalKey || null,
+        logicalTruth: result?.knowledgeAnswer?.answerPlan?.formulaTruth || null,
+        logicalProofTree: result?.knowledgeAnswer?.answerPlan?.proofTree || null
       });
 
       if (!result || result.knowledgeEvidence?.decision !== "answer") {

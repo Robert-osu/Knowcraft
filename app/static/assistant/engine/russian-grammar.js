@@ -1355,7 +1355,13 @@
     return node("QCl", { kind: "wh-adverb", question: interrogativeAdverb, subject: clause.subject, predicate: clause.predicate, features: clause.features });
   }
   function mkQuestSlash(interrogative, clauseSlash) {
-    if (interrogative?.category !== "IP" || clauseSlash?.category !== "ClSlash" || !clauseSlash.subject || !clauseSlash.slash) return null;
+    if (interrogative?.category !== "IP" || clauseSlash?.category !== "ClSlash") return null;
+    if (clauseSlash.baseClause) {
+      const gap = clauseSlash.gap || {};
+      const question = node("IP", { ...interrogative, grammaticalCase: gap.case || "accusative" });
+      return node("QCl", { kind: "wh-object", question, subject: clauseSlash.baseClause.subject, predicate: clauseSlash.baseClause.predicate, complementIndex: -1, preposition: gap.preposition || null });
+    }
+    if (!clauseSlash.subject || !clauseSlash.slash) return null;
     const slash = clauseSlash.slash;
     const placeholder = node("IP", { ...interrogative, grammaticalCase: slash.gap.case || "accusative" });
     const complements = slash.slashKind === "second-object"
@@ -1373,13 +1379,18 @@
     return node("RCl", { kind: "relative-subject", subject: null, predicate, relativePronoun });
   }
   function mkRelSlash(relativePronoun, clauseSlash) {
-    if (relativePronoun?.category !== "RP" || clauseSlash?.category !== "ClSlash" || !clauseSlash.subject || !clauseSlash.slash) return null;
+    if (relativePronoun?.category !== "RP" || clauseSlash?.category !== "ClSlash") return null;
+    if (clauseSlash.baseClause) {
+      const gap = clauseSlash.gap || {};
+      return node("RCl", { kind: "relative-object", subject: clauseSlash.baseClause.subject, predicate: clauseSlash.baseClause.predicate, complementIndex: -1, relativePronoun, relativeCase: gap.case || "accusative", preposition: gap.preposition || null });
+    }
+    if (!clauseSlash.subject || !clauseSlash.slash) return null;
     const slash = clauseSlash.slash;
     const placeholder = node("RP", { ...relativePronoun, grammaticalCase: slash.gap.case || "accusative" });
     const complements = slash.slashKind === "second-object"
       ? [...slash.complements, placeholder] : [placeholder, ...slash.complements];
     const predicate = mkVP(slash.verb, complements, { adverbials: [...(slash.adverbials || []), ...(clauseSlash.adverbials || [])] });
-    return predicate ? node("RCl", { kind: "relative-object", subject: clauseSlash.subject, predicate, complementIndex: complements.indexOf(placeholder), relativePronoun: placeholder, preposition: slash.gap.preposition || null }) : null;
+    return predicate ? node("RCl", { kind: "relative-object", subject: clauseSlash.subject, predicate, complementIndex: complements.indexOf(placeholder), relativePronoun: placeholder, relativeCase: slash.gap.case || "accusative", preposition: slash.gap.preposition || null }) : null;
   }
   function mkFunRP(preposition, nounPhrase, relativePronoun) {
     if (preposition?.category !== "Prep" || nounPhrase?.category !== "NP" || relativePronoun?.category !== "RP") return null;

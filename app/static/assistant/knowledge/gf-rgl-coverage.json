@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 21,
+  "version": 22,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -134,10 +134,11 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 2,
+      "version": 3,
       "supportedNounClasses": [
         "mya",
-        "indeclinable"
+        "indeclinable",
+        "neuter-o"
       ]
     }
   },
@@ -189,6 +190,17 @@
       "limitations": [
         "The -мя model covers the regular productive pattern; exceptional lexical forms still require explicit paradigm overrides.",
         "This is not a complete implementation of the Zaliznyak declension index or GF InflectionRus."
+      ]
+    },
+    {
+      "version": 22,
+      "modules": [
+        "Russian morphology / noun declension"
+      ],
+      "summary": "Separated neuter -о from neuter -е and refined genitive plural forms for masculine -й, feminine -ья and -ия nouns.",
+      "limitations": [
+        "Zero-ending and fleeting-vowel genitives remain lexically irregular and need explicit forms or stem alternations.",
+        "Stress-dependent alternants and the full Zaliznyak declension inventory are not implemented."
       ]
     }
   ]

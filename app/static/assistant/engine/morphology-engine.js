@@ -142,7 +142,7 @@
         "masculine-hard":{nominative:l,genitive:l+"а",dative:l+"у",accusative:anim?l+"а":l,instrumental:l+"ом",prepositional:l+"е"},
         "masculine-soft":{nominative:l,genitive:stem+"я",dative:stem+"ю",accusative:anim?stem+"я":l,instrumental:stem+"ем",prepositional:stem+"е"},
         "feminine-a":{nominative:l,genitive:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),dative:stem+"е",accusative:stem+"у",instrumental:stem+"ой",prepositional:stem+"е"},
-        "feminine-ya":{nominative:l,genitive:stem+"и",dative:stem+"и",accusative:stem+"ю",instrumental:stem+"ей",prepositional:stem+"и"},
+        "feminine-ya":{nominative:l,genitive:stem+"и",dative:stem+"и",accusative:stem+"ю",instrumental:stem+"ей",prepositional:stem+"е"},
         "feminine-soft":{nominative:l,genitive:stem+"и",dative:stem+"и",accusative:l,instrumental:stem+"ью",prepositional:stem+"и"},
         "neuter-e":{nominative:l,genitive:stem+"я",dative:stem+"ю",accusative:l,instrumental:stem+"ем",prepositional:stem+"и"},
         "neuter-o":{nominative:l,genitive:stem+"а",dative:stem+"у",accusative:l,instrumental:stem+"ом",prepositional:stem+"е"}
@@ -156,13 +156,14 @@
     if(entry.nounClass==="masculine-soft"&&l.endsWith("й"))genitivePlural=stem+"ев";
     if(entry.nounClass==="feminine-ya"&&l.endsWith("ья"))genitivePlural=stem+"ей";
     if(entry.nounClass==="feminine-ya"&&l.endsWith("ия"))genitivePlural=stem+"й";
+    if(entry.nounClass==="neuter-e")genitivePlural=stem+"ей";
     const tables={
       "masculine-hard":{nominative:l+(sibilant?"и":"ы"),genitive:genitivePlural,dative:l+"ам",accusative:anim?genitivePlural:l+(sibilant?"и":"ы"),instrumental:l+"ами",prepositional:l+"ах"},
-      "masculine-soft":{nominative:stem+"и",genitive:stem+"ей",dative:stem+"ям",accusative:anim?stem+"ей":stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
+      "masculine-soft":{nominative:stem+"и",genitive:genitivePlural,dative:stem+"ям",accusative:anim?stem+"ей":stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
       "feminine-a":{nominative:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),genitive:stem,dative:stem+"ам",accusative:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),instrumental:stem+"ами",prepositional:stem+"ах"},
-      "feminine-ya":{nominative:stem+"и",genitive:stem+"й",dative:stem+"ям",accusative:stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
+      "feminine-ya":{nominative:stem+"и",genitive:genitivePlural,dative:stem+"ям",accusative:stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
       "feminine-soft":{nominative:stem+"и",genitive:stem+"ей",dative:stem+"ям",accusative:stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
-      "neuter-e":{nominative:stem+"я",genitive:stem+"й",dative:stem+"ям",accusative:stem+"я",instrumental:stem+"ями",prepositional:stem+"ях"},
+      "neuter-e":{nominative:stem+"я",genitive:genitivePlural,dative:stem+"ям",accusative:stem+"я",instrumental:stem+"ями",prepositional:stem+"ях"},
       "neuter-o":{nominative:stem+"а",genitive:stem,dative:stem+"ам",accusative:stem+"а",instrumental:stem+"ами",prepositional:stem+"ах"}
     };
     const baseForm=tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);

@@ -532,8 +532,7 @@
         return;
       }
 
-      const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || routedQuestion)
-        || (conversationalReply?.type === "follow_up" ? root.conversationMemory?.getContext(question) : null);
+      const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || routedQuestion);
       const contextualFollowUp = Boolean(contextualQuestionForRouting) || (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
       let semanticQuestion = classification.correctedText || routedQuestion || question;
       if (["greeting", "identity", "assistant_role", "small_talk", "thanks"].includes(classification.intent)) {
@@ -661,11 +660,7 @@
       rememberAnswer(result, knowledge.entries.filter(entry => String(entry.id || "").startsWith("skill-")).map(entry => ({
         name: entry.answer?.split(".")[0] || entry.id.replace(/^skill-/, "")
       })));
-      if (result.knowledgeEvidence?.level === "medium") {
-        respond("По найденным сведениям, вероятно, речь о теме «" + result.entry.topic + "». " + verifiedAnswerText, { vary: true, key: "knowledge:" + result.entry.id });
-        return;
-      }
-      respond(verifiedAnswerText, { vary: true, key: "knowledge:" + result.entry.id });
+      respond(verifiedAnswerText);
     } catch (error) {
       console.error("[Knowcraft assistant]", error);
       updateDiagnostic({

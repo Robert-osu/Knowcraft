@@ -6,6 +6,7 @@
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
   let promise = null;
+  const registeredEntries = new Map();
 
   async function lexicon() {
     if (!promise) promise = fetch(URL,{credentials:"same-origin",cache:"force-cache"})
@@ -16,6 +17,60 @@
       }).catch(error => { promise=null; throw error; });
     return promise;
   }
+
+  function getEntry(data, lemma) { return registeredEntries.get(norm(lemma)) || data.byLemma.get(norm(lemma)) || null; }
+  function entriesFor(data) {
+    const entries = new Map(data.entries.map(entry => [norm(entry.lemma), entry]));
+    for (const [lemma, entry] of registeredEntries) entries.set(lemma, entry);
+    return [...entries.values()];
+  }
+  function inferNounClass(lemma, gender) {
+    const word=norm(lemma);
+    if(/а$/u.test(word))return gender&&gender!=="feminine"?null:"feminine-a";
+    if(/я$/u.test(word))return gender&&gender!=="feminine"?null:"feminine-ya";
+    if(/[ое]$/u.test(word))return gender&&gender!=="neuter"?null:"neuter-e";
+    if(/й$/u.test(word))return gender&&gender!=="masculine"?null:"masculine-soft";
+    if(/ь$/u.test(word))return gender==="feminine"?"feminine-soft":gender==="masculine"?"masculine-soft":null;
+    if(/[бвгджзйклмнпрстфхцчшщ]$/u.test(word))return gender&&gender!=="masculine"?null:"masculine-hard";
+    return null;
+  }
+  function validateLexicalEntry(entry) {
+    if(!entry||typeof entry!=="object"||!norm(entry.lemma))return{valid:false,reason:"lemma-required"};
+    if(!["noun","adjective","verb"].includes(entry.partOfSpeech))return{valid:false,reason:"unsupported-part-of-speech"};
+    if(entry.partOfSpeech==="noun"){
+      if(entry.gender&&!["masculine","feminine","neuter"].includes(entry.gender))return{valid:false,reason:"invalid-gender"};
+      if(entry.nounClass&&!["masculine-hard","masculine-soft","feminine-a","feminine-ya","feminine-soft","neuter-e"].includes(entry.nounClass))return{valid:false,reason:"invalid-noun-class"};
+      if(!entry.nounClass&&!entry.paradigm?.noun)return{valid:false,reason:"noun-paradigm-required"};
+    }
+    if(entry.partOfSpeech==="verb"&&!entry.paradigm?.verb?.principalParts&&!entry.paradigm?.verb?.present&&!entry.paradigm?.verb?.past&&!entry.paradigm?.verb?.infinitive)return{valid:false,reason:"verb-principal-parts-required"};
+    if(entry.partOfSpeech==="adjective"&&!/(?:ый|ий|ой)$/u.test(norm(entry.lemma))&&!entry.paradigm?.adjective?.full&&!entry.paradigm?.adjective?.comparative)return{valid:false,reason:"adjective-paradigm-required"};
+    return{valid:true};
+  }
+  function createNounEntry(lemma,options={}) {
+    const gender=options.gender||null,nounClass=options.nounClass||inferNounClass(lemma,gender);
+    const entry={lemma:norm(lemma),partOfSpeech:"noun",gender,animate:Boolean(options.animate),nounClass,category:options.category||"general"};
+    const forms=options.forms||null,minor=options.minorCases||null;
+    if(forms||minor)entry.paradigm={noun:{...(forms||{}),...(minor?{minor}:{})}};
+    if(options.stressSchema||options.stemAlternations||options.endingVariants)entry.paradigm={...(entry.paradigm||{}),noun:{...(entry.paradigm?.noun||{}),...(options.stressSchema?{stressSchema:options.stressSchema}:{}),...(options.stemAlternations?{stemAlternations:options.stemAlternations}:{}),...(options.endingVariants?{endingVariants:options.endingVariants}:{})}};
+    if(options.numberRestriction)entry.numberRestriction=options.numberRestriction;
+    return validateLexicalEntry(entry).valid?entry:null;
+  }
+  function createAdjectiveEntry(lemma,options={}) {
+    const adjective={...(options.forms?{full:options.forms}:{}),...(options.shortForms?{short:options.shortForms}:{}),...(options.comparative?{comparative:norm(options.comparative)}:{}),...(options.superlative?{superlative:norm(options.superlative)}:{})};
+    const entry={lemma:norm(lemma),partOfSpeech:"adjective",comparative:options.comparative?norm(options.comparative):undefined,superlative:options.superlative?norm(options.superlative):undefined,shortForms:options.shortForms||undefined,paradigm:{adjective},category:options.category||"general"};
+    return validateLexicalEntry(entry).valid?entry:null;
+  }
+  function createVerbEntry(lemma,options={}) {
+    const paradigm={...(options.forms||{}),...(options.principalParts?{principalParts:options.principalParts}:{})};
+    const entry={lemma:norm(lemma),partOfSpeech:"verb",reflexive:Boolean(options.reflexive||/(?:ся|сь)$/u.test(norm(lemma))),paradigm:{verb:paradigm},category:options.category||"general"};
+    return validateLexicalEntry(entry).valid?entry:null;
+  }
+  function registerLexicalEntry(entry) {
+    const validation=validateLexicalEntry(entry);if(!validation.valid)return{registered:false,reason:validation.reason};
+    const normalized=JSON.parse(JSON.stringify(entry));normalized.lemma=norm(normalized.lemma);registeredEntries.set(normalized.lemma,normalized);
+    return{registered:true,lemma:normalized.lemma,partOfSpeech:normalized.partOfSpeech};
+  }
+  function unregisterLexicalEntry(lemma){return registeredEntries.delete(norm(lemma));}
 
   // GF InflectionRus stress schemas select which ending variant is stressed.
   // Stress is metadata: ordinary Russian output does not add accent marks.
@@ -569,7 +624,7 @@
   }
 
   async function inflect(lemma,features={}) {
-    const data=await lexicon(), entry=data.byLemma.get(norm(lemma));
+    const data=await lexicon(), entry=getEntry(data,lemma);
     if(entry)return form(entry,features);
     if(features.partOfSpeech==="adjective")return adjective(norm(lemma),features);
     return null;
@@ -577,7 +632,7 @@
 
   async function analyzeWord(word) {
     const data=await lexicon(), surface=norm(word), results=[];
-    for(const entry of data.entries){
+    for(const entry of entriesFor(data)){
       const analyses=new Map();
       const add=(form,features={})=>{
         if(!form)return;
@@ -669,12 +724,12 @@
   async function realizePhrase(parts=[]){
     const data=await lexicon(),items=parts.map(x=>({...x,lemma:norm(x.lemma)}));
     return items.map((part,index)=>{
-      const entry=data.byLemma.get(part.lemma);
+      const entry=getEntry(data,part.lemma);
       let f={...(part.features||{})};
       if(!entry&&part.partOfSpeech!=="adjective")return part.lemma;
       if(part.agreeWith!==undefined){const target=items[Number(part.agreeWith)];if(target)f={...(target.features||{}),...f};}
       if(part.partOfSpeech==="adjective"&&!f.gender){
-        const nounPart=items.find(x=>x.partOfSpeech==="noun"),nounEntry=nounPart&&data.byLemma.get(nounPart.lemma);
+        const nounPart=items.find(x=>x.partOfSpeech==="noun"),nounEntry=nounPart&&getEntry(data,nounPart.lemma);
         if(nounPart)f={gender:nounEntry?.gender||"masculine",number:nounPart.features?.number||"singular",case:nounPart.features?.case||"nominative",animate:Boolean(nounEntry?.animate),...f};
       }
       return (entry?form(entry,f):adjective(part.lemma,f))||part.lemma;
@@ -707,8 +762,8 @@
   }
 
   async function realizeCountedNoun(lemma, count, options={}) {
-    const data=await lexicon(), entry=data.byLemma.get(norm(lemma));
-    if(!entry||entry.partOfSpeech!=="noun"||!entry.nounClass) return null;
+    const data=await lexicon(), entry=getEntry(data,lemma);
+    if(!entry||entry.partOfSpeech!=="noun"||(!entry.nounClass&&!entry.paradigm?.noun)) return null;
     const numeric=Number(count);
     if(!Number.isSafeInteger(numeric)||numeric<0||numeric>999)return null;
     const gender=entry.gender||"masculine";
@@ -804,5 +859,5 @@
       status:syntax?"parsed":"lexical-analysis-only"
     };
   }
-  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,deriveVerbMorphology:async lemma=>deriveVerbMorphology((await lexicon()).byLemma.get(norm(lemma))),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=(await lexicon()).byLemma.get(norm(lemma));return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async lemma=>(await lexicon()).byLemma.get(norm(lemma))||null});
+  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,createNounEntry,createAdjectiveEntry,createVerbEntry,validateLexicalEntry,registerLexicalEntry,unregisterLexicalEntry,deriveVerbMorphology:async lemma=>deriveVerbMorphology(getEntry(await lexicon(),lemma)),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=getEntry(await lexicon(),lemma);return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async lemma=>getEntry(await lexicon(),lemma)});
 })();

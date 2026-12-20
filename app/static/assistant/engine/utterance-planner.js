@@ -168,8 +168,20 @@
     };
   }
 
-  async function realizeRelation(input) {
-    const relationConfig = await loadRelationConfig();
+  async function realizeRelation(input, options = {}) {
+    const relationConfig = options.relationSemantics || await loadRelationConfig();
+    const relationSyntax = relationConfig?.relations?.[input?.predicate]?.syntax;
+    if (!relationSyntax) return null;
+    if (relationSyntax.objectCase && input.object?.parts) {
+      const morphology = root.morphologyEngine;
+      for (const part of input.object.parts) {
+        if (part?.partOfSpeech !== "noun") continue;
+        const entry = await morphology?.getLexicalEntry?.(part.lemma);
+        if (!entry) return null;
+      }
+    }
+    if (relationSyntax.objectCase && input.object?.text
+      && input.object.grammaticalCase !== relationSyntax.objectCase) return null;
     const plan = await buildSentencePlan(input, relationConfig);
     if (!plan) return null;
     return root.syntaxGenerator?.realizeSentence?.(plan) || null;
@@ -209,7 +221,7 @@
           text: subjectResult.text,
           agreement: subjectResult.agreement
         },
-        object: { text: objectResult.text },
+        object: { text: objectResult.text, grammaticalCase: objectCase },
         polarity: relation.polarity,
         punctuation: "."
       });

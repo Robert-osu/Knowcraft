@@ -88,6 +88,52 @@ def health():
     return {"status": "ok", "service": "devroadmap"}
 
 
+class SpeechSynthesisRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4500)
+
+
+@app.post("/api/tts/synthesize")
+def synthesize_speech(payload: SpeechSynthesisRequest):
+    """Proxy speech synthesis through Google Cloud without exposing its API key."""
+    text = payload.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="Текст для озвучивания пуст.")
+    if len(text.encode("utf-8")) > 4500:
+        raise HTTPException(status_code=413, detail="Текст слишком длинный для одного запроса озвучивания.")
+    api_key = os.getenv("GOOGLE_TTS_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Озвучивание не настроено: отсутствует GOOGLE_TTS_API_KEY.")
+    query = urllib.parse.urlencode({"key": api_key})
+    request_body = json.dumps({
+        "input": {"text": text},
+        "voice": {"languageCode": "ru-RU", "name": os.getenv("GOOGLE_TTS_VOICE", "ru-RU-Standard-D")},
+        "audioConfig": {"audioEncoding": "MP3", "speakingRate": 1.0, "pitch": 0.0},
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        "https://texttospeech.googleapis.com/v1/text:synthesize?" + query,
+        data=request_body,
+        headers={"Content-Type": "application/json; charset=utf-8"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        audio = base64.b64decode(result.get("audioContent", ""), validate=True)
+        if not audio:
+            raise ValueError("Google TTS вернул пустой аудиофайл.")
+        return Response(content=audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")
+        logger.error("Google TTS API error %s: %s", error.code, detail[:1000])
+        raise HTTPException(status_code=502, detail="Google Cloud TTS отклонил запрос. Проверь настройки API и голос.") from error
+    except (urllib.error.URLError, TimeoutError) as error:
+        logger.warning("Google TTS connection failed: %s", error)
+        raise HTTPException(status_code=504, detail="Google Cloud TTS не ответил вовремя.") from error
+    except (ValueError, KeyError, json.JSONDecodeError) as error:
+        logger.exception("Некорректный ответ Google TTS")
+        raise HTTPException(status_code=502, detail="Не удалось обработать аудио от Google Cloud TTS.") from error
+
+
 
 def _skill_experience_required(level: int) -> int:
     rules_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "rules" / "experience.json"

@@ -430,6 +430,9 @@
     };
   }
   async function findAnswer(question, knowledge, context = {}) {
+    const graphRetrieval = await retrieveGraphCandidates(question, knowledge);
+    const graphAnswer = await buildGraphCandidateAnswer(question, knowledge, graphRetrieval);
+    if (graphAnswer) return graphAnswer;
     const liveAnswer = context.liveWorldRequested
       ? await root.factRealizer?.buildLiveWorldAnswer(question, context.liveWorldSnapshot)
       : null;
@@ -513,10 +516,6 @@
         method: "ontology-comparison"
       };
     }
-    const graphRetrieval = await retrieveGraphCandidates(question, knowledge);
-    const graphAnswer = await buildGraphCandidateAnswer(question, knowledge, graphRetrieval);
-    if (graphAnswer) return graphAnswer;
-
     let result = null;
     if (typeof root.searchKnowledgeSemantically === "function") {
       try {

@@ -774,6 +774,7 @@
     if (parts.length < 2) return handleSingleQuestion(event);
 
     const currentRequest = ++requestId;
+    await root.conversationMemory?.ready;
     root.conversationMemory?.addTurn("user", question);
     recordDiagnosticTurn("user", question);
     latestDiagnostic = {

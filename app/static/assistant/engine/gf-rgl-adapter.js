@@ -2,8 +2,8 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 2;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=2";
+  const VERSION = 3;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=3";
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator
@@ -17,6 +17,7 @@
     PredVP: "mkCl",
     IdRP: "mkRP",
     UseV: "mkVP",
+    PassV2: "mkPassV2",
     ComplA2: "mkComplA2",
     PrepNP: "mkPP"
   });

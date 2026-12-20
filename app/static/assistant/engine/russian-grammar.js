@@ -676,7 +676,7 @@
     const governed = phrase ? inflectPronounAfterPreposition(pp.phrase, phrase, grammaticalCase) : null;
     if (!governed) return null;
     const preposition = selectPrepositionForm(pp.preposition.text, governed);
-    return preposition + " " + governed;
+    return [preposition, governed].filter(Boolean).join(" ");
   }
 
   function mkAdv(text) {

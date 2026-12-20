@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 13,
+  "version": 14,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -73,7 +73,8 @@
       "Verb principalParts support GF I/I'/II present endings and explicitly supplied past/imperative stems; complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
       "GF past-stem selection for conjugation types 7, 8 and 9 plus consonant-final infinitive stems is implemented. Type 3 Deg alternation is not generated without validated lexical override; complete Zaliznyak index coverage remains incomplete.",
       "GF active-present participles and imperfective gerunds are generated from principal parts; passive-past participles require explicit transitivity and conjugation metadata, while perfective gerunds retain class-specific exceptions. Active-past participles and passive-present participles are not provided by the current GF makeVerb record.",
-      "Russian PassV2 and ReflVP constructions are represented in the typed grammar. Reflexive passive forms are generated from finite verb forms; passive agent phrases and the complete GF passive paradigm remain incomplete."
+      "Russian PassV2 and ReflVP constructions are represented in the typed grammar. Reflexive passive forms are generated from finite verb forms; passive agent phrases and the complete GF passive paradigm remain incomplete.",
+      "Passive GF coverage is partial: PassV2 reflexive passive forms and ReflVP reflexive objects are implemented, but passive agent phrases, full voice alternations, and slash-complement generality are not."
     ]
   },
   "measurement": {
@@ -103,9 +104,9 @@
     "russianMechanisms": {
       "total": 53,
       "implemented": 15,
-      "partial": 29,
-      "missing": 9,
-      "weightedPercent": 55.66
+      "partial": 30,
+      "missing": 8,
+      "weightedPercent": 56.6
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {

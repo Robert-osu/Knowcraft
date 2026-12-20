@@ -33,25 +33,25 @@
   }
 
   function splitIntoClauses(text) {
-    return clean(text).replace(/([.!?;])\\s+/gu, "$1|")
-      .replace(/\\s+\\b(но|однако|а также)\\b\\s+/giu, "|$1 ")
-      .split("|").map(part => part.replace(/^[.!?;,:\\s]+|[.!?;,:\\s]+$/gu, "").trim())
+    return clean(text).replace(/([.!?;])\s+/gu, "$1|")
+      .replace(/\s+\b(но|однако|а также)\b\s+/giu, "|$1 ")
+      .split("|").map(part => part.replace(/^[.!?;,:\s]+|[.!?;,:\s]+$/gu, "").trim())
       .filter(Boolean);
   }
 
   function classifyClause(clause, sourceTurn) {
     const value = clean(clause);
     const lower = value.toLocaleLowerCase("ru").replace(/ё/g, "е");
-    const negative = /\\b(?:не|нет|никогда|ни)\\b/iu.test(lower);
+    const negative = /\b(?:не|нет|никогда|ни)\b/iu.test(lower);
     const details = { sourceTurn, polarity: negative ? "negative" : "positive" };
     const rules = [
-      { kind: "goal", predicate: "wants", re: /^(?:я хочу|мне нужно|мне надо|планирую|моя цель|хочу научиться)\\s+(.+)/iu },
-      { kind: "preference", predicate: "prefers", re: /^(?:мне нравится|мне не нравится|предпочитаю|не хочу|не используй|давай без)\\s*(.*)$/iu },
-      { kind: "correction", predicate: "corrects", re: /^(?:нет[, ]|не так|я имел в виду|я имела в виду|исправь|на самом деле)\\s*(.*)$/iu },
-      { kind: "fact", predicate: "has_experience", re: /^(?:я уже|я умею|я не умею|у меня есть|я использую|я работаю с)\\s+(.+)/iu },
-      { kind: "identity", predicate: "is", re: /^я\\s+(?:создатель|автор|разработчик|пользователь)\\b(.+)$/iu },
-      { kind: "identity", predicate: "named", re: /^(?:меня зовут|мое имя)\\s+(.+)$/iu },
-      { kind: "relationship", predicate: "named_entity", re: /^я назвал(?:а)?\\s+(.+)$/iu }
+      { kind: "goal", predicate: "wants", re: /^(?:я хочу|мне нужно|мне надо|планирую|моя цель|хочу научиться)\s+(.+)/iu },
+      { kind: "preference", predicate: "prefers", re: /^(?:мне нравится|мне не нравится|предпочитаю|не хочу|не используй|давай без)\s*(.*)$/iu },
+      { kind: "correction", predicate: "corrects", re: /^(?:нет[, ]|не так|я имел в виду|я имела в виду|исправь|на самом деле)\s*(.*)$/iu },
+      { kind: "fact", predicate: "has_experience", re: /^(?:я уже|я умею|я не умею|у меня есть|я использую|я работаю с)\s+(.+)/iu },
+      { kind: "identity", predicate: "is", re: /^я\s+(?:создатель|автор|разработчик|пользователь)\b(.+)$/iu },
+      { kind: "identity", predicate: "named", re: /^(?:меня зовут|мое имя)\s+(.+)$/iu },
+      { kind: "relationship", predicate: "named_entity", re: /^я назвал(?:а)?\s+(.+)$/iu }
     ];
     for (const rule of rules) {
       const match = value.match(rule.re);

@@ -347,6 +347,7 @@
         agreement,
         features: mergeFeatures(source.features, inherited, { case: grammaticalCase }),
         grammaticalCase,
+        caseExplicit: options.grammaticalCase != null ? true : Boolean(source.caseExplicit),
         animate: options.animate ?? source.animate ?? (inherited.animacy ? inherited.animacy === "animate" : false)
       });
     }
@@ -368,6 +369,7 @@
       parts: Array.isArray(source?.parts) ? source.parts : null,
       text: typeof source === "string" ? source : (typeof source?.text === "string" ? source.text : null),
       grammaticalCase: validCase(options.grammaticalCase || source?.grammaticalCase || "nominative"),
+      caseExplicit: Boolean(options.grammaticalCase || source?.grammaticalCase || options.features?.case || options.agreement?.case),
       agreement: mergeFeatures(agreement, {
         person: agreement.person || pronoun?.person || 3,
         number: pronoun?.number || number,
@@ -759,8 +761,7 @@
     if (complements.some((item, index) => {
       const frame = frames[index], expected = frame.category || "NP";
       if (item?.category !== expected && !(["IP", "RP"].includes(item?.category) && expected === "NP")) return true;
-      if (expected === "NP" && item?.grammaticalCase && item.grammaticalCase !== frame.case) return true;
-      if (expected === "NP" && item?.reflexivePronoun && frame.preposition) return true;
+      if (expected === "NP" && item?.caseExplicit && item.grammaticalCase !== frame.case) return true;
       return false;
     })) return null;
     const lexicalVerb = verb.category === "V" ? verb : verb.verb;

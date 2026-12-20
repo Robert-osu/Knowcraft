@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=25";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=26";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -320,7 +320,8 @@
         } else if(ct===4||(ct===5&&/[её]$/u.test(infs))){
           fullStem=sg1+"енн";shortStem=sg1+"ен";
         } else if([7,8].includes(ct)){
-          fullStem=sg3+"енн";shortStem=sg3+"ен";
+          const thirdStem=pp.present3sgStem||stripReflexiveVerbForm(pp.present3sg).replace((pp.conjugation||"I")==="II"?/ишь$|ит$/u:/(?:ешь|ет|ёшь|ёт)$/u,"");
+          fullStem=thirdStem+"енн";shortStem=thirdStem+"ен";
         } else if([3,10].includes(ct)){
           fullStem=infs+"т";shortStem=fullStem;
         } else {

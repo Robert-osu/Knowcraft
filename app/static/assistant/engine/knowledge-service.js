@@ -168,9 +168,14 @@
     return logicalRulesPromise;
   }
 
-  async function claimNextVerificationPrompt() {
+  async function claimNextVerificationPrompt(relevantFactIds = []) {
+    const factIds = [...new Set((Array.isArray(relevantFactIds) ? relevantFactIds : [])
+      .filter(value => typeof value === "string" && value))];
+    if (!factIds.length) return null;
     const response = await fetch("/api/knowledge-graph/verification/prompts/next", {
-      method: "POST", credentials: "same-origin"
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ relevant_fact_ids: factIds })
     });
     if (!response.ok) throw new Error("Не удалось получить вопрос для проверки вывода.");
     return (await response.json()).prompt || null;

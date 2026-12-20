@@ -193,7 +193,10 @@ def import_curated_logical_rules() -> dict[str, int]:
             value = {
                 "rule_id": rule_id,
                 "expression": expression,
-                "pattern": pattern_raw if relational else None,
+                "pattern": ({
+                    "premises": pattern_raw["premises"],
+                    "conclusion": conclusion,
+                } if relational else None),
                 "conclusion": conclusion,
                 "schema_version": 3 if relational else 2,
             }

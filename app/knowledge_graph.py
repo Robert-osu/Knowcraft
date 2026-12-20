@@ -1,7 +1,7 @@
-"""Persistent temporal knowledge graph for the Knowcraft assistant.
+"""Persistent knowledge graph for the Knowcraft assistant.
 
-The graph is stored in the existing SQLite database. Facts are immutable revisions:
-updating a logical fact closes its previous validity interval and creates a new row.
+The graph is stored in the existing SQLite database. Logical facts are updated in place;
+GraphRevision keeps an audit trail of changes without temporal fact versioning.
 """
 from __future__ import annotations
 
@@ -119,7 +119,6 @@ class FactCreate(BaseModel):
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     source: dict[str, Any] = Field(default_factory=dict)
     context: dict[str, Any] = Field(default_factory=dict)
-    valid_from: str | None = None
     actor: str = "assistant"
 
 
@@ -431,7 +430,7 @@ def initialize_knowledge_graph() -> None:
                         target_node_id=target_id, relation_type=relation_type,
                         status=relation_status, confidence=1.0 if relation_status == "verified" else 0.0,
                         source_json=dump_json({"type": "ontology", "file": "game-concepts.json"}),
-                        recorded_at=timestamp, valid_from=timestamp,
+                        recorded_at=timestamp,
                     ))
                     record_revision(db, "relation", logical_key, "import", {
                         "source_node_id": source_id, "target_node_id": target_id,
@@ -586,7 +585,7 @@ def initialize_knowledge_graph() -> None:
                     confidence=1.0 if status == "verified" else 0.0,
                     source_json=dump_json({"type": "knowledge-base", "entry_id": entry.get("id"),
                                            "review": (entry.get("verification") or {}).get("review")}),
-                    context_json="{}", recorded_at=timestamp, valid_from=timestamp,
+                    context_json="{}", recorded_at=timestamp,
                 )
                 db.add(fact)
                 record_revision(db, "fact", logical_key, "import", {

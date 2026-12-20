@@ -1098,9 +1098,11 @@ def initialize_knowledge_graph() -> None:
     if not knowledge_path.is_file():
         return
     ontology_path = PROJECT_ROOT / "app" / "static" / "assistant" / "knowledge" / "game-concepts.json"
+    logical_rules_path = PROJECT_ROOT / "app" / "static" / "assistant" / "knowledge" / "logical-rules.json"
     try:
         payload = json.loads(knowledge_path.read_text(encoding="utf-8"))
         ontology = json.loads(ontology_path.read_text(encoding="utf-8")) if ontology_path.is_file() else {}
+        logical_rules = json.loads(logical_rules_path.read_text(encoding="utf-8")) if logical_rules_path.is_file() else {"rules": []}
     except (OSError, ValueError):
         return
 
@@ -1333,6 +1335,66 @@ def initialize_knowledge_graph() -> None:
                     "subject_id": node_id, "predicate": predicate, "value": value, "status": status
                 })
                 imported += 1
+
+        # Version-controlled system rules are stored in the same graph as
+        # reviewed rules, with explicit provenance and a stable identity.
+        system_node_id = "knowcraft:reasoning-system"
+        if db.get(GraphNode, system_node_id) is None:
+            db.add(GraphNode(
+                id=system_node_id, node_type="system", name="Knowcraft reasoning system",
+                aliases_json="[]",
+                metadata_json=dump_json({"source": "logical-rules.json"}),
+                created_at=timestamp, updated_at=timestamp,
+            ))
+            db.flush()
+        for rule in logical_rules.get("rules", []) if isinstance(logical_rules, dict) else []:
+            if not isinstance(rule, dict) or not isinstance(rule.get("id"), str):
+                continue
+            pattern = rule.get("pattern")
+            if not isinstance(pattern, dict):
+                continue
+            try:
+                # Validate before a rule enters the executable graph.
+                from .logic_engine import validate_relation_pattern
+                premises = pattern.get("premises")
+                if not isinstance(premises, list) or not premises:
+                    continue
+                for premise in premises:
+                    validate_relation_pattern(premise)
+                validate_relation_pattern(pattern.get("conclusion"))
+            except FormulaValidationError:
+                continue
+            logical_key = "system-logical-rule:" + rule["id"]
+            source = {"type": "system-logical-rule", "file": "logical-rules.json"}
+            existing = db.scalar(select(GraphFact).where(
+                GraphFact.logical_key == logical_key,
+                GraphFact.valid_to.is_(None),
+            ).order_by(GraphFact.recorded_at.desc()))
+            value = {
+                "rule_id": rule["id"],
+                "description": str(rule.get("description") or ""),
+                "pattern": pattern,
+            }
+            if existing and load_json(existing.source_json, {}).get("type") == "system-logical-rule":
+                if (load_json(existing.value_json, {}) == value
+                        and existing.status == "verified" and existing.confidence == 1.0):
+                    continue
+                existing.value_json = dump_json(value)
+                existing.status = "verified"
+                existing.confidence = 1.0
+                existing.source_json = dump_json(source)
+                existing.recorded_at = timestamp
+                existing.context_json = "{}"
+                record_revision(db, "fact", logical_key, "update_system_rule", value, "system")
+            elif existing is None:
+                db.add(GraphFact(
+                    logical_key=logical_key, subject_id=system_node_id,
+                    predicate="logical_rule", value_json=dump_json(value),
+                    status="verified", confidence=1.0,
+                    source_json=dump_json(source), context_json="{}",
+                    recorded_at=timestamp,
+                ))
+                record_revision(db, "fact", logical_key, "import_system_rule", value, "system")
 
         db.commit()
 

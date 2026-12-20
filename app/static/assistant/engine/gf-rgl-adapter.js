@@ -17,10 +17,10 @@
     PredVP: "mkCl",
     IdRP: "mkRP",
     UseV: "mkVP",
-    ComplVV: "mkVP",
-    ComplVS: "mkVP",
-    ComplVQ: "mkVP",
-    ComplVA: "mkVP",
+    ComplVV: "mkComplVV",
+    ComplVS: "mkComplVS",
+    ComplVQ: "mkComplVQ",
+    ComplVA: "mkComplVA",
     SlashV2a: "mkSlashV2a",
     Slash2V3: "mkSlash2V3",
     Slash3V3: "mkSlash3V3",
@@ -40,7 +40,7 @@
     AdVVPSlash: "mkAdVVPSlash",
     VPSlashPrep: "mkVPSlashPrep",
     CompAdv: "mkCompAdv",
-    UseComp: "mkUseComp",
+
     PassV2: "mkPassV2",
     ComplA2: "mkComplA2",
     PrepNP: "mkPP"

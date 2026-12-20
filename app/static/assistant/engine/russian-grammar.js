@@ -19,6 +19,53 @@
     return result;
   }
 
+  const FEATURE_VALUES = Object.freeze({
+    number: new Set(["singular", "plural"]),
+    gender: new Set(["masculine", "feminine", "neuter"]),
+    tense: new Set(["present", "past", "future"]),
+    aspect: new Set(["perfective", "imperfective", "unknown"]),
+    mood: new Set(["indicative", "imperative", "conditional", "infinitive"]),
+    polarity: new Set(["positive", "negative"]),
+    voice: new Set(["active", "passive"]),
+    animacy: new Set(["animate", "inanimate"])
+  });
+  const FEATURE_KEYS = new Set([...Object.keys(FEATURE_VALUES), "person", "case"]);
+
+  function normalizeFeatures(source = {}, options = {}) {
+    if (!source || typeof source !== "object" || Array.isArray(source)) return null;
+    const result = {};
+    for (const [key, raw] of Object.entries(source)) {
+      if (raw == null || !FEATURE_KEYS.has(key)) continue;
+      let value = raw;
+      if (key === "person") {
+        value = Number(raw);
+        if (![1, 2, 3].includes(value)) return null;
+      } else if (key === "case") {
+        if (!CASES.has(value)) return null;
+      } else if (FEATURE_VALUES[key] && !FEATURE_VALUES[key].has(value)) {
+        return null;
+      }
+      result[key] = value;
+    }
+    if (source.animate != null && result.animacy == null) {
+      if (typeof source.animate !== "boolean") return null;
+      result.animacy = source.animate ? "animate" : "inanimate";
+    }
+    if (options.freeze === false) return result;
+    return Object.freeze(result);
+  }
+
+  function mergeFeatures(...sources) {
+    const merged = {};
+    for (const source of sources) {
+      if (!source) continue;
+      const normalized = normalizeFeatures(source, { freeze: false });
+      if (!normalized) return null;
+      Object.assign(merged, normalized);
+    }
+    return Object.freeze(merged);
+  }
+
   async function loadValencyLexicon() {
     if (!valencyPromise) {
       valencyPromise = fetch(VALENCY_URL, { credentials: "same-origin", cache: "force-cache" })
@@ -265,20 +312,28 @@
     const pronoun = source?.category === "Pron" ? source : null;
     const cn = source?.category === "CN" ? source : null;
     const head = cn?.head || null;
-    const agreement = options.agreement || source?.agreement || {};
-    const number = options.number || agreement.number || source?.number || "singular";
+    const suppliedFeatures = mergeFeatures(source?.features, source?.agreement, options.features, options.agreement, {
+      case: options.grammaticalCase || source?.grammaticalCase,
+      number: options.number,
+      gender: options.gender,
+      person: options.person
+    });
+    if (!suppliedFeatures) return null;
+    const agreement = suppliedFeatures;
+    const number = agreement.number || source?.number || "singular";
     return node("NP", {
       cn,
       pronoun,
       parts: Array.isArray(source?.parts) ? source.parts : null,
       text: typeof source === "string" ? source : (typeof source?.text === "string" ? source.text : null),
       grammaticalCase: validCase(options.grammaticalCase || source?.grammaticalCase || "nominative"),
-      agreement: Object.freeze({
-        person: Number(agreement.person || options.person || pronoun?.person || 3),
+      agreement: mergeFeatures(agreement, {
+        person: agreement.person || pronoun?.person || 3,
         number: pronoun?.number || number,
-        gender: agreement.gender || options.gender || pronoun?.gender || head?.gender || source?.gender || "masculine"
+        gender: agreement.gender || pronoun?.gender || head?.gender || source?.gender || "masculine"
       }),
-      animate: options.animate ?? source?.animate ?? (head?.animacy === "animate")
+      features: mergeFeatures(agreement, { case: options.grammaticalCase || source?.grammaticalCase }),
+      animate: options.animate ?? source?.animate ?? (agreement.animacy === "animate") ?? (head?.animacy === "animate")
     });
   }
 
@@ -319,9 +374,17 @@
 
   function mkV(lemma, options = {}) {
     if (!lemma) return null;
+    const features = normalizeFeatures({
+      aspect: options.aspect || "unknown",
+      voice: options.voice || "active",
+      ...(options.features || {})
+    });
+    if (!features) return null;
     return node("V", {
       lemma: normalize(lemma),
-      aspect: options.aspect || "unknown",
+      aspect: features.aspect,
+      voice: features.voice,
+      features,
       reflexive: options.reflexive ?? /ся$|сь$/u.test(normalize(lemma))
     });
   }
@@ -386,14 +449,23 @@
     if (!Array.isArray(complements) || complements.length !== frames.length) return null;
     if (complements.some((item, index) => item?.category !== (frames[index].category || "NP")
       && !(["IP", "RP"].includes(item?.category) && (frames[index].category || "NP") === "NP"))) return null;
+    const features = mergeFeatures(
+      { tense: "present", mood: "indicative", polarity: "positive", voice: verb.voice || "active" },
+      verb.features,
+      options.features,
+      { tense: options.tense, mood: options.mood, polarity: options.polarity }
+    );
+    if (!features) return null;
     return node("VP", {
       verb,
       complements: Object.freeze(complements.slice()),
       adverbials: Object.freeze((options.adverbials || []).filter(item => ["Adv", "PP"].includes(item?.category))),
       postModifiers: Object.freeze((options.postModifiers || []).slice()),
-      tense: options.tense || "present",
-      mood: options.mood || "indicative",
-      polarity: options.polarity === "negative" ? "negative" : "positive"
+      tense: features.tense,
+      mood: features.mood,
+      polarity: features.polarity,
+      voice: features.voice,
+      features
     });
   }
 
@@ -485,9 +557,17 @@
     if (!["VP", "ConjVP", "Comp"].includes(predicate?.category)) return null;
     if (predicate.category === "ConjVP" && !subject) return null;
     if (predicate.category === "VP" && !subject && predicate.mood !== "imperative") return null;
+    const features = mergeFeatures(
+      subject?.agreement,
+      predicate?.features,
+      options.features,
+      { polarity: options.polarity, tense: options.tense, mood: options.mood }
+    );
+    if (!features) return null;
     return node("Cl", {
       subject,
       predicate,
+      features,
       punctuation: options.punctuation || "."
     });
   }
@@ -599,6 +679,9 @@
 
   root.russianGrammar = Object.freeze({
     categories: Object.freeze([...CATEGORIES]),
+    featureValues: Object.freeze(Object.fromEntries(Object.entries(FEATURE_VALUES).map(([key, values]) => [key, Object.freeze([...values])]))),
+    normalizeFeatures,
+    mergeFeatures,
     loadValencyLexicon,
     getVerb,
     mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkNum, mkNumCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,

@@ -23,7 +23,7 @@
   const dialogueSession = getDialogueSession();
   let persistenceAvailable = null;
   function persistTurn(turn) {
-    const turnId = globalThis.crypto?.randomUUID?.() || (dialogueSession + "-" + turn.timestamp);
+    const turnId = globalThis.crypto?.randomUUID?.() || (Date.now().toString(16) + "-" + Math.random().toString(16).slice(2));
     fetch("/api/assistant/dialogue-memory/turn", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -228,6 +228,7 @@
     return {
       topic: currentTopic,
       persistenceAvailable,
+      recentDialogue: turns.slice(-20).map(turn => ({ role: turn.role, text: turn.text })),
       userMessages: uniqueUserTurns.slice(-12),
       latestAnswer: meaningfulAssistant.at(-1)?.text || "",
       facts: [...facts.values()].slice(-8)

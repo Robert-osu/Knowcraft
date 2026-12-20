@@ -178,7 +178,7 @@
     const normalized = normalize(value);
     if (/\bпозавчера\b/u.test(normalized)) date.setDate(date.getDate() - 2);
     else if (/\bвчера\b/u.test(normalized)) date.setDate(date.getDate() - 1);
-    return date.toISOString().slice(0, 10);
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
   }
   function extractPersonalEvents(text, sourceTurn, recordedAt = null) {
     const value = clean(text);

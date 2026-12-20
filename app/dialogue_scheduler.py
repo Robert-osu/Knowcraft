@@ -160,14 +160,14 @@ def search_dialogue_claims(payload: DialogueRecallSearchRequest, db: Session = D
         value = load_json(fact.value_json, {})
         searchable = " ".join([
             str(fact.predicate or ""), str(value.get("value", "") if isinstance(value, dict) else value),
-            str(source.get("text", "")), str(fact.subject_id or ""),
+            str(source.get("text", "")), str((db.get(GraphNode, fact.subject_id).name if db.get(GraphNode, fact.subject_id) else "")),
         ]).casefold()
         matched = [term for term in terms if term in searchable]
         if not matched:
             continue
         score = len(matched) / max(1, len(terms))
         matches.append((score, fact))
-    matches.sort(key=lambda item: (-item[0], item[1].recorded_at), reverse=False)
+    matches.sort(key=lambda item: (item[0], item[1].recorded_at), reverse=True)
     selected = matches[:payload.limit]
     return {
         "claims": [{

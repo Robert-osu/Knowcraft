@@ -53,7 +53,7 @@
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-3");
   versionedScripts.push("/static/assistant/engine/command-router.js?v=command-router-2");
-  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-42");
+  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-43");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-12");

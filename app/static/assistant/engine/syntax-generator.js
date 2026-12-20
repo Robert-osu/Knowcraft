@@ -388,7 +388,7 @@
       ? relativeClause.adverb
       : await root.morphologyEngine?.inflect?.(lemma, {
         partOfSpeech: "adjective",
-        case: objectFrame?.case || "nominative",
+        case: objectFrame?.case || relativeClause.relativeCase || "nominative",
         number: antecedentAgreement.number || "singular",
         gender: antecedentAgreement.gender || "masculine",
         animate: antecedentAgreement.animacy === "animate"
@@ -409,7 +409,7 @@
     if (!subject) return null;
     const agreement = relativeClause.kind === "relative-subject"
       ? antecedentAgreement : relativeClause.subject.agreement;
-    const predicateStructure = relativeClause.kind === "relative-object"
+    const predicateStructure = relativeClause.kind === "relative-object" && relativeClause.complementIndex >= 0
       ? { ...relativeClause.predicate, complements: relativeClause.predicate.complements.map((item, index) => index === relativeClause.complementIndex ? null : item) }
       : relativeClause.predicate;
     const predicate = await realizeVerbPhrase(predicateStructure, agreement);
@@ -459,10 +459,10 @@
     if (structure?.category === "QS" || structure?.category === "QCl") {
       const question = structure.category === "QS" ? structure.clause : structure;
       if (question?.category !== "QCl") return null;
-      const objectFrame = question.kind === "wh-object"
+      const objectFrame = question.kind === "wh-object" && question.complementIndex >= 0
         ? question.predicate.verb.complements[question.complementIndex] : null;
       const questionWord = question.kind === "wh-subject" || question.kind === "wh-object"
-        ? await grammar.realizeIP(question.question, objectFrame?.case)
+        ? await grammar.realizeIP(question.question, objectFrame?.case || question.question.grammaticalCase)
         : question.kind === "wh-adverb" ? await grammar.realizeIAdv(question.question) : null;
       const subject = question.kind === "wh-subject"
         ? questionWord
@@ -471,7 +471,7 @@
       const agreement = question.kind === "wh-subject"
         ? question.question.agreement
         : question.subject.agreement;
-      const predicateStructure = question.kind === "wh-object"
+      const predicateStructure = question.kind === "wh-object" && question.complementIndex >= 0
         ? { ...question.predicate, complements: question.predicate.complements.map((item, index) => index === question.complementIndex ? null : item) }
         : question.predicate;
       const predicate = await realizeVerbPhrase(predicateStructure, agreement);

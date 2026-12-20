@@ -433,18 +433,22 @@ def initialize_knowledge_graph() -> None:
             ), None)
             node_id = semantic_node_id(structured_subject["id"]) if structured_subject else entry_node_id
             node_name = str((structured_subject or {}).get("name") or name)
-            node = db.get(GraphNode, node_id)
-            if node is None:
-                node = GraphNode(
-                    id=node_id, node_type=str((structured_subject or {}).get("type") or "entity"), name=node_name,
-                    aliases_json=dump_json([]), metadata_json=dump_json({"entry_id": entry.get("id")}),
-                    created_at=timestamp, updated_at=timestamp,
+            if structured_subject:
+                node = ensure_semantic_node(
+                    db, node_id, str(structured_subject.get("type") or "entity"), node_name,
+                    {"knowledge_graph_import": True, "semantic_id": str(structured_subject["id"]),
+                     "entry_id": entry.get("id")}, timestamp,
                 )
-                db.add(node)
-                record_revision(db, "node", node_id, "create", {"name": node_name, "node_type": str((structured_subject or {}).get("type") or "entity")})
-            if node.name != node_name and node.metadata_json == dump_json({"entry_id": entry.get("id")}):
-                node.name = node_name
-                node.updated_at = timestamp
+            else:
+                node = db.get(GraphNode, node_id)
+                if node is None:
+                    node = GraphNode(
+                        id=node_id, node_type="entity", name=node_name,
+                        aliases_json=dump_json([]), metadata_json=dump_json({"entry_id": entry.get("id")}),
+                        created_at=timestamp, updated_at=timestamp,
+                    )
+                    db.add(node)
+                    record_revision(db, "node", node_id, "create", {"name": node_name, "node_type": "entity"})
             status = (entry.get("verification") or {}).get("status", "unverified")
             if status not in ALLOWED_STATUSES:
                 status = "unverified"
@@ -469,9 +473,7 @@ def initialize_knowledge_graph() -> None:
                 )
                 object_value = value if isinstance(value, dict) else {"value": value}
                 object_key = object_value.get("id") or atomic_id
-                object_node_id = semantic_node_id(
-                    f"{entry.get('id')}:{object_key}", "value"
-                )
+                object_node_id = semantic_node_id(object_key)
                 object_name = (
                     object_value.get("name")
                     or object_value.get("head", {}).get("lemma")

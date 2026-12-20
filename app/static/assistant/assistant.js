@@ -474,18 +474,29 @@
         ? "Какие игровые механики уже реализованы в Knowcraft?"
         : null;
       const classificationStartedAt = monotonicNow();
-      const classification = topicEchoQuestion || contextualInformationFollowUp || directMechanicsQuestion
-        ? {
-            intent: "gameplay",
-            mode: "information",
-            score: 1,
-            margin: 1,
-            method: topicEchoQuestion ? "conversation-topic-echo"
-              : directMechanicsQuestion ? "direct-game-mechanics-question"
-              : "conversation-context-follow-up",
-            correctedText: directMechanicsRewrite || contextualQuestionForRouting
-          }
-        : await root.classifyIntent(question, { correction, contextText: contextualQuestionForRouting || undefined });
+      // Let the normal intent classifier interpret the original message before
+      // a topic echo can turn it into a forced gameplay question. This preserves
+      // direct conversational intents already supported by the classifier.
+      const topicEchoClassification = topicEchoQuestion
+        ? await root.classifyIntent(question, { correction })
+        : null;
+      const hasIndependentIntent = topicEchoClassification
+        && topicEchoClassification.intent !== "unknown"
+        && topicEchoClassification.intent !== "gameplay";
+      const classification = hasIndependentIntent
+        ? topicEchoClassification
+        : topicEchoQuestion || contextualInformationFollowUp || directMechanicsQuestion
+          ? {
+              intent: "gameplay",
+              mode: "information",
+              score: 1,
+              margin: 1,
+              method: topicEchoQuestion ? "conversation-topic-echo"
+                : directMechanicsQuestion ? "direct-game-mechanics-question"
+                : "conversation-context-follow-up",
+              correctedText: directMechanicsRewrite || contextualQuestionForRouting
+            }
+          : await root.classifyIntent(question, { correction, contextText: contextualQuestionForRouting || undefined });
       recordStageTiming("intentClassification", classificationStartedAt);
       if (currentRequest !== requestId) return;
       updateDiagnostic({

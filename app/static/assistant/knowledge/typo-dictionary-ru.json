@@ -1,5 +1,5 @@
 {
-  "version": 12,
+  "version": 13,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -536,7 +536,11 @@
             "singular": "дай",
             "plural": "дайте"
           },
-          "infinitive": "дать"
+          "infinitive": "дать",
+          "principalParts": {
+            "specialClass": "dat6",
+            "specialStem": "да"
+          }
         }
       }
     },
@@ -626,10 +630,22 @@
           }
         }
       }
+    },
+    {
+      "lemma": "идти",
+      "partOfSpeech": "verb",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "specialClass": "jti",
+            "specialStem": "и"
+          }
+        }
+      }
     }
   ],
   "morphologySchema": {
-    "version": 4,
+    "version": 5,
     "paradigmShape": {
       "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}; optional stemAlternations.{singular|plural}.{case}, endingVariants.{singular|plural}.{case}.{unstressed|stressed}, and stressSchema",
       "adjective": "paradigm.adjective.full.{masculine|feminine|neuter|plural}.{case}; optional short, comparative and superlative",

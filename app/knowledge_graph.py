@@ -1954,7 +1954,7 @@ def match_verified_graph_facts(
     facts = db.scalars(select(GraphFact).where(
         GraphFact.status == "verified",
         GraphFact.valid_to.is_(None),
-    ).order_by(GraphFact.recorded_at.asc())).all()
+    ).order_by(GraphFact.recorded_at.asc()).limit(5001)).all()
     candidates = [{
         "id": fact.id,
         "subject_id": fact.subject_id,

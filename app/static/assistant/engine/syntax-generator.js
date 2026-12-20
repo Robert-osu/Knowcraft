@@ -414,7 +414,9 @@
       : relativeClause.predicate;
     const predicate = await realizeVerbPhrase(predicateStructure, agreement);
     if (!predicate) return null;
-    return [subject, predicate].filter(Boolean).join(" ");
+    if (relativeClause.kind === "relative-subject") return [relativePrefix, predicate].filter(Boolean).join(" ");
+    if (relativeClause.kind === "relative-object") return [subject, relativePrefix, predicate].filter(Boolean).join(" ");
+    return [relativePrefix, subject, predicate].filter(Boolean).join(" ");
   }
 
   function inheritClauseFeatures(predicate, clauseFeatures, grammar) {

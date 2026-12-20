@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -237,7 +237,18 @@
       "verbClass": "a",
       "presentStem": "работа",
       "pastStem": "работа",
-      "imperativeStem": "работа"
+      "imperativeStem": "работа",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "работаю",
+            "present3sg": "работает",
+            "conjugation": "I",
+            "pastStem": "работа",
+            "imperativeStem": "работа"
+          }
+        }
+      }
     },
     {
       "lemma": "помощь",
@@ -570,16 +581,17 @@
     }
   ],
   "morphologySchema": {
-    "version": 2,
+    "version": 3,
     "paradigmShape": {
       "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}; optional stemAlternations.{singular|plural}.{case}, endingVariants.{singular|plural}.{case}.{unstressed|stressed}, and stressSchema",
       "adjective": "paradigm.adjective.full.{masculine|feminine|neuter|plural}.{case}; optional short, comparative and superlative",
-      "verb": "paradigm.verb.present.{person-number}, past.{masculine|feminine|neuter|plural}, imperative.{singular|plural}, infinitive"
+      "verb": "paradigm.verb.present.{person-number}, past.{masculine|feminine|neuter|plural}, imperative.{singular|plural}, infinitive; optional principalParts.{present1sg,present3sg,conjugation:I|I'|II,pastStem,imperativeStem,past?,imperative?}"
     },
     "rule": "Explicit paradigm forms take precedence over productive class rules and exception fallbacks. Only attested lexical forms belong in explicit paradigms.",
     "rules": [
       "Noun stemAlternations are explicit per-form stem replacements; endingVariants select suffixes by stressSchema. Stress is not printed as an accent mark.",
-      "Only verified GF stress schemas have ending-selection tables; unsupported schemas default to unstressed."
+      "Only verified GF stress schemas have ending-selection tables; unsupported schemas default to unstressed.",
+      "principalParts require attested present1sg and present3sg forms; conjugation selects GF personal endings; optional pastStem and imperativeStem are only used when explicitly supplied. Explicit paradigm tables retain highest priority."
     ]
   }
 }

@@ -229,7 +229,7 @@ def initialize_knowledge_graph() -> None:
             if concept.get("parent"):
                 declared.append((str(concept["parent"]), "is_a", "verified"))
             for relation_type, targets in (concept.get("relations") or {}).items():
-                for target_id in targets if isinstance(targets, list) else [targets]:
+                for target_id in (targets if isinstance(targets, list) else [targets]):
                     if target_id:
                         declared.append((str(target_id), str(relation_type), "unverified"))
             for field in ("targets", "target_concepts", "default_targets", "capabilities", "actions"):

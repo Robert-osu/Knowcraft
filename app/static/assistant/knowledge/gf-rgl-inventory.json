@@ -3352,6 +3352,30 @@
       "label": "Синтаксический разбор дерева из LexicalLattice",
       "status": "missing",
       "evidence": "morphology-engine.js (пока только лексическая решётка)"
+    },
+    {
+      "id": "shared-explicit-paradigm-tables",
+      "label": "Единый формат полных лексических парадигм существительных, прилагательных и глаголов",
+      "status": "implemented",
+      "evidence": "morphology-engine.js; typo-dictionary-ru.json v9"
+    },
+    {
+      "id": "adjective-form-analysis",
+      "label": "Генерация и морфологический анализ полных форм прилагательных",
+      "status": "implemented",
+      "evidence": "morphology-engine.js: adjective, generateForms, analyzeWord"
+    },
+    {
+      "id": "syncretic-morphology-analysis",
+      "label": "Сохранение омонимии падежей и родов в морфологическом анализе",
+      "status": "implemented",
+      "evidence": "morphology-engine.js: analyzeWord and featuresForForm"
+    },
+    {
+      "id": "minor-noun-case-paradigms",
+      "label": "Поддержка локатива, партитива и вокатива в явных парадигмах",
+      "status": "partial",
+      "evidence": "morphology-engine.js: noun, generateForms, analyzeWord; лексические формы пока не заполнены"
     }
   ],
   "measurement": {
@@ -3373,12 +3397,13 @@
       "categories": 73,
       "categoriesPartial": 32,
       "localCategories": 18,
-      "mechanisms": 34,
-      "mechanismsPartial": 22,
+      "mechanisms": 38,
+      "mechanismsPartial": 23,
       "mechanismsMissing": 12,
       "categoryMissing": 41,
       "modulesPartial": 11,
-      "modulesMissing": 4
+      "modulesMissing": 4,
+      "mechanismsImplemented": 3
     }
   }
 }

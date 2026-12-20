@@ -178,6 +178,23 @@
       return grammar.mkS(clause);
     }
 
+    if (syntax.kind === "relational-noun") {
+      const complement = await toNP(input.object, "nominative");
+      const nounEntry = await root.morphologyEngine?.getLexicalEntry?.(syntax.nounLemma);
+      if (!complement || nounEntry?.partOfSpeech !== "noun") return null;
+      const relationalNoun = grammar.mkN2(
+        grammar.mkN(nounEntry.lemma, nounEntry),
+        { case: syntax.subjectCase || "genitive", role: "described-entity" }
+      );
+      const relationalCN = grammar.mkComplN2(relationalNoun, subject);
+      const nominalSubject = grammar.mkNP(relationalCN, { grammaticalCase: "nominative" });
+      if (!nominalSubject) return null;
+      const clause = grammar.mkCl(nominalSubject, grammar.mkComp(complement, { copula: "dash" }), {
+        punctuation: input.punctuation || "."
+      });
+      return grammar.mkS(clause);
+    }
+
     if (syntax.kind !== "verb" || !syntax.verbLemma) return null;
     const verb = options.verb || await grammar.getVerb(syntax.verbLemma);
     if (!verb) return null;
@@ -236,14 +253,16 @@
         || ontologyConcepts.get(relation.objectConceptId);
       if (!subjectConcept || !objectConcept) continue;
 
+      let subjectCase = "nominative";
       let objectCase = "nominative";
       if (syntax.kind === "verb") {
         const verb = await root.russianGrammar?.getVerb?.(syntax.verbLemma);
-        if (!verb) continue;
-        if (verb.complements.length !== 1) continue;
+        if (!verb || verb.complements.length !== 1) continue;
         objectCase = verb.complements[0].case;
+      } else if (syntax.kind === "relational-noun") {
+        subjectCase = syntax.subjectCase || "genitive";
       }
-      const subject = await realizeConcept(subjectConcept, "nominative");
+      const subject = await realizeConcept(subjectConcept, subjectCase);
       const object = await realizeConcept(objectConcept, objectCase);
       if (!subject || !object) continue;
 

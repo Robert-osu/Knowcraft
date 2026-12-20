@@ -55,6 +55,7 @@
     if (plan.object) {
       const objectText = await realizePart(plan.object);
       if (!objectText) return null;
+      if (plan.object?.preposition) predicateParts.push(clean(plan.object.preposition));
       predicateParts.push(objectText);
     }
     for (const complement of plan.complements || []) {

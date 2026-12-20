@@ -1135,7 +1135,7 @@
   }
 
 
-  function mkConjRS(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="RS")&&["и","или"].includes(conjunction)?node("RS",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkConjRS(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="RS")&&["и","или"].includes(conjunction)?node("ConjRS",{members:Object.freeze(items.slice()),conjunction}):null; }
   function mkConjAdv(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="Adv")&&["и","или"].includes(conjunction)?node("Adv",{members:Object.freeze(items.slice()),conjunction}):null; }
   function mkConjAdV(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="AdV")&&["и","или"].includes(conjunction)?node("AdV",{members:Object.freeze(items.slice()),conjunction}):null; }
   function mkConjIAdv(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="IAdv")&&["и","или"].includes(conjunction)?node("IAdv",{members:Object.freeze(items.slice()),conjunction}):null; }

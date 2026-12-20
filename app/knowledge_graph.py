@@ -708,6 +708,7 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
         "query": payload.query,
         "matched_nodes": [{"id": node.id, "name": node.name, "score": round(score, 3)}
                           for score, node in matched_nodes[:payload.limit]],
+        "nodes": [serialize_node(node) for node in node_map.values()],
         "facts": [serialize_fact(fact, node_map.get(fact.subject_id)) for fact in facts],
         "relations": [{
             "id": relation.id, "source_node_id": relation.source_node_id,

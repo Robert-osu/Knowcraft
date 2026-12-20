@@ -45,7 +45,7 @@ test("creates a versioned message without changing the original text", () => {
 test("does not accept an empty original message", () => {
   assert.throws(
     () => semanticMessage.create({ source: { originalText: "   " } }),
-    error => error instanceof TypeError && /originalText/.test(error.message)
+    error => error?.name === "TypeError" && /originalText/.test(error.message)
   );
 });
 

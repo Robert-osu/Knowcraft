@@ -368,86 +368,158 @@
   }
 
   async function retrieveGraphCandidates(question, knowledge, options = {}) {
-    if (typeof fetch !== "function" || !Array.isArray(knowledge?.entries)) return null;
+    if (typeof fetch !== "function") return null;
     try {
+      const rawQuestion = String(question || "");
+      const normalized = rawQuestion.toLocaleLowerCase("ru").replace(/ё/g, "е");
+      const identityQuestion = /(?:кто\s+ты|кто\s+такая|кто\s+такой|твоя\s+роль|твоя\s+задача)/u.test(normalized);
+      const graphQuery = identityQuestion ? rawQuestion + " Комплекс" : rawQuestion;
       const response = await fetch("/api/knowledge-graph/query", {
         method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: String(question || ""), limit: 60, depth: 2, include_unverified: false })
+        body: JSON.stringify({ query: graphQuery, limit: 60, depth: 2, include_unverified: false })
       });
       if (!response.ok) throw new Error("Knowledge graph query failed: " + response.status);
       const graph = await response.json();
-      const matchedIds = new Set((graph.matched_nodes || []).map(node => node.id));
-      const scores = new Map();
-      const addCandidate = (id, score) => { if (id) scores.set(id, Math.max(scores.get(id) || 0, score)); };
-      for (const fact of graph.facts || []) {
-        if (fact.status === "verified") addCandidate(fact.source?.entry_id, (matchedIds.has(fact.subject_id) ? 0.86 : 0.6) + (fact.confidence || 0) * 0.1);
-      }
-      for (const entry of knowledge.entries) {
-        const refs = Array.isArray(entry.concept_refs) ? entry.concept_refs : [];
-        if (refs.some(id => matchedIds.has(id))) {
-          const node = (graph.matched_nodes || []).find(item => refs.includes(item.id));
-          addCandidate(entry.id, 0.55 + (node?.score || 0) * 0.35);
-        }
-      }
-      const byId = new Map(knowledge.entries.map(entry => [entry.id, entry]));
-      const candidates = [...scores.entries()]
-        .map(([id, score]) => ({ entry: byId.get(id), score }))
-        .filter(item => item.entry?.verification?.status === "verified" && item.score >= 0.68)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, Math.max(1, Math.min(8, options.maxCandidates || 6)));
-      return { graph, candidates, candidateCount: scores.size, matchedNodeIds: [...matchedIds] };
+      return { graph, matchedNodeIds: (graph.matched_nodes || []).map(node => node.id) };
     } catch (error) {
       console.warn("[Knowcraft assistant] Knowledge graph retrieval unavailable.", error);
       return null;
     }
   }
 
-  async function buildGraphCandidateAnswer(question, knowledge, retrieval) {
-    if (!retrieval?.candidates?.length) return null;
-    const selected = [];
-    for (const candidate of retrieval.candidates) {
-      const answer = await root.factRealizer?.buildFactAnswer(question, candidate.entry);
-      if (!answer?.generated || !String(answer.text || "").trim()) continue;
-      if (!validateGeneratedAnswer(answer, knowledge, candidate.entry).valid) continue;
-      selected.push({ entry: candidate.entry, answer, score: candidate.score });
-      if (selected.length >= 4) break;
+  async function realizeGraphObject(objectNode, graph) {
+    if (!objectNode) return "";
+    const nodes = new Map((graph.nodes || []).map(node => [node.id, node]));
+    const terms = (graph.relations || []).filter(relation =>
+      relation.source_node_id === objectNode.id && relation.status === "verified"
+    );
+    const head = terms.find(relation => /:head$/u.test(relation.type));
+    const modifiers = terms
+      .filter(relation => /:modifier:\\d+$/u.test(relation.type))
+      .sort((a, b) => Number(a.type.match(/:(\\d+)$/u)?.[1] || 0) - Number(b.type.match(/:(\\d+)$/u)?.[1] || 0));
+    if (!head && !modifiers.length) return String(objectNode.name || "");
+    const toPart = relation => {
+      const node = nodes.get(relation.target_node_id);
+      if (!node) return null;
+      const metadata = node.metadata || {};
+      const source = relation.source || {};
+      return {
+        lemma: metadata.lemma || node.name,
+        partOfSpeech: metadata.part_of_speech || (relation.type.includes(":modifier:") ? "adjective" : "noun"),
+        features: source.features || {},
+        agreeWith: source.agree_with
+      };
+    };
+    const parts = [...modifiers.map(toPart).filter(Boolean), ...(head ? [toPart(head)].filter(Boolean) : [])];
+    if (!parts.length) return String(objectNode.name || "");
+    const phrase = await root.morphologyEngine?.realizePhrase?.(parts);
+    return String(phrase || parts.map(part => part.lemma).join(" "));
+  }
+
+  async function buildGraphCandidateAnswer(question, retrieval) {
+    const graph = retrieval?.graph;
+    if (!graph?.facts?.length) return null;
+    const nodes = new Map((graph.nodes || []).map(node => [node.id, node]));
+    const matched = new Set(retrieval.matchedNodeIds || []);
+    const facts = graph.facts.filter(fact =>
+      fact.status === "verified" && fact.subject?.id && fact.object?.id
+    );
+    if (!facts.length) return null;
+    const groups = new Map();
+    for (const fact of facts) {
+      const key = fact.subject.id;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(fact);
     }
-    const unique = [];
-    const seen = new Set();
-    for (const item of selected) {
-      const key = String(item.answer.text || "").trim().toLocaleLowerCase("ru").replace(/\s+/gu, " ");
-      if (!key || seen.has(key)) continue;
-      seen.add(key); unique.push(item);
+    const ranked = [...groups.entries()].map(([subjectId, items]) => ({
+      subject: nodes.get(subjectId) || items[0].subject,
+      facts: items,
+      score: items.some(item => matched.has(subjectId)) ? 2 : 1
+    })).sort((a, b) => b.score - a.score);
+    const selectedGroup = ranked[0];
+    if (!selectedGroup) return null;
+    const q = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
+    const creatorQuestion = /(?:кто\s+создал|кто\s+автор|кто\s+разработчик|создатель)/u.test(q);
+    const clauses = [];
+    const used = [];
+    const factsByPredicate = new Map();
+    for (const fact of selectedGroup.facts) {
+      if (!factsByPredicate.has(fact.predicate)) factsByPredicate.set(fact.predicate, []);
+      factsByPredicate.get(fact.predicate).push(fact);
     }
-    if (!unique.length) return null;
-    const assertions = unique.flatMap(item => item.answer.answerPlan?.assertions || []);
-    const provenance = [...new Set(unique.flatMap(item => item.answer.factProvenance || []))];
+    const typeFact = factsByPredicate.get("is_a")?.[0];
+    const membershipFact = factsByPredicate.get("belongs_to")?.[0];
+    const creatorFact = factsByPredicate.get("created_by")?.[0];
+    if (creatorQuestion) {
+      if (creatorFact) {
+        clauses.push("Создатель " + selectedGroup.subject.name + " — " + creatorFact.object.name + ".");
+        used.push(creatorFact);
+      }
+    } else {
+      if (typeFact) {
+        const typePhrase = await realizeGraphObject(typeFact.object, graph);
+        if (typePhrase) {
+          const firstPerson = selectedGroup.subject.id === "semantic:assistant";
+          let definition = typePhrase;
+          if (membershipFact) {
+            const membershipPhrase = await realizeGraphObject(membershipFact.object, graph);
+            if (membershipPhrase) definition += " " + membershipPhrase;
+            used.push(membershipFact);
+          }
+          clauses.push(firstPerson ? "Я — " + definition + "." : selectedGroup.subject.name + " — " + definition + ".");
+          used.push(typeFact);
+        }
+      }
+      if (creatorFact && /(?:кто|создател|автор|разработчик)/u.test(q)) {
+        clauses.push("Создатель " + selectedGroup.subject.name + " — " + creatorFact.object.name + ".");
+        used.push(creatorFact);
+      }
+      const helpFacts = factsByPredicate.get("helps") || [];
+      if (helpFacts.length && /(?:помога|задач|роль|что\s+ты|кто\s+ты)/u.test(q)) {
+        const actionRelations = (graph.relations || []).filter(relation =>
+          relation.source_node_id === helpFacts[0].object.id && relation.status === "verified"
+        );
+        const verbs = actionRelations
+          .filter(relation => relation.type.includes("action_verb"))
+          .map(relation => nodes.get(relation.target_node_id)?.metadata?.lemma || nodes.get(relation.target_node_id)?.name)
+          .filter(Boolean);
+        const recipients = actionRelations
+          .filter(relation => relation.type.includes("participant:recipient"))
+          .map(relation => nodes.get(relation.target_node_id)?.name)
+          .filter(Boolean);
+        if (verbs.length) {
+          const recipient = recipients[0] || "пользователям";
+          clauses.push("Помогаю " + recipient + " " + verbs.join(" и ") + ".");
+          used.push(...helpFacts);
+        }
+      }
+    }
+    if (!clauses.length) return null;
+    const uniqueFacts = [...new Map(used.map(fact => [fact.id, fact])).values()];
     return {
-      entry: unique[0].entry,
+      entry: null,
       knowledgeAnswer: {
-        text: unique.map(item => String(item.answer.text).trim()).join(" "),
-        knownParts: unique.reduce((sum, item) => sum + (item.answer.knownParts || 0), 0),
-        unknownParts: unique.reduce((sum, item) => sum + (item.answer.unknownParts || 0), 0),
-        partial: unique.some(item => item.answer.partial), generated: true,
-        generationMethod: unique.every(item => item.answer.generationMethod === "atomic-fact-realization")
-          ? "graph-atomic-fact-selection" : "graph-candidate-fact-selection", questionType: "multi-fact-graph-answer",
-        sourceEntryIds: unique.map(item => item.entry.id),
-        answerPlan: { status: "verified", assertions }, factProvenance: provenance,
-        validation: { status: "verified", reason: "each-selected-candidate-validated-against-its-source-entry",
-          checkedAssertions: unique.reduce((sum, item) => sum + (item.answer.validation?.checkedAssertions || item.answer.knownParts || 0), 0) },
-        graphEvidence: { matchedNodeIds: retrieval.matchedNodeIds, candidateCount: retrieval.candidateCount,
-          selectedEntryIds: unique.map(item => item.entry.id) }
+        text: clauses.join(" "),
+        generated: true,
+        generationMethod: "graph-native-fact-realization",
+        questionType: creatorQuestion ? "creator" : "graph-description",
+        knownParts: uniqueFacts.length,
+        unknownParts: 0,
+        partial: false,
+        answerPlan: { assertions: uniqueFacts.map(fact => ({ predicate: fact.predicate, objectNodeId: fact.object.id })) },
+        factProvenance: uniqueFacts.map(fact => fact.id),
+        validation: { status: "verified", reason: "verified-graph-facts", checkedAssertions: uniqueFacts.length },
+        graphEvidence: { subjectNodeId: selectedGroup.subject.id, matchedNodeIds: retrieval.matchedNodeIds || [] }
       },
-      knowledgeEvidence: { decision: "answer", confidence: Math.min(0.98, Math.max(...unique.map(item => item.score))),
-        reason: "verified-facts-selected-from-knowledge-graph", level: "high" },
-      method: "knowledge-graph-fact-selection", graphCandidates: retrieval.candidateCount,
-      graphSelectedEntries: unique.map(item => item.entry.id)
+      knowledgeEvidence: { decision: "answer", confidence: 0.96, reason: "verified-graph-facts", level: "high" },
+      method: "knowledge-graph-native-generation",
+      graphSelectedFacts: uniqueFacts.map(fact => fact.id)
     };
   }
   async function findAnswer(question, knowledge, context = {}) {
     const graphRetrieval = await retrieveGraphCandidates(question, knowledge);
-    const graphAnswer = await buildGraphCandidateAnswer(question, knowledge, graphRetrieval);
+    const graphAnswer = await buildGraphCandidateAnswer(question, graphRetrieval);
     if (graphAnswer) return graphAnswer;
     const liveAnswer = context.liveWorldRequested
       ? await root.factRealizer?.buildLiveWorldAnswer(question, context.liveWorldSnapshot)

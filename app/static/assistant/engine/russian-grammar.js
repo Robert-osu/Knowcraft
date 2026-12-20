@@ -195,8 +195,11 @@
     if(name==="pot31")return wrap("Sub1000000",1000);if(name==="pot3")return wrap("Sub1000000",a*1000);if(name==="pot3plus")return wrap("Sub1000000",a*1000+b);
     if(name==="pot41")return wrap("Sub1000000000",1000000);if(name==="pot4")return wrap("Sub1000000000",a*1000000);if(name==="pot4plus")return wrap("Sub1000000000",a*1000000+b);
     if(name==="pot51")return wrap("Sub1000000000000",1000000000);if(name==="pot5")return wrap("Sub1000000000000",a*1000000000);if(name==="pot5plus")return wrap("Sub1000000000000",a*1000000000+b);
-    if(name==="IDig")return wrap("Digits",a,{tail:1});if(name==="IIDig")return wrap("Digits",Number(String(a)+String(b)),{tail:(args[1]?.tail||1)+1});
-    if(name==="PosDecimal")return wrap("Decimal",a,{negative:false});if(name==="NegDecimal")return wrap("Decimal",-a,{negative:true});if(name==="IFrac"){const left=val(args[0]),right=val(args[1]);return wrap("Decimal",Number(String(left)+"."+String(right)),{negative:left<0});}
+    if(name==="IDig")return node("Digits",{value:a,surface:args[0]?.surface??String(a),tail:1});
+    if(name==="IIDig"){const surface=String(args[0]?.surface??a)+String(args[1]?.surface??b);return node("Digits",{value:Number(surface),surface,tail:(args[1]?.tail||1)+1});}
+    if(name==="PosDecimal")return node("Decimal",{value:a,surface:args[0]?.surface??String(a),negative:false});
+    if(name==="NegDecimal")return node("Decimal",{value:-a,surface:"-"+String(args[0]?.surface??a),negative:true});
+    if(name==="IFrac"){const left=val(args[0]),right=val(args[1]),surface=String(args[0]?.surface??left)+"."+String(args[1]?.surface??right);return node("Decimal",{value:Number(surface),surface,negative:left<0});}
     if(name==="pot3decimal"||name==="pot4decimal"||name==="pot5decimal"){const factor=name==="pot3decimal"?1000:name==="pot4decimal"?1000000:1000000000;return wrap(name==="pot3decimal"?"Sub1000000":name==="pot4decimal"?"Sub1000000000":"Sub1000000000000",a*factor,{decimal:true});}
     if(name==="num")return wrap("Numeral",a,{surface:args[0]?.surface||renderRussianCardinal(a)});
     return null;

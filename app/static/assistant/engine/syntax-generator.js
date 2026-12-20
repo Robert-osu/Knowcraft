@@ -108,7 +108,7 @@
         text = await realizeVerbPhrase({ ...complement, mood: "infinitive" }, agreement);
       } else if (frame.category === "S") {
         const clause = await realizeStructure(complement, true);
-        text = clause ? [frame.conjunction || "что", clause].join(" ") : null;
+        text = clause ? ", " + (frame.conjunction || "что") + " " + clause : null;
       } else {
         text = await grammar.realizeNP(complement, frame.case);
         if (text && frame.preposition) text = frame.preposition + " " + text;
@@ -123,7 +123,7 @@
       if (text) postModifiers.push(text);
     }
     const pieces = [...verbParts, ...complementTexts, ...adverbials, ...postModifiers];
-    return pieces.join(" ").trim() || null;
+    return pieces.join(" ").replace(/\\s+([,;:])/gu, "$1").trim() || null;
   }
 
   async function realizeAP(ap, agreement = {}, grammaticalCase = "nominative") {

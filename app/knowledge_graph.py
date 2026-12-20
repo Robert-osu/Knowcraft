@@ -2215,7 +2215,12 @@ def _assess_fact_reliability_recursive(db: Session, fact_id: str,
             for dependency_id in dependency_ids
         ]
         scores = [item.get("score") for item in dependencies]
-        proof_score = min(scores) if scores and all(value is not None for value in scores) else None
+        dependencies_support = all(item.get("truth_state") == "supported" for item in dependencies)
+        proof_score = (
+            min(scores)
+            if scores and all(value is not None for value in scores) and dependencies_support
+            else None
+        )
         alternatives.append({
             "derivation_id": derivation.id,
             "rule_fact_id": derivation.rule_fact_id,

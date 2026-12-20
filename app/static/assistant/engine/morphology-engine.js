@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=15";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=16";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -191,7 +191,7 @@
     const tables={
       khotet6:{
         present:{"1-singular":"чу","2-singular":"чешь","3-singular":"чет","1-plural":"тим","2-plural":"тите","3-plural":"тят"},
-        past:{masculine:"тел",feminine:"те",neuter:"тело",plural:"тели"},
+        past:{masculine:"тел",feminine:"тела",neuter:"тело",plural:"тели"},
         imperative:"ти"
       },
       bezhat6:{

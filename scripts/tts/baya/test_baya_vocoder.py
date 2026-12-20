@@ -44,16 +44,31 @@ class Backbone(nn.Module):
 
         return self.final_layer_norm(x.transpose(1, 2))
 
+def overlap_add(frames):
+    """Memory-efficient equivalent of grouped ConvTranspose1d OLA."""
+    batch, channels, frame_count = frames.shape
+    if channels != 2400:
+        raise ValueError(f"Expected 2400 samples per frame, got {channels}")
+
+    chunks = frames.reshape(batch, 4, 600, frame_count).permute(0, 2, 1, 3)
+    result = None
+
+    for offset in range(4):
+        contribution = F.pad(
+            chunks[:, :, offset, :],
+            (offset, 3 - offset),
+        )
+        result = contribution if result is None else result + contribution
+
+    return result.reshape(batch, 600 * (frame_count + 3))
+
+
 class ISTFTHead(nn.Module):
     def __init__(self):
         super().__init__()
         self.out = nn.Linear(512, 2402)
         self.register_buffer("window", torch.zeros(2400))
 
-        self.register_buffer(
-            "ola_kernel",
-            torch.eye(2400).unsqueeze(1)
-        )
 
     def forward(self, x):
         x = self.out(x).transpose(1, 2)
@@ -99,12 +114,7 @@ class ISTFTHead(nn.Module):
         frames = frames.transpose(1, 2)
         frames = frames * self.window.view(1, n, 1)
 
-        signal = F.conv_transpose1d(
-            frames,
-            self.ola_kernel,
-            stride=600,
-            groups=n
-        ).sum(dim=1)
+        signal = overlap_add(frames)
 
         pad = 900
         signal = signal[:, pad:-pad]
@@ -113,12 +123,7 @@ class ISTFTHead(nn.Module):
             1, n, frames.shape[2]
         )
 
-        envelope = F.conv_transpose1d(
-            window_sq,
-            self.ola_kernel,
-            stride=600,
-            groups=n
-        ).sum(dim=1)[0, pad:-pad]
+        envelope = overlap_add(window_sq)[0, pad:-pad]
 
         return signal / envelope
 

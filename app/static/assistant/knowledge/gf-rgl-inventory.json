@@ -3225,7 +3225,7 @@
       "id": "verb-reflexivity",
       "label": "Возвратные формы и морфологические варианты -ся/-сь",
       "status": "partial",
-      "evidence": "russian-grammar.js; morphology-engine.js"
+      "evidence": "russian-grammar.js: mkReflVP binds a reflexive object to the lexical complement case; syntax-generator.js realizes себя/себе/собой. Lexical reflexive morphology and full GF VPSlash coverage remain partial."
     },
     {
       "id": "verb-imperative",
@@ -3236,8 +3236,8 @@
     {
       "id": "verb-passive-voice",
       "label": "Пассивные конструкции и выбор пассивных форм",
-      "status": "missing",
-      "evidence": "VerbRus.gf; ResRus.gf"
+      "status": "partial",
+      "evidence": "VerbRus.gf PassV2 and ResRus.gf passivate: mkPassV2 builds Russian reflexive passive VP forms. Complete participial passive paradigms and agent phrases remain incomplete."
     },
     {
       "id": "participle-formation",

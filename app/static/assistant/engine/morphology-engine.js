@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=26";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=27";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -295,7 +295,7 @@
     if(explicit.activePresentStem){
       derived.activePresent={lemma:explicit.activePresentStem+"ий",reflexive};
     } else if(pp.present1sg&&pp.present3sg){
-      const thirdPlural=stripReflexiveVerbForm(verb(entry,{person:3,number:"plural",tense:"present"})||"");
+      const thirdPlural=stripReflexiveVerbForm(gfSpecialVerb(entry,{person:3,number:"plural",tense:"present"})||principalPartVerb(entry,{person:3,number:"plural",tense:"present"})||"");
       if(thirdPlural.length>1)derived.activePresent={lemma:thirdPlural.slice(0,-1)+"щий",reflexive};
     }
     if(explicit.passivePastFullStem){
@@ -339,7 +339,7 @@
       const stem=conjugation==="II"
         ? stripReflexiveVerbForm(pp.present3sg).replace(/(?:ит|ет|ёт)$/u,"")
         : stripReflexiveVerbForm(pp.present1sg).replace(/[ую]$/u,"");
-      const gerund=ct===13?infStem+"я":stem+( /[жшчщ]$/u.test(stem)?"а":"я");
+      const gerund=ct===13?infStem+"я":stem+(/[жшчщ]$/u.test(stem)?"а":"я");
       derived.gerund.imperfective=gerund+(reflexive?"сь":"");
     }
     if(typeof explicit.gerundPerfective==="string")derived.gerund.perfective=explicit.gerundPerfective;

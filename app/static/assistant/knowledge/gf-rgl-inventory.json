@@ -3170,14 +3170,14 @@
     {
       "id": "noun-stem-alternations",
       "label": "Чередования основ и нерегулярные парадигмы существительных",
-      "status": "missing",
-      "evidence": "ParadigmsRus.gf; ResRus.gf"
+      "status": "partial",
+      "evidence": "morphology-engine.js: explicit stemAlternations, endingVariants and GF stressSchema selection; lexical metadata not yet populated"
     },
     {
       "id": "noun-stress-patterns",
       "label": "Ударение и акцентные типы склонения",
-      "status": "missing",
-      "evidence": "ParamRus.gf; InflectionRus.gf"
+      "status": "partial",
+      "evidence": "morphology-engine.js: explicit stemAlternations, endingVariants and GF stressSchema selection; lexical metadata not yet populated"
     },
     {
       "id": "adjective-agreement",

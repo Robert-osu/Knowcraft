@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 4,
+  "version": 5,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -167,7 +167,7 @@
     },
     {
       "name": "RS",
-      "sourceModule": "Cat",
+      "sourceModule": "Sentence",
       "status": "partial"
     },
     {
@@ -177,18 +177,18 @@
     },
     {
       "name": "ClSlash",
-      "sourceModule": "Cat",
-      "status": "missing"
+      "sourceModule": "Sentence",
+      "status": "partial"
     },
     {
       "name": "SSlash",
-      "sourceModule": "Cat",
-      "status": "missing"
+      "sourceModule": "Sentence",
+      "status": "partial"
     },
     {
       "name": "Imp",
-      "sourceModule": "Cat",
-      "status": "missing"
+      "sourceModule": "Sentence",
+      "status": "partial"
     },
     {
       "name": "QCl",
@@ -202,18 +202,18 @@
     },
     {
       "name": "IComp",
-      "sourceModule": "Cat",
-      "status": "missing"
+      "sourceModule": "Question",
+      "status": "partial"
     },
     {
       "name": "IDet",
-      "sourceModule": "Cat",
-      "status": "missing"
+      "sourceModule": "Question",
+      "status": "partial"
     },
     {
       "name": "IQuant",
-      "sourceModule": "Cat",
-      "status": "missing"
+      "sourceModule": "Question",
+      "status": "partial"
     },
     {
       "name": "RCl",
@@ -428,6 +428,11 @@
     {
       "name": "PN",
       "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "QVP",
+      "sourceModule": "Question",
       "status": "partial"
     }
   ],
@@ -1597,50 +1602,50 @@
           "kind": "data",
           "name": "PredSCVP",
           "signature": "SC -> VP -> Cl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPredSCVP"
         },
         {
           "kind": "data",
           "name": "SlashVP",
           "signature": "NP -> VPSlash -> ClSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSlashVP"
         },
         {
           "kind": "data",
           "name": "AdvSlash",
           "signature": "ClSlash -> Adv -> ClSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdvSlash"
         },
         {
           "kind": "data",
           "name": "SlashPrep",
           "signature": "Cl -> Prep -> ClSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSlashPrep"
         },
         {
           "kind": "data",
           "name": "SlashVS",
           "signature": "NP -> VS -> SSlash -> ClSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSlashVS"
         },
         {
           "kind": "data",
           "name": "ImpVP",
           "signature": "VP -> Imp",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkImpVP"
         },
         {
           "kind": "data",
           "name": "AdvImp",
           "signature": "Adv -> Imp -> Imp",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdvImp"
         },
         {
           "kind": "data",
@@ -1667,57 +1672,57 @@
           "kind": "fun",
           "name": "UseCl",
           "signature": "Temp -> Pol -> Cl -> S",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUseCl"
         },
         {
           "kind": "fun",
           "name": "UseQCl",
           "signature": "Temp -> Pol -> QCl -> QS",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUseQCl"
         },
         {
           "kind": "fun",
           "name": "UseRCl",
           "signature": "Temp -> Pol -> RCl -> RS",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUseRCl"
         },
         {
           "kind": "fun",
           "name": "UseSlash",
           "signature": "Temp -> Pol -> ClSlash -> SSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUseSlash"
         },
         {
           "kind": "fun",
           "name": "AdvS",
           "signature": "Adv -> S -> S",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdvS"
         },
         {
           "kind": "fun",
           "name": "ExtAdvS",
           "signature": "Adv -> S -> S",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkExtAdvS"
         },
         {
           "kind": "fun",
           "name": "SSubjS",
           "signature": "S -> Subj -> S -> S",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSSubjS"
         },
         {
           "kind": "fun",
           "name": "RelS",
           "signature": "S -> RS -> S",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkRelS"
         }
       ],
       "nativeStatus": "partial",
@@ -1735,120 +1740,120 @@
           "kind": "fun",
           "name": "QuestCl",
           "signature": "Cl -> QCl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkQuestCl"
         },
         {
           "kind": "fun",
           "name": "QuestVP",
           "signature": "IP -> VP -> QCl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkQuestVP"
         },
         {
           "kind": "fun",
           "name": "QuestSlash",
           "signature": "IP -> ClSlash -> QCl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkQuestSlash"
         },
         {
           "kind": "fun",
           "name": "QuestIAdv",
           "signature": "IAdv -> Cl -> QCl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkQuestIAdv"
         },
         {
           "kind": "fun",
           "name": "QuestIComp",
           "signature": "IComp -> NP -> QCl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkQuestIComp"
         },
         {
           "kind": "fun",
           "name": "IdetCN",
           "signature": "IDet -> CN -> IP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkIdetCN"
         },
         {
           "kind": "fun",
           "name": "IdetIP",
           "signature": "IDet -> IP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkIdetIP"
         },
         {
           "kind": "fun",
           "name": "AdvIP",
           "signature": "IP -> Adv -> IP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdvIP"
         },
         {
           "kind": "fun",
           "name": "IdetQuant",
           "signature": "IQuant -> Num -> IDet",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkIDet"
         },
         {
           "kind": "fun",
           "name": "PrepIP",
           "signature": "Prep -> IP -> IAdv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPrepIP"
         },
         {
           "kind": "fun",
           "name": "AdvIAdv",
           "signature": "IAdv -> Adv -> IAdv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdvIAdv"
         },
         {
           "kind": "fun",
           "name": "CompIAdv",
           "signature": "IAdv -> IComp",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkCompIAdv"
         },
         {
           "kind": "fun",
           "name": "CompIP",
           "signature": "IP -> IComp",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkCompIP"
         },
         {
           "kind": "fun",
           "name": "ComplSlashIP",
           "signature": "VPSlash -> IP -> QVP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkComplSlashIP"
         },
         {
           "kind": "fun",
           "name": "AdvQVP",
           "signature": "VP -> IAdv -> QVP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdvQVP"
         },
         {
           "kind": "fun",
           "name": "AddAdvQVP",
           "signature": "QVP -> IAdv -> QVP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAddAdvQVP"
         },
         {
           "kind": "fun",
           "name": "QuestQVP",
           "signature": "IP -> QVP -> QCl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkQuestQVP"
         }
       ],
       "nativeStatus": "partial",
@@ -1866,22 +1871,22 @@
           "kind": "fun",
           "name": "RelCl",
           "signature": "Cl -> RCl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkRelCl"
         },
         {
           "kind": "fun",
           "name": "RelVP",
           "signature": "RP -> VP -> RCl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkRelVP"
         },
         {
           "kind": "fun",
           "name": "RelSlash",
           "signature": "RP -> ClSlash -> RCl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkRelSlash"
         },
         {
           "kind": "fun",
@@ -1894,8 +1899,8 @@
           "kind": "fun",
           "name": "FunRP",
           "signature": "Prep -> NP -> RP -> RP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkFunRP"
         }
       ],
       "nativeStatus": "partial",
@@ -3760,6 +3765,246 @@
       "label": "Пунктуация сравнительных оборотов",
       "status": "partial",
       "evidence": "Для NP-сравнения добавляется обособление; синтаксические контексты требуют дальнейшего уточнения."
+    },
+    {
+      "id": "sentence-predscvp",
+      "label": "PredSCVP: изъяснительная клауза как подлежащее",
+      "status": "implemented",
+      "evidence": "SC передаётся как подлежащее; вложенное предложение реализуется отдельно."
+    },
+    {
+      "id": "sentence-slashvp",
+      "label": "SlashVP: клауза с незаполненным объектом",
+      "status": "partial",
+      "evidence": "ClSlash сохраняет субъект и VPSlash; поддержка зависит от типа извлечённой валентности."
+    },
+    {
+      "id": "sentence-advslash",
+      "label": "AdvSlash: модификатор клаузы с пропуском",
+      "status": "partial",
+      "evidence": "Модификатор сохраняется в slash-структуре и передаётся при сборке вопроса/относительной клаузы."
+    },
+    {
+      "id": "sentence-slashprep",
+      "label": "SlashPrep: извлечение предложной группы",
+      "status": "implemented",
+      "evidence": "Сохраняется падеж и предлог; вопросительная и относительная формы проходят через общий путь."
+    },
+    {
+      "id": "sentence-slashvs",
+      "label": "SlashVS: извлечение из изъяснительного дополнения",
+      "status": "partial",
+      "evidence": "Типизированная структура сохраняет VS и SSlash; полная линейная реализация не подтверждена."
+    },
+    {
+      "id": "sentence-impvp",
+      "label": "ImpVP: повелительная форма",
+      "status": "implemented",
+      "evidence": "VP получает mood=imperative и реализуется формой 2-го лица."
+    },
+    {
+      "id": "sentence-advimp",
+      "label": "AdvImp: наречный модификатор императива",
+      "status": "implemented",
+      "evidence": "Модификатор выводится перед повелительной формой."
+    },
+    {
+      "id": "sentence-usecl-tense-polarity",
+      "label": "UseCl: время и полярность предложения",
+      "status": "implemented",
+      "evidence": "Временные и отрицательные признаки передаются в VP до морфологической реализации."
+    },
+    {
+      "id": "sentence-useqcl-tense-polarity",
+      "label": "UseQCl: время и полярность вопроса",
+      "status": "partial",
+      "evidence": "Признаки сохраняются в QCl; полный набор временных и аспектуальных сочетаний требует дальнейшей валидации."
+    },
+    {
+      "id": "sentence-usercl",
+      "label": "UseRCl: время и полярность относительного предложения",
+      "status": "partial",
+      "evidence": "Признаки передаются в VP относительной клаузы; не все GF Temp/Pol комбинации покрыты."
+    },
+    {
+      "id": "sentence-useslash",
+      "label": "UseSlash: предложение с незаполненной валентностью",
+      "status": "partial",
+      "evidence": "SSlash сохраняет источник и признаки, но не реализуется как самостоятельная законченная фраза."
+    },
+    {
+      "id": "sentence-advs",
+      "label": "AdvS: наречный модификатор предложения",
+      "status": "implemented",
+      "evidence": "Начальный Adv добавляется без обособления."
+    },
+    {
+      "id": "sentence-extadvs",
+      "label": "ExtAdvS: обособленный начальный модификатор",
+      "status": "implemented",
+      "evidence": "Начальный Adv добавляется с запятой."
+    },
+    {
+      "id": "sentence-ssubjs",
+      "label": "SSubjS: подчинённое предложение",
+      "status": "partial",
+      "evidence": "Сохраняется порядок главной и придаточной частей и маркер подчинения; пунктуация требует контекстной модели."
+    },
+    {
+      "id": "sentence-rels",
+      "label": "RelS: относительное предложение к S",
+      "status": "partial",
+      "evidence": "RS присоединяется к предложению; естественность конструкции зависит от типа относительной клаузы."
+    },
+    {
+      "id": "question-questcl",
+      "label": "QuestCl: общий вопрос из Cl",
+      "status": "implemented",
+      "evidence": "Клауза преобразуется в QCl и получает вопросительную пунктуацию."
+    },
+    {
+      "id": "question-questvp",
+      "label": "QuestVP: вопрос с вопросительным подлежащим",
+      "status": "implemented",
+      "evidence": "IP согласуется с VP и выводится перед сказуемым."
+    },
+    {
+      "id": "question-questslash-object",
+      "label": "QuestSlash: вопрос по объектной валентности",
+      "status": "implemented",
+      "evidence": "IP заполняет пропуск VPSlash с управляемым падежом."
+    },
+    {
+      "id": "question-questslash-prepositional",
+      "label": "QuestSlash: вопрос по предложной валентности",
+      "status": "implemented",
+      "evidence": "Предлог и падеж переносятся из Prep в вопросительную группу."
+    },
+    {
+      "id": "question-questiadv",
+      "label": "QuestIAdv: вопрос с вопросительным наречием",
+      "status": "implemented",
+      "evidence": "IAdv выводится перед подлежащим и сказуемым."
+    },
+    {
+      "id": "question-questicomp",
+      "label": "QuestIComp: вопрос с предикативным вопросительным компонентом",
+      "status": "implemented",
+      "evidence": "IComp объединяет вопросительное наречие/местоимение с NP без искусственной связки."
+    },
+    {
+      "id": "question-idet-cn",
+      "label": "IdetCN: вопросительный детерминатив с CN",
+      "status": "partial",
+      "evidence": "Согласование и числительное структурированы; падежные парадигмы прилагательных/числительных зависят от морфологии."
+    },
+    {
+      "id": "question-idet-ip",
+      "label": "IdetIP: вопросительный детерминатив без CN",
+      "status": "partial",
+      "evidence": "Структура поддержана; редкие и нерегулярные формы требуют расширения лексикона."
+    },
+    {
+      "id": "question-advip",
+      "label": "AdvIP: наречная модификация IP",
+      "status": "implemented",
+      "evidence": "Наречие или PP присоединяется к IP."
+    },
+    {
+      "id": "question-idetquant",
+      "label": "IdetQuant: вопросительный Quant с Num",
+      "status": "partial",
+      "evidence": "Связка IQuant + Num типизирована; сложные числительные пока ограничены."
+    },
+    {
+      "id": "question-prepip",
+      "label": "PrepIP: предложное вопросительное наречие",
+      "status": "implemented",
+      "evidence": "Предлог управляет падежом IP и сохраняется в IAdv."
+    },
+    {
+      "id": "question-adviadv",
+      "label": "AdvIAdv: модификация вопросительного наречия",
+      "status": "implemented",
+      "evidence": "Наречный/предложный модификатор добавляется после IAdv."
+    },
+    {
+      "id": "question-compiadv",
+      "label": "CompIAdv: IAdv как комплемент копулы",
+      "status": "implemented",
+      "evidence": "IComp хранит вопросительное наречие для QuestIComp."
+    },
+    {
+      "id": "question-compip",
+      "label": "CompIP: IP как комплемент копулы",
+      "status": "implemented",
+      "evidence": "IComp хранит вопросительное местоимение для QuestIComp."
+    },
+    {
+      "id": "question-complslaship",
+      "label": "ComplSlashIP: вопросительное заполнение VPSlash",
+      "status": "implemented",
+      "evidence": "QVP создаётся с IP в позиции извлечённого дополнения."
+    },
+    {
+      "id": "question-advqvp",
+      "label": "AdvQVP: вопросительное наречие в QVP",
+      "status": "implemented",
+      "evidence": "QVP сохраняет дополнительное вопросительное наречие."
+    },
+    {
+      "id": "question-addadvqvp",
+      "label": "AddAdvQVP: дополнительное вопросительное наречие",
+      "status": "implemented",
+      "evidence": "Поддерживается несколько вопросительных наречий в QVP."
+    },
+    {
+      "id": "question-questqvp",
+      "label": "QuestQVP: многокомпонентный wh-вопрос",
+      "status": "implemented",
+      "evidence": "IP, объектный вопрос и вопросительные наречия собираются в QCl."
+    },
+    {
+      "id": "relative-relcl",
+      "label": "RelCl: относительная клауза из Cl",
+      "status": "partial",
+      "evidence": "Создаётся конструкция «такой, что…»; согласование such-компонента пока упрощено."
+    },
+    {
+      "id": "relative-relvp",
+      "label": "RelVP: относительное подлежащее",
+      "status": "implemented",
+      "evidence": "RP согласуется с антецедентом и занимает позицию подлежащего."
+    },
+    {
+      "id": "relative-relslash-object",
+      "label": "RelSlash: относительное объектное дополнение",
+      "status": "implemented",
+      "evidence": "RP заполняет пропуск, получает падеж рамки и выводится перед субъектом."
+    },
+    {
+      "id": "relative-relslash-prepositional",
+      "label": "RelSlash: относительная предложная группа",
+      "status": "implemented",
+      "evidence": "Предлог и падеж извлечённой группы сохраняются в относительной клаузе."
+    },
+    {
+      "id": "relative-funrp",
+      "label": "FunRP: составное относительное местоимение",
+      "status": "partial",
+      "evidence": "Сохраняются NP, Prep и RP; сложные падежные/согласовательные варианты ограничены."
+    },
+    {
+      "id": "relative-use-rcl",
+      "label": "UseRCl: относительная форма предложения",
+      "status": "partial",
+      "evidence": "RS переносит признаки времени/полярности в относительную клаузу."
+    },
+    {
+      "id": "relative-relative-sentence-attachment",
+      "label": "RelS: присоединение RS к предложению",
+      "status": "partial",
+      "evidence": "RS присоединяется с обособлением; семантика антецедента пока не уточняется."
     }
   ],
   "measurement": {
@@ -3776,18 +4021,18 @@
     "counting": "Each distinct abstract fun/data constructor is one item; categories and paradigmatic mechanisms are tracked separately. Structural contains closed-class lexical constructors and is included because the assistant needs these grammatical operators.",
     "counts": {
       "constructors": 349,
-      "mappedPartial": 91,
-      "missing": 258,
-      "categories": 73,
-      "categoriesPartial": 52,
+      "mappedPartial": 127,
+      "missing": 222,
+      "categories": 74,
+      "categoriesPartial": 59,
       "localCategories": 18,
-      "mechanisms": 102,
-      "mechanismsPartial": 49,
+      "mechanisms": 142,
+      "mechanismsImplemented": 70,
+      "mechanismsPartial": 64,
       "mechanismsMissing": 8,
-      "categoryMissing": 21,
-      "modulesPartial": 6,
-      "modulesMissing": 9,
-      "mechanismsImplemented": 45
+      "categoryMissing": 15,
+      "modulesPartial": 7,
+      "modulesMissing": 8
     }
   }
 }

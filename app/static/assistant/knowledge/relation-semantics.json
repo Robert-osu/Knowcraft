@@ -25,7 +25,10 @@
       ],
       "subjectRoleAliases": [
         "*"
-      ]
+      ],
+      "syntax": {
+        "kind": "copula"
+      }
     },
     "belongs_to": {
       "meaning": "membership_or_ownership",
@@ -66,7 +69,12 @@
         "recipient",
         "purpose",
         "activity"
-      ]
+      ],
+      "syntax": {
+        "kind": "verb",
+        "verbLemma": "помогать",
+        "objectCase": "dative"
+      }
     },
     "tracks_progress_by": {
       "meaning": "measurement_method",

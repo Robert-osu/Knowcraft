@@ -125,17 +125,23 @@
   }
 
   async function realizeOccupancy(entity) {
-    if (typeof root.morphologyEngine?.realizePhrase !== "function") return entity.occupies;
     const number = entity.plural ? "plural" : "singular";
+    if (typeof root.syntaxGenerator?.realizeSentence !== "function") return entity.occupies;
     try {
-      const phrase = await root.morphologyEngine.realizePhrase([
-        { lemma: entity.pronoun, partOfSpeech: "pronoun" },
-        { lemma: "занимать", partOfSpeech: "verb", features: { person: 3, number, tense: "present" } },
-        { lemma: "клетка", partOfSpeech: "noun", features: { case: "accusative", number } }
-      ]);
-      return capitalize(phrase);
+      return await root.syntaxGenerator.realizeSentence({
+        subject: { text: entity.pronoun, agreement: { person: 3, number } },
+        verb: { lemma: "занимать", tense: "present" },
+        object: {
+          parts: [{
+            lemma: "клетка",
+            partOfSpeech: "noun",
+            features: { case: "accusative", number }
+          }]
+        },
+        punctuation: "."
+      }) || entity.occupies;
     } catch (error) {
-      console.warn("[Knowcraft assistant] Occupancy phrase realization unavailable:", error);
+      console.warn("[Knowcraft assistant] Occupancy sentence realization unavailable:", error);
       return entity.occupies;
     }
   }

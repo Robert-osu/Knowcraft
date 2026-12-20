@@ -2329,7 +2329,12 @@ def _assess_fact_reliability_recursive(db: Session, fact_id: str,
     score = max(available) if available else None
     level = 0 if score is None else min(6, max(1, round(score * 6)))
     labels = ("unknown", "minimal", "low", "moderate", "high", "very_high", "exceptional")
-    if direct_score is not None:
+    if direct_score is not None and derived_score is not None:
+        truth_state = (
+            "conflict" if direct["truth_state"] in {"refuted", "conflict"}
+            else direct["truth_state"]
+        )
+    elif direct_score is not None:
         truth_state = direct["truth_state"]
     elif derived_score is not None and fact.status == "verified":
         truth_state = "supported"

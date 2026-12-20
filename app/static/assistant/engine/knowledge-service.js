@@ -1650,12 +1650,17 @@
           && item.source.text.trim());
         if (candidate) {
           const original = candidate.source.text.trim();
+          const framedText = root.factRealizer?.frameEpistemicClaim?.(
+            original,
+            { reliability_label: "unknown" },
+            candidate.source
+          ) || ("В одном из прошлых разговоров прозвучало: «" + original
+            + "». Это сохранённое утверждение, но оно пока не подтверждено независимо.");
           return {
             entry: null,
             dialogueClaim: candidate,
             knowledgeAnswer: {
-              text: "В одном из наших прошлых разговоров прозвучало: «" + original
-                + "». Я могу учитывать это как версию, но пока не буду выдавать за подтверждённый факт.",
+              text: framedText,
               generated: true,
               unverified: true,
               epistemicStatus: "unverified-dialogue-claim",

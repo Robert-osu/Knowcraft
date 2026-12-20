@@ -1038,16 +1038,6 @@
     return components.join(" ").trim() || String(objectNode.name || "");
   }
 
-  function readablePredicate(predicate) {
-    return String(predicate || "related_to").replace(/[_-]+/gu, " ").trim();
-  }
-
-  function applyRelationTemplate(template, subjectName, objectText) {
-    return String(template || "")
-      .replace(/\{subject\}/gu, subjectName)
-      .replace(/\{object\}/gu, objectText);
-  }
-
   function normalizeQuestionText(value) {
     return String(value || "").toLocaleLowerCase("ru").replace(/ё/gu, "е")
       .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/gu, " ").trim();

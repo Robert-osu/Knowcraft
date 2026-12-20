@@ -664,9 +664,13 @@
 
       let semanticQuestion = classification.correctedText || understoodQuestion || question;
       if (classification.intent === "assistant_role") {
-        // Preserve the user's actual question; append the entity name only to
-        // bind retrieval to the assistant's verified fact record.
-        semanticQuestion = String(question || classification.correctedText || "").trim() + " Комплекс";
+        const normalizedQuestion = String(question || classification.correctedText || "")
+          .toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/[?!.,;:]+/gu, "").replace(/\\s+/gu, " ").trim();
+        // Identity questions need the canonical ontology form so the fact
+        // realizer can compose an answer from the verified assistant-role entry.
+        semanticQuestion = /^(?:ты )?(?:и есть )?комплекс$/u.test(normalizedQuestion)
+          ? "Кто такая Комплекс?"
+          : String(question || classification.correctedText || "").trim() + " Комплекс";
       } else if (classification.intent === "identity") {
         semanticQuestion = "Кто такая Комплекс?";
       } else if (classification.intent === "player_identity") {

@@ -342,7 +342,7 @@
     const normalized = text.toLocaleLowerCase("ru").replace(/ё/g, "е")
       .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
     const prompt = pendingVerificationPrompt;
-    if (/^(?:пропустить|не хочу отвечать|не знаю|позже|отмена)$/u.test(normalized)) {
+    if (/^(?:пропустить|не хочу отвечать|позже|отмена)$/u.test(normalized)) {
       pendingVerificationPrompt = null;
       try {
         await root.knowledgeService.skipVerificationPrompt(prompt.id);

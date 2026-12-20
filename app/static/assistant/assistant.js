@@ -330,8 +330,8 @@
   function classifyVerificationReply(value) {
     const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
     if (!text || text.length > 3000 || /[?？]$/.test(text)) return null;
-    if (/^(?:да|верно|точно|именно|подтверждаю|это так|все верно)(?:\b|[, .!])/u.test(text)) return "supports";
-    if (/^(?:нет|неверно|не так|неправда|не подтверждаю|это не так|ошибка)(?:\b|[, .!])/u.test(text)) return "refutes";
+    if (/^(?:да|верно|точно|именно|подтверждаю|это так|все верно)(?:$|[, .!])/u.test(text)) return "supports";
+    if (/^(?:нет|неверно|не так|неправда|не подтверждаю|это не так|ошибка)(?:$|[, .!])/u.test(text)) return "refutes";
     if (/\b(?:по моему опыту|на практике|я видел|я наблюдал|я проверял|я пробовал|кажется|вроде|не уверен|не знаю)\b/u.test(text)) return "unclear";
     return null;
   }

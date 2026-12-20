@@ -478,8 +478,28 @@
     if (handlePendingUnverifiedReply(question)) return;
 
     const contextStartedAt = monotonicNow();
+    const memoryContext = root.conversationMemory?.resolveFollowUp(understoodQuestion) || null;
+    const unresolvedReferences = memoryContext?.unresolvedReferences || [];
+    if (unresolvedReferences.length) {
+      const candidates = unresolvedReferences[0].candidates || [];
+      const prompt = candidates.length
+        ? "К какому объекту ты обращаешься: " + candidates.join(" или ") + "?"
+        : "Уточни, пожалуйста, к какому объекту относится местоимение.";
+      updateDiagnostic({
+        stage: "awaiting-clarification", unresolvedReferences,
+        responseDecision: "clarification-required",
+        responseDecisionReason: "ambiguous-dialogue-reference"
+      });
+      respond(prompt, { act: "question" });
+      return;
+    }
+    const resolvedReference = memoryContext?.resolvedReference || null;
+    const referenceRewrite = resolvedReference
+      ? String(understoodQuestion).trim() + " Объект вопроса: " + resolvedReference.entity + "."
+      : null;
     const topicEchoQuestion = resolveTopicEcho(understoodQuestion);
-    const contextualQuestionForRouting = resolveEllipticalQuestion(understoodQuestion) || topicEchoQuestion;
+    const contextualQuestionForRouting = referenceRewrite
+      || resolveEllipticalQuestion(understoodQuestion) || topicEchoQuestion;
     recordStageTiming("contextResolution", contextStartedAt);
     const routedQuestion = contextualQuestionForRouting || understoodQuestion;
     updateDiagnostic({
@@ -604,8 +624,9 @@
           relatedTurns: (dialogueContext.recent || []).map(turn => ({
             role: turn.role, text: turn.text, timestamp: turn.timestamp
           })),
-          unresolvedReferences: []
-        }
+          unresolvedReferences
+        },
+        references: resolvedReference ? [resolvedReference] : []
       }) || null;
       if (semanticMessage && root.dialogueKnowledge?.submitSemanticClaims) {
         root.dialogueKnowledge.submitSemanticClaims(semanticMessage).then(result => {
@@ -687,7 +708,6 @@
         return;
       }
 
-      const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || routedQuestion);
       const contextualFollowUp = Boolean(contextualRewriteApplied) || (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
       let semanticQuestion = classification.correctedText
         || (hasIndependentIntent ? understoodQuestion : routedQuestion)
@@ -700,6 +720,8 @@
         semanticQuestion = "Кто такая Комплекс?";
       } else if (classification.intent === "player_identity") {
         semanticQuestion = "Кто я в Knowcraft?";
+      } else if (resolvedReference) {
+        semanticQuestion = String(understoodQuestion).trim() + " " + resolvedReference.entity;
       } else if (classification.intent === "continuation" || classification.intent === "feedback") {
         const topic = memoryContext?.topic || root.conversationMemory?.getKnowledgeContext?.()?.subject;
         semanticQuestion = topic ? "Расскажи подробнее о " + topic + " в Knowcraft." : "О чём можно поговорить в Knowcraft?";

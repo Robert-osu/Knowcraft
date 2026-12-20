@@ -92,9 +92,9 @@
     "constructorBridge": {
       "total": 349,
       "implemented": 0,
-      "partial": 159,
-      "missing": 190,
-      "weightedPercent": 22.78
+      "partial": 171,
+      "missing": 178,
+      "weightedPercent": 24.5
     },
     "publicCategories": {
       "total": 74,
@@ -120,8 +120,8 @@
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
       "total": 15,
-      "partial": 9,
-      "missing": 6
+      "partial": 14,
+      "missing": 1
     },
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 22,
@@ -132,9 +132,9 @@
   "constructorBridge": {
     "total": 349,
     "implemented": 0,
-    "partial": 159,
-    "missing": 190,
-    "weightedPercent": 22.78
+    "partial": 171,
+    "missing": 178,
+    "weightedPercent": 24.5
   },
   "modules": {
     "total": 15,

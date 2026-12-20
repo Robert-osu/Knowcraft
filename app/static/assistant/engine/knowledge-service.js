@@ -521,19 +521,82 @@
       .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/gu, " ").trim();
   }
 
-  function identifyQuestionIntent(question, registry) {
-    const normalized = normalizeQuestionText(question);
+  let questionIntentPrototypesPromise = null;
+
+  function dotProduct(left, right) {
+    let score = 0;
+    for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
+      score += left[index] * right[index];
+    }
+    return score;
+  }
+
+  async function loadQuestionIntentPrototypes(registry) {
+    if (questionIntentPrototypesPromise) return questionIntentPrototypesPromise;
+    questionIntentPrototypesPromise = (async () => {
+      if (typeof root.embedAssistantTexts !== "function") {
+        throw new Error("Локальная модель эмбеддингов недоступна.");
+      }
+      const intents = (registry?.questionIntents || []).filter(item => Array.isArray(item.examples) && item.examples.length);
+      const examples = intents.flatMap(item => item.examples.map(example => ({ intent: item, example })));
+      if (!examples.length) return [];
+      const vectors = await root.embedAssistantTexts(examples.map(item => item.example), "passage: ");
+      return examples.map((item, index) => ({ ...item, vector: vectors[index] }));
+    })().catch(error => {
+      questionIntentPrototypesPromise = null;
+      throw error;
+    });
+    return questionIntentPrototypesPromise;
+  }
+
+  async function identifyQuestionIntent(question, registry, dialogueContext = "") {
+    const query = normalizeQuestionText(question);
+    if (!query) return { intent: null, score: 0, margin: 0, method: "empty-question" };
+    try {
+      const prototypes = await loadQuestionIntentPrototypes(registry);
+      if (prototypes.length) {
+        const contextualQuery = dialogueContext
+          ? String(question) + " Контекст предыдущего диалога: " + String(dialogueContext)
+          : String(question);
+        const vectors = await root.embedAssistantTexts([contextualQuery], "query: ");
+        const ranked = (registry.questionIntents || []).map(intent => {
+          const scores = prototypes.filter(item => item.intent.id === intent.id)
+            .map(item => dotProduct(vectors[0], item.vector)).sort((a, b) => b - a);
+          return {
+            intent,
+            score: scores.length ? scores[0] * 0.8 + (scores[1] || 0) * 0.2 : 0
+          };
+        }).sort((a, b) => b.score - a.score);
+        const best = ranked[0];
+        const second = ranked[1];
+        const margin = best && second ? best.score - second.score : best?.score || 0;
+        if (best && best.score >= 0.56 && margin >= 0.025) {
+          return { intent: best.intent, score: best.score, margin, method: "e5-question-intent", secondScore: second?.score ?? null };
+        }
+        return {
+          intent: null, score: best?.score || 0, margin,
+          method: "e5-question-intent-ambiguous",
+          candidateIntent: best?.intent?.id || null
+        };
+      }
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Semantic question intent unavailable:", error);
+    }
+
+    // Exact phrase matching is a degraded fallback, not the primary classifier.
     const intents = (registry?.questionIntents || [])
       .map(intent => ({
         intent,
         match: (intent.patterns || [])
           .map(pattern => normalizeQuestionText(pattern))
-          .filter(pattern => pattern && normalized.includes(pattern))
+          .filter(pattern => pattern && query.includes(pattern))
           .sort((a, b) => b.length - a.length)[0] || ""
       }))
       .filter(item => item.match)
       .sort((a, b) => b.match.length - a.match.length);
-    return intents[0]?.intent || null;
+    return intents.length
+      ? { intent: intents[0].intent, score: 1, margin: 1, method: "exact-phrase-fallback" }
+      : { intent: null, score: 0, margin: 0, method: "no-question-intent" };
   }
 
   function scoreFactForIntent(fact, intent, registry) {
@@ -550,20 +613,21 @@
     return score;
   }
 
-  function selectFactsForQuestion(question, facts, registry) {
-    const intent = identifyQuestionIntent(question, registry);
+  async function selectFactsForQuestion(question, facts, registry, dialogueContext = "") {
+    const classification = await identifyQuestionIntent(question, registry, dialogueContext);
+    const intent = classification.intent;
     if (!intent) {
-      return { intent: null, facts, scores: facts.map(() => 0) };
+      return { ...classification, facts: [], scores: [] };
     }
     const scored = facts.map(fact => ({
       fact,
       score: scoreFactForIntent(fact, intent, registry)
     }));
     const maximum = Math.max(0, ...scored.map(item => item.score));
-    if (!maximum) return { intent, facts: [], scores: [] };
-    const selected = scored.filter(item => item.score === maximum);
+    if (!maximum) return { ...classification, facts: [], scores: [] };
+    const selected = scored.filter(item => item.score >= Math.max(3, maximum - 1));
     return {
-      intent,
+      ...classification,
       facts: selected.map(item => item.fact),
       scores: selected.map(item => item.score)
     };
@@ -604,7 +668,7 @@
     };
   }
 
-  async function buildGraphCandidateAnswer(question, retrieval) {
+  async function buildGraphCandidateAnswer(question, retrieval, context = {}) {
     const graph = retrieval?.graph;
     if (!graph?.facts?.length) return null;
     const nodes = new Map((graph.nodes || []).map(node => [node.id, node]));
@@ -635,9 +699,23 @@
     } catch (error) {
       console.warn("[Knowcraft assistant] Relation semantics unavailable:", error);
     }
-    const questionSelection = selectFactsForQuestion(question, selectedGroup.facts, relationRegistry);
+    const questionSelection = await selectFactsForQuestion(
+      context.questionText || question,
+      selectedGroup.facts,
+      relationRegistry,
+      context.dialogueContext || ""
+    );
     const selectedFacts = questionSelection.facts;
     const questionIntent = questionSelection.intent;
+    if (context.questionText && questionSelection.method) {
+      context.onQuestionIntent?.({
+        intent: questionIntent?.id || null,
+        score: questionSelection.score,
+        margin: questionSelection.margin,
+        method: questionSelection.method,
+        selectedFactIds: questionSelection.facts.map(fact => fact.id)
+      });
+    }
     if (!selectedFacts.length) return null;
 
     const clauses = [];
@@ -699,7 +777,7 @@
   }
   async function findAnswer(question, knowledge, context = {}) {
     const graphRetrieval = await retrieveGraphCandidates(question, knowledge);
-    const graphAnswer = await buildGraphCandidateAnswer(question, graphRetrieval);
+    const graphAnswer = await buildGraphCandidateAnswer(question, graphRetrieval, context);
     if (graphAnswer) return graphAnswer;
     const liveAnswer = context.liveWorldRequested
       ? await root.factRealizer?.buildLiveWorldAnswer(question, context.liveWorldSnapshot)

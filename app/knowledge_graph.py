@@ -978,6 +978,7 @@ def create_fact(payload: FactCreate, db: Session = Depends(get_db)):
         recorded_at=timestamp,
     )
     db.add(fact)
+    db.flush()  # Assign the generated fact ID before recording its provenance.
     record_revision(db, "fact", payload.logical_key, "add_evidence",
                     {**payload.model_dump(), "fact_id": fact.id}, payload.actor)
     db.commit()

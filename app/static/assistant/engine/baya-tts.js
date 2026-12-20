@@ -31,6 +31,7 @@
   let audioContext = null;
   let activeSource = null;
   let speechSequence = 0;
+  let synthesisStage = "idle";
   const sessions = new Map();
 
   function loadRuntime() {
@@ -130,27 +131,45 @@
   }
 
   async function runModel(name, feeds) {
+    synthesisStage = "load:" + name;
     const session = await loadModel(name);
-    const result = await session.run(feeds);
+    const expectedInputs = session.inputNames;
+    const actualInputs = Object.keys(feeds);
+    const missingInputs = expectedInputs.filter(input => !Object.prototype.hasOwnProperty.call(feeds, input));
+    if (missingInputs.length) {
+      throw new Error("Baya " + name + ": не переданы входы " + missingInputs.join(", ") + "; ожидаются " + expectedInputs.join(", "));
+    }
+    synthesisStage = "run:" + name;
+    let result;
+    try {
+      result = await session.run(feeds);
+    } catch (error) {
+      const detail = error instanceof Error ? (error.stack || error.message) : String(error);
+      throw new Error("Baya " + name + " (" + expectedInputs.join(", ") + "): " + detail);
+    }
     const outputName = session.outputNames[0];
     if (!result[outputName]) throw new Error("Baya: модель " + name + " не вернула выход " + outputName);
     return result[outputName];
   }
 
   async function synthesize(text) {
+    synthesisStage = "tokenize";
     const tokenIds = tokenize(text);
     if (!tokenIds) return null;
+    synthesisStage = "runtime";
     const ort = await loadRuntime();
     const length = tokenIds.length;
     const tokens = makeTensor(ort, "int64", BigInt64Array.from(tokenIds, value => BigInt(value)), [1, length]);
     const speaker = makeTensor(ort, "int64", BigInt64Array.of(BigInt(SPEAKER_ID)), [1]);
     const typeIds = makeTensor(ort, "int64", BigInt64Array.of(BigInt(TYPE_ID)), [1, 1]);
 
+    synthesisStage = "duration-postprocess";
     const durationOutput = await runModel("duration", {
       tokens, speaker, type_ids: typeIds
     });
     const durations = postprocessDurations(durationOutput.data, new Float32Array(length).fill(1));
     const durationTensor = makeTensor(ort, "float32", Float32Array.from(durations), [1, length]);
+    synthesisStage = "pitch-postprocess";
 
     const pitchOutput = await runModel("pitch", {
       tokens, speaker, type_ids: typeIds
@@ -164,6 +183,7 @@
       if (PUNCTUATION_IDS.has(tokenIds[index])) pitch[index] = 0;
     }
     const pitchTensor = makeTensor(ort, "float32", pitch, [1, 1, length]);
+    synthesisStage = "conditioning";
 
     const conditioned = await runModel("conditioning", {
       sequence: tokens,
@@ -176,6 +196,7 @@
     });
     const mel = await runModel("decoder", { expanded });
     const audio = await runModel("vocoder", { mel });
+    synthesisStage = "audio-validation";
     const samples = Float32Array.from(audio.data);
     if (!samples.length || !samples.every(Number.isFinite)) {
       throw new Error("Baya: вокодер вернул пустой или некорректный аудиосигнал.");
@@ -226,8 +247,15 @@
       source.start();
     } catch (error) {
       if (sequence === speechSequence) {
-        console.error("[Baya TTS] Не удалось озвучить ответ:", error);
-        dispatchSpeechEvent("end", { error: String(error?.message || error) });
+        console.error("[Baya TTS] Не удалось озвучить ответ. Этап: " + synthesisStage, {
+          error,
+          errorType: typeof error,
+          errorName: error?.name,
+          errorMessage: error?.message,
+          errorStack: error?.stack,
+          stage: synthesisStage
+        });
+        dispatchSpeechEvent("end", { error: String(error?.message || error), stage: synthesisStage });
       }
     }
   }

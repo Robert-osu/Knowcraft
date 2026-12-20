@@ -700,7 +700,7 @@
         objectText = String(fact.value.label || fact.value.name || fact.value.value || "");
       }
       if (!objectText) return null;
-      const realized = await realizeRelation(String(fact.predicate), subjectName, objectText, firstPerson);
+      const realized = await realizeRelation(String(fact.predicate), subjectName, fact.object || objectText, firstPerson);
       if (!realized?.text) return null;
       const factId = fact.fact_id || node.fact_id;
       const assessment = await loadFactReliability(factId);
@@ -724,7 +724,7 @@
       const predicate = claim.predicate || claim.relation;
       const object = claim.object?.name || claim.object || claim.value;
       if (subject && predicate && object != null) {
-        const realized = await realizeRelation(String(predicate), String(subject), String(object), false);
+        const realized = await realizeRelation(String(predicate), String(subject), object, false);
         return realized?.text ? { text: realized.text, factProvenance: [] } : null;
       }
     }
@@ -1165,38 +1165,54 @@
     };
   }
 
-  async function realizeRelation(predicate, subjectName, objectText, firstPerson) {
+  async function realizeRelation(predicate, subjectName, objectValue, firstPerson) {
     let registry = null;
     try {
       registry = await loadRelationSemantics();
     } catch (error) {
       console.warn("[Knowcraft assistant] Relation semantics unavailable:", error);
+      return null;
     }
     const definition = registry?.relations?.[predicate];
-    const realization = definition?.realization;
-    const template = firstPerson
-      ? realization?.firstPerson
-      : realization?.thirdPerson;
-    if (template) {
-      return {
-        text: applyRelationTemplate(template, subjectName, objectText),
-        meaning: definition.meaning || "unspecified",
-        subjectRole: definition.subjectRole || null,
-        objectRole: definition.objectRole || null,
-        strategy: realization.strategy || "template"
+    const syntax = definition?.syntax;
+    if (!syntax || !root.utterancePlanner?.realizeRelation) return null;
+
+    const objectText = typeof objectValue === "string"
+      ? objectValue
+      : String(objectValue?.metadata?.lemma || objectValue?.name || objectValue?.id || "");
+    if (!objectText) return null;
+    let object = { text: objectText };
+    if (syntax.objectCase) {
+      const lemma = String(objectValue?.metadata?.lemma || objectValue?.lemma || objectText);
+      object = {
+        parts: [{
+          lemma,
+          partOfSpeech: objectValue?.metadata?.partOfSpeech || "noun",
+          features: {
+            case: syntax.objectCase,
+            number: objectValue?.metadata?.number || "singular"
+          }
+        }]
       };
     }
+    if (syntax.objectPreposition && object.parts) object.preposition = syntax.objectPreposition;
 
-    const fallback = registry?.default?.realization || {};
-    const prefix = firstPerson ? fallback.firstPerson : fallback.thirdPerson;
-    const label = readablePredicate(predicate);
+    const text = await root.utterancePlanner.realizeRelation({
+      predicate,
+      subject: {
+        text: firstPerson ? "Я" : subjectName,
+        agreement: { person: firstPerson ? 1 : 3, number: "singular" }
+      },
+      object,
+      punctuation: "."
+    }, { relationSemantics: registry });
+    if (!text) return null;
     return {
-      text: applyRelationTemplate(prefix, subjectName, objectText)
-        + label + (fallback.separator || ": ") + objectText + ".",
-      meaning: registry?.default?.meaning || "unspecified_relation",
-      subjectRole: null,
-      objectRole: null,
-      strategy: "labeled_relation"
+      text,
+      meaning: definition.meaning || "unspecified",
+      subjectRole: definition.subjectRole || null,
+      objectRole: definition.objectRole || null,
+      strategy: "semantic-syntax-generation"
     };
   }
 

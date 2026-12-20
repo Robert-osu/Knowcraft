@@ -335,7 +335,7 @@
       }
       if (sections.length) return sections.join("\n\n");
     }
-    return String(entry.plannedAnswer || result.knowledgeAnswer?.text || entry.answer || "").trim();
+    return "";
   }
 
   function handlePendingUnverifiedReply(question) {
@@ -433,31 +433,8 @@
       return;
     }
 
-    // Greetings are checked immediately after correction, before context restoration.
-    const greetingText = understoodQuestion.toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z]+/gi, " ").trim().replace(/\\s+/g, " ");
-    const greetingMatched = /^(?:привет|приветик|здравствуй|здравствуйте|хай|хей|доброе утро|добрый день|добрый вечер)$/.test(greetingText);
-    updateDiagnostic({
-      earlyGreetingChecked: true,
-      earlyGreetingMatched: greetingMatched,
-      earlyGreetingNormalized: greetingText
-    });
-    if (greetingMatched) {
-      pendingUnverifiedAnswer = null;
-      const answer = "Привет! Я на связи. Можешь спросить меня о Knowcraft или просто поболтать.";
-      updateDiagnostic({
-        stage: "answered",
-        correctedText: understoodQuestion,
-        corrections: correction.corrections || [],
-        intent: "greeting",
-        classificationMethod: "direct-greeting",
-        classificationScore: 1,
-        classificationMargin: 1,
-        answer
-      });
-      respond(answer);
-      return;
-    }
+    // Greetings use the same semantic retrieval and fact realization as other messages.
+    updateDiagnostic({ earlyGreetingChecked: false, earlyGreetingMatched: false });
 
     // Consent applies only to the immediately preceding unverified result.
     if (handlePendingUnverifiedReply(question)) return;
@@ -490,31 +467,6 @@
         console.error("[Knowcraft assistant] Live viewport query failed:",error);
         if(currentRequest===requestId)respond("Не удалось получить сведения о текущем обзоре мира. Попробуй спросить ещё раз.");
       }
-      return;
-    }
-
-    if (root.dialogManager.isConversationSummaryRequest(understoodQuestion)) {
-      const summary = root.conversationMemory?.getSummary?.();
-      const hasPriorMessages = (summary?.userMessages || []).some(root.dialogManager.isSubstantiveConversationMessage);
-      respond(root.dialogManager.buildConversationSummary(), { act: hasPriorMessages ? "answer" : "offer" });
-      return;
-    }
-
-    if (await root.dialogManager.matchesAssistantCapabilitiesRequest(routedQuestion)) {
-      updateDiagnostic({
-        stage: "classified",
-        intent: "assistant_capabilities",
-        classificationMethod: "direct-dialog-rule",
-        classificationScore: 1,
-        classificationMargin: 1
-      });
-      respond(root.dialogManager.buildAssistantCapabilitiesAnswer(), { act: "offer" });
-      return;
-    }
-
-    const conversationalReply = root.conversationMemory?.resolveAssistantReply?.(routedQuestion);
-    if (conversationalReply?.type === "offer_reply") {
-      respond("Можем поговорить о подтверждённых механиках Knowcraft — например, о перемещении, добыче или сканировании. Или обсудить что-нибудь вне игры — выбирай, что тебе интереснее.");
       return;
     }
 
@@ -561,8 +513,7 @@
         } : null
       });
 
-      if (root.dialogManager.handleSmallTalk(classification.intent, classification.correctedText || question, respond)) return;
-
+      // Small-talk intents continue through semantic retrieval instead of canned replies.
       if (classification.intent === "ambiguous_action") {
         respond("Ты спрашиваешь, могу ли я это сделать, или поручаешь выполнить? Если хочешь, чтобы я начала, скажи команду прямо — например: «добудь кристалл».");
         return;
@@ -584,9 +535,16 @@
       const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || routedQuestion)
         || (conversationalReply?.type === "follow_up" ? root.conversationMemory?.getContext(question) : null);
       const contextualFollowUp = Boolean(contextualQuestionForRouting) || (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
-      if (classification.intent !== "gameplay" && classification.intent !== "assistant_role" && classification.intent !== "project_about" && classification.intent !== "topic_suggestions" && !contextualFollowUp) {
-        respond("Не совсем поняла, что ты имеешь в виду. Можешь уточнить вопрос или связать его с механикой игры?");
-        return;
+      let semanticQuestion = classification.correctedText || routedQuestion || question;
+      if (["greeting", "identity", "assistant_role", "small_talk", "thanks"].includes(classification.intent)) {
+        semanticQuestion = "Кто такая Комплекс?";
+      } else if (classification.intent === "player_identity") {
+        semanticQuestion = "Кто я в Knowcraft?";
+      } else if (classification.intent === "continuation" || classification.intent === "feedback") {
+        const topic = memoryContext?.topic || root.conversationMemory?.getKnowledgeContext?.()?.subject;
+        semanticQuestion = topic ? "Расскажи подробнее о " + topic + " в Knowcraft." : "О чём можно поговорить в Knowcraft?";
+      } else if (classification.intent === "project_about") {
+        semanticQuestion = "Что такое Knowcraft?";
       }
 
       respond("Сейчас попробую разобраться…");
@@ -622,7 +580,7 @@
         return;
       }
 
-      const originalSearchQuestion = classification.correctedText || question;
+      const originalSearchQuestion = semanticQuestion;
       const contextualQuestion = contextualizeQuestion(originalSearchQuestion, knowledge);
       const memoryDetails = memoryContext
         ? [memoryContext.topic ? "Текущая тема: " + memoryContext.topic : "",
@@ -688,7 +646,7 @@
           return;
         }
         pendingUnverifiedAnswer = null;
-        respond("Я пока не нашла достаточно надёжных сведений по этому вопросу. Это не означает, что факт неверен или что такой механики не существует.");
+        respond(root.factRealizer?.buildKnowledgeGapAnswer(question) || "В подтверждённой базе не найдено фактов для ответа на этот запрос.");
         return;
       }
       const verifiedAnswerText = String(result.knowledgeAnswer?.text || "").trim();
@@ -697,7 +655,7 @@
           knowledgeDecision: "unknown",
           knowledgeEvidenceReason: "empty-verified-answer"
         });
-        respond("Я пока не знаю этого факта: для него не удалось сформировать подтверждённый ответ.");
+        respond(root.factRealizer?.buildKnowledgeGapAnswer(question) || "Для этого запроса не удалось сформировать ответ из подтверждённых фактов.");
         return;
       }
       rememberAnswer(result, knowledge.entries.filter(entry => String(entry.id || "").startsWith("skill-")).map(entry => ({
@@ -715,7 +673,7 @@
         error: String(error?.message || error).slice(0, 500)
       });
       if (currentRequest === requestId) {
-        respond("Не удалось обработать сообщение. Попробуй ещё раз немного позже.");
+        respond(root.factRealizer?.buildKnowledgeGapAnswer(question) || "Обработка запроса не завершилась, поэтому ответ не сформирован.");
       }
     }
   }

@@ -53,7 +53,7 @@
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-3");
   versionedScripts.push("/static/assistant/engine/command-router.js?v=command-router-2");
-  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-37");
+  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-38");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-12");
@@ -63,10 +63,10 @@
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=knowledge-service-17");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-6");
   versionedScripts.push("/static/assistant/engine/response-variation.js?v=response-variation-3");
-  versionedScripts.push("/static/assistant/engine/dialog-manager.js?v=dialog-manager-7");
+  versionedScripts.push("/static/assistant/engine/dialog-manager.js?v=dialog-manager-8");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-1");
-  versionedScripts.push("/static/assistant/assistant.js?v=assistant-60");
+  versionedScripts.push("/static/assistant/assistant.js?v=assistant-61");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-1");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

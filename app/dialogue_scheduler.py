@@ -212,6 +212,64 @@ def match_and_enqueue_dialogue_evidence(
 
 
 @router.post("/dialogue-evidence", status_code=202)
+def _normalized_evidence_text(value: str) -> str:
+    import re
+    return re.sub(r"\\s+", " ", re.sub(r"[^\\w]+", " ", value.casefold(), flags=re.UNICODE)).strip()
+
+
+def _contains_evidence_entity(text: str, candidates: list[str]) -> bool:
+    import re
+    for candidate in candidates:
+        normalized = _normalized_evidence_text(candidate)
+        if len(normalized) < 3:
+            continue
+        pattern = r"(?<!\\w)" + re.escape(normalized) + r"(?!\\w)"
+        if re.search(pattern, text, flags=re.UNICODE):
+            return True
+    return False
+
+
+def assess_dialogue_evidence_content(fact: GraphFact, evidence_text: str, db: Session) -> dict:
+    """Check whether submitted material contains the fact's subject and object.
+
+    This is a relevance gate only. It does not validate the source, relation,
+    stance, sufficiency, or truth of the claim.
+    """
+    subject = db.get(GraphNode, fact.subject_id)
+    value = load_json(fact.value_json, {})
+    object_id = value.get("object_node_id") if isinstance(value, dict) else None
+    object_node = db.get(GraphNode, object_id) if object_id else None
+    object_value = value.get("value") if isinstance(value, dict) else value
+
+    def names(node):
+        if node is None:
+            return []
+        aliases = load_json(node.aliases_json, [])
+        return [node.name, *(aliases if isinstance(aliases, list) else [])]
+
+    subject_names = names(subject)
+    object_names = names(object_node)
+    if not object_names and isinstance(object_value, str):
+        object_names = [object_value]
+    normalized = _normalized_evidence_text(evidence_text)
+    subject_present = _contains_evidence_entity(normalized, subject_names)
+    object_present = _contains_evidence_entity(normalized, object_names)
+    return {
+        "status": "relevant_entities_present" if subject_present and object_present else "insufficient_content",
+        "subject_present": subject_present,
+        "object_present": object_present,
+        "assessment_method": "exact_normalized_entity_mentions",
+        "limits": [
+            "relation_semantics_not_assessed",
+            "stance_correctness_not_assessed",
+            "source_authenticity_not_assessed",
+            "evidence_sufficiency_not_assessed",
+            "temporal_validity_not_assessed",
+            "claim_truth_not_established",
+        ],
+    }
+
+
 def enqueue_dialogue_evidence(
     payload: DialogueEvidenceSubmission,
     db: Session = Depends(get_db),
@@ -234,20 +292,13 @@ def enqueue_dialogue_evidence(
         "source_key_hash": hashlib.sha256(payload.source_key.encode("utf-8")).hexdigest(),
         "source_message_id": payload.source_message_id,
     }
+    content_check = assess_dialogue_evidence_content(fact, payload.evidence_text, db)
     details = {
         "evidence_text": payload.evidence_text.strip(),
         "collection_method": "same_clause_semantic_relation",
-        "content_assessment": (
-            "structurally_aligned_pending_review"
-            if payload.stance in {"supports", "refutes"}
-            else "ambiguous_pending_review"
-        ),
-        "assessment_limits": [
-            "semantic_relation_extracted_from_same_clause",
-            "source_authenticity_not_assessed",
-            "evidence_sufficiency_not_assessed",
-            "temporal_validity_not_assessed",
-        ],
+        "content_assessment": content_check["status"],
+        "content_check": content_check,
+        "assessment_limits": content_check["limits"],
     }
 
     # Make retries for the same message/fact/stance idempotent.

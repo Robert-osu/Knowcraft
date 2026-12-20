@@ -552,16 +552,14 @@ def match_relation_rule(
         raise FormulaValidationError(f"Rule matching is limited to {MAX_RULE_FACTS} candidate facts.")
 
     try:
-        from .nemo_reasoner import match_relation_rule_with_nemo
-        return match_relation_rule_with_nemo(rule, facts, max_matches=max_matches)
+        from .nemo_reasoner import NemoUnavailable, match_relation_rule_with_nemo
     except ImportError:
         # Keep the pure logic engine usable in isolated environments.
         return _match_relation_rule_python(rule, facts, max_matches=max_matches)
-    except Exception as error:
-        from .nemo_reasoner import NemoUnavailable
-        if isinstance(error, NemoUnavailable):
-            return _match_relation_rule_python(rule, facts, max_matches=max_matches)
-        raise
+    try:
+        return match_relation_rule_with_nemo(rule, facts, max_matches=max_matches)
+    except NemoUnavailable:
+        return _match_relation_rule_python(rule, facts, max_matches=max_matches)
 
 
 DEPENDENCY_STATUSES = {"verified", "unverified", "planned", "unknown", "disputed"}

@@ -734,7 +734,72 @@
     for (const record of rules) {
       const rule = record?.rule;
       const ruleFactId = record?.id;
-      if (!ruleFactId || !rule || !rule.expression || !rule.conclusion) continue;
+      if (!ruleFactId || !rule) continue;
+      if (rule.pattern && Array.isArray(rule.pattern.premises) && rule.pattern.conclusion) {
+        try {
+          const matchResult = await matchRelationalRule({
+            premises: rule.pattern.premises,
+            conclusion: rule.pattern.conclusion
+          }, 100);
+          for (const match of (matchResult.matches || [])) {
+            const premiseIds = match.premise_fact_ids || [];
+            if (!premiseIds.length || !premiseIds.every(id => currentIds.has(id))) continue;
+            const conclusion = match.conclusion;
+            if (!conclusion || typeof conclusion.subject_id !== "string"
+              || typeof conclusion.predicate !== "string") continue;
+            const value = conclusion.value;
+            if (!value || typeof value !== "object"
+              || typeof value.object_node_id !== "string") continue;
+            const objectNode = (graph.nodes || []).find(node => node.id === value.object_node_id);
+            if (!objectNode) continue;
+            const alreadyPresent = currentFacts.some(fact =>
+              fact.subject_id === conclusion.subject_id
+              && fact.predicate === conclusion.predicate
+              && JSON.stringify(fact.value) === JSON.stringify(value)
+            );
+            if (alreadyPresent) continue;
+            const attemptKey = ruleFactId + ":" + premiseIds.join(",") + ":" + JSON.stringify(match.bindings);
+            if (appliedRuleAttempts.has(attemptKey)) continue;
+            appliedRuleAttempts.add(attemptKey);
+            const response = await fetch("/api/knowledge-graph/derivations/relational", {
+              method: "POST", credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                rule_fact_id: ruleFactId,
+                premise_fact_ids: premiseIds,
+                bindings: match.bindings,
+                source: {
+                  type: "assistant-relational-rule-inference",
+                  rule_id: rule.rule_id || null,
+                  question_context: "current-graph-retrieval"
+                },
+                verification_question: rule.verification_question || undefined,
+                verification_rationale: rule.verification_rationale
+                  || "Проверка вывода, полученного сопоставлением отношений графа."
+              })
+            });
+            if (!response.ok) {
+              const detail = await response.json().catch(() => ({}));
+              if (response.status !== 409) console.warn(
+                "[Knowcraft assistant] Relational rule application rejected:",
+                detail.detail || response.status
+              );
+              continue;
+            }
+            const result = await response.json();
+            if (result.fact?.status === "verified") {
+              const graphFact = { ...result.fact, object: objectNode };
+              derived.push(graphFact);
+              currentFacts.push(graphFact);
+              currentIds.add(result.fact.id);
+            }
+          }
+        } catch (error) {
+          console.warn("[Knowcraft assistant] Relational rule application failed:", error);
+        }
+        continue;
+      }
+      if (!rule.expression || !rule.conclusion) continue;
       const premiseIds = collectRuleFactReferences(rule.expression);
       if (!premiseIds.length || !premiseIds.every(id => currentIds.has(id))) continue;
       const conclusion = rule.conclusion;

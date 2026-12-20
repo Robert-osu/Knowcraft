@@ -66,7 +66,7 @@
   versionedScripts.push("/static/assistant/engine/dialog-manager.js?v=dialog-manager-6");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-1");
-  versionedScripts.push("/static/assistant/assistant.js?v=assistant-58");
+  versionedScripts.push("/static/assistant/assistant.js?v=assistant-59");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-1");
   versionedScripts.push("/static/evolution-choice.js?v=player-sprite-choice-1");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

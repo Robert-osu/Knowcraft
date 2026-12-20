@@ -2,8 +2,8 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 3;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=3";
+  const VERSION = 4;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=4";
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator
@@ -17,6 +17,30 @@
     PredVP: "mkCl",
     IdRP: "mkRP",
     UseV: "mkVP",
+    ComplVV: "mkVP",
+    ComplVS: "mkVP",
+    ComplVQ: "mkVP",
+    ComplVA: "mkVP",
+    SlashV2a: "mkSlashV2a",
+    Slash2V3: "mkSlash2V3",
+    Slash3V3: "mkSlash3V3",
+    SlashV2V: "mkSlashV2V",
+    SlashV2S: "mkSlashV2S",
+    SlashV2Q: "mkSlashV2Q",
+    SlashV2A: "mkSlashV2A",
+    ComplSlash: "mkComplSlash",
+    SlashVV: "mkSlashVV",
+    SlashV2VNP: "mkSlashV2VNP",
+    ReflVP: "mkReflVP",
+    PassV2: "mkPassV2",
+    AdvVP: "mkAdvVP",
+    ExtAdvVP: "mkExtAdvVP",
+    AdVVP: "mkAdVVP",
+    AdvVPSlash: "mkAdvVPSlash",
+    AdVVPSlash: "mkAdVVPSlash",
+    VPSlashPrep: "mkVPSlashPrep",
+    CompAdv: "mkCompAdv",
+    UseComp: "mkUseComp",
     PassV2: "mkPassV2",
     ComplA2: "mkComplA2",
     PrepNP: "mkPP"

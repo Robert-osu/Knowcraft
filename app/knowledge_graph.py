@@ -2261,6 +2261,10 @@ def _assess_fact_reliability_recursive(db: Session, fact_id: str,
         "details": {"response_text": item.response_text, "prompt_id": item.prompt_id},
         "observed_at": item.recorded_at,
     } for item in human_records)
+    fact_context = load_json(fact.context_json, {})
+    time_sensitive = time_sensitive or bool(
+        isinstance(fact_context, dict) and fact_context.get("time_sensitive")
+    )
     direct = assess_evidence(evidence, time_sensitive=time_sensitive)
     direct_score = direct["reliability_level"] / 6.0 if direct["reliability_level"] else None
 
@@ -2349,6 +2353,8 @@ def _assess_fact_reliability_recursive(db: Session, fact_id: str,
                    else "direct_evidence" if direct_score is not None
                    else "best_alternative_derivation" if derived_score is not None
                    else "no_assessed_evidence"),
+        "freshness": direct.get("freshness", "not_time_sensitive"),
+        "review_due": direct.get("review_due", False),
         "direct_assessment": direct,
         "proof_alternatives": alternatives,
         "alternative_proof_combination": "maximum_of_independent_proof_paths",

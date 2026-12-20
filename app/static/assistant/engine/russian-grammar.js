@@ -636,11 +636,11 @@
     if(["AdA","AdN","Subj","IAdv","PConj","Voc"].includes(category))return node(category,{text});
     if(category==="Utt")return node("Utt",{sourceCategory:"Interj",value:node("Interj",{text})});
     if(category==="Predet")return mkPredet(text);
-    if(category==="Det")return mkDet(text);
+    if(category==="Det")return mkDet(name==="somePl_Det"?"некоторый":name==="few_Det"?"немногий":name==="many_Det"?"многий":text,{number:name==="somePl_Det"?"plural":null});
     if(category==="Quant")return mkQuant(text);
-    if(category==="NP")return node("NP",{text,grammaticalCase:"nominative",caseExplicit:false,agreement:Object.freeze({person:3,number:"singular",gender:"masculine"}),animate:!["всё","ничто","что-то"].includes(text)});
+    if(category==="NP"){const features={everybody_NP:{number:"plural",gender:"masculine",animate:true},everything_NP:{number:"singular",gender:"neuter",animate:false},somebody_NP:{number:"singular",gender:"masculine",animate:true},something_NP:{number:"singular",gender:"neuter",animate:false},nobody_NP:{number:"singular",gender:"masculine",animate:true},nothing_NP:{number:"singular",gender:"neuter",animate:false}}[name]||{number:"singular",gender:"masculine",animate:false};return node("NP",{text,grammaticalCase:"nominative",caseExplicit:false,agreement:Object.freeze({person:3,...features}),animate:features.animate});}
     if(category==="CAdv")return node("CAdv",{text,marker:name==="as_CAdv"?"как и":"чем"});
-    if(category==="Conj")return node("Conj",{text,second:name==="if_then_Conj"?"то":null,agreement:text==="и"?"plural":"singular"});
+    if(category==="Conj"){const pair=text.split("…");return node("Conj",{text:pair[0],second:pair[1]||null,agreement:pair[0]==="и"?"plural":"singular"});}
     if(category==="DConj")return node("DConj",{first:text.split("…")[0],second:text.split("…")[1],distributive:true});
     if(category==="IQuant")return mkIQuant(text);
     if(category==="IDet")return node("IDet",{quantifier:mkIQuant("сколько"),numeral:mkNumPl(),surface:text});

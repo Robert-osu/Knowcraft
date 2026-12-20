@@ -2,7 +2,7 @@ import uuid
 
 from sqlalchemy import inspect, text
 
-from . import models  # noqa: F401 — registers all ORM models with Base.metadata
+from . import models, knowledge_graph  # noqa: F401 — register ORM models
 from .database import Base, SessionLocal, engine
 from .seed import migrate_topic_identity, seed_topics
 
@@ -59,3 +59,5 @@ def initialize_database() -> None:
     with SessionLocal() as db:
         migrate_topic_identity(db)
         seed_topics(db)
+
+    knowledge_graph.initialize_knowledge_graph()

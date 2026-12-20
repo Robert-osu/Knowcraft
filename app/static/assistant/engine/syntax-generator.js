@@ -194,21 +194,29 @@
   }
 
   async function realizeGerund(gerund) {
-    if (gerund?.category !== "Gerund" || !gerund.lemma) return null;
-    return gerund.lemma;
+    if (gerund?.category !== "Gerund") return null;
+    if (gerund.lemma) return gerund.lemma;
+    const morphology=root.morphologyEngine;
+    if(typeof morphology?.inflectDerivedVerbForm!=="function"||!gerund.sourceVerb)return null;
+    return morphology.inflectDerivedVerbForm(gerund.sourceVerb,gerund.aspect==="perfective"?"gerund-perfective":"gerund-imperfective");
   }
 
   async function realizeParticiple(participle, agreement = {}, grammaticalCase = "nominative") {
-    if (participle?.category !== "Participle" || !participle.lemma) return null;
-    const morphology = root.morphologyEngine;
-    if (typeof morphology?.inflect !== "function") return null;
-    return morphology.inflect(participle.lemma, {
-      partOfSpeech: "adjective",
-      case: grammaticalCase,
-      number: agreement.number || "singular",
-      gender: agreement.gender || "masculine",
-      animate: agreement.animacy === "animate"
-    });
+    if (participle?.category !== "Participle") return null;
+    const features={
+      case:grammaticalCase,
+      number:agreement.number||"singular",
+      gender:agreement.gender||"masculine",
+      animate:agreement.animacy==="animate"
+    };
+    if(participle.lemma){
+      const morphology=root.morphologyEngine;
+      if(typeof morphology?.inflect!=="function")return null;
+      return morphology.inflect(participle.lemma,{partOfSpeech:"adjective",...features});
+    }
+    const morphology=root.morphologyEngine;
+    if(typeof morphology?.inflectDerivedVerbForm!=="function"||!participle.sourceVerb)return null;
+    return morphology.inflectDerivedVerbForm(participle.sourceVerb,participle.form,features);
   }
 
   async function realizeRelativeClause(relativeClause, antecedentAgreement = {}) {

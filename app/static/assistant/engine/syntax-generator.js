@@ -150,9 +150,6 @@
       parts.push([item.frame.preposition, phrase].filter(Boolean).join(" "));
     }
     return ap.conjunction ? coordinate(parts, ap.conjunction) : (parts[0] || null);
-      } else return null;
-    }
-    return ap.conjunction ? coordinate(parts, ap.conjunction) : (parts[0] || null);
   }
 
   async function realizeStructure(structure, embedded = false) {

@@ -149,18 +149,18 @@ def assess_evidence(
         # Level requires both accumulated independent evidence and dominance.
         if dominant < 0.5:
             level = 1
-        elif independent_count == 1:
-            level = 2
-        elif independent_count == 2 and balance >= 0.5:
-            level = 3
-        elif independent_count >= 3 and balance >= 0.65:
-            level = 4
-        elif independent_count >= 5 and balance >= 0.8:
-            level = 5
         elif independent_count >= 7 and balance >= 0.9:
             level = 6
+        elif independent_count >= 5 and balance >= 0.8:
+            level = 5
+        elif independent_count >= 3 and balance >= 0.65:
+            level = 4
+        elif independent_count == 2 and balance >= 0.5:
+            level = 3
+        elif independent_count == 1:
+            level = 2
         else:
-            level = min(3, max(1, independent_count))
+            level = 1
 
     review_due = any(item["_review_after"] and now >= item["_review_after"] for item in active)
     if not time_sensitive:

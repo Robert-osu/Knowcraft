@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 24,
+  "version": 25,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -966,8 +966,8 @@
           "kind": "data",
           "name": "UseComp",
           "signature": "Comp -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUseComp"
         },
         {
           "kind": "data",
@@ -1022,15 +1022,15 @@
           "kind": "data",
           "name": "CompAP",
           "signature": "AP -> Comp",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkComp"
         },
         {
           "kind": "data",
           "name": "CompNP",
           "signature": "NP -> Comp",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkComp"
         },
         {
           "kind": "data",
@@ -1043,8 +1043,8 @@
           "kind": "data",
           "name": "CompCN",
           "signature": "CN -> Comp",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkComp"
         },
         {
           "kind": "data",

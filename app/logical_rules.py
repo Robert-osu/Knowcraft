@@ -111,6 +111,7 @@ def import_curated_logical_rules() -> dict[str, int]:
             if (
                 not rule_id or len(rule_id) > 160 or rule_id in seen
                 or not isinstance(conclusion_raw, dict)
+                or (relational and set(pattern_raw) != {"premises"})
                 or (relational and expression_raw is not None)
                 or (not relational and not isinstance(expression_raw, dict))
             ):

@@ -766,11 +766,19 @@
         }
         const result = await response.json();
         if (result.fact?.status === "verified") {
-          derived.push(result.fact);
-          currentFacts.push(result.fact);
-          currentIds.add(result.fact.id);
+          const objectId = result.fact.value && typeof result.fact.value === "object"
+            ? result.fact.value.object_node_id : null;
+          const objectNode = objectId
+            ? (graph.nodes || []).find(node => node.id === objectId) : null;
+          if (objectNode) {
+            const graphFact = { ...result.fact, object: objectNode };
+            derived.push(graphFact);
+            currentFacts.push(graphFact);
+            currentIds.add(result.fact.id);
+          }
         }
       } catch (error) {
+        appliedRuleAttempts.delete(attemptKey);
         console.warn("[Knowcraft assistant] Rule application failed:", error);
       }
     }

@@ -703,18 +703,48 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
     if not payload.include_unverified:
         fact_query = fact_query.where(GraphFact.status == "verified")
     facts = db.scalars(fact_query.limit(payload.limit)).all()
-    node_map = {node.id: node for node in db.scalars(select(GraphNode).where(GraphNode.id.in_(visited))).all()}
+    object_ids = {
+        str(value.get("object_node_id"))
+        for fact in facts
+        for value in [load_json(fact.value_json, {})]
+        if isinstance(value, dict) and value.get("object_node_id")
+    }
+    object_relations = []
+    if object_ids:
+        object_relations = db.scalars(select(GraphRelation).where(
+            GraphRelation.valid_to.is_(None),
+            GraphRelation.status == "verified" if not payload.include_unverified else GraphRelation.status.in_(ALLOWED_STATUSES),
+            GraphRelation.source_node_id.in_(object_ids),
+        ).limit(payload.limit * 12)).all()
+    related_ids = set(object_ids)
+    for relation in object_relations:
+        related_ids.add(relation.source_node_id)
+        related_ids.add(relation.target_node_id)
+    node_map = {node.id: node for node in db.scalars(
+        select(GraphNode).where(GraphNode.id.in_(visited | related_ids))
+    ).all()}
+    def serialize_relation(relation: GraphRelation) -> dict[str, Any]:
+        return {
+            "id": relation.id, "source_node_id": relation.source_node_id,
+            "target_node_id": relation.target_node_id, "type": relation.relation_type,
+            "status": relation.status, "confidence": relation.confidence,
+            "source": load_json(relation.source_json, {}),
+        }
+    serialized_facts = []
+    for fact in facts:
+        item = serialize_fact(fact, node_map.get(fact.subject_id))
+        value = load_json(fact.value_json, {})
+        object_id = value.get("object_node_id") if isinstance(value, dict) else None
+        item["object"] = serialize_node(node_map[object_id]) if object_id in node_map else None
+        serialized_facts.append(item)
+    all_relations = {relation.id: relation for relation in [*traversed_relations, *object_relations]}
     return {
         "query": payload.query,
         "matched_nodes": [{"id": node.id, "name": node.name, "score": round(score, 3)}
                           for score, node in matched_nodes[:payload.limit]],
         "nodes": [serialize_node(node) for node in node_map.values()],
-        "facts": [serialize_fact(fact, node_map.get(fact.subject_id)) for fact in facts],
-        "relations": [{
-            "id": relation.id, "source_node_id": relation.source_node_id,
-            "target_node_id": relation.target_node_id, "type": relation.relation_type,
-            "status": relation.status, "confidence": relation.confidence,
-        } for relation in traversed_relations[:payload.limit]],
+        "facts": serialized_facts,
+        "relations": [serialize_relation(relation) for relation in list(all_relations.values())[:payload.limit * 12]],
     }
 
 

@@ -165,7 +165,7 @@
   // Preserve the intended activity question when a common typo is corrected
   // into a different valid Russian word (e.g. "что далешь" -> "что даешь").
   function isAssistantActivityQuestion(text) {
-    return /^(?:что|че|чо) (?:ты )?(?:делаешь|делаеш|делешь|далешь)$/.test(text)
+    return /^(?:что|че|чо) (?:ты )?(?:делаешь|делаеш|делешь|далешь)(?: сейчас)?$/.test(text)
       || /^чем (?:ты )?занимаешься$/.test(text);
   }
 

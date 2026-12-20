@@ -47,23 +47,153 @@
       "atomicFacts": [
         {
           "id": "project-type",
+          "subject": {
+            "id": "knowcraft",
+            "name": "Knowcraft",
+            "perspective": "third_person",
+            "gender": "masculine"
+          },
           "predicate": "is_a",
-          "object": "персональный инструмент для обучения и развития через практику"
+          "object": {
+            "type": "concept",
+            "id": "learning-tool",
+            "head": {
+              "lemma": "инструмент",
+              "gender": "masculine"
+            },
+            "modifiers": [
+              {
+                "lemma": "персональный",
+                "partOfSpeech": "adjective"
+              },
+              {
+                "lemma": "учебный",
+                "partOfSpeech": "adjective"
+              }
+            ],
+            "purpose": {
+              "preposition": "для",
+              "phrase": [
+                {
+                  "lemma": "обучение",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "genitive",
+                    "number": "singular"
+                  }
+                },
+                {
+                  "lemma": "развитие",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "genitive",
+                    "number": "singular"
+                  }
+                },
+                {
+                  "lemma": "практика",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "genitive",
+                    "number": "singular"
+                  }
+                }
+              ]
+            }
+          }
         },
         {
           "id": "project-progress-evidence",
+          "subject": {
+            "id": "knowcraft",
+            "name": "Knowcraft",
+            "perspective": "third_person",
+            "gender": "masculine"
+          },
           "predicate": "tracks_progress_by",
-          "object": "фактам выполненных действий"
+          "object": {
+            "type": "method",
+            "phrase": [
+              {
+                "lemma": "факт",
+                "partOfSpeech": "noun",
+                "features": {
+                  "case": "dative",
+                  "number": "plural"
+                }
+              },
+              {
+                "lemma": "выполнение",
+                "partOfSpeech": "noun",
+                "features": {
+                  "case": "genitive",
+                  "number": "plural"
+                }
+              },
+              {
+                "lemma": "действие",
+                "partOfSpeech": "noun",
+                "features": {
+                  "case": "genitive",
+                  "number": "plural"
+                }
+              }
+            ]
+          }
         },
         {
           "id": "project-gameplay-role",
+          "subject": {
+            "id": "knowcraft",
+            "name": "Knowcraft",
+            "perspective": "third_person",
+            "gender": "masculine"
+          },
           "predicate": "uses_game_mechanics_for",
-          "object": "поддержания интереса к обучению"
+          "object": {
+            "type": "purpose",
+            "phrase": [
+              {
+                "lemma": "поддержание",
+                "partOfSpeech": "noun",
+                "features": {
+                  "case": "genitive",
+                  "number": "singular"
+                }
+              },
+              {
+                "lemma": "интерес",
+                "partOfSpeech": "noun",
+                "features": {
+                  "case": "genitive",
+                  "number": "singular"
+                }
+              },
+              {
+                "lemma": "обучение",
+                "partOfSpeech": "noun",
+                "features": {
+                  "case": "genitive",
+                  "number": "singular"
+                }
+              }
+            ]
+          }
         },
         {
           "id": "project-creator",
+          "subject": {
+            "id": "knowcraft",
+            "name": "Knowcraft",
+            "perspective": "third_person",
+            "gender": "masculine"
+          },
           "predicate": "created_by",
-          "object": "Majin"
+          "object": {
+            "type": "person",
+            "id": "creator-majin",
+            "name": "Majin"
+          }
         }
       ]
     },
@@ -115,28 +245,201 @@
       "atomicFacts": [
         {
           "id": "assistant-role-type",
+          "subject": {
+            "id": "assistant",
+            "name": "Комплекс",
+            "perspective": "first_person"
+          },
           "predicate": "is_a",
-          "object": "виртуальный помощник"
+          "object": {
+            "type": "concept",
+            "id": "virtual-assistant",
+            "head": {
+              "lemma": "помощник",
+              "gender": "masculine",
+              "animate": true
+            },
+            "modifiers": [
+              {
+                "lemma": "виртуальный",
+                "partOfSpeech": "adjective"
+              }
+            ]
+          }
         },
         {
           "id": "assistant-role-project",
+          "subject": {
+            "id": "assistant",
+            "name": "Комплекс",
+            "perspective": "first_person"
+          },
           "predicate": "belongs_to",
-          "object": "Knowcraft"
+          "object": {
+            "type": "entity",
+            "id": "knowcraft",
+            "name": "Knowcraft",
+            "container": {
+              "lemma": "проект",
+              "grammaticalCase": "genitive"
+            }
+          }
         },
         {
           "id": "assistant-role-help-onboard",
+          "subject": {
+            "id": "assistant",
+            "name": "Комплекс",
+            "perspective": "first_person"
+          },
           "predicate": "helps",
-          "object": "новым игрокам освоиться"
+          "object": {
+            "type": "action",
+            "id": "onboarding",
+            "verb": {
+              "lemma": "освоиться",
+              "partOfSpeech": "verb",
+              "features": {
+                "form": "infinitive"
+              }
+            },
+            "participants": [
+              {
+                "role": "recipient",
+                "entity": {
+                  "id": "players",
+                  "lemma": "игрок",
+                  "partOfSpeech": "noun",
+                  "number": "plural",
+                  "grammaticalCase": "dative",
+                  "animate": true
+                }
+              }
+            ]
+          }
         },
         {
           "id": "assistant-role-help-mechanics",
+          "subject": {
+            "id": "assistant",
+            "name": "Комплекс",
+            "perspective": "first_person"
+          },
           "predicate": "helps",
-          "object": "разобраться в основных игровых механиках"
+          "object": {
+            "type": "action",
+            "id": "understand-mechanics",
+            "verb": {
+              "lemma": "разобраться",
+              "partOfSpeech": "verb",
+              "features": {
+                "form": "infinitive"
+              }
+            },
+            "complements": [
+              {
+                "preposition": "в",
+                "phrase": [
+                  {
+                    "lemma": "основной",
+                    "partOfSpeech": "adjective",
+                    "agreeWith": 2
+                  },
+                  {
+                    "lemma": "игровой",
+                    "partOfSpeech": "adjective",
+                    "agreeWith": 2
+                  },
+                  {
+                    "lemma": "механика",
+                    "partOfSpeech": "noun",
+                    "features": {
+                      "case": "prepositional",
+                      "number": "plural"
+                    }
+                  }
+                ]
+              }
+            ],
+            "participants": [
+              {
+                "role": "recipient",
+                "entity": {
+                  "id": "players",
+                  "lemma": "игрок",
+                  "partOfSpeech": "noun",
+                  "number": "plural",
+                  "grammaticalCase": "dative",
+                  "animate": true
+                }
+              }
+            ]
+          }
         },
         {
           "id": "assistant-role-help-start",
+          "subject": {
+            "id": "assistant",
+            "name": "Комплекс",
+            "perspective": "first_person"
+          },
           "predicate": "helps",
-          "object": "сделать первые шаги в игре"
+          "object": {
+            "type": "action",
+            "id": "first-steps",
+            "verb": {
+              "lemma": "сделать",
+              "partOfSpeech": "verb",
+              "features": {
+                "form": "infinitive"
+              }
+            },
+            "complements": [
+              {
+                "phrase": [
+                  {
+                    "lemma": "первый",
+                    "partOfSpeech": "adjective",
+                    "agreeWith": 1
+                  },
+                  {
+                    "lemma": "шаг",
+                    "partOfSpeech": "noun",
+                    "features": {
+                      "case": "accusative",
+                      "number": "plural"
+                    }
+                  }
+                ]
+              },
+              {
+                "preposition": "в",
+                "phrase": [
+                  {
+                    "lemma": "игра",
+                    "partOfSpeech": "noun",
+                    "features": {
+                      "case": "prepositional",
+                      "number": "singular"
+                    }
+                  }
+                ]
+              }
+            ],
+            "participants": [
+              {
+                "role": "recipient",
+                "entity": {
+                  "id": "players",
+                  "lemma": "игрок",
+                  "partOfSpeech": "noun",
+                  "number": "plural",
+                  "grammaticalCase": "dative",
+                  "animate": true
+                }
+              }
+            ]
+          }
         }
       ]
     },

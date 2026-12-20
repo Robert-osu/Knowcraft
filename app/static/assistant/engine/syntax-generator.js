@@ -461,6 +461,39 @@
     if (structure?.category === "QS" || structure?.category === "QCl") {
       const question = structure.category === "QS" ? structure.clause : structure;
       if (question?.category !== "QCl") return null;
+      if (question.kind === "wh-complement") {
+        const interrogative = question.question.interrogativeAdverb
+          ? await grammar.realizeIAdv(question.question.interrogativeAdverb)
+          : await grammar.realizeIP(question.question.interrogative);
+        const subject = await grammar.realizeNP(question.subject, "nominative");
+        if (!interrogative || !subject) return null;
+        const text = interrogative + " " + subject;
+        return embedded ? text : capitalize(text) + "?";
+      }
+      if (question.kind === "multi-wh") {
+        const questionVP = question.predicate;
+        const subject = await grammar.realizeIP(question.question, "nominative");
+        if (!subject || questionVP?.category !== "QVP") return null;
+        const frame = questionVP.question && questionVP.complementIndex >= 0
+          ? questionVP.predicate.verb.complements[questionVP.complementIndex] : null;
+        const secondary = questionVP.question
+          ? await grammar.realizeIP(questionVP.question, frame?.case || questionVP.question.grammaticalCase)
+          : null;
+        if (questionVP.question && !secondary) return null;
+        const predicateStructure = questionVP.question && questionVP.complementIndex >= 0
+          ? { ...questionVP.predicate, complements: questionVP.predicate.complements.map((item, index) => index === questionVP.complementIndex ? null : item) }
+          : questionVP.predicate;
+        const predicate = await realizeVerbPhrase(predicateStructure, question.question.agreement);
+        if (!predicate) return null;
+        const adverbials = [];
+        for (const item of questionVP.adverbials || []) {
+          const text = await grammar.realizeIAdv(item);
+          if (!text) return null;
+          adverbials.push(text);
+        }
+        const text = [subject, secondary, predicate, ...adverbials].filter(Boolean).join(" ");
+        return embedded ? text : capitalize(text) + "?";
+      }
       const objectFrame = question.kind === "wh-object" && question.complementIndex >= 0
         ? question.predicate.verb.complements[question.complementIndex] : null;
       const questionWord = question.kind === "wh-subject" || question.kind === "wh-object"

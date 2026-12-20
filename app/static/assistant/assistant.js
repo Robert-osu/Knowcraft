@@ -546,6 +546,12 @@
         extractedMeaning.relations = root.knowledgeSchema?.extractRelationCandidates(
           extractedMeaning, understoodQuestion, relationSemantics
         ) || [];
+        extractedMeaning.speechAct = root.knowledgeSchema?.classifySpeechAct(
+          understoodQuestion, classification.intent
+        ) || "unknown";
+        extractedMeaning.claims = root.knowledgeSchema?.extractClaimCandidates(
+          extractedMeaning.relations, understoodQuestion, classification.intent
+        ) || [];
       } catch (error) {
         console.warn("[Knowcraft assistant] Could not extract ontology mentions:", error);
       }
@@ -562,10 +568,12 @@
           entities: extractedMeaning.entities,
           concepts: extractedMeaning.concepts,
           relations: extractedMeaning.relations || [],
+          claims: extractedMeaning.claims || [],
           unresolved: extractedMeaning.unresolved
         },
         interpretation: {
           intent: classification.intent || "unknown",
+          speechAct: extractedMeaning.speechAct || "unknown",
           mode: classification.mode || "unknown",
           // E5 similarity is a ranking score, not a calibrated probability.
           confidence: null,
@@ -601,6 +609,8 @@
           conceptCount: semanticMessage.meaning.concepts.length,
           unresolvedMeaningCount: semanticMessage.meaning.unresolved.length,
           relationCandidateCount: semanticMessage.meaning.relations.length,
+          claimCandidateCount: semanticMessage.meaning.claims.length,
+          speechAct: semanticMessage.interpretation.speechAct,
           contextTurnCount: semanticMessage.context.relatedTurns.length
         } : null
       });

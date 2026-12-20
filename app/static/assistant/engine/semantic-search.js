@@ -130,6 +130,7 @@
   // not by object identity, so unchanged entries are embedded only once.
   let indexedSignature = null;
   let indexPromise = null;
+  let lastIndexCacheInfo = { status: "not-built", signature: null, entryCount: 0 };
   const queryVectorCache = new Map();
   const MAX_QUERY_CACHE = 64;
 
@@ -163,15 +164,19 @@
 
   async function readPersistedIndex(signature) {
     const db = await openIndexDb();
-    if (!db) return null;
+    if (!db) return { available: false, found: false, vectors: null };
     return new Promise(resolve => {
       try {
         const request = db.transaction(INDEX_STORE_NAME, "readonly")
           .objectStore(INDEX_STORE_NAME).get(signature);
-        request.onsuccess = () => resolve(request.result?.vectors || null);
-        request.onerror = () => resolve(null);
+        request.onsuccess = () => resolve({
+          available: true,
+          found: Boolean(request.result),
+          vectors: request.result?.vectors || null
+        });
+        request.onerror = () => resolve({ available: true, found: false, vectors: null });
       } catch (_) {
-        resolve(null);
+        resolve({ available: true, found: false, vectors: null });
       }
     });
   }
@@ -202,13 +207,24 @@
     ).join("\n");
   }
 
+  function signatureFingerprint(signature) {
+    let hash = 2166136261;
+    for (let index = 0; index < signature.length; index += 1) {
+      hash ^= signature.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  }
+
   async function buildIndex(knowledge, ontology) {
     const entries = Array.isArray(knowledge?.entries) ? knowledge.entries : [];
     if (!entries.length) return [];
     const conceptMap = getConceptMap(ontology);
     const channels = entries.map(entry => entryTexts(entry, conceptMap));
     const signature = knowledgeSignature(entries, channels);
+    const signatureId = signatureFingerprint(signature);
     if (indexedSignature === signature && indexPromise) {
+      lastIndexCacheInfo = { status: "memory-hit", signature: signatureId, entryCount: entries.length };
       const cachedIndex = await indexPromise;
       const currentEntriesById = new Map(entries.map((entry, index) => [String(entry.id || index), entry]));
       return cachedIndex.map((item, index) => ({
@@ -217,20 +233,30 @@
       }));
     }
     indexedSignature = signature;
+    lastIndexCacheInfo = { status: "checking-indexeddb", signature: signatureId, entryCount: entries.length };
 
     const flattened = [];
     channels.forEach((entryChannels, entryIndex) => {
       entryChannels.forEach(channel => flattened.push({ entryIndex, ...channel }));
     });
     indexPromise = (async () => {
-      const cachedVectors = await readPersistedIndex(signature);
-      if (Array.isArray(cachedVectors) && cachedVectors.length === entries.length
+      const persisted = await readPersistedIndex(signature);
+      const cachedVectors = persisted.vectors;
+      const validCachedVectors = Array.isArray(cachedVectors) && cachedVectors.length === entries.length
         && cachedVectors.every((vectors, index) =>
           Array.isArray(vectors) && vectors.length === channels[index].length
-          && vectors.every(item => Array.isArray(item.vector) && item.vector.length > 0))) {
+          && vectors.every(item => Array.isArray(item.vector) && item.vector.length > 0));
+      if (validCachedVectors) {
+        lastIndexCacheInfo = { status: "indexeddb-hit", signature: signatureId, entryCount: entries.length };
         return entries.map((entry, index) => ({ entry, vectors: cachedVectors[index] }));
       }
 
+      lastIndexCacheInfo = {
+        status: !persisted.available ? "indexeddb-unavailable-built"
+          : persisted.found ? "indexeddb-invalid-rebuilt" : "indexeddb-miss-built",
+        signature: signatureId,
+        entryCount: entries.length
+      };
       const vectors = await root.embedAssistantTexts(flattened.map(item => item.text), "passage: ");
       const grouped = entries.map(entry => ({ entry, vectors: [] }));
       flattened.forEach((item, index) => {
@@ -298,6 +324,7 @@
     stageStartedAt = now();
     const index = await buildIndex(knowledge, ontology);
     mark("knowledgeIndexBuild", stageStartedAt);
+    timingsMs.indexCache = { ...lastIndexCacheInfo };
     if (!index.length) return null;
     stageStartedAt = now();
     const queryVector = await embedQuery(cleanQuestion);

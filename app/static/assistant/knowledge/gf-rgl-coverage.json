@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 16,
+  "version": 17,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -78,7 +78,12 @@
       "Adjective comparison, A2 government, reflexive complements, degree modifiers and embedded sentential complements are represented. Comparative and superlative forms are only generated when the lexicon supplies them; no productive forms are guessed.",
       "Adverb formation from adjectives depends on explicit short neuter adjective forms. Comparative adverbs, prepositional adverbials and subordinate clauses are structurally supported, but lexical coverage is incomplete.",
       "Preposition allomorphy before pronouns currently covers a bounded set of common Russian combinations; it is not a complete implementation of ResRus applyPrep.",
-      "GF constructor mappings are native Knowcraft bridges and remain partial; they are not certified full GF linearization equivalence."
+      "GF constructor mappings are native Knowcraft bridges and remain partial; they are not certified full GF linearization equivalence.",
+      "Sentence/Question/Relative now have native bridges for clause assembly, tense/polarity, imperative phrases, fronted sentence adverbials, polar and wh questions, prepositional extraction, multi-wh questions, and relative clauses. These are Knowcraft-native structures, not imported GF runtime code.",
+      "Wh-determiner phrases use the local adjective and numeral morphology; irregular interrogative quantifiers and full numeral case paradigms remain incomplete.",
+      "Slash extraction currently handles NP gaps and a bounded prepositional path. Embedded SSlash extraction and general slash-complement composition are still partial.",
+      "Relative clauses support subject, object, prepositional and adverbial gaps. RelCl uses a simplified Russian 'такой, что' realization and does not yet reproduce the complete ResRus agreement paradigm.",
+      "Sentence modifiers and subordinate clauses are structurally represented; full punctuation, intonation, and every Temp/Pol combination have not been validated against GF."
     ]
   },
   "measurement": {
@@ -87,16 +92,16 @@
     "constructorBridge": {
       "total": 349,
       "implemented": 0,
-      "partial": 91,
-      "missing": 258,
-      "weightedPercent": 13.04
+      "partial": 127,
+      "missing": 222,
+      "weightedPercent": 18.19
     },
     "publicCategories": {
-      "total": 73,
+      "total": 74,
       "implemented": 0,
-      "partial": 52,
-      "missing": 21,
-      "weightedPercent": 35.62
+      "partial": 59,
+      "missing": 15,
+      "weightedPercent": 39.86
     },
     "moduleLocalCategories": {
       "total": 18,
@@ -106,17 +111,17 @@
       "weightedPercent": 0
     },
     "russianMechanisms": {
-      "total": 102,
-      "implemented": 45,
-      "partial": 49,
+      "total": 142,
+      "implemented": 70,
+      "partial": 64,
       "missing": 8,
-      "weightedPercent": 68.14
+      "weightedPercent": 71.83
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
       "total": 15,
-      "partial": 6,
-      "missing": 9
+      "partial": 7,
+      "missing": 8
     },
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 22,

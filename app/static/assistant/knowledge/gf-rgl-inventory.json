@@ -3207,7 +3207,7 @@
       "id": "verb-stem-alternations",
       "label": "Чередования основ и орфографические изменения при спряжении",
       "status": "partial",
-      "evidence": "morphology-engine.js: opt-in GF special templates khotet6, bezhat6, est, dat6, byt6; requires explicit principalParts.specialClass and specialStem metadata"
+      "evidence": "Six GF irregular verb classes are separately tracked and implemented; other InflectionRus conjugation/alternation families and stress variants remain."
     },
     {
       "id": "verb-stress-patterns",
@@ -3376,6 +3376,42 @@
       "label": "Поддержка локатива, партитива и вокатива в явных парадигмах",
       "status": "partial",
       "evidence": "morphology-engine.js: noun, generateForms, analyzeWord; лексические формы пока не заполнены"
+    },
+    {
+      "id": "verb-class-khotet6",
+      "label": "GF хотеть (makeVerbKhotet6)",
+      "status": "implemented",
+      "evidence": "morphology-engine.js: explicit GF class template; lexicon annotation; generation and reverse analysis verified"
+    },
+    {
+      "id": "verb-class-bezhat6",
+      "label": "GF бежать (makeVerbBezhat6)",
+      "status": "implemented",
+      "evidence": "morphology-engine.js: explicit GF class template; lexicon annotation; generation and reverse analysis verified"
+    },
+    {
+      "id": "verb-class-est",
+      "label": "GF есть (makeVerbEst)",
+      "status": "implemented",
+      "evidence": "morphology-engine.js: explicit GF class template; lexicon annotation; generation and reverse analysis verified"
+    },
+    {
+      "id": "verb-class-dat6",
+      "label": "GF дать (makeVerbDat6)",
+      "status": "implemented",
+      "evidence": "morphology-engine.js: explicit GF class template; lexicon annotation; generation and reverse analysis verified"
+    },
+    {
+      "id": "verb-class-byt6",
+      "label": "GF быть (makeVerbByt6)",
+      "status": "implemented",
+      "evidence": "morphology-engine.js: explicit GF class template; lexicon annotation; generation and reverse analysis verified"
+    },
+    {
+      "id": "verb-class-jti",
+      "label": "GF идти (makeVerbJti)",
+      "status": "implemented",
+      "evidence": "morphology-engine.js: explicit GF class template; lexicon annotation; generation and reverse analysis verified"
     }
   ],
   "measurement": {

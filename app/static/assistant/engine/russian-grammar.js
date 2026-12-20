@@ -445,7 +445,8 @@
       temporalScope: temporalRelation ? "subordinate-to-matrix-event" : null,
       conditionType,
       conditionTypeSource: options.conditionType ? "explicit" : conditionType ? "conjunction" : null,
-      discourseRelation: resolveDiscourseRelation(marker)
+      discourseRelation: resolveDiscourseRelation(marker),
+      clauseRelation: resolveClauseRelation(marker, "adverbial")
     });
   }
 
@@ -490,8 +491,12 @@
 
   function mkVS(verb, complement = { category: "S", conjunction: "что" }) {
     const base = typeof verb === "string" ? mkV(verb) : verb;
-    if (!base || complement?.category !== "S") return null;
-    return node("VS", { verb: base, complements: Object.freeze([{ category: "S", role: complement.role || "clause-complement", conjunction: complement.conjunction || "что" }]) });
+    const conjunction = normalize(complement?.conjunction || "что");
+    if (!base || complement?.category !== "S" || !["что", "как", "чтобы"].includes(conjunction)) return null;
+    return node("VS", { verb: base, complements: Object.freeze([{
+      category: "S", role: complement.role || "clause-complement",
+      conjunction, clauseRelation: resolveClauseRelation(conjunction, "complement")
+    }]) });
   }
 
   function mkVerbComplementType(category, verb, complements) {
@@ -553,6 +558,38 @@
             : relation === "simultaneous" ? "same-time"
               : relation === "overlap" ? "overlapping-events" : "undetermined",
         tenseAdjustment: "none"
+      })
+    });
+  }
+
+  const CLAUSE_LINKS = Object.freeze({
+    "чтобы": "purpose",
+    "для того чтобы": "purpose",
+    "что": "content",
+    "как": "manner-or-content"
+  });
+  function resolveClauseRelation(conjunction, context = "adverbial") {
+    const marker = normalize(conjunction);
+    const relation = CLAUSE_LINKS[marker] || null;
+    if (!relation) return null;
+    if (context === "adverbial" && relation === "content") return null;
+    if (context === "complement" && relation === "purpose") return "purpose-complement";
+    return relation;
+  }
+  function interpretPurposeClause(adverbial, matrixFeatures) {
+    if (adverbial?.category !== "AdvCl" || adverbial.clauseRelation !== "purpose") return adverbial;
+    const subordinateFeatures = adverbial.sentence?.clause?.features || {};
+    return Object.freeze({
+      ...adverbial,
+      purposeInterpretation: Object.freeze({
+        relation: "purpose",
+        marker: adverbial.conjunction,
+        scope: "subordinate-to-matrix-event",
+        matrixTense: matrixFeatures?.tense || "unknown",
+        subordinateMood: subordinateFeatures.mood || "unknown",
+        subordinateTense: subordinateFeatures.tense || "unknown",
+        goal: "intended-result-or-goal",
+        automaticMoodAdjustment: "none"
       })
     });
   }
@@ -636,7 +673,7 @@
     if (!features) return null;
     const adverbials = (options.adverbials || [])
       .filter(item => ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))
-      .map(item => interpretDiscourseClause(interpretConditionalClause(interpretTemporalClause(item, features), features), features));
+      .map(item => interpretPurposeClause(interpretDiscourseClause(interpretConditionalClause(interpretTemporalClause(item, features), features), features), features));
     return node("VP", {
       verb,
       complements: Object.freeze(complements.slice()),
@@ -869,7 +906,7 @@
     getVerb,
     mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkNum, mkNumCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
     mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
-    resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation,
+    resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation,
     realizeNP, realizePP
   });
 })();

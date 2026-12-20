@@ -139,23 +139,6 @@ class GraphQuery(BaseModel):
     limit: int = Field(default=40, ge=1, le=200)
     depth: int = Field(default=1, ge=0, le=2)
     include_unverified: bool = False
-    as_of: str | None = Field(default=None, max_length=40)
-
-
-def parse_graph_timestamp(value: str | None) -> datetime | None:
-    if not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
-    except (TypeError, ValueError):
-        return None
-
-
-def is_valid_at(valid_from: str | None, valid_to: str | None, instant: datetime) -> bool:
-    start = parse_graph_timestamp(valid_from)
-    end = parse_graph_timestamp(valid_to)
-    return (start is None or start <= instant) and (end is None or instant < end)
 
 
 def record_revision(db: Session, entity_type: str, entity_key: str, operation: str,
@@ -187,8 +170,7 @@ def serialize_fact(fact: GraphFact, node: GraphNode | None = None) -> dict[str, 
         "value": load_json(fact.value_json), "status": fact.status,
         "confidence": fact.confidence, "source": load_json(fact.source_json, {}),
         "context": load_json(fact.context_json, {}),
-        "recorded_at": fact.recorded_at, "valid_from": fact.valid_from,
-        "valid_to": fact.valid_to, "supersedes_id": fact.supersedes_id,
+        "recorded_at": fact.recorded_at,
     }
 
 
@@ -248,19 +230,27 @@ def ensure_semantic_relation(db: Session, logical_key: str, source_id: str,
         and load_json(previous.source_json, {}) == source
     ):
         return
-    supersedes_id = None
+    operation = "update" if previous else "import"
     if previous:
-        previous.valid_to = timestamp
-        supersedes_id = previous.id
-    db.add(GraphRelation(
-        logical_key=logical_key, source_node_id=source_id, target_node_id=target_id,
-        relation_type=relation_type, status=status, confidence=confidence,
-        source_json=dump_json(source), recorded_at=timestamp, valid_from=timestamp,
-        supersedes_id=supersedes_id,
-    ))
-    record_revision(db, "relation", logical_key, "replace" if supersedes_id else "import", {
+        previous.source_node_id = source_id
+        previous.target_node_id = target_id
+        previous.relation_type = relation_type
+        previous.status = status
+        previous.confidence = confidence
+        previous.source_json = dump_json(source)
+        previous.recorded_at = timestamp
+        previous.valid_from = None
+        previous.valid_to = None
+        previous.supersedes_id = None
+    else:
+        db.add(GraphRelation(
+            logical_key=logical_key, source_node_id=source_id, target_node_id=target_id,
+            relation_type=relation_type, status=status, confidence=confidence,
+            source_json=dump_json(source), recorded_at=timestamp,
+        ))
+    record_revision(db, "relation", logical_key, operation, {
         "source_node_id": source_id, "target_node_id": target_id,
-        "relation_type": relation_type, "status": status, "supersedes_id": supersedes_id,
+        "relation_type": relation_type, "status": status,
     })
 
 
@@ -554,22 +544,29 @@ def initialize_knowledge_graph() -> None:
                     and existing.status == status
                 ):
                     continue
-                supersedes_id = None
+                operation = "update" if existing else "import"
                 if existing:
-                    existing.valid_to = timestamp
-                    supersedes_id = existing.id
-                db.add(GraphFact(
-                    logical_key=logical_key, subject_id=subject_node_id, predicate=predicate,
-                    value_json=dump_json({"object_node_id": object_node_id}), status=status,
-                    confidence=1.0 if status == "verified" else 0.0,
-                    source_json=dump_json(provenance),
-                    context_json="{}", recorded_at=timestamp, valid_from=timestamp,
-                    supersedes_id=supersedes_id,
-                ))
-                record_revision(db, "fact", logical_key, "replace" if supersedes_id else "import", {
+                    existing.subject_id = subject_node_id
+                    existing.predicate = predicate
+                    existing.value_json = dump_json({"object_node_id": object_node_id})
+                    existing.status = status
+                    existing.confidence = 1.0 if status == "verified" else 0.0
+                    existing.source_json = dump_json(provenance)
+                    existing.context_json = "{}"
+                    existing.recorded_at = timestamp
+                    existing.valid_from = None
+                    existing.valid_to = None
+                    existing.supersedes_id = None
+                else:
+                    db.add(GraphFact(
+                        logical_key=logical_key, subject_id=subject_node_id, predicate=predicate,
+                        value_json=dump_json({"object_node_id": object_node_id}), status=status,
+                        confidence=1.0 if status == "verified" else 0.0,
+                        source_json=dump_json(provenance), context_json="{}", recorded_at=timestamp,
+                    ))
+                record_revision(db, "fact", logical_key, operation, {
                     "subject_id": subject_node_id, "predicate": predicate,
-                    "value": {"object_node_id": object_node_id},
-                    "status": status, "supersedes_id": supersedes_id,
+                    "value": {"object_node_id": object_node_id}, "status": status,
                 })
                 imported += 1
 
@@ -635,21 +632,32 @@ def create_fact(payload: FactCreate, db: Session = Depends(get_db)):
     if db.get(GraphNode, payload.subject_id) is None:
         raise HTTPException(status_code=404, detail="Узел-субъект не найден.")
     timestamp = now_iso()
-    previous = db.scalar(select(GraphFact).where(
+    fact = db.scalar(select(GraphFact).where(
         GraphFact.logical_key == payload.logical_key, GraphFact.valid_to.is_(None)
     ).order_by(GraphFact.recorded_at.desc()))
-    if previous:
-        previous.valid_to = timestamp
-    fact = GraphFact(
-        logical_key=payload.logical_key, subject_id=payload.subject_id,
-        predicate=payload.predicate, value_json=dump_json(payload.value),
-        status=payload.status, confidence=payload.confidence,
-        source_json=dump_json(payload.source), context_json=dump_json(payload.context),
-        recorded_at=timestamp, valid_from=payload.valid_from or timestamp,
-        supersedes_id=previous.id if previous else None,
-    )
-    db.add(fact)
-    record_revision(db, "fact", payload.logical_key, "revise" if previous else "create",
+    operation = "update" if fact else "create"
+    if fact:
+        fact.subject_id = payload.subject_id
+        fact.predicate = payload.predicate
+        fact.value_json = dump_json(payload.value)
+        fact.status = payload.status
+        fact.confidence = payload.confidence
+        fact.source_json = dump_json(payload.source)
+        fact.context_json = dump_json(payload.context)
+        fact.recorded_at = timestamp
+        fact.valid_from = None
+        fact.valid_to = None
+        fact.supersedes_id = None
+    else:
+        fact = GraphFact(
+            logical_key=payload.logical_key, subject_id=payload.subject_id,
+            predicate=payload.predicate, value_json=dump_json(payload.value),
+            status=payload.status, confidence=payload.confidence,
+            source_json=dump_json(payload.source), context_json=dump_json(payload.context),
+            recorded_at=timestamp,
+        )
+        db.add(fact)
+    record_revision(db, "fact", payload.logical_key, operation,
                     payload.model_dump(), payload.actor)
     db.commit()
     db.refresh(fact)
@@ -663,20 +671,30 @@ def create_relation(payload: RelationCreate, db: Session = Depends(get_db)):
     if db.get(GraphNode, payload.source_node_id) is None or db.get(GraphNode, payload.target_node_id) is None:
         raise HTTPException(status_code=404, detail="Один из связанных узлов не найден.")
     timestamp = now_iso()
-    previous = db.scalar(select(GraphRelation).where(
+    relation = db.scalar(select(GraphRelation).where(
         GraphRelation.logical_key == payload.logical_key, GraphRelation.valid_to.is_(None)
     ).order_by(GraphRelation.recorded_at.desc()))
-    if previous:
-        previous.valid_to = timestamp
-    relation = GraphRelation(
-        logical_key=payload.logical_key, source_node_id=payload.source_node_id,
-        target_node_id=payload.target_node_id, relation_type=payload.relation_type,
-        status=payload.status, confidence=payload.confidence,
-        source_json=dump_json(payload.source), recorded_at=timestamp,
-        valid_from=timestamp, supersedes_id=previous.id if previous else None,
-    )
-    db.add(relation)
-    record_revision(db, "relation", payload.logical_key, "revise" if previous else "create",
+    operation = "update" if relation else "create"
+    if relation:
+        relation.source_node_id = payload.source_node_id
+        relation.target_node_id = payload.target_node_id
+        relation.relation_type = payload.relation_type
+        relation.status = payload.status
+        relation.confidence = payload.confidence
+        relation.source_json = dump_json(payload.source)
+        relation.recorded_at = timestamp
+        relation.valid_from = None
+        relation.valid_to = None
+        relation.supersedes_id = None
+    else:
+        relation = GraphRelation(
+            logical_key=payload.logical_key, source_node_id=payload.source_node_id,
+            target_node_id=payload.target_node_id, relation_type=payload.relation_type,
+            status=payload.status, confidence=payload.confidence,
+            source_json=dump_json(payload.source), recorded_at=timestamp,
+        )
+        db.add(relation)
+    record_revision(db, "relation", payload.logical_key, operation,
                     payload.model_dump(), payload.actor)
     db.commit()
     db.refresh(relation)
@@ -689,9 +707,6 @@ def create_relation(payload: RelationCreate, db: Session = Depends(get_db)):
 @router.post("/query")
 def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
     query = payload.query.casefold().strip()
-    as_of = parse_graph_timestamp(payload.as_of) if payload.as_of else datetime.now(timezone.utc)
-    if as_of is None:
-        raise HTTPException(status_code=422, detail="Некорректная дата временного среза графа.")
     terms = [term for term in query.split() if len(term) > 1]
     if not terms:
         return {"query": payload.query, "facts": [], "relations": [], "matched_nodes": []}
@@ -711,10 +726,9 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
         if not frontier:
             break
         relations = db.scalars(select(GraphRelation).where(
+            GraphRelation.valid_to.is_(None),
             GraphRelation.status == "verified" if not payload.include_unverified else GraphRelation.status.in_(ALLOWED_STATUSES),
         )).all()
-        relations = [relation for relation in relations
-                     if is_valid_at(relation.valid_from, relation.valid_to, as_of)]
         next_frontier = set()
         for relation in relations:
             if relation.source_node_id in frontier or relation.target_node_id in frontier:
@@ -724,11 +738,12 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
                     visited.add(other)
                     next_frontier.add(other)
         frontier = next_frontier
-    fact_query = select(GraphFact).where(GraphFact.subject_id.in_(visited))
+    fact_query = select(GraphFact).where(
+        GraphFact.subject_id.in_(visited), GraphFact.valid_to.is_(None)
+    )
     if not payload.include_unverified:
         fact_query = fact_query.where(GraphFact.status == "verified")
-    facts = [fact for fact in db.scalars(fact_query).all()
-             if is_valid_at(fact.valid_from, fact.valid_to, as_of)]
+    facts = db.scalars(fact_query).all()
     facts.sort(key=lambda fact: fact.recorded_at, reverse=True)
     facts = facts[:payload.limit]
     object_ids = {
@@ -740,11 +755,10 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
     object_relations = []
     if object_ids:
         object_relations = db.scalars(select(GraphRelation).where(
+            GraphRelation.valid_to.is_(None),
             GraphRelation.status == "verified" if not payload.include_unverified else GraphRelation.status.in_(ALLOWED_STATUSES),
             GraphRelation.source_node_id.in_(object_ids),
         )).all()
-        object_relations = [relation for relation in object_relations
-                            if is_valid_at(relation.valid_from, relation.valid_to, as_of)]
         object_relations = object_relations[:payload.limit * 12]
     related_ids = set(object_ids)
     for relation in object_relations:
@@ -759,8 +773,7 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
             "target_node_id": relation.target_node_id, "type": relation.relation_type,
             "status": relation.status, "confidence": relation.confidence,
             "source": load_json(relation.source_json, {}),
-            "recorded_at": relation.recorded_at, "valid_from": relation.valid_from,
-            "valid_to": relation.valid_to, "supersedes_id": relation.supersedes_id,
+            "recorded_at": relation.recorded_at,
         }
     serialized_facts = []
     for fact in facts:
@@ -772,7 +785,6 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
     all_relations = {relation.id: relation for relation in [*traversed_relations, *object_relations]}
     return {
         "query": payload.query,
-        "as_of": as_of.isoformat(),
         "matched_nodes": [{"id": node.id, "name": node.name, "score": round(score, 3)}
                           for score, node in matched_nodes[:payload.limit]],
         "nodes": [serialize_node(node) for node in node_map.values()],

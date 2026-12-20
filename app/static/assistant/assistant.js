@@ -36,6 +36,25 @@
 
   let requestId = 0;
   let responseCollector = null;
+  let currentTurnAllowsResponse = true;
+  const TRAINING_MODE_KEY = "knowcraft-assistant-training-mode";
+
+  function isTrainingModeEnabled() {
+    try { return localStorage.getItem(TRAINING_MODE_KEY) !== "0"; }
+    catch (_) { return true; }
+  }
+
+  function isDirectQuestion(value) {
+    const text = String(value || "").trim().toLocaleLowerCase("ru").replace(/ё/g, "е");
+    return /[?？]\\s*$/.test(text)
+      || /^(?:кто|что|где|куда|откуда|когда|почему|зачем|как|сколько|какой|какая|какое|какие|чей|чья|чье|чьи)\\b/u.test(text);
+  }
+
+  function isOperationalCommand(value) {
+    const text = String(value || "").trim().toLocaleLowerCase("ru").replace(/ё/g, "е");
+    return /^(?:иди|двигайся|перейди|добудь|добудь|найди|собери|остановись|стоп|отмени|сохрани|запомни|открой|закрой|покажи|посмотри|сканируй|переместись|следуй|выполни|построй|удали|создай)\\b/u.test(text);
+  }
+
   const diagnosticHistory = [];
   let latestDiagnostic = {};
   let diagnosticStartedAt = 0;
@@ -88,6 +107,17 @@
     const isProgress = /^(?:сейчас (?:определю|попробую)|сейчас попробую разобраться|прокладываю путь|приняла\. ищу|сохраняю текущие координаты|ищу точку)/i.test(output);
     if (isProgress) {
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: true } }));
+      return;
+    }
+    if (isTrainingModeEnabled() && !currentTurnAllowsResponse) {
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: false } }));
+      updateDiagnostic({
+        stage: "silent-learning",
+        answer: null,
+        responseDecision: "silenced-by-training-mode",
+        responseDecisionReason: "message-is-not-a-direct-question-or-operational-command",
+        trainingMode: true
+      });
       return;
     }
     if (responseCollector && responseCollector.requestId === requestId) {
@@ -243,7 +273,7 @@
   }
 
   async function offerNextVerificationPrompt(answerResult) {
-    if (responseCollector || pendingVerificationPrompt) return;
+    if (isTrainingModeEnabled() || responseCollector || pendingVerificationPrompt) return;
     verifiedAnswerTurnCount += 1;
     // Keep corroboration conversational: at most one prompt per four substantive answers.
     if (verifiedAnswerTurnCount - lastVerificationPromptTurn < 4) return;
@@ -276,6 +306,8 @@
   async function handleSingleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
+    currentTurnAllowsResponse = !isTrainingModeEnabled()
+      || isDirectQuestion(question) || isOperationalCommand(question);
 
     await root.conversationMemory?.ready;
     if (!event.detail?.compoundPart) {

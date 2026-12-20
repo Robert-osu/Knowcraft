@@ -1460,11 +1460,16 @@
         }
       },
       knowledgeEvidence: {
-        decision: logicalComposition?.reliability?.score == null ? "unknown" : "answer",
-        confidence: logicalComposition?.reliability?.score ?? 0,
+        // Reliability score is an optional confidence estimate, not a gate for
+        // using a logically true proof grounded in verified graph facts.
+        decision: logicalComposition?.answerPlan?.truth === "true"
+          && logicalComposition?.validation?.status === "proof-tree-grounded"
+          ? "answer"
+          : "unknown",
+        confidence: logicalComposition?.reliability?.score ?? null,
         reason: questionIntent
-          ? "graph-facts-selected-by-question-intent-and-evidence-reliability"
-          : "graph-facts-composed-with-evidence-reliability",
+          ? "verified-graph-proof-realized-for-question-intent"
+          : "verified-graph-proof-realized",
         level: logicalComposition?.reliability?.reliability_label || "unknown"
       },
       method: "knowledge-graph-compositional-generation",

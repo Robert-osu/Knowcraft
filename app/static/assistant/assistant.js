@@ -596,7 +596,7 @@
       if (classification.intent === "assistant_role") {
         // Preserve the user's actual question; append the entity name only to
         // bind retrieval to the assistant's verified fact record.
-        semanticQuestion = String(question || routedQuestion || classification.correctedText || "").trim() + " Комплекс";
+        semanticQuestion = String(question || classification.correctedText || "").trim() + " Комплекс";
       } else if (classification.intent === "identity") {
         semanticQuestion = "Кто такая Комплекс?";
       } else if (classification.intent === "player_identity") {

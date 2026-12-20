@@ -49,9 +49,9 @@
 
   versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
   versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=morphology-engine-3");
-  versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=russian-grammar-1");
-  versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-3");
-  versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=utterance-planner-1");
+  versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=russian-grammar-2");
+  versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-4");
+  versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=utterance-planner-2");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-34");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-6");
@@ -64,10 +64,10 @@
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-12");
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
-  versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=assistant-help-realization-1");
+  versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=assistant-help-realization-2");
   versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=conversational-response-2");
   versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
-  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=assistant-identity-1");
+  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=assistant-identity-2");
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=response-planner-1");
   versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-2");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");

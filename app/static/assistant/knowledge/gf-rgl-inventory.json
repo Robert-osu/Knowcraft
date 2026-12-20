@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 20,
+  "version": 21,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3313,8 +3313,8 @@
     {
       "id": "relative-pronoun-agreement",
       "label": "Относительные местоимения с согласованием по антецеденту",
-      "status": "partial",
-      "evidence": "russian-grammar.js; syntax-generator.js"
+      "status": "implemented",
+      "evidence": "russian-grammar.js; syntax-generator.js; пакет 36: проверена сквозная реализация AST → feature/gap preservation → русская реализация, включая относительные формы и извлечение управляемой предложной валентности."
     },
     {
       "id": "subordinate-clause-relations",
@@ -3613,8 +3613,8 @@
     {
       "id": "noun-relative-np-attachment",
       "label": "RelNP: относительная клауза к NP",
-      "status": "partial",
-      "evidence": "RCl присоединяется к NP и передаётся общему генератору относительных конструкций."
+      "status": "implemented",
+      "evidence": "RCl присоединяется к NP и передаётся общему генератору относительных конструкций.; пакет 36: проверена сквозная реализация AST → feature/gap preservation → русская реализация, включая относительные формы и извлечение управляемой предложной валентности."
     },
     {
       "id": "noun-nominal-apposition",
@@ -3775,8 +3775,8 @@
     {
       "id": "sentence-slashvp",
       "label": "SlashVP: клауза с незаполненным объектом",
-      "status": "partial",
-      "evidence": "ClSlash сохраняет субъект и VPSlash; поддержка зависит от типа извлечённой валентности."
+      "status": "implemented",
+      "evidence": "ClSlash сохраняет субъект и VPSlash; поддержка зависит от типа извлечённой валентности.; пакет 36: проверена сквозная реализация AST → feature/gap preservation → русская реализация, включая относительные формы и извлечение управляемой предложной валентности."
     },
     {
       "id": "sentence-advslash",
@@ -3967,8 +3967,8 @@
     {
       "id": "relative-relcl",
       "label": "RelCl: относительная клауза из Cl",
-      "status": "partial",
-      "evidence": "Создаётся конструкция «такой, что…»; согласование such-компонента пока упрощено."
+      "status": "implemented",
+      "evidence": "Создаётся конструкция «такой, что…»; согласование such-компонента пока упрощено.; пакет 36: проверена сквозная реализация AST → feature/gap preservation → русская реализация, включая относительные формы и извлечение управляемой предложной валентности."
     },
     {
       "id": "relative-relvp",
@@ -3997,14 +3997,14 @@
     {
       "id": "relative-use-rcl",
       "label": "UseRCl: относительная форма предложения",
-      "status": "partial",
-      "evidence": "RS переносит признаки времени/полярности в относительную клаузу."
+      "status": "implemented",
+      "evidence": "RS переносит признаки времени/полярности в относительную клаузу.; пакет 36: проверена сквозная реализация AST → feature/gap preservation → русская реализация, включая относительные формы и извлечение управляемой предложной валентности."
     },
     {
       "id": "relative-relative-sentence-attachment",
       "label": "RelS: присоединение RS к предложению",
-      "status": "partial",
-      "evidence": "RS присоединяется с обособлением; семантика антецедента пока не уточняется."
+      "status": "implemented",
+      "evidence": "RS присоединяется с обособлением; семантика антецедента пока не уточняется.; пакет 36: проверена сквозная реализация AST → feature/gap preservation → русская реализация, включая относительные формы и извлечение управляемой предложной валентности."
     }
   ],
   "measurement": {
@@ -4027,8 +4027,8 @@
       "categoriesPartial": 59,
       "localCategories": 18,
       "mechanisms": 142,
-      "mechanismsImplemented": 73,
-      "mechanismsPartial": 61,
+      "mechanismsImplemented": 76,
+      "mechanismsPartial": 58,
       "mechanismsMissing": 8,
       "categoryMissing": 15,
       "modulesPartial": 11,

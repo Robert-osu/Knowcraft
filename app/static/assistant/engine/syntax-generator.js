@@ -394,6 +394,7 @@
   }
 
   async function realizeRelativeClause(relativeClause, antecedentAgreement = {}) {
+    if (relativeClause?.category === "RS") relativeClause = relativeClause.relativeClause;
     if (relativeClause?.category !== "RCl") return null;
     const grammar = root.russianGrammar;
     if (relativeClause.kind === "relative-clause") {
@@ -411,7 +412,7 @@
         case: objectFrame?.case || relativeClause.relativeCase || "nominative",
         number: antecedentAgreement.number || "singular",
         gender: antecedentAgreement.gender || "masculine",
-        animate: antecedentAgreement.animacy === "animate"
+        animate: antecedentAgreement.animacy === "animate" || antecedentAgreement.animate === true
       });
     if (!pronoun) return null;
     let relativePrefix = "";

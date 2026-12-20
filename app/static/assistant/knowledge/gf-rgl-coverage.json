@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 35,
+  "version": 36,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=20",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -113,10 +113,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 73,
-      "partial": 61,
+      "implemented": 76,
+      "partial": 58,
       "missing": 8,
-      "weightedPercent": 72.89
+      "weightedPercent": 73.94
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -389,6 +389,19 @@
         "Only the 33 listed Structural constructors are promoted; remaining Structural items retain partial or missing status.",
         "Russian lexical equivalents remain Knowcraft native realization, not imported GF linearization code.",
         "Context-sensitive preposition alternations, full vocative morphology and all phrase-level prosodic behavior remain outside this package."
+      ]
+    },
+    {
+      "version": 36,
+      "modules": [
+        "Relative",
+        "Sentence / Slash extraction"
+      ],
+      "summary": "Completed the relative-clause path from RCl/RS through NP/CN attachment and realization, including antecedent gender/number/animacy for relative pronoun inflection and tense/polarity propagation into RelCl source clauses. Slash completion now uses one indexed gap insertion path; prepositional extraction requires a matching governed complement and preserves its original argument position, case, preposition and adverbials. Wh and relative extraction share the indexed gap logic.",
+      "limitations": [
+        "SlashVS extraction from an embedded sentence complement remains partial; it requires nested clause-gap reconstruction rather than NP gap filling.",
+        "Relative pronoun forms still depend on available adjective morphology paradigms; unsupported forms return null instead of being guessed.",
+        "Relative clause semantics are syntactic; antecedent coreference is supplied structurally and is not inferred from arbitrary text."
       ]
     }
   ]

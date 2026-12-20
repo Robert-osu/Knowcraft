@@ -1,0 +1,119 @@
+"""Durable dialogue inbox and cooperative background processing."""
+import asyncio
+import hashlib
+import logging
+import uuid
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Text, select
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from .database import Base, SessionLocal, get_db
+from .knowledge_graph import GraphFact, GraphNode, dump_json, load_json, now_iso, record_revision
+from .thought_scheduler import ThoughtScheduler
+
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/api/assistant", tags=["assistant"])
+
+
+class DialogueInbox(Base):
+    __tablename__ = "assistant_dialogue_inbox"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(String(20), index=True, default="pending")
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    processed_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
+class DialogueClaim(BaseModel):
+    text: str = Field(min_length=1, max_length=420)
+    kind: str = Field(min_length=1, max_length=40)
+    subject: str = Field(min_length=1, max_length=180)
+    predicate: str = Field(min_length=1, max_length=160)
+    value: str = Field(max_length=420)
+    polarity: str = Field(default="positive", pattern="^(positive|negative)$")
+    temporalScope: str = Field(default="unspecified", max_length=80)
+    sourceTurn: int | None = None
+    references: list[dict] = Field(default_factory=list, max_length=8)
+
+
+class DialogueSubmission(BaseModel):
+    claims: list[DialogueClaim] = Field(min_length=1, max_length=32)
+    submission_id: str = Field(min_length=1, max_length=100)
+
+
+@router.post("/dialogue-claims", status_code=202)
+def enqueue_claims(payload: DialogueSubmission, db: Session = Depends(get_db)):
+    # A retry with the same submission id must not create duplicate evidence.
+    key = str(uuid.uuid5(uuid.NAMESPACE_URL, "knowcraft-dialogue:" + payload.submission_id))
+    existing = db.get(DialogueInbox, key)
+    if existing is None:
+        db.add(DialogueInbox(id=key, payload_json=dump_json(payload.model_dump()),
+                             state="pending", created_at=now_iso()))
+        db.commit()
+    return {"id": key, "state": existing.state if existing else "pending"}
+
+
+@router.get("/dialogue-claims/{submission_id}")
+def claim_status(submission_id: str, db: Session = Depends(get_db)):
+    key = str(uuid.uuid5(uuid.NAMESPACE_URL, "knowcraft-dialogue:" + submission_id))
+    item = db.get(DialogueInbox, key)
+    if item is None:
+        return {"state": "missing"}
+    return {"state": item.state, "processed_at": item.processed_at}
+
+
+def process_one_claim_batch() -> bool:
+    """One bounded batch per step; inbox and graph commit atomically."""
+    with SessionLocal() as db:
+        item = db.scalar(select(DialogueInbox).where(DialogueInbox.state == "pending")
+                         .order_by(DialogueInbox.created_at, DialogueInbox.id).limit(1))
+        if item is None:
+            return True
+        payload = load_json(item.payload_json, {})
+        for index, claim in enumerate(payload["claims"]):
+            subject = claim["subject"]
+            # Keep claims distinct from curated entities; never promote a user assertion.
+            node_id = "dialogue-subject:" + hashlib.sha256(subject.casefold().encode()).hexdigest()
+            node = db.get(GraphNode, node_id)
+            if node is None:
+                node = GraphNode(id=node_id, node_type="dialogue_subject", name=subject,
+                                 aliases_json="[]", metadata_json="{}",
+                                 created_at=now_iso(), updated_at=now_iso())
+                db.add(node)
+                db.flush()
+            fact_id = str(uuid.uuid5(uuid.UUID(item.id), str(index)))
+            if db.get(GraphFact, fact_id) is not None:
+                continue
+            fact = GraphFact(id=fact_id, logical_key="dialogue:" + fact_id,
+                             subject_id=node_id, predicate=claim["predicate"],
+                             value_json=dump_json({"value": claim["value"], "polarity": claim["polarity"]}),
+                             status="unverified", confidence=0.0,
+                             source_json=dump_json({"type": "dialogue-user-claim",
+                                 "submission_id": payload["submission_id"],
+                                 "source_turn": claim.get("sourceTurn"), "text": claim["text"]}),
+                             context_json=dump_json({"kind": claim["kind"],
+                                 "temporal_scope": claim["temporalScope"],
+                                 "references": claim["references"]}), recorded_at=now_iso())
+            db.add(fact)
+            record_revision(db, "fact", fact.logical_key, "add_dialogue_claim",
+                            {"fact_id": fact_id, "claim": claim, "status": "unverified"}, "dialogue")
+        item.state = "processed"
+        item.processed_at = now_iso()
+        db.commit()
+    return False
+
+
+async def run_thought_scheduler():
+    """Single process owner; restart resumes pending inbox entries."""
+    scheduler = ThoughtScheduler()
+    scheduler.submit("dialogue-inbox", process_one_claim_batch)
+    while True:
+        try:
+            await asyncio.to_thread(scheduler.tick)
+            if "dialogue-inbox" not in scheduler.pending:
+                scheduler.submit("dialogue-inbox", process_one_claim_batch)
+        except Exception:
+            logger.exception("Background dialogue processing failed; retrying")
+        await asyncio.sleep(1)

@@ -111,7 +111,7 @@
       const text = await realizePart(modifier);
       if (text) postModifiers.push(text);
     }
-    const pieces = [...adverbials, ...verbParts, ...complementTexts, ...postModifiers];
+    const pieces = [...verbParts, ...complementTexts, ...adverbials, ...postModifiers];
     return pieces.join(" ").trim() || null;
   }
 
@@ -121,12 +121,20 @@
     for (const member of ap.members) {
       if (member.category === "AP") {
         parts.push(await realizeAP(member, agreement, grammaticalCase));
-      } else if (member.category === "A") {
+      } else if (["A", "A2"].includes(member.category)) {
         const form = await root.morphologyEngine?.inflect?.(member.lemma, {
           partOfSpeech: "adjective", case: grammaticalCase,
           number: agreement.number || "singular", gender: agreement.gender || "masculine"
         });
-        parts.push(form || null);
+        if (!form) return null;
+        parts.push(form);
+        if (member.category === "A2") {
+          for (const item of ap.complements || []) {
+            const phrase = await root.russianGrammar.realizeNP(item.phrase, item.frame.case);
+            if (!phrase) return null;
+            parts.push([item.frame.preposition, phrase].filter(Boolean).join(" "));
+          }
+        }
       } else return null;
     }
     return ap.conjunction ? coordinate(parts, ap.conjunction) : (parts[0] || null);

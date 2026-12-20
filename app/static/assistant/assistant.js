@@ -351,8 +351,9 @@
     const pending = pendingUnverifiedAnswer;
     pendingUnverifiedAnswer = null;
     if (yes) {
-      const answer = "Предупреждение: эта информация взята из записи, которая пока не подтверждена проверкой исходного кода проекта. Не воспринимай её как установленный факт.\n\n"
-        + pending.answer;
+      // The uncertainty was already disclosed in the consent prompt.
+      // After explicit approval, provide the requested content without repeating it.
+      const answer = pending.answer;
       updateDiagnostic({
         stage: "answered",
         knowledgeDecision: "unverified-user-approved",

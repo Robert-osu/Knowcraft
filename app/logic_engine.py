@@ -434,6 +434,17 @@ def match_relation_rule(
     for pattern in patterns:
         validate_relation_pattern(pattern)
     validate_relation_pattern(rule["conclusion"])
+    premise_variables = {
+        term["var"]
+        for pattern in patterns
+        for term in pattern.values()
+        if _is_rule_variable(term)
+    }
+    conclusion_variables = {
+        term["var"] for term in rule["conclusion"].values() if _is_rule_variable(term)
+    }
+    if not conclusion_variables.issubset(premise_variables):
+        raise FormulaValidationError("Every conclusion variable must be bound by a premise.")
     if isinstance(max_matches, bool) or not isinstance(max_matches, int) or not 1 <= max_matches <= MAX_RULE_MATCHES:
         raise FormulaValidationError(f"max_matches must be between 1 and {MAX_RULE_MATCHES}.")
     if not isinstance(facts, list):

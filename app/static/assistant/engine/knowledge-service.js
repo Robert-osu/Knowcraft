@@ -516,6 +516,59 @@
       .replace(/\{object\}/gu, objectText);
   }
 
+  function normalizeQuestionText(value) {
+    return String(value || "").toLocaleLowerCase("ru").replace(/ё/gu, "е")
+      .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/gu, " ").trim();
+  }
+
+  function identifyQuestionIntent(question, registry) {
+    const normalized = normalizeQuestionText(question);
+    const intents = (registry?.questionIntents || [])
+      .map(intent => ({
+        intent,
+        match: (intent.patterns || [])
+          .map(pattern => normalizeQuestionText(pattern))
+          .filter(pattern => pattern && normalized.includes(pattern))
+          .sort((a, b) => b.length - a.length)[0] || ""
+      }))
+      .filter(item => item.match)
+      .sort((a, b) => b.match.length - a.match.length);
+    return intents[0]?.intent || null;
+  }
+
+  function scoreFactForIntent(fact, intent, registry) {
+    if (!intent) return 0;
+    const definition = registry?.relations?.[fact.predicate] || {};
+    const focus = new Set(definition.questionFocus || []);
+    const meanings = new Set(intent.preferredMeanings || []);
+    const roles = new Set(intent.preferredRoles || []);
+    let score = 0;
+    if (focus.has(intent.id)) score += 5;
+    if (meanings.has(definition.meaning)) score += 4;
+    if (roles.has(definition.subjectRole)) score += 2;
+    if (roles.has(definition.objectRole)) score += 3;
+    return score;
+  }
+
+  function selectFactsForQuestion(question, facts, registry) {
+    const intent = identifyQuestionIntent(question, registry);
+    if (!intent) {
+      return { intent: null, facts, scores: facts.map(() => 0) };
+    }
+    const scored = facts.map(fact => ({
+      fact,
+      score: scoreFactForIntent(fact, intent, registry)
+    }));
+    const maximum = Math.max(0, ...scored.map(item => item.score));
+    if (!maximum) return { intent, facts: [], scores: [] };
+    const selected = scored.filter(item => item.score === maximum);
+    return {
+      intent,
+      facts: selected.map(item => item.fact),
+      scores: selected.map(item => item.score)
+    };
+  }
+
   async function realizeRelation(predicate, subjectName, objectText, firstPerson) {
     let registry = null;
     try {
@@ -576,19 +629,15 @@
     const selectedGroup = ranked[0];
     if (!selectedGroup) return null;
 
-    const q = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
-    const creatorQuestion = /(?:кто\s+создал|кто\s+автор|кто\s+разработчик|создател)/u.test(q);
     let relationRegistry = null;
     try {
       relationRegistry = await loadRelationSemantics();
     } catch (error) {
       console.warn("[Knowcraft assistant] Relation semantics unavailable:", error);
     }
-    const selectedFacts = creatorQuestion
-      ? selectedGroup.facts.filter(fact =>
-          relationRegistry?.relations?.[fact.predicate]?.meaning === "authorship_or_creation"
-        )
-      : selectedGroup.facts;
+    const questionSelection = selectFactsForQuestion(question, selectedGroup.facts, relationRegistry);
+    const selectedFacts = questionSelection.facts;
+    const questionIntent = questionSelection.intent;
     if (!selectedFacts.length) return null;
 
     const clauses = [];
@@ -615,7 +664,7 @@
         text: clauses.join(" "),
         generated: true,
         generationMethod: "graph-compositional-fact-realization",
-        questionType: creatorQuestion ? "creator" : "graph-composition",
+        questionType: questionIntent?.id || "graph-composition",
         knownParts: uniqueFacts.length,
         unknownParts: 0,
         partial: false,
@@ -634,13 +683,14 @@
         },
         graphEvidence: {
           subjectNodeId: selectedGroup.subject.id,
+          questionIntent: questionIntent?.id || null,
           matchedNodeIds: retrieval.matchedNodeIds || []
         }
       },
       knowledgeEvidence: {
         decision: "answer",
         confidence: 0.94,
-        reason: "verified-graph-facts-composed",
+        reason: questionIntent ? "verified-graph-facts-selected-by-question-intent" : "verified-graph-facts-composed",
         level: "high"
       },
       method: "knowledge-graph-compositional-generation",

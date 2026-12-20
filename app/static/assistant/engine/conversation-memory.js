@@ -4,6 +4,7 @@
   const MAX_TURNS = 100, MAX_FACTS = 32, MAX_TEXT = 420;
   const turns = [];
   const facts = new Map();
+  const personalEvents = new Map();
   const onceKeys = new Set();
   let currentTopic = null, sequence = 0, lastAssistantAct = null;
   let knowledgeContext = null;
@@ -45,8 +46,9 @@
   }).then(result => {
     const restored = Array.isArray(result.turns) ? result.turns : [];
     for (const item of restored) {
-      const turn = { role: item.role, text: clean(item.text), topic: item.topic || null, timestamp: ++sequence };
+      const turn = { role: item.role, text: clean(item.text), topic: item.topic || null, timestamp: ++sequence, createdAt: item.created_at || null };
       turns.push(turn);
+      if (turn.role === "user") { extractUserFacts(turn.text, turn.timestamp); extractPersonalEvents(turn.text, turn.timestamp, turn.createdAt); }
       if (turn.topic) currentTopic = turn.topic;
       if (turn.role === "assistant") {
         const act = /можешь спросить|могу (подсказать|рассказать)|давай поговорим/i.test(turn.text)
@@ -170,6 +172,58 @@
     }
     return extracted;
   }
+  function parseRelativeDate(value, recordedAt) {
+    const base = recordedAt && !Number.isNaN(Date.parse(recordedAt)) ? new Date(recordedAt) : new Date();
+    const date = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+    const normalized = normalize(value);
+    if (/\bпозавчера\b/u.test(normalized)) date.setDate(date.getDate() - 2);
+    else if (/\bвчера\b/u.test(normalized)) date.setDate(date.getDate() - 1);
+    return date.toISOString().slice(0, 10);
+  }
+  function extractPersonalEvents(text, sourceTurn, recordedAt = null) {
+    const value = clean(text);
+    const match = value.match(/^я\s+(?:(сегодня|вчера|позавчера)\s+)?(обедал(?:а)?|ужинал(?:а)?|завтракал(?:а)?|ел(?:а)?|кушал(?:а)?|питался(?:ась)?)\s+(.+)$/iu);
+    if (!match) return 0;
+    const when = match[1] || "сегодня";
+    const action = /обедал/iu.test(match[2]) ? "обедал" : /ужинал/iu.test(match[2]) ? "ужинал"
+      : /завтракал/iu.test(match[2]) ? "завтракал" : "ел";
+    const object = clean(match[3]).replace(/[.!?]+$/u, "");
+    if (!object) return 0;
+    const event = {
+      kind: "personal_event", eventType: "meal", action, object,
+      occurredOn: parseRelativeDate(when, recordedAt),
+      timeExpression: when, sourceText: value, sourceTurn,
+      sourceRecordedAt: recordedAt || new Date().toISOString(),
+      source: "user-reported", verification: "not_independently_verified"
+    };
+    const key = [event.eventType, event.action, normalize(event.object), event.occurredOn].join("|");
+    personalEvents.set(key, event);
+    while (personalEvents.size > MAX_FACTS) personalEvents.delete(personalEvents.keys().next().value);
+    return 1;
+  }
+  function recallPersonalEvent(question) {
+    const normalized = normalize(question);
+    if (!/\b(?:ел|ела|обедал|обедала|питался|питалась|кушал|кушала)\b/u.test(normalized)
+      || !/\bя\b/u.test(normalized)) return null;
+    const requestedDate = /\bпозавчера\b/u.test(normalized) ? parseRelativeDate("позавчера")
+      : /\bвчера\b/u.test(normalized) ? parseRelativeDate("вчера") : null;
+    const tokens = normalized.split(" ").filter(word => !new Set(["питался","питалась","ел","ела","обедал","обедала","кушал","кушала","ли","я","вчера","сегодня","позавчера","что","чем","на","обед"]).has(word));
+    const stem = word => word.replace(/(?:ом|ем|ой|ей|ами|ями|ах|ях|ов|ев|а|я|у|ю|е|ы|и)$/u, "");
+    const candidates = [...personalEvents.values()].filter(event => {
+      if (requestedDate && event.occurredOn !== requestedDate) return false;
+      const objectWords = normalize(event.object).split(" ").map(stem).filter(word => word.length > 2);
+      return objectWords.length > 0 && objectWords.some(word => tokens.some(token => stem(token) === word));
+    });
+    if (candidates.length !== 1) return null;
+    const event = candidates[0];
+    const dateLabel = event.timeExpression === "вчера" ? "вчера" : event.timeExpression === "позавчера" ? "позавчера" : "сегодня";
+    return {
+      text: "Да. Ты сообщал, что " + dateLabel + " " + event.action + " " + event.object
+        + ". Я опираюсь на твоё сообщение, а не на независимую проверку.",
+      event
+    };
+  }
+
   function addTurn(role, text, metadata = {}) {
     const value = clean(text);
     if (!value) return;
@@ -177,7 +231,7 @@
     if (metadata.onceKey) onceKeys.add(metadata.onceKey);
     // Loading/progress messages are not part of the meaningful conversation.
     if (role === "assistant" && /^(сейчас (определю|попробую)|приняла\. ищу|сохраняю текущие координаты|прокладываю путь|ищу точку)/i.test(value)) return;
-    const turn = { role, text: value, topic: metadata.topic || currentTopic || null, timestamp: ++sequence };
+    const turn = { role, text: value, topic: metadata.topic || currentTopic || null, timestamp: ++sequence, createdAt: new Date().toISOString() };
     turns.push(turn);
     persistTurn(turn);
     if (role === "assistant") {
@@ -188,6 +242,7 @@
     while (turns.length > MAX_TURNS) turns.shift();
     if (role === "user") {
       extractUserFacts(value, turn.timestamp);
+      extractPersonalEvents(value, turn.timestamp, turn.createdAt);
       root.dialogueKnowledge?.submitDialogueClaims?.(turn, [...facts.values()], dialogueSession);
     }
     if (metadata.topic) currentTopic = clean(metadata.topic);
@@ -206,6 +261,11 @@
       ].filter(Boolean).join("\n")
     };
   }
+  function isTechnicalFallback(value) {
+    const text = String(value || "").trim();
+    return /^по запросу\s+.+\s+генератор не наш[её]л достаточн\w+ подтвержденн\w+ фактов/iu.test(text)
+      || /^(?:обработка запроса не завершилась|для этого запроса не удалось сформировать ответ из подтверждённых фактов)/iu.test(text);
+  }
   function getSummary() {
     const userTurns = turns.filter(turn => turn.role === "user").slice(-8);
     const assistantTurns = turns.filter(turn => turn.role === "assistant").slice(-6);
@@ -223,7 +283,7 @@
     return {
       topic: currentTopic,
       persistenceAvailable,
-      recentDialogue: turns.slice(-20).map(turn => ({ role: turn.role, text: turn.text })),
+      recentDialogue: turns.filter(turn => turn.role !== "assistant" || !isTechnicalFallback(turn.text)).slice(-20).map(turn => ({ role: turn.role, text: turn.text })),
       userMessages: uniqueUserTurns.slice(-12),
       latestAnswer: meaningfulAssistant.at(-1)?.text || "",
       facts: [...facts.values()].slice(-8)
@@ -281,7 +341,7 @@
   }
 
   root.conversationMemory = Object.freeze({
-    ready, addTurn, getContext, getSummary, resolveFollowUp, resolveAssistantReply,
+    ready, addTurn, getContext, getSummary, resolveFollowUp, resolveAssistantReply, recallPersonalEvent,
     setTopic(topic) { if (topic) currentTopic = clean(topic); },
     setKnowledgeContext(context) {
       knowledgeContext = context && typeof context === "object"
@@ -292,6 +352,6 @@
     getKnowledgeContext() {
       return knowledgeContext ? { ...knowledgeContext, items: [...knowledgeContext.items] } : null;
     },
-    clear() { turns.length = 0; facts.clear(); onceKeys.clear(); currentTopic = null; lastAssistantAct = null; knowledgeContext = null; }
+    clear() { turns.length = 0; facts.clear(); personalEvents.clear(); onceKeys.clear(); currentTopic = null; lastAssistantAct = null; knowledgeContext = null; }
   });
 })();

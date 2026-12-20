@@ -266,26 +266,42 @@
     return /^по запросу\s+.+\s+генератор не наш[её]л достаточн\w+ подтвержденн\w+ фактов/iu.test(text)
       || /^(?:обработка запроса не завершилась|для этого запроса не удалось сформировать ответ из подтверждённых фактов)/iu.test(text);
   }
-  function getSummary() {
-    const userTurns = turns.filter(turn => turn.role === "user").slice(-8);
-    const assistantTurns = turns.filter(turn => turn.role === "assistant").slice(-6);
-    const meaningfulAssistant = assistantTurns.filter(turn =>
-      !/^(привет!|всегда пожалуйста|я здесь и готова помочь|не совсем поняла|пока не нашла|не удалось обработать)/i.test(turn.text)
-    );
-    const uniqueUserTurns = [];
+  function summarizeDialogue() {
+    const userTurns = turns.filter(turn => turn.role === "user").slice(-16);
+    const candidates = [];
     const seen = new Set();
     for (const turn of userTurns) {
-      const key = normalize(turn.text);
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      uniqueUserTurns.push(turn.text);
+      for (const clause of splitIntoClauses(turn.text)) {
+        const normalized = normalize(clause);
+        if (!normalized || seen.has(normalized) || normalized.length < 18) continue;
+        if (/^(привет|здравствуй|доброе утро|добрый вечер|спасибо|благодарю|ок|хорошо|понятно)\b/u.test(normalized)) continue;
+        if (/^(?:что ты помнишь|о чем мы говорили|про что мы говорили|что я тебе говорил)\b/u.test(normalized)) continue;
+        seen.add(normalized);
+        candidates.push({ text: clause, timestamp: turn.timestamp });
+      }
     }
+    if (!candidates.length) return "";
+    // Keep a few representative user statements, not a transcript.
+    const ranked = candidates.map(item => {
+      const normalized = normalize(item.text);
+      const lengthScore = Math.min(normalized.length, 110) / 110;
+      const questionPenalty = /[?？]$/.test(item.text) ? 0.12 : 0;
+      const commandPenalty = /^(?:сделай|добавь|удали|исправь|покажи|открой|запусти)\b/iu.test(item.text) ? 0.18 : 0;
+      return { ...item, score: lengthScore - questionPenalty - commandPenalty };
+    }).sort((a, b) => b.score - a.score || b.timestamp - a.timestamp);
+    const selected = ranked.slice(0, 3).sort((a, b) => a.timestamp - b.timestamp);
+    const compact = selected.map(item => item.text.replace(/[.!?]+$/u, "").trim())
+      .map(value => value.length > 105 ? value.slice(0, 102).trimEnd() + "…" : value);
+    if (compact.length === 1) return compact[0] + ".";
+    if (compact.length === 2) return compact[0] + "; также " + compact[1] + ".";
+    return compact[0] + "; кроме того, " + compact[1] + " и " + compact[2] + ".";
+  }
+
+  function getSummary() {
     return {
       topic: currentTopic,
       persistenceAvailable,
-      recentDialogue: turns.filter(turn => turn.role !== "assistant" || !isTechnicalFallback(turn.text)).slice(-20).map(turn => ({ role: turn.role, text: turn.text })),
-      userMessages: uniqueUserTurns.slice(-12),
-      latestAnswer: meaningfulAssistant.at(-1)?.text || "",
+      essence: summarizeDialogue(),
       facts: [...facts.values()].slice(-8)
     };
   }

@@ -25,7 +25,11 @@
         "name": "Knowcraft",
         "subject": "Knowcraft",
         "kind": "персональный инструмент для обучения и развития через практику, в котором прогресс подтверждается фактами выполненных действий, а игровые механики помогают поддерживать интерес",
-        "properties": {},
+        "properties": {
+          "purpose": "обучение и развитие через практику",
+          "progress_evidence": "факты выполненных действий",
+          "gameplay_role": "игровые механики помогают поддерживать интерес"
+        },
         "grammar": {
           "gender": "m",
           "forms": [
@@ -61,7 +65,13 @@
         "name": "Комплекс",
         "subject": "Комплекс",
         "kind": "виртуальный помощник проекта Knowcraft, который помогает новым игрокам освоиться, разобраться в основных механиках игры и сделать первые шаги",
-        "properties": {},
+        "properties": {
+          "role": "виртуальный помощник проекта Knowcraft",
+          "helps_new_players": true,
+          "helps_understand_game_mechanics": true,
+          "helps_take_first_steps": true,
+          "grammatical_gender": "feminine"
+        },
         "grammar": {
           "gender": "f",
           "forms": [
@@ -136,6 +146,28 @@
       "verification": {
         "status": "verified",
         "review": "source-audit-2026-12-19"
+      },
+      "facts": {
+        "name": "Комплекс",
+        "subject": "доступные Комплексу данные",
+        "kind": "снимок состояния игрового мира, передаваемый игровым помощнику",
+        "properties": {
+          "receives_robot_coordinates": true,
+          "receives_robot_cell": true,
+          "receives_robot_direction": true,
+          "local_map_radius_cells": 16,
+          "receives_rock_and_crystal_markers": true,
+          "receives_mining_state": true,
+          "receives_scan_state": true,
+          "receives_map_dimensions": true,
+          "receives_map_revision": true,
+          "receives_loaded_robot_attributes": true,
+          "has_computer_screen_access": false,
+          "observes_outside_knowcraft": false,
+          "receives_keyboard_events": false,
+          "receives_mouse_events": false,
+          "receives_full_action_history": false
+        }
       }
     },
     {
@@ -163,6 +195,26 @@
       "verification": {
         "status": "verified",
         "review": "source-audit-2026-12-19"
+      },
+      "facts": {
+        "name": "игрок",
+        "subject": "игрок",
+        "kind": "пользователь, который управляет роботом в игровом мире Knowcraft",
+        "properties": {
+          "role": "player",
+          "controls": "robot",
+          "game_world": "Knowcraft"
+        },
+        "grammar": {
+          "gender": "m",
+          "forms": [
+            "игрок",
+            "игрока",
+            "игроку",
+            "игроком",
+            "игроке"
+          ]
+        }
       }
     },
     {

@@ -112,18 +112,18 @@
     return pieces.join(" ").trim() || null;
   }
 
-  async function realizeStructure(structure) {
+  async function realizeStructure(structure, embedded = false) {
     const grammar = root.russianGrammar;
     if (!grammar) return null;
     if (structure?.category === "ConjS") {
       const parts = [];
       for (const member of structure.members) {
-        const sentence = await realizeStructure(member);
+        const sentence = await realizeStructure(member, true);
         if (!sentence) return null;
         parts.push(sentence.replace(/[.!?]+$/u, ""));
       }
       const text = coordinate(parts, structure.conjunction);
-      return text ? capitalize(text) + "." : null;
+      return text ? (embedded ? text : capitalize(text) + ".") : null;
     }
     const clause = structure?.category === "S" ? structure.clause
       : structure?.category === "Cl" ? structure : null;
@@ -149,6 +149,7 @@
 
     let sentence = [subject, predicate].filter(Boolean).join(" ").trim();
     if (!sentence) return null;
+    if (embedded) return sentence;
     sentence = capitalize(sentence);
     const punctuation = [".", "?", "!"].includes(clause.punctuation) ? clause.punctuation : ".";
     return sentence + punctuation;

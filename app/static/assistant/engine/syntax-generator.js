@@ -52,7 +52,9 @@
     let finiteVerb = null;
     let auxiliary = "";
 
-    if (vp.mood === "imperative") {
+    if (vp.mood === "infinitive") {
+      finiteVerb = await morphology.inflect(lexicalVerb.lemma, { form: "infinitive" });
+    } else if (vp.mood === "imperative") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, {
         form: "imperative", number
       });
@@ -101,9 +103,18 @@
     for (let index = 0; index < vp.complements.length; index += 1) {
       const frame = vp.verb.complements[index];
       const complement = vp.complements[index];
-      const text = await grammar.realizeNP(complement, frame.case);
+      let text = null;
+      if (frame.category === "VP") {
+        text = await realizeVerbPhrase({ ...complement, mood: "infinitive" }, agreement);
+      } else if (frame.category === "S") {
+        const clause = await realizeStructure(complement, true);
+        text = clause ? [frame.conjunction || "что", clause].join(" ") : null;
+      } else {
+        text = await grammar.realizeNP(complement, frame.case);
+        if (text && frame.preposition) text = frame.preposition + " " + text;
+      }
       if (!text) return null;
-      complementTexts.push([frame.preposition, text].filter(Boolean).join(" "));
+      complementTexts.push(text);
     }
 
     const postModifiers = [];

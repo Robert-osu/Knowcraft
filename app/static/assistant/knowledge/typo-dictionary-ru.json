@@ -1,5 +1,5 @@
 {
-  "version": 13,
+  "version": 14,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -518,25 +518,6 @@
       "pastStem": "да",
       "paradigm": {
         "verb": {
-          "present": {
-            "1-singular": "дам",
-            "2-singular": "дашь",
-            "3-singular": "даст",
-            "1-plural": "дадим",
-            "2-plural": "дадите",
-            "3-plural": "дадут"
-          },
-          "past": {
-            "masculine": "дал",
-            "feminine": "дала",
-            "neuter": "дало",
-            "plural": "дали"
-          },
-          "imperative": {
-            "singular": "дай",
-            "plural": "дайте"
-          },
-          "infinitive": "дать",
           "principalParts": {
             "specialClass": "dat6",
             "specialStem": "да"
@@ -645,7 +626,7 @@
     }
   ],
   "morphologySchema": {
-    "version": 5,
+    "version": 6,
     "paradigmShape": {
       "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}; optional stemAlternations.{singular|plural}.{case}, endingVariants.{singular|plural}.{case}.{unstressed|stressed}, and stressSchema",
       "adjective": "paradigm.adjective.full.{masculine|feminine|neuter|plural}.{case}; optional short, comparative and superlative",

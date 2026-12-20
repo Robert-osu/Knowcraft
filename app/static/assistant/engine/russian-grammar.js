@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=3";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "Det", "Num", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP", "AdvCl", "Participle", "Gerund"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "Det", "Quant", "Predet", "Num", "Card", "Ord", "DAP", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP", "AdvCl", "Participle", "Gerund"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -219,6 +219,81 @@
     if (determiner?.category !== "Det" || nounPhrase?.category !== "CN") return null;
     return node("CN", { ...nounPhrase, determiner });
   }
+  function mkQuant(lemma, options = {}) {
+    if (!lemma && options.kind !== "article") return null;
+    return node("Quant", { lemma: lemma ? normalize(lemma) : null, kind: options.kind || "lexical", forms: options.forms ? Object.freeze({ ...options.forms }) : null, number: options.number || null });
+  }
+  function mkPredet(lemma, options = {}) {
+    if (!lemma) return null;
+    return node("Predet", { lemma: normalize(lemma), forms: options.forms ? Object.freeze({ ...options.forms }) : null });
+  }
+  function mkDetQuant(quant, numeral) {
+    if (quant?.category !== "Quant" || numeral?.category !== "Num") return null;
+    return node("Det", { quant, numeral, agreement: Object.freeze({ number: numeral.number || (numeral.value === 1 ? "singular" : "plural") }) });
+  }
+  function mkDetQuantOrd(quant, numeral, ordinal) {
+    const det = mkDetQuant(quant, numeral);
+    if (!det || ordinal?.category !== "Ord") return null;
+    return node("Det", { ...det, ordinal });
+  }
+  function mkNumSg() { return node("Num", { number: "singular", size: "one", surface: "" }); }
+  function mkNumPl() { return node("Num", { number: "plural", size: "all", surface: "" }); }
+  function mkNumCard(card) {
+    if (card?.category !== "Card" || card.value == null) return null;
+    return node("Num", { value: card.value, number: Number(card.value) === 1 ? "singular" : "plural", card });
+  }
+  function mkCard(kind, value, surface = null) {
+    if (!["digits", "decimal", "numeral"].includes(kind) || value == null) return null;
+    const numeric = Number(value);
+    return node("Card", { kind, value: Number.isFinite(numeric) ? numeric : null, surface: surface == null ? String(value) : String(surface) });
+  }
+  function mkNumDigits(value) { return mkCard("digits", value); }
+  function mkNumDecimal(value) { return mkCard("decimal", value); }
+  function mkNumNumeral(value) { return mkCard("numeral", value?.category === "Numeral" ? value.value : value, value?.surface || value?.text || null); }
+  function mkOrd(kind, value, surface = null) {
+    if (!["digits", "numeral", "superlative", "numeral-superlative"].includes(kind) || value == null) return null;
+    return node("Ord", { kind, value: value?.lemma || value?.value || value, surface: surface || value?.surface || value?.text || null });
+  }
+  function mkOrdDigits(value) { return mkOrd("digits", value); }
+  function mkOrdNumeral(value) { return mkOrd("numeral", value); }
+  function mkOrdSuperl(adjective) { return adjective?.category === "A" ? mkOrd("superlative", adjective) : null; }
+  function mkOrdNumeralSuperl(numeral, adjective) {
+    return adjective?.category === "A" ? mkOrd("numeral-superlative", adjective, numeral?.surface || numeral?.text || null) : null;
+  }
+  function mkIndefArt() { return mkQuant(null, { kind: "indefinite-article" }); }
+  function mkDefArt() { return mkQuant(null, { kind: "definite-article" }); }
+  function mkPossPron(pronoun) {
+    if (pronoun?.category !== "Pron") return null;
+    const forms = {
+      я: { masculine: "мой", feminine: "моя", neuter: "моё", plural: "мои" },
+      ты: { masculine: "твой", feminine: "твоя", neuter: "твоё", plural: "твои" },
+      он: { masculine: "его", feminine: "его", neuter: "его", plural: "его" },
+      она: { masculine: "её", feminine: "её", neuter: "её", plural: "её" },
+      оно: { masculine: "его", feminine: "его", neuter: "его", plural: "его" },
+      мы: { masculine: "наш", feminine: "наша", neuter: "наше", plural: "наши" },
+      вы: { masculine: "ваш", feminine: "ваша", neuter: "ваше", plural: "ваши" },
+      они: { masculine: "их", feminine: "их", neuter: "их", plural: "их" }
+    }[pronoun.lemma];
+    return forms ? mkQuant(pronoun.lemma, { kind: "possessive", forms }) : null;
+  }
+  function mkPN(text, options = {}) {
+    if (!text) return null;
+    return node("PN", { text: String(text), gender: options.gender || "masculine", number: options.number || "singular", animate: Boolean(options.animate), forms: options.forms ? Object.freeze({ ...options.forms }) : null });
+  }
+  function mkUsePN(properName) {
+    return properName?.category === "PN" ? node("NP", { properName, text: properName.text, grammaticalCase: "nominative", caseExplicit: false, agreement: normalizeFeatures({ person: 3, number: properName.number, gender: properName.gender }), animate: properName.animate }) : null;
+  }
+  function mkUsePron(pronoun) { return pronoun?.category === "Pron" ? mkNP(pronoun) : null; }
+  function mkDetNP(determiner) {
+    if (determiner?.category !== "Det") return null;
+    const agreement = determiner.agreement || { person: 3, number: "singular", gender: "neuter" };
+    return node("NP", { detOnly: determiner, grammaticalCase: "nominative", caseExplicit: false, agreement: normalizeFeatures(agreement), animate: false });
+  }
+  function mkDetCNNP(determiner, commonNoun) {
+    if (determiner?.category !== "Det" || commonNoun?.category !== "CN") return null;
+    return mkNP(mkDetCN(determiner, commonNoun), { number: determiner.agreement?.number });
+  }
+
 
   function realizeDeterminer(determiner, agreement, grammaticalCase, animate) {
     const number = agreement.number || "singular";
@@ -266,6 +341,85 @@
     });
   }
 
+
+  function mkUseN2(noun) {
+    if (noun?.category !== "N2") return null;
+    return node("CN", { head: noun.head, modifiers: Object.freeze([]), relationalComplements: Object.freeze([]), implicitRelationalFrame: noun.complement });
+  }
+  function mkUse2N3(noun) {
+    if (noun?.category !== "N3") return null;
+    return node("N2", { head: noun.head, complement: noun.complements[0], sourceN3: noun, omittedComplement: 1 });
+  }
+  function mkUse3N3(noun) {
+    if (noun?.category !== "N3") return null;
+    return node("N2", { head: noun.head, complement: noun.complements[1], sourceN3: noun, omittedComplement: 0 });
+  }
+  function mkAdjCN(adjectivePhrase, commonNoun) {
+    if (adjectivePhrase?.category !== "AP" || commonNoun?.category !== "CN") return null;
+    const adjectives = (adjectivePhrase.members || []).filter(item => item?.category === "A");
+    if (adjectives.length !== (adjectivePhrase.members || []).length) return null;
+    return node("CN", { ...commonNoun, modifiers: Object.freeze([...adjectives, ...(commonNoun.modifiers || [])]) });
+  }
+  function mkAdvCN(commonNoun, adverb) {
+    if (commonNoun?.category !== "CN" || !["Adv", "PP"].includes(adverb?.category)) return null;
+    return node("CN", { ...commonNoun, postModifiers: Object.freeze([...(commonNoun.postModifiers || []), adverb]) });
+  }
+  function mkSentCN(commonNoun, sentenceComplement) {
+    if (commonNoun?.category !== "CN" || sentenceComplement?.category !== "S") return null;
+    return node("CN", { ...commonNoun, sententialComplements: Object.freeze([...(commonNoun.sententialComplements || []), sentenceComplement]) });
+  }
+  function mkApposCN(commonNoun, apposition) {
+    if (commonNoun?.category !== "CN" || apposition?.category !== "NP") return null;
+    return node("CN", { ...commonNoun, appositions: Object.freeze([...(commonNoun.appositions || []), apposition]) });
+  }
+  function mkPossNP(commonNoun, possessor) {
+    if (commonNoun?.category !== "CN" || possessor?.category !== "NP") return null;
+    return node("CN", { ...commonNoun, relationalComplements: Object.freeze([...(commonNoun.relationalComplements || []), Object.freeze({ frame: { case: "genitive", role: "possessor" }, phrase: possessor })]) });
+  }
+  function mkPartNP(commonNoun, whole) {
+    if (commonNoun?.category !== "CN" || whole?.category !== "NP") return null;
+    return node("CN", { ...commonNoun, relationalComplements: Object.freeze([...(commonNoun.relationalComplements || []), Object.freeze({ frame: { case: "genitive", semanticCase: "partitive", role: "whole" }, phrase: whole })]) });
+  }
+  function mkMassNP(commonNoun) {
+    if (commonNoun?.category !== "CN") return null;
+    return mkNP(commonNoun, { number: "singular" });
+  }
+  function mkPredetNP(predeterminer, nounPhrase) {
+    if (predeterminer?.category !== "Predet" || nounPhrase?.category !== "NP") return null;
+    return node("NP", { ...nounPhrase, predeterminers: Object.freeze([...(nounPhrase.predeterminers || []), predeterminer]) });
+  }
+  function mkAdvNP(nounPhrase, adverb) {
+    if (nounPhrase?.category !== "NP" || !["Adv", "PP"].includes(adverb?.category)) return null;
+    return node("NP", { ...nounPhrase, postModifiers: Object.freeze([...(nounPhrase.postModifiers || []), adverb]) });
+  }
+  function mkExtAdvNP(nounPhrase, adverb) {
+    const result = mkAdvNP(nounPhrase, adverb);
+    return result ? node("NP", { ...result, postModifiers: Object.freeze(result.postModifiers.map(item => Object.freeze({ ...item, extended: true }))) }) : null;
+  }
+  function mkPPartNP(nounPhrase, transitiveVerb) {
+    if (nounPhrase?.category !== "NP" || transitiveVerb?.category !== "V2") return null;
+    const participle = mkParticiple(transitiveVerb, { form: "passive-past" });
+    return participle ? node("NP", { ...nounPhrase, postModifiers: Object.freeze([...(nounPhrase.postModifiers || []), participle]) }) : null;
+  }
+  function mkRelNP(nounPhrase, relativeClause) {
+    if (nounPhrase?.category !== "NP" || !["RCl", "RS"].includes(relativeClause?.category)) return null;
+    return node("NP", { ...nounPhrase, relativeClauses: Object.freeze([...(nounPhrase.relativeClauses || []), relativeClause]) });
+  }
+  function mkCountNP(determiner, nounPhrase) {
+    if (determiner?.category !== "Det" || nounPhrase?.category !== "NP") return null;
+    return node("NP", { ...nounPhrase, countedBy: determiner, partitiveMarker: "из" });
+  }
+  function mkAdjDAP(dap, adjectivePhrase) {
+    if (dap?.category !== "DAP" || adjectivePhrase?.category !== "AP") return null;
+    return node("DAP", { ...dap, adjectivePhrase });
+  }
+  function mkDetDAP(determiner) {
+    return determiner?.category === "Det" ? node("DAP", { determiner }) : null;
+  }
+  function mkQuantityNP(decimal, unit) {
+    if (decimal?.category !== "Card" || unit?.category !== "MU") return null;
+    return node("NP", { quantity: decimal, unit, grammaticalCase: "nominative", agreement: normalizeFeatures({ person: 3, number: "singular", gender: "masculine" }), animate: false });
+  }
   function mkComplN2(noun, complementNP) {
     if (noun?.category !== "N2" || complementNP?.category !== "NP") return null;
     return node("CN", {

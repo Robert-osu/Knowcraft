@@ -163,6 +163,7 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         self.assertTrue(result["stored"])
         self.assertEqual(result["stance"], "refutes")
         self.assertEqual(result["assessment_status"], "pending")
+        self.assertEqual(result["content_assessment"], "structurally_aligned_pending_review")
         evidence = self.db.query(GraphEvidence).one()
         self.assertEqual(evidence.stance, "refutes")
         details = __import__("json").loads(evidence.details_json)

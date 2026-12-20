@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=3";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "Det", "Quant", "Predet", "Num", "Card", "Ord", "DAP", "Numeral", "Digits", "Decimal", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "ClSlash", "SSlash", "Imp", "S", "RS", "IP", "IAdv", "IComp", "IDet", "IQuant", "QVP", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "ConjRS", "Utt", "PConj", "Voc", "Phr", "Text", "AP", "AdvCl", "Participle", "Gerund", "AdA", "AdN", "CAdv", "Subj", "PConj", "Voc", "Interj"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "Det", "Quant", "Predet", "Num", "Card", "Ord", "DAP", "Numeral", "Digits", "Decimal", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "ClSlash", "SSlash", "Imp", "S", "RS", "IP", "IAdv", "IComp", "IDet", "IQuant", "QVP", "RP", "RCl", "QCl", "QS", "Conj", "DConj", "ConjVP", "ConjS", "ConjRS", "Utt", "PConj", "Voc", "Phr", "Text", "AP", "AdvCl", "Participle", "Gerund", "AdA", "AdN", "CAdv", "Subj", "PConj", "Voc", "Interj"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -211,9 +211,9 @@
     return noun ? numeral + " " + noun : null;
   }
 
-  function mkDet(lemma) {
+  function mkDet(lemma, options = {}) {
     const normalized = normalize(lemma);
-    return ["этот", "мой"].includes(normalized) ? node("Det", { lemma: normalized }) : null;
+    return normalized ? node("Det", { lemma: normalized, number: options.number || null, forms: options.forms ? Object.freeze({ ...options.forms }) : null }) : null;
   }
 
   function mkDetCN(determiner, nounPhrase) {
@@ -360,7 +360,11 @@
       "этот": { singular: { masculine: { nominative: "этот", genitive: "этого", dative: "этому", accusative: animate ? "этого" : "этот", instrumental: "этим", prepositional: "этом" }, feminine: { nominative: "эта", genitive: "этой", dative: "этой", accusative: "эту", instrumental: "этой", prepositional: "этой" }, neuter: { nominative: "это", genitive: "этого", dative: "этому", accusative: "это", instrumental: "этим", prepositional: "этом" } }, plural: { all: { nominative: "эти", genitive: "этих", dative: "этим", accusative: animate ? "этих" : "эти", instrumental: "этими", prepositional: "этих" } } },
       "мой": { singular: { masculine: { nominative: "мой", genitive: "моего", dative: "моему", accusative: animate ? "моего" : "мой", instrumental: "моим", prepositional: "моём" }, feminine: { nominative: "моя", genitive: "моей", dative: "моей", accusative: "мою", instrumental: "моей", prepositional: "моей" }, neuter: { nominative: "моё", genitive: "моего", dative: "моему", accusative: "моё", instrumental: "моим", prepositional: "моём" } }, plural: { all: { nominative: "мои", genitive: "моих", dative: "моим", accusative: animate ? "моих" : "мои", instrumental: "моими", prepositional: "моих" } } }
     };
-    return tables[determiner?.lemma]?.[number]?.[number === "plural" ? "all" : gender]?.[grammaticalCase] || null;
+    const fixed = tables[determiner?.lemma]?.[number]?.[number === "plural" ? "all" : gender]?.[grammaticalCase];
+    if (fixed) return fixed;
+    const supplied = determiner?.forms?.[number === "plural" ? "plural" : gender]?.[grammaticalCase] || determiner?.forms?.[grammaticalCase];
+    if (supplied) return supplied;
+    return determiner?.lemma ? await root.morphologyEngine?.inflect?.(determiner.lemma, { partOfSpeech: "adjective", case: grammaticalCase, number, gender, animate }) : null;
   }
   function mkN2(lemma, complement = { case: "genitive" }, lexical = {}) {
     const head = lemma?.category === "N" ? lemma : mkN(lemma, lexical);
@@ -617,7 +621,7 @@
     almost_AdA:["AdA","почти"], quite_AdA:["AdA","довольно"], so_AdA:["AdA","так"], too_AdA:["AdA","слишком"], very_AdA:["AdA","очень"], always_AdV:["AdV","всегда"], almost_AdN:["AdN","почти"], at_least_AdN:["AdN","по меньшей мере"], at_most_AdN:["AdN","самое большее"],
     although_Subj:["Subj","хотя"], because_Subj:["Subj","потому что"], if_Subj:["Subj","если"], that_Subj:["Subj","что"], when_Subj:["Subj","когда"],
     how_IAdv:["IAdv","как"], how8much_IAdv:["IAdv","сколько"], when_IAdv:["IAdv","когда"], where_IAdv:["IAdv","где"], why_IAdv:["IAdv","почему"],
-    but_PConj:["PConj","но"], otherwise_PConj:["PConj","иначе"], therefore_PConj:["PConj","следовательно"], please_Voc:["Voc","пожалуйста"], yes_Utt:["Utt","да"], no_Utt:["Utt","нет"], language_title_Utt:["Utt","русский"]
+    but_PConj:["PConj","но"], otherwise_PConj:["PConj","иначе"], therefore_PConj:["PConj","следовательно"], please_Voc:["Voc","пожалуйста"], yes_Utt:["Utt","да"], no_Utt:["Utt","нет"], language_title_Utt:["Utt","русский"], all_Predet:["Predet","весь"], only_Predet:["Predet","только"], most_Predet:["Predet","большинство"], not_Predet:["Predet","не"], every_Det:["Det","каждый"], few_Det:["Det","немногие"], many_Det:["Det","многие"], much_Det:["Det","много"], someSg_Det:["Det","некоторый"], somePl_Det:["Det","некоторые"], everybody_NP:["NP","все"], everything_NP:["NP","всё"], somebody_NP:["NP","кто-то"], something_NP:["NP","что-то"], nobody_NP:["NP","никто"], nothing_NP:["NP","ничто"], quite_Adv:["Adv","довольно"], less_CAdv:["CAdv","менее"], more_CAdv:["CAdv","более"], as_CAdv:["CAdv","так же"], this_Quant:["Quant","этот"], that_Quant:["Quant","тот"], no_Quant:["Quant","никакой"], which_IQuant:["IQuant","который"], how8many_IDet:["IDet","сколько"], and_Conj:["Conj","и"], or_Conj:["Conj","или"], both7and_DConj:["DConj","как…так и"], either7or_DConj:["DConj","либо…либо"], if_then_Conj:["Conj","если…то"], can_VV:["VV","мочь"], can8know_VV:["VV","уметь"], want_VV:["VV","хотеть"], have_V2:["V2","иметь"]
   });
   const STRUCTURAL_PRONOUNS = Object.freeze({i_Pron:"я",we_Pron:"мы",youSg_Pron:"ты",youPl_Pron:"вы",youPol_Pron:"вы",he_Pron:"он",she_Pron:"она",it_Pron:"оно",they_Pron:"они"});
   const STRUCTURAL_IP = Object.freeze({whatSg_IP:["что","singular","neuter"],whatPl_IP:["что","plural","neuter"],whoSg_IP:["кто","singular","masculine"],whoPl_IP:["кто","plural","masculine"]});
@@ -631,6 +635,17 @@
     if(category==="AdV")return mkAdV(text);
     if(["AdA","AdN","Subj","IAdv","PConj","Voc"].includes(category))return node(category,{text});
     if(category==="Utt")return node("Utt",{sourceCategory:"Interj",value:node("Interj",{text})});
+    if(category==="Predet")return mkPredet(text);
+    if(category==="Det")return mkDet(text);
+    if(category==="Quant")return mkQuant(text);
+    if(category==="NP")return node("NP",{text,grammaticalCase:"nominative",caseExplicit:false,agreement:Object.freeze({person:3,number:"singular",gender:"masculine"}),animate:!["всё","ничто","что-то"].includes(text)});
+    if(category==="CAdv")return node("CAdv",{text,marker:name==="as_CAdv"?"как и":"чем"});
+    if(category==="Conj")return node("Conj",{text,second:name==="if_then_Conj"?"то":null,agreement:text==="и"?"plural":"singular"});
+    if(category==="DConj")return node("DConj",{first:text.split("…")[0],second:text.split("…")[1],distributive:true});
+    if(category==="IQuant")return mkIQuant(text);
+    if(category==="IDet")return node("IDet",{quantifier:mkIQuant("сколько"),numeral:mkNumPl(),surface:text});
+    if(category==="VV")return mkVV(text);
+    if(category==="V2")return mkV2(text);
     return null;
   }
 
@@ -1667,6 +1682,7 @@
       if (form) return finishNP(form);
       return finishNP(targetCase === "nominative" ? np.properName.text : null);
     }
+    if (np.text) return finishNP(targetCase === "nominative" ? np.text : null);
     if (np.quantity) {
       const value = np.quantity.surface || String(np.quantity.value ?? "");
       const unit = np.unit.text || np.unit.lemma || "";

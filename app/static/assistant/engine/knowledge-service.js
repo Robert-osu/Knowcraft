@@ -994,7 +994,7 @@
     let proofFormula = null;
     if (!proofTree) {
       const formulaCandidates = await retrieveFormulaCandidates(question);
-      proofFormula = formulaCandidates.find(item => item?.evaluation?.explanation) || null;
+      proofFormula = formulaCandidates.find(item => item?.evaluation?.explanation && Number(item.match_score || 0) >= 0.35) || null;
       proofTree = proofFormula?.evaluation?.explanation || null;
     }
     if (proofTree) {

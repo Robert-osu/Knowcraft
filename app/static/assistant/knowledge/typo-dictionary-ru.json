@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -265,6 +265,177 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-hard"
+    },
+    {
+      "lemma": "помощник",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard",
+      "animate": true
+    },
+    {
+      "lemma": "проект",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard"
+    },
+    {
+      "lemma": "игрок",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard",
+      "animate": true
+    },
+    {
+      "lemma": "механика",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "feminine",
+      "nounClass": "feminine-a"
+    },
+    {
+      "lemma": "шаг",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard"
+    },
+    {
+      "lemma": "игра",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "feminine",
+      "nounClass": "feminine-a"
+    },
+    {
+      "lemma": "обучение",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e"
+    },
+    {
+      "lemma": "развитие",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e"
+    },
+    {
+      "lemma": "практика",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "feminine",
+      "nounClass": "feminine-a"
+    },
+    {
+      "lemma": "факт",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard"
+    },
+    {
+      "lemma": "выполнение",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e"
+    },
+    {
+      "lemma": "действие",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e"
+    },
+    {
+      "lemma": "поддержание",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e"
+    },
+    {
+      "lemma": "интерес",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard"
+    },
+    {
+      "lemma": "инструмент",
+      "category": "assistant-generation",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard"
+    },
+    {
+      "lemma": "основной",
+      "category": "assistant-generation",
+      "partOfSpeech": "adjective"
+    },
+    {
+      "lemma": "игровой",
+      "category": "assistant-generation",
+      "partOfSpeech": "adjective"
+    },
+    {
+      "lemma": "виртуальный",
+      "category": "assistant-generation",
+      "partOfSpeech": "adjective"
+    },
+    {
+      "lemma": "персональный",
+      "category": "assistant-generation",
+      "partOfSpeech": "adjective"
+    },
+    {
+      "lemma": "учебный",
+      "category": "assistant-generation",
+      "partOfSpeech": "adjective"
+    },
+    {
+      "lemma": "первый",
+      "category": "assistant-generation",
+      "partOfSpeech": "adjective"
+    },
+    {
+      "lemma": "помогать",
+      "category": "assistant-generation",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "помога",
+      "pastStem": "помога"
+    },
+    {
+      "lemma": "разобраться",
+      "category": "assistant-generation",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "разбира",
+      "pastStem": "разбира",
+      "reflexive": true
+    },
+    {
+      "lemma": "освоиться",
+      "category": "assistant-generation",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "осваива",
+      "pastStem": "осваива",
+      "reflexive": true
+    },
+    {
+      "lemma": "сделать",
+      "category": "assistant-generation",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "сдела",
+      "pastStem": "сдела"
     }
   ]
 }

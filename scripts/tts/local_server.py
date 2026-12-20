@@ -125,7 +125,6 @@ def _load_model():
     model = importer.load_pickle("tts_models", "model")
     model.unpack_q_model()
     model.to(torch.device("cpu"))
-    model.eval()
     _model = model
     return _model
 

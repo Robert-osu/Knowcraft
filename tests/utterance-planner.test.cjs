@@ -52,6 +52,8 @@ const window = {
         const forms = {
           "робот:dative:singular": "роботу",
           "робот:accusative:singular": "робота",
+            "робот:genitive:singular": "робота",
+            "робот:genitive:plural": "роботов",
           "проект:dative:singular": "проекту",
           "проект:genitive:singular": "проекта",
           "проект:instrumental:singular": "проектом",
@@ -88,6 +90,8 @@ const window = {
           const forms = {
             "робот:dative:singular": "роботу",
             "робот:accusative:singular": "робота",
+            "робот:genitive:singular": "робота",
+            "робот:genitive:plural": "роботов",
             "проект:dative:singular": "проекту",
             "проект:genitive:singular": "проекта",
             "проект:instrumental:singular": "проектом",
@@ -276,6 +280,16 @@ async function run() {
   const разобратьсяVP = grammar.mkVP(разобратьсяVerb, [projectNP], { tense: "past" });
   assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, разобратьсяVP))),
     "Я разобрался в проекте.");
+  const robotCN = grammar.mkCN(grammar.mkN("робот", lexicon.робот));
+  const oneRobot = grammar.mkNP(grammar.mkNumCN(grammar.mkNum(1), robotCN));
+  const twoRobots = grammar.mkNP(grammar.mkNumCN(grammar.mkNum(2), robotCN));
+  const fiveRobots = grammar.mkNP(grammar.mkNumCN(grammar.mkNum(5), robotCN));
+  assert.equal(await grammar.realizeNP(oneRobot), "один робот");
+  assert.equal(await grammar.realizeNP(twoRobots), "два робота");
+  assert.equal(await grammar.realizeNP(fiveRobots), "пять роботов");
+  assert.equal(twoRobots.agreement.number, "plural");
+  assert.equal(grammar.mkNum(11), null);
+
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);
 

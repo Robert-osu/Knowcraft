@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=1";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "QCl", "QS", "ConjVP", "ConjS", "AP"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -134,6 +134,22 @@
     });
   }
 
+  function mkRP() { return node("RP"); }
+
+  function mkRCl(subject, predicate, options = {}) {
+    const kind = options.kind || "relative-subject";
+    if (!["relative-subject", "relative-object"].includes(kind) || predicate?.category !== "VP") return null;
+    if (kind === "relative-subject" && subject !== null) return null;
+    const complementIndex = Number.isInteger(options.complementIndex) ? options.complementIndex : -1;
+    if (kind === "relative-object" && (subject?.category !== "NP" || complementIndex < 0
+      || predicate.complements[complementIndex]?.category !== "RP")) return null;
+    return node("RCl", { kind, subject: subject || null, predicate, complementIndex });
+  }
+
+  function mkRelCN(noun, relativeClause) {
+    if (noun?.category !== "CN" || relativeClause?.category !== "RCl") return null;
+    return node("CN", { ...noun, relativeClauses: Object.freeze([...(noun.relativeClauses || []), relativeClause]) });
+  }
   function mkModCN(noun, modifier) {
     if (noun?.category !== "CN" || !["AP", "PP"].includes(modifier?.category)) return null;
     return node("CN", {
@@ -269,7 +285,7 @@
     const frames = verb.category === "V" ? [] : verb.complements;
     if (!Array.isArray(complements) || complements.length !== frames.length) return null;
     if (complements.some((item, index) => item?.category !== (frames[index].category || "NP")
-      && !(item?.category === "IP" && (frames[index].category || "NP") === "NP"))) return null;
+      && !(["IP", "RP"].includes(item?.category) && (frames[index].category || "NP") === "NP"))) return null;
     return node("VP", {
       verb,
       complements: Object.freeze(complements.slice()),
@@ -471,7 +487,7 @@
     categories: Object.freeze([...CATEGORIES]),
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkA2, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
+    mkN, mkA, mkA2, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
     mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS,
     realizeNP, realizePP
   });

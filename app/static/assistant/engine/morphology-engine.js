@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=24";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=25";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -284,6 +284,116 @@
     return value;
   }
 
+
+  function deriveVerbMorphology(entry) {
+    if(entry?.partOfSpeech!=="verb")return null;
+    const pp=entry.paradigm?.verb?.principalParts||{};
+    const explicit=pp.derivatives||{};
+    const reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(entry.lemma));
+    const special=pp.specialClass;
+    const derived={activePresent:null,passivePast:null,gerund:{imperfective:null,perfective:null}};
+    if(explicit.activePresentStem){
+      derived.activePresent={lemma:explicit.activePresentStem+"ий",reflexive};
+    } else if(pp.present1sg&&pp.present3sg){
+      const thirdPlural=stripReflexiveVerbForm(verb(entry,{person:3,number:"plural",tense:"present"})||"");
+      if(thirdPlural.length>1)derived.activePresent={lemma:thirdPlural.slice(0,-1)+"щий",reflexive};
+    }
+    if(explicit.passivePastFullStem){
+      derived.passivePast={
+        lemma:explicit.passivePastFullStem+"ый",
+        shortForms:explicit.passivePastShortStem?{
+          masculine:explicit.passivePastShortStem,
+          feminine:explicit.passivePastShortStem+"а",
+          neuter:explicit.passivePastShortStem+"о",
+          plural:explicit.passivePastShortStem+"ы"
+        }:null
+      };
+    } else if(!special&&pp.transitivity==="transitive"&&Number.isInteger(Number(pp.conjugationType))){
+      const ct=Number(pp.conjugationType), infs=pp.infinitiveStem||String(entry.lemma).replace(/(?:ся|сь)$/u,"").replace(/(?:ть|ти|чь)$/u,"");
+      const sg1=stripReflexiveVerbForm(pp.present1sg||""), sg3=stripReflexiveVerbForm(pp.present3sg||"");
+      const past=gfPastStems(entry,pp);
+      if(past){
+        const psgm=past.masculine;
+        let fullStem,shortStem;
+        if([9,11,12,14,15,16].includes(ct)){
+          fullStem=psgm.endsWith("л")?psgm.slice(0,-1)+"т":psgm+"т";shortStem=fullStem;
+        } else if(ct===4||(ct===5&&/[её]$/u.test(infs))){
+          fullStem=sg1+"енн";shortStem=sg1+"ен";
+        } else if([7,8].includes(ct)){
+          fullStem=sg3+"енн";shortStem=sg3+"ен";
+        } else if([3,10].includes(ct)){
+          fullStem=infs+"т";shortStem=fullStem;
+        } else {
+          fullStem=infs+"нн";shortStem=infs+"н";
+        }
+        if(fullStem)derived.passivePast={lemma:fullStem+"ый",shortForms:{
+          masculine:shortStem,feminine:shortStem+"а",neuter:shortStem+"о",plural:shortStem+"ы"
+        }};
+      }
+    }
+    if(typeof explicit.gerundImperfective==="string")derived.gerund.imperfective=explicit.gerundImperfective;
+    else if(pp.present1sg&&pp.present3sg){
+      const ct=Number(pp.conjugationType||0),infStem=pp.infinitiveStem||String(entry.lemma).replace(/(?:ся|сь)$/u,"").replace(/(?:ть|ти|чь)$/u,"");
+      const conjugation=pp.conjugation||"I";
+      const stem=conjugation==="II"
+        ? stripReflexiveVerbForm(pp.present3sg).replace(/(?:ит|ет|ёт)$/u,"")
+        : stripReflexiveVerbForm(pp.present1sg).replace(/[ую]$/u,"");
+      const gerund=ct===13?infStem+"я":stem+( /[жшчщ]$/u.test(stem)?"а":"я");
+      derived.gerund.imperfective=gerund+(reflexive?"сь":"");
+    }
+    if(typeof explicit.gerundPerfective==="string")derived.gerund.perfective=explicit.gerundPerfective;
+    else if(pp.present1sg&&pp.present3sg){
+      const past=gfPastStems(entry,pp)?.masculine;
+      if(past)derived.gerund.perfective=(past.endsWith("л")?past.slice(0,-1)+"вши":past+"ши")+(reflexive?"сь":"");
+    }
+    return derived;
+  }
+
+  function inflectDerivedVerbForm(entry, kind, features={}) {
+    const derived=deriveVerbMorphology(entry);
+    if(!derived)return null;
+    if(kind==="active-present"&&derived.activePresent){
+      const form=adjective(derived.activePresent.lemma,features);
+      return form?(derived.activePresent.reflexive?form+"ся":form):null;
+    }
+    if(kind==="passive-past"&&derived.passivePast){
+      if(features.form==="short"){
+        const short=derived.passivePast.shortForms;
+        return short?.[features.number==="plural"?"plural":features.gender||"masculine"]||null;
+      }
+      return adjective(derived.passivePast.lemma,features);
+    }
+    if(kind==="gerund-imperfective")return derived.gerund.imperfective;
+    if(kind==="gerund-perfective")return derived.gerund.perfective;
+    return null;
+  }
+
+  function addDerivedVerbForms(entry, add) {
+    const derived=deriveVerbMorphology(entry);
+    if(!derived)return;
+    for(const [kind,part] of [["active-present",derived.activePresent],["passive-past",derived.passivePast]]){
+      if(!part)continue;
+      for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
+        const genders=number==="plural"?["masculine"]:["masculine","feminine","neuter"];
+        for(const gender of genders){
+          const features={case:grammaticalCase,number,gender};
+          const form=kind==="active-present"
+            ? inflectDerivedVerbForm(entry,kind,features)
+            : inflectDerivedVerbForm(entry,kind,features);
+          if(form)add(form,{form:"participle",participleForm:kind,case:grammaticalCase,number,...(number==="singular"?{gender}:{})});
+        }
+      }
+      if(kind==="passive-past")for(const gender of ["masculine","feminine","neuter","plural"]){
+        const form=inflectDerivedVerbForm(entry,kind,{form:"short",gender,number:gender==="plural"?"plural":"singular"});
+        if(form)add(form,{form:"participle",participleForm:kind,short:true,gender:gender==="plural"?null:gender,number:gender==="plural"?"plural":"singular"});
+      }
+    }
+    for(const aspect of ["imperfective","perfective"]){
+      const form=derived.gerund[aspect];
+      if(form)add(form,{form:"gerund",aspect});
+    }
+  }
+
   function verb(entry,f) {
     const paradigm=entry.paradigm?.verb;
     const number=f.number||"singular", tense=f.tense||"present";
@@ -368,6 +478,7 @@
       for(const number of ["singular","plural"]){
         const value=verb(entry,{number,form:"imperative"});if(value)forms.add(value);
       }
+      addDerivedVerbForms(entry,(value)=>forms.add(norm(value)));
     }
     for(const value of Object.keys(entry.exceptions||{}))forms.add(norm(value));
     return [...forms].filter(Boolean);
@@ -514,6 +625,7 @@
           add(form,{number,form:"imperative"});
         }
         add(entry.lemma,{form:"infinitive"});
+        addDerivedVerbForms(entry,add);
       }
       for(const [exceptionForm,meta] of Object.entries(entry.exceptions||{})){
         add(exceptionForm,meta.features||{});
@@ -677,5 +789,5 @@
       status:syntax?"parsed":"lexical-analysis-only"
     };
   }
-  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,getLexicalEntry:async lemma=>(await lexicon()).byLemma.get(norm(lemma))||null});
+  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,deriveVerbMorphology:async lemma=>deriveVerbMorphology((await lexicon()).byLemma.get(norm(lemma))),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=(await lexicon()).byLemma.get(norm(lemma));return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async lemma=>(await lexicon()).byLemma.get(norm(lemma))||null});
 })();

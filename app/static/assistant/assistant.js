@@ -530,7 +530,12 @@
         ? window.KnowcraftGameAgent?.getVisibleResources?.() || null
         : null;
       const result = await root.knowledgeService.findAnswer(searchQuestion, knowledge, {
-        liveWorldRequested, liveWorldSnapshot, intent: classification.intent
+        liveWorldRequested,
+        liveWorldSnapshot,
+        intent: classification.intent,
+        questionText: originalSearchQuestion,
+        dialogueContext: memoryDetails,
+        onQuestionIntent: selection => updateDiagnostic({ questionIntentSelection: selection })
       });
       recordStageTiming("knowledgeSearchTotal", knowledgeSearchStartedAt);
       if (currentRequest !== requestId) return;

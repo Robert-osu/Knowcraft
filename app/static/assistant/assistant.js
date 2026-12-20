@@ -376,10 +376,17 @@
     return true;
   }
 
-  async function offerNextVerificationPrompt() {
+  async function offerNextVerificationPrompt(answerResult) {
     if (responseCollector || pendingVerificationPrompt) return;
+    const answer = answerResult?.knowledgeAnswer || {};
+    const relevantFactIds = [...new Set([
+      ...(Array.isArray(answer.factProvenance) ? answer.factProvenance : []),
+      ...(Array.isArray(answer.answerPlan?.factProvenance) ? answer.answerPlan.factProvenance : []),
+      ...(Array.isArray(answer.graphSelectedFacts) ? answer.graphSelectedFacts : [])
+    ].filter(value => typeof value === "string" && value))];
+    if (!relevantFactIds.length) return;
     try {
-      const prompt = await root.knowledgeService.claimNextVerificationPrompt();
+      const prompt = await root.knowledgeService.claimNextVerificationPrompt(relevantFactIds);
       if (!prompt) return;
       pendingVerificationPrompt = prompt;
       updateDiagnostic({
@@ -685,7 +692,7 @@
         name: entry.answer?.split(".")[0] || entry.id.replace(/^skill-/, "")
       })));
       respond(verifiedAnswerText);
-      await offerNextVerificationPrompt();
+      await offerNextVerificationPrompt(result);
     } catch (error) {
       console.error("[Knowcraft assistant]", error);
       updateDiagnostic({

@@ -219,6 +219,13 @@ class EvidenceCreate(BaseModel):
     review_after: str | None = None
 
 
+class EvidenceReview(BaseModel):
+    assessment_status: str = Field(pattern="^(accepted|rejected|pending)$")
+    strength: float | None = Field(default=None, ge=0.0, le=1.0)
+    rationale: str = Field(default="", max_length=2000)
+    reviewer: str = Field(default="knowledge_review", min_length=1, max_length=120)
+
+
 class RelationCreate(BaseModel):
     logical_key: str = Field(min_length=1, max_length=240)
     source_node_id: str = Field(min_length=1, max_length=180)
@@ -2243,6 +2250,44 @@ def _assess_fact_reliability_recursive(db: Session, fact_id: str,
         "proof_alternatives": alternatives,
         "alternative_proof_combination": "maximum_of_independent_proof_paths",
         "fact_status": fact.status,
+    }
+
+
+@router.post("/evidence/{evidence_id}/review")
+def review_fact_evidence(
+    evidence_id: str,
+    payload: EvidenceReview,
+    db: Session = Depends(get_db),
+):
+    """Explicitly accept, reject, or return submitted evidence to pending review."""
+    evidence = db.get(GraphEvidence, evidence_id)
+    if evidence is None:
+        raise HTTPException(status_code=404, detail="Свидетельство не найдено.")
+    previous = {
+        "assessment_status": evidence.assessment_status,
+        "strength": evidence.strength,
+    }
+    evidence.assessment_status = payload.assessment_status
+    if payload.strength is not None:
+        evidence.strength = payload.strength
+    record_revision(db, "evidence", evidence.id, "review", {
+        "fact_id": evidence.fact_id,
+        "previous": previous,
+        "assessment_status": evidence.assessment_status,
+        "strength": evidence.strength,
+        "rationale": payload.rationale,
+        "reviewer": payload.reviewer,
+    }, payload.reviewer)
+    db.commit()
+    db.refresh(evidence)
+    return {
+        "id": evidence.id,
+        "fact_id": evidence.fact_id,
+        "stance": evidence.stance,
+        "strength": evidence.strength,
+        "independence_group": evidence.independence_group,
+        "assessment_status": evidence.assessment_status,
+        "reviewed_by": payload.reviewer,
     }
 
 

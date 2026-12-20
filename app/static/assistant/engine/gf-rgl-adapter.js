@@ -2,13 +2,64 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 18;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=18";
+  const VERSION = 19;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=19";
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator
   // is implemented; a similarly named API method is not enough.
   const CONSTRUCTOR_MAP = Object.freeze({
+    num: "mkNumeralConstructor",
+    n2: "mkNumeralConstructor",
+    n3: "mkNumeralConstructor",
+    n4: "mkNumeralConstructor",
+    n5: "mkNumeralConstructor",
+    n6: "mkNumeralConstructor",
+    n7: "mkNumeralConstructor",
+    n8: "mkNumeralConstructor",
+    n9: "mkNumeralConstructor",
+    pot01: "mkNumeralConstructor",
+    pot0: "mkNumeralConstructor",
+    pot0as1: "mkNumeralConstructor",
+    pot110: "mkNumeralConstructor",
+    pot111: "mkNumeralConstructor",
+    pot1to19: "mkNumeralConstructor",
+    pot1: "mkNumeralConstructor",
+    pot1plus: "mkNumeralConstructor",
+    pot1as2: "mkNumeralConstructor",
+    pot21: "mkNumeralConstructor",
+    pot2: "mkNumeralConstructor",
+    pot2plus: "mkNumeralConstructor",
+    pot2as3: "mkNumeralConstructor",
+    pot31: "mkNumeralConstructor",
+    pot3: "mkNumeralConstructor",
+    pot3plus: "mkNumeralConstructor",
+    pot3as4: "mkNumeralConstructor",
+    pot3decimal: "mkNumeralConstructor",
+    pot41: "mkNumeralConstructor",
+    pot4: "mkNumeralConstructor",
+    pot4plus: "mkNumeralConstructor",
+    pot4as5: "mkNumeralConstructor",
+    pot4decimal: "mkNumeralConstructor",
+    pot51: "mkNumeralConstructor",
+    pot5: "mkNumeralConstructor",
+    pot5plus: "mkNumeralConstructor",
+    pot5decimal: "mkNumeralConstructor",
+    IDig: "mkNumeralConstructor",
+    IIDig: "mkNumeralConstructor",
+    D_0: "mkNumeralConstructor",
+    D_1: "mkNumeralConstructor",
+    D_2: "mkNumeralConstructor",
+    D_3: "mkNumeralConstructor",
+    D_4: "mkNumeralConstructor",
+    D_5: "mkNumeralConstructor",
+    D_6: "mkNumeralConstructor",
+    D_7: "mkNumeralConstructor",
+    D_8: "mkNumeralConstructor",
+    D_9: "mkNumeralConstructor",
+    PosDecimal: "mkNumeralConstructor",
+    NegDecimal: "mkNumeralConstructor",
+    IFrac: "mkNumeralConstructor",
     DetCN: "mkDetCNNP",
     UsePN: "mkUsePN",
     UsePron: "mkUsePron",
@@ -348,7 +399,7 @@
     if (resolution.status !== "partial") {
       return { ok: false, ...resolution, value: null };
     }
-    const callArgs = STRUCTURAL_CONSTRUCTORS.has(gfConstructor) ? [gfConstructor] : ["TPres","TPast","TFut","TCond","ASimul","AAnter","PPos","PNeg"].includes(gfConstructor) ? [gfConstructor]
+    const callArgs = ["num","n2","n3","n4","n5","n6","n7","n8","n9","pot01","pot0","pot0as1","pot110","pot111","pot1to19","pot1","pot1plus","pot1as2","pot21","pot2","pot2plus","pot2as3","pot31","pot3","pot3plus","pot3as4","pot3decimal","pot41","pot4","pot4plus","pot4as5","pot4decimal","pot51","pot5","pot5plus","pot5decimal","IDig","IIDig","D_0","D_1","D_2","D_3","D_4","D_5","D_6","D_7","D_8","D_9","PosDecimal","NegDecimal","IFrac"] .includes(gfConstructor) ? [gfConstructor, ...args] : STRUCTURAL_CONSTRUCTORS.has(gfConstructor) ? [gfConstructor] : ["TPres","TPast","TFut","TCond","ASimul","AAnter","PPos","PNeg"].includes(gfConstructor) ? [gfConstructor]
       : ["ConjS","ConjRS","ConjAP","ConjNP","ConjAdv","ConjAdV","ConjIAdv","ConjCN","ConjDet"].includes(gfConstructor) && Array.isArray(args[1]) ? [args[1], typeof args[0]==="string"?args[0]:args[0]?.text||args[0]?.s2||"и"] : ["UttImpSg","UttImpPl","UttImpPol"].includes(gfConstructor) ? [args[0],args[1],gfConstructor==="UttImpSg"?"singular":gfConstructor==="UttImpPl"?"plural":"polite"] : args;
     const value = getApi()[resolution.method](...callArgs);
     return { ok: value != null, ...resolution, value: value ?? null };

@@ -430,7 +430,7 @@
         knownParts: unique.reduce((sum, item) => sum + (item.answer.knownParts || 0), 0),
         unknownParts: unique.reduce((sum, item) => sum + (item.answer.unknownParts || 0), 0),
         partial: unique.some(item => item.answer.partial), generated: true,
-        generationMethod: "graph-candidate-fact-selection", questionType: "multi-fact-graph-answer",
+        generationMethod: unique.every(item => item.answer.generationMethod === "atomic-fact-realization")\n          ? "graph-atomic-fact-selection" : "graph-candidate-fact-selection", questionType: "multi-fact-graph-answer",
         sourceEntryIds: unique.map(item => item.entry.id),
         answerPlan: { status: "verified", assertions }, factProvenance: provenance,
         validation: { status: "verified", reason: "each-selected-candidate-validated-against-its-source-entry",

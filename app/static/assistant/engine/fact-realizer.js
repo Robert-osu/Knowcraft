@@ -314,7 +314,7 @@
     if (Array.isArray(spec)) return morphology?.realizePhrase
       ? morphology.realizePhrase(spec) : spec.map(part => part.lemma || "").join(" ");
     if (spec.phrase) return realizeStructuredPhrase(spec.phrase);
-    if (spec.type === "concept" && spec.head) {
+    if ((spec.type === "concept" || spec.type === "noun_phrase") && spec.head) {
       const parts = (spec.modifiers || []).map(modifier => ({
         lemma: modifier.lemma, partOfSpeech: modifier.partOfSpeech || "adjective",
         agreeWith: (spec.modifiers || []).length
@@ -410,11 +410,16 @@
       const recipient = (firstAction.participants || []).find(item => item.role === "recipient")?.entity;
       let recipientPhrase = "";
       if (recipient) {
-        const inflected = await root.morphologyEngine?.inflect?.(recipient.lemma, {
-          case: recipient.grammaticalCase || "dative",
-          number: recipient.number || "plural"
+        recipientPhrase = await realizeStructuredPhrase({
+          type: "noun_phrase",
+          head: {
+            lemma: recipient.lemma,
+            grammaticalCase: recipient.grammaticalCase || "dative",
+            number: recipient.number || "plural",
+            animate: Boolean(recipient.animate)
+          },
+          modifiers: recipient.modifiers || []
         });
-        recipientPhrase = inflected || recipient.lemma;
       }
       const actionPhrases = [];
       for (const fact of helpFacts) {

@@ -521,6 +521,36 @@
         },
         references: resolvedReference ? [resolvedReference] : []
       }) || null;
+      const logicalMessage = root.logicLanguage?.parse?.(understoodQuestion);
+      if (logicalMessage?.kind === "FACT") {
+        try {
+          const stored = await root.dialogueKnowledge?.submitLogicalProposition?.(logicalMessage, semanticMessage);
+          updateDiagnostic({ logicalLanguage: { ...logicalMessage, storage: stored || { stored: false } } });
+        } catch (error) {
+          console.warn("[Knowcraft assistant] Logical fact submission failed:", error);
+          updateDiagnostic({ logicalLanguage: { ...logicalMessage, storage: { stored: false, error: String(error.message || error) } } });
+        }
+        return;
+      }
+      if (logicalMessage?.kind === "QUERY") {
+        try {
+          const recalled = await root.dialogueKnowledge?.queryLogicalProposition?.(logicalMessage);
+          const match = recalled?.match || null;
+          if (match) {
+            const speaker = match.source?.speaker === "user" ? "ты" : "в разговоре";
+            respond("Да. Ранее " + speaker + " сообщал мне, что " + logicalMessage.display + ". Это сохранённое сообщение, а не независимая проверка.");
+          } else {
+            respond("Я пока не нашла такого факта в наших разговорах. Значит, сейчас для меня это неизвестно.");
+          }
+          updateDiagnostic({ logicalLanguage: { ...logicalMessage, queryResult: match ? "reported_match" : "unknown" } });
+        } catch (error) {
+          console.warn("[Knowcraft assistant] Logical query failed:", error);
+          respond("Не удалось проверить это по сохранённым сведениям.");
+          updateDiagnostic({ logicalLanguage: { ...logicalMessage, queryError: String(error.message || error) } });
+        }
+        return;
+      }
+
       if (semanticMessage && root.dialogueKnowledge?.submitSemanticClaims) {
         root.dialogueKnowledge.submitSemanticClaims(semanticMessage).then(result => {
 

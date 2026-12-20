@@ -363,7 +363,29 @@
     const subject = facts[0].subject;
     if (!subject?.id || facts.some(fact => fact.subject?.id !== subject.id)) return null;
     const perspective = subject.perspective || "third_person";
-    const typeFact = creatorQuestion ? null : facts.find(fact => fact.predicate === "is_a");
+    const nameQuestion = /^(?:как тебя зовут|твое имя(?: комплекс)?|как зовут комплекс|имя комплекса)$/u.test(q);
+    if (nameQuestion && entry.facts?.name) {
+      const name = String(entry.facts.name).trim();
+      return {
+        text: "Меня зовут " + name + ".",
+        generated: true,
+        generationMethod: "verified-entry-name-realization",
+        realization: "verified-entity-name",
+        questionType: "assistant-name",
+        sourceEntryId: entry.id,
+        knownParts: 1,
+        unknownParts: 0,
+        partial: false,
+        answerPlan: {
+          status: "verified",
+          assertions: [{ factKey: "facts.name", predicate: "name", value: name, text: name }]
+        },
+        factProvenance: [entry.id + ":facts:name"],
+        validation: { status: "verified", reason: "verified-entry-name", checkedAssertions: 1 }
+      };
+    }
+    const typeQuestion = /(?:кто ты|кто такая|кто такой|что такое|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q);
+    const typeFact = creatorQuestion || !typeQuestion ? null : facts.find(fact => fact.predicate === "is_a");
     const membership = creatorQuestion ? null : facts.find(fact => fact.predicate === "belongs_to");
     const helpFacts = creatorQuestion ? [] : facts.filter(fact => fact.predicate === "helps" && fact.object?.type === "action");
     const clauses = [];

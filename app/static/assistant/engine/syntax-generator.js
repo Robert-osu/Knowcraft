@@ -115,15 +115,15 @@
     return pieces.join(" ").trim() || null;
   }
 
-  async function realizeAP(ap, agreement = {}) {
+  async function realizeAP(ap, agreement = {}, grammaticalCase = "nominative") {
     if (ap?.category !== "AP") return null;
     const parts = [];
     for (const member of ap.members) {
       if (member.category === "AP") {
-        parts.push(await realizeAP(member, agreement));
+        parts.push(await realizeAP(member, agreement, grammaticalCase));
       } else if (member.category === "A") {
         const form = await root.morphologyEngine?.inflect?.(member.lemma, {
-          partOfSpeech: "adjective", case: "nominative",
+          partOfSpeech: "adjective", case: grammaticalCase,
           number: agreement.number || "singular", gender: agreement.gender || "masculine"
         });
         parts.push(form || null);

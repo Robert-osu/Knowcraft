@@ -2,6 +2,7 @@ import unittest
 
 from app.logic_engine import (
     FormulaValidationError,
+    check_entailment,
     evaluate_formula,
     explain_formula,
     truth_label,
@@ -141,6 +142,55 @@ class ThreeValuedLogicTests(unittest.TestCase):
         self.assertEqual(result["truth"], "unknown")
         self.assertEqual(result["tree"]["reason"], "unknown-remains-unknown")
 
+
+
+    def test_entailment_uses_implication_and_verified_premise(self):
+        premise_a = {"type": "atom", "fact_id": "a"}
+        conclusion_b = {"type": "atom", "fact_id": "b"}
+        implication = formula(
+            "or",
+            {"type": "not", "child": premise_a},
+            conclusion_b,
+        )
+        result = check_entailment(
+            [implication, premise_a],
+            conclusion_b,
+            resolve_fact=lambda fact_id: True if fact_id == "a" else None,
+        )
+        self.assertEqual(result["status"], "entailed")
+        self.assertTrue(result["entailed"])
+
+    def test_entailment_distinguishes_undetermined(self):
+        premise_a = {"type": "atom", "fact_id": "a"}
+        conclusion_b = {"type": "atom", "fact_id": "b"}
+        result = check_entailment(
+            [premise_a],
+            conclusion_b,
+            resolve_fact=lambda fact_id: True if fact_id == "a" else None,
+        )
+        self.assertEqual(result["status"], "undetermined")
+        self.assertFalse(result["entailed"])
+
+    def test_entailment_reports_refuted_conclusion(self):
+        premise_a = {"type": "atom", "fact_id": "a"}
+        conclusion_not_a = {"type": "not", "child": premise_a}
+        result = check_entailment(
+            [premise_a],
+            conclusion_not_a,
+            resolve_fact=lambda _: True,
+        )
+        self.assertEqual(result["status"], "refuted")
+
+    def test_entailment_never_uses_inconsistent_premises_as_proof(self):
+        premise_a = {"type": "atom", "fact_id": "a"}
+        premise_not_a = {"type": "not", "child": premise_a}
+        result = check_entailment(
+            [premise_a, premise_not_a],
+            premise_a,
+            resolve_fact=lambda _: None,
+        )
+        self.assertEqual(result["status"], "inconsistent-premises")
+        self.assertFalse(result["entailed"])
 
     def test_truth_labels(self):
         self.assertEqual(truth_label(True), "true")

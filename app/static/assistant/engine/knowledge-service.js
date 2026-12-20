@@ -822,9 +822,14 @@
     if (!selectedFacts.length) return null;
 
     const conflictResolution = resolveFactConflicts(facts, relationRegistry);
-    const selectedConflictIds = new Set(selectedFacts.map(fact => fact.id));
+    const selectedSubjects = new Set(selectedFacts.map(fact => fact.subject?.id).filter(Boolean));
+    const selectedPredicates = new Set(selectedFacts.map(fact => fact.predicate));
+    const focusedPredicates = new Set(Object.entries(relationRegistry?.relations || {})
+      .filter(([, definition]) => (definition.questionFocus || []).includes(questionIntent?.id))
+      .map(([predicate]) => predicate));
     const relevantConflicts = conflictResolution.conflicts.filter(conflict =>
-      conflict.factIds.some(id => selectedConflictIds.has(id))
+      selectedSubjects.has(conflict.subjectNodeId)
+      && (selectedPredicates.has(conflict.predicate) || focusedPredicates.has(conflict.predicate))
     );
     if (relevantConflicts.length) {
       return {
@@ -927,7 +932,7 @@
     };
   }
   async function findAnswer(question, knowledge, context = {}) {
-    const graphRetrieval = await retrieveGraphCandidates(question, knowledge);
+    const graphRetrieval = await retrieveGraphCandidates(question, knowledge, { asOf: context.asOf });
     const graphAnswer = await buildGraphCandidateAnswer(question, graphRetrieval, context);
     if (graphAnswer) return graphAnswer;
     const liveAnswer = context.liveWorldRequested

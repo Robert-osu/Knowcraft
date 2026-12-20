@@ -18,9 +18,16 @@
 
   function noun(entry, f) {
     const l=entry.lemma, c=f.case||"nominative", n=f.number||"singular", anim=f.animate??Boolean(entry.animate);
-    if (!CASES.includes(c)) return null;
+    const paradigm=entry.paradigm?.noun;
+    const explicit=paradigm?.[n]?.[c] ?? paradigm?.[c]?.[n];
+    if(explicit)return explicit;
+    if(!CASES.includes(c)) {
+      const minor=paradigm?.minor?.[c];
+      if(minor)return typeof minor==="string"?minor:minor[n]||null;
+      return null;
+    }
     if (n==="singular") {
-      const stem=l.slice(0,-1), soft=/ь$/u.test(l), sibilant=/[гкхжчшщц]$/u.test(l);
+      const stem=l.slice(0,-1), sibilant=/[гкхжчшщц]$/u.test(l);
       const tables={
         "masculine-hard":{nominative:l,genitive:l+"а",dative:l+"у",accusative:anim?l+"а":l,instrumental:l+(sibilant?"ем":"ом"),prepositional:l+"е"},
         "masculine-soft":{nominative:l,genitive:stem+"я",dative:stem+"ю",accusative:anim?stem+"я":l,instrumental:stem+"ем",prepositional:stem+"е"},
@@ -44,8 +51,18 @@
     return tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);
   }
 
-  function adjective(l,f) {
+    function adjective(l,f,entry=null) {
     const c=f.case||"nominative", n=f.number||"singular", g=f.gender||"masculine", anim=Boolean(f.animate);
+    const paradigm=entry?.paradigm?.adjective;
+    if(f.form==="comparative"||f.degree==="comparative")return paradigm?.comparative||entry?.comparative||null;
+    if(f.form==="superlative"||f.degree==="superlative")return paradigm?.superlative||entry?.superlative||null;
+    if(f.form==="short"||f.short===true){
+      const short=paradigm?.short||entry?.shortForms;
+      return short?.[n==="plural"?"plural":g]||null;
+    }
+    const explicit=paradigm?.full?.[n==="plural"?"plural":g]?.[c]
+      ?? paradigm?.[n==="plural"?"plural":g]?.[c];
+    if(explicit)return explicit;
     if (!CASES.includes(c)) return null;
     const soft=l.endsWith("ий"), stem=l.replace(/(ый|ий|ой)$/u,"");
     if (stem===l) return null;
@@ -66,22 +83,30 @@
     return tables[g]?.[c] ? stem+tables[g][c] : null;
   }
 
-  function verb(entry,f) {
+    function verb(entry,f) {
+    const paradigm=entry.paradigm?.verb;
+    const number=f.number||"singular", tense=f.tense||"present";
+    const person=Number(f.person||3), personKey=person+"-"+number;
+    let explicit=null;
+    if(f.form==="infinitive"||tense==="infinitive")explicit=paradigm?.infinitive;
+    else if(f.form==="imperative"||f.mood==="imperative")explicit=paradigm?.imperative?.[number];
+    else if(tense==="past")explicit=paradigm?.past?.[number==="plural"?"plural":f.gender||"masculine"];
+    else if(tense==="present"||tense==="future")explicit=paradigm?.[tense]?.[personKey]??paradigm?.present?.[personKey];
+    if(explicit)return explicit;
     const exceptions=entry.exceptions||{};
     for(const [form,meta] of Object.entries(exceptions)){
       const target=meta.features||{};
       const matches=Object.entries(f).every(([key,value])=>{
         if(target[key]===value)return true;
-        if(key==="number"&&target.form==="imperative")
-          return (form.endsWith("те")?"plural":"singular")===value;
+        if(key==="number"&&target.form==="imperative")return (form.endsWith("те")?"plural":"singular")===value;
         return false;
       });
       if(Object.keys(f).length&&matches&&Object.entries(target).every(([key,value])=>f[key]===value))return form;
     }
     const l=entry.lemma, reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(l));
     const stem=norm(entry.presentStem||l.replace(/ся$|сь$|ть$/u,""));
-    const past=norm(entry.pastStem||stem), number=f.number||"singular", tense=f.tense||"present";
-    if(f.form==="infinitive"||tense==="infinitive") return l;
+    const past=norm(entry.pastStem||stem);
+    if(f.form==="infinitive"||tense==="infinitive")return l;
     if(f.form==="imperative"||f.mood==="imperative"){
       const base=norm(entry.imperativeStem||stem);
       const ending=entry.verbClass==="ova"?"уй":/[и]$/u.test(base)?"":"й";
@@ -93,22 +118,34 @@
       const ending=number==="plural"?"ли":f.gender==="feminine"?"ла":f.gender==="neuter"?"ло":"л";
       return past+ending+(reflexive?(ending==="л"?"ся":"сь"):"");
     }
-    if(tense!=="present"&&tense!=="future") return null;
-    const person=Number(f.person||3), key=person+"-"+number;
+    if(tense!=="present"&&tense!=="future")return null;
     const table=entry.verbClass==="ova"
       ?{"1-singular":"ую","2-singular":"уешь","3-singular":"ует","1-plural":"уем","2-plural":"уете","3-plural":"уют"}
       :{"1-singular":"ю","2-singular":"ешь","3-singular":"ет","1-plural":"ем","2-plural":"ете","3-plural":"ют"};
-    const ending=table[key]; if(!ending)return null;
+    const ending=table[personKey];if(!ending)return null;
     return stem+ending+(reflexive?((person===1&&number==="singular")||(person===2&&number==="plural")?"сь":"ся"):"");
   }
 
-  function generateForms(entry) {
+    function generateForms(entry) {
     if (!entry) return [];
     const forms=new Set([norm(entry.lemma)]);
     if(entry.partOfSpeech==="noun"&&entry.nounClass){
       for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
         const value=noun(entry,{case:grammaticalCase,number});if(value)forms.add(value);
       }
+    } else if(entry.partOfSpeech==="adjective"){
+      for(const number of ["singular","plural"]){
+        for(const grammaticalCase of CASES){
+          const genders=number==="plural"?["masculine"]:["masculine","feminine","neuter"];
+          for(const gender of genders){
+            const value=adjective(entry.lemma,{case:grammaticalCase,number,gender},entry);
+            if(value)forms.add(value);
+          }
+        }
+      }
+      for(const form of [entry.paradigm?.adjective?.comparative,entry.paradigm?.adjective?.superlative,entry.comparative,entry.superlative])if(form)forms.add(norm(form));
+      const short=entry.paradigm?.adjective?.short||entry.shortForms||{};
+      for(const value of Object.values(short))if(typeof value==="string")forms.add(norm(value));
     } else if(entry.partOfSpeech==="verb"){
       for(const person of [1,2,3])for(const number of ["singular","plural"]){
         const value=verb(entry,{person,number,tense:"present"});if(value)forms.add(value);
@@ -138,6 +175,22 @@
         if(noun(entry,{case:grammaticalCase,number})===surface)
           features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
       }
+    } else if(entry.partOfSpeech==="adjective"){
+      for(const grammaticalCase of CASES){
+        for(const number of ["singular","plural"]){
+          const genders=number==="plural"?["masculine"]:["masculine","feminine","neuter"];
+          for(const gender of genders){
+            const candidate=adjective(entry.lemma,{case:grammaticalCase,number,gender},entry);
+            if(candidate===surface)features.push({case:grammaticalCase,number,gender: number==="plural"?null:gender,partOfSpeech:"adjective"});
+          }
+        }
+      }
+      const comparative=entry.paradigm?.adjective?.comparative||entry.comparative;
+      const superlative=entry.paradigm?.adjective?.superlative||entry.superlative;
+      if(comparative&&norm(comparative)===surface)features.push({degree:"comparative",partOfSpeech:"adjective"});
+      if(superlative&&norm(superlative)===surface)features.push({degree:"superlative",partOfSpeech:"adjective"});
+      const short=entry.paradigm?.adjective?.short||entry.shortForms||{};
+      for(const [gender,value] of Object.entries(short))if(norm(value)===surface)features.push({form:"short",gender:gender==="plural"?null:gender,number:gender==="plural"?"plural":"singular",partOfSpeech:"adjective"});
     } else if(entry.partOfSpeech==="verb"){
       for(const person of [1,2,3])for(const number of ["singular","plural"]){
         if(verb(entry,{person,number,tense:"present"})===surface)features.push({person,number,tense:"present"});
@@ -174,7 +227,7 @@
   function form(entry,features={}) {
     if(entry.partOfSpeech==="noun") return noun(entry,features);
     if(entry.partOfSpeech==="verb") return verb(entry,features);
-    if(entry.partOfSpeech==="adjective") return adjective(entry.lemma,features);
+    if(entry.partOfSpeech==="adjective") return adjective(entry.lemma,features,entry);
     return (features.case||"nominative")==="nominative"?entry.lemma:null;
   }
 
@@ -213,6 +266,23 @@
           const form=noun(entry,{case:grammaticalCase,number});
           add(form,{gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
         }
+      }
+      if(entry.partOfSpeech==="adjective"){
+        for(const grammaticalCase of CASES){
+          for(const number of ["singular","plural"]){
+            const genders=number==="plural"?["masculine"]:["masculine","feminine","neuter"];
+            for(const gender of genders){
+              const form=adjective(entry.lemma,{case:grammaticalCase,number,gender},entry);
+              add(form,{partOfSpeech:"adjective",case:grammaticalCase,number,...(number==="singular"?{gender}:{})});
+            }
+          }
+        }
+        const comparative=entry.paradigm?.adjective?.comparative||entry.comparative;
+        const superlative=entry.paradigm?.adjective?.superlative||entry.superlative;
+        if(comparative)add(comparative,{partOfSpeech:"adjective",degree:"comparative"});
+        if(superlative)add(superlative,{partOfSpeech:"adjective",degree:"superlative"});
+        const short=entry.paradigm?.adjective?.short||entry.shortForms||{};
+        for(const [gender,value] of Object.entries(short))add(value,{partOfSpeech:"adjective",form:"short",...(gender==="plural"?{number:"plural"}:{number:"singular",gender})});
       }
       if(entry.partOfSpeech==="verb"){
         for(const person of [1,2,3])for(const number of ["singular","plural"]){

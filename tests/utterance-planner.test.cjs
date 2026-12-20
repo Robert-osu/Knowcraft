@@ -54,6 +54,7 @@ const window = {
           "проект:instrumental:singular": "проектом",
           "робот:instrumental:singular": "роботом",
           "сильный:instrumental:singular": "сильным",
+          "который:dative:singular": "которому",
           "письмо:accusative:singular": "письмо"
         };
         if (features.partOfSpeech === "adjective" || features.partOfSpeech === "noun") {
@@ -230,6 +231,17 @@ async function run() {
     kind: "wh-object", complementIndex: 0
   }));
   assert.equal(await syntax.realizeStructure(objectQuestion), "Кому робот помогает?");
+  const relativeCN = grammar.mkRelCN(grammar.mkCN(grammar.mkN("робот", lexicon.робот)),
+    grammar.mkRCl(null, helpProjectVP));
+  assert.equal(await grammar.realizeNP(grammar.mkNP(relativeCN)),
+    "робот, который помогает проекту");
+  const objectRelativeVP = grammar.mkVP(grammarVerb, [grammar.mkRP()]);
+  const objectRelative = grammar.mkRCl(sender, objectRelativeVP, {
+    kind: "relative-object", complementIndex: 0
+  });
+  const objectRelativeCN = grammar.mkRelCN(grammar.mkCN(grammar.mkN("робот", lexicon.робот)), objectRelative);
+  assert.equal(await grammar.realizeNP(grammar.mkNP(objectRelativeCN)),
+    "робот, которому Я помогаю");
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);
 

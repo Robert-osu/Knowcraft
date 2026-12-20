@@ -94,45 +94,54 @@ class SpeechSynthesisRequest(BaseModel):
 
 @app.post("/api/tts/synthesize")
 def synthesize_speech(payload: SpeechSynthesisRequest):
-    """Proxy speech synthesis through Google Cloud without exposing its API key."""
+    """Forward synthesis to the authenticated local Baya service."""
     text = payload.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Текст для озвучивания пуст.")
     if len(text.encode("utf-8")) > 4500:
         raise HTTPException(status_code=413, detail="Текст слишком длинный для одного запроса озвучивания.")
-    api_key = os.getenv("GOOGLE_TTS_API_KEY", "").strip()
-    if not api_key:
-        raise HTTPException(status_code=503, detail="Озвучивание не настроено: отсутствует GOOGLE_TTS_API_KEY.")
-    query = urllib.parse.urlencode({"key": api_key})
-    request_body = json.dumps({
-        "input": {"text": text},
-        "voice": {"languageCode": "ru-RU", "name": os.getenv("GOOGLE_TTS_VOICE", "ru-RU-Wavenet-D")},
-        "audioConfig": {"audioEncoding": "MP3", "speakingRate": 1.0, "pitch": 0.0},
-    }).encode("utf-8")
+
+    service_url = os.getenv("LOCAL_TTS_URL", "").strip()
+    service_token = os.getenv("LOCAL_TTS_TOKEN", "").strip()
+    if not service_url or not service_token:
+        raise HTTPException(
+            status_code=503,
+            detail="Локальный TTS-сервис не настроен: проверь LOCAL_TTS_URL и LOCAL_TTS_TOKEN.",
+        )
+
+    request_body = json.dumps({"text": text}, ensure_ascii=False).encode("utf-8")
     request = urllib.request.Request(
-        "https://texttospeech.googleapis.com/v1/text:synthesize?" + query,
+        service_url.rstrip("/") + "/synthesize",
         data=request_body,
-        headers={"Content-Type": "application/json; charset=utf-8"},
+        headers={
+            "Content-Type": "application/json; charset=utf-8",
+            "Authorization": "Bearer " + service_token,
+        },
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            result = json.loads(response.read().decode("utf-8"))
-        audio = base64.b64decode(result.get("audioContent", ""), validate=True)
-        if not audio:
-            raise ValueError("Google TTS вернул пустой аудиофайл.")
-        return Response(content=audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+        with urllib.request.urlopen(request, timeout=90) as upstream:
+            audio = upstream.read(32 * 1024 * 1024 + 1)
+            content_type = upstream.headers.get_content_type()
+        if not audio or len(audio) > 32 * 1024 * 1024:
+            raise ValueError("Локальный TTS вернул пустое или слишком большое аудио.")
+        if content_type != "audio/wav":
+            raise ValueError("Локальный TTS вернул неожиданный формат аудио.")
+        return Response(
+            content=audio,
+            media_type="audio/wav",
+            headers={"Cache-Control": "private, max-age=86400"},
+        )
     except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8", errors="replace")
-        logger.error("Google TTS API error %s: %s", error.code, detail[:1000])
-        raise HTTPException(status_code=502, detail="Google Cloud TTS отклонил запрос. Проверь настройки API и голос.") from error
+        detail = error.read(1000).decode("utf-8", errors="replace")
+        logger.warning("Local TTS returned HTTP %s: %s", error.code, detail)
+        raise HTTPException(status_code=502, detail="Локальный TTS-сервис отклонил запрос.") from error
     except (urllib.error.URLError, TimeoutError) as error:
-        logger.warning("Google TTS connection failed: %s", error)
-        raise HTTPException(status_code=504, detail="Google Cloud TTS не ответил вовремя.") from error
-    except (ValueError, KeyError, json.JSONDecodeError) as error:
-        logger.exception("Некорректный ответ Google TTS")
-        raise HTTPException(status_code=502, detail="Не удалось обработать аудио от Google Cloud TTS.") from error
-
+        logger.warning("Local TTS connection failed: %s", error)
+        raise HTTPException(status_code=504, detail="Локальный TTS-сервис недоступен или не ответил вовремя.") from error
+    except ValueError as error:
+        logger.exception("Invalid response from local TTS")
+        raise HTTPException(status_code=502, detail="Не удалось обработать аудио локального TTS-сервиса.") from error
 
 
 def _skill_experience_required(level: int) -> int:

@@ -223,6 +223,11 @@ async function run() {
   assert.equal(await syntax.realizeStructure(howQuestion), "Как робот помогает проекту?");
   assert.equal(grammar.mkIAdv("почему").category, "IAdv");
   assert.equal(grammar.mkIAdv("неизвестно"), null);
+  const objectQuestionVP = grammar.mkVP(grammarVerb, [grammar.mkIP("кто")]);
+  const objectQuestion = grammar.mkQS(grammar.mkQCl(grammar.mkIP("кто"), robotNP, objectQuestionVP, {
+    kind: "wh-object", complementIndex: 0
+  }));
+  assert.equal(await syntax.realizeStructure(objectQuestion), "Кому робот помогает?");
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);
 

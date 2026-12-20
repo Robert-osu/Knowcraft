@@ -388,33 +388,91 @@
     }
   }
 
+  function graphOutgoing(graph, nodeId) {
+    return (graph.relations || []).filter(relation =>
+      relation.source_node_id === nodeId && relation.status === "verified"
+    );
+  }
+
+  function graphPart(relation, nodes) {
+    const node = nodes.get(relation.target_node_id);
+    if (!node) return null;
+    const metadata = node.metadata || {};
+    const source = relation.source || {};
+    const type = relation.type || "";
+    const partOfSpeech = metadata.part_of_speech
+      || (/:(?:modifier):/u.test(type) ? "adjective"
+        : /:action_verb$/u.test(type) ? "verb"
+          : metadata.lemma ? "noun" : "other");
+    return {
+      lemma: metadata.lemma || node.name,
+      partOfSpeech,
+      features: source.features || {},
+      agreeWith: source.agree_with
+    };
+  }
+
+  async function realizeGraphPhrase(relations, nodes, prefix) {
+    const indexed = suffix => relations
+      .filter(relation => relation.type.startsWith(prefix + suffix))
+      .map(relation => ({
+        relation,
+        index: Number(relation.type.match(/:(\d+)$/u)?.[1] || 0)
+      }))
+      .sort((a, b) => a.index - b.index)
+      .map(item => graphPart(item.relation, nodes))
+      .filter(Boolean);
+    const phraseTerms = indexed(":phrase_term:");
+    if (phraseTerms.length) {
+      const phrase = await root.morphologyEngine?.realizePhrase?.(phraseTerms);
+      return String(phrase || phraseTerms.map(part => part.lemma).join(" "));
+    }
+    const modifiers = indexed(":modifier:");
+    const headRelation = relations.find(relation => relation.type === prefix + ":head");
+    const head = headRelation ? graphPart(headRelation, nodes) : null;
+    const parts = [...modifiers, ...(head ? [head] : [])];
+    if (parts.length) {
+      const phrase = await root.morphologyEngine?.realizePhrase?.(parts);
+      return String(phrase || parts.map(part => part.lemma).join(" "));
+    }
+    return "";
+  }
+
   async function realizeGraphObject(objectNode, graph) {
     if (!objectNode) return "";
     const nodes = new Map((graph.nodes || []).map(node => [node.id, node]));
-    const terms = (graph.relations || []).filter(relation =>
-      relation.source_node_id === objectNode.id && relation.status === "verified"
-    );
-    const head = terms.find(relation => /:head$/u.test(relation.type));
-    const modifiers = terms
-      .filter(relation => /:modifier:\d+$/u.test(relation.type))
-      .sort((a, b) => Number(a.type.match(/:(\d+)$/u)?.[1] || 0) - Number(b.type.match(/:(\d+)$/u)?.[1] || 0));
-    if (!head && !modifiers.length) return String(objectNode.name || "");
-    const toPart = relation => {
-      const node = nodes.get(relation.target_node_id);
-      if (!node) return null;
-      const metadata = node.metadata || {};
-      const source = relation.source || {};
-      return {
-        lemma: metadata.lemma || node.name,
-        partOfSpeech: metadata.part_of_speech || (relation.type.includes(":modifier:") ? "adjective" : "noun"),
-        features: source.features || {},
-        agreeWith: source.agree_with
-      };
-    };
-    const parts = [...modifiers.map(toPart).filter(Boolean), ...(head ? [toPart(head)].filter(Boolean) : [])];
-    if (!parts.length) return String(objectNode.name || "");
-    const phrase = await root.morphologyEngine?.realizePhrase?.(parts);
-    return String(phrase || parts.map(part => part.lemma).join(" "));
+    const relations = graphOutgoing(graph, objectNode.id);
+    const phrase = await realizeGraphPhrase(relations, nodes, "object");
+    if (phrase) return phrase;
+
+    const verbRelation = relations.find(relation => /:action_verb$/u.test(relation.type));
+    const verb = verbRelation ? graphPart(verbRelation, nodes) : null;
+    const containerRelation = relations.find(relation => /:container$/u.test(relation.type));
+    const container = containerRelation ? graphPart(containerRelation, nodes) : null;
+    const prepositionRelation = relations.find(relation => /:preposition$/u.test(relation.type));
+    const preposition = prepositionRelation ? graphPart(prepositionRelation, nodes) : null;
+    const participantRelations = relations.filter(relation => /:participant:[^:]+$/u.test(relation.type));
+    const participantPhrases = [];
+    for (const relation of participantRelations) {
+      const role = relation.type.split(":").at(-1);
+      const prefix = relation.type;
+      const participantPhrase = await realizeGraphPhrase(relations, nodes, prefix);
+      if (participantPhrase) participantPhrases.push({ role, phrase: participantPhrase });
+    }
+
+    const components = [];
+    if (preposition?.lemma) components.push(preposition.lemma);
+    if (container?.lemma) components.push(container.lemma);
+    if (objectNode.name && objectNode.name !== objectNode.id) components.push(objectNode.name);
+    if (verb?.lemma) components.push(verb.lemma);
+    for (const participant of participantPhrases) {
+      components.push(participant.phrase);
+    }
+    return components.join(" ").trim() || String(objectNode.name || "");
+  }
+
+  function readablePredicate(predicate) {
+    return String(predicate || "related_to").replace(/[_-]+/gu, " ").trim();
   }
 
   async function buildGraphCandidateAnswer(question, retrieval) {
@@ -424,117 +482,94 @@
     const matched = new Set(retrieval.matchedNodeIds || []);
     const facts = graph.facts.filter(fact =>
       fact.status === "verified" && fact.subject?.id && fact.object?.id
+      && nodes.has(fact.subject.id) && nodes.has(fact.object.id)
     );
     if (!facts.length) return null;
+
     const groups = new Map();
     for (const fact of facts) {
-      const key = fact.subject.id;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(fact);
+      if (!groups.has(fact.subject.id)) groups.set(fact.subject.id, []);
+      groups.get(fact.subject.id).push(fact);
     }
     const ranked = [...groups.entries()].map(([subjectId, items]) => ({
       subject: nodes.get(subjectId) || items[0].subject,
       facts: items,
-      score: items.some(item => matched.has(subjectId)) ? 2 : 1
-    })).sort((a, b) => b.score - a.score);
+      score: (matched.has(subjectId) ? 4 : 0)
+        + items.reduce((score, item) => score + (matched.has(item.object.id) ? 1 : 0), 0)
+    })).sort((a, b) => b.score - a.score || b.facts.length - a.facts.length);
     const selectedGroup = ranked[0];
     if (!selectedGroup) return null;
+
     const q = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
-    const creatorQuestion = /(?:кто\s+создал|кто\s+автор|кто\s+разработчик|создатель)/u.test(q);
+    const creatorQuestion = /(?:кто\s+создал|кто\s+автор|кто\s+разработчик|создател)/u.test(q);
+    const selectedFacts = creatorQuestion
+      ? selectedGroup.facts.filter(fact => /(?:created_by|creator|author|developer)/iu.test(fact.predicate))
+      : selectedGroup.facts;
+    if (!selectedFacts.length) return null;
+
     const clauses = [];
     const used = [];
-    const factsByPredicate = new Map();
-    for (const fact of selectedGroup.facts) {
-      if (!factsByPredicate.has(fact.predicate)) factsByPredicate.set(fact.predicate, []);
-      factsByPredicate.get(fact.predicate).push(fact);
+    const subjectName = selectedGroup.subject.name || "Сущность";
+    const firstPerson = selectedGroup.subject.id === "semantic:assistant"
+      || selectedGroup.subject.metadata?.perspective === "first_person";
+
+    for (const fact of selectedFacts) {
+      const objectText = await realizeGraphObject(fact.object, graph);
+      if (!objectText) continue;
+      const predicate = String(fact.predicate || "");
+      if (/^is_a$/u.test(predicate)) {
+        clauses.push((firstPerson ? "Я — " : subjectName + " — ") + objectText + ".");
+      } else if (/^belongs_to$/u.test(predicate)) {
+        clauses.push((firstPerson ? "Я отношусь к " : subjectName + " относится к ") + objectText + ".");
+      } else if (/^created_by$/u.test(predicate)) {
+        clauses.push("Создатель " + subjectName + " — " + objectText + ".");
+      } else {
+        // Unknown predicates remain expressible: the graph's relation type is
+        // rendered as a neutral, explicit property label instead of being dropped.
+        const label = readablePredicate(predicate);
+        clauses.push((firstPerson ? "У меня" : "У " + subjectName)
+          + " зафиксирована связь «" + label + "»: " + objectText + ".");
+      }
+      used.push(fact);
     }
-    const typeFact = factsByPredicate.get("is_a")?.[0];
-    const membershipFact = factsByPredicate.get("belongs_to")?.[0];
-    const creatorFact = factsByPredicate.get("created_by")?.[0];
-    if (creatorQuestion) {
-      if (creatorFact) {
-        clauses.push("Создатель " + selectedGroup.subject.name + " — " + creatorFact.object.name + ".");
-        used.push(creatorFact);
-      }
-    } else {
-      if (typeFact) {
-        const typePhrase = await realizeGraphObject(typeFact.object, graph);
-        if (typePhrase) {
-          const firstPerson = selectedGroup.subject.id === "semantic:assistant";
-          let definition = typePhrase;
-          if (membershipFact) {
-            const membershipPhrase = await realizeGraphObject(membershipFact.object, graph);
-            if (membershipPhrase) definition += " " + membershipPhrase;
-            used.push(membershipFact);
-          }
-          clauses.push(firstPerson ? "Я — " + definition + "." : selectedGroup.subject.name + " — " + definition + ".");
-          used.push(typeFact);
-        }
-      }
-      if (creatorFact && /(?:кто|создател|автор|разработчик)/u.test(q)) {
-        clauses.push("Создатель " + selectedGroup.subject.name + " — " + creatorFact.object.name + ".");
-        used.push(creatorFact);
-      }
-      const helpFacts = factsByPredicate.get("helps") || [];
-      if (helpFacts.length && /(?:помога|задач|роль|что\s+ты|кто\s+ты)/u.test(q)) {
-        const actionRelations = (graph.relations || []).filter(relation =>
-          relation.source_node_id === helpFacts[0].object.id && relation.status === "verified"
-        );
-        const verbs = actionRelations
-          .filter(relation => relation.type.includes("action_verb"))
-          .map(relation => nodes.get(relation.target_node_id)?.metadata?.lemma || nodes.get(relation.target_node_id)?.name)
-          .filter(Boolean);
-        const recipientRelation = actionRelations.find(relation => relation.type.includes("participant:recipient"));
-        let recipient = nodes.get(recipientRelation?.target_node_id)?.name || "пользователям";
-        if (recipientRelation) {
-          const participantPrefix = actionRelations.find(relation =>
-            relation.type.includes(":participant:") && /:head$/u.test(relation.type)
-          )?.type.match(/^(.*:participant:\d+)/u)?.[1];
-          if (participantPrefix) {
-            const headRelation = actionRelations.find(relation => relation.type === participantPrefix + ":head");
-            const modifierRelations = actionRelations.filter(relation =>
-              relation.type.startsWith(participantPrefix + ":modifier:")
-            ).sort((a, b) => Number(a.type.match(/:(\d+)$/u)?.[1] || 0) - Number(b.type.match(/:(\d+)$/u)?.[1] || 0));
-            const toPart = relation => {
-              const node = nodes.get(relation.target_node_id);
-              if (!node) return null;
-              return {
-                lemma: node.metadata?.lemma || node.name,
-                partOfSpeech: node.metadata?.part_of_speech || "noun",
-                features: relation.source?.features || {},
-                agreeWith: relation.source?.agree_with
-              };
-            };
-            const parts = [...modifierRelations.map(toPart).filter(Boolean), ...(headRelation ? [toPart(headRelation)].filter(Boolean) : [])];
-            const inflected = parts.length ? await root.morphologyEngine?.realizePhrase?.(parts) : "";
-            if (inflected) recipient = inflected;
-          }
-        }
-        if (verbs.length) {
-          clauses.push("Помогаю " + recipient + " " + verbs.join(" и ") + ".");
-          used.push(...helpFacts);
-        }
-      }
-    }
-    if (!clauses.length) return null;
+    if (!clauses.length || !used.length) return null;
+
     const uniqueFacts = [...new Map(used.map(fact => [fact.id, fact])).values()];
     return {
       entry: null,
       knowledgeAnswer: {
         text: clauses.join(" "),
         generated: true,
-        generationMethod: "graph-native-fact-realization",
-        questionType: creatorQuestion ? "creator" : "graph-description",
+        generationMethod: "graph-compositional-fact-realization",
+        questionType: creatorQuestion ? "creator" : "graph-composition",
         knownParts: uniqueFacts.length,
         unknownParts: 0,
         partial: false,
-        answerPlan: { assertions: uniqueFacts.map(fact => ({ predicate: fact.predicate, objectNodeId: fact.object.id })) },
+        answerPlan: {
+          assertions: uniqueFacts.map(fact => ({
+            predicate: fact.predicate,
+            subjectNodeId: fact.subject.id,
+            objectNodeId: fact.object.id
+          }))
+        },
         factProvenance: uniqueFacts.map(fact => fact.id),
-        validation: { status: "verified", reason: "verified-graph-facts", checkedAssertions: uniqueFacts.length },
-        graphEvidence: { subjectNodeId: selectedGroup.subject.id, matchedNodeIds: retrieval.matchedNodeIds || [] }
+        validation: {
+          status: "verified",
+          reason: "every-assertion-backed-by-current-verified-graph-fact",
+          checkedAssertions: uniqueFacts.length
+        },
+        graphEvidence: {
+          subjectNodeId: selectedGroup.subject.id,
+          matchedNodeIds: retrieval.matchedNodeIds || []
+        }
       },
-      knowledgeEvidence: { decision: "answer", confidence: 0.96, reason: "verified-graph-facts", level: "high" },
-      method: "knowledge-graph-native-generation",
+      knowledgeEvidence: {
+        decision: "answer",
+        confidence: 0.94,
+        reason: "verified-graph-facts-composed",
+        level: "high"
+      },
+      method: "knowledge-graph-compositional-generation",
       graphSelectedFacts: uniqueFacts.map(fact => fact.id)
     };
   }

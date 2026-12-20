@@ -3,6 +3,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=11";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
+  const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
   let promise = null;
 
@@ -133,6 +134,9 @@
       for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
         const value=noun(entry,{case:grammaticalCase,number});if(value)forms.add(value);
       }
+      for(const grammaticalCase of MINOR_CASES)for(const number of ["singular","plural"]){
+        const value=noun(entry,{case:grammaticalCase,number});if(value)forms.add(value);
+      }
     } else if(entry.partOfSpeech==="adjective"){
       for(const number of ["singular","plural"]){
         for(const grammaticalCase of CASES){
@@ -166,6 +170,10 @@
     const surface=norm(word), features=[];
     if(entry.partOfSpeech==="noun"&&(entry.nounClass||entry.paradigm?.noun)){
       for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
+        if(noun(entry,{case:grammaticalCase,number})===surface)
+          features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
+      }
+      for(const grammaticalCase of MINOR_CASES)for(const number of ["singular","plural"]){
         if(noun(entry,{case:grammaticalCase,number})===surface)
           features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
       }
@@ -255,6 +263,10 @@
       add(entry.lemma,entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"]}:{});
       if(entry.partOfSpeech==="noun"&&(entry.nounClass||entry.paradigm?.noun)){
         for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
+          const form=noun(entry,{case:grammaticalCase,number});
+          add(form,{gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
+        }
+        for(const grammaticalCase of MINOR_CASES)for(const number of ["singular","plural"]){
           const form=noun(entry,{case:grammaticalCase,number});
           add(form,{gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
         }

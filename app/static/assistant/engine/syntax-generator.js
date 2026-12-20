@@ -16,6 +16,7 @@
     if (typeof part === "string") return clean(part);
     if (!part || typeof part !== "object") return "";
     if (typeof part.text === "string") return clean(part.text);
+    if (part.category === "Participle") return realizeParticiple(part);
     if (Array.isArray(part.parts)) {
       const morphology = root.morphologyEngine;
       if (typeof morphology?.realizePhrase !== "function") return "";
@@ -169,6 +170,19 @@
       parts.push([item.frame.preposition, phrase].filter(Boolean).join(" "));
     }
     return ap.conjunction ? coordinate(parts, ap.conjunction) : (parts.join(" ") || null);
+  }
+
+  async function realizeParticiple(participle, agreement = {}, grammaticalCase = "nominative") {
+    if (participle?.category !== "Participle" || !participle.lemma) return null;
+    const morphology = root.morphologyEngine;
+    if (typeof morphology?.inflect !== "function") return null;
+    return morphology.inflect(participle.lemma, {
+      partOfSpeech: "adjective",
+      case: grammaticalCase,
+      number: agreement.number || "singular",
+      gender: agreement.gender || "masculine",
+      animate: agreement.animacy === "animate"
+    });
   }
 
   async function realizeRelativeClause(relativeClause, antecedentAgreement = {}) {
@@ -331,5 +345,5 @@
     return sentence + punctuation;
   }
 
-  root.syntaxGenerator = Object.freeze({ realizeSentence, realizeStructure, realizeVerbPhrase, realizePart, realizeAP, realizeRelativeClause });
+  root.syntaxGenerator = Object.freeze({ realizeSentence, realizeStructure, realizeVerbPhrase, realizePart, realizeAP, realizeParticiple, realizeRelativeClause });
 })();

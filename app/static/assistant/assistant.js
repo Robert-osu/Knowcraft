@@ -770,7 +770,10 @@
         const skillDefinitions = await root.knowledgeService.loadSkillDefinitions();
         const searchableKnowledge = root.knowledgeService.addSkillKnowledge(baseKnowledge, skillDefinitions);
         await root.prepareKnowledgeSearch(searchableKnowledge);
-        console.info("[Knowcraft assistant] Semantic search index is ready.");
+        // Keep the embedding worker/model warm even when passage vectors were
+        // restored from IndexedDB and no index rebuild was needed.
+        await root.embedAssistantTexts(["Инициализация семантического поиска Knowcraft"], "query: ");
+        console.info("[Knowcraft assistant] Semantic search index and embedding worker are ready.");
       } catch (error) {
         console.warn("[Knowcraft assistant] Semantic search warm-up skipped:", error);
       }
@@ -783,7 +786,7 @@
         return;
       }
       if (typeof window.requestIdleCallback === "function") {
-        window.requestIdleCallback(warmup, { timeout: 6000 });
+        window.requestIdleCallback(warmup, { timeout: 1500 });
       } else {
         window.setTimeout(warmup, 1500);
       }

@@ -169,16 +169,19 @@
     if (structure?.category === "QS" || structure?.category === "QCl") {
       const question = structure.category === "QS" ? structure.clause : structure;
       if (question?.category !== "QCl") return null;
-      const subject = question.kind === "wh-subject"
+      const questionWord = question.kind === "wh-subject"
         ? await grammar.realizeIP(question.question)
+        : question.kind === "wh-adverb" ? await grammar.realizeIAdv(question.question) : null;
+      const subject = question.kind === "wh-subject"
+        ? questionWord
         : await grammar.realizeNP(question.subject, "nominative");
-      if (!subject) return null;
+      if (!subject || (question.kind === "wh-adverb" && !questionWord)) return null;
       const agreement = question.kind === "wh-subject"
         ? question.question.agreement
         : question.subject.agreement;
       const predicate = await realizeVerbPhrase(question.predicate, agreement);
       if (!predicate) return null;
-      return capitalize(subject + " " + predicate) + "?";
+      return capitalize([questionWord, subject === questionWord ? "" : subject, predicate].filter(Boolean).join(" ")) + "?";
     }
 
     const clause = structure?.category === "S" ? structure.clause

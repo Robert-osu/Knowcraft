@@ -473,8 +473,10 @@
       }
 
       const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || routedQuestion);
-      const contextualFollowUp = Boolean(contextualQuestionForRouting) || (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
-      let semanticQuestion = classification.correctedText || routedQuestion || question;
+      const contextualFollowUp = Boolean(contextualRewriteApplied) || (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
+      let semanticQuestion = classification.correctedText
+        || (hasIndependentIntent ? understoodQuestion : routedQuestion)
+        || question;
       if (classification.intent === "assistant_role") {
         // Preserve the user's actual question; append the entity name only to
         // bind retrieval to the assistant's verified fact record.

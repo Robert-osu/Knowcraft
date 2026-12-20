@@ -163,6 +163,11 @@ class GraphQuery(BaseModel):
     include_unverified: bool = False
 
 
+class FormulaQuery(BaseModel):
+    query: str = Field(min_length=1, max_length=1000)
+    limit: int = Field(default=5, ge=1, le=20)
+
+
 
 
 MAX_FORMULA_DEPTH = 16
@@ -849,6 +854,62 @@ def create_formula(payload: FormulaCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(formula)
     return serialize_formula(formula, db)
+
+
+@router.post("/formulas/query")
+def query_formulas(payload: FormulaQuery, db: Session = Depends(get_db)):
+    terms = [term for term in payload.query.casefold().split() if len(term) > 1]
+    if not terms:
+        return {"query": payload.query, "formulas": []}
+
+    nodes = db.scalars(select(GraphNode)).all()
+    matched_node_scores: dict[str, int] = {}
+    for node in nodes:
+        searchable = " ".join([node.name, *load_json(node.aliases_json, [])]).casefold()
+        score = sum(1 for term in terms if term in searchable)
+        if score:
+            matched_node_scores[node.id] = score
+
+    if not matched_node_scores:
+        return {"query": payload.query, "formulas": []}
+
+    def collect_fact_ids(node: dict[str, Any], output: set[str]) -> None:
+        if node.get("type") == "atom":
+            if isinstance(node.get("fact_id"), str):
+                output.add(node["fact_id"])
+            return
+        if node.get("type") == "not":
+            collect_fact_ids(node["child"], output)
+            return
+        for child in node.get("children", []):
+            collect_fact_ids(child, output)
+
+    candidates = []
+    formulas = db.scalars(select(GraphFormula)).all()
+    for formula in formulas:
+        expression = normalize_formula_expression(load_json(formula.expression_json, {}))
+        fact_ids: set[str] = set()
+        collect_fact_ids(expression, fact_ids)
+        if not fact_ids:
+            continue
+        facts = db.scalars(select(GraphFact).where(GraphFact.id.in_(fact_ids))).all()
+        subject_scores = [
+            matched_node_scores[fact.subject_id]
+            for fact in facts if fact.subject_id in matched_node_scores
+        ]
+        if not subject_scores:
+            continue
+        score = sum(subject_scores) / len(terms)
+        candidates.append((score, formula))
+
+    candidates.sort(key=lambda item: (-item[0], item[1].logical_key))
+    return {
+        "query": payload.query,
+        "formulas": [
+            {**serialize_formula(formula, db), "match_score": round(score, 4)}
+            for score, formula in candidates[:payload.limit]
+        ],
+    }
 
 
 @router.get("/formulas/{logical_key:path}")

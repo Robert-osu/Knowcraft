@@ -484,12 +484,33 @@
           .filter(relation => relation.type.includes("action_verb"))
           .map(relation => nodes.get(relation.target_node_id)?.metadata?.lemma || nodes.get(relation.target_node_id)?.name)
           .filter(Boolean);
-        const recipients = actionRelations
-          .filter(relation => relation.type.includes("participant:recipient"))
-          .map(relation => nodes.get(relation.target_node_id)?.name)
-          .filter(Boolean);
+        const recipientRelation = actionRelations.find(relation => relation.type.includes("participant:recipient"));
+        let recipient = nodes.get(recipientRelation?.target_node_id)?.name || "пользователям";
+        if (recipientRelation) {
+          const participantPrefix = actionRelations.find(relation =>
+            relation.type.includes(":participant:") && /:head$/u.test(relation.type)
+          )?.type.match(/^(.*:participant:\\d+)/u)?.[1];
+          if (participantPrefix) {
+            const headRelation = actionRelations.find(relation => relation.type === participantPrefix + ":head");
+            const modifierRelations = actionRelations.filter(relation =>
+              relation.type.startsWith(participantPrefix + ":modifier:")
+            ).sort((a, b) => Number(a.type.match(/:(\\d+)$/u)?.[1] || 0) - Number(b.type.match(/:(\\d+)$/u)?.[1] || 0));
+            const toPart = relation => {
+              const node = nodes.get(relation.target_node_id);
+              if (!node) return null;
+              return {
+                lemma: node.metadata?.lemma || node.name,
+                partOfSpeech: node.metadata?.part_of_speech || "noun",
+                features: relation.source?.features || {},
+                agreeWith: relation.source?.agree_with
+              };
+            };
+            const parts = [...modifierRelations.map(toPart).filter(Boolean), ...(headRelation ? [toPart(headRelation)].filter(Boolean) : [])];
+            const inflected = parts.length ? await root.morphologyEngine?.realizePhrase?.(parts) : "";
+            if (inflected) recipient = inflected;
+          }
+        }
         if (verbs.length) {
-          const recipient = recipients[0] || "пользователям";
           clauses.push("Помогаю " + recipient + " " + verbs.join(" и ") + ".");
           used.push(...helpFacts);
         }

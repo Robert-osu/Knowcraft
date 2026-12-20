@@ -1336,6 +1336,28 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
         "premise_fact_ids": premise_ids,
         "result": entailment,
     }
+    existing_derivations = db.scalars(select(GraphDerivation).where(
+        GraphDerivation.derived_fact_id == fact.id,
+        GraphDerivation.rule_fact_id == rule_fact.id,
+        GraphDerivation.active.is_(True),
+    )).all()
+    for existing_derivation in existing_derivations:
+        if load_json(existing_derivation.premise_fact_ids_json, []) != premise_ids:
+            continue
+        existing_prompt = db.scalar(select(GraphVerificationPrompt).where(
+            GraphVerificationPrompt.derivation_id == existing_derivation.id
+        ).order_by(GraphVerificationPrompt.created_at.desc()))
+        return {
+            "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
+            "derivation_id": existing_derivation.id,
+            "rule_fact_id": rule_fact.id,
+            "premise_fact_ids": premise_ids,
+            "watched_fact_ids": watched_fact_ids,
+            "proof": load_json(existing_derivation.proof_json, {}),
+            "verification_prompt_id": existing_prompt.id if existing_prompt else None,
+            "reused": True,
+        }
+
     derivation = GraphDerivation(
         derived_fact_id=fact.id,
         expression_json=dump_json(conclusion),

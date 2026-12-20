@@ -150,7 +150,7 @@
       tokens, speaker, type_ids: typeIds
     });
     const durations = postprocessDurations(durationOutput.data, new Float32Array(length).fill(1));
-    const durationTensor = makeTensor(ort, "int64", BigInt64Array.from(durations, value => BigInt(value)), [1, length]);
+    const durationTensor = makeTensor(ort, "float32", Float32Array.from(durations), [1, length]);
 
     const pitchOutput = await runModel("pitch", {
       tokens, speaker, type_ids: typeIds

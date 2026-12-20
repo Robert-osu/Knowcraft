@@ -480,14 +480,30 @@
     if (preposition?.lemma) components.push(preposition.lemma);
     if (container?.lemma) components.push(container.lemma);
     if (objectNode.name && objectNode.name !== objectNode.id && !verb) components.push(objectNode.name);
+    components.push(...participantPhrases);
     if (verb?.lemma) components.push(verb.lemma);
     if (purposePhrase) components.push([purposePrefixText, purposePhrase].filter(Boolean).join(" "));
-    components.push(...participantPhrases);
     return components.join(" ").trim() || String(objectNode.name || "");
   }
 
   function readablePredicate(predicate) {
     return String(predicate || "related_to").replace(/[_-]+/gu, " ").trim();
+  }
+
+  function realizeKnownPredicate(predicate, subjectName, objectText, firstPerson) {
+    const subject = firstPerson ? "Я" : subjectName;
+    if (predicate === "helps") {
+      return (firstPerson ? "Помогаю " : subject + " помогает ") + objectText + ".";
+    }
+    if (predicate === "tracks_progress_by") {
+      return (firstPerson ? "Отслеживаю прогресс по " : subject + " отслеживает прогресс по ")
+        + objectText + ".";
+    }
+    if (predicate === "uses_game_mechanics_for") {
+      return (firstPerson ? "Использую игровые механики " : subject + " использует игровые механики ")
+        + objectText + ".";
+    }
+    return null;
   }
 
   async function buildGraphCandidateAnswer(question, retrieval) {
@@ -539,11 +555,15 @@
       } else if (/^created_by$/u.test(predicate)) {
         clauses.push("Создатель " + subjectName + " — " + objectText + ".");
       } else {
-        // Unknown predicates remain expressible: the graph's relation type is
-        // rendered as a neutral, explicit property label instead of being dropped.
-        const label = readablePredicate(predicate);
-        clauses.push((firstPerson ? "У меня" : "У " + subjectName)
-          + " зафиксирована связь «" + label + "»: " + objectText + ".");
+        const realized = realizeKnownPredicate(predicate, subjectName, objectText, firstPerson);
+        if (realized) clauses.push(realized);
+        else {
+          // Unknown predicates remain expressible: the graph's relation type is
+          // rendered as a neutral, explicit property label instead of being dropped.
+          const label = readablePredicate(predicate);
+          clauses.push((firstPerson ? "У меня" : "У " + subjectName)
+            + " зафиксирована связь «" + label + "»: " + objectText + ".");
+        }
       }
       used.push(fact);
     }

@@ -1,0 +1,103 @@
+import unittest
+
+from app.logic_engine import (
+    FormulaValidationError,
+    evaluate_formula,
+    truth_label,
+    validate_formula,
+)
+
+
+def atom(status="verified"):
+    return {
+        "type": "atom",
+        "claim": {"subject": "robot", "predicate": "can_fly"},
+        "evidence": {
+            "status": status,
+            "source": {"type": "test"},
+            "confidence": 1.0,
+        },
+    }
+
+
+def formula(kind, left, right):
+    return {"type": kind, "children": [left, right]}
+
+
+class ThreeValuedLogicTests(unittest.TestCase):
+    def test_and_truth_table(self):
+        cases = [
+            (True, True, True),
+            (True, False, False),
+            (True, None, None),
+            (False, True, False),
+            (False, False, False),
+            (False, None, False),
+            (None, True, None),
+            (None, False, False),
+            (None, None, None),
+        ]
+        for left, right, expected in cases:
+            with self.subTest(left=left, right=right):
+                expression = formula("and", {"type": "atom", "fact_id": "a"},
+                                     {"type": "atom", "fact_id": "b"})
+                values = {"a": left, "b": right}
+                self.assertIs(evaluate_formula(expression, resolve_fact=values.get), expected)
+
+    def test_or_truth_table(self):
+        cases = [
+            (True, True, True),
+            (True, False, True),
+            (True, None, True),
+            (False, True, True),
+            (False, False, False),
+            (False, None, None),
+            (None, True, True),
+            (None, False, None),
+            (None, None, None),
+        ]
+        for left, right, expected in cases:
+            with self.subTest(left=left, right=right):
+                expression = formula("or", {"type": "atom", "fact_id": "a"},
+                                     {"type": "atom", "fact_id": "b"})
+                values = {"a": left, "b": right}
+                self.assertIs(evaluate_formula(expression, resolve_fact=values.get), expected)
+
+    def test_not_preserves_unknown(self):
+        expression = {"type": "not", "child": {"type": "atom", "fact_id": "missing"}}
+        self.assertIsNone(evaluate_formula(expression, resolve_fact=lambda _: None))
+        self.assertIs(evaluate_formula(expression, resolve_fact=lambda _: True), False)
+        self.assertIs(evaluate_formula(expression, resolve_fact=lambda _: False), True)
+
+    def test_unverified_atom_is_unknown(self):
+        self.assertIsNone(evaluate_formula(atom("unverified")))
+
+    def test_nested_expression(self):
+        expression = formula(
+            "and",
+            formula("or", atom(), atom("unverified")),
+            {"type": "not", "child": atom("unverified")},
+        )
+        self.assertIsNone(evaluate_formula(expression))
+
+    def test_fact_without_resolver_is_unknown(self):
+        self.assertIsNone(evaluate_formula({"type": "atom", "fact_id": "not-loaded"}))
+
+    def test_rejects_ambiguous_atom_truth_field(self):
+        expression = atom()
+        expression["truth"] = False
+        with self.assertRaises(FormulaValidationError):
+            validate_formula(expression)
+
+    def test_rejects_single_child_and(self):
+        with self.assertRaises(FormulaValidationError):
+            validate_formula({"type": "and", "children": [atom()]})
+
+    def test_truth_labels(self):
+        self.assertEqual(truth_label(True), "true")
+        self.assertEqual(truth_label(False), "false")
+        self.assertEqual(truth_label(None), "unknown")
+
+
+if __name__ == "__main__":
+    unittest.main()

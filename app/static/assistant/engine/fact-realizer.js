@@ -512,12 +512,15 @@
     };
   }
 
-  function buildConversationalAnswer(question, knowledge) {
+  function buildConversationalAnswer(question, knowledge, intent) {
     const q = normalize(question).replace(/[^а-яa-z0-9 ]/giu, " ").replace(/\\s+/gu, " ").trim();
     let text = "";
     let questionType = "";
     let sourceEntryIds = [];
-    if (/^(?:привет|здравствуй|здравствуйте|хай|доброе утро|добрый день|добрый вечер)(?: комплекс)?$/u.test(q)) {
+    if (intent === "ambiguous_action") {
+      text = "Я поняла это как вопрос о возможности, а не как команду. Если хочешь поручить действие, сформулируй его прямо.";
+      questionType = "capability-clarification";
+    } else if (/^(?:привет|здравствуй|здравствуйте|хай|доброе утро|добрый день|добрый вечер)(?: комплекс)?$/u.test(q)) {
       text = "Привет! Я на связи. Что хочешь узнать?";
       questionType = "greeting";
     } else if (/^(?:спасибо|спс|благодарю|спасибо большое|очень помогла|очень помог)$/u.test(q)) {

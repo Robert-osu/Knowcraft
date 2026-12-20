@@ -1303,6 +1303,7 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
     db.flush()
     for premise_id in watched_fact_ids:
         db.add(GraphDependency(derivation_id=derivation.id, premise_fact_id=premise_id))
+    db.flush()
     record_revision(db, "fact", fact.logical_key, "derive", {
         "fact_id": fact.id, "derivation_id": derivation.id,
         "rule_fact_id": rule_fact.id, "premise_fact_ids": premise_ids,

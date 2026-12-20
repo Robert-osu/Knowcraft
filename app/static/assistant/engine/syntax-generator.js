@@ -223,7 +223,7 @@
         case: objectFrame?.case || "nominative",
         number: antecedentAgreement.number || "singular",
         gender: antecedentAgreement.gender || "masculine",
-        animate: true
+        animate: antecedentAgreement.animacy === "animate"
       });
     if (!pronoun) return null;
     const subject = relativeClause.kind === "relative-subject"

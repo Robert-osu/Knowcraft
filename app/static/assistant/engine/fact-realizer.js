@@ -518,5 +518,11 @@
     return root.morphologyEngine.realizePhrase(parts);
   }
 
-  root.factRealizer = Object.freeze({ buildFactAnswer, realizePhrase });
+  function buildKnowledgeGapAnswer(question) {
+    const request = String(question || "").replace(/\s+/g, " ").trim().slice(0, 180);
+    if (!request) return "Ответ не сформирован: в подтверждённых фактах не нашлось подходящих сведений.";
+    return "По запросу «" + request + "» генератор не нашёл достаточных подтверждённых фактов, чтобы составить ответ.";
+  }
+
+  root.factRealizer = Object.freeze({ buildFactAnswer, realizePhrase, buildKnowledgeGapAnswer });
 })();

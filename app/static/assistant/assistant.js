@@ -787,7 +787,9 @@
 
       const conversationalResponse = (!result?.entry && !result?.knowledgeAnswer
         && result?.knowledgeEvidence?.decision !== "answer")
-        ? root.conversationalResponseGenerator?.generate(question, knowledge, classification.intent)
+        ? root.conversationalResponseGenerator?.generate(
+          question, knowledge, classification.intent, dialogueContext
+        )
         : null;
       if (conversationalResponse) {
         updateDiagnostic({

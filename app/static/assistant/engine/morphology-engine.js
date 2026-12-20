@@ -17,6 +17,47 @@
     return promise;
   }
 
+  // GF InflectionRus stress schemas select which ending variant is stressed.
+  // Stress is metadata: ordinary Russian output does not add accent marks.
+  const NOUN_STRESS_FORMS = Object.freeze({
+    B:["singular.nominative","singular.genitive","singular.dative","singular.accusative","singular.instrumental","singular.prepositional","plural.nominative","plural.genitive","plural.dative","plural.instrumental","plural.prepositional"],
+    C:["plural.nominative","plural.genitive","plural.dative","plural.instrumental","plural.prepositional"],
+    D:["singular.nominative","singular.genitive","singular.dative","singular.accusative","singular.instrumental","singular.prepositional"],
+    E:["plural.genitive","plural.dative","plural.instrumental","plural.prepositional"],
+    F:["singular.nominative","singular.genitive","singular.dative","singular.accusative","singular.instrumental","singular.prepositional","plural.genitive","plural.dative","plural.instrumental","plural.prepositional"],
+    "B'":["singular.nominative","singular.genitive","singular.dative","singular.accusative","singular.prepositional","plural.nominative","plural.genitive","plural.dative","plural.instrumental","plural.prepositional"],
+    "D'":["singular.nominative","singular.genitive","singular.dative","singular.instrumental","singular.prepositional"],
+    "F'":["singular.nominative","singular.genitive","singular.dative","singular.instrumental","singular.prepositional","plural.genitive","plural.dative","plural.instrumental","plural.prepositional"],
+    "F''":["singular.nominative","singular.genitive","singular.dative","singular.accusative","singular.prepositional","plural.genitive","plural.dative","plural.instrumental","plural.prepositional"]
+  });
+
+  function nounStem(entry) {
+    return entry.nounClass==="masculine-hard" ? entry.lemma : entry.lemma.slice(0,-1);
+  }
+
+  function nounStressIsEndingStressed(schema, number, grammaticalCase) {
+    return Boolean(NOUN_STRESS_FORMS[schema]?.includes(number+"."+grammaticalCase));
+  }
+
+  function applyNounStemAndEndingMetadata(entry, number, grammaticalCase, baseForm) {
+    const metadata=entry.paradigm?.noun;
+    const alternateStem=metadata?.stemAlternations?.[number]?.[grammaticalCase];
+    const variants=metadata?.endingVariants?.[number]?.[grammaticalCase];
+    const stressed=nounStressIsEndingStressed(metadata?.stressSchema,number,grammaticalCase);
+    const selectedEnding=variants?.[stressed?"stressed":"unstressed"];
+    if(alternateStem===undefined&&selectedEnding===undefined)return baseForm;
+    const stem=nounStem(entry);
+    if(typeof alternateStem==="string"){
+      if(!baseForm.startsWith(stem))return null;
+      return alternateStem+(selectedEnding===undefined?baseForm.slice(stem.length):selectedEnding);
+    }
+    if(typeof selectedEnding==="string"){
+      if(!baseForm.startsWith(stem))return null;
+      return stem+selectedEnding;
+    }
+    return baseForm;
+  }
+
   function noun(entry, f) {
     const l=entry.lemma, c=f.case||"nominative", n=f.number||"singular", anim=f.animate??Boolean(entry.animate);
     const paradigm=entry.paradigm?.noun;
@@ -37,7 +78,8 @@
         "feminine-soft":{nominative:l,genitive:stem+"и",dative:stem+"и",accusative:l,instrumental:stem+"ью",prepositional:stem+"и"},
         "neuter-e":{nominative:l,genitive:stem+"я",dative:stem+"ю",accusative:l,instrumental:stem+"ем",prepositional:stem+"и"}
       };
-      return tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);
+      const baseForm=tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);
+      return baseForm?applyNounStemAndEndingMetadata(entry,n,c,baseForm):null;
     }
     if (n!=="plural") return null;
     const stem=l.slice(0,-1), sibilant=/[гкхжчшщц]$/u.test(l), genitiveSibilant=/[жчшщ]$/u.test(l);
@@ -50,7 +92,8 @@
       "feminine-soft":{nominative:stem+"и",genitive:stem+"ей",dative:stem+"ям",accusative:stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
       "neuter-e":{nominative:stem+"я",genitive:stem+"й",dative:stem+"ям",accusative:stem+"я",instrumental:stem+"ями",prepositional:stem+"ях"}
     };
-    return tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);
+    const baseForm=tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);
+    return baseForm?applyNounStemAndEndingMetadata(entry,n,c,baseForm):null;
   }
 
   function adjective(l,f,entry=null) {

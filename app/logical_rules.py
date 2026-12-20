@@ -72,13 +72,43 @@ def import_curated_logical_rules() -> dict[str, int]:
                 continue
             rule_id = str(item.get("id") or "").strip()
             expression_raw = item.get("expression")
+            conclusion_raw = item.get("conclusion")
             review = item.get("review") if isinstance(item.get("review"), dict) else {}
-            if not rule_id or len(rule_id) > 160 or rule_id in seen or not isinstance(expression_raw, dict):
+            if (
+                not rule_id or len(rule_id) > 160 or rule_id in seen
+                or not isinstance(expression_raw, dict)
+                or not isinstance(conclusion_raw, dict)
+            ):
                 counts["skipped"] += 1
                 continue
             try:
                 expression = normalize_formula_expression(expression_raw)
                 validate_formula_expression(expression, db)
+                subject_id = str(conclusion_raw.get("subject_id") or "").strip()
+                predicate = str(conclusion_raw.get("predicate") or "").strip()
+                if not subject_id or not predicate or len(subject_id) > 180 or len(predicate) > 160:
+                    raise ValueError("Rule conclusion requires subject_id and predicate.")
+                if "value" not in conclusion_raw:
+                    raise ValueError("Rule conclusion requires an explicit value.")
+                conclusion_value = conclusion_raw["value"]
+                claim = {"subject_id": subject_id, "predicate": predicate}
+                if not isinstance(conclusion_value, bool):
+                    claim["value"] = conclusion_value
+
+                def contains_claim(node: dict[str, Any]) -> bool:
+                    if node.get("type") == "atom":
+                        return node.get("claim") == claim
+                    if node.get("type") == "not":
+                        return contains_claim(node["child"])
+                    return any(contains_claim(child) for child in node.get("children", []))
+
+                if not contains_claim(expression):
+                    raise ValueError("Rule expression must explicitly contain its declared conclusion.")
+                conclusion = {
+                    "subject_id": subject_id,
+                    "predicate": predicate,
+                    "value": conclusion_value,
+                }
             except Exception:
                 counts["skipped"] += 1
                 continue
@@ -111,7 +141,12 @@ def import_curated_logical_rules() -> dict[str, int]:
                 GraphFact.logical_key == logical_key,
                 GraphFact.valid_to.is_(None),
             ).order_by(GraphFact.recorded_at.desc()))
-            value = {"rule_id": rule_id, "expression": expression, "schema_version": 1}
+            value = {
+                "rule_id": rule_id,
+                "expression": expression,
+                "conclusion": conclusion,
+                "schema_version": 2,
+            }
             source = {
                 "type": "curated-logical-rule",
                 "registry": "app/static/assistant/knowledge/logical-rules.json",

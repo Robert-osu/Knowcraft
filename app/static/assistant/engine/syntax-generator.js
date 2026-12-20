@@ -314,7 +314,7 @@
         }) : null);
       return base ? modifier + " " + base : null;
     }
-    if (adverb?.category === "Adv" && adverb.text) return adverb.text;
+    if ((adverb?.category === "Adv" || adverb?.category === "AdV") && adverb.text) return adverb.text;
     const morphology = root.morphologyEngine;
     const grammar = root.russianGrammar;
     if (adverb?.sourceAdjective && !adverb?.comparative) {
@@ -441,7 +441,7 @@
   }
 
 
-  async function realizePhr(phrase, embedded=true){if(phrase?.category!=="Phr")return null;const utt=await realizeStructure(phrase.utterance,true);if(!utt)return null;const voc=phrase.vocative?.phrase?await root.russianGrammar.realizeNP(phrase.vocative.phrase,"nominative"):"";const text=[phrase.pconj?.text,utt,voc].filter(Boolean).join(" ").replace(/\\s+([,!?])/gu,"$1");return embedded?text:capitalize(text);}
+  async function realizePhr(phrase, embedded=true){if(phrase?.category!=="Phr")return null;const utt=await realizeStructure(phrase.utterance,true);if(!utt)return null;const voc=phrase.vocative?.phrase?await root.russianGrammar.realizeNP(phrase.vocative.phrase,"nominative"):"";const text=[phrase.pconj?.text,utt,voc ? ", "+voc : ""].filter(Boolean).join(" ").replace(/\\s+([,!?])/gu,"$1");return embedded?text:capitalize(text);}
   async function realizeUtt(u){if(u?.category!=="Utt")return null;const g=root.russianGrammar,v=u.value;switch(u.sourceCategory){case "S":case "QS":return realizeStructure(v,true);case "Imp":return realizeStructure({...v,number:u.number,polarity:u.polarity},true);case "IP":return g.realizeIP(v);case "IAdv":return g.realizeIAdv(v);case "NP":return g.realizeNP(v,"nominative");case "Adv":return realizeAdverb(v);case "VP":return realizeVerbPhrase(v,{person:3,number:"singular",gender:"neuter",mood:"infinitive"});case "AP":return realizeAP(v,{number:"singular",gender:"masculine"});case "Card":return v.surface||v.text||null;case "Interj":return v.text||v.lemma||null;default:return null;}}
   async function realizeText(t){if(t?.category!=="Text")return null;if(t.kind==="empty")return "";const p=await realizePhr(t.phrase,true),rest=await realizeText(t.rest);if(p==null||rest==null)return null;const mark=t.kind==="question"?"?":t.kind==="exclamation"?"!":".";return capitalize(p.replace(/[.!?]+$/u,""))+mark+(rest?" "+rest:"");}
 

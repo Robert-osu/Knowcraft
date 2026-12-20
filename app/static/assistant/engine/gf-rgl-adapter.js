@@ -2,8 +2,8 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 15;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=15";
+  const VERSION = 16;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=16";
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator
@@ -175,6 +175,18 @@
     TFullStop: "mkTFullStop",
     TQuestMark: "mkTQuestMark",
     TExclMark: "mkTExclMark",
+    TTAnt: "mkTTAnt",
+    PPos: "mkPolarity",
+    PNeg: "mkPolarity",
+    TPres: "mkTense",
+    TPast: "mkTense",
+    TFut: "mkTense",
+    TCond: "mkTense",
+    ASimul: "mkAnteriority",
+    AAnter: "mkAnteriority",
+    ImpersCl: "mkImpersCl",
+    GenericCl: "mkGenericCl",
+    ProgrVP: "mkProgrVP",
   });
 
   const MODULES = Object.freeze({
@@ -232,7 +244,8 @@
     if (resolution.status !== "partial") {
       return { ok: false, ...resolution, value: null };
     }
-    const callArgs = ["ConjS","ConjRS","ConjAP","ConjNP","ConjAdv","ConjAdV","ConjIAdv","ConjCN","ConjDet"].includes(gfConstructor) && Array.isArray(args[1]) ? [args[1], typeof args[0]==="string"?args[0]:args[0]?.text||args[0]?.s2||"и"] : ["UttImpSg","UttImpPl","UttImpPol"].includes(gfConstructor) ? [args[0],args[1],gfConstructor==="UttImpSg"?"singular":gfConstructor==="UttImpPl"?"plural":"polite"] : args;
+    const callArgs = ["TPres","TPast","TFut","TCond","ASimul","AAnter","PPos","PNeg"].includes(gfConstructor) ? [gfConstructor]
+      : ["ConjS","ConjRS","ConjAP","ConjNP","ConjAdv","ConjAdV","ConjIAdv","ConjCN","ConjDet"].includes(gfConstructor) && Array.isArray(args[1]) ? [args[1], typeof args[0]==="string"?args[0]:args[0]?.text||args[0]?.s2||"и"] : ["UttImpSg","UttImpPl","UttImpPol"].includes(gfConstructor) ? [args[0],args[1],gfConstructor==="UttImpSg"?"singular":gfConstructor==="UttImpPl"?"plural":"polite"] : args;
     const value = getApi()[resolution.method](...callArgs);
     return { ok: value != null, ...resolution, value: value ?? null };
   }

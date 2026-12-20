@@ -148,8 +148,15 @@ def _literal(value: Any) -> str:
 
 
 def _decode_literal(value: str) -> Any:
+    # Nemo's default DSV serializer emits plain strings in canonical RDF
+    # notation (including the surrounding quotes). csv.reader removes only
+    # the CSV layer, so unwrap the RDF string before decoding our payload.
+    if len(value) < 2 or value[0] != '"' or value[-1] != '"':
+        raise NemoExecutionError("Nemo returned a graph term that is not a string literal.")
     try:
-        raw = base64.b64decode(value.encode("ascii"), altchars=b"-_", validate=True)
+        raw = base64.b64decode(
+            value[1:-1].encode("ascii"), altchars=b"-_", validate=True
+        )
         return json.loads(raw.decode("utf-8"))
     except (ValueError, UnicodeError) as error:
         raise NemoExecutionError("Nemo returned an invalid encoded graph term.") from error

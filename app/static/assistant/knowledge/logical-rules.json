@@ -3,7 +3,7 @@
   "rules": [
     {
       "id": "category-function-purpose",
-      "description": "An instance of a category inherits the category's defined purpose.",
+      "description": "An instance of a category inherits its defined function as an intended purpose.",
       "pattern": {
         "premises": [
           {
@@ -17,12 +17,23 @@
             "predicate": "defines_function",
             "value": { "var": "function_value" }
           }
+        ]
+      },
+      "conclusion": {
+        "subject_id": { "var": "entity" },
+        "predicate": "has_purpose",
+        "value": { "var": "function_value" }
+      },
+      "review": {
+        "status": "verified",
+        "reviewer": "Knowcraft semantic rule registry",
+        "rationale": "This is a definitional rule: if an entity belongs to a category and that category has a defined function, the function is an intended purpose of the entity. It does not imply that the entity can already perform the function or performs it successfully.",
+        "sources": [
+          {
+            "reference": "Knowcraft predicate contract v1: is_a, defines_function, has_purpose"
+          }
         ],
-        "conclusion": {
-          "subject_id": { "var": "entity" },
-          "predicate": "has_purpose",
-          "value": { "var": "function_value" }
-        }
+        "confidence": 1.0
       }
     }
   ]

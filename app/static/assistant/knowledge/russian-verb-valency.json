@@ -132,6 +132,17 @@
           "case": "accusative"
         }
       ]
+    },
+    {
+      "lemma": "уметь",
+      "category": "VV",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "category": "VP",
+          "role": "action"
+        }
+      ]
     }
   ]
 }

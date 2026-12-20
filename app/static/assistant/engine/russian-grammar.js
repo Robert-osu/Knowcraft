@@ -1134,6 +1134,24 @@
     return node("ConjS", { members: Object.freeze(sentences.slice()), conjunction });
   }
 
+
+  function mkConjRS(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="RS")&&["и","или"].includes(conjunction)?node("RS",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkConjAdv(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="Adv")&&["и","или"].includes(conjunction)?node("Adv",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkConjAdV(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="AdV")&&["и","или"].includes(conjunction)?node("AdV",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkConjIAdv(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="IAdv")&&["и","или"].includes(conjunction)?node("IAdv",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkConjCN(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="CN")&&["и","или"].includes(conjunction)?node("CN",{members:Object.freeze(items.slice()),conjunction,agreement:Object.freeze({number:"plural"})}):null; }
+  function mkConjDet(items, conjunction="или") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="DAP")&&["и","или"].includes(conjunction)?node("Det",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkUtt(cat,value,extra={}) { return ["S","QS","Imp","IP","IAdv","NP","Adv","VP","CN","Card","AP","Interj"].includes(cat)&&value?.category===cat?node("Utt",{sourceCategory:cat,value,...extra}):null; }
+  function mkUttS(x){return mkUtt("S",x)} function mkUttQS(x){return mkUtt("QS",x)}
+  function mkUttImp(pol,imp,number="singular"){return imp?.category==="Imp"&&["singular","plural","polite"].includes(number)?node("Utt",{sourceCategory:"Imp",value:imp,polarity:pol?.polarity||pol||"positive",number}):null;}
+  function mkUttIP(x){return mkUtt("IP",x)} function mkUttIAdv(x){return mkUtt("IAdv",x)} function mkUttNP(x){return mkUtt("NP",x)} function mkUttAdv(x){return mkUtt("Adv",x)} function mkUttVP(x){return mkUtt("VP",x)} function mkUttCN(x){return mkUtt("CN",x)} function mkUttCard(x){return mkUtt("Card",x)} function mkUttAP(x){return mkUtt("AP",x)} function mkUttInterj(x){return mkUtt("Interj",x)}
+  function mkNoPConj(){return node("PConj",{text:""})} function mkPConjConj(x){const text=typeof x==="string"?x:x?.text||x?.s2;return text?node("PConj",{text}):null;}
+  function mkNoVoc(){return node("Voc",{text:""})} function mkVocNP(x){return x?.category==="NP"?node("Voc",{phrase:x}):null;}
+  function mkPhrUtt(p,u,v){return p?.category==="PConj"&&u?.category==="Utt"&&v?.category==="Voc"?node("Phr",{pconj:p,utterance:u,vocative:v}):null;}
+  function mkTEmpty(){return node("Text",{kind:"empty"})} function mkTFullStop(p,t){return p?.category==="Phr"&&t?.category==="Text"?node("Text",{kind:"full-stop",phrase:p,rest:t}):null;}
+  function mkTQuestMark(p,t){return p?.category==="Phr"&&t?.category==="Text"?node("Text",{kind:"question",phrase:p,rest:t}):null;}
+  function mkTExclMark(p,t){return p?.category==="Phr"&&t?.category==="Text"?node("Text",{kind:"exclamation",phrase:p,rest:t}):null;}
+
   function mkComplA2(adjective, complementNP) {
     if (adjective?.category !== "A2" || complementNP?.category !== "NP") return null;
     return node("AP", {
@@ -1746,10 +1764,11 @@
     mergeFeatures,
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkPrep, mkPP, mkAdv, mkAdV,
+    mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
     mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation,
     resolveComparisonRelation, resolveResultRelation,
+    mkUttS, mkUttQS, mkUttImp, mkUttIP, mkUttIAdv, mkUttNP, mkUttAdv, mkUttVP, mkUttCN, mkUttCard, mkUttAP, mkUttInterj, mkNoPConj, mkPConjConj, mkNoVoc, mkVocNP, mkPhrUtt, mkTEmpty, mkTFullStop, mkTQuestMark, mkTExclMark,
     realizeNP, realizePP
   });
 })();

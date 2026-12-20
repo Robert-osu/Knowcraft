@@ -366,7 +366,7 @@
       const scores = new Map();
       const addCandidate = (id, score) => { if (id) scores.set(id, Math.max(scores.get(id) || 0, score)); };
       for (const fact of graph.facts || []) {
-        if (fact.status === "verified") addCandidate(fact.source?.entry_id, 0.65 + (fact.confidence || 0) * 0.2);
+        if (fact.status === "verified") addCandidate(fact.source?.entry_id, (matchedIds.has(fact.subject_id) ? 0.86 : 0.6) + (fact.confidence || 0) * 0.1);
       }
       for (const entry of knowledge.entries) {
         const refs = Array.isArray(entry.concept_refs) ? entry.concept_refs : [];
@@ -378,7 +378,7 @@
       const byId = new Map(knowledge.entries.map(entry => [entry.id, entry]));
       const candidates = [...scores.entries()]
         .map(([id, score]) => ({ entry: byId.get(id), score }))
-        .filter(item => item.entry?.verification?.status === "verified")
+        .filter(item => item.entry?.verification?.status === "verified" && item.score >= 0.68)
         .sort((a, b) => b.score - a.score)
         .slice(0, Math.max(1, Math.min(8, options.maxCandidates || 6)));
       return { graph, candidates, candidateCount: scores.size, matchedNodeIds: [...matchedIds] };

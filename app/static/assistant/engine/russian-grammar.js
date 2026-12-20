@@ -533,6 +533,28 @@
     return mkVerbComplementType(entry.category, base, entry.complements);
   }
 
+  function interpretTemporalClause(adverbial, matrixFeatures) {
+    if (adverbial?.category !== "AdvCl") return adverbial;
+    const subordinateFeatures = adverbial.sentence?.clause?.features || {};
+    const relation = adverbial.temporalRelation || null;
+    return Object.freeze({
+      ...adverbial,
+      temporalInterpretation: Object.freeze({
+        relation,
+        source: adverbial.temporalRelationSource || null,
+        matrixTense: matrixFeatures?.tense || null,
+        subordinateTense: subordinateFeatures.tense || null,
+        matrixAspect: matrixFeatures?.aspect || null,
+        subordinateAspect: subordinateFeatures.aspect || null,
+        ordering: relation === "anterior" ? "subordinate-before-matrix"
+          : relation === "posterior" ? "subordinate-after-matrix"
+            : relation === "simultaneous" ? "same-time"
+              : relation === "overlap" ? "overlapping-events" : "undetermined",
+        tenseAdjustment: "none"
+      })
+    });
+  }
+
   function mkVP(verb, complements = [], options = {}) {
     if (!verb || !["V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A"].includes(verb.category)) return null;
     const frames = verb.category === "V" ? [] : verb.complements;
@@ -547,10 +569,13 @@
       { tense: options.tense, mood: options.mood, polarity: options.polarity }
     );
     if (!features) return null;
+    const adverbials = (options.adverbials || [])
+      .filter(item => ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))
+      .map(item => interpretTemporalClause(item, features));
     return node("VP", {
       verb,
       complements: Object.freeze(complements.slice()),
-      adverbials: Object.freeze((options.adverbials || []).filter(item => ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))),
+      adverbials: Object.freeze(adverbials),
       postModifiers: Object.freeze((options.postModifiers || []).slice()),
       tense: features.tense,
       mood: features.mood,

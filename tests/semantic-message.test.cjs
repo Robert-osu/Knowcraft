@@ -144,6 +144,7 @@ test("classifies speech acts without promoting linguistic claims to facts", () =
   const conditional = "Если Knowcraft является проект, это важно.";
   assert.equal(knowledgeSchema.classifySpeechAct(assertion), "assertion");
   assert.equal(knowledgeSchema.classifySpeechAct(question), "question");
+  assert.equal(knowledgeSchema.classifySpeechAct("Что такое Knowcraft"), "question");
   assert.equal(knowledgeSchema.classifySpeechAct(conditional), "conditional");
   assert.equal(knowledgeSchema.classifySpeechAct("Возможно, Knowcraft является проект."), "hypothesis");
   assert.equal(knowledgeSchema.classifySpeechAct("Покажи проект"), "directive");

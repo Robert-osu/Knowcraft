@@ -97,7 +97,7 @@
       ?{"1-singular":"ую","2-singular":"уешь","3-singular":"ует","1-plural":"уем","2-plural":"уете","3-plural":"уют"}
       :{"1-singular":"ю","2-singular":"ешь","3-singular":"ет","1-plural":"ем","2-plural":"ете","3-plural":"ют"};
     const ending=table[key]; if(!ending)return null;
-    return stem+ending+(reflexive?(person===2&&number==="plural"?"сь":"ся"):"");
+    return stem+ending+(reflexive?((person===1&&number==="singular")||(person===2&&number==="plural")?"сь":"ся"):"");
   }
 
   function generateForms(entry) {

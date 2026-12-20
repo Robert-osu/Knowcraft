@@ -597,12 +597,15 @@
       || !["и", "или"].includes(conjunction)
       || phrases.some(item => item.grammaticalCase !== phrases[0].grammaticalCase)) return null;
     const person = Math.min(...phrases.map(item => Number(item.agreement?.person || 3)));
+    const agreement = conjunction === "или"
+      ? { ...(phrases[phrases.length - 1].agreement || {}) }
+      : mergeFeatures({ person, number: "plural" }, {
+        gender: phrases.every(item => item.agreement?.gender === "feminine") ? "feminine" : "masculine"
+      });
     return node("NP", {
       members: Object.freeze(phrases.slice()), conjunction,
       grammaticalCase: phrases[0].grammaticalCase,
-      agreement: mergeFeatures({ person, number: "plural" }, {
-        gender: phrases.every(item => item.agreement?.gender === "feminine") ? "feminine" : "masculine"
-      }),
+      agreement,
       animate: phrases.every(item => item.animate)
     });
   }

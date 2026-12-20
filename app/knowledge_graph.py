@@ -1355,7 +1355,7 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
     verification_prompt = GraphVerificationPrompt(
         derivation_id=derivation.id, target_fact_id=fact.id,
         question=(payload.verification_question or
-                  "Есть ли у тебя практический пример, который подтверждает или опровергает этот вывод?").strip(),
+                  "Соответствует ли этот вывод твоим наблюдениям? Если нет, расскажи, что именно расходится.").strip(),
         rationale=payload.verification_rationale.strip(),
         status="pending", created_at=timestamp,
     )

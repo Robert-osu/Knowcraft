@@ -135,6 +135,15 @@ async function run() {
   });
   assert.equal(creatorAnswer.text, "Создатель проекта — Majin.");
 
+  const coordinated = grammar.mkConjNP([
+    grammar.mkNP(grammar.mkCN(grammar.mkN("робот", lexicon.робот))),
+    grammar.mkNP(grammar.mkCN(grammar.mkN("проект", lexicon.проект)))
+  ]);
+  assert.equal(coordinated.agreement.number, "plural");
+  assert.equal(await grammar.realizeNP(coordinated), "робот и проект");
+  assert.equal(await grammar.realizeNP(coordinated, "dative"), "роботу и проекту");
+  assert.equal(grammar.mkConjNP([coordinated]), null);
+
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);
 

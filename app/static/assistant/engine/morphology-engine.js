@@ -84,8 +84,10 @@
     if(f.form==="infinitive"||tense==="infinitive") return l;
     if(f.form==="imperative"||f.mood==="imperative"){
       const base=norm(entry.imperativeStem||stem);
-      const ending=entry.verbClass==="ova"?"уй":"й";
-      return base+ending+(number==="plural"?"те":"")+(reflexive?(number==="plural"?"сь":"ся"):"");
+      const ending=entry.verbClass==="ova"?"уй":/[и]$/u.test(base)?"":"й";
+      const imperative=base+ending+(number==="plural"?"те":"");
+      const reflexiveEnding=number==="plural"||/[и]$/u.test(base)?"сь":"ся";
+      return imperative+(reflexive?reflexiveEnding:"");
     }
     if(tense==="past"){
       const ending=number==="plural"?"ли":f.gender==="feminine"?"ла":f.gender==="neuter"?"ло":"л";

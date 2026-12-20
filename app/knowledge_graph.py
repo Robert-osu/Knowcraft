@@ -402,6 +402,18 @@ def evaluate_formula_expression(expression: dict[str, Any], db: Session) -> dict
     }
 
 
+def _contains_inline_verified_atom(expression: dict[str, Any]) -> bool:
+    node_type = expression.get("type")
+    if node_type == "atom":
+        return (
+            "fact_id" not in expression
+            and expression.get("evidence", {}).get("status") == "verified"
+        )
+    if node_type == "not":
+        return _contains_inline_verified_atom(expression["child"])
+    return any(_contains_inline_verified_atom(child) for child in expression.get("children", []))
+
+
 def _all_fact_reference_ids(expression: dict[str, Any]) -> list[str]:
     """Collect every fact reference so inactive OR branches can trigger re-evaluation."""
     result: list[str] = []
@@ -1144,10 +1156,21 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
     conclusion = normalize_formula_expression(payload.expression)
     validate_formula_expression(rule_expression, db)
     validate_formula_expression(conclusion, db)
+    if _contains_inline_verified_atom(rule_expression) or _contains_inline_verified_atom(conclusion):
+        raise HTTPException(
+            status_code=422,
+            detail="Доказательство не может повышать статус за счёт inline evidence со статусом verified.",
+        )
 
     premise_ids = list(dict.fromkeys(payload.premise_fact_ids))
     if len(premise_ids) != len(payload.premise_fact_ids):
         raise HTTPException(status_code=422, detail="Список premise_fact_ids не должен содержать повторы.")
+    rule_references = set(_all_fact_reference_ids(rule_expression))
+    if not set(premise_ids).issubset(rule_references):
+        raise HTTPException(
+            status_code=422,
+            detail="Каждая предпосылка должна быть явно связана с подтверждённым правилом.",
+        )
     premises = [db.get(GraphFact, fact_id) for fact_id in premise_ids]
     if any(
         item is None or item.status != "verified" or item.valid_to is not None

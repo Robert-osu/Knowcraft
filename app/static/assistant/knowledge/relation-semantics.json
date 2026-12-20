@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "language": "ru",
   "default": {
     "meaning": "unspecified_relation",
@@ -370,5 +370,13 @@
     "maxSupportingFacts": 3,
     "requireRoleContinuity": true,
     "allowUniversalSubjectRole": true
+  },
+  "functionalPredicates": [
+    "created_by"
+  ],
+  "temporalPolicy": {
+    "interval": "[valid_from, valid_to)",
+    "defaultSnapshot": "now",
+    "excludeFutureFacts": true
   }
 }

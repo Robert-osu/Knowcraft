@@ -145,6 +145,9 @@ test("classifies speech acts without promoting linguistic claims to facts", () =
   assert.equal(knowledgeSchema.classifySpeechAct(assertion), "assertion");
   assert.equal(knowledgeSchema.classifySpeechAct(question), "question");
   assert.equal(knowledgeSchema.classifySpeechAct(conditional), "conditional");
+  assert.equal(knowledgeSchema.classifySpeechAct("Возможно, Knowcraft является проект."), "hypothesis");
+  assert.equal(knowledgeSchema.classifySpeechAct("Покажи проект"), "directive");
+  assert.equal(knowledgeSchema.classifySpeechAct("Еслика — неизвестное слово"), "assertion");
 
   const registry = knowledgeSchema.buildRegistry({ entries: [] }, {
     concepts: [

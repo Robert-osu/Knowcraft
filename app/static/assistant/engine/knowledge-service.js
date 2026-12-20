@@ -353,7 +353,7 @@
   }
 
   async function findAnswer(question, knowledge, context = {}) {
-    const liveAnswer = context.liveWorldSnapshot
+    const liveAnswer = context.liveWorldRequested
       ? await root.factRealizer?.buildLiveWorldAnswer(question, context.liveWorldSnapshot)
       : null;
     if (liveAnswer) {

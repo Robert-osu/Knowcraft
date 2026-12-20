@@ -3,6 +3,7 @@ import unittest
 from app.logic_engine import (
     FormulaValidationError,
     check_entailment,
+    propagate_dependency_reliability,
     evaluate_formula,
     explain_formula,
     truth_label,
@@ -191,6 +192,47 @@ class ThreeValuedLogicTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "inconsistent-premises")
         self.assertFalse(result["entailed"])
+
+
+    def test_dependency_reliability_propagates_through_entire_chain(self):
+        result = propagate_dependency_reliability(
+            {
+                "source": {"status": "verified", "confidence": 0.92},
+                "middle": {"status": "unverified", "confidence": 0.3},
+            },
+            {
+                "derived-1": ["source"],
+                "derived-2": ["derived-1", "middle"],
+            },
+        )
+        self.assertEqual(result["facts"]["derived-1"]["status"], "verified")
+        self.assertEqual(result["facts"]["derived-2"]["status"], "unverified")
+        self.assertEqual(result["facts"]["derived-2"]["confidence"], 0.0)
+        self.assertEqual(result["recalculation_order"], ["derived-1", "derived-2"])
+
+    def test_dependency_reliability_downgrades_all_descendants_after_source_change(self):
+        result = propagate_dependency_reliability(
+            {"source": {"status": "disputed", "confidence": 0.8}},
+            {"derived-1": ["source"], "derived-2": ["derived-1"]},
+        )
+        self.assertEqual(result["facts"]["derived-1"]["status"], "disputed")
+        self.assertEqual(result["facts"]["derived-2"]["status"], "disputed")
+        self.assertEqual(result["affected"], ["derived-1", "derived-2"])
+
+    def test_dependency_reliability_rejects_cycles(self):
+        with self.assertRaises(FormulaValidationError):
+            propagate_dependency_reliability(
+                {},
+                {"a": ["b"], "b": ["a"]},
+            )
+
+    def test_dependency_reliability_rejects_missing_premise_as_unknown(self):
+        result = propagate_dependency_reliability(
+            {},
+            {"derived": ["missing-source"]},
+        )
+        self.assertEqual(result["facts"]["derived"]["status"], "unknown")
+        self.assertEqual(result["facts"]["derived"]["confidence"], 0.0)
 
     def test_truth_labels(self):
         self.assertEqual(truth_label(True), "true")

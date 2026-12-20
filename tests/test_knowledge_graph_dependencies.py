@@ -1,5 +1,8 @@
 import json
+import os
 import unittest
+
+os.environ.setdefault("NEMO_AUTO_INSTALL", "0")
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker

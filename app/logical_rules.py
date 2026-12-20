@@ -76,13 +76,13 @@ def import_curated_logical_rules() -> dict[str, int]:
             if not rule_id or len(rule_id) > 160 or rule_id in seen or not isinstance(expression_raw, dict):
                 counts["skipped"] += 1
                 continue
-            seen.add(rule_id)
             try:
                 expression = normalize_formula_expression(expression_raw)
                 validate_formula_expression(expression, db)
             except Exception:
                 counts["skipped"] += 1
                 continue
+            seen.add(rule_id)
 
             references = _fact_references(expression)
             referenced_facts = [db.get(GraphFact, fact_id) for fact_id in references]

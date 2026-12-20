@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 3,
+  "version": 4,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -98,7 +98,7 @@
     {
       "name": "SC",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Adv",
@@ -108,17 +108,17 @@
     {
       "name": "AdV",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "AdA",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "AdN",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "IAdv",
@@ -128,7 +128,7 @@
     {
       "name": "CAdv",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Temp",
@@ -153,7 +153,7 @@
     {
       "name": "MU",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "S",
@@ -168,7 +168,7 @@
     {
       "name": "RS",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Cl",
@@ -238,7 +238,7 @@
     {
       "name": "VPSlash",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "AP",
@@ -268,12 +268,12 @@
     {
       "name": "Predet",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Quant",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Num",
@@ -283,7 +283,7 @@
     {
       "name": "Card",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "ACard",
@@ -293,27 +293,27 @@
     {
       "name": "Ord",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "DAP",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Numeral",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Digits",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Decimal",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Conj",
@@ -323,7 +323,7 @@
     {
       "name": "Subj",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Prep",
@@ -358,7 +358,7 @@
     {
       "name": "VQ",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "VA",
@@ -378,7 +378,7 @@
     {
       "name": "V2Q",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "V2A",
@@ -428,7 +428,7 @@
     {
       "name": "PN",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     }
   ],
   "localCategories": [
@@ -536,183 +536,183 @@
           "kind": "fun",
           "name": "DetCN",
           "signature": "Det -> CN -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkDetCNNP"
         },
         {
           "kind": "fun",
           "name": "UsePN",
           "signature": "PN -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUsePN"
         },
         {
           "kind": "fun",
           "name": "UsePron",
           "signature": "Pron -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUsePron"
         },
         {
           "kind": "fun",
           "name": "PredetNP",
           "signature": "Predet -> NP -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPredetNP"
         },
         {
           "kind": "fun",
           "name": "PPartNP",
           "signature": "NP -> V2 -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPPartNP"
         },
         {
           "kind": "fun",
           "name": "AdvNP",
           "signature": "NP -> Adv -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdvNP"
         },
         {
           "kind": "fun",
           "name": "ExtAdvNP",
           "signature": "NP -> Adv -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkExtAdvNP"
         },
         {
           "kind": "fun",
           "name": "RelNP",
           "signature": "NP -> RS -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkRelNP"
         },
         {
           "kind": "fun",
           "name": "DetNP",
           "signature": "Det -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkDetNP"
         },
         {
           "kind": "fun",
           "name": "DetQuant",
           "signature": "Quant -> Num -> Det",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkDetQuant"
         },
         {
           "kind": "fun",
           "name": "DetQuantOrd",
           "signature": "Quant -> Num -> Ord -> Det",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkDetQuantOrd"
         },
         {
           "kind": "fun",
           "name": "NumSg",
           "signature": "Num",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumSg"
         },
         {
           "kind": "fun",
           "name": "NumPl",
           "signature": "Num",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumPl"
         },
         {
           "kind": "fun",
           "name": "NumCard",
           "signature": "Card -> Num",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumCard"
         },
         {
           "kind": "data",
           "name": "NumDigits",
           "signature": "Digits -> Card",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumDigits"
         },
         {
           "kind": "data",
           "name": "NumDecimal",
           "signature": "Decimal -> Card",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumDecimal"
         },
         {
           "kind": "data",
           "name": "NumNumeral",
           "signature": "Numeral -> Card",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumNumeral"
         },
         {
           "kind": "fun",
           "name": "AdNum",
           "signature": "AdN -> Card -> Card",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdNum"
         },
         {
           "kind": "fun",
           "name": "OrdDigits",
           "signature": "Digits -> Ord",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkOrdDigits"
         },
         {
           "kind": "fun",
           "name": "OrdNumeral",
           "signature": "Numeral -> Ord",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkOrdNumeral"
         },
         {
           "kind": "fun",
           "name": "OrdSuperl",
           "signature": "A -> Ord",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkOrdSuperl"
         },
         {
           "kind": "fun",
           "name": "OrdNumeralSuperl",
           "signature": "Numeral -> A -> Ord",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkOrdNumeralSuperl"
         },
         {
           "kind": "fun",
           "name": "IndefArt",
           "signature": "Quant",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkIndefArt"
         },
         {
           "kind": "fun",
           "name": "DefArt",
           "signature": "Quant",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkDefArt"
         },
         {
           "kind": "fun",
           "name": "MassNP",
           "signature": "CN -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkMassNP"
         },
         {
           "kind": "fun",
           "name": "PossPron",
           "signature": "Pron -> Quant",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPossPron"
         },
         {
           "kind": "fun",
@@ -739,29 +739,29 @@
           "kind": "fun",
           "name": "UseN2",
           "signature": "N2 -> CN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUseN2"
         },
         {
           "kind": "fun",
           "name": "Use2N3",
           "signature": "N3 -> N2",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUse2N3"
         },
         {
           "kind": "fun",
           "name": "Use3N3",
           "signature": "N3 -> N2",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUse3N3"
         },
         {
           "kind": "fun",
           "name": "AdjCN",
           "signature": "AP -> CN -> CN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdjCN"
         },
         {
           "kind": "fun",
@@ -774,64 +774,64 @@
           "kind": "fun",
           "name": "AdvCN",
           "signature": "CN -> Adv -> CN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdvCN"
         },
         {
           "kind": "fun",
           "name": "SentCN",
           "signature": "CN -> SC -> CN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSentCN"
         },
         {
           "kind": "fun",
           "name": "ApposCN",
           "signature": "CN -> NP -> CN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkApposCN"
         },
         {
           "kind": "fun",
           "name": "PossNP",
           "signature": "CN -> NP -> CN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPossNP"
         },
         {
           "kind": "fun",
           "name": "PartNP",
           "signature": "CN -> NP -> CN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPartNP"
         },
         {
           "kind": "fun",
           "name": "CountNP",
           "signature": "Det -> NP -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkCountNP"
         },
         {
           "kind": "fun",
           "name": "AdjDAP",
           "signature": "DAP -> AP -> DAP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdjDAP"
         },
         {
           "kind": "fun",
           "name": "DetDAP",
           "signature": "Det -> DAP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkDetDAP"
         },
         {
           "kind": "fun",
           "name": "QuantityNP",
           "signature": "Decimal -> MU -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkQuantityNP"
         }
       ],
       "nativeStatus": "partial",
@@ -856,106 +856,106 @@
           "kind": "data",
           "name": "ComplVV",
           "signature": "VV -> VP -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkComplVV"
         },
         {
           "kind": "data",
           "name": "ComplVS",
           "signature": "VS -> S -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkComplVS"
         },
         {
           "kind": "data",
           "name": "ComplVQ",
           "signature": "VQ -> QS -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkComplVQ"
         },
         {
           "kind": "data",
           "name": "ComplVA",
           "signature": "VA -> AP -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkComplVA"
         },
         {
           "kind": "data",
           "name": "SlashV2a",
           "signature": "V2 -> VPSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSlashV2a"
         },
         {
           "kind": "data",
           "name": "Slash2V3",
           "signature": "V3 -> NP -> VPSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSlash2V3"
         },
         {
           "kind": "data",
           "name": "Slash3V3",
           "signature": "V3 -> NP -> VPSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSlash3V3"
         },
         {
           "kind": "data",
           "name": "SlashV2V",
           "signature": "V2V -> VP -> VPSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSlashV2V"
         },
         {
           "kind": "data",
           "name": "SlashV2S",
           "signature": "V2S -> S -> VPSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSlashV2S"
         },
         {
           "kind": "data",
           "name": "SlashV2Q",
           "signature": "V2Q -> QS -> VPSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSlashV2Q"
         },
         {
           "kind": "data",
           "name": "SlashV2A",
           "signature": "V2A -> AP -> VPSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSlashV2A"
         },
         {
           "kind": "data",
           "name": "ComplSlash",
           "signature": "VPSlash -> NP -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkComplSlash"
         },
         {
           "kind": "data",
           "name": "SlashVV",
           "signature": "VV -> VPSlash -> VPSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSlashVV"
         },
         {
           "kind": "data",
           "name": "SlashV2VNP",
           "signature": "V2V -> NP -> VPSlash -> VPSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSlashV2VNP"
         },
         {
           "kind": "data",
           "name": "ReflVP",
           "signature": "VPSlash -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkReflVP"
         },
         {
           "kind": "data",
@@ -968,50 +968,50 @@
           "kind": "data",
           "name": "PassV2",
           "signature": "V2 -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPassV2"
         },
         {
           "kind": "data",
           "name": "AdvVP",
           "signature": "VP -> Adv -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdvVP"
         },
         {
           "kind": "data",
           "name": "ExtAdvVP",
           "signature": "VP -> Adv -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkExtAdvVP"
         },
         {
           "kind": "data",
           "name": "AdVVP",
           "signature": "AdV -> VP -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdVVP"
         },
         {
           "kind": "data",
           "name": "AdvVPSlash",
           "signature": "VPSlash -> Adv -> VPSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdvVPSlash"
         },
         {
           "kind": "data",
           "name": "AdVVPSlash",
           "signature": "AdV -> VPSlash -> VPSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdVVPSlash"
         },
         {
           "kind": "data",
           "name": "VPSlashPrep",
           "signature": "VP -> Prep -> VPSlash",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkVPSlashPrep"
         },
         {
           "kind": "data",
@@ -1031,8 +1031,8 @@
           "kind": "data",
           "name": "CompAdv",
           "signature": "Adv -> Comp",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkCompAdv"
         },
         {
           "kind": "data",
@@ -1071,8 +1071,8 @@
           "kind": "fun",
           "name": "ComparA",
           "signature": "A -> NP -> AP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkComparA"
         },
         {
           "kind": "fun",
@@ -1085,57 +1085,57 @@
           "kind": "fun",
           "name": "ReflA2",
           "signature": "A2 -> AP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkReflA2"
         },
         {
           "kind": "fun",
           "name": "UseA2",
           "signature": "A2 -> AP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUseA2"
         },
         {
           "kind": "fun",
           "name": "UseComparA",
           "signature": "A -> AP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUseComparA"
         },
         {
           "kind": "fun",
           "name": "CAdvAP",
           "signature": "CAdv -> AP -> NP -> AP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkCAdvAP"
         },
         {
           "kind": "fun",
           "name": "AdjOrd",
           "signature": "Ord -> AP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdjOrd"
         },
         {
           "kind": "fun",
           "name": "SentAP",
           "signature": "AP -> SC -> AP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSentAP"
         },
         {
           "kind": "fun",
           "name": "AdAP",
           "signature": "AdA -> AP -> AP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdAP"
         },
         {
           "kind": "fun",
           "name": "AdvAP",
           "signature": "AP -> Adv -> AP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdvAP"
         }
       ],
       "nativeStatus": "partial",
@@ -1153,57 +1153,57 @@
           "kind": "fun",
           "name": "PositAdvAdj",
           "signature": "A -> Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPositAdvAdj"
         },
         {
           "kind": "fun",
           "name": "PrepNP",
           "signature": "Prep -> NP -> Adv",
           "status": "partial",
-          "method": "mkPP"
+          "method": "mkPrepNP"
         },
         {
           "kind": "fun",
           "name": "ComparAdvAdj",
           "signature": "CAdv -> A -> NP -> Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkComparAdvAdj"
         },
         {
           "kind": "fun",
           "name": "ComparAdvAdjS",
           "signature": "CAdv -> A -> S -> Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkComparAdvAdjS"
         },
         {
           "kind": "fun",
           "name": "AdAdv",
           "signature": "AdA -> Adv -> Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdAdv"
         },
         {
           "kind": "fun",
           "name": "PositAdAAdj",
           "signature": "A -> AdA",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPositAdAAdj"
         },
         {
           "kind": "fun",
           "name": "SubjS",
           "signature": "Subj -> S -> Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSubjS"
         },
         {
           "kind": "fun",
           "name": "AdnCAdv",
           "signature": "CAdv -> AdN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdnCAdv"
         }
       ],
       "nativeStatus": "partial",
@@ -1646,22 +1646,22 @@
           "kind": "data",
           "name": "EmbedS",
           "signature": "S -> SC",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkEmbedS"
         },
         {
           "kind": "data",
           "name": "EmbedQS",
           "signature": "QS -> SC",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkEmbedQS"
         },
         {
           "kind": "data",
           "name": "EmbedVP",
           "signature": "VP -> SC",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkEmbedVP"
         },
         {
           "kind": "fun",
@@ -3544,6 +3544,222 @@
       "label": "Наречные модификаторы VPSlash: AdvVPSlash и AdVVPSlash",
       "status": "implemented",
       "evidence": "russian-grammar.js and syntax-generator.js; Модификаторы сохраняют незаполненную валентность VPSlash."
+    },
+    {
+      "id": "noun-relational-n2-frame",
+      "label": "N2: управление именным дополнением",
+      "status": "partial",
+      "evidence": "mkN2/mkComplN2 сохраняют падеж и предлог валентности; полная лексическая база N2 ещё не заполнена."
+    },
+    {
+      "id": "noun-relational-n3-staged-frame",
+      "label": "N3: последовательное заполнение двух валентностей",
+      "status": "partial",
+      "evidence": "Сохранена GF-цепочка N3 → N2 → CN; линейное качество зависит от лексических рамок."
+    },
+    {
+      "id": "noun-det-cn-composition",
+      "label": "DetCN: сборка детерминатива и CN",
+      "status": "partial",
+      "evidence": "mkDetCN передаёт согласование детерминатива и числовую структуру в CN."
+    },
+    {
+      "id": "noun-pronoun-as-np",
+      "label": "UsePron: личное местоимение как NP",
+      "status": "implemented",
+      "evidence": "UsePron и realizeNP используют таблицы падежных форм личных местоимений."
+    },
+    {
+      "id": "noun-proper-name-explicit-case",
+      "label": "UsePN: падежные формы имён",
+      "status": "partial",
+      "evidence": "Косвенные формы используются только при явном наличии в лексической записи."
+    },
+    {
+      "id": "noun-predeterminer-composition",
+      "label": "PredetNP: предетерминатор перед NP",
+      "status": "partial",
+      "evidence": "Порядок и согласование сохранены; покрытие лексем зависит от таблиц и морфологии."
+    },
+    {
+      "id": "noun-determiner-quantifier-composition",
+      "label": "DetQuant: Quant + Num",
+      "status": "partial",
+      "evidence": "Детерминативы и числовые компоненты типизированы; сложные числительные ещё ограничены."
+    },
+    {
+      "id": "noun-possessive-quantifier",
+      "label": "PossPron: притяжательное местоимение в роли Quant",
+      "status": "partial",
+      "evidence": "Местоимения сопоставляются с притяжательными основами; нерегулярные формы требуют лексических таблиц."
+    },
+    {
+      "id": "noun-mass-np-construction",
+      "label": "MassNP: безартиклевая именная группа",
+      "status": "partial",
+      "evidence": "Есть структурный переход CN → NP; массовые существительные требуют корректной лексической классификации."
+    },
+    {
+      "id": "noun-adverbial-np-modification",
+      "label": "AdvNP и ExtAdvNP: постмодификация NP",
+      "status": "implemented",
+      "evidence": "Постмодификаторы NP хранятся отдельно; расширенная форма получает обособление."
+    },
+    {
+      "id": "noun-relative-np-attachment",
+      "label": "RelNP: относительная клауза к NP",
+      "status": "partial",
+      "evidence": "RCl присоединяется к NP и передаётся общему генератору относительных конструкций."
+    },
+    {
+      "id": "noun-nominal-apposition",
+      "label": "ApposCN: приложение к CN",
+      "status": "partial",
+      "evidence": "NP-приложение сохраняется в структуре CN и реализуется после головы."
+    },
+    {
+      "id": "noun-possessive-genitive-attachment",
+      "label": "PossNP: родительный падеж обладателя",
+      "status": "partial",
+      "evidence": "Обладатель добавляется как именная валентность с genitive."
+    },
+    {
+      "id": "noun-partitive-attachment",
+      "label": "PartNP: партитивная именная конструкция",
+      "status": "partial",
+      "evidence": "Партитивная семантика сохраняется; русская линейная реализация использует genitive."
+    },
+    {
+      "id": "noun-countnp-partitive",
+      "label": "CountNP: количественная группа из + genitive",
+      "status": "partial",
+      "evidence": "Реализуется количественный детерминатив с управляемым родительным падежом."
+    },
+    {
+      "id": "noun-preposition-pronoun-allomorphy",
+      "label": "Алломорфия предлогов перед местоимениями",
+      "status": "implemented",
+      "evidence": "Реализованы варианты со мной, ко мне, во мне, изо всех и ряд аналогичных сочетаний."
+    },
+    {
+      "id": "adjective-ap-agreement",
+      "label": "Согласование AP по роду, числу, падежу и одушевлённости",
+      "status": "partial",
+      "evidence": "Параметры согласования передаются в морфологический движок; продуктивность зависит от парадигм."
+    },
+    {
+      "id": "adjective-a2-complement-government",
+      "label": "A2: управление дополнением прилагательного",
+      "status": "implemented",
+      "evidence": "ComplA2 реализует дополнение с указанным падежом и предлогом."
+    },
+    {
+      "id": "adjective-a2-reflexive-complement",
+      "label": "ReflA2: возвратное дополнение A2",
+      "status": "implemented",
+      "evidence": "ReflA2 заполняет рамку возвратным местоимением с требуемым падежом."
+    },
+    {
+      "id": "adjective-a2-bare-use",
+      "label": "UseA2: употребление A2 без дополнения",
+      "status": "implemented",
+      "evidence": "UseA2 переводит валентное прилагательное в AP без заполнения рамки."
+    },
+    {
+      "id": "adjective-comparative-with-genitive",
+      "label": "ComparA: сравнительная форма + NP в genitive",
+      "status": "implemented",
+      "evidence": "Реализуется сравнительная форма прилагательного и родительный падеж сравнения."
+    },
+    {
+      "id": "adjective-comparative-bare",
+      "label": "UseComparA: самостоятельная сравнительная форма",
+      "status": "implemented",
+      "evidence": "Используется явно заданная сравнительная форма из морфологической парадигмы."
+    },
+    {
+      "id": "adjective-comparative-adverbial-frame",
+      "label": "CAdvAP: сравнительная рамка AP",
+      "status": "implemented",
+      "evidence": "Реализуется сравнительный маркер, AP и обособленное сравнение с NP."
+    },
+    {
+      "id": "adjective-superlative-ordinal",
+      "label": "AdjOrd: превосходная форма из Ord",
+      "status": "partial",
+      "evidence": "Структура и вызов суперлатива реализованы; формы требуют явной парадигмы."
+    },
+    {
+      "id": "adjective-adadjective-modifier",
+      "label": "AdAP: модификатор степени перед AP",
+      "status": "implemented",
+      "evidence": "AdA ставится перед AP; поддержаны явные и образованные формы."
+    },
+    {
+      "id": "adjective-adverb-postmodifier",
+      "label": "AdvAP: наречное постмодифицирование AP",
+      "status": "implemented",
+      "evidence": "Наречие или PP присоединяется после AP."
+    },
+    {
+      "id": "adjective-sentential-complement",
+      "label": "SentAP: изъяснительное дополнение AP",
+      "status": "implemented",
+      "evidence": "EmbedS/EmbedQS/EmbedVP создают SC; SentAP реализует встроенную клаузу."
+    },
+    {
+      "id": "adverb-positive-from-adjective",
+      "label": "PositAdvAdj: наречие от прилагательного",
+      "status": "partial",
+      "evidence": "Используется краткая форма среднего рода; необходима явная краткая парадигма."
+    },
+    {
+      "id": "adverb-prepositional-phrase",
+      "label": "PrepNP: предложная группа как Adv",
+      "status": "implemented",
+      "evidence": "PrepNP формирует Adv с управляемым NP и падежом."
+    },
+    {
+      "id": "adverb-comparative-with-np",
+      "label": "ComparAdvAdj: сравнительное наречие + NP",
+      "status": "implemented",
+      "evidence": "Используется краткая форма прилагательного и сравнительный оборот с NP."
+    },
+    {
+      "id": "adverb-comparative-with-sentence",
+      "label": "ComparAdvAdjS: сравнительное наречие + S",
+      "status": "implemented",
+      "evidence": "Сравнительное наречие соединяется с вложенным предложением."
+    },
+    {
+      "id": "adverb-adadverb-modifier",
+      "label": "AdAdv: модификатор степени перед Adv",
+      "status": "implemented",
+      "evidence": "AdA присоединяется перед наречием, включая форму от прилагательного."
+    },
+    {
+      "id": "adverb-adadjective-from-adjective",
+      "label": "PositAdAAdj: AdA от прилагательного",
+      "status": "partial",
+      "evidence": "Образование через краткую форму среднего рода; требует лексической парадигмы."
+    },
+    {
+      "id": "adverb-subordinate-clause",
+      "label": "SubjS: подчинительный союз + S как Adv",
+      "status": "implemented",
+      "evidence": "Подчинительный маркер объединяется с предложением через общий генератор."
+    },
+    {
+      "id": "adverb-comparative-numeral",
+      "label": "AdnCAdv: сравнительная рамка для числительного",
+      "status": "partial",
+      "evidence": "CAdv хранит сравнительный маркер и предлог; числовое окружение ещё ограничено."
+    },
+    {
+      "id": "adverb-comparison-punctuation",
+      "label": "Пунктуация сравнительных оборотов",
+      "status": "partial",
+      "evidence": "Для NP-сравнения добавляется обособление; синтаксические контексты требуют дальнейшего уточнения."
     }
   ],
   "measurement": {
@@ -3560,18 +3776,18 @@
     "counting": "Each distinct abstract fun/data constructor is one item; categories and paradigmatic mechanisms are tracked separately. Structural contains closed-class lexical constructors and is included because the assistant needs these grammatical operators.",
     "counts": {
       "constructors": 349,
-      "mappedPartial": 10,
-      "missing": 339,
+      "mappedPartial": 91,
+      "missing": 258,
       "categories": 73,
-      "categoriesPartial": 32,
+      "categoriesPartial": 52,
       "localCategories": 18,
-      "mechanisms": 38,
-      "mechanismsPartial": 23,
-      "mechanismsMissing": 12,
-      "categoryMissing": 41,
-      "modulesPartial": 11,
-      "modulesMissing": 4,
-      "mechanismsImplemented": 3
+      "mechanisms": 102,
+      "mechanismsPartial": 49,
+      "mechanismsMissing": 8,
+      "categoryMissing": 21,
+      "modulesPartial": 6,
+      "modulesMissing": 9,
+      "mechanismsImplemented": 45
     }
   }
 }

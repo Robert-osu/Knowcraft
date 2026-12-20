@@ -556,24 +556,20 @@
 
       if (classification.intent === "memory_recall") {
         const summary = root.conversationMemory?.getSummary?.();
-        const normalizeRecallText = value => String(value || "").toLocaleLowerCase("ru")
-          .replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
-        const currentMessage = normalizeRecallText(question);
-        const dialogue = (summary?.recentDialogue || []).slice();
-        if (dialogue.length && dialogue[dialogue.length - 1].role === "user"
-          && normalizeRecallText(dialogue[dialogue.length - 1].text) === currentMessage) dialogue.pop();
-        const previousTurns = dialogue.slice(-12);
-        if (previousTurns.length) {
-          respond("В последних разговорах мы обсуждали:\n" + previousTurns.map(turn =>
-            (turn.role === "user" ? "Ты: " : "Я: ") + turn.text
-          ).join("\n"));
+        const storedFacts = (summary?.facts || []).map(item => String(item.text || "").trim())
+          .filter(Boolean);
+        const essence = String(summary?.essence || "").trim()
+          || storedFacts.slice(-2).join("; ");
+        if (essence) {
+          respond("Если кратко: " + essence.replace(/[.!?]+$/u, "") + ".");
         } else if (summary?.persistenceAvailable === false) {
-          respond("Не удалось восстановить историю разговоров с сервера. Я не хочу делать вид, что помню то, к чему сейчас нет доступа.");
+          respond("Не удалось восстановить историю разговоров, поэтому я не могу достоверно пересказать её суть.");
         } else {
-          respond("В сохранённой истории этой сессии пока нет предыдущих содержательных реплик.");
+          respond("В сохранённой истории пока недостаточно содержательных сведений, чтобы кратко передать суть разговора.");
         }
         updateDiagnostic({ stage: "answered", memoryRecall: {
-          scope: "persistent-browser-session", messagesFound: previousTurns.length,
+          scope: "persistent-browser-session",
+          summaryAvailable: Boolean(essence),
           persistenceAvailable: summary?.persistenceAvailable ?? null
         } });
         return;

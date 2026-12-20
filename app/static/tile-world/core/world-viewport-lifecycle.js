@@ -43,7 +43,8 @@
     let assistantThoughtPanel = null;
     let assistantThoughtList = null;
     let assistantThoughtToggle = null;
-    const assistantThoughtEntries = [];
+    let assistantThoughtPollTimer = 0;
+    const assistantThoughtResultIds = new Set();
     let assistantChoices = null;
     let assistantPanelFrame = null;
     let assistantCloseButton = null;
@@ -112,26 +113,33 @@
       setAssistantThinking(event.detail?.thinking !== false);
     }
 
-    function handleAssistantThought(event) {
-      const detail = event.detail || {};
-      const stage = String(detail.stage || "Обработка").slice(0, 80);
-      const summary = String(detail.summary || "").slice(0, 240);
-      if (!summary || !assistantThoughtList) return;
-      assistantThoughtEntries.push({ stage, summary, timestamp: detail.timestamp || new Date().toISOString() });
-      if (assistantThoughtEntries.length > 10) assistantThoughtEntries.shift();
-      const fragment = document.createDocumentFragment();
-      for (const entry of assistantThoughtEntries) {
-        const item = document.createElement("li");
-        const heading = document.createElement("strong");
-        heading.textContent = entry.stage;
-        const message = document.createElement("span");
-        message.textContent = entry.summary;
-        item.append(heading, message);
-        fragment.append(item);
-      }
-      assistantThoughtList.replaceChildren(fragment);
+    function appendAssistantThoughtResult(item) {
+      if (!item || !item.id || assistantThoughtResultIds.has(item.id) || !assistantThoughtList) return;
+      assistantThoughtResultIds.add(item.id);
+      const row = document.createElement("li");
+      const heading = document.createElement("strong");
+      heading.textContent = item.created_at || "Фоновая задача";
+      const raw = document.createElement("pre");
+      raw.className = "knowcraft-assistant-thought-raw";
+      raw.textContent = JSON.stringify(item.result ?? item, null, 2);
+      row.append(heading, raw);
+      assistantThoughtList.append(row);
+      while (assistantThoughtList.children.length > 10) assistantThoughtList.firstElementChild?.remove();
       assistantThoughtList.scrollTop = assistantThoughtList.scrollHeight;
       assistantThoughtPanel.hidden = false;
+    }
+
+    async function loadAssistantThoughtResults() {
+      try {
+        const response = await fetch("/api/assistant/thought-results?limit=10", {
+          credentials: "same-origin", headers: { Accept: "application/json" }
+        });
+        if (!response.ok) return;
+        const payload = await response.json();
+        for (const item of payload.results || []) appendAssistantThoughtResult(item);
+      } catch (_) {
+        // Retry on the next poll after transient network errors.
+      }
     }
 
     function syncAssistantAnimation() {
@@ -710,6 +718,18 @@
           display: block;
           color: rgba(220, 244, 250, .82);
         }
+        .knowcraft-assistant-thought-raw {
+          margin: 3px 0 0;
+          padding: 7px;
+          max-height: 180px;
+          overflow: auto;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+          border-left: 1px solid rgba(89, 229, 255, .35);
+          color: rgba(220, 244, 250, .86);
+          background: rgba(0, 18, 37, .52);
+          font: 10px/1.4 ui-monospace, monospace;
+        }
         @keyframes knowcraft-assistant-thinking-pulse {
           0%, 60%, 100% { opacity: 0.25; transform: translateY(0); }
           30% { opacity: 1; transform: translateY(-2px); }
@@ -970,6 +990,8 @@
       assistantCloseButton.addEventListener("click", () => {
         setAssistantDialogVisible(false);
         assistantAnimationEnabled = false;
+        if (assistantThoughtPollTimer) window.clearInterval(assistantThoughtPollTimer);
+        assistantThoughtPollTimer = 0;
         if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
         assistantAnimationRaf = 0;
         assistantAnimationLastTime = null;
@@ -984,7 +1006,7 @@
       const thoughtHeader = document.createElement("div");
       thoughtHeader.className = "knowcraft-assistant-thought-header";
       const thoughtTitle = document.createElement("span");
-      thoughtTitle.textContent = "ХОД ОБРАБОТКИ";
+      thoughtTitle.textContent = "РЕЗУЛЬТАТЫ ФОНОВОЙ РАБОТЫ";
       assistantThoughtToggle = document.createElement("button");
       assistantThoughtToggle.type = "button";
       assistantThoughtToggle.className = "knowcraft-assistant-thought-toggle";
@@ -993,7 +1015,7 @@
       assistantThoughtList = document.createElement("ol");
       assistantThoughtList.className = "knowcraft-assistant-thought-list";
       const initialThought = document.createElement("li");
-      initialThought.textContent = "Ожидаю сообщения и фоновые задачи.";
+      initialThought.textContent = "Ожидаю результаты фоновых задач.";
       assistantThoughtList.append(initialThought);
       assistantThoughtToggle.addEventListener("click", () => {
         const collapsed = !assistantThoughtList.hidden;
@@ -1016,7 +1038,8 @@
       window.addEventListener("knowcraft:assistant-speech-progress", handleAssistantSpeechProgress);
       window.addEventListener("knowcraft:assistant-speech-end", handleAssistantSpeechEnd);
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
-      window.addEventListener("knowcraft:assistant-thought", handleAssistantThought);
+      loadAssistantThoughtResults();
+      assistantThoughtPollTimer = window.setInterval(loadAssistantThoughtResults, 2500);
     }
 
     function moveAssistantWidget(parent) {

@@ -27,9 +27,9 @@
       return null;
     }
     if (n==="singular") {
-      const stem=l.slice(0,-1), sibilant=/[гкхжчшщц]$/u.test(l);
+      const stem=l.slice(0,-1), sibilant=/[гкхжчшщц]$/u.test(l), genitiveSibilant=/[жчшщ]$/u.test(l);
       const tables={
-        "masculine-hard":{nominative:l,genitive:l+"а",dative:l+"у",accusative:anim?l+"а":l,instrumental:l+(sibilant?"ем":"ом"),prepositional:l+"е"},
+        "masculine-hard":{nominative:l,genitive:l+"а",dative:l+"у",accusative:anim?l+"а":l,instrumental:l+"ом",prepositional:l+"е"},
         "masculine-soft":{nominative:l,genitive:stem+"я",dative:stem+"ю",accusative:anim?stem+"я":l,instrumental:stem+"ем",prepositional:stem+"е"},
         "feminine-a":{nominative:l,genitive:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),dative:stem+"е",accusative:stem+"у",instrumental:stem+"ой",prepositional:stem+"е"},
         "feminine-ya":{nominative:l,genitive:stem+"и",dative:stem+"и",accusative:stem+"ю",instrumental:stem+"ей",prepositional:stem+"и"},
@@ -41,7 +41,7 @@
     if (n!=="plural") return null;
     const stem=l.slice(0,-1), sibilant=/[гкхжчшщц]$/u.test(l);
     const tables={
-      "masculine-hard":{nominative:l+(sibilant?"и":"ы"),genitive:l+(sibilant?"ей":"ов"),dative:l+"ам",accusative:anim?l+(sibilant?"ей":"ов"):l+(sibilant?"и":"ы"),instrumental:l+"ами",prepositional:l+"ах"},
+      "masculine-hard":{nominative:l+(sibilant?"и":"ы"),genitive:l+(genitiveSibilant?"ей":"ов"),dative:l+"ам",accusative:anim?l+(sibilant?"ей":"ов"):l+(sibilant?"и":"ы"),instrumental:l+"ами",prepositional:l+"ах"},
       "masculine-soft":{nominative:stem+"и",genitive:stem+"ей",dative:stem+"ям",accusative:anim?stem+"ей":stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
       "feminine-a":{nominative:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),genitive:stem,dative:stem+"ам",accusative:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),instrumental:stem+"ами",prepositional:stem+"ах"},
       "feminine-ya":{nominative:stem+"и",genitive:stem+"й",dative:stem+"ям",accusative:stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},

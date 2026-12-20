@@ -60,7 +60,8 @@
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-12");
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
-  versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=first-person-1");
+  versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=first-person-2");
+  versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=current-graph-facts-1");
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=response-planner-1");
   versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-1");

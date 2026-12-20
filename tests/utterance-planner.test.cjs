@@ -49,10 +49,12 @@ const window = {
       async inflect(lemma, features) {
         const forms = {
           "робот:dative:singular": "роботу",
+          "робот:accusative:singular": "робота",
           "проект:dative:singular": "проекту",
           "проект:genitive:singular": "проекта",
           "проект:instrumental:singular": "проектом",
           "робот:instrumental:singular": "роботом",
+            "робот:accusative:singular": "робота",
           "сильный:instrumental:singular": "сильным",
           "который:dative:singular": "которому",
           "письмо:accusative:singular": "письмо"
@@ -251,6 +253,13 @@ async function run() {
   assert.equal(she.agreement.person, 3);
   assert.equal(she.agreement.gender, "feminine");
   assert.equal(await grammar.realizeNP(she), "она");
+  const demonstrativeRobot = grammar.mkNP(grammar.mkDetCN(grammar.mkDet("этот"),
+    grammar.mkCN(grammar.mkN("робот", lexicon.робот))));
+  assert.equal(await grammar.realizeNP(demonstrativeRobot), "этот робот");
+  assert.equal(await grammar.realizeNP(demonstrativeRobot, "accusative"), "этого робота");
+  const possessiveRobot = grammar.mkNP(grammar.mkDetCN(grammar.mkDet("мой"),
+    grammar.mkCN(grammar.mkN("робот", lexicon.робот))));
+  assert.equal(await grammar.realizeNP(possessiveRobot, "dative"), "моему роботу");
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);
 

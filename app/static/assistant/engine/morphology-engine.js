@@ -40,9 +40,10 @@
       return tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);
     }
     if (n!=="plural") return null;
-    const stem=l.slice(0,-1), sibilant=/[гкхжчшщц]$/u.test(l);
+    const stem=l.slice(0,-1), sibilant=/[гкхжчшщц]$/u.test(l), genitiveSibilant=/[жчшщ]$/u.test(l);
+    const genitivePlural=l+(genitiveSibilant?"ей":"ов");
     const tables={
-      "masculine-hard":{nominative:l+(sibilant?"и":"ы"),genitive:l+(genitiveSibilant?"ей":"ов"),dative:l+"ам",accusative:anim?l+(sibilant?"ей":"ов"):l+(sibilant?"и":"ы"),instrumental:l+"ами",prepositional:l+"ах"},
+      "masculine-hard":{nominative:l+(sibilant?"и":"ы"),genitive:genitivePlural,dative:l+"ам",accusative:anim?genitivePlural:l+(sibilant?"и":"ы"),instrumental:l+"ами",prepositional:l+"ах"},
       "masculine-soft":{nominative:stem+"и",genitive:stem+"ей",dative:stem+"ям",accusative:anim?stem+"ей":stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
       "feminine-a":{nominative:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),genitive:stem,dative:stem+"ам",accusative:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),instrumental:stem+"ами",prepositional:stem+"ах"},
       "feminine-ya":{nominative:stem+"и",genitive:stem+"й",dative:stem+"ям",accusative:stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
@@ -52,7 +53,7 @@
     return tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);
   }
 
-    function adjective(l,f,entry=null) {
+  function adjective(l,f,entry=null) {
     const c=f.case||"nominative", n=f.number||"singular", g=f.gender||"masculine", anim=Boolean(f.animate);
     const paradigm=entry?.paradigm?.adjective;
     if(f.form==="comparative"||f.degree==="comparative")return paradigm?.comparative||entry?.comparative||null;
@@ -127,7 +128,7 @@
     return stem+ending+(reflexive?((person===1&&number==="singular")||(person===2&&number==="plural")?"сь":"ся"):"");
   }
 
-    function generateForms(entry) {
+  function generateForms(entry) {
     if (!entry) return [];
     const forms=new Set([norm(entry.lemma)]);
     if(entry.partOfSpeech==="noun"&&(entry.nounClass||entry.paradigm?.noun)){

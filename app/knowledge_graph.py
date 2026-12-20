@@ -2147,16 +2147,26 @@ def add_fact_evidence(fact_id: str, payload: EvidenceCreate, db: Session = Depen
     }
 
 
-@router.get("/facts/{fact_id}/reliability")
-def get_fact_reliability(
-    fact_id: str,
-    time_sensitive: bool = Query(default=False),
-    db: Session = Depends(get_db),
-):
-    """Return the current multi-dimensional evidence assessment for one fact."""
+def _assess_fact_reliability_recursive(db: Session, fact_id: str,
+                                      visiting: set[str] | None = None,
+                                      time_sensitive: bool = False) -> dict[str, Any]:
+    """Assess direct evidence and propagate reliability through proof alternatives.
+
+    Premises within one derivation form a conservative AND (minimum reliability).
+    Alternative derivations are alternative proofs (maximum reliability).
+    This never changes the fact's truth/status.
+    """
+    visiting = set(visiting or ())
+    if fact_id in visiting:
+        return {"truth_state": "unknown", "reliability_level": 0,
+                "reliability_label": "unknown", "score": None,
+                "reason": "cyclic-derivation"}
     fact = db.get(GraphFact, fact_id)
-    if fact is None:
-        raise HTTPException(status_code=404, detail="Факт не найден.")
+    if fact is None or fact.valid_to is not None:
+        return {"truth_state": "unknown", "reliability_level": 0,
+                "reliability_label": "unknown", "score": None,
+                "reason": "missing-or-retired-fact"}
+    visiting.add(fact_id)
     records = db.scalars(select(GraphEvidence).where(
         GraphEvidence.fact_id == fact_id
     ).order_by(GraphEvidence.recorded_at.asc())).all()
@@ -2169,28 +2179,98 @@ def get_fact_reliability(
         "observed_at": item.observed_at, "valid_from": item.valid_from,
         "valid_to": item.valid_to, "review_after": item.review_after,
     } for item in records]
-    # Existing human-dialogue responses are retained as pending evidence until
-    # an explicit review evaluates their reliability and independence.
     human_records = db.scalars(select(GraphHumanEvidence).where(
         GraphHumanEvidence.target_fact_id == fact_id
     ).order_by(GraphHumanEvidence.recorded_at.asc())).all()
     evidence.extend({
-        "id": item.id,
-        "stance": item.stance,
-        "strength": 0.0,
+        "id": item.id, "stance": item.stance, "strength": 0.0,
         "independence_group": item.respondent_key or ("verification-prompt:" + item.prompt_id),
-        "assessment_status": "pending",
-        "source": load_json(item.source_json, {}),
+        "assessment_status": "pending", "source": load_json(item.source_json, {}),
         "details": {"response_text": item.response_text, "prompt_id": item.prompt_id},
         "observed_at": item.recorded_at,
     } for item in human_records)
+    direct = assess_evidence(evidence, time_sensitive=time_sensitive)
+    direct_score = direct["reliability_level"] / 6.0 if direct["reliability_level"] else None
+
+    derivations = db.scalars(select(GraphDerivation).where(
+        GraphDerivation.derived_fact_id == fact_id,
+        GraphDerivation.active.is_(True),
+    )).all()
+    alternatives = []
+    for derivation in derivations:
+        dependency_ids = ([derivation.rule_fact_id] if derivation.rule_fact_id else [])
+        dependency_ids.extend(load_json(derivation.premise_fact_ids_json, []))
+        dependency_ids = list(dict.fromkeys(dependency_ids))
+        if not dependency_ids:
+            continue
+        dependencies = [
+            _assess_fact_reliability_recursive(db, dependency_id, visiting.copy(), time_sensitive)
+            for dependency_id in dependency_ids
+        ]
+        scores = [item.get("score") for item in dependencies]
+        proof_score = min(scores) if scores and all(value is not None for value in scores) else None
+        alternatives.append({
+            "derivation_id": derivation.id,
+            "rule_fact_id": derivation.rule_fact_id,
+            "premise_fact_ids": load_json(derivation.premise_fact_ids_json, []),
+            "score": proof_score,
+            "combination": "and_minimum",
+            "dependencies": dependencies,
+        })
+
+    proof_scores = [item["score"] for item in alternatives if item["score"] is not None]
+    derived_score = max(proof_scores) if proof_scores else None
+    available = [value for value in (direct_score, derived_score) if value is not None]
+    score = max(available) if available else None
+    level = 0 if score is None else min(6, max(1, round(score * 6)))
+    labels = ("unknown", "minimal", "low", "moderate", "high", "very_high", "exceptional")
+    if direct_score is not None:
+        truth_state = direct["truth_state"]
+    elif derived_score is not None and fact.status == "verified":
+        truth_state = "supported"
+    else:
+        truth_state = "unknown"
+    return {
+        "truth_state": truth_state,
+        "reliability_level": level,
+        "reliability_label": labels[level],
+        "score": round(score, 6) if score is not None else None,
+        "reason": ("direct_evidence_and_proof_alternatives" if direct_score is not None and derived_score is not None
+                   else "direct_evidence" if direct_score is not None
+                   else "best_alternative_derivation" if derived_score is not None
+                   else "no_assessed_evidence"),
+        "direct_assessment": direct,
+        "proof_alternatives": alternatives,
+        "alternative_proof_combination": "maximum_of_independent_proof_paths",
+        "fact_status": fact.status,
+    }
+
+
+@router.get("/facts/{fact_id}/reliability")
+def get_fact_reliability(
+    fact_id: str,
+    time_sensitive: bool = Query(default=False),
+    db: Session = Depends(get_db),
+):
+    """Return evidence reliability, including recursively assessed proof paths."""
+    fact = db.get(GraphFact, fact_id)
+    if fact is None:
+        raise HTTPException(status_code=404, detail="Факт не найден.")
     try:
-        assessment = assess_evidence(evidence, time_sensitive=time_sensitive)
+        assessment = _assess_fact_reliability_recursive(
+            db, fact_id, time_sensitive=time_sensitive
+        )
     except EvidenceValidationError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    direct = assessment.get("direct_assessment", {})
+    evidence = (
+        direct.get("support", {}).get("evidence", [])
+        + direct.get("refutation", {}).get("evidence", [])
+    )
     return {
         "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
-        "assessment": assessment, "evidence": evidence,
+        "assessment": assessment,
+        "evidence": evidence,
     }
 
 

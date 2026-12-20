@@ -58,7 +58,12 @@
       },
       "questionFocus": [
         "creator"
-      ]
+      ],
+      "syntax": {
+        "kind": "relational-noun",
+        "nounLemma": "создатель",
+        "subjectCase": "genitive"
+      }
     },
     "helps": {
       "meaning": "assistance",

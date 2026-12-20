@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 6,
+  "version": 7,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -72,7 +72,7 @@
       "Minor noun cases are supported by the paradigm schema but are not yet populated in the current lexicon.",
       "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated.",
       "Verb principalParts support GF I/I'/II present endings and explicitly supplied past/imperative stems; complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
-      "Five GF irregular verb templates (khotet6, bezhat6, est, byt6, dat6) are wired to explicit lexicon entries; GF идти/jti and other class-specific rules remain unimplemented."
+      "Six GF special verb classes are implemented as explicit templates; other InflectionRus conjugation classes, accent/stress variants and full participle/transgressive generation remain incomplete."
     ]
   },
   "measurement": {
@@ -100,11 +100,11 @@
       "weightedPercent": 0
     },
     "russianMechanisms": {
-      "total": 38,
-      "implemented": 3,
+      "total": 44,
+      "implemented": 9,
       "partial": 26,
       "missing": 9,
-      "weightedPercent": 42.11
+      "weightedPercent": 50
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -113,9 +113,9 @@
       "missing": 4
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 4,
-      "lexiconEntries": 59,
-      "lexiconVersion": 11
+      "entriesWithExplicitParadigms": 10,
+      "lexiconEntries": 64,
+      "lexiconVersion": 13
     }
   }
 }

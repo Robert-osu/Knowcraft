@@ -380,7 +380,7 @@
       // Classify only the user's corrected utterance. Dialogue context is
       // carried separately and is never converted into replacement wording.
       let classification = await root.classifyIntent(question, { correction });
-      const contextualFollowUp = Boolean(memoryContext && isContextualFollowUp(understoodQuestion));
+      const contextualFollowUp = Boolean(memoryContext || (isContextualFollowUp(understoodQuestion) && root.conversationMemory?.getKnowledgeContext?.()));
       if (classification?.intent === "unknown" && contextualFollowUp) {
         classification = {
           ...classification,
@@ -389,9 +389,6 @@
           method: "structured-dialogue-reference"
         };
       }
-      const contextualRewriteApplied = false;
-      const hasIndependentIntent = classification?.intent !== "unknown"
-        && classification?.intent !== "continuation";
       updateDiagnostic({
         contextualRewrite: null,
         contextualRewriteRejected: null,
@@ -510,7 +507,8 @@
           relatedTurns: (dialogueContext.recent || []).map(turn => ({
             role: turn.role, text: turn.text, timestamp: turn.timestamp
           })),
-          unresolvedReferences
+          unresolvedReferences,
+          resolution: contextResolution
         },
         references: resolvedReference ? [resolvedReference] : []
       }) || null;
@@ -594,7 +592,6 @@
         return;
       }
 
-      const contextualFollowUp = Boolean(contextualRewriteApplied) || (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
       let semanticQuestion = classification.correctedText || understoodQuestion || question;
       if (classification.intent === "assistant_role") {
         // Preserve the user's actual question; append the entity name only to

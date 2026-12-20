@@ -178,7 +178,7 @@
         : question.subject.agreement;
       const predicate = await realizeVerbPhrase(question.predicate, agreement);
       if (!predicate) return null;
-      return capitalize(subject + " " + predicate.replace(/^,\\s*/u, "")) + "?";
+      return capitalize(subject + " " + predicate) + "?";
     }
 
     const clause = structure?.category === "S" ? structure.clause

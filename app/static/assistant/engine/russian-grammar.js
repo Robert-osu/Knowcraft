@@ -157,6 +157,7 @@
       verb,
       complements: Object.freeze(complements.slice()),
       adverbials: Object.freeze((options.adverbials || []).filter(item => item?.category === "Adv")),
+      postModifiers: Object.freeze((options.postModifiers || []).slice()),
       tense: options.tense || "present",
       mood: options.mood || "indicative",
       polarity: options.polarity === "negative" ? "negative" : "positive"

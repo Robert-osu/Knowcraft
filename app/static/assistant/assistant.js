@@ -785,14 +785,23 @@
         logicalProofTree: result?.knowledgeAnswer?.answerPlan?.proofTree || null
       });
 
-      if (!result || result.knowledgeEvidence?.decision !== "answer") {
-        const candidate = buildUnverifiedCandidate(result);
-        if (result?.entry && result.entry.verification?.status !== "verified" && candidate) {
-          const topic = result.entry.topic || "Knowcraft";
+      const responsePlan = root.responsePlanner?.plan(result, {
+        unverifiedCandidate: buildUnverifiedCandidate(result)
+      }) || { decision: "knowledge_gap", reason: "response-planner-unavailable" };
+      updateDiagnostic({
+        responseDecision: responsePlan.decision,
+        responseDecisionReason: responsePlan.reason,
+        responseEpistemicStatus: responsePlan.epistemicStatus
+      });
+
+      if (responsePlan.decision !== "answer") {
+        if (responsePlan.decision === "request_unverified_consent") {
+          const candidate = responsePlan.answerText;
+          const topic = responsePlan.topic || "Knowcraft";
           const subject = topic === "gameplay" ? "игровых механик Knowcraft" : "темы «" + topic + "»";
           pendingUnverifiedAnswer = {
-            entryId: result.entry.id || null,
-            topic,
+            entryId: result?.entry?.id || null,
+            topic: responsePlan.topic || topic,
             answer: candidate
           };
           const prompt = "Я нашла сведения по теме " + subject
@@ -812,7 +821,7 @@
         respond(root.factRealizer?.buildKnowledgeGapAnswer(question) || "В подтверждённой базе не найдено фактов для ответа на этот запрос.");
         return;
       }
-      const verifiedAnswerText = String(result.knowledgeAnswer?.text || "").trim();
+      const verifiedAnswerText = responsePlan.answerText;
       if (!verifiedAnswerText) {
         updateDiagnostic({
           knowledgeDecision: "unknown",

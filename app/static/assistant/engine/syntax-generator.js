@@ -103,6 +103,7 @@
     for (let index = 0; index < vp.complements.length; index += 1) {
       const frame = vp.verb.complements[index];
       const complement = vp.complements[index];
+      if (!complement) continue;
       let text = null;
       if (frame.category === "VP") {
         text = await realizeVerbPhrase({ ...complement, mood: "infinitive" }, agreement);
@@ -169,17 +170,22 @@
     if (structure?.category === "QS" || structure?.category === "QCl") {
       const question = structure.category === "QS" ? structure.clause : structure;
       if (question?.category !== "QCl") return null;
-      const questionWord = question.kind === "wh-subject"
-        ? await grammar.realizeIP(question.question)
+      const objectFrame = question.kind === "wh-object"
+        ? question.predicate.verb.complements[question.complementIndex] : null;
+      const questionWord = question.kind === "wh-subject" || question.kind === "wh-object"
+        ? await grammar.realizeIP(question.question, objectFrame?.case)
         : question.kind === "wh-adverb" ? await grammar.realizeIAdv(question.question) : null;
       const subject = question.kind === "wh-subject"
         ? questionWord
         : await grammar.realizeNP(question.subject, "nominative");
-      if (!subject || (question.kind === "wh-adverb" && !questionWord)) return null;
+      if (!subject || (question.kind !== "polar" && !questionWord)) return null;
       const agreement = question.kind === "wh-subject"
         ? question.question.agreement
         : question.subject.agreement;
-      const predicate = await realizeVerbPhrase(question.predicate, agreement);
+      const predicateStructure = question.kind === "wh-object"
+        ? { ...question.predicate, complements: question.predicate.complements.map((item, index) => index === question.complementIndex ? null : item) }
+        : question.predicate;
+      const predicate = await realizeVerbPhrase(predicateStructure, agreement);
       if (!predicate) return null;
       return capitalize([questionWord, subject === questionWord ? "" : subject, predicate].filter(Boolean).join(" ")) + "?";
     }

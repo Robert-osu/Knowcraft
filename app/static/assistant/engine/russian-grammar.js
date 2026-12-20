@@ -1261,13 +1261,115 @@
     return INTERROGATIVE_ADVERBS.has(value) ? node("IAdv", { text: value }) : null;
   }
 
+  function mkIQuant(lemma = "какой", options = {}) {
+    const value = normalize(lemma);
+    if (!["какой", "который", "сколько"].includes(value)) return null;
+    return node("IQuant", { lemma: value, gender: options.gender || "masculine", number: options.number || "singular" });
+  }
+  function mkIDet(quantifier, numeral) {
+    if (quantifier?.category !== "IQuant" || numeral?.category !== "Num") return null;
+    return node("IDet", { quantifier, numeral });
+  }
+  function mkIdetCN(determiner, commonNoun) {
+    if (determiner?.category !== "IDet" || commonNoun?.category !== "CN") return null;
+    return node("IP", { lemma: determiner.quantifier.lemma, interrogativeDeterminer: determiner, cn: commonNoun,
+      grammaticalCase: "nominative", agreement: Object.freeze({ person: 3, number: determiner.numeral.value === 1 ? "singular" : "plural", gender: commonNoun.head.gender || "masculine" }),
+      animate: commonNoun.head.animacy === "animate" });
+  }
+  function mkIdetIP(determiner) {
+    if (determiner?.category !== "IDet") return null;
+    return node("IP", { lemma: determiner.quantifier.lemma, interrogativeDeterminer: determiner,
+      grammaticalCase: "nominative", agreement: Object.freeze({ person: 3, number: determiner.numeral.value === 1 ? "singular" : "plural", gender: determiner.quantifier.gender || "masculine" }), animate: false });
+  }
+  function mkAdvIP(interrogative, adverb) {
+    if (interrogative?.category !== "IP" || !["Adv", "PP"].includes(adverb?.category)) return null;
+    return node("IP", { ...interrogative, adverbModifier: adverb });
+  }
+  function mkPrepIP(preposition, interrogative) {
+    if (preposition?.category !== "Prep" || interrogative?.category !== "IP") return null;
+    return node("IAdv", { preposition, phrase: interrogative });
+  }
+  function mkAdvIAdv(interrogativeAdverb, adverb) {
+    if (interrogativeAdverb?.category !== "IAdv" || !["Adv", "PP"].includes(adverb?.category)) return null;
+    return node("IAdv", { ...interrogativeAdverb, modifiers: Object.freeze([...(interrogativeAdverb.modifiers || []), adverb]) });
+  }
+  function mkCompIAdv(interrogativeAdverb) {
+    return interrogativeAdverb?.category === "IAdv" ? node("IComp", { interrogativeAdverb }) : null;
+  }
+  function mkCompIP(interrogative) {
+    return interrogative?.category === "IP" ? node("IComp", { interrogative }) : null;
+  }
+  function mkQuestIComp(interrogativeComplement, nounPhrase) {
+    if (interrogativeComplement?.category !== "IComp" || nounPhrase?.category !== "NP") return null;
+    return node("QCl", { kind: "wh-complement", question: interrogativeComplement, subject: nounPhrase, predicate: null });
+  }
+  function mkComplSlashIP(slash, interrogative) {
+    if (slash?.category !== "VPSlash" || interrogative?.category !== "IP") return null;
+    const placeholder = node("IP", { ...interrogative, grammaticalCase: slash.gap.case || "accusative" });
+    const complements = slash.slashKind === "second-object"
+      ? [...slash.complements, placeholder] : [placeholder, ...slash.complements];
+    const predicate = mkVP(slash.verb, complements, { adverbials: slash.adverbials || [] });
+    return predicate ? node("QVP", { predicate, question: placeholder, complementIndex: complements.indexOf(placeholder), adverbials: Object.freeze([]) }) : null;
+  }
+  function mkAdvQVP(predicate, interrogativeAdverb) {
+    if (predicate?.category !== "VP" || interrogativeAdverb?.category !== "IAdv") return null;
+    return node("QVP", { predicate, question: null, complementIndex: -1, adverbials: Object.freeze([interrogativeAdverb]) });
+  }
+  function mkAddAdvQVP(questionVP, interrogativeAdverb) {
+    if (questionVP?.category !== "QVP" || interrogativeAdverb?.category !== "IAdv") return null;
+    return node("QVP", { ...questionVP, adverbials: Object.freeze([...(questionVP.adverbials || []), interrogativeAdverb]) });
+  }
+  function mkQuestQVP(interrogative, questionVP) {
+    if (interrogative?.category !== "IP" || questionVP?.category !== "QVP") return null;
+    return node("QCl", { kind: "multi-wh", question: interrogative, subject: null, predicate: questionVP });
+  }
+
   async function realizeIAdv(adverb) {
-    return adverb?.category === "IAdv" && INTERROGATIVE_ADVERBS.has(adverb.text) ? adverb.text : null;
+    if (adverb?.category !== "IAdv") return null;
+    let result = adverb.text || "";
+    if (adverb.preposition && adverb.phrase) {
+      const phrase = await realizeIP(adverb.phrase, adverb.preposition.grammaticalCase);
+      if (!phrase) return null;
+      result = adverb.preposition.text + " " + phrase;
+    }
+    if (!result) return null;
+    for (const modifier of adverb.modifiers || []) {
+      const text = modifier.category === "PP" ? await realizePP(modifier) : modifier.text;
+      if (!text) return null;
+      result += " " + text;
+    }
+    return result;
   }
   async function realizeIP(phrase, grammaticalCase = null) {
     if (phrase?.category !== "IP") return null;
     const targetCase = validCase(grammaticalCase || phrase.grammaticalCase);
-    return INTERROGATIVE_FORMS[phrase.lemma]?.[targetCase] || null;
+    let result = INTERROGATIVE_FORMS[phrase.lemma]?.[targetCase] || null;
+    if (phrase.interrogativeDeterminer) {
+      const quantifier = phrase.interrogativeDeterminer.quantifier;
+      const agreement = phrase.agreement || {};
+      const numeral = phrase.interrogativeDeterminer.numeral;
+      const adjective = await root.morphologyEngine?.inflect?.(quantifier.lemma, {
+        partOfSpeech: "adjective", case: targetCase,
+        number: agreement.number || "singular", gender: agreement.gender || "masculine",
+        animate: phrase.animate
+      });
+      if (!adjective) return null;
+      if (phrase.cn) {
+        const nounPhrase = mkNP(phrase.cn, { grammaticalCase: targetCase, number: agreement.number, gender: agreement.gender });
+        const noun = nounPhrase ? await realizeNP(nounPhrase, targetCase) : null;
+        if (!noun) return null;
+        const number = numeral?.surface || numeral?.value;
+        result = [number && numeral.value !== 1 ? number : "", adjective, noun].filter(Boolean).join(" ");
+      } else result = [numeral?.surface || numeral?.value || "", adjective].filter(Boolean).join(" ");
+    }
+    if (!result) return null;
+    if (phrase.adverbModifier) {
+      const modifier = phrase.adverbModifier.category === "PP"
+        ? await realizePP(phrase.adverbModifier) : phrase.adverbModifier.text;
+      if (!modifier) return null;
+      result += " " + modifier;
+    }
+    return result;
   }
 
   function sentenceFeatures(temp, polarity) {
@@ -1627,7 +1729,7 @@
     loadValencyLexicon,
     getVerb,
     mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkPrep, mkPP, mkAdv, mkAdV,
-    mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
+    mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation,
     resolveComparisonRelation, resolveResultRelation,
     realizeNP, realizePP

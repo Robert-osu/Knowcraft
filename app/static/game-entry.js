@@ -60,7 +60,7 @@
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=first-person-1");
-  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=graph-evidence-paths-1");
+  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=temporal-conflict-resolution-1");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-9");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");

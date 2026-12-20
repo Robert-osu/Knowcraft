@@ -133,6 +133,69 @@
   const queryVectorCache = new Map();
   const MAX_QUERY_CACHE = 64;
 
+  // Persist immutable passage vectors across page reloads. The signature includes
+  // every searchable field and ontology context, so stale vectors are never reused.
+  const INDEX_DB_NAME = "knowcraft-assistant-search";
+  const INDEX_STORE_NAME = "indexes";
+  let indexDbPromise = null;
+
+  function openIndexDb() {
+    if (typeof indexedDB === "undefined") return Promise.resolve(null);
+    if (indexDbPromise) return indexDbPromise;
+    indexDbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(INDEX_DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(INDEX_STORE_NAME)) {
+          db.createObjectStore(INDEX_STORE_NAME, { keyPath: "signature" });
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("Не удалось открыть кэш семантического поиска."));
+      request.onblocked = () => reject(new Error("Открытие кэша семантического поиска заблокировано."));
+    }).catch(error => {
+      indexDbPromise = null;
+      console.warn("[Knowcraft assistant] Persistent search cache unavailable:", error);
+      return null;
+    });
+    return indexDbPromise;
+  }
+
+  async function readPersistedIndex(signature) {
+    const db = await openIndexDb();
+    if (!db) return null;
+    return new Promise(resolve => {
+      try {
+        const request = db.transaction(INDEX_STORE_NAME, "readonly")
+          .objectStore(INDEX_STORE_NAME).get(signature);
+        request.onsuccess = () => resolve(request.result?.vectors || null);
+        request.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function writePersistedIndex(signature, vectors) {
+    const db = await openIndexDb();
+    if (!db) return;
+    await new Promise(resolve => {
+      try {
+        const transaction = db.transaction(INDEX_STORE_NAME, "readwrite");
+        transaction.objectStore(INDEX_STORE_NAME).put({
+          signature,
+          vectors,
+          savedAt: Date.now()
+        });
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => resolve();
+        transaction.onabort = () => resolve();
+      } catch (_) {
+        resolve();
+      }
+    });
+  }
+
   function knowledgeSignature(entries, channels) {
     return entries.map((entry, index) =>
       String(entry.id || index) + ":" + channels[index].map(channel => channel.kind + "=" + channel.text).join("|")
@@ -159,25 +222,33 @@
     channels.forEach((entryChannels, entryIndex) => {
       entryChannels.forEach(channel => flattened.push({ entryIndex, ...channel }));
     });
-    indexPromise = root.embedAssistantTexts(flattened.map(item => item.text), "passage: ")
-      .then(vectors => {
-        const grouped = entries.map(entry => ({ entry, vectors: [] }));
-        flattened.forEach((item, index) => {
-          grouped[item.entryIndex].vectors.push({
-            kind: item.kind,
-            weight: item.weight,
-            vector: vectors[index]
-          });
+    indexPromise = (async () => {
+      const cachedVectors = await readPersistedIndex(signature);
+      if (Array.isArray(cachedVectors) && cachedVectors.length === entries.length
+        && cachedVectors.every((vectors, index) =>
+          Array.isArray(vectors) && vectors.length === channels[index].length
+          && vectors.every(item => Array.isArray(item.vector) && item.vector.length > 0))) {
+        return entries.map((entry, index) => ({ entry, vectors: cachedVectors[index] }));
+      }
+
+      const vectors = await root.embedAssistantTexts(flattened.map(item => item.text), "passage: ");
+      const grouped = entries.map(entry => ({ entry, vectors: [] }));
+      flattened.forEach((item, index) => {
+        grouped[item.entryIndex].vectors.push({
+          kind: item.kind,
+          weight: item.weight,
+          vector: vectors[index]
         });
-        return grouped;
-      })
-      .catch(error => {
-        if (indexedSignature === signature) {
-          indexedSignature = null;
-          indexPromise = null;
-        }
-        throw error;
       });
+      await writePersistedIndex(signature, grouped.map(item => item.vectors));
+      return grouped;
+    })().catch(error => {
+      if (indexedSignature === signature) {
+        indexedSignature = null;
+        indexPromise = null;
+      }
+      throw error;
+    });
     return indexPromise;
   }
 

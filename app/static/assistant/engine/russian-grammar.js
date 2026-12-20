@@ -514,7 +514,7 @@
 
   function mkGerund(verb, options = {}) {
     const lexicalVerb = verb?.category === "V" ? verb : verb?.verb?.category === "V" ? verb.verb : null;
-    const form = options.form || (lexicalVerb?.aspect === "perfective" ? "perfective" : "imperfective");
+    const form = options.form || (lexicalVerb?.aspect === "perfective" ? "perfective" : lexicalVerb?.aspect === "imperfective" ? "imperfective" : null);
     if (!lexicalVerb || !["perfective", "imperfective"].includes(form)) return null;
     const lemma = normalize(options.lemma || lexicalVerb.gerunds?.[form] || "");
     return node("Gerund", {

@@ -166,7 +166,7 @@
       "feminine-ya":{nominative:stem+"и",genitive:genitivePlural,dative:stem+"ям",accusative:stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
       "feminine-soft":{nominative:stem+"и",genitive:stem+"ей",dative:stem+"ям",accusative:stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
       "neuter-e":{nominative:stem+"я",genitive:genitivePlural,dative:stem+"ям",accusative:stem+"я",instrumental:stem+"ями",prepositional:stem+"ях"},
-      "neuter-o":{nominative:stem+"а",genitive:stem,dative:stem+"ам",accusative:stem+"а",instrumental:stem+"ами",prepositional:stem+"ах"}
+      "neuter-o":{nominative:stem+"а",genitive:genitivePlural,dative:stem+"ам",accusative:stem+"а",instrumental:stem+"ами",prepositional:stem+"ах"}
     };
     const baseForm=tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);
     return baseForm?applyNounStemAndEndingMetadata(entry,n,c,baseForm):null;

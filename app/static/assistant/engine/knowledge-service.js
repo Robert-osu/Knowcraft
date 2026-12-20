@@ -188,6 +188,43 @@
     return await root.factRealizer?.buildFactAnswer(question, entry) || null;
   }
 
+  function buildTopicSuggestions(knowledge, limit = 5) {
+    const labels = {
+      project: "идее и назначении Knowcraft",
+      "assistant-role": "роли Комплекса",
+      gameplay: "игровом мире и его механиках",
+      mining: "добыче ресурсов",
+      controls: "управлении роботом",
+      scan: "сканировании территории",
+      "world-concepts": "объектах игрового мира",
+      player: "твоём игровом персонаже"
+    };
+    const seen = new Set();
+    const topics = [];
+    for (const entry of knowledge?.entries || []) {
+      if (entry?.verification?.status !== "verified") continue;
+      const topic = String(entry.topic || "").trim();
+      if (!topic || seen.has(topic)) continue;
+      const question = (entry.questions || []).find(value => String(value || "").trim());
+      const label = labels[topic];
+      if (!label || !question) continue;
+      seen.add(topic);
+      topics.push({ topic, label, question: String(question).trim(), sourceEntryId: entry.id });
+    }
+    const selected = topics.slice(0, Math.max(1, Math.min(8, Number(limit) || 5)));
+    if (!selected.length) {
+      return { text: "Пока в моей базе нет тем с подтверждёнными сведениями.", topics: [], source: "verified-knowledge-index" };
+    }
+    const lines = selected.map(item => "• " + item.label + " — например: «" + item.question + "».");
+    return {
+      text: "Я могу предложить темы, по которым у меня есть проверенные сведения:\n" +
+        lines.join("\n") +
+        "\nМожем начать с любой из них или выбрать другую тему.",
+      topics: selected,
+      source: "verified-knowledge-index"
+    };
+  }
+
   function evaluateLogic(facts, rules) {
     const records = Array.isArray(facts) ? facts
       : root.knowledgeSchema?.toLogicFacts(facts?.registry || facts) || [];
@@ -278,6 +315,22 @@
     const validation = answer.validation;
     if (validation?.status !== "verified" || !(validation.checkedAssertions > 0)) {
       return { valid: false, reason: "missing-validation-evidence" };
+    }
+    if (answer.questionType === "knowledge-parts") {
+      if (entry?.verification?.status !== "verified" || answer.sourceEntryId !== entry.id) {
+        return { valid: false, reason: "knowledge-parts-source-not-verified" };
+      }
+      const expected = (entry.knowledgeParts || [])
+        .map((part, index) => ({ part, index }))
+        .filter(item => item.part?.status === "known" && String(item.part.text || "").trim())
+        .map(item => entry.id + ":knowledgeParts:" + item.index);
+      const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
+      if (!expected.length || provenance.length !== expected.length ||
+          expected.some((id, index) => provenance[index] !== id) ||
+          validation.checkedAssertions !== expected.length) {
+        return { valid: false, reason: "knowledge-parts-provenance-invalid" };
+      }
+      return { valid: true, reason: "knowledge-parts-verified" };
     }
     if (answer.questionType === "concept-comparison") {
       const registry = knowledge?.registry || root.knowledgeSchema?.buildRegistry(knowledge, knowledge?.ontology);
@@ -426,6 +479,7 @@
     addSkillKnowledge,
     findAnswer,
     buildFactAnswer,
+    buildTopicSuggestions,
     inflectWord(lemma, features) {
       return root.morphologyEngine?.inflect(lemma, features) || Promise.resolve(null);
     },

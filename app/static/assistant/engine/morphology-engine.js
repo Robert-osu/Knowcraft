@@ -128,7 +128,62 @@
     return tables[g]?.[c] ? stem+tables[g][c] : null;
   }
 
-    function verb(entry,f) {
+    function stripReflexiveVerbForm(value) {
+    return norm(value).replace(/(?:ся|сь)$/u,"");
+  }
+
+  function reflexiveSuffix(value, reflexive) {
+    if(!reflexive)return "";
+    return /(?:ешь|ёшь|ишь|ете|ёте|ите|ут|ют|ат|ят|л|ла|ло|ли|й|и|ь)$/u.test(value) ? "ся" : "ся";
+  }
+
+  function principalPartVerb(entry, features) {
+    const pp=entry.paradigm?.verb?.principalParts;
+    if(!pp?.present1sg||!pp?.present3sg)return null;
+    const number=features.number||"singular", person=Number(features.person||3);
+    const reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(entry.lemma));
+    const p1=stripReflexiveVerbForm(pp.present1sg);
+    const p3=stripReflexiveVerbForm(pp.present3sg);
+    const conjugation=pp.conjugation||"I";
+    const p1Stem=p1.replace(/[ую]$/u,"");
+    const p3Stem=p3.replace(/(?:ет|ёт|ит)$/u,"");
+    const suffix=(base)=>base+(reflexive?(/(?:ь|чь|ти)$/u.test(base)?"ся":"ся"):"");
+    const personKey=person+"-"+number;
+    const present={
+      "1-singular":pp.present1sg,
+      "3-singular":pp.present3sg,
+      "2-singular":p3Stem+(conjugation==="II"?"ишь":conjugation==="I'"?"ёшь":"ешь"),
+      "1-plural":p3Stem+(conjugation==="II"?"им":conjugation==="I'"?"ём":"ем"),
+      "2-plural":p3Stem+(conjugation==="II"?"ите":conjugation==="I'"?"ёте":"ете"),
+      "3-plural":conjugation==="II"
+        ? p3Stem+(/[жшчщ]$/u.test(p3Stem)?"ат":"ят")
+        : stripReflexiveVerbForm(pp.present1sg)+"т"
+    };
+    const tense=features.tense||"present";
+    if(tense==="present"||tense==="future"){
+      const value=present[personKey];
+      if(!value)return null;
+      return value.endsWith("ся")||value.endsWith("сь")?value:value+(reflexive?((person===1&&number==="singular")||(person===2&&number==="plural")?"сь":"ся"):"");
+    }
+    if(tense==="past"){
+      const explicit=pp.past?.[number==="plural"?"plural":features.gender||"masculine"];
+      if(explicit)return explicit;
+      if(!pp.pastStem)return null;
+      const ending=number==="plural"?"ли":features.gender==="feminine"?"ла":features.gender==="neuter"?"ло":"л";
+      const value=pp.pastStem+ending;
+      return value+(reflexive?(ending==="л"?"ся":"сь"):"");
+    }
+    if(features.form==="imperative"||features.mood==="imperative"){
+      const explicit=pp.imperative?.[number];
+      if(explicit)return explicit;
+      if(!pp.imperativeStem)return null;
+      const value=pp.imperativeStem+(number==="plural"?"те":"");
+      return value+(reflexive?(number==="plural"||/[и]$/u.test(pp.imperativeStem)?"сь":"ся"):"");
+    }
+    return null;
+  }
+
+  function verb(entry,f) {
     const paradigm=entry.paradigm?.verb;
     const number=f.number||"singular", tense=f.tense||"present";
     const person=Number(f.person||3), personKey=person+"-"+number;
@@ -138,6 +193,8 @@
     else if(tense==="past")explicit=paradigm?.past?.[number==="plural"?"plural":f.gender||"masculine"];
     else if(tense==="present"||tense==="future")explicit=paradigm?.[tense]?.[personKey]??paradigm?.present?.[personKey];
     if(explicit)return explicit;
+    const principal=principalPartVerb(entry,f);
+    if(principal)return principal;
     const exceptions=entry.exceptions||{};
     for(const [form,meta] of Object.entries(exceptions)){
       const target=meta.features||{};

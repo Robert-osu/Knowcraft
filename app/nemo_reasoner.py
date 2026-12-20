@@ -6,6 +6,7 @@ be obtained on the current platform.
 """
 from __future__ import annotations
 
+import base64
 import csv
 import hashlib
 import json
@@ -139,9 +140,19 @@ def _json_value(value: Any) -> str:
 
 
 def _literal(value: Any) -> str:
-    # Every graph term is represented as a JSON string so RDF identifiers,
-    # scalar values and structured values cannot accidentally collide.
-    return json.dumps(_json_value(value), ensure_ascii=False)
+    # Nemo's RLS string lexer does not accept JSON's escaped quote sequences.
+    # Encode the canonical JSON term as URL-safe base64 so every term remains
+    # a single, unambiguous RLS string literal without losing its JSON type.
+    encoded = base64.urlsafe_b64encode(_json_value(value).encode("utf-8")).decode("ascii")
+    return f'"{encoded}"'
+
+
+def _decode_literal(value: str) -> Any:
+    try:
+        raw = base64.b64decode(value.encode("ascii"), altchars=b"-_", validate=True)
+        return json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeError) as error:
+        raise NemoExecutionError("Nemo returned an invalid encoded graph term.") from error
 
 
 def _is_variable(term: Any) -> bool:
@@ -263,10 +274,10 @@ def match_relation_rule_with_nemo(
                     raise NemoExecutionError("Nemo returned a row with an unexpected column count.")
                 try:
                     bindings = {
-                        name: json.loads(row[index])
+                        name: _decode_literal(row[index])
                         for index, name in enumerate(variable_names)
                     }
-                    premise_ids = [json.loads(value) for value in row[len(variable_names):]]
+                    premise_ids = [_decode_literal(value) for value in row[len(variable_names):]]
                     conclusion = {
                         field: (
                             bindings[term["var"]] if _is_variable(term) else term

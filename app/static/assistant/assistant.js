@@ -530,8 +530,6 @@
           updateDiagnostic({ semanticClaimSubmission: { error: String(error.message || error) } });
         });
       }
- отношений-кандидатов: " + semanticMessage.meaning.relations.length + "; утверждений-кандидатов: " + semanticMessage.meaning.claims.length + "."
-        : "Не удалось сформировать семантическую структуру.");
       updateDiagnostic({
         semanticMessage: semanticMessage ? {
           schema: semanticMessage.schema,

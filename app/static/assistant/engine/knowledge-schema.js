@@ -303,7 +303,7 @@
       const escaped = alias.value.split(" ").map(part =>
         part.replace(/[|\\{}()[\]^$+*?.]/g, "\\$&")
       ).join("\\s+");
-      const pattern = new RegExp("(^|[^\\p{L}\\p{N}])(" + escaped + ")(?=$|[^\\p{L}\\p{N}])", "giu");
+      const pattern = new RegExp("(^|[^\p{L}\p{N}])(" + escaped + ")(?=$|[^\p{L}\p{N}])", "giu");
       let match;
       while ((match = pattern.exec(source))) {
         const start = match.index + match[1].length;
@@ -380,9 +380,9 @@
     const value = normalizeText(text);
     if (!value) return "unknown";
     if (/[?？]\s*$/.test(String(text))) return "question";
-    if (/^(?:если|при условии|допустим|предположим)(?![\\p{L}\\p{N}])/u.test(value)) return "conditional";
-    if (/^(?:возможно|вероятно|кажется|похоже|думаю|предполагаю|мне кажется)(?![\\p{L}\\p{N}])/u.test(value)) return "hypothesis";
-    if (/^(?:необходимо|нужно|пожалуйста|сделай|покажи|объясни|расскажи|проверь|найди|создай|добавь|удали|измени)(?![\\p{L}\\p{N}])/u.test(value)) {
+    if (/^(?:если|при условии|допустим|предположим)(?![\p{L}\p{N}])/u.test(value)) return "conditional";
+    if (/^(?:возможно|вероятно|кажется|похоже|думаю|предполагаю|мне кажется)(?![\p{L}\p{N}])/u.test(value)) return "hypothesis";
+    if (/^(?:необходимо|нужно|пожалуйста|сделай|покажи|объясни|расскажи|проверь|найди|создай|добавь|удали|измени)(?![\p{L}\p{N}])/u.test(value)) {
       return "directive";
     }
     if (["question", "information_request", "identity_question"].includes(intent)) return "question";

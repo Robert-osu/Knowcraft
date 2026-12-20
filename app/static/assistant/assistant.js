@@ -445,25 +445,6 @@
       corrections: correction.corrections || []
     });
 
-    if(isLiveViewCountQuestion(understoodQuestion)) {
-      try {
-        const answer=await answerLiveViewCount(understoodQuestion);
-        if(currentRequest!==requestId)return;
-        updateDiagnostic({
-          stage:"answered",
-          intent:"live_world_observation",
-          classificationMethod:"direct-live-viewport-query",
-          liveWorldSnapshot:window.KnowcraftGameAgent?.getVisibleResources?.()||null,
-          answer
-        });
-        respond(answer);
-      } catch(error) {
-        console.error("[Knowcraft assistant] Live viewport query failed:",error);
-        if(currentRequest===requestId)respond("Не удалось получить сведения о текущем обзоре мира. Попробуй спросить ещё раз.");
-      }
-      return;
-    }
-
     respond("Сейчас определю, о чём ты спрашиваешь…");
     try {
       const contextualInformationFollowUp = Boolean(contextualQuestionForRouting && !/помощь/i.test(contextualQuestionForRouting));
@@ -518,29 +499,6 @@
         } : null
       });
 
-      // A greeting is a conversational act, not a request for information about
-      // the assistant. Do not let a topic echo or remembered knowledge context
-      // redirect it into semantic retrieval.
-      if (classification.intent === "greeting") {
-        updateDiagnostic({
-          stage: "answered",
-          searchQuestion: null,
-          contextualQuestion: null,
-          memoryContextUsed: false,
-          knowledgeDecision: "not-required",
-          knowledgeEvidenceReason: "conversational-greeting",
-          answer: "Привет!"
-        });
-        respond("Привет!", { act: "greeting" });
-        return;
-      }
-
-      // Small-talk intents continue through semantic retrieval instead of canned replies.
-      if (classification.intent === "ambiguous_action") {
-        respond("Ты спрашиваешь, могу ли я это сделать, или поручаешь выполнить? Если хочешь, чтобы я начала, скажи команду прямо — например: «добудь кристалл».");
-        return;
-      }
-
       if (classification.intent === "command") {
         await commandExecutor.execute(
           classification.command,
@@ -587,24 +545,6 @@
       } catch (error) {
         console.warn("[Knowcraft assistant] Could not load dynamic skill knowledge:", error);
       }
-      if (classification.intent === "topic_suggestions") {
-        const suggestions = root.knowledgeService.buildTopicSuggestions(knowledge, 6);
-        updateDiagnostic({
-          stage: "answered",
-          knowledgeDecision: "verified-topic-index",
-          knowledgeEvidenceReason: "topics-derived-from-source-verified-entries",
-          topicSuggestions: suggestions.topics.map(item => ({
-            topic: item.topic,
-            label: item.label,
-            question: item.question,
-            sourceEntryId: item.sourceEntryId
-          })),
-          answer: suggestions.text
-        });
-        respond(suggestions.text);
-        return;
-      }
-
       const originalSearchQuestion = semanticQuestion;
       const contextualQuestion = contextualizeQuestion(originalSearchQuestion, knowledge);
       const memoryDetails = memoryContext
@@ -623,7 +563,10 @@
         searchQuestion
       });
       const knowledgeSearchStartedAt = monotonicNow();
-      const result = await root.knowledgeService.findAnswer(searchQuestion, knowledge);
+      const liveWorldSnapshot = isLiveViewCountQuestion(understoodQuestion)
+        ? window.KnowcraftGameAgent?.getVisibleResources?.() || null
+        : null;
+      const result = await root.knowledgeService.findAnswer(searchQuestion, knowledge, { liveWorldSnapshot });
       recordStageTiming("knowledgeSearchTotal", knowledgeSearchStartedAt);
       if (currentRequest !== requestId) return;
       updateDiagnostic({
@@ -644,7 +587,12 @@
         knowledgeEvidenceReason: result?.knowledgeEvidence?.reason || "no-evidence",
         knownParts: result?.knowledgeAnswer?.knownParts ?? 0,
         unknownParts: result?.knowledgeAnswer?.unknownParts ?? 0,
-        partialKnowledgeAnswer: Boolean(result?.knowledgeAnswer?.partial)
+        partialKnowledgeAnswer: Boolean(result?.knowledgeAnswer?.partial),
+        answerGenerationMethod: result?.knowledgeAnswer?.generationMethod || result?.method || null,
+        answerQuestionType: result?.knowledgeAnswer?.questionType || null,
+        factProvenance: result?.knowledgeAnswer?.factProvenance || [],
+        sourceFactKeys: result?.knowledgeAnswer?.answerPlan?.assertions?.map(item => item.factKey) || [],
+        answerValidation: result?.knowledgeAnswer?.validation || null
       });
 
       if (!result || result.knowledgeEvidence?.decision !== "answer") {

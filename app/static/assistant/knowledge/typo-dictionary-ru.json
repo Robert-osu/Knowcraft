@@ -436,6 +436,11 @@
       "verbClass": "a",
       "presentStem": "сдела",
       "pastStem": "сдела"
+    },
+    {
+      "lemma": "выполненный",
+      "category": "assistant-generation",
+      "partOfSpeech": "adjective"
     }
   ]
 }

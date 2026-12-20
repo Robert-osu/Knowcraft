@@ -62,6 +62,7 @@
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=first-person-1");
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=current-graph-facts-1");
+  versionedScripts.push("/static/assistant/engine/response-planner.js?v=response-planner-1");
   versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-1");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-15");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");

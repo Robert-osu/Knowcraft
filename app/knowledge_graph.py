@@ -204,12 +204,14 @@ def ensure_semantic_node(db: Session, node_id: str, node_type: str, name: str,
         current_metadata = load_json(node.metadata_json, {})
         if current_metadata.get("knowledge_graph_import") and (
             node.name != (name or node_id)[:300] or node.node_type != node_type
-            or current_metadata != metadata
         ):
+            previous_state = {"name": node.name, "node_type": node.node_type}
             node.name = (name or node_id)[:300]
             node.node_type = node_type
-            node.metadata_json = dump_json(metadata)
             node.updated_at = timestamp
+            record_revision(db, "node", node_id, "update", {
+                "previous": previous_state, "name": node.name, "node_type": node.node_type,
+            })
     return node
 
 
@@ -261,15 +263,21 @@ def import_semantic_terms(db: Session, parent_id: str, value: Any, relation_pref
     part_of_speech = value.get("partOfSpeech")
     if not part_of_speech and (relation_prefix.endswith(":head") or relation_prefix.endswith(":container")):
         part_of_speech = "noun"
-    if lemma and part_of_speech in {"noun", "adjective", "verb"}:
+    if lemma and part_of_speech in {"noun", "adjective", "verb", "other"}:
         lexeme_id = semantic_node_id(str(lemma).casefold(), "lexeme")
-        ensure_semantic_node(db, lexeme_id, "lexeme", str(lemma), {
+        node_type = "function_word" if part_of_speech == "other" else "lexeme"
+        ensure_semantic_node(db, lexeme_id, node_type, str(lemma), {
             "knowledge_graph_import": True, "lemma": str(lemma),
             "part_of_speech": part_of_speech,
         }, timestamp)
+        term_source = {
+            **provenance,
+            "features": value.get("features") or {},
+            "agree_with": value.get("agreeWith"),
+        }
         ensure_semantic_relation(
             db, f"{provenance['entry_id']}:atomic:{provenance['atomic_fact_id']}:term:{relation_prefix}",
-            parent_id, lexeme_id, relation_prefix, status, provenance, timestamp,
+            parent_id, lexeme_id, relation_prefix, status, term_source, timestamp,
         )
 
     for field, relation_type in (("head", "head"), ("verb", "action_verb"), ("container", "container")):
@@ -486,7 +494,7 @@ def initialize_knowledge_graph() -> None:
                     db, object_node_id, str(object_value.get("type") or "value"),
                     str(object_name),
                     {"knowledge_graph_import": True, "entry_id": entry.get("id"),
-                     "atomic_fact_id": atomic_id, "structured_value": value},
+                     "atomic_fact_id": atomic_id, "semantic_id": str(object_key)},
                     timestamp,
                 )
                 provenance = {"type": "knowledge-base", "entry_id": entry.get("id"),
@@ -505,7 +513,7 @@ def initialize_knowledge_graph() -> None:
                 if existing and (
                     existing.subject_id == subject_node_id
                     and existing.predicate == predicate
-                    and load_json(existing.value_json) == value
+                    and load_json(existing.value_json) == {"object_node_id": object_node_id}
                     and existing.status == status
                 ):
                     continue
@@ -515,14 +523,15 @@ def initialize_knowledge_graph() -> None:
                     supersedes_id = existing.id
                 db.add(GraphFact(
                     logical_key=logical_key, subject_id=subject_node_id, predicate=predicate,
-                    value_json=dump_json(value), status=status,
+                    value_json=dump_json({"object_node_id": object_node_id}), status=status,
                     confidence=1.0 if status == "verified" else 0.0,
                     source_json=dump_json(provenance),
                     context_json="{}", recorded_at=timestamp, valid_from=timestamp,
                     supersedes_id=supersedes_id,
                 ))
                 record_revision(db, "fact", logical_key, "replace" if supersedes_id else "import", {
-                    "subject_id": subject_node_id, "predicate": predicate, "value": value,
+                    "subject_id": subject_node_id, "predicate": predicate,
+                    "value": {"object_node_id": object_node_id},
                     "status": status, "supersedes_id": supersedes_id,
                 })
                 imported += 1

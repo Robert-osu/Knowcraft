@@ -393,7 +393,6 @@
       }
       return members.slice(0, -1).join(", ") + " " + np.conjunction + " " + members[members.length - 1];
     }
-    if (np.grammaticalCase && np.grammaticalCase !== targetCase) return null;
     if (typeof np.text === "string" && np.text.trim()) {
       return targetCase === "nominative" || np.grammaticalCase === targetCase
         ? np.text.trim() : null;

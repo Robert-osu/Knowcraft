@@ -880,9 +880,6 @@ def query_formulas(payload: FormulaQuery, db: Session = Depends(get_db)):
         if score:
             matched_node_scores[node.id] = score
 
-    if not matched_node_scores:
-        return {"query": payload.query, "formulas": []}
-
     def collect_fact_ids(node: dict[str, Any], output: set[str]) -> None:
         if node.get("type") == "atom":
             if isinstance(node.get("fact_id"), str):
@@ -900,17 +897,21 @@ def query_formulas(payload: FormulaQuery, db: Session = Depends(get_db)):
         expression = normalize_formula_expression(load_json(formula.expression_json, {}))
         fact_ids: set[str] = set()
         collect_fact_ids(expression, fact_ids)
-        if not fact_ids:
-            continue
-        facts = db.scalars(select(GraphFact).where(GraphFact.id.in_(fact_ids))).all()
-        subject_scores = [
+        facts = db.scalars(select(GraphFact).where(GraphFact.id.in_(fact_ids))).all() if fact_ids else []
+        matched_subjects = [
             matched_node_scores[fact.subject_id]
             for fact in facts if fact.subject_id in matched_node_scores
         ]
-        if not subject_scores:
-            continue
-        score = sum(subject_scores) / len(terms)
-        candidates.append((score, formula))
+        matched_objects = []
+        for fact in facts:
+            value = load_json(fact.value_json, {})
+            object_id = value.get("object_node_id") if isinstance(value, dict) else None
+            if object_id in matched_node_scores:
+                matched_objects.append(matched_node_scores[object_id])
+        key_score = sum(1 for term in terms if term in formula.logical_key.casefold())
+        score = (sum(matched_subjects) * 2 + sum(matched_objects) + key_score) / len(terms)
+        if score > 0:
+            candidates.append((score, formula))
 
     candidates.sort(key=lambda item: (-item[0], item[1].logical_key))
     return {

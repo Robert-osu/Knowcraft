@@ -3430,6 +3430,12 @@
       "label": "Личные формы настоящего/простого будущего: II спряжение GF",
       "status": "implemented",
       "evidence": "morphology-engine.js principalPartVerb: II endings ишь/им/ите and at/ят plural selection; verified generation and reverse analysis."
+    },
+    {
+      "id": "verb-past-stem-selection-gf",
+      "label": "Выбор основы прошедшего времени по классам GF 3, 7, 8 и 9",
+      "status": "implemented",
+      "evidence": "morphology-engine.js gfPastStems: explicit GF makeVerbPast branches for conjugation types 3/7/8/9, Deg alternation and consonant-final infinitive stems; verified with synthetic paradigms."
     }
   ],
   "measurement": {

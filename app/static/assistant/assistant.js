@@ -254,38 +254,6 @@
       && /\b(?:видишь|видно|перед тобой|перед собой|в поле зрения|в кадре|в моем обзоре|в моем поле зрения)\b/u.test(text);
   }
 
-  async function answerLiveViewCount(question) {
-    const gameAgent=window.KnowcraftGameAgent;
-    if(typeof gameAgent?.getVisibleResources!=="function") {
-      return "Я пока не могу проверить содержимое текущего обзора: игровой интерфейс не предоставил мне эти данные.";
-    }
-    const snapshot=gameAgent.getVisibleResources();
-    if(!snapshot?.ready) {
-      return "Я пока не могу определить, что находится в текущем окне мира: игровая область ещё не готова.";
-    }
-    const text=String(question||"").toLocaleLowerCase("ru").replace(/ё/g,"е");
-    const wantsRock=/\b(?:скал|камн)\w*/u.test(text);
-    const wantsCrystal=/\bкристалл\w*/u.test(text);
-    const includeBoth=!wantsRock&&!wantsCrystal;
-    const counts=snapshot.counts||{};
-    const parts=[];
-    const morphology=root.morphologyEngine;
-    if(typeof morphology?.realizeCountedNoun!=="function") {
-      return "Я получила данные обзора, но пока не могу надёжно сформулировать количество.";
-    }
-    if(wantsRock||includeBoth) {
-      const phrase=await morphology.realizeCountedNoun("скала",Number(counts.rocks)||0);
-      if(!phrase)return "Я вижу данные о скалах, но не могу надёжно согласовать числительное.";
-      parts.push(phrase);
-    }
-    if(wantsCrystal||includeBoth) {
-      const phrase=await morphology.realizeCountedNoun("кристалл",Number(counts.crystals)||0);
-      if(!phrase)return "Я вижу данные о кристаллах, но не могу надёжно согласовать числительное.";
-      parts.push(phrase);
-    }
-    const extent="в пределах текущего окна мира";
-    return "Сейчас " + extent + ": " + parts.join(" и ") + ".";
-  }
 
   function isStopCommand(value) {
     const text = String(value || "").toLocaleLowerCase("ru")
@@ -549,7 +517,7 @@
       const liveWorldSnapshot = isLiveViewCountQuestion(understoodQuestion)
         ? window.KnowcraftGameAgent?.getVisibleResources?.() || null
         : null;
-      const result = await root.knowledgeService.findAnswer(searchQuestion, knowledge, { liveWorldSnapshot });
+      const result = await root.knowledgeService.findAnswer(searchQuestion, knowledge, { liveWorldSnapshot, intent: classification.intent });
       recordStageTiming("knowledgeSearchTotal", knowledgeSearchStartedAt);
       if (currentRequest !== requestId) return;
       updateDiagnostic({

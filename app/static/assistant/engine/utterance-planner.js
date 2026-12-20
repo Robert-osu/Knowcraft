@@ -69,8 +69,8 @@
         const modifiers = [];
         for (const modifier of descriptor.modifiers || []) {
           const adjective = await resolveLexeme(modifier.lemma || modifier);
-          if (adjective?.partOfSpeech !== "adjective") return null;
-          modifiers.push(grammar.mkA(adjective.lemma));
+          if (adjective?.entry?.partOfSpeech !== "adjective") return null;
+          modifiers.push(grammar.mkA(adjective.entry.lemma));
         }
         const cn = grammar.mkCN(head, modifiers);
         return grammar.mkNP(cn, {

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 23,
+  "version": 24,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -68,7 +68,7 @@
       "Short adjective forms and productive comparative/superlative formation still require lexical paradigms or dedicated rules.",
       "Minor noun cases are supported by the paradigm schema but are not yet populated in the current lexicon.",
       "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated.",
-      "Verb principalParts support GF I/I'/II present endings and explicitly supplied past/imperative stems; legacy imperativeStem is normalized for reflexive verbs. Complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
+      "Verb principalParts support GF I/I'/II present endings and explicit past/imperative stems. Future tense now selects analytic быть + infinitive for imperfectives and synthetic personal forms for perfectives; perfective forms are not exposed as present tense. Complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
       "GF past-stem selection for conjugation types 7, 8 and 9 plus consonant-final infinitive stems is implemented. Type 3 Deg alternation is not generated without validated lexical override; complete Zaliznyak index coverage remains incomplete.",
       "GF active-present participles and imperfective gerunds are generated from principal parts; passive-past participles require explicit transitivity and conjugation metadata, while perfective gerunds retain class-specific exceptions. Active-past participles and passive-present participles are not provided by the current GF makeVerb record.",
       "Russian PassV2 and ReflVP constructions are represented in the typed grammar. Reflexive passive forms are generated from finite verb forms; passive agent phrases and the complete GF passive paradigm remain incomplete.",
@@ -83,7 +83,8 @@
       "Wh-determiner phrases use the local adjective and numeral morphology; irregular interrogative quantifiers and full numeral case paradigms remain incomplete.",
       "Slash extraction currently handles NP gaps and a bounded prepositional path. Embedded SSlash extraction and general slash-complement composition are still partial.",
       "Relative clauses support subject, object, prepositional and adverbial gaps. RelCl uses a simplified Russian 'такой, что' realization and does not yet reproduce the complete ResRus agreement paradigm.",
-      "Sentence modifiers and subordinate clauses are structurally represented; full punctuation, intonation, and every Temp/Pol combination have not been validated against GF."
+      "Sentence modifiers and subordinate clauses are structurally represented; full punctuation, intonation, and every Temp/Pol combination have not been validated against GF.",
+      "Imperfective future is realized as a multiword auxiliary construction; token-level analyzeWord does not yet analyze the full auxiliary phrase as one syntactic unit. Irregular lexical paradigms must supply explicit forms when they do not follow the productive principal-part model."
     ]
   },
   "measurement": {
@@ -126,7 +127,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 22,
       "lexiconEntries": 65,
-      "lexiconVersion": 19,
+      "lexiconVersion": 20,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -134,12 +135,20 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 4,
+      "version": 5,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
         "neuter-o"
-      ]
+      ],
+      "verbAspects": {
+        "annotated": 21,
+        "total": 21,
+        "values": [
+          "imperfective",
+          "perfective"
+        ]
+      }
     }
   },
   "constructorBridge": {
@@ -212,6 +221,18 @@
       "limitations": [
         "The correction covers imperativeStem entries already present in the Knowcraft lexicon; it does not add missing principal parts or complete all GF conjugation types.",
         "Perfective/imperfective future selection, all irregular verb classes and stress-dependent paradigms remain incomplete."
+      ]
+    },
+    {
+      "version": 24,
+      "modules": [
+        "Russian morphology / aspect and verb paradigms"
+      ],
+      "summary": "Added explicit imperfective/perfective aspect metadata and aspect-sensitive future formation: analytic быть + infinitive for imperfectives, synthetic personal forms for perfectives. Perfective forms are not exposed as present tense; быть has only есть as present 3sg. Added explicit paradigms for создать and добыть and forms for относиться; extended createVerbEntry with aspect validation.",
+      "limitations": [
+        "All lexicon verbs are annotated, but new runtime-registered verbs must supply aspect to receive generated future forms.",
+        "This is a Knowcraft-native implementation and does not claim complete GF conjugation or all Russian irregular classes.",
+        "The full multiword imperfective future is not yet a single token-level morphological analysis."
       ]
     }
   ]

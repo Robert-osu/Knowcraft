@@ -1,7 +1,7 @@
 {
-  "version": 19,
+  "version": 20,
   "language": "ru",
-  "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения. imperativeStem хранит полную форму повелительного наклонения; для возвратных глаголов окончание -ся/-сь нормализуется движком перед образованием множественного числа.",
+  "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
     {
       "lemma": "Комплекс",
@@ -62,7 +62,8 @@
             "conjugation": "I",
             "pastStem": "добыва",
             "imperativeStem": "добывай"
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -81,7 +82,8 @@
             "conjugation": "I",
             "pastStem": "сканирова",
             "imperativeStem": "сканируй"
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -122,7 +124,8 @@
             "conjugation": "I",
             "pastStem": "перемеща",
             "imperativeStem": "перемещай"
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -218,7 +221,8 @@
             "conjugation": "I",
             "pastStem": "уме",
             "imperativeStem": "умей"
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -238,7 +242,8 @@
             "conjugation": "I",
             "pastStem": "работа",
             "imperativeStem": "работай"
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -272,7 +277,8 @@
             "conjugation": "I",
             "pastStem": "занима",
             "imperativeStem": "занимай"
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -435,7 +441,8 @@
             "conjugation": "I",
             "pastStem": "помога",
             "imperativeStem": "помогай"
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -459,7 +466,8 @@
           "imperative": {
             "singular": "разберись",
             "plural": "разберитесь"
-          }
+          },
+          "aspect": "perfective"
         }
       }
     },
@@ -483,7 +491,8 @@
           "imperative": {
             "singular": "освойся",
             "plural": "освойтесь"
-          }
+          },
+          "aspect": "perfective"
         }
       }
     },
@@ -502,7 +511,8 @@
             "conjugation": "I",
             "pastStem": "сдела",
             "imperativeStem": "сделай"
-          }
+          },
+          "aspect": "perfective"
         }
       }
     },
@@ -526,13 +536,12 @@
       "pastStem": "относи",
       "paradigm": {
         "verb": {
-          "present": {
-            "1-singular": "отношусь",
-            "2-singular": "относишься",
-            "3-singular": "относится",
-            "1-plural": "относимся",
-            "2-plural": "относитесь",
-            "3-plural": "относятся"
+          "aspect": "imperfective",
+          "principalParts": {
+            "present1sg": "отношусь",
+            "present3sg": "относится",
+            "conjugation": "II",
+            "present3sgStem": "относ"
           },
           "past": {
             "masculine": "относился",
@@ -543,8 +552,7 @@
           "imperative": {
             "singular": "относись",
             "plural": "относитесь"
-          },
-          "infinitive": "относиться"
+          }
         }
       }
     },
@@ -575,7 +583,8 @@
             "transitivity": "transitive",
             "infinitiveStem": "передава",
             "aspect": "imperfective"
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -598,7 +607,8 @@
               "gerundImperfective": "давая",
               "gerundPerfective": "дав"
             }
-          }
+          },
+          "aspect": "perfective"
         }
       }
     },
@@ -611,6 +621,7 @@
       "pastStem": "созда",
       "paradigm": {
         "verb": {
+          "aspect": "perfective",
           "present": {
             "1-singular": "создам",
             "2-singular": "создашь",
@@ -628,8 +639,7 @@
           "imperative": {
             "singular": "создай",
             "plural": "создайте"
-          },
-          "infinitive": "создать"
+          }
         }
       }
     },
@@ -648,7 +658,8 @@
             "conjugation": "I",
             "pastStem": "использова",
             "imperativeStem": "используй"
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -667,7 +678,8 @@
               "gerundImperfective": "хотя",
               "gerundPerfective": "хотев"
             }
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -686,7 +698,8 @@
               "gerundImperfective": "бежа",
               "gerundPerfective": "бежав"
             }
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -705,7 +718,8 @@
               "gerundImperfective": "едя",
               "gerundPerfective": "ев"
             }
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -724,7 +738,8 @@
               "gerundImperfective": "бывая",
               "gerundPerfective": "быв"
             }
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -743,7 +758,8 @@
               "gerundImperfective": "идя",
               "gerundPerfective": null
             }
-          }
+          },
+          "aspect": "imperfective"
         }
       }
     },
@@ -753,6 +769,7 @@
       "partOfSpeech": "verb",
       "paradigm": {
         "verb": {
+          "aspect": "perfective",
           "present": {
             "1-singular": "добуду",
             "2-singular": "добудешь",
@@ -770,8 +787,7 @@
           "imperative": {
             "singular": "добудь",
             "plural": "добудьте"
-          },
-          "infinitive": "добыть"
+          }
         }
       }
     }

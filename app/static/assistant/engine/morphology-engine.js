@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=29";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=30";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -47,6 +47,8 @@
       if(!entry.nounClass&&!entry.paradigm?.noun)return{valid:false,reason:"noun-paradigm-required"};
     }
     if(entry.partOfSpeech==="verb"&&!entry.paradigm?.verb?.principalParts&&!entry.paradigm?.verb?.present&&!entry.paradigm?.verb?.past&&!entry.paradigm?.verb?.infinitive)return{valid:false,reason:"verb-principal-parts-required"};
+    const verbAspect=entry.paradigm?.verb?.aspect||entry.paradigm?.verb?.principalParts?.aspect||entry.aspect;
+    if(entry.partOfSpeech==="verb"&&verbAspect!==undefined&&!["imperfective","perfective"].includes(verbAspect))return{valid:false,reason:"invalid-verb-aspect"};
     if(entry.partOfSpeech==="adjective"&&!/(?:ый|ий|ой)$/u.test(norm(entry.lemma))&&!entry.paradigm?.adjective?.full&&!entry.paradigm?.adjective?.comparative)return{valid:false,reason:"adjective-paradigm-required"};
     return{valid:true};
   }
@@ -65,7 +67,7 @@
     return validateLexicalEntry(entry).valid?entry:null;
   }
   function createVerbEntry(lemma,options={}) {
-    const paradigm={...(options.forms||{}),...(options.principalParts?{principalParts:options.principalParts}:{})};
+    const paradigm={...(options.forms||{}),...(options.principalParts?{principalParts:options.principalParts}:{}),...(options.aspect?{aspect:options.aspect}:{})};
     const entry={lemma:norm(lemma),partOfSpeech:"verb",reflexive:Boolean(options.reflexive||/(?:ся|сь)$/u.test(norm(lemma))),paradigm:{verb:paradigm},category:options.category||"general"};
     return validateLexicalEntry(entry).valid?entry:null;
   }
@@ -268,7 +270,7 @@
       const value=base+(number==="plural"?"те":"");
       return value+(reflexive?(number==="plural"||/[и]$/u.test(base)?"сь":"ся"):"");
     }
-    if(tense==="present"||tense==="future"){
+    if(tense==="present"){
       const present={
         "1-singular":pp.present1sg,
         "3-singular":pp.present3sg,
@@ -491,12 +493,16 @@
     const paradigm=entry.paradigm?.verb;
     const number=f.number||"singular", tense=f.tense||"present";
     const person=Number(f.person||3), personKey=person+"-"+number;
+    const lexicalAspect=paradigm?.aspect||paradigm?.principalParts?.aspect||entry.aspect;
+    if(tense==="present"&&(entry.lemma==="быть"||paradigm?.principalParts?.specialClass==="byt6"))return person===3&&number==="singular"?"есть":null;
+    if(tense==="present"&&lexicalAspect==="perfective"&&!f._futureForm)return null;
     const l=entry.lemma;
     let explicit=null;
     if(f.form==="infinitive"||tense==="infinitive")explicit=paradigm?.infinitive;
     else if(f.form==="imperative"||f.mood==="imperative")explicit=paradigm?.imperative?.[number];
     else if(tense==="past")explicit=paradigm?.past?.[number==="plural"?"plural":f.gender||"masculine"];
-    else if(tense==="present"||tense==="future")explicit=paradigm?.[tense]?.[personKey]??paradigm?.present?.[personKey];
+    else if(tense==="future")explicit=paradigm?.future?.[personKey];
+    else if(tense==="present")explicit=paradigm?.present?.[personKey];
     if(explicit)return explicit;
     const exceptions=entry.exceptions||{};
     for(const [form,meta] of Object.entries(exceptions)){
@@ -508,7 +514,21 @@
       });
       if(Object.keys(f).length&&matches&&Object.entries(target).every(([key,value])=>f[key]===value))return form;
     }
-    if(f.form==="infinitive"||tense==="infinitive")return l;
+    if(f.form==="infinitive"||tense==="infinitive")return paradigm?.infinitive||l;
+    if(tense==="future"){
+      const pp=paradigm?.principalParts||{};
+      const aspect=paradigm?.aspect||pp.aspect||entry.aspect;
+      if(!["imperfective","perfective"].includes(aspect))return null;
+      if(aspect==="imperfective"&&pp.specialClass!=="byt6"){
+        const auxiliary={"1-singular":"буду","2-singular":"будешь","3-singular":"будет","1-plural":"будем","2-plural":"будете","3-plural":"будут"}[personKey];
+        const infinitive=paradigm?.infinitive||l;
+        return auxiliary&&infinitive?auxiliary+" "+infinitive:null;
+      }
+      const presentFeatures={...f,tense:"present",_futureForm:true};
+      const specialFuture=gfSpecialVerb(entry,presentFeatures);
+      if(specialFuture)return specialFuture;
+      return verb(entry,presentFeatures);
+    }
     if(paradigm?.principalParts){
       const special=gfSpecialVerb(entry,f);
       if(special)return special;
@@ -563,6 +583,7 @@
     } else if(entry.partOfSpeech==="verb"){
       for(const person of [1,2,3])for(const number of ["singular","plural"]){
         const value=verb(entry,{person,number,tense:"present"});if(value)forms.add(value);
+        const future=verb(entry,{person,number,tense:"future"});if(future&&!/\s/u.test(future))forms.add(future);
       }
       for(const gender of ["masculine","feminine","neuter"]){
         const value=verb(entry,{gender,number:"singular",tense:"past"});if(value)forms.add(value);
@@ -706,6 +727,8 @@
         for(const person of [1,2,3])for(const number of ["singular","plural"]){
           const form=verb(entry,{person,number,tense:"present"});
           add(form,{person,number,tense:"present"});
+          const future=verb(entry,{person,number,tense:"future"});
+          if(future&&!/\s/u.test(future))add(future,{person,number,tense:"future"});
         }
         for(const gender of ["masculine","feminine","neuter"]){
           const form=verb(entry,{gender,number:"singular",tense:"past"});

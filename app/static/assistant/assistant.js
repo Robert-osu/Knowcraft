@@ -340,7 +340,7 @@
     const normalized = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
       .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
     const yes = /^(?:да|давай|конечно|ага|угу|расскажи|расскажи мне|да расскажи|да можешь|хочу|можно)$/.test(normalized);
-    const no = /^(?:нет|не|не надо|не нужно|не хочу|не рассказывай|отмена)$/.test(normalized);
+    const no = /^(?:нет|не|не надо|не нужно|не хочу|не рассказывай|отмена|нет не надо|нет не нужно|не нужно рассказывать)$/.test(normalized);
     if (!yes && !no) {
       pendingUnverifiedAnswer = null;
       return false;
@@ -485,8 +485,8 @@
     try {
       const contextualInformationFollowUp = Boolean(contextualQuestionForRouting && !/помощь/i.test(contextualQuestionForRouting));
       const normalizedRoutingText = String(understoodQuestion || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
-      const directMechanicsQuestion = /\bмеханик\w*\b/u.test(normalizedRoutingText)
-        && /^(?:а )?(?:какие|какая|какой|что|расскажи|объясни|есть ли)\b/u.test(normalizedRoutingText);
+      const directMechanicsQuestion = /механик\p{L}*/u.test(normalizedRoutingText)
+        && /^(?:а\s+)?(?:какие|какая|какой|что|расскажи|объясни|есть ли)(?:\s|$)/u.test(normalizedRoutingText);
       const directMechanicsRewrite = directMechanicsQuestion
         ? "Какие игровые механики уже реализованы в Knowcraft?"
         : null;

@@ -480,6 +480,11 @@
       if (!text) return null;
       realized += " " + text;
     }
+    for (const relativeClause of np.cn?.relativeClauses || []) {
+      const text = await root.syntaxGenerator?.realizeRelativeClause(relativeClause, np.agreement);
+      if (!text) return null;
+      realized += ", " + text;
+    }
     return realized;
   }
 

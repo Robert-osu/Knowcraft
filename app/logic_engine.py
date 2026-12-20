@@ -385,6 +385,8 @@ def check_entailment(
 
 MAX_RULE_PATTERN_TERMS = 32
 MAX_RULE_MATCHES = 100
+MAX_RULE_FACTS = 5000
+MAX_RULE_MATCH_STEPS = 100000
 
 
 def _is_rule_variable(term: Any) -> bool:
@@ -450,6 +452,8 @@ def match_relation_rule(
     if not isinstance(facts, list):
         raise FormulaValidationError("facts must be a list.")
 
+    if len(facts) > MAX_RULE_FACTS:
+        raise FormulaValidationError(f"Rule matching is limited to {MAX_RULE_FACTS} candidate facts.")
     eligible = []
     for fact in facts:
         if not isinstance(fact, dict) or fact.get("status") != "verified":
@@ -475,8 +479,10 @@ def match_relation_rule(
         return updated
 
     matches: list[dict[str, Any]] = []
+    match_steps = 0
 
     def join(index: int, bindings: dict[str, Any], premise_ids: list[str]) -> None:
+        nonlocal match_steps
         if len(matches) >= max_matches:
             return
         if index == len(patterns):
@@ -491,6 +497,11 @@ def match_relation_rule(
             return
         pattern = patterns[index]
         for fact in eligible:
+            match_steps += 1
+            if match_steps > MAX_RULE_MATCH_STEPS:
+                raise FormulaValidationError(
+                    f"Rule matching exceeded the {MAX_RULE_MATCH_STEPS} candidate-step budget."
+                )
             if fact["id"] in premise_ids:
                 continue
             next_bindings = unify(pattern, fact, bindings)

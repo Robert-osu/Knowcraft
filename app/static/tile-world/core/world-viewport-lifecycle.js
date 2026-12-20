@@ -544,6 +544,50 @@
           opacity: 0.25;
           animation: knowcraft-assistant-thinking-pulse 900ms ease-in-out infinite;
         }
+        .knowcraft-assistant-laziness-toggle {
+          box-sizing: border-box;
+          width: 66.6667%;
+          align-self: flex-start;
+          min-height: 30px;
+          padding: 6px 12px;
+          border: 1px solid rgba(89, 229, 255, 0.24);
+          border-radius: 6px;
+          background: rgba(0, 8, 20, 0.58);
+          color: rgba(170, 226, 237, 0.86);
+          font: 500 11px/1.3 system-ui, sans-serif;
+          text-align: left;
+          cursor: pointer;
+          pointer-events: auto;
+        }
+        .knowcraft-assistant-laziness-toggle:hover {
+          border-color: rgba(89, 229, 255, 0.72);
+          color: #d9fbff;
+        }
+        .knowcraft-assistant-laziness-panel {
+          box-sizing: border-box;
+          width: 82%;
+          align-self: flex-start;
+          padding: 9px 11px;
+          border: 1px solid rgba(89, 229, 255, 0.3);
+          border-radius: 7px;
+          background: rgba(0, 8, 20, 0.94);
+          color: #baf5ff;
+          font: 11px/1.4 system-ui, sans-serif;
+          pointer-events: auto;
+        }
+        .knowcraft-assistant-laziness-panel[hidden] { display: none !important; }
+        .knowcraft-assistant-laziness-header {
+          display: flex;
+          justify-content: space-between;
+          gap: 10px;
+          margin-bottom: 6px;
+        }
+        .knowcraft-assistant-laziness-range {
+          display: block;
+          width: 100%;
+          accent-color: #59e5ff;
+          cursor: pointer;
+        }
         @keyframes knowcraft-assistant-thinking-pulse {
           0%, 60%, 100% { opacity: 0.25; transform: translateY(0); }
           30% { opacity: 1; transform: translateY(-2px); }
@@ -735,6 +779,48 @@
         }, 1800);
       });
       assistantChoices.append(copyContextButton);
+
+      const lazinessToggle = document.createElement("button");
+      lazinessToggle.type = "button";
+      lazinessToggle.className = "knowcraft-assistant-laziness-toggle";
+      lazinessToggle.setAttribute("aria-expanded", "false");
+      const lazinessPanel = document.createElement("div");
+      lazinessPanel.className = "knowcraft-assistant-laziness-panel";
+      lazinessPanel.hidden = true;
+      const lazinessHeader = document.createElement("div");
+      lazinessHeader.className = "knowcraft-assistant-laziness-header";
+      const lazinessLabel = document.createElement("label");
+      lazinessLabel.textContent = "Лень Комплекса";
+      const lazinessValue = document.createElement("output");
+      const lazinessRange = document.createElement("input");
+      lazinessRange.type = "range";
+      lazinessRange.className = "knowcraft-assistant-laziness-range";
+      lazinessRange.min = "0";
+      lazinessRange.max = "100";
+      lazinessRange.step = "1";
+      lazinessRange.setAttribute("aria-label", "Уровень лени Комплекса от 0 до 100");
+      lazinessLabel.htmlFor = "knowcraft-assistant-laziness";
+      lazinessRange.id = "knowcraft-assistant-laziness";
+      const responseStyle = window.KnowcraftAssistant?.responseStyle;
+      const initialLaziness = responseStyle?.getLevel?.() ?? 65;
+      lazinessRange.value = String(initialLaziness);
+      lazinessValue.value = String(initialLaziness);
+      lazinessValue.textContent = String(initialLaziness);
+      lazinessHeader.append(lazinessLabel, lazinessValue);
+      lazinessPanel.append(lazinessHeader, lazinessRange);
+      lazinessToggle.textContent = "Лень: " + initialLaziness + "/100";
+      lazinessToggle.addEventListener("click", () => {
+        lazinessPanel.hidden = !lazinessPanel.hidden;
+        lazinessToggle.setAttribute("aria-expanded", String(!lazinessPanel.hidden));
+      });
+      lazinessRange.addEventListener("input", () => {
+        const level = Number(lazinessRange.value);
+        const savedLevel = responseStyle?.setLevel?.(level) ?? level;
+        lazinessValue.value = String(savedLevel);
+        lazinessValue.textContent = String(savedLevel);
+        lazinessToggle.textContent = "Лень: " + savedLevel + "/100";
+      });
+      assistantChoices.append(lazinessToggle, lazinessPanel);
 
       assistantPanelFrame = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       assistantPanelFrame.setAttribute("class", "knowcraft-assistant-panel-frame");

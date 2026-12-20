@@ -8,6 +8,7 @@ const relationSemantics = {
   relations: {
     is_a: { syntax: { kind: "copula" } },
     helps: { syntax: { kind: "verb", verbLemma: "помогать" } },
+    created_by: { syntax: { kind: "relational-noun", nounLemma: "создатель", subjectCase: "genitive" } },
     belongs_to: { syntax: { kind: "verb", verbLemma: "относиться" } }
   }
 };
@@ -17,6 +18,7 @@ const ontology = {
     { id: "assistant", name: "Виртуальный помощник", type: "concept" },
     { id: "robot", name: "Робот", type: "entity" },
     { id: "project", name: "Проект", type: "concept" },
+    { id: "majin", name: "Majin", type: "entity" },
     { id: "majin", name: "Majin", type: "entity" }
   ]
 };

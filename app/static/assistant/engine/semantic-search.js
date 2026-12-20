@@ -145,7 +145,14 @@
     const conceptMap = getConceptMap(ontology);
     const channels = entries.map(entry => entryTexts(entry, conceptMap));
     const signature = knowledgeSignature(entries, channels);
-    if (indexedSignature === signature && indexPromise) return indexPromise;
+    if (indexedSignature === signature && indexPromise) {
+      const cachedIndex = await indexPromise;
+      const currentEntriesById = new Map(entries.map((entry, index) => [String(entry.id || index), entry]));
+      return cachedIndex.map((item, index) => ({
+        ...item,
+        entry: currentEntriesById.get(String(item.entry?.id || index)) || item.entry
+      }));
+    }
     indexedSignature = signature;
 
     const flattened = [];
@@ -190,6 +197,13 @@
     for (let index = 0; index < Math.min(a.length, b.length); index += 1) score += a[index] * b[index];
     return score;
   }
+
+  // Allow the assistant to build the immutable vector index before the first user query.
+  // buildIndex shares its in-flight promise with normal searches, so warm-up never duplicates work.
+  root.prepareKnowledgeSearch = async function prepareKnowledgeSearch(knowledge) {
+    const ontology = await root.loadGameOntology();
+    return buildIndex(knowledge, ontology);
+  };
 
   root.searchKnowledgeSemantically = async function searchKnowledgeSemantically(question, knowledge) {
     const searchStartedAt = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();

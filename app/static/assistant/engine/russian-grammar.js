@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=1";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "N2", "CN", "NP", "Prep", "Adv", "V", "V2", "V3", "VP", "Comp", "Cl", "S", "ConjVP", "ConjS", "AP"]);
+  const CATEGORIES = new Set(["N", "A", "N2", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VP", "Comp", "Cl", "S", "ConjVP", "ConjS", "AP"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -142,6 +142,17 @@
     return node("Prep", { text: String(text), grammaticalCase: validCase(grammaticalCase) });
   }
 
+  function mkPP(preposition, phrase) {
+    if (preposition?.category !== "Prep" || phrase?.category !== "NP") return null;
+    return node("PP", { preposition, phrase });
+  }
+
+  async function realizePP(pp) {
+    if (pp?.category !== "PP") return null;
+    const phrase = await realizeNP(pp.phrase, pp.preposition.grammaticalCase);
+    return phrase ? pp.preposition.text + " " + phrase : null;
+  }
+
   function mkAdv(text) {
     if (!text) return null;
     return node("Adv", { text: String(text) });
@@ -195,7 +206,7 @@
     return node("VP", {
       verb,
       complements: Object.freeze(complements.slice()),
-      adverbials: Object.freeze((options.adverbials || []).filter(item => item?.category === "Adv")),
+      adverbials: Object.freeze((options.adverbials || []).filter(item => ["Adv", "PP"].includes(item?.category))),
       postModifiers: Object.freeze((options.postModifiers || []).slice()),
       tense: options.tense || "present",
       mood: options.mood || "indicative",
@@ -335,8 +346,8 @@
     categories: Object.freeze([...CATEGORIES]),
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkN2, mkCN, mkComplN2, mkNP, mkConjNP, mkPrep, mkAdv,
+    mkN, mkA, mkN2, mkCN, mkComplN2, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
     mkV, mkV2, mkV3, mkVP, mkConjVP, mkConjS, mkAP, mkConjAP, mkComp, mkCl, mkS,
-    realizeNP
+    realizeNP, realizePP
   });
 })();

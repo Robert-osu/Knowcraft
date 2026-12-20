@@ -380,7 +380,7 @@
       const clause = await realizeStructure(relativeClause.sourceClause, true);
       return clause ? "такой, что " + clause : null;
     }
-    const objectFrame = relativeClause.kind === "relative-object"
+    const objectFrame = relativeClause.kind === "relative-object" && relativeClause.complementIndex >= 0
       ? relativeClause.predicate.verb.complements[relativeClause.complementIndex] : null;
     const rp = relativeClause.relativePronoun;
     const lemma = rp?.lemma || "который";

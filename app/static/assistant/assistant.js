@@ -220,9 +220,10 @@
   };
 
   function respond(text, options = {}) {
-    const output = options.vary && typeof root.varyResponse === "function"
+    let output = options.vary && typeof root.varyResponse === "function"
       ? root.varyResponse(text, options.key || "assistant")
       : text;
+    output = root.responseStyle?.apply(output) ?? output;
     const isProgress = /^(?:сейчас (?:определю|попробую)|сейчас попробую разобраться|прокладываю путь|приняла\. ищу|сохраняю текущие координаты|ищу точку)/i.test(output);
     if (isProgress) {
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: true } }));

@@ -6,12 +6,19 @@
   let activeUrl = null;
   let activeController = null;
   let sequence = 0;
+  let progressRaf = 0;
 
   function dispatch(name, detail = {}) {
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-" + name, { detail }));
   }
 
+  function stopProgressUpdates() {
+    if (progressRaf) cancelAnimationFrame(progressRaf);
+    progressRaf = 0;
+  }
+
   function releaseAudio() {
+    stopProgressUpdates();
     if (activeAudio) {
       activeAudio.pause();
       activeAudio.removeAttribute("src");
@@ -29,6 +36,21 @@
     if (activeController) { activeController.abort(); activeController = null; }
     releaseAudio();
     dispatch("end", { cancelled: true });
+  }
+
+  function startProgressUpdates(audio, current) {
+    stopProgressUpdates();
+    const update = () => {
+      progressRaf = 0;
+      if (current !== sequence || activeAudio !== audio || audio.paused || audio.ended) return;
+      const duration = Number(audio.duration);
+      if (Number.isFinite(duration) && duration > 0) {
+        const currentTime = Math.min(duration, Math.max(0, Number(audio.currentTime) || 0));
+        dispatch("progress", { progress: currentTime / duration, currentTime, duration });
+      }
+      progressRaf = requestAnimationFrame(update);
+    };
+    update();
   }
 
   async function speak(text) {
@@ -56,6 +78,11 @@
       const audio = new Audio(activeUrl);
       activeAudio = audio;
       audio.preload = "auto";
+      audio.onplaying = () => {
+        if (current !== sequence) return;
+        startProgressUpdates(audio, current);
+      };
+      audio.onpause = () => stopProgressUpdates();
       audio.onended = () => {
         if (current !== sequence) return;
         releaseAudio();

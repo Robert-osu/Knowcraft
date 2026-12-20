@@ -30,6 +30,12 @@
     const meaning = objectOrEmpty(input.meaning);
     const context = objectOrEmpty(input.context);
     const confidence = interpretation.confidence;
+    const provenance = {
+      origin: nullableText(source.provenance?.origin) || "conversation",
+      speaker: nullableText(source.provenance?.speaker) || "unknown",
+      turnId: nullableText(source.provenance?.turnId),
+      recordedAt: nullableText(source.provenance?.recordedAt)
+    };
 
     return {
       schema: SCHEMA,
@@ -39,7 +45,8 @@
       source: {
         originalText: String(source.originalText ?? ""),
         correctedText: String(source.correctedText ?? source.originalText ?? ""),
-        corrections: clone(arrayOrEmpty(source.corrections))
+        corrections: clone(arrayOrEmpty(source.corrections)),
+        provenance
       },
       interpretation: {
         intent: nullableText(interpretation.intent),
@@ -57,7 +64,10 @@
         entities: clone(arrayOrEmpty(meaning.entities)),
         concepts: clone(arrayOrEmpty(meaning.concepts)),
         relations: clone(arrayOrEmpty(meaning.relations)),
-        claims: clone(arrayOrEmpty(meaning.claims)),
+        claims: clone(arrayOrEmpty(meaning.claims)).map(claim => ({
+          ...objectOrEmpty(claim),
+          provenance: clone(objectOrEmpty(claim).provenance || provenance)
+        })),
         unresolved: clone(arrayOrEmpty(meaning.unresolved))
       },
       references: clone(arrayOrEmpty(input.references)),
@@ -86,6 +96,20 @@
         errors.push("source.correctedText must be a string");
       }
       if (!Array.isArray(message.source.corrections)) errors.push("source.corrections must be an array");
+      if (!message.source.provenance || typeof message.source.provenance !== "object"
+        || Array.isArray(message.source.provenance)) errors.push("source.provenance must be an object");
+      else {
+        for (const key of ["origin", "speaker"]) {
+          if (typeof message.source.provenance[key] !== "string" || !message.source.provenance[key]) {
+            errors.push("source.provenance." + key + " must be a non-empty string");
+          }
+        }
+        for (const key of ["turnId", "recordedAt"]) {
+          if (message.source.provenance[key] !== null && typeof message.source.provenance[key] !== "string") {
+            errors.push("source.provenance." + key + " must be null or a string");
+          }
+        }
+      }
     }
     if (!message.interpretation || typeof message.interpretation !== "object") {
       errors.push("interpretation must be an object");
@@ -108,6 +132,12 @@
     } else {
       for (const key of ["entities", "concepts", "relations", "claims", "unresolved"]) {
         if (!Array.isArray(message.meaning[key])) errors.push("meaning." + key + " must be an array");
+      }
+      for (const [index, claim] of message.meaning.claims.entries()) {
+        if (!claim || typeof claim !== "object" || Array.isArray(claim)
+          || !claim.provenance || typeof claim.provenance !== "object" || Array.isArray(claim.provenance)) {
+          errors.push("meaning.claims[" + index + "].provenance must be an object");
+        }
       }
     }
     if (!Array.isArray(message.references)) errors.push("references must be an array");

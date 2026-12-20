@@ -604,7 +604,7 @@
   }
   function mkSlashVV(verb, slash) {
     if (verb?.category !== "VV" || slash?.category !== "VPSlash") return null;
-    return node("VPSlash", { ...slash, verb: verb.verb, complements: Object.freeze([...(slash.complements || []), ...slash.complements]), slashKind: "modal-" + slash.slashKind });
+    return node("VPSlash", { ...slash, verb, complements: Object.freeze([...(slash.complements || [])]), slashKind: "modal-" + slash.slashKind });
   }
   function mkVPSlashPrep(vp, prep) {
     if (vp?.category !== "VP" || prep?.category !== "Prep") return null;
@@ -613,8 +613,12 @@
   function mkComplSlash(slash, phrase) {
     if (slash?.category !== "VPSlash" || phrase?.category !== "NP") return null;
     const verb = slash.verb;
+    if (verb?.category === "VV") {
+      const completed = mkComplSlash({ ...slash, verb: verb.verb }, phrase);
+      return completed ? mkVP(verb, [completed]) : null;
+    }
     const complements = slash.slashKind === "second-object"
-      ? [phrase, ...slash.complements] : [...slash.complements, phrase];
+      ? [...slash.complements, phrase] : [phrase, ...slash.complements];
     return mkVP(verb, complements, { adverbials: slash.adverbials || [] });
   }
   function mkSlashV2VNP(verb, object, slash) {

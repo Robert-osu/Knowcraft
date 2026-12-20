@@ -2476,6 +2476,86 @@ def get_fact_reliability(
     }
 
 
+def _fact_intervals_overlap(left: GraphFact, right: GraphFact) -> bool:
+    """Return whether two facts can describe the same point in time."""
+    def parse(value: str | None) -> datetime | None:
+        if value is None:
+            return None
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
+
+    left_start, right_start = parse(left.valid_from), parse(right.valid_from)
+    left_end, right_end = parse(left.valid_to), parse(right.valid_to)
+    if (left.valid_from and left_start is None) or (right.valid_from and right_start is None):
+        return False
+    if (left.valid_to and left_end is None) or (right.valid_to and right_end is None):
+        return False
+    starts = [item for item in (left_start, right_start) if item is not None]
+    ends = [item for item in (left_end, right_end) if item is not None]
+    return not starts or not ends or max(starts) < min(ends)
+
+
+def detect_fact_conflicts(facts: list[GraphFact], db: Session) -> dict[str, Any]:
+    """Find opposite boolean claims for the same subject/predicate and overlapping time."""
+    grouped: dict[tuple[str, str], dict[str, list[GraphFact]]] = {}
+    for fact in facts:
+        value = load_json(fact.value_json)
+        if not isinstance(value, bool) or fact.status not in {"verified", "unverified"}:
+            continue
+        bucket = grouped.setdefault((fact.subject_id, fact.predicate), {
+            "verified_true": [], "verified_false": [],
+            "unverified_true": [], "unverified_false": [],
+        })
+        bucket[f"{fact.status}_{str(value).lower()}"].append(fact)
+
+    confirmed_conflicts: list[dict[str, Any]] = []
+    pending_review: list[dict[str, Any]] = []
+    for (subject_id, predicate), bucket in grouped.items():
+        serialize_many = lambda items: [
+            serialize_fact(item, db.get(GraphNode, item.subject_id)) for item in items
+        ]
+        verified_pairs = [
+            (yes, no) for yes in bucket["verified_true"] for no in bucket["verified_false"]
+            if _fact_intervals_overlap(yes, no)
+        ]
+        if verified_pairs:
+            for yes, no in verified_pairs:
+                confirmed_conflicts.append({
+                    "subject_id": subject_id, "predicate": predicate,
+                    "state": "verified_conflict",
+                    "asserts": serialize_many([yes]), "refutes": serialize_many([no]),
+                })
+            continue
+
+        pending_pairs = [
+            (verified, claim)
+            for verified_group, claim_group in (
+                (bucket["verified_true"], bucket["unverified_false"]),
+                (bucket["verified_false"], bucket["unverified_true"]),
+            )
+            for verified in verified_group for claim in claim_group
+            if _fact_intervals_overlap(verified, claim)
+        ]
+        for verified, claim in pending_pairs:
+            pending_review.append({
+                "subject_id": subject_id, "predicate": predicate,
+                "state": "unverified_claim_conflicts_with_verified_knowledge",
+                "verified_value": load_json(verified.value_json),
+                "verified_evidence": serialize_many([verified]),
+                "unverified_claims": serialize_many([claim]),
+            })
+
+    return {
+        "confirmed_count": len(confirmed_conflicts),
+        "pending_review_count": len(pending_review),
+        "confirmed_conflicts": confirmed_conflicts,
+        "pending_review": pending_review,
+    }
+
+
 @router.get("/conflicts")
 def list_fact_conflicts(db: Session = Depends(get_db)):
     """Separate confirmed contradictions from unverified claims needing review."""
@@ -2483,48 +2563,7 @@ def list_fact_conflicts(db: Session = Depends(get_db)):
         GraphFact.valid_to.is_(None),
         GraphFact.status.in_({"verified", "unverified"}),
     ).order_by(GraphFact.recorded_at.asc())).all()
-    grouped: dict[str, dict[str, dict[bool, list[GraphFact]]]] = {}
-    for fact in facts:
-        value = load_json(fact.value_json)
-        if not isinstance(value, bool):
-            continue
-        status_group = grouped.setdefault(fact.logical_key, {
-            "verified": {True: [], False: []},
-            "unverified": {True: [], False: []},
-        })
-        status_group[fact.status][value].append(fact)
-
-    confirmed_conflicts = []
-    pending_review = []
-    for logical_key, evidence in grouped.items():
-        verified = evidence["verified"]
-        unverified = evidence["unverified"]
-        serialize_many = lambda items: [
-            serialize_fact(item, db.get(GraphNode, item.subject_id)) for item in items
-        ]
-        if verified[True] and verified[False]:
-            confirmed_conflicts.append({
-                "logical_key": logical_key,
-                "state": "verified_conflict",
-                "asserts": serialize_many(verified[True]),
-                "refutes": serialize_many(verified[False]),
-            })
-            continue
-        verified_value = True if verified[True] else False if verified[False] else None
-        if verified_value is not None and unverified[not verified_value]:
-            pending_review.append({
-                "logical_key": logical_key,
-                "state": "unverified_claim_conflicts_with_verified_knowledge",
-                "verified_value": verified_value,
-                "verified_evidence": serialize_many(verified[verified_value]),
-                "unverified_claims": serialize_many(unverified[not verified_value]),
-            })
-    return {
-        "confirmed_count": len(confirmed_conflicts),
-        "pending_review_count": len(pending_review),
-        "confirmed_conflicts": confirmed_conflicts,
-        "pending_review": pending_review,
-    }
+    return detect_fact_conflicts(facts, db)
 
 
 @router.post("/relations")

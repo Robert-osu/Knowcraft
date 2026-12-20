@@ -1918,8 +1918,8 @@
           "kind": "fun",
           "name": "ConjS",
           "signature": "Conj -> ListS -> S",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkConjS"
         },
         {
           "kind": "fun",
@@ -1932,15 +1932,15 @@
           "kind": "fun",
           "name": "ConjAP",
           "signature": "Conj -> ListAP -> AP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkConjAP"
         },
         {
           "kind": "fun",
           "name": "ConjNP",
           "signature": "Conj -> ListNP -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkConjNP"
         },
         {
           "kind": "fun",
@@ -4021,8 +4021,8 @@
     "counting": "Each distinct abstract fun/data constructor is one item; categories and paradigmatic mechanisms are tracked separately. Structural contains closed-class lexical constructors and is included because the assistant needs these grammatical operators.",
     "counts": {
       "constructors": 349,
-      "mappedPartial": 156,
-      "missing": 193,
+      "mappedPartial": 159,
+      "missing": 190,
       "categories": 74,
       "categoriesPartial": 59,
       "localCategories": 18,

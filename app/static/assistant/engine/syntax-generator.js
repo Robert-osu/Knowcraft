@@ -209,7 +209,11 @@
     }
     if (parts.some(part => !part)) return null;
     let realized = parts.join(" ");
-    if (ap.adAdjective) realized = ap.adAdjective.text + " " + realized;
+    if (ap.adAdjective) {
+      const modifier = await realizeAdAdjective(ap.adAdjective);
+      if (!modifier) return null;
+      realized = modifier + " " + realized;
+    }
     if (ap.comparative) realized = ap.comparative.text + " " + realized;
     for (const item of ap.complements || []) {
       const phrase = await grammar?.realizeNP?.(item.phrase, item.frame.case);
@@ -248,11 +252,30 @@
     return realized.trim() || null;
   }
 
+  async function realizeAdAdjective(adjective) {
+    if (adjective?.text) return adjective.text;
+    if (adjective?.sourceAdjective) {
+      return root.morphologyEngine?.inflect?.(adjective.sourceAdjective.lemma, {
+        partOfSpeech: "adjective", form: "short", number: "singular", gender: "neuter"
+      }) || null;
+    }
+    return null;
+  }
+
   async function realizeAdverb(adverb) {
+    if (adverb?.adAdjective) {
+      const modifier = await realizeAdAdjective(adverb.adAdjective);
+      if (!modifier) return null;
+      const base = adverb.text || (adverb.sourceAdjective
+        ? await root.morphologyEngine?.inflect?.(adverb.sourceAdjective.lemma, {
+          partOfSpeech: "adjective", form: "short", number: "singular", gender: "neuter"
+        }) : null);
+      return base ? modifier + " " + base : null;
+    }
     if (adverb?.category === "Adv" && adverb.text) return adverb.text;
     const morphology = root.morphologyEngine;
     const grammar = root.russianGrammar;
-    if (adverb?.sourceAdjective) {
+    if (adverb?.sourceAdjective && !adverb?.comparative) {
       return morphology?.inflect?.(adverb.sourceAdjective.lemma, {
         partOfSpeech: "adjective", form: "short", number: "singular", gender: "neuter"
       }) || null;
@@ -264,7 +287,6 @@
       const sentence = await realizeStructure(adverb.sentence, true);
       return sentence ? adverb.subordinator.text + " " + sentence : null;
     }
-    if (adverb?.sourceAdjective && adverb?.comparative) return null;
     if (adverb?.comparative && adverb?.sourceAdjective) {
       const adjective = await morphology?.inflect?.(adverb.sourceAdjective.lemma, {
         partOfSpeech: "adjective", form: "short", number: "singular", gender: "neuter"
@@ -276,7 +298,6 @@
       if (!comparison) return null;
       return [adverb.comparative.text, adjective, adverb.comparative.preposition, comparison].filter(Boolean).join(" ");
     }
-    if (adverb?.adAdjective && adverb.text) return adverb.adAdjective.text + " " + adverb.text;
     if (adverb?.category === "AdN" && adverb.comparative) {
       return [adverb.comparative.text, adverb.comparative.preposition].filter(Boolean).join(" ");
     }

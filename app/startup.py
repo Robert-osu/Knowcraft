@@ -10,6 +10,24 @@ from .seed import migrate_topic_identity, seed_topics
 def initialize_database() -> None:
     """Create tables, apply lightweight schema migrations, and seed topics."""
     Base.metadata.create_all(bind=engine)
+    derivation_columns = {
+        column["name"] for column in inspect(engine).get_columns("knowledge_graph_derivations")
+    }
+    with engine.begin() as connection:
+        if "rule_fact_id" not in derivation_columns:
+            connection.execute(text(
+                "ALTER TABLE knowledge_graph_derivations ADD COLUMN rule_fact_id VARCHAR(36)"
+            ))
+        if "premise_fact_ids_json" not in derivation_columns:
+            connection.execute(text(
+                "ALTER TABLE knowledge_graph_derivations ADD COLUMN premise_fact_ids_json "
+                "TEXT NOT NULL DEFAULT '[]'"
+            ))
+        connection.execute(text(
+            "CREATE INDEX IF NOT EXISTS ix_knowledge_graph_derivations_rule_fact_id "
+            "ON knowledge_graph_derivations (rule_fact_id)"
+        ))
+
     flashcard_columns = {
         column["name"] for column in inspect(engine).get_columns("flashcards")
     }

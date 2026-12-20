@@ -182,6 +182,7 @@
   let diagnosticStartedAt = 0;
   const diagnosticTimings = {};
   let pendingUnverifiedAnswer = null;
+  let pendingVerificationPrompt = null;
   const monotonicNow = () => typeof performance !== "undefined" && typeof performance.now === "function"
     ? performance.now() : Date.now();
 
@@ -324,6 +325,77 @@
     return true;
   }
 
+  function classifyVerificationReply(value) {
+    const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
+    if (!text || text.length > 3000 || /[?？]$/.test(text)) return null;
+    if (/^(?:да|верно|точно|именно|подтверждаю|это так|все верно)(?:\b|[, .!])/u.test(text)) return "supports";
+    if (/^(?:нет|неверно|не так|неправда|не подтверждаю|это не так|ошибка)(?:\b|[, .!])/u.test(text)) return "refutes";
+    if (/\b(?:по моему опыту|на практике|я видел|я наблюдал|я проверял|я пробовал|кажется|вроде|не уверен|не знаю)\b/u.test(text)) return "unclear";
+    return null;
+  }
+
+  async function handlePendingVerificationReply(value) {
+    if (!pendingVerificationPrompt) return false;
+    const text = String(value || "").trim();
+    const normalized = text.toLocaleLowerCase("ru").replace(/ё/g, "е")
+      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
+    const prompt = pendingVerificationPrompt;
+    if (/^(?:пропустить|не хочу отвечать|не знаю|позже|отмена)$/u.test(normalized)) {
+      pendingVerificationPrompt = null;
+      try {
+        await root.knowledgeService.skipVerificationPrompt(prompt.id);
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Could not skip verification prompt:", error);
+      }
+      respond("Хорошо, не буду настаивать.");
+      return true;
+    }
+    const stance = classifyVerificationReply(text);
+    if (!stance) {
+      // Do not misattribute a new question, command, or unrelated message to the pending check.
+      pendingVerificationPrompt = null;
+      return false;
+    }
+    pendingVerificationPrompt = null;
+    try {
+      const result = await root.knowledgeService.submitVerificationResponse(prompt.id, text, stance);
+      updateDiagnostic({
+        humanVerification: {
+          promptId: prompt.id,
+          evidenceId: result.evidence_id,
+          stance,
+          evidenceStatus: result.status,
+          conclusionPromoted: false
+        }
+      });
+      respond("Спасибо. Я сохранила это как отдельное свидетельство. Сам по себе ответ не делает вывод достоверным — я сопоставлю его с другими источниками.");
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Could not store human verification evidence:", error);
+      respond("Не удалось сохранить свидетельство проверки. Сам вывод остался без изменений.");
+    }
+    return true;
+  }
+
+  async function offerNextVerificationPrompt() {
+    if (responseCollector || pendingVerificationPrompt) return;
+    try {
+      const prompt = await root.knowledgeService.claimNextVerificationPrompt();
+      if (!prompt) return;
+      pendingVerificationPrompt = prompt;
+      updateDiagnostic({
+        humanVerification: {
+          promptId: prompt.id,
+          targetFactId: prompt.target_fact_id,
+          stage: "question-asked"
+        }
+      });
+      respond("Кстати, хочу сверить один вывод: " + prompt.question
+        + " Можешь ответить из своего опыта или сказать «пропустить».");
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Verification dialogue is unavailable:", error);
+    }
+  }
+
   async function handleSingleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
@@ -380,6 +452,10 @@
       }
       return;
     }
+
+    // A pending human-verification question accepts only an explicit answer;
+    // unrelated questions and commands continue through normal intent routing.
+    if (await handlePendingVerificationReply(question)) return;
 
     // Consent applies only to the immediately preceding unverified result.
     if (handlePendingUnverifiedReply(question)) return;
@@ -609,6 +685,7 @@
         name: entry.answer?.split(".")[0] || entry.id.replace(/^skill-/, "")
       })));
       respond(verifiedAnswerText);
+      await offerNextVerificationPrompt();
     } catch (error) {
       console.error("[Knowcraft assistant]", error);
       updateDiagnostic({

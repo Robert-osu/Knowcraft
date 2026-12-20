@@ -743,7 +743,7 @@
   window.addEventListener("knowcraft:assistant-query", event => {
     handleQuestion(event).catch(error => {
       console.error("[Knowcraft assistant] Unhandled dialogue error:", error);
-      respond("Не удалось обработать сообщение. Попробуй ещё раз немного позже.");
+      respond(root.factRealizer?.buildKnowledgeGapAnswer(event.detail?.text || "") || "Обработка запроса не завершилась, поэтому ответ не сформирован.");
     });
   });
   root.ready = true;

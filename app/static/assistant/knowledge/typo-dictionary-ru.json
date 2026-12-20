@@ -507,6 +507,180 @@
       "gender": "masculine",
       "nounClass": "masculine-hard",
       "animate": true
+    },
+    {
+      "lemma": "передавать",
+      "category": "assistant-generation",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "переда",
+      "pastStem": "передава"
+    },
+    {
+      "lemma": "дать",
+      "category": "assistant-generation",
+      "partOfSpeech": "verb",
+      "verbClass": "e",
+      "presentStem": "да",
+      "pastStem": "да",
+      "exceptions": {
+        "дам": {
+          "features": {
+            "person": 1,
+            "number": "singular",
+            "tense": "present"
+          }
+        },
+        "дашь": {
+          "features": {
+            "person": 2,
+            "number": "singular",
+            "tense": "present"
+          }
+        },
+        "даст": {
+          "features": {
+            "person": 3,
+            "number": "singular",
+            "tense": "present"
+          }
+        },
+        "дадим": {
+          "features": {
+            "person": 1,
+            "number": "plural",
+            "tense": "present"
+          }
+        },
+        "дадите": {
+          "features": {
+            "person": 2,
+            "number": "plural",
+            "tense": "present"
+          }
+        },
+        "дадут": {
+          "features": {
+            "person": 3,
+            "number": "plural",
+            "tense": "present"
+          }
+        },
+        "дал": {
+          "features": {
+            "gender": "masculine",
+            "number": "singular",
+            "tense": "past"
+          }
+        },
+        "дала": {
+          "features": {
+            "gender": "feminine",
+            "number": "singular",
+            "tense": "past"
+          }
+        },
+        "дало": {
+          "features": {
+            "gender": "neuter",
+            "number": "singular",
+            "tense": "past"
+          }
+        },
+        "дали": {
+          "features": {
+            "number": "plural",
+            "tense": "past"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "создать",
+      "category": "assistant-generation",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "созда",
+      "pastStem": "созда",
+      "exceptions": {
+        "создам": {
+          "features": {
+            "person": 1,
+            "number": "singular",
+            "tense": "present"
+          }
+        },
+        "создашь": {
+          "features": {
+            "person": 2,
+            "number": "singular",
+            "tense": "present"
+          }
+        },
+        "создаст": {
+          "features": {
+            "person": 3,
+            "number": "singular",
+            "tense": "present"
+          }
+        },
+        "создадим": {
+          "features": {
+            "person": 1,
+            "number": "plural",
+            "tense": "present"
+          }
+        },
+        "создадите": {
+          "features": {
+            "person": 2,
+            "number": "plural",
+            "tense": "present"
+          }
+        },
+        "создадут": {
+          "features": {
+            "person": 3,
+            "number": "plural",
+            "tense": "present"
+          }
+        },
+        "создал": {
+          "features": {
+            "gender": "masculine",
+            "number": "singular",
+            "tense": "past"
+          }
+        },
+        "создала": {
+          "features": {
+            "gender": "feminine",
+            "number": "singular",
+            "tense": "past"
+          }
+        },
+        "создало": {
+          "features": {
+            "gender": "neuter",
+            "number": "singular",
+            "tense": "past"
+          }
+        },
+        "создали": {
+          "features": {
+            "number": "plural",
+            "tense": "past"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "использовать",
+      "category": "assistant-generation",
+      "partOfSpeech": "verb",
+      "verbClass": "ova",
+      "presentStem": "использ",
+      "pastStem": "использова"
     }
   ]
 }

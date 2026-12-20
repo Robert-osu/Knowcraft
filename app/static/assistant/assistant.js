@@ -805,13 +805,13 @@
             answer: candidate
           };
           const prompt = "Я нашла сведения по теме " + subject
-            + ", но эта запись пока не подтверждена проверкой исходного кода. "
-            + "Хочешь, я всё равно расскажу, что в ней указано, с явной пометкой, что информация не проверена?";
+            + ", но они пока не подтверждены независимой проверкой. "
+            + "Хочешь, я всё равно расскажу, что мне удалось найти, с явной пометкой о неопределённости?";
           updateDiagnostic({
             stage: "awaiting-confirmation",
             knowledgeDecision: "awaiting-user-confirmation",
             knowledgeEvidenceReason: "unverified-entry-needs-consent",
-            pendingUnverifiedEntryId: result.entry.id || null,
+            pendingUnverifiedEntryId: result?.entry?.id || null,
             answer: prompt
           });
           respond(prompt, { act: "question", topic });

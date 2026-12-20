@@ -108,6 +108,15 @@ class DerivedReasoningIntegrationTests(unittest.TestCase):
         self.assertEqual(revised.status, "disputed")
         self.assertEqual(revised.confidence, 0.0)
 
+        premise.status = "verified"
+        premise.confidence = 0.75
+        self.db.commit()
+        self.db.expire_all()
+
+        restored = self.db.get(GraphFact, derived.id)
+        self.assertEqual(restored.status, "verified")
+        self.assertEqual(restored.confidence, 0.75)
+
 
 if __name__ == "__main__":
     unittest.main()

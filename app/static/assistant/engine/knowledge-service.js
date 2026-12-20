@@ -168,6 +168,20 @@
     return logicalRulesPromise;
   }
 
+  async function matchRelationalRule(rule, maxMatches = 100) {
+    const response = await fetch("/api/knowledge-graph/rules/match", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rule, max_matches: maxMatches })
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.detail || "Не удалось сопоставить правило с фактами графа.");
+    }
+    return response.json();
+  }
+
   async function claimNextVerificationPrompt(relevantFactIds = []) {
     const factIds = [...new Set((Array.isArray(relevantFactIds) ? relevantFactIds : [])
       .filter(value => typeof value === "string" && value))];
@@ -1588,6 +1602,7 @@
   root.knowledgeService = Object.freeze({
     loadKnowledge,
     loadVerifiedLogicalRules,
+    matchRelationalRule,
     claimNextVerificationPrompt,
     submitVerificationResponse,
     skipVerificationPrompt,

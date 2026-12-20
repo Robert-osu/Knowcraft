@@ -1,10 +1,8 @@
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
 import math
-import base64
 import os
 import urllib.error
-import urllib.parse
 import urllib.request
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import json

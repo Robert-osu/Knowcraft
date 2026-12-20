@@ -234,6 +234,10 @@ class VerificationResponseCreate(BaseModel):
     respondent_key: str | None = Field(default=None, max_length=160)
 
 
+class VerificationPromptClaim(BaseModel):
+    relevant_fact_ids: list[str] = Field(min_length=1, max_length=100)
+
+
 class GraphQuery(BaseModel):
     query: str = Field(min_length=1, max_length=1000)
     limit: int = Field(default=40, ge=1, le=200)
@@ -1561,9 +1565,14 @@ def create_verification_prompt(payload: VerificationPromptCreate, db: Session = 
 
 
 @router.post("/verification/prompts/next")
-def claim_next_verification_prompt(db: Session = Depends(get_db)):
+def claim_next_verification_prompt(
+    payload: VerificationPromptClaim, db: Session = Depends(get_db)
+):
+    # Ask only when the pending conclusion is part of the answer just given.
+    relevant_ids = list(dict.fromkeys(payload.relevant_fact_ids))
     prompt = db.scalar(select(GraphVerificationPrompt).where(
-        GraphVerificationPrompt.status == "pending"
+        GraphVerificationPrompt.status == "pending",
+        GraphVerificationPrompt.target_fact_id.in_(relevant_ids),
     ).order_by(GraphVerificationPrompt.created_at.asc()))
     if prompt is None:
         return {"prompt": None}

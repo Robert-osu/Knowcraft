@@ -7,7 +7,7 @@
     return String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   }
 
-  function generate(question, knowledge, intent) {question, knowledge, intent) {
+  function generate(question, knowledge, intent, dialogueContext = null) {
     const q = normalize(question).replace(/[^а-яa-z0-9 ]/giu, " ").replace(/\s+/gu, " ").trim();
     let text = "";
     let questionType = "";
@@ -59,6 +59,21 @@
       text = "Я поняла это как вопрос о возможности, а не как команду. Уточни, что именно ты хочешь узнать или поручить.";
       questionType = "capability-clarification";
     }
+    if (!text && dialogueContext && (intent === "continuation" || intent === "feedback")) {
+      const recent = Array.isArray(dialogueContext.recent) ? dialogueContext.recent : [];
+      const previousAssistant = [...recent].reverse().find(turn => turn?.role === "assistant" && String(turn.text || "").trim());
+      const previousUser = [...recent].reverse().find(turn => turn?.role === "user" && String(turn.text || "").trim());
+      const topic = String(dialogueContext.topic || "").trim();
+      if (previousAssistant || previousUser || topic) {
+        const followUp = /^(?:а )?(?:подробнее|расскажи подробнее|почему|зачем|как|что дальше|а дальше|и что|что еще|а еще|а если)$/u.test(q);
+        const refersToPrevious = /^(?:а )?(?:он|она|оно|они|это|этот|эта|эти|так|там|туда|его|ее|их)\b/u.test(q);
+        if (followUp || refersToPrevious) {
+          const subject = topic ? "теме «" + topic + "»" : "нашему предыдущему разговору";
+          text = "Мы продолжаем разговор о " + subject + ". Я учту предыдущие реплики, но не буду додумывать недостающие факты. Уточни, какую часть разобрать дальше?";
+          questionType = "contextual-follow-up";
+        }
+      }
+    }
     if (!text) return null;
     return {
       text,
@@ -70,7 +85,9 @@
       partial: false,
       sourceEntryIds,
       factProvenance: sourceEntryIds,
-      validation: { status: "conversational", reason: "dialogue-intent-and-verified-topic-index" }
+      validation: { status: "conversational", reason: questionType === "contextual-follow-up"
+        ? "recent-dialogue-context"
+        : "dialogue-intent-and-verified-topic-index" }
     };
   }
 

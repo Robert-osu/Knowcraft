@@ -759,6 +759,8 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
             "target_node_id": relation.target_node_id, "type": relation.relation_type,
             "status": relation.status, "confidence": relation.confidence,
             "source": load_json(relation.source_json, {}),
+            "recorded_at": relation.recorded_at, "valid_from": relation.valid_from,
+            "valid_to": relation.valid_to, "supersedes_id": relation.supersedes_id,
         }
     serialized_facts = []
     for fact in facts:

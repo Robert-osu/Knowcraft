@@ -200,6 +200,7 @@
     if (!relationConfig) return null;
 
     const sentences = [];
+    const sentenceSubjects = [];
     const usedRelations = [];
     for (const relation of meaning.relations) {
       const definition = relationConfig.relations?.[relation.relationType]?.syntax;
@@ -227,12 +228,31 @@
       });
       if (!sentence) continue;
       sentences.push(sentence);
+      sentenceSubjects.push({ id: relation.subjectConceptId, text: subjectResult.text });
       usedRelations.push(relation);
     }
 
     if (!sentences.length) return null;
+    const sameSubject = sentenceSubjects.every(item =>
+      item.id === sentenceSubjects[0].id && normalize(item.text) === normalize(sentenceSubjects[0].text)
+    );
+    let text;
+    if (sameSubject && sentences.length > 1) {
+      const subjectText = sentenceSubjects[0].text;
+      const clauses = sentences.map((sentence, index) => {
+        const prefixLength = sentenceSubjects[index].text.length;
+        return sentence.slice(prefixLength).trim().replace(/[.!?]+$/u, "");
+      }).filter(Boolean);
+      const first = sentences[0].slice(0, subjectText.length + clauses[0].length).replace(/[.!?]+$/u, "");
+      const tail = clauses.slice(1);
+      const coordinated = tail.length === 1 ? tail[0]
+        : tail.slice(0, -1).join(", ") + " и " + tail[tail.length - 1];
+      text = first + ", " + coordinated + ".";
+    } else {
+      text = sentences.join(" ");
+    }
     return {
-      text: sentences.join(" "),
+      text,
       generated: true,
       generationMethod: "semantic-relation-to-sentence",
       usedRelations,

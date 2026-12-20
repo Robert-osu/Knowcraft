@@ -78,7 +78,7 @@ async function run() {
     ]
   });
 
-  assert.equal(result.text, "Комплекс — Виртуальный помощник. Комплекс помогает роботу. Комплекс относится к проекту.");
+  assert.equal(result.text, "Комплекс — Виртуальный помощник, помогает роботу и относится к проекту.");
   assert.equal(result.validation.realizedRelations, 3);
 
   const unknown = await planner.realizeMeaning({

@@ -1125,6 +1125,7 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
         "expression": expression, "proof": evaluation["explanation"],
         "status": fact.status, "confidence": fact.confidence,
     }, payload.actor)
+    recalculate_derived_facts(db, set(watched_fact_ids))
     db.commit()
     db.refresh(fact)
     return {
@@ -1154,6 +1155,7 @@ def get_fact_derivations(fact_id: str, db: Session = Depends(get_db)):
             "active": derivation.active,
             "expression": load_json(derivation.expression_json, {}),
             "proof": load_json(derivation.proof_json, {}),
+            "proof_premise_fact_ids": _proof_dependency_ids(load_json(derivation.proof_json, {})),
             "premises": [
                 serialize_fact(item, db.get(GraphNode, item.subject_id))
                 for dependency in dependencies
@@ -1280,6 +1282,8 @@ def graph_stats(db: Session = Depends(get_db)):
         "relations": db.scalar(select(func.count()).select_from(GraphRelation).where(GraphRelation.valid_to.is_(None))) or 0,
         "revisions": db.scalar(select(func.count()).select_from(GraphRevision)) or 0,
         "formulas": db.scalar(select(func.count()).select_from(GraphFormula)) or 0,
+        "derivations": db.scalar(select(func.count()).select_from(GraphDerivation)) or 0,
+        "dependencies": db.scalar(select(func.count()).select_from(GraphDependency)) or 0,
     }
 
 

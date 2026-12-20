@@ -823,11 +823,16 @@
       if (node.type === "not") {
         const child = await realizeNode(node.child);
         if (!child) return null;
+        const childTruth = child.reliability?.truth_state || "unknown";
+        const invertedTruth = childTruth === "supported" ? "refuted"
+          : childTruth === "refuted" ? "supported" : childTruth;
         return {
           type: "not",
           truth: node.truth || "unknown",
           text: "не (" + child.text + ")",
-          reliability: child.reliability,
+          reliability: child.reliability
+            ? { ...child.reliability, truth_state: invertedTruth, combination: "not_same_reliability" }
+            : null,
           factProvenance: child.factProvenance
         };
       }

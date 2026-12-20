@@ -803,7 +803,7 @@
     const slash = transitiveVerb?.category === "VPSlash" ? transitiveVerb
       : transitiveVerb?.category === "V2" ? mkSlashV2a(transitiveVerb) : null;
     if (!slash) return null;
-    const reflexiveObject = mkNP("себя", { grammaticalCase: slash.gap.case, agreement: { person: 3, number: "singular" }, animate: true });
+    const reflexiveObject = node("NP", { reflexivePronoun: true, grammaticalCase: slash.gap.case, caseExplicit: true, agreement: Object.freeze({ person: 3, number: "singular" }), animate: true });
     return mkComplSlash(slash, reflexiveObject);
   }
 

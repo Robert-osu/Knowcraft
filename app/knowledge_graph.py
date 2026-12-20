@@ -217,6 +217,8 @@ class DerivationCreate(BaseModel):
     premise_fact_ids: list[str] = Field(min_length=1)
     expression: dict[str, Any]
     source: dict[str, Any] = Field(default_factory=dict)
+    verification_question: str | None = Field(default=None, min_length=8, max_length=600)
+    verification_rationale: str = Field(default="", max_length=1000)
     actor: str = "assistant"
 
 
@@ -1344,6 +1346,21 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
     for premise_id in watched_fact_ids:
         db.add(GraphDependency(derivation_id=derivation.id, premise_fact_id=premise_id))
     db.flush()
+    verification_prompt = None
+    if payload.verification_question:
+        verification_prompt = GraphVerificationPrompt(
+            derivation_id=derivation.id, target_fact_id=fact.id,
+            question=payload.verification_question.strip(),
+            rationale=payload.verification_rationale.strip(),
+            status="pending", created_at=timestamp,
+        )
+        db.add(verification_prompt)
+        db.flush()
+        record_revision(db, "verification_prompt", verification_prompt.id, "created", {
+            "derivation_id": derivation.id, "target_fact_id": fact.id,
+            "question": verification_prompt.question,
+            "rationale": verification_prompt.rationale, "status": "pending",
+        }, payload.actor)
     record_revision(db, "fact", fact.logical_key, "derive", {
         "fact_id": fact.id, "derivation_id": derivation.id,
         "rule_fact_id": rule_fact.id, "premise_fact_ids": premise_ids,
@@ -1361,6 +1378,7 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
         "premise_fact_ids": premise_ids,
         "watched_fact_ids": watched_fact_ids,
         "proof": proof,
+        "verification_prompt_id": verification_prompt.id if verification_prompt else None,
     }
 
 @router.get("/derivations/{fact_id}")

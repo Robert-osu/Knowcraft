@@ -2329,6 +2329,15 @@ def _assess_fact_reliability_recursive(db: Session, fact_id: str,
 
     proof_scores = [item["score"] for item in alternatives if item["score"] is not None]
     derived_score = max(proof_scores) if proof_scores else None
+    dependency_review_due = any(
+        dependency.get("review_due") or dependency.get("freshness") == "review_due"
+        for alternative in alternatives
+        for dependency in alternative.get("dependencies", [])
+    )
+    freshness = (
+        "review_due" if direct.get("review_due") or dependency_review_due
+        else direct.get("freshness", "not_time_sensitive")
+    )
     available = [value for value in (direct_score, derived_score) if value is not None]
     score = max(available) if available else None
     level = 0 if score is None else min(6, max(1, round(score * 6)))
@@ -2353,8 +2362,8 @@ def _assess_fact_reliability_recursive(db: Session, fact_id: str,
                    else "direct_evidence" if direct_score is not None
                    else "best_alternative_derivation" if derived_score is not None
                    else "no_assessed_evidence"),
-        "freshness": direct.get("freshness", "not_time_sensitive"),
-        "review_due": direct.get("review_due", False),
+        "freshness": freshness,
+        "review_due": freshness == "review_due",
         "direct_assessment": direct,
         "proof_alternatives": alternatives,
         "alternative_proof_combination": "maximum_of_independent_proof_paths",

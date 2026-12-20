@@ -259,10 +259,16 @@
     for (const relation of meaning.relations) {
       const syntax = relationConfig.relations?.[relation.relationType]?.syntax;
       if (!syntax) continue;
-      const subjectConcept = mentions.get(relation.subjectConceptId)
-        || ontologyConcepts.get(relation.subjectConceptId);
-      const objectConcept = mentions.get(relation.objectConceptId)
-        || ontologyConcepts.get(relation.objectConceptId);
+      const subjectId = relation.subjectConceptId;
+      const objectId = relation.objectConceptId;
+      const subjectMention = mentions.get(subjectId);
+      const objectMention = mentions.get(objectId);
+      const subjectOntology = ontologyConcepts.get(subjectId);
+      const objectOntology = ontologyConcepts.get(objectId);
+      const subjectConcept = subjectMention && subjectOntology
+        ? { ...subjectOntology, ...subjectMention } : subjectMention || subjectOntology;
+      const objectConcept = objectMention && objectOntology
+        ? { ...objectOntology, ...objectMention } : objectMention || objectOntology;
       if (!subjectConcept || !objectConcept) continue;
 
       let subjectCase = "nominative";

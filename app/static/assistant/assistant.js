@@ -1,6 +1,17 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
+  // Load the GF-to-Knowcraft boundary once. The adapter resolves the grammar
+  // API lazily, so script order does not create a second grammar implementation.
+  if (!root.gfRglAdapterReady) {
+    root.gfRglAdapterReady = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "/static/assistant/engine/gf-rgl-adapter.js?v=1";
+      script.onload = () => resolve(root.gfRglAdapter || null);
+      script.onerror = () => reject(new Error("GF RGL adapter failed to load."));
+      document.head.appendChild(script);
+    });
+  }
   const handlerInstanceId = "assistant-" + ((root.__assistantInstanceSequence = (root.__assistantInstanceSequence || 0) + 1));
   let handlerInvocation = 0;
   const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-8";

@@ -411,8 +411,8 @@
   const SUBORDINATORS = new Set([
     "когда", "пока", "прежде чем", "перед тем как", "до того как",
     "после того как", "как только", "едва", "в то время как",
-    "потому что", "так как", "если", "если бы", "хотя",
-    "несмотря на то что", "чтобы", "для того чтобы"
+    "потому что", "так как", "поскольку", "ибо", "если", "если бы", "хотя",
+    "несмотря на то что", "пусть", "пускай", "чтобы", "для того чтобы"
   ]);
   const TEMPORAL_RELATIONS = Object.freeze({
     "когда": "overlap",
@@ -444,7 +444,8 @@
       temporalRelationSource: options.temporalRelation ? "explicit" : temporalRelation ? "conjunction" : null,
       temporalScope: temporalRelation ? "subordinate-to-matrix-event" : null,
       conditionType,
-      conditionTypeSource: options.conditionType ? "explicit" : conditionType ? "conjunction" : null
+      conditionTypeSource: options.conditionType ? "explicit" : conditionType ? "conjunction" : null,
+      discourseRelation: resolveDiscourseRelation(marker)
     });
   }
 
@@ -556,6 +557,42 @@
     });
   }
 
+  const DISCOURSE_RELATIONS = Object.freeze({
+    "потому что": "cause",
+    "так как": "cause",
+    "поскольку": "cause",
+    "ибо": "cause",
+    "хотя": "concession",
+    "несмотря на то что": "concession",
+    "пусть": "concession",
+    "пускай": "concession"
+  });
+  function resolveDiscourseRelation(conjunction) {
+    return DISCOURSE_RELATIONS[normalize(conjunction)] || null;
+  }
+  function interpretDiscourseClause(adverbial, matrixFeatures) {
+    if (adverbial?.category !== "AdvCl" || !adverbial.discourseRelation) return adverbial;
+    const subordinateFeatures = adverbial.sentence?.clause?.features || {};
+    const relation = adverbial.discourseRelation;
+    return Object.freeze({
+      ...adverbial,
+      discourseInterpretation: Object.freeze({
+        relation,
+        marker: adverbial.conjunction,
+        source: "subordinator",
+        scope: "subordinate-to-matrix-proposition",
+        subordinateTense: subordinateFeatures.tense || "unknown",
+        matrixTense: matrixFeatures?.tense || "unknown",
+        subordinatePolarity: subordinateFeatures.polarity || "positive",
+        matrixPolarity: matrixFeatures?.polarity || "positive",
+        semanticRole: relation === "cause" ? "grounds-matrix-event"
+          : "concedes-matrix-event",
+        inference: relation === "cause" ? "supports-matrix-proposition"
+          : "matrix-proposition-holds-despite-subordinate-proposition"
+      })
+    });
+  }
+
   const CONDITIONAL_TYPES = new Set(["open", "hypothetical", "counterfactual", "unknown"]);
   function resolveConditionalType(conjunction, explicitType = null) {
     if (explicitType != null) return CONDITIONAL_TYPES.has(explicitType) ? explicitType : null;
@@ -599,7 +636,7 @@
     if (!features) return null;
     const adverbials = (options.adverbials || [])
       .filter(item => ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))
-      .map(item => interpretConditionalClause(interpretTemporalClause(item, features), features));
+      .map(item => interpretDiscourseClause(interpretConditionalClause(interpretTemporalClause(item, features), features), features));
     return node("VP", {
       verb,
       complements: Object.freeze(complements.slice()),
@@ -832,7 +869,7 @@
     getVerb,
     mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkNum, mkNumCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
     mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
-    resolveTemporalRelation, resolveConditionalType,
+    resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation,
     realizeNP, realizePP
   });
 })();

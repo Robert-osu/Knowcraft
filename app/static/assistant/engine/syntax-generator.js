@@ -177,6 +177,39 @@
     return pieces.join(" ").replace(/\s+([,;:])/gu, "$1").trim() || null;
   }
 
+  async function realizeEmbeddedComplement(complement) {
+    if (complement?.category !== "SC" || !complement.source) return null;
+    const source = complement.source;
+    if (source.category === "S") {
+      const sentence = await realizeStructure(source, true);
+      return sentence ? (complement.marker ? complement.marker + " " : "") + sentence : null;
+    }
+    if (source.category === "QS") return realizeStructure(source, true);
+    if (source.category === "VP") {
+      const verb = source.verb?.category === "V" ? source.verb : source.verb?.verb;
+      if (!verb?.lemma) return null;
+      const infinitive = await root.morphologyEngine?.inflect?.(verb.lemma, {
+        partOfSpeech: "verb", form: "infinitive", tense: "infinitive"
+      });
+      if (!infinitive) return null;
+      const complements = [];
+      for (const item of source.complements || []) {
+        if (!item) continue;
+        if (item.category === "NP") {
+          const text = await root.russianGrammar?.realizeNP?.(item, item.grammaticalCase);
+          if (!text) return null;
+          complements.push(text);
+        } else if (item.category === "PP") {
+          const text = await root.russianGrammar?.realizePP?.(item);
+          if (!text) return null;
+          complements.push(text);
+        }
+      }
+      return [infinitive, ...complements].join(" ");
+    }
+    return null;
+  }
+
   async function realizeAP(ap, agreement = {}, grammaticalCase = "nominative") {
     if (ap?.category !== "AP") return null;
     const morphology = root.morphologyEngine;
@@ -245,7 +278,7 @@
       realized += " " + adverb;
     }
     if (ap.sententialComplement) {
-      const sentence = await realizeStructure(ap.sententialComplement, true);
+      const sentence = await realizeEmbeddedComplement(ap.sententialComplement);
       if (!sentence) return null;
       realized += " " + sentence;
     }

@@ -90,6 +90,7 @@
         assistantAnimationElapsed = 0;
         assistantAnimationEnabled = false;
         assistantMessageCharacters = [];
+        if (assistantDialog) assistantDialog.hidden = false;
         assistantDialogText.classList.add("is-thinking");
         assistantDialogText.replaceChildren(document.createTextNode("Думаю"));
         const dots = document.createElement("span");
@@ -113,7 +114,9 @@
       // a real response is rendered by handleAssistantMessage separately.
       if (wasThinking) {
         assistantDialogText.textContent = "";
-        setAssistantDialogVisible(false);
+        // Hide only the temporary speech bubble. Keep the dialog group open
+        // so the input, choices and close control remain available.
+        if (assistantDialog) assistantDialog.hidden = true;
       }
     }
 
@@ -232,6 +235,7 @@
       assistantAnimationElapsed = 0;
       assistantAnimationEnabled = false;
       const shouldShowDialog = Boolean(visible && fullText.trim());
+      if (assistantDialog) assistantDialog.hidden = !shouldShowDialog;
       setAssistantDialogVisible(shouldShowDialog);
 
       if (!shouldShowDialog) {

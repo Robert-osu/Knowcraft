@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 19,
+  "version": 20,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -126,7 +126,14 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 22,
       "lexiconEntries": 65,
-      "lexiconVersion": 18
+      "lexiconVersion": 18,
+      "paradigmApiVersion": 1,
+      "paradigmBuilders": [
+        "noun",
+        "adjective",
+        "verb"
+      ],
+      "sessionRegistration": true
     }
   },
   "constructorBridge": {
@@ -155,6 +162,18 @@
         "Numeral"
       ],
       "summary": "Numeral constructor bridge and nominative cardinal composition added; coverage recalculated from inventory."
+    },
+    {
+      "version": 20,
+      "modules": [
+        "Russian morphology / paradigms"
+      ],
+      "summary": "Added reusable noun, adjective and verb paradigm builders, validation and session-scoped lexical registration; registered entries participate in inflection and lexical analysis.",
+      "limitations": [
+        "Noun class inference is heuristic; ambiguous forms require explicit gender or forms.",
+        "Registration is in-memory for the current page and does not persist to the knowledge base.",
+        "This does not reproduce all Zaliznyak declension/stress classes or the complete GF InflectionRus algorithm."
+      ]
     }
   ]
 }

@@ -229,10 +229,10 @@
     return node(category, { verb: base, complements: Object.freeze(complements.map(item => Object.freeze({ ...item }))) });
   }
 
-  function mkVA(verb) { return mkVerbComplementType("VA", verb, [{ category: "AP", role: "predicative" }]); }
+  function mkVA(verb) { return mkVerbComplementType("VA", verb, [{ category: "AP", case: "instrumental", role: "predicative" }]); }
   function mkV2V(verb, object = { case: "accusative" }) { return mkVerbComplementType("V2V", verb, [{ ...object, category: "NP" }, { category: "VP", role: "verb-complement" }]); }
   function mkV2S(verb, object = { case: "accusative" }, clause = { conjunction: "что" }) { return mkVerbComplementType("V2S", verb, [{ ...object, category: "NP" }, { ...clause, category: "S", role: "clause-complement" }]); }
-  function mkV2A(verb, object = { case: "accusative" }) { return mkVerbComplementType("V2A", verb, [{ ...object, category: "NP" }, { category: "AP", role: "predicative" }]); }
+  function mkV2A(verb, object = { case: "accusative" }) { return mkVerbComplementType("V2A", verb, [{ ...object, category: "NP" }, { category: "AP", case: "instrumental", role: "predicative" }]); }
   function mkV2(verb, complement = { case: "accusative" }) {
     const base = typeof verb === "string" ? mkV(verb) : verb;
     if (!base || !complement?.case) return null;

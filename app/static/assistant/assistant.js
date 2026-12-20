@@ -403,7 +403,17 @@
       : ++requestId;
     updateDiagnostic({ requestId: currentRequest });
 
-    // Exact emergency stop always wins over typo correction and all dialogue routing.
+    // Text correction is the first processing stage for every incoming message.
+    // Exact commands below are still checked against the untouched original text.
+    const correctionStartedAt = monotonicNow();
+    const correction = typeof root.correctAssistantText === "function"
+      ? await root.correctAssistantText(question)
+      : { text: question, corrections: [] };
+    recordStageTiming("textCorrection", correctionStartedAt);
+    if (currentRequest !== requestId) return;
+    const understoodQuestion = correction.text || question;
+
+    // Exact emergency stop has priority over dialogue routing after correction.
     if (isStopCommand(question)) {
       const gameAgent = window.KnowcraftGameAgent;
       if (typeof gameAgent?.cancel !== "function") {
@@ -421,10 +431,9 @@
       return;
     }
 
-    // Greetings are conversational turns, never topic echoes or knowledge queries.
-    // Handle them before typo correction and context restoration to keep the reply instant.
-    const greetingText = question.toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z]+/gi, " ").trim().replace(/\s+/g, " ");
+    // Greetings are checked immediately after correction, before context restoration.
+    const greetingText = understoodQuestion.toLocaleLowerCase("ru").replace(/ё/g, "е")
+      .replace(/[^а-яa-z]+/gi, " ").trim().replace(/\\s+/g, " ");
     const greetingMatched = /^(?:привет|приветик|здравствуй|здравствуйте|хай|хей|доброе утро|добрый день|добрый вечер)$/.test(greetingText);
     updateDiagnostic({
       earlyGreetingChecked: true,
@@ -436,7 +445,8 @@
       const answer = "Привет! Я на связи. Можешь спросить меня о Knowcraft или просто поболтать.";
       updateDiagnostic({
         stage: "answered",
-        correctedText: question,
+        correctedText: understoodQuestion,
+        corrections: correction.corrections || [],
         intent: "greeting",
         classificationMethod: "direct-greeting",
         classificationScore: 1,
@@ -450,14 +460,6 @@
     // Consent applies only to the immediately preceding unverified result.
     if (handlePendingUnverifiedReply(question)) return;
 
-    // Correct text for dialogue/question understanding only. The classifier still
-    // checks exact commands against the untouched original message first.
-    const correctionStartedAt = monotonicNow();
-    const correction = typeof root.correctAssistantText === "function"
-      ? await root.correctAssistantText(question)
-      : { text: question, corrections: [] };
-    recordStageTiming("textCorrection", correctionStartedAt);
-    if (currentRequest !== requestId) return;
     const contextStartedAt = monotonicNow();
     const understoodQuestion = correction.text || question;
     const topicEchoQuestion = resolveTopicEcho(understoodQuestion);

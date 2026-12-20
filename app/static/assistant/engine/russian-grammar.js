@@ -132,7 +132,7 @@
 
   function mkNumCN(numeral, nounPhrase) {
     if (numeral?.category !== "Num" || nounPhrase?.category !== "CN") return null;
-    return node("CN", { ...nounPhrase, numeral });
+    return node("CN", { ...nounPhrase, numeral, agreement: Object.freeze({ number: numeral.value === 1 ? "singular" : "plural", gender: nounPhrase.head.gender || "masculine", person: 3 }) });
   }
 
   async function realizeNumeralCN(cn, agreement, grammaticalCase, animate) {

@@ -51,6 +51,8 @@ const window = {
           "робот:dative:singular": "роботу",
           "проект:dative:singular": "проекту",
           "проект:genitive:singular": "проекта",
+          "проект:instrumental:singular": "проектом",
+          "робот:instrumental:singular": "роботом",
           "письмо:accusative:singular": "письмо"
         };
         if (features.partOfSpeech === "adjective" || features.partOfSpeech === "noun") {
@@ -174,6 +176,26 @@ async function run() {
     "Я помогаю роботу к проекту.");
   const modified = grammar.mkModCN(grammar.mkCN(grammar.mkN("робот", lexicon.робот)), toProject);
   assert.equal(await grammar.realizeNP(grammar.mkNP(modified)), "робот к проекту");
+
+  const instrumentalProject = grammar.mkNP(
+    grammar.mkCN(grammar.mkN("проект", lexicon.проект)),
+    { grammaticalCase: "instrumental" }
+  );
+  const a2 = grammar.mkA2("довольный", { case: "instrumental" });
+  const a2Phrase = grammar.mkComplA2(a2, instrumentalProject);
+  assert.equal(await syntax.realizeAP(a2Phrase, { number: "singular", gender: "masculine" }),
+    "довольный проектом");
+  const genitiveProject = grammar.mkNP(
+    grammar.mkCN(grammar.mkN("проект", lexicon.проект)),
+    { grammaticalCase: "genitive" }
+  );
+  const instrumentalRobot = grammar.mkNP(
+    grammar.mkCN(grammar.mkN("робот", lexicon.робот)),
+    { grammaticalCase: "instrumental" }
+  );
+  const n3 = grammar.mkN3("обмен", { case: "genitive" }, { case: "instrumental" });
+  const n3Phrase = grammar.mkNP(grammar.mkComplN3(n3, genitiveProject, instrumentalRobot));
+  assert.equal(await grammar.realizeNP(n3Phrase), "обмен проекта роботом");
 
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);

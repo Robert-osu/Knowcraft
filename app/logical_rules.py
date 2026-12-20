@@ -153,5 +153,23 @@ def import_curated_logical_rules() -> dict[str, int]:
             if status != "verified":
                 counts["unverified"] += 1
 
+        # Rules removed from the version-controlled registry must no longer be trusted.
+        current_rules = db.scalars(select(GraphFact).where(
+            GraphFact.predicate == "logical_rule",
+            GraphFact.logical_key.like("curated-rule:%"),
+            GraphFact.valid_to.is_(None),
+        )).all()
+        for current in current_rules:
+            current_rule_id = load_json(current.value_json, {}).get("rule_id")
+            if current_rule_id not in seen and current.status != "unverified":
+                previous_status = current.status
+                current.status = "unverified"
+                current.confidence = 0.0
+                current.recorded_at = timestamp
+                record_revision(db, "fact", current.logical_key, "retire_rule_trust", {
+                    "rule_id": current_rule_id, "previous_status": previous_status,
+                    "status": "unverified", "reason": "removed-from-curated-registry",
+                }, "logical_rule_registry")
+                counts["updated"] += 1
         db.commit()
     return counts

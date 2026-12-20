@@ -6,6 +6,7 @@ import uuid
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
+from typing import Literal
 from sqlalchemy import String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -41,6 +42,57 @@ class DialogueClaim(BaseModel):
 class DialogueSubmission(BaseModel):
     claims: list[DialogueClaim] = Field(min_length=1, max_length=32)
     submission_id: str = Field(min_length=1, max_length=100)
+
+
+class DialogueTurn(Base):
+    __tablename__ = "assistant_dialogue_turns"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    session_id: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    role: Mapped[str] = mapped_column(String(12), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    topic: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    created_at: Mapped[str] = mapped_column(String(40), index=True, nullable=False)
+
+
+class DialogueTurnPayload(BaseModel):
+    session_id: str = Field(min_length=8, max_length=100)
+    turn_id: str = Field(min_length=1, max_length=36)
+    role: Literal["user", "assistant"]
+    text: str = Field(min_length=1, max_length=420)
+    topic: str | None = Field(default=None, max_length=180)
+
+
+@router.post("/dialogue-memory/turn", status_code=202)
+def store_dialogue_turn(payload: DialogueTurnPayload, db: Session = Depends(get_db)):
+    """Persist a dialogue episode without treating it as verified knowledge."""
+    existing = db.get(DialogueTurn, payload.turn_id)
+    if existing is None:
+        db.add(DialogueTurn(
+            id=payload.turn_id, session_id=payload.session_id, role=payload.role,
+            text=payload.text.strip(), topic=payload.topic, created_at=now_iso(),
+        ))
+        db.commit()
+    return {"stored": True, "duplicate": existing is not None}
+
+
+@router.get("/dialogue-memory")
+def restore_dialogue_memory(
+    session_id: str,
+    db: Session = Depends(get_db),
+):
+    """Restore the latest bounded episode history for one browser session."""
+    if not 8 <= len(session_id) <= 100:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=422, detail="Invalid dialogue session id.")
+    rows = db.scalars(
+        select(DialogueTurn).where(DialogueTurn.session_id == session_id)
+        .order_by(DialogueTurn.created_at.desc(), DialogueTurn.id.desc()).limit(100)
+    ).all()
+    rows.reverse()
+    return {"turns": [{
+        "id": row.id, "role": row.role, "text": row.text,
+        "topic": row.topic, "created_at": row.created_at,
+    } for row in rows]}
 
 
 @router.post("/dialogue-claims", status_code=202)

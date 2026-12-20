@@ -718,12 +718,51 @@
     });
   }
 
+  function mkPassV2(transitiveVerb, options = {}) {
+    if (transitiveVerb?.category !== "V2") return null;
+    const lexicalVerb = transitiveVerb.verb;
+    if (!lexicalVerb || lexicalVerb.reflexive) return null;
+    const features = mergeFeatures(
+      { tense: "present", mood: "indicative", polarity: "positive", voice: "passive" },
+      lexicalVerb.features,
+      options.features,
+      { tense: options.tense, mood: options.mood, polarity: options.polarity, voice: "passive" }
+    );
+    if (!features) return null;
+    return node("VP", {
+      verb: transitiveVerb,
+      complements: Object.freeze([]),
+      adverbials: Object.freeze((options.adverbials || []).filter(item =>
+        ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))),
+      postModifiers: Object.freeze([]),
+      tense: features.tense, mood: features.mood, polarity: features.polarity,
+      voice: "passive", features, passiveConstruction: "reflexive"
+    });
+  }
+
+  function mkReflVP(transitiveVerb, options = {}) {
+    if (transitiveVerb?.category !== "V2") return null;
+    const frame = transitiveVerb.complements[0];
+    const reflexiveObject = node("NP", {
+      reflexivePronoun: true,
+      grammaticalCase: frame.case,
+      agreement: Object.freeze({ person: 3, number: "singular", gender: "masculine" }),
+      animate: true
+    });
+    return mkVP(transitiveVerb, [reflexiveObject], options);
+  }
+
   function mkVP(verb, complements = [], options = {}) {
     if (!verb || !["V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A"].includes(verb.category)) return null;
     const frames = verb.category === "V" ? [] : verb.complements;
     if (!Array.isArray(complements) || complements.length !== frames.length) return null;
-    if (complements.some((item, index) => item?.category !== (frames[index].category || "NP")
-      && !(["IP", "RP"].includes(item?.category) && (frames[index].category || "NP") === "NP"))) return null;
+    if (complements.some((item, index) => {
+      const frame = frames[index], expected = frame.category || "NP";
+      if (item?.category !== expected && !(["IP", "RP"].includes(item?.category) && expected === "NP")) return true;
+      if (expected === "NP" && item?.grammaticalCase && item.grammaticalCase !== frame.case) return true;
+      if (expected === "NP" && item?.reflexivePronoun && frame.preposition) return true;
+      return false;
+    })) return null;
     const lexicalVerb = verb.category === "V" ? verb : verb.verb;
     const features = mergeFeatures(
       { tense: "present", mood: "indicative", polarity: "positive", voice: lexicalVerb?.voice || "active" },
@@ -858,6 +897,9 @@
   async function realizeNP(np, grammaticalCase = null) {
     if (np?.category !== "NP") return null;
     const targetCase = validCase(grammaticalCase || np.grammaticalCase || "nominative");
+    if (np.reflexivePronoun) {
+      return ({ nominative: "себя", genitive: "себя", dative: "себе", accusative: "себя", instrumental: "собой", prepositional: "себе" })[targetCase] || null;
+    }
     if (np.pronoun) {
       return PERSONAL_PRONOUNS[np.pronoun.lemma]?.forms[targetCase] || null;
     }
@@ -966,7 +1008,7 @@
     loadValencyLexicon,
     getVerb,
     mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkNum, mkNumCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
-    mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
+    mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkPassV2, mkReflVP, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation,
     resolveComparisonRelation, resolveResultRelation,
     realizeNP, realizePP

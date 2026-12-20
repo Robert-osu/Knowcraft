@@ -53,7 +53,7 @@
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-6");
   versionedScripts.push("/static/assistant/engine/command-router.js?v=command-router-2");
-  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-46");
+  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-47");
   versionedScripts.push("/static/assistant/engine/semantic-message.js?v=semantic-message-5");
   versionedScripts.push("/static/assistant/engine/logic-language.js?v=logic-language-2");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
@@ -70,7 +70,7 @@
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
-  versionedScripts.push("/static/assistant/assistant.js?v=training-mode-3");
+  versionedScripts.push("/static/assistant/assistant.js?v=training-mode-4");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-2");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

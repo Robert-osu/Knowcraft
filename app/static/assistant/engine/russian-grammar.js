@@ -311,9 +311,8 @@
     const allowed = new Set(["active-present", "active-past", "passive-present", "passive-past"]);
     if (!lexicalVerb || !allowed.has(form)) return null;
     const lemma = normalize(options.lemma || lexicalVerb.participles?.[form] || "");
-    if (!lemma) return null;
     return node("Participle", {
-      lemma,
+      lemma: lemma || null,
       sourceVerb: lexicalVerb.lemma,
       form,
       voice: form.startsWith("active") ? "active" : "passive",
@@ -518,9 +517,8 @@
     const form = options.form || (lexicalVerb?.aspect === "perfective" ? "perfective" : "imperfective");
     if (!lexicalVerb || !["perfective", "imperfective"].includes(form)) return null;
     const lemma = normalize(options.lemma || lexicalVerb.gerunds?.[form] || "");
-    if (!lemma) return null;
     return node("Gerund", {
-      lemma,
+      lemma: lemma || null,
       sourceVerb: lexicalVerb.lemma,
       aspect: form,
       temporalRelation: form === "perfective" ? "anterior" : "simultaneous",

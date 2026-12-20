@@ -1,5 +1,5 @@
 {
-  "version": 17,
+  "version": 18,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -54,58 +54,6 @@
       "presentStem": "добыва",
       "pastStem": "добыва",
       "imperativeStem": "добыва",
-      "exceptions": {
-        "добудь": {
-          "features": {
-            "form": "imperative"
-          }
-        },
-        "добудьте": {
-          "features": {
-            "form": "imperative"
-          }
-        },
-        "добуду": {
-          "features": {
-            "person": 1,
-            "number": "singular",
-            "tense": "present"
-          }
-        },
-        "добудет": {
-          "features": {
-            "person": 3,
-            "number": "singular",
-            "tense": "present"
-          }
-        },
-        "добудем": {
-          "features": {
-            "person": 1,
-            "number": "plural",
-            "tense": "present"
-          }
-        },
-        "добудете": {
-          "features": {
-            "person": 2,
-            "number": "plural",
-            "tense": "present"
-          }
-        },
-        "добудут": {
-          "features": {
-            "person": 3,
-            "number": "plural",
-            "tense": "present"
-          }
-        },
-        "добыть": {
-          "features": {
-            "form": "infinitive"
-          }
-        }
-      },
       "paradigm": {
         "verb": {
           "principalParts": {
@@ -622,7 +570,11 @@
             "present3sg": "передаёт",
             "conjugation": "I'",
             "pastStem": "передава",
-            "imperativeStem": "передавай"
+            "imperativeStem": "передавай",
+            "conjugationType": 13,
+            "transitivity": "transitive",
+            "infinitiveStem": "передава",
+            "aspect": "imperfective"
           }
         }
       }
@@ -794,21 +746,50 @@
           }
         }
       }
+    },
+    {
+      "lemma": "добыть",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "paradigm": {
+        "verb": {
+          "present": {
+            "1-singular": "добуду",
+            "2-singular": "добудешь",
+            "3-singular": "добудет",
+            "1-plural": "добудем",
+            "2-plural": "добудете",
+            "3-plural": "добудут"
+          },
+          "past": {
+            "masculine": "добыл",
+            "feminine": "добыла",
+            "neuter": "добыло",
+            "plural": "добыли"
+          },
+          "imperative": {
+            "singular": "добудь",
+            "plural": "добудьте"
+          },
+          "infinitive": "добыть"
+        }
+      }
     }
   ],
   "morphologySchema": {
-    "version": 9,
+    "version": 10,
     "paradigmShape": {
       "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}; optional stemAlternations.{singular|plural}.{case}, endingVariants.{singular|plural}.{case}.{unstressed|stressed}, and stressSchema",
       "adjective": "paradigm.adjective.full.{masculine|feminine|neuter|plural}.{case}; optional short, comparative and superlative",
-      "verb": "paradigm.verb.present.{person-number}, past.{masculine|feminine|neuter|plural}, imperative.{singular|plural}, infinitive; optional principalParts.{present1sg,present3sg,conjugation:I|I'|II,pastStem,imperativeStem,past?,imperative?}; optional principalParts.specialClass (khotet6|bezhat6|est|dat6|byt6) and specialStem; opt-in GF special templates"
+      "verb": "paradigm.verb.present.{person-number}, past.{masculine|feminine|neuter|plural}, imperative.{singular|plural}, infinitive; optional principalParts.{present1sg,present3sg,conjugation:I|I'|II,pastStem,imperativeStem,past?,imperative?}; optional principalParts.specialClass (khotet6|bezhat6|est|dat6|byt6) and specialStem; opt-in GF special templates; principalParts optional derivatives.{activePresentStem,passivePastFullStem,passivePastShortStem,gerundImperfective,gerundPerfective}, conjugationType, infinitiveStem, transitivity"
     },
     "rule": "Explicit paradigm forms take precedence over productive class rules and exception fallbacks. Only attested lexical forms belong in explicit paradigms.",
     "rules": [
       "Noun stemAlternations are explicit per-form stem replacements; endingVariants select suffixes by stressSchema. Stress is not printed as an accent mark.",
       "Only verified GF stress schemas have ending-selection tables; unsupported schemas default to unstressed.",
       "principalParts require attested present1sg and present3sg forms; conjugation selects GF personal endings; optional pastStem and imperativeStem are only used when explicitly supplied. Explicit paradigm tables retain highest priority.",
-      "GF specialClass is never inferred from spelling; it must be explicitly assigned with an attested specialStem."
+      "GF specialClass is never inferred from spelling; it must be explicitly assigned with an attested specialStem.",
+      "Derived GF participles and gerunds are generated only from explicit principal parts, GF conjugation metadata, or explicit derivatives. No conjugation class or transitivity is inferred from spelling."
     ]
   }
 }

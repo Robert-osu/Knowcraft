@@ -1,7 +1,7 @@
 import os
 import unittest
 
-os.environ.setdefault("NEMO_AUTO_INSTALL", "0")
+os.environ["NEMO_AUTO_INSTALL"] = "0"
 
 from app.logic_engine import (
     FormulaValidationError,
@@ -349,6 +349,64 @@ class RelationalRuleUnificationTests(unittest.TestCase):
             [item["premise_fact_ids"] for item in matches],
             [["a1"], ["a2"]],
         )
+
+
+    def test_object_id_connects_entity_to_category_definition(self):
+        from app.logic_engine import match_relation_rule
+
+        rule = {
+            "premises": [
+                {
+                    "subject_id": {"var": "entity"},
+                    "predicate": "is_a",
+                    "value": {"var": "category_value"},
+                    "object_id": {"var": "category"},
+                },
+                {
+                    "subject_id": {"var": "category"},
+                    "predicate": "defines_function",
+                    "value": {"var": "function_value"},
+                },
+            ],
+            "conclusion": {
+                "subject_id": {"var": "entity"},
+                "predicate": "has_purpose",
+                "value": {"var": "function_value"},
+            },
+        }
+        facts = [
+            {
+                "id": "complex-category",
+                "subject_id": "complex",
+                "predicate": "is_a",
+                "value": {"object_node_id": "assistant"},
+                "status": "verified",
+                "valid_to": None,
+            },
+            {
+                "id": "assistant-function",
+                "subject_id": "assistant",
+                "predicate": "defines_function",
+                "value": {"object_node_id": "helping"},
+                "status": "verified",
+                "valid_to": None,
+            },
+        ]
+
+        matches = match_relation_rule(rule, facts)
+
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0]["bindings"]["category"], "assistant")
+        self.assertEqual(matches[0]["conclusion"], {
+            "subject_id": "complex",
+            "predicate": "has_purpose",
+            "value": {"object_node_id": "helping"},
+        })
+        self.assertEqual(
+            matches[0]["premise_fact_ids"],
+            ["complex-category", "assistant-function"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

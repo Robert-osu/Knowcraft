@@ -945,17 +945,50 @@
     if (!clauses.length || !used.length) return null;
 
     const uniqueFacts = [...new Map(used.map(fact => [fact.id, fact])).values()];
+    const proofTree = {
+      type: "and",
+      truth: "true",
+      reason: "all-selected-source-facts-are-verified",
+      relevant_children: uniqueFacts.map((_, index) => index),
+      children: uniqueFacts.map(fact => ({
+        type: "atom",
+        fact_id: fact.id,
+        truth: "true",
+        reason: "verified-graph-fact",
+        evidence: {
+          fact_id: fact.id,
+          subject: fact.subject,
+          predicate: fact.predicate,
+          object: fact.object,
+          value: fact.value,
+          status: fact.status,
+          confidence: fact.confidence,
+          source: fact.source
+        }
+      }))
+    };
+    const logicalComposition = await root.factRealizer?.buildLogicExplanation(
+      proofTree,
+      realizeLogicAtom,
+      { mode: "fact-composition" }
+    );
+    const answerText = logicalComposition?.text || clauses.join(" ");
+    const answerProvenance = logicalComposition?.factProvenance || uniqueFacts.map(fact => fact.id);
     return {
       entry: null,
       knowledgeAnswer: {
-        text: clauses.join(" "),
+        ...(logicalComposition || {}),
+        text: answerText,
         generated: true,
-        generationMethod: "graph-compositional-fact-realization",
+        generationMethod: logicalComposition
+          ? "graph-facts-to-logical-and-realization"
+          : "graph-compositional-fact-realization",
         questionType: questionIntent?.id || "graph-composition",
         knownParts: uniqueFacts.length,
         unknownParts: 0,
         partial: false,
         answerPlan: {
+          ...(logicalComposition?.answerPlan || {}),
           assertions: uniqueFacts.map(fact => ({
             factId: fact.id,
             predicate: fact.predicate,
@@ -963,12 +996,13 @@
             objectNodeId: fact.object.id,
             role: assertionRoles[fact.id] || "primary"
           })),
+          proofTree,
           paths: composition.paths
         },
-        factProvenance: uniqueFacts.map(fact => fact.id),
+        factProvenance: answerProvenance,
         validation: {
           status: "verified",
-          reason: "every-assertion-backed-by-current-verified-graph-fact",
+          reason: "logical-conjunction-grounded-in-current-verified-graph-facts",
           checkedAssertions: uniqueFacts.length
         },
         graphEvidence: {
@@ -1176,8 +1210,8 @@
     addSkillKnowledge,
     findAnswer,
     buildFactAnswer,
-    buildLogicExplanation(proofTree, realizeAtom) {
-      return root.factRealizer?.buildLogicExplanation(proofTree, realizeAtom) || Promise.resolve(null);
+    buildLogicExplanation(proofTree, realizeAtom, options) {
+      return root.factRealizer?.buildLogicExplanation(proofTree, realizeAtom, options) || Promise.resolve(null);
     },
     buildTopicSuggestions,
     inflectWord(lemma, features) {

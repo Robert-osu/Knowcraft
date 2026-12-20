@@ -1624,6 +1624,22 @@ def record_verification_response(
     }
 
 
+@router.post("/verification/prompts/{prompt_id}/skip")
+def skip_verification_prompt(prompt_id: str, db: Session = Depends(get_db)):
+    prompt = db.get(GraphVerificationPrompt, prompt_id)
+    if prompt is None:
+        raise HTTPException(status_code=404, detail="Вопрос проверки не найден.")
+    if prompt.status != "asked":
+        raise HTTPException(status_code=409, detail="Пропустить можно только заданный вопрос.")
+    prompt.status = "skipped"
+    prompt.closed_at = now_iso()
+    record_revision(db, "verification_prompt", prompt.id, "skipped", {
+        "status": "skipped", "reason": "respondent-skipped",
+    }, "human_dialogue")
+    db.commit()
+    return {"id": prompt.id, "status": prompt.status}
+
+
 @router.get("/verification/prompts/{prompt_id}")
 def get_verification_prompt(prompt_id: str, db: Session = Depends(get_db)):
     prompt = db.get(GraphVerificationPrompt, prompt_id)

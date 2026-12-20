@@ -428,11 +428,15 @@ def _proof_dependency_ids(tree: dict[str, Any]) -> list[str]:
         child = tree.get("child") or {}
         return _proof_dependency_ids(child) if child.get("truth") in {"true", "false"} else []
     children = tree.get("children") or []
+    relevant = tree.get("relevant_children") or []
     if node_type == "and" and truth == "true":
         selected = children
+    elif node_type == "and" and truth == "false":
+        selected = [children[index] for index in relevant]
     elif node_type == "or" and truth == "true":
-        relevant = tree.get("relevant_children") or []
         selected = [children[relevant[0]]] if relevant else []
+    elif node_type == "or" and truth == "false":
+        selected = children
     else:
         selected = []
     result: list[str] = []
@@ -445,6 +449,30 @@ def _fact_truth(fact: GraphFact) -> bool | None:
         return None
     value = load_json(fact.value_json)
     return value if isinstance(value, bool) else True
+
+
+def _would_create_dependency_cycle(
+    db: Session, derived_fact_id: str, premise_fact_ids: list[str]
+) -> bool:
+    descendants: set[str] = set()
+    frontier = {derived_fact_id}
+    while frontier:
+        rows = db.scalars(select(GraphDependency).where(
+            GraphDependency.premise_fact_id.in_(frontier)
+        )).all()
+        next_frontier: set[str] = set()
+        for dependency in rows:
+            derivation = db.get(GraphDerivation, dependency.derivation_id)
+            if derivation is None or not derivation.active:
+                continue
+            if derivation.derived_fact_id not in descendants:
+                descendants.add(derivation.derived_fact_id)
+                next_frontier.add(derivation.derived_fact_id)
+        frontier = next_frontier
+    return any(
+        premise_id == derived_fact_id or premise_id in descendants
+        for premise_id in premise_fact_ids
+    )
 
 
 def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[str]:
@@ -544,7 +572,7 @@ def _recalculate_after_fact_change(session: Session, flush_context: Any, instanc
         if not isinstance(instance, GraphFact):
             continue
         state = sa_inspect(instance)
-        if any(state.attrs[field].history.has_changes() for field in ("status", "confidence", "value_json")):
+        if any(state.attrs[field].history.has_changes() for field in ("status", "confidence", "value_json", "valid_to")):
             changed_ids.add(instance.id)
     if changed_ids:
         recalculate_derived_facts(session, changed_ids)
@@ -1073,6 +1101,12 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
     elif fact.subject_id != payload.subject_id or fact.predicate != payload.predicate:
         raise HTTPException(status_code=409, detail="Ключ вывода уже используется для другого утверждения.")
 
+    if _would_create_dependency_cycle(db, fact.id, watched_fact_ids):
+        raise HTTPException(
+            status_code=409,
+            detail="Создание такой зависимости образует цикл доказательства.",
+        )
+
     derivation = GraphDerivation(
         derived_fact_id=fact.id,
         expression_json=dump_json(expression),
@@ -1087,6 +1121,7 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
     record_revision(db, "fact", fact.logical_key, "derive", {
         "fact_id": fact.id, "derivation_id": derivation.id,
         "premise_fact_ids": dependency_ids,
+        "watched_fact_ids": watched_fact_ids,
         "expression": expression, "proof": evaluation["explanation"],
         "status": fact.status, "confidence": fact.confidence,
     }, payload.actor)
@@ -1096,6 +1131,7 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
         "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
         "derivation_id": derivation.id,
         "premise_fact_ids": dependency_ids,
+        "watched_fact_ids": watched_fact_ids,
         "proof": evaluation["explanation"],
     }
 

@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=27";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=28";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -350,11 +350,25 @@
     return derived;
   }
 
+  function inflectPresentActiveParticiple(lemma, features={}) {
+    const stem=String(lemma||"").replace(/ий$/u,"");
+    if(!stem||stem===lemma)return null;
+    const c=features.case||"nominative",n=features.number||"singular",g=features.gender||"masculine",anim=Boolean(features.animate);
+    const forms=n==="plural"
+      ? {nominative:"ие",genitive:"их",dative:"им",accusative:anim?"их":"ие",instrumental:"ими",prepositional:"их"}
+      : g==="feminine"
+        ? {nominative:"ая",genitive:"ей",dative:"ей",accusative:"ую",instrumental:"ей",prepositional:"ей"}
+        : g==="neuter"
+          ? {nominative:"ее",genitive:"его",dative:"ему",accusative:"ее",instrumental:"им",prepositional:"ем"}
+          : {nominative:"ий",genitive:"его",dative:"ему",accusative:anim?"его":"ий",instrumental:"им",prepositional:"ем"};
+    return forms[c]?stem+forms[c]:null;
+  }
+
   function inflectDerivedVerbForm(entry, kind, features={}) {
     const derived=deriveVerbMorphology(entry);
     if(!derived)return null;
     if(kind==="active-present"&&derived.activePresent){
-      const form=adjective(derived.activePresent.lemma,features);
+      const form=inflectPresentActiveParticiple(derived.activePresent.lemma,features);
       return form?(derived.activePresent.reflexive?form+"ся":form):null;
     }
     if(kind==="passive-past"&&derived.passivePast){

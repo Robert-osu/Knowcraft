@@ -16,7 +16,7 @@
     if (typeof part === "string") return clean(part);
     if (!part || typeof part !== "object") return "";
     if (typeof part.text === "string") return clean(part.text);
-    if (part.category === "Adv" || part.category === "AdN") return realizeAdverb(part);
+    if (part.category === "Adv" || part.category === "AdV" || part.category === "AdN" || part.category === "IAdv") return part.category === "IAdv" ? root.russianGrammar.realizeIAdv(part) : realizeAdverb(part);
     if (part.category === "Participle") return realizeParticiple(part);
     if (part.category === "Gerund") return realizeGerund(part);
     if (Array.isArray(part.parts)) {
@@ -304,6 +304,7 @@
   }
 
   async function realizeAdverb(adverb) {
+    if (Array.isArray(adverb?.members)) { const parts=[]; for(const item of adverb.members){const part=await realizeAdverb(item);if(!part)return null;parts.push(part);} return coordinate(parts,adverb.conjunction||"и"); }
     if (adverb?.adAdjective) {
       const modifier = await realizeAdAdjective(adverb.adAdjective);
       if (!modifier) return null;
@@ -440,7 +441,7 @@
   }
 
 
-  async function realizePhr(phrase, embedded=true){if(phrase?.category!=="Phr")return null;const utt=await realizeStructure(phrase.utterance,true);if(!utt)return null;const voc=phrase.vocative?.phrase?await root.russianGrammar.realizeNP(phrase.vocative.phrase,"vocative"):"";const text=[phrase.pconj?.text,utt,voc].filter(Boolean).join(" ").replace(/\\s+([,!?])/gu,"$1");return embedded?text:capitalize(text);}
+  async function realizePhr(phrase, embedded=true){if(phrase?.category!=="Phr")return null;const utt=await realizeStructure(phrase.utterance,true);if(!utt)return null;const voc=phrase.vocative?.phrase?await root.russianGrammar.realizeNP(phrase.vocative.phrase,"nominative"):"";const text=[phrase.pconj?.text,utt,voc].filter(Boolean).join(" ").replace(/\\s+([,!?])/gu,"$1");return embedded?text:capitalize(text);}
   async function realizeUtt(u){if(u?.category!=="Utt")return null;const g=root.russianGrammar,v=u.value;switch(u.sourceCategory){case "S":case "QS":return realizeStructure(v,true);case "Imp":return realizeStructure({...v,number:u.number,polarity:u.polarity},true);case "IP":return g.realizeIP(v);case "IAdv":return g.realizeIAdv(v);case "NP":return g.realizeNP(v,"nominative");case "Adv":return realizeAdverb(v);case "VP":return realizeVerbPhrase(v,{person:3,number:"singular",gender:"neuter",mood:"infinitive"});case "AP":return realizeAP(v,{number:"singular",gender:"masculine"});case "Card":return v.surface||v.text||null;case "Interj":return v.text||v.lemma||null;default:return null;}}
   async function realizeText(t){if(t?.category!=="Text")return null;if(t.kind==="empty")return "";const p=await realizePhr(t.phrase,true),rest=await realizeText(t.rest);if(p==null||rest==null)return null;const mark=t.kind==="question"?"?":t.kind==="exclamation"?"!":".";return capitalize(p.replace(/[.!?]+$/u,""))+mark+(rest?" "+rest:"");}
 

@@ -434,6 +434,11 @@
     return predicate;
   }
 
+  async function realizeAdverbialClause(adverbial) {
+    const sentence = await realizeStructure(adverbial?.sentence, true);
+    return sentence ? [adverbial.conjunction, sentence].filter(Boolean).join(" ") : null;
+  }
+
   async function realizeStructure(structure, embedded = false) {
     const grammar = root.russianGrammar;
     if (!grammar) return null;
@@ -557,7 +562,7 @@
       for (const modifier of structure.sentenceModifiers || []) {
         const adverb = modifier.adverb;
         let text = adverb.category === "PP" ? await grammar.realizePP(adverb)
-          : adverb.category === "AdvCl" ? (await realizeStructure(adverb.sentence, true)).replace(/^/u, adverb.conjunction + " ")
+          : adverb.category === "AdvCl" ? await realizeAdverbialClause(adverb)
             : await realizeAdverb(adverb);
         if (!text) return null;
         sentence = text + (modifier.extended ? ", " : " ") + sentence;

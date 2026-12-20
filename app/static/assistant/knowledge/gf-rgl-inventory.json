@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 16,
+  "version": 17,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -2178,15 +2178,15 @@
           "kind": "fun",
           "name": "above_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "after_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2199,29 +2199,29 @@
           "kind": "fun",
           "name": "almost_AdA",
           "signature": "AdA",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "almost_AdN",
           "signature": "AdN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "although_Subj",
           "signature": "Subj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "always_AdV",
           "signature": "AdV",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2234,29 +2234,29 @@
           "kind": "fun",
           "name": "because_Subj",
           "signature": "Subj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "before_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "behind_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "between_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2269,22 +2269,22 @@
           "kind": "fun",
           "name": "but_PConj",
           "signature": "PConj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "by8agent_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "by8means_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2304,8 +2304,8 @@
           "kind": "fun",
           "name": "during_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2339,8 +2339,8 @@
           "kind": "fun",
           "name": "everywhere_Adv",
           "signature": "Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2353,50 +2353,50 @@
           "kind": "fun",
           "name": "for_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "from_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "he_Pron",
           "signature": "Pron",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "here_Adv",
           "signature": "Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "here7to_Adv",
           "signature": "Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "here7from_Adv",
           "signature": "Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "how_IAdv",
           "signature": "IAdv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2409,43 +2409,43 @@
           "kind": "fun",
           "name": "how8much_IAdv",
           "signature": "IAdv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "i_Pron",
           "signature": "Pron",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "if_Subj",
           "signature": "Subj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "in8front_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "in_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "it_Pron",
           "signature": "Pron",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2493,15 +2493,15 @@
           "kind": "fun",
           "name": "no_Utt",
           "signature": "Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "on_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2521,29 +2521,29 @@
           "kind": "fun",
           "name": "otherwise_PConj",
           "signature": "PConj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "part_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "please_Voc",
           "signature": "Voc",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "possess_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2556,15 +2556,15 @@
           "kind": "fun",
           "name": "she_Pron",
           "signature": "Pron",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "so_AdA",
           "signature": "AdA",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2598,8 +2598,8 @@
           "kind": "fun",
           "name": "somewhere_Adv",
           "signature": "Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2612,43 +2612,43 @@
           "kind": "fun",
           "name": "that_Subj",
           "signature": "Subj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "there_Adv",
           "signature": "Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "there7to_Adv",
           "signature": "Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "there7from_Adv",
           "signature": "Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "therefore_PConj",
           "signature": "PConj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "they_Pron",
           "signature": "Pron",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2661,36 +2661,36 @@
           "kind": "fun",
           "name": "through_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "to_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "too_AdA",
           "signature": "AdA",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "under_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "very_AdA",
           "signature": "AdA",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2703,43 +2703,43 @@
           "kind": "fun",
           "name": "we_Pron",
           "signature": "Pron",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "whatPl_IP",
           "signature": "IP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "whatSg_IP",
           "signature": "IP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "when_IAdv",
           "signature": "IAdv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "when_Subj",
           "signature": "Subj",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "where_IAdv",
           "signature": "IAdv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2752,64 +2752,64 @@
           "kind": "fun",
           "name": "whoPl_IP",
           "signature": "IP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "whoSg_IP",
           "signature": "IP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "why_IAdv",
           "signature": "IAdv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "with_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "without_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "yes_Utt",
           "signature": "Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "youSg_Pron",
           "signature": "Pron",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "youPl_Pron",
           "signature": "Pron",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "youPol_Pron",
           "signature": "Pron",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2836,15 +2836,15 @@
           "kind": "fun",
           "name": "at_least_AdN",
           "signature": "AdN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "at_most_AdN",
           "signature": "AdN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2864,8 +2864,8 @@
           "kind": "fun",
           "name": "except_Prep",
           "signature": "Prep",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -2885,12 +2885,12 @@
           "kind": "fun",
           "name": "language_title_Utt",
           "signature": "Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "missing"
+      "bridgeStatus": "partial"
     },
     {
       "name": "Idiom",

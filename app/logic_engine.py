@@ -404,10 +404,12 @@ def _is_rule_variable(term: Any) -> bool:
 
 
 def validate_relation_pattern(pattern: Any) -> None:
-    """Validate one relation pattern: subject_id, predicate and value terms."""
-    if not isinstance(pattern, dict) or set(pattern) != {"subject_id", "predicate", "value"}:
+    """Validate a graph-fact pattern, optionally matching its object_node_id."""
+    required = {"subject_id", "predicate", "value"}
+    if (not isinstance(pattern, dict) or not required.issubset(pattern)
+            or not set(pattern).issubset(required | {"object_id"})):
         raise FormulaValidationError(
-            "A relation pattern must contain subject_id, predicate and value."
+            "A relation pattern must contain subject_id, predicate, value and optionally object_id."
         )
     for field, term in pattern.items():
         if _is_rule_variable(term):
@@ -472,7 +474,11 @@ def _match_relation_rule_python(
     def unify(pattern: dict[str, Any], fact: dict[str, Any], bindings: dict[str, Any]) -> dict[str, Any] | None:
         updated = dict(bindings)
         for field, expected in pattern.items():
-            actual = fact[field]
+            if field == "object_id":
+                value = fact.get("value")
+                actual = value.get("object_node_id") if isinstance(value, dict) else None
+            else:
+                actual = fact[field]
             if _is_rule_variable(expected):
                 name = expected["var"]
                 if name in updated and updated[name] != actual:

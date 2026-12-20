@@ -39,6 +39,7 @@
     if(!["noun","adjective","verb"].includes(entry.partOfSpeech))return{valid:false,reason:"unsupported-part-of-speech"};
     if(entry.partOfSpeech==="noun"){
       if(entry.gender&&!["masculine","feminine","neuter"].includes(entry.gender))return{valid:false,reason:"invalid-gender"};
+      if(entry.numberRestriction&&!["singular","plural"].includes(entry.numberRestriction))return{valid:false,reason:"invalid-number-restriction"};
       if(entry.nounClass&&!["masculine-hard","masculine-soft","feminine-a","feminine-ya","feminine-soft","neuter-e"].includes(entry.nounClass))return{valid:false,reason:"invalid-noun-class"};
       if(!entry.nounClass&&!entry.paradigm?.noun)return{valid:false,reason:"noun-paradigm-required"};
     }
@@ -116,6 +117,7 @@
   function noun(entry, f) {
     const l=entry.lemma, c=f.case||"nominative", n=f.number||"singular", anim=f.animate??Boolean(entry.animate);
     const paradigm=entry.paradigm?.noun;
+    if(entry.numberRestriction==="singular"&&n!=="singular"||entry.numberRestriction==="plural"&&n!=="plural")return null;
     const explicit=paradigm?.[n]?.[c] ?? paradigm?.[c]?.[n];
     if(explicit)return explicit;
     if(!CASES.includes(c)) {

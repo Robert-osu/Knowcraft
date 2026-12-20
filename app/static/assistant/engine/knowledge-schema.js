@@ -376,6 +376,41 @@
     return candidates;
   }
 
+  function classifySpeechAct(text, intent = null) {
+    const value = normalizeText(text);
+    if (!value) return "unknown";
+    if (/[?？]\\s*$/.test(String(text))) return "question";
+    if (/^(?:если|при условии|допустим|предположим)\\b/u.test(value)) return "conditional";
+    if (/^(?:возможно|вероятно|кажется|похоже|думаю|предполагаю|мне кажется)\\b/u.test(value)) return "hypothesis";
+    if (/^(?:необходимо|нужно|пожалуйста|сделай|покажи|объясни|расскажи|проверь|найди|создай|добавь|удали|измени)\\b/u.test(value)) {
+      return "directive";
+    }
+    if (["question", "information_request", "identity_question"].includes(intent)) return "question";
+    return "assertion";
+  }
+
+  function extractClaimCandidates(relations, text, intent = null) {
+    const speechAct = classifySpeechAct(text, intent);
+    return (Array.isArray(relations) ? relations : []).map((relation, index) => ({
+      id: "message-claim:" + index,
+      kind: speechAct === "question" ? "query"
+        : speechAct === "conditional" ? "conditional"
+        : speechAct === "hypothesis" ? "hypothesis"
+        : "claim",
+      subjectConceptId: relation.subjectConceptId,
+      predicate: relation.relationType,
+      objectConceptId: relation.objectConceptId,
+      polarity: relation.polarity || "positive",
+      speechAct,
+      status: "candidate",
+      // A declarative sentence is only linguistically assertive. It is not
+      // evidence that the proposition is true or safe to store as a fact.
+      declarativeForm: speechAct === "assertion",
+      assertion: false,
+      evidence: clone(relation.evidence)
+    }));
+  }
+
   function getEntityFacts(registry, entityId, options = {}) {
     const includeUnverified = options.includeUnverified === true;
     return (registry?.facts || []).filter(fact =>
@@ -451,7 +486,7 @@
 
   root.knowledgeSchema = Object.freeze({
     normalize, buildRegistry, toLogicFacts, getConcept, findConcepts,
-    getEntityFacts, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities, extractMeaning, extractRelationCandidates,
+    getEntityFacts, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities, extractMeaning, extractRelationCandidates, classifySpeechAct, extractClaimCandidates,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))
   });
 })();

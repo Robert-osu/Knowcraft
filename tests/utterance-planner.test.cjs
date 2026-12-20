@@ -129,6 +129,22 @@ async function run() {
 
   const grammar = window.KnowcraftAssistant.russianGrammar;
   const planner = window.KnowcraftAssistant.utterancePlanner;
+
+  assert.deepEqual(grammar.normalizeFeatures({
+    person: 2, number: "plural", gender: "feminine", case: "dative",
+    tense: "future", aspect: "imperfective", mood: "indicative",
+    polarity: "negative", voice: "active", animacy: "animate"
+  }), {
+    person: 2, number: "plural", gender: "feminine", case: "dative",
+    tense: "future", aspect: "imperfective", mood: "indicative",
+    polarity: "negative", voice: "active", animacy: "animate"
+  });
+  assert.equal(grammar.normalizeFeatures({ number: "dual" }), null);
+  assert.equal(grammar.normalizeFeatures({ person: 4 }), null);
+  assert.deepEqual(grammar.mergeFeatures(
+    { person: 1, number: "singular" },
+    { tense: "past", polarity: "negative" }
+  ), { person: 1, number: "singular", tense: "past", polarity: "negative" });
   const grammarVerb = await grammar.getVerb("помогать");
   assert.equal(grammarVerb.category, "V2");
   assert.equal(grammarVerb.complements[0].case, "dative");
@@ -172,6 +188,14 @@ async function run() {
   const projectNP = grammar.mkNP(grammar.mkCN(grammar.mkN("проект", lexicon.проект)));
   const helpVP = grammar.mkVP(grammarVerb, [robotNP]);
   const helpProjectVP = grammar.mkVP(grammarVerb, [projectNP]);
+  const pastFeatureVP = grammar.mkVP(grammarVerb, [robotNP], {
+    features: { tense: "past", polarity: "negative" }
+  });
+  assert.equal(pastFeatureVP.features.tense, "past");
+  assert.equal(pastFeatureVP.features.polarity, "negative");
+  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, pastFeatureVP))),
+    "Я не помогал роботу.");
+  assert.equal(grammar.mkVP(grammarVerb, [robotNP], { features: { mood: "unknown" } }), null);
   const coordinatedVP = grammar.mkConjVP([helpVP, helpProjectVP]);
   assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, coordinatedVP))),
     "Я помогаю роботу и помогаю проекту.");

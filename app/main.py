@@ -106,7 +106,7 @@ def synthesize_speech(payload: SpeechSynthesisRequest):
     query = urllib.parse.urlencode({"key": api_key})
     request_body = json.dumps({
         "input": {"text": text},
-        "voice": {"languageCode": "ru-RU", "name": os.getenv("GOOGLE_TTS_VOICE", "ru-RU-Standard-D")},
+        "voice": {"languageCode": "ru-RU", "name": os.getenv("GOOGLE_TTS_VOICE", "ru-RU-Wavenet-D")},
         "audioConfig": {"audioEncoding": "MP3", "speakingRate": 1.0, "pitch": 0.0},
     }).encode("utf-8")
     request = urllib.request.Request(

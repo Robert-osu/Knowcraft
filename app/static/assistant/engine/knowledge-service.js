@@ -364,7 +364,7 @@
         method: "fact-realizer-live-world"
       };
     }
-    const conversationalAnswer = await root.factRealizer?.buildConversationalAnswer(question, knowledge);
+    const conversationalAnswer = await root.factRealizer?.buildConversationalAnswer(question, knowledge, context.intent);
     if (conversationalAnswer) {
       return {
         entry: null,

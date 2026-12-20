@@ -251,7 +251,7 @@
   function isLiveViewCountQuestion(value) {
     const text=String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е");
     return /(?:^|\s)сколько(?:\s|$)/u.test(text)
-      && /\b(?:видишь|видно|перед тобой|перед собой|в поле зрения|в кадре|в моем обзоре|в моем поле зрения)\b/u.test(text);
+      && /(?:^|\s)(?:видишь|видно|перед тобой|перед собой|в поле зрения|в кадре|в моем обзоре|в моем поле зрения)(?:\s|$)/u.test(text);
   }
 
 

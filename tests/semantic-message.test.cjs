@@ -7,9 +7,12 @@ const test = require("node:test");
 const vm = require("node:vm");
 
 const sourcePath = path.join(__dirname, "..", "app", "static", "assistant", "engine", "semantic-message.js");
+const schemaPath = path.join(__dirname, "..", "app", "static", "assistant", "engine", "knowledge-schema.js");
 const window = {};
+vm.runInNewContext(fs.readFileSync(schemaPath, "utf8"), { window });
 vm.runInNewContext(fs.readFileSync(sourcePath, "utf8"), { window });
 const semanticMessage = window.KnowcraftAssistant.semanticMessage;
+const knowledgeSchema = window.KnowcraftAssistant.knowledgeSchema;
 
 test("creates a versioned message without changing the original text", () => {
   const message = semanticMessage.create({
@@ -66,4 +69,22 @@ test("initializes missing semantic collections as empty arrays", () => {
     assert.equal(message.meaning[key].length, 0);
   }
   assert.equal(message.interpretation.confidence, null);
+});
+
+
+test("extracts canonical ontology mentions and preserves ambiguity", () => {
+  const registry = knowledgeSchema.buildRegistry({ entries: [] }, {
+    concepts: [
+      { id: "crystal", name: "Кристалл", type: "entity", aliases: ["кристалл", "кристаллы"] },
+      { id: "rock", name: "Скала", type: "entity", aliases: ["камень"] },
+      { id: "stone", name: "Камень", type: "concept", aliases: ["камень"] }
+    ]
+  });
+  const meaning = knowledgeSchema.extractMeaning(registry, "Кристалл и кристалл, камень и кристаллический объект.");
+
+  assert.equal(meaning.entities.length, 2);
+  assert.deepEqual(meaning.entities.map(item => item.conceptId), ["crystal", "crystal"]);
+  assert.equal(meaning.unresolved.length, 1);
+  assert.deepEqual(meaning.unresolved[0].conceptIds, ["rock", "stone"]);
+  assert.equal(meaning.concepts.length, 0);
 });

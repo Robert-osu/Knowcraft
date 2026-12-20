@@ -402,6 +402,15 @@ def evaluate_formula_expression(expression: dict[str, Any], db: Session) -> dict
     }
 
 
+def _contains_claim(expression: dict[str, Any], claim: dict[str, Any]) -> bool:
+    node_type = expression.get("type")
+    if node_type == "atom":
+        return expression.get("claim") == claim
+    if node_type == "not":
+        return _contains_claim(expression["child"], claim)
+    return any(_contains_claim(child, claim) for child in expression.get("children", []))
+
+
 def _contains_inline_verified_atom(expression: dict[str, Any]) -> bool:
     node_type = expression.get("type")
     if node_type == "atom":
@@ -1156,6 +1165,27 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
     conclusion = normalize_formula_expression(payload.expression)
     validate_formula_expression(rule_expression, db)
     validate_formula_expression(conclusion, db)
+    base_claim = {"subject_id": payload.subject_id, "predicate": payload.predicate}
+    if isinstance(payload.value, bool):
+        expected_claim = base_claim
+        expected_shape = "not" if payload.value is False else "atom"
+    else:
+        expected_claim = {**base_claim, "value": payload.value}
+        expected_shape = "atom"
+    conclusion_atom = conclusion.get("child") if conclusion.get("type") == "not" else conclusion
+    if (
+        conclusion.get("type") != expected_shape
+        or not isinstance(conclusion_atom, dict)
+        or conclusion_atom.get("type") != "atom"
+        or conclusion_atom.get("claim") != expected_claim
+        or "fact_id" in conclusion_atom
+        or conclusion_atom.get("evidence", {}).get("status") != "unknown"
+        or not _contains_claim(rule_expression, expected_claim)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Заключение должно точно соответствовать создаваемому факту и присутствовать в правиле.",
+        )
     if _contains_inline_verified_atom(rule_expression) or _contains_inline_verified_atom(conclusion):
         raise HTTPException(
             status_code=422,

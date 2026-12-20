@@ -1,5 +1,5 @@
 {
-  "version": 15,
+  "version": 16,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -507,6 +507,10 @@
             "conjugation": "I'",
             "pastStem": "разобра",
             "imperativeStem": "разберись"
+          },
+          "imperative": {
+            "singular": "разберись",
+            "plural": "разберитесь"
           }
         }
       }
@@ -527,6 +531,10 @@
             "conjugation": "II",
             "pastStem": "освои",
             "imperativeStem": "освойся"
+          },
+          "imperative": {
+            "singular": "освойся",
+            "plural": "освойтесь"
           }
         }
       }
@@ -747,7 +755,7 @@
     }
   ],
   "morphologySchema": {
-    "version": 7,
+    "version": 8,
     "paradigmShape": {
       "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}; optional stemAlternations.{singular|plural}.{case}, endingVariants.{singular|plural}.{case}.{unstressed|stressed}, and stressSchema",
       "adjective": "paradigm.adjective.full.{masculine|feminine|neuter|plural}.{case}; optional short, comparative and superlative",

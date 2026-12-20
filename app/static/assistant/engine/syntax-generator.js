@@ -29,7 +29,18 @@
     return "";
   }
 
+  function coordinate(parts, conjunction) {
+    if (!parts.length || parts.some(part => !part)) return null;
+    if (parts.length === 1) return parts[0];
+    return parts.slice(0, -1).join(", ") + " " + conjunction + " " + parts[parts.length - 1];
+  }
+
   async function realizeVerbPhrase(vp, agreement = { person: 3, number: "singular", gender: "masculine" }) {
+    if (vp?.category === "ConjVP") {
+      const parts = [];
+      for (const member of vp.members) parts.push(await realizeVerbPhrase(member, agreement));
+      return coordinate(parts, vp.conjunction);
+    }
     const grammar = root.russianGrammar;
     const morphology = root.morphologyEngine;
     if (vp?.category !== "VP" || typeof morphology?.inflect !== "function") return null;
@@ -104,6 +115,16 @@
   async function realizeStructure(structure) {
     const grammar = root.russianGrammar;
     if (!grammar) return null;
+    if (structure?.category === "ConjS") {
+      const parts = [];
+      for (const member of structure.members) {
+        const sentence = await realizeStructure(member);
+        if (!sentence) return null;
+        parts.push(sentence.replace(/[.!?]+$/u, ""));
+      }
+      const text = coordinate(parts, structure.conjunction);
+      return text ? capitalize(text) + "." : null;
+    }
     const clause = structure?.category === "S" ? structure.clause
       : structure?.category === "Cl" ? structure : null;
     if (!clause) return null;
@@ -118,7 +139,7 @@
       const complement = await grammar.realizeNP(clause.predicate.complement, "nominative");
       if (!complement) return null;
       predicate = clause.predicate.copula === "dash" ? "— " + complement : complement;
-    } else if (clause.predicate.category === "VP") {
+    } else if (["VP", "ConjVP"].includes(clause.predicate.category)) {
       const agreement = clause.subject?.agreement || { person: 2, number: "singular", gender: "masculine" };
       predicate = await realizeVerbPhrase(clause.predicate, agreement);
       if (!predicate) return null;

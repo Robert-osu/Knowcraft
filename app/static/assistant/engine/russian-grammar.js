@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=3";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "Det", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "Det", "Num", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -109,6 +109,58 @@
     if (head?.category !== "N") return null;
     const normalizedModifiers = modifiers.filter(item => item?.category === "A");
     return node("CN", { head, modifiers: Object.freeze(normalizedModifiers), relationalComplements: Object.freeze([]) });
+  }
+
+  const CARDINALS = Object.freeze({
+    1: { masculine: "один", feminine: "одна", neuter: "одно", plural: "одни" },
+    2: { masculine: "два", feminine: "две", neuter: "два", plural: "два" },
+    3: { masculine: "три", feminine: "три", neuter: "три", plural: "три" },
+    4: { masculine: "четыре", feminine: "четыре", neuter: "четыре", plural: "четыре" },
+    5: { masculine: "пять", feminine: "пять", neuter: "пять", plural: "пять" },
+    6: { masculine: "шесть", feminine: "шесть", neuter: "шесть", plural: "шесть" },
+    7: { masculine: "семь", feminine: "семь", neuter: "семь", plural: "семь" },
+    8: { masculine: "восемь", feminine: "восемь", neuter: "восемь", plural: "восемь" },
+    9: { masculine: "девять", feminine: "девять", neuter: "девять", plural: "девять" },
+    10: { masculine: "десять", feminine: "десять", neuter: "десять", plural: "десять" }
+  });
+
+  function mkNum(value) {
+    const number = Number(value);
+    return Number.isInteger(number) && CARDINALS[number]
+      ? node("Num", { value: number }) : null;
+  }
+
+  function mkNumCN(numeral, nounPhrase) {
+    if (numeral?.category !== "Num" || nounPhrase?.category !== "CN") return null;
+    return node("CN", { ...nounPhrase, numeral });
+  }
+
+  async function realizeNumeralCN(cn, agreement, grammaticalCase, animate) {
+    const value = cn.numeral.value;
+    if (!["nominative", "accusative"].includes(grammaticalCase)) return null;
+    const gender = agreement.gender || cn.head.gender || "masculine";
+    const animateAccusative = grammaticalCase === "accusative" && animate;
+    const numeralForms = {
+      1: { nominative: CARDINALS[1][gender] || "один", accusative: gender === "feminine" ? "одну" : animateAccusative ? "одного" : CARDINALS[1][gender] || "один" },
+      2: { nominative: CARDINALS[2][gender] || "два", accusative: animateAccusative ? "двух" : CARDINALS[2][gender] || "два" },
+      3: { nominative: "три", accusative: animateAccusative ? "трёх" : "три" },
+      4: { nominative: "четыре", accusative: animateAccusative ? "четырёх" : "четыре" }
+    };
+    const numeral = numeralForms[value]?.[grammaticalCase] || CARDINALS[value].plural;
+    const nounNumber = value === 1 ? "singular" : value <= 4 ? "singular" : "plural";
+    const nounCase = value === 1 ? grammaticalCase : "genitive";
+    const morphology = root.morphologyEngine;
+    if (typeof morphology?.realizePhrase !== "function") return null;
+    const headIndex = cn.modifiers.length;
+    const parts = cn.modifiers.map(modifier => ({
+      lemma: modifier.lemma, partOfSpeech: "adjective", agreeWith: headIndex,
+      features: value === 1
+        ? { case: grammaticalCase, number: "singular", gender, animate }
+        : { case: "genitive", number: "plural", gender, animate: false }
+    }));
+    parts.push({ lemma: cn.head.lemma, partOfSpeech: "noun", features: { case: nounCase, number: nounNumber, animate: false } });
+    const noun = String(await morphology.realizePhrase(parts) || "").trim();
+    return noun ? numeral + " " + noun : null;
   }
 
   function mkDet(lemma) {
@@ -464,6 +516,7 @@
       return targetCase === "nominative" || np.grammaticalCase === targetCase
         ? np.text.trim() : null;
     }
+    if (np.cn?.numeral) return realizeNumeralCN(np.cn, np.agreement, targetCase, np.animate);
     const morphology = root.morphologyEngine;
     if (typeof morphology?.realizePhrase !== "function") return null;
     let parts = [];
@@ -548,7 +601,7 @@
     categories: Object.freeze([...CATEGORIES]),
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
+    mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkNum, mkNumCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
     mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS,
     realizeNP, realizePP
   });

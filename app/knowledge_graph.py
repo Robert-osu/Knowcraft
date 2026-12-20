@@ -1402,6 +1402,28 @@ def get_fact_derivations(fact_id: str, db: Session = Depends(get_db)):
             GraphRevision.entity_type == "derivation",
             GraphRevision.entity_key == derivation.id,
         ).order_by(GraphRevision.recorded_at.asc())).all()
+        verification_prompts = db.scalars(select(GraphVerificationPrompt).where(
+            GraphVerificationPrompt.derivation_id == derivation.id
+        ).order_by(GraphVerificationPrompt.created_at.asc())).all()
+        human_verification = []
+        for prompt in verification_prompts:
+            responses = db.scalars(select(GraphHumanEvidence).where(
+                GraphHumanEvidence.prompt_id == prompt.id
+            ).order_by(GraphHumanEvidence.recorded_at.asc())).all()
+            human_verification.append({
+                "prompt_id": prompt.id,
+                "question": prompt.question,
+                "rationale": prompt.rationale,
+                "status": prompt.status,
+                "created_at": prompt.created_at,
+                "asked_at": prompt.asked_at,
+                "responses": [{
+                    "id": item.id, "text": item.response_text,
+                    "stance": item.stance, "status": item.status,
+                    "source": load_json(item.source_json, {}),
+                    "recorded_at": item.recorded_at,
+                } for item in responses],
+            })
         result.append({
             "id": derivation.id,
             "active": derivation.active,
@@ -1409,6 +1431,7 @@ def get_fact_derivations(fact_id: str, db: Session = Depends(get_db)):
             "proof": load_json(derivation.proof_json, {}),
             "rule_fact_id": derivation.rule_fact_id,
             "proof_premise_fact_ids": load_json(derivation.premise_fact_ids_json, []),
+            "human_verification": human_verification,
             "history": [{
                 "operation": item.operation,
                 "payload": load_json(item.payload_json, {}),
@@ -1702,6 +1725,8 @@ def graph_stats(db: Session = Depends(get_db)):
         "formulas": db.scalar(select(func.count()).select_from(GraphFormula)) or 0,
         "derivations": db.scalar(select(func.count()).select_from(GraphDerivation)) or 0,
         "dependencies": db.scalar(select(func.count()).select_from(GraphDependency)) or 0,
+        "verification_prompts": db.scalar(select(func.count()).select_from(GraphVerificationPrompt)) or 0,
+        "human_evidence": db.scalar(select(func.count()).select_from(GraphHumanEvidence)) or 0,
     }
 
 

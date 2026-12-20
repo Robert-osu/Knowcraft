@@ -211,33 +211,16 @@
   }
 
   async function realizeNumeralCN(cn, agreement, grammaticalCase, animate) {
-    const value = cn.numeral.value;
-    if (!["nominative", "accusative"].includes(grammaticalCase)) return null;
-    const gender = agreement.gender || cn.head.gender || "masculine";
-    const animateAccusative = grammaticalCase === "accusative" && animate;
-    const numeralForms = {
-      1: { nominative: CARDINALS[1][gender] || "один", accusative: gender === "feminine" ? "одну" : animateAccusative ? "одного" : CARDINALS[1][gender] || "один" },
-      2: { nominative: CARDINALS[2][gender] || "два", accusative: animateAccusative ? "двух" : CARDINALS[2][gender] || "два" },
-      3: { nominative: "три", accusative: animateAccusative ? "трёх" : "три" },
-      4: { nominative: "четыре", accusative: animateAccusative ? "четырёх" : "четыре" }
-    };
-    const numeral = cn.numeral.surface || numeralForms[value]?.[grammaticalCase] || renderRussianCardinal(value, gender);
-    if (!numeral) return null;
-    const lastTwo = Math.abs(Number(value)) % 100, lastDigit = Math.abs(Number(value)) % 10;
-    const nounNumber = lastTwo >= 11 && lastTwo <= 14 ? "plural" : lastDigit === 1 ? "singular" : lastDigit >= 2 && lastDigit <= 4 ? "singular" : "plural";
-    const nounCase = lastDigit === 1 && !(lastTwo >= 11 && lastTwo <= 14) ? grammaticalCase : "genitive";
-    const morphology = root.morphologyEngine;
-    if (typeof morphology?.realizePhrase !== "function") return null;
-    const headIndex = cn.modifiers.length;
-    const parts = cn.modifiers.map(modifier => ({
-      lemma: modifier.lemma, partOfSpeech: "adjective", agreeWith: headIndex,
-      features: value === 1
-        ? { case: grammaticalCase, number: "singular", gender, animate }
-        : { case: "genitive", number: "plural", gender, animate: animateAccusative }
-    }));
-    parts.push({ lemma: cn.head.lemma, partOfSpeech: "noun", features: { case: nounCase, number: nounNumber, animate: animateAccusative } });
-    const noun = String(await morphology.realizePhrase(parts) || "").trim();
-    return noun ? numeral + " " + noun : null;
+    const value=Number(cn.numeral.value),gender=agreement.gender||cn.head.gender||"masculine",animated=grammaticalCase==="accusative"&&animate;
+    const forms={1:{nominative:CARDINALS[1][gender]||"один",genitive:gender==="feminine"?"одной":"одного",dative:gender==="feminine"?"одной":"одному",accusative:gender==="feminine"?"одну":animated?"одного":CARDINALS[1][gender]||"один",instrumental:gender==="feminine"?"одной":"одним",prepositional:gender==="feminine"?"одной":"одном"},2:{nominative:CARDINALS[2][gender]||"два",genitive:"двух",dative:"двум",accusative:animated?"двух":CARDINALS[2][gender]||"два",instrumental:"двумя",prepositional:"двух"},3:{nominative:"три",genitive:"трёх",dative:"трём",accusative:animated?"трёх":"три",instrumental:"тремя",prepositional:"трёх"},4:{nominative:"четыре",genitive:"четырёх",dative:"четырём",accusative:animated?"четырёх":"четыре",instrumental:"четырьмя",prepositional:"четырёх"},5:{nominative:"пять",genitive:"пяти",dative:"пяти",accusative:"пять",instrumental:"пятью",prepositional:"пяти"},6:{nominative:"шесть",genitive:"шести",dative:"шести",accusative:"шесть",instrumental:"шестью",prepositional:"шести"},7:{nominative:"семь",genitive:"семи",dative:"семи",accusative:"семь",instrumental:"семью",prepositional:"семи"},8:{nominative:"восемь",genitive:"восьми",dative:"восьми",accusative:"восемь",instrumental:"восемью",prepositional:"восьми"},9:{nominative:"девять",genitive:"девяти",dative:"девяти",accusative:"девять",instrumental:"девятью",prepositional:"девяти"},10:{nominative:"десять",genitive:"десяти",dative:"десяти",accusative:"десять",instrumental:"десятью",prepositional:"десяти"}};
+    const generated=renderRussianCardinal(value,gender),custom=cn.numeral.surface&&cn.numeral.surface!==generated?cn.numeral.surface:null,numeral=custom||forms[value]?.[grammaticalCase]||cn.numeral.forms?.[grammaticalCase]||(["nominative","accusative"].includes(grammaticalCase)?generated:null);
+    if(!numeral)return null;
+    const lastTwo=value%100,last=value%10,one=last===1&&lastTwo!==11,small=last>=2&&last<=4&&!(lastTwo>=12&&lastTwo<=14),oblique=!["nominative","accusative"].includes(grammaticalCase),nounNumber=oblique?"plural":one||small?"singular":"plural",nounCase=oblique?grammaticalCase:one?grammaticalCase:"genitive",morphology=root.morphologyEngine;
+    if(typeof morphology?.realizePhrase!=="function")return null;
+    const headIndex=cn.modifiers.length,features=oblique?{case:grammaticalCase,number:"plural",gender,animate:animated}:one?{case:grammaticalCase,number:"singular",gender,animate:animated}:{case:"genitive",number:"plural",gender,animate:animated};
+    const parts=cn.modifiers.map(modifier=>({lemma:modifier.lemma,partOfSpeech:"adjective",agreeWith:headIndex,features}));
+    parts.push({lemma:cn.head.lemma,partOfSpeech:"noun",features:{case:nounCase,number:nounNumber,animate:animated}});
+    const noun=String(await morphology.realizePhrase(parts)||"").trim();return noun?numeral+" "+noun:null;
   }
 
   function mkDet(lemma, options = {}) {
@@ -1300,7 +1283,7 @@
   function mkConjAdv(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="Adv")&&["и","или"].includes(conjunction)?node("Adv",{members:Object.freeze(items.slice()),conjunction}):null; }
   function mkConjAdV(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="AdV")&&["и","или"].includes(conjunction)?node("AdV",{members:Object.freeze(items.slice()),conjunction}):null; }
   function mkConjIAdv(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="IAdv")&&["и","или"].includes(conjunction)?node("IAdv",{members:Object.freeze(items.slice()),conjunction}):null; }
-  function mkConjCN(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="CN")&&["и","или"].includes(conjunction)?node("CN",{members:Object.freeze(items.slice()),conjunction,agreement:Object.freeze({number:"plural"})}):null; }
+  function mkConjCN(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="CN")&&["и","или"].includes(conjunction)?node("CN",{members:Object.freeze(items.slice()),conjunction,agreement:Object.freeze({person:3,number:conjunction==="или"?"singular":"plural",gender:items.every(x=>x.agreement?.gender==="feminine")?"feminine":"masculine"})}):null; }
   function mkConjDet(items, conjunction="или") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="DAP")&&["и","или"].includes(conjunction)?node("Det",{members:Object.freeze(items.slice()),conjunction}):null; }
   function mkUtt(cat,value,extra={}) { return ["S","QS","Imp","IP","IAdv","NP","Adv","VP","CN","Card","AP","Interj"].includes(cat)&&value?.category===cat?node("Utt",{sourceCategory:cat,value,...extra}):null; }
   function mkUttS(x){return mkUtt("S",x)} function mkUttQS(x){return mkUtt("QS",x)}
@@ -1843,7 +1826,7 @@
       if (form) return finishNP(form);
       return finishNP(targetCase === "nominative" ? np.properName.text : null);
     }
-    if (np.text) return finishNP(targetCase === "nominative" ? np.text : null);
+    if (typeof np.text === "string" && np.text.trim()) return finishNP(targetCase === "nominative" || (np.caseExplicit && np.grammaticalCase === targetCase) ? np.text.trim() : null);
     if (np.quantity) {
       const value = np.quantity.surface || String(np.quantity.value ?? "");
       const unit = np.unit.text || np.unit.lemma || "";
@@ -1865,9 +1848,10 @@
       }
       return finishNP(members.slice(0, -1).join(", ") + " " + np.conjunction + " " + members[members.length - 1]);
     }
-    if (typeof np.text === "string" && np.text.trim()) {
-      return finishNP(targetCase === "nominative" || np.grammaticalCase === targetCase
-        ? np.text.trim() : null);
+    if (np.cn?.members) {
+      const members=[];
+      for(const member of np.cn.members){const phrase=await realizeNP(mkNP(member,{grammaticalCase:targetCase}),targetCase);if(!phrase)return null;members.push(phrase);}
+      return finishNP(members.slice(0,-1).join(", ")+" "+(np.cn.conjunction||"и")+" "+members[members.length-1]);
     }
     if (np.cn?.numeral) {
       const phrase = await realizeNumeralCN(np.cn, np.agreement, targetCase, np.animate);

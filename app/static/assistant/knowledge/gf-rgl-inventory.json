@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 21,
+  "version": 22,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3277,8 +3277,8 @@
     {
       "id": "numeral-case-agreement",
       "label": "Согласование числительных с существительными по падежу, роду и числу",
-      "status": "partial",
-      "evidence": "russian-grammar.js; morphology-engine.js"
+      "status": "implemented",
+      "evidence": "russian-grammar.js: формы числительных 1–10 по шести падежам, выбор падежа/числа существительного и согласование определения; составные числа без явных форм не склоняются."
     },
     {
       "id": "preposition-government",
@@ -3326,7 +3326,7 @@
       "id": "coordination-agreement",
       "label": "Согласование при координации именных и предикативных групп",
       "status": "partial",
-      "evidence": "russian-grammar.js"
+      "evidence": "russian-grammar.js: координация NP/CN и согласование лица/числа; смешанное родовое согласование и полная координация предикативных групп остаются частичными."
     },
     {
       "id": "question-constructions",

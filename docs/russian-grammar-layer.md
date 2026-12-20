@@ -197,3 +197,8 @@
 - Извлечение дополнения унифицировано через индекс пропуска: V2/V3, V2V/V2S/V2Q/V2A, вопросительные и относительные конструкции восстанавливают исходную позицию аргумента.
 - `SlashPrep` больше не создаёт фиктивный пропуск: он требует совпадающую предложную валентность в VP, удаляет именно её и сохраняет падеж, предлог, позицию и обстоятельства. При заполнении аргумент возвращается в исходную позицию.
 - SlashVS с вложенным клаузальным пропуском остаётся частичным; формы местоимения не угадываются, если морфология не может их построить.
+
+
+### Package 37 — coordination and cardinal case agreement
+
+Coordinated CN nodes are realized as inflected NP members in the requested case. Cardinal numerals 1–10 receive explicit case forms, with counted noun and adjective case/number selected for nominative, accusative and oblique contexts. Surface-only NPs are accepted outside nominative only when their source explicitly marks the matching case; an unreachable duplicate branch was removed. Compound numeral oblique forms remain unavailable unless supplied lexically.

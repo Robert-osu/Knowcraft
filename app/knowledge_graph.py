@@ -2560,7 +2560,6 @@ def detect_fact_conflicts(facts: list[GraphFact], db: Session) -> dict[str, Any]
 def list_fact_conflicts(db: Session = Depends(get_db)):
     """Separate confirmed contradictions from unverified claims needing review."""
     facts = db.scalars(select(GraphFact).where(
-        GraphFact.valid_to.is_(None),
         GraphFact.status.in_({"verified", "unverified"}),
     ).order_by(GraphFact.recorded_at.asc())).all()
     return detect_fact_conflicts(facts, db)

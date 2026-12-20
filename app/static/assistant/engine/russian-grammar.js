@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=3";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "Det", "Num", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP", "AdvCl", "Participle", "Gerund"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "Det", "Num", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP", "AdvCl", "Participle", "Gerund"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -800,17 +800,43 @@
   }
 
   function mkReflVP(transitiveVerb, options = {}) {
-    if (transitiveVerb?.category !== "V2") return null;
-    const frame = transitiveVerb.complements[0];
-    const reflexiveObject = node("NP", {
-      reflexivePronoun: true,
-      grammaticalCase: frame.case,
-      agreement: Object.freeze({ person: 3, number: "singular", gender: "masculine" }),
-      animate: true
-    });
-    return mkVP(transitiveVerb, [reflexiveObject], options);
+    const slash = transitiveVerb?.category === "VPSlash" ? transitiveVerb
+      : transitiveVerb?.category === "V2" ? mkSlashV2a(transitiveVerb) : null;
+    if (!slash) return null;
+    const reflexiveObject = mkNP("себя", { grammaticalCase: slash.gap.case, agreement: { person: 3, number: "singular" }, animate: true });
+    return mkComplSlash(slash, reflexiveObject);
   }
 
+  function mkAdvVP(vp, adverb, options = {}) {
+    if (vp?.category !== "VP" || !["Adv", "PP", "AdvCl", "Gerund"].includes(adverb?.category)) return null;
+    const item = adverb.category === "AdvCl"
+      ? interpretComparisonResultClause(interpretPurposeClause(interpretDiscourseClause(interpretConditionalClause(interpretTemporalClause(adverb, vp.features), vp.features), vp.features), vp.features), vp.features)
+      : adverb;
+    return node("VP", { ...vp, adverbials: Object.freeze([...(vp.adverbials || []), item]) });
+  }
+  function mkExtAdvVP(vp, adverb) {
+    if (vp?.category !== "VP" || !["Adv", "PP", "AdvCl"].includes(adverb?.category)) return null;
+    return node("VP", { ...vp, adverbials: Object.freeze([...(vp.adverbials || []), Object.freeze({ ...adverb, extended: true })]) });
+  }
+  function mkAdVVP(adverb, vp) {
+    if (adverb?.category !== "AdV" || vp?.category !== "VP") return null;
+    return node("VP", { ...vp, adverbials: Object.freeze([Object.freeze({ category: "Adv", text: adverb.text, scope: "preverbal" }), ...(vp.adverbials || [])]) });
+  }
+  function mkAdvVPSlash(slash, adverb) {
+    if (slash?.category !== "VPSlash" || !["Adv", "PP"].includes(adverb?.category)) return null;
+    return node("VPSlash", { ...slash, adverbials: Object.freeze([...(slash.adverbials || []), adverb]) });
+  }
+  function mkAdVVPSlash(adverb, slash) {
+    if (adverb?.category !== "AdV" || slash?.category !== "VPSlash") return null;
+    return node("VPSlash", { ...slash, adverbials: Object.freeze([Object.freeze({ category: "Adv", text: adverb.text, scope: "preverbal" }), ...(slash.adverbials || [])]) });
+  }
+  function mkCompAdv(adverb) {
+    return adverb?.category === "Adv" ? node("Comp", { complement: adverb, copula: "explicit" }) : null;
+  }
+  function mkUseComp(comp) {
+    if (comp?.category !== "Comp") return null;
+    return node("VP", { verb: mkV("быть"), complements: Object.freeze([comp.complement]), adverbials: Object.freeze([]), postModifiers: Object.freeze([]), features: normalizeFeatures({ tense: "present", voice: "active" }), copularComplement: true });
+  }
   function mkVP(verb, complements = [], options = {}) {
     if (!verb || !["V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A"].includes(verb.category)) return null;
     const frames = verb.category === "V" ? [] : verb.complements;
@@ -1066,7 +1092,7 @@
     loadValencyLexicon,
     getVerb,
     mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkNum, mkNumCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
-    mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
+    mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation,
     resolveComparisonRelation, resolveResultRelation,
     realizeNP, realizePP

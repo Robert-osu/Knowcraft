@@ -554,6 +554,10 @@ def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[s
                 rule_expression = rule_value.get("expression") if isinstance(rule_value, dict) else None
                 premise_ids = load_json(derivation.premise_fact_ids_json, [])
                 if rule_fact is None or rule_fact.valid_to is not None:
+                    record_revision(db, "derivation", derivation.id, "recheck", {
+                        "status": "unknown", "reason": "rule-missing-or-retired",
+                        "triggered_by": sorted(changed_fact_ids),
+                    }, "logic_engine")
                     proof_states.append(("unknown", 0.0))
                     continue
                 if rule_fact.status != "verified":
@@ -562,6 +566,11 @@ def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[s
                         else "unknown" if rule_fact.status == "unknown"
                         else "unverified"
                     )
+                    record_revision(db, "derivation", derivation.id, "recheck", {
+                        "status": rule_status, "reason": "rule-status-changed",
+                        "rule_fact_id": rule_fact.id,
+                        "triggered_by": sorted(changed_fact_ids),
+                    }, "logic_engine")
                     proof_states.append((rule_status, 0.0))
                     continue
                 try:
@@ -575,9 +584,19 @@ def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[s
                         conclusion,
                         resolve_fact=lambda fact_id: _resolve_verified_fact(db, fact_id),
                     )
-                except (HTTPException, FormulaValidationError, TypeError, ValueError):
+                except (HTTPException, FormulaValidationError, TypeError, ValueError) as error:
+                    record_revision(db, "derivation", derivation.id, "recheck", {
+                        "status": "disputed", "reason": "invalid-rule-formula",
+                        "error": str(error), "triggered_by": sorted(changed_fact_ids),
+                    }, "logic_engine")
                     proof_states.append(("disputed", 0.0))
                     continue
+                record_revision(db, "derivation", derivation.id, "recheck", {
+                    "status": entailment["status"], "result": entailment,
+                    "rule_fact_id": rule_fact.id,
+                    "premise_fact_ids": premise_ids,
+                    "triggered_by": sorted(changed_fact_ids),
+                }, "logic_engine")
                 if entailment["status"] == "entailed":
                     trusted_facts = [rule_fact, *[
                         db.get(GraphFact, premise_id) for premise_id in premise_ids
@@ -1316,6 +1335,10 @@ def get_fact_derivations(fact_id: str, db: Session = Depends(get_db)):
         dependencies = db.scalars(select(GraphDependency).where(
             GraphDependency.derivation_id == derivation.id
         )).all()
+        derivation_revisions = db.scalars(select(GraphRevision).where(
+            GraphRevision.entity_type == "derivation",
+            GraphRevision.entity_key == derivation.id,
+        ).order_by(GraphRevision.recorded_at.asc())).all()
         result.append({
             "id": derivation.id,
             "active": derivation.active,
@@ -1323,6 +1346,12 @@ def get_fact_derivations(fact_id: str, db: Session = Depends(get_db)):
             "proof": load_json(derivation.proof_json, {}),
             "rule_fact_id": derivation.rule_fact_id,
             "proof_premise_fact_ids": load_json(derivation.premise_fact_ids_json, []),
+            "history": [{
+                "operation": item.operation,
+                "payload": load_json(item.payload_json, {}),
+                "actor": item.actor,
+                "recorded_at": item.recorded_at,
+            } for item in derivation_revisions],
             "premises": [
                 serialize_fact(item, db.get(GraphNode, item.subject_id))
                 for dependency in dependencies

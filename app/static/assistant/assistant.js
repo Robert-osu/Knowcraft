@@ -416,7 +416,7 @@
     // Greetings are conversational turns, never topic echoes or knowledge queries.
     // Handle them before typo correction and context restoration to keep the reply instant.
     const greetingText = question.toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z]+/gi, " ").trim().replace(/\\s+/g, " ");
+      .replace(/[^а-яa-z]+/gi, " ").trim().replace(/\s+/g, " ");
     if (/^(?:привет|приветик|здравствуй|здравствуйте|хай|хей|доброе утро|добрый день|добрый вечер)$/.test(greetingText)) {
       pendingUnverifiedAnswer = null;
       const answer = "Привет! Я на связи. Можешь спросить меня о Knowcraft или просто поболтать.";

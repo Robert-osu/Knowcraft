@@ -94,6 +94,17 @@ class DerivedEvidenceTests(unittest.TestCase):
         self.assertEqual(self.db.get(GraphFact, "derived-1").status, "unverified")
         self.assertEqual(self.db.get(GraphFact, "derived-2").status, "unverified")
 
+    def test_fact_change_automatically_recalculates_dependents_on_commit(self):
+        self.add_fact(fact("source", "source"))
+        self.add_fact(fact("derived", "derived"))
+        self.add_derivation("derived", atom("source"), ["source"])
+        self.db.commit()
+
+        self.db.get(GraphFact, "source").status = "unverified"
+        self.db.commit()
+
+        self.assertEqual(self.db.get(GraphFact, "derived").status, "unverified")
+
     def test_or_alternative_keeps_conclusion_supported(self):
         self.add_fact(fact("source-a", "source-a", confidence=0.6))
         self.add_fact(fact("source-b", "source-b", confidence=0.8))

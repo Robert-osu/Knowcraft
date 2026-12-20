@@ -282,17 +282,17 @@
     }
     const recentFacts = [...facts.values()].slice(-8);
     const factGroups = [
-      { kind: "goal", label: "Ты стремишься" },
+      { kind: "goal", label: "Ты хочешь" },
       { kind: "preference", label: "Ты предпочитаешь" },
-      { kind: "fact", label: "Ты рассказывал" },
-      { kind: "identity", label: "Ты уточнял о себе" },
-      { kind: "correction", label: "Ты отдельно уточнил" }
+      { kind: "fact", label: "Ты рассказывал, что" },
+      { kind: "identity", label: "Ты уточнял, что" },
+      { kind: "correction", label: "Ты уточнил, что" }
     ];
     const factEssence = factGroups.map(group => {
       const item = [...recentFacts].reverse().find(fact => fact.kind === group.kind);
       if (!item) return "";
       const detail = String(item.value || item.text || "").replace(/[.!?]+$/u, "").trim();
-      return detail ? group.label + ", что " + detail : "";
+      return detail ? group.label + " " + detail : "";
     }).filter(Boolean).slice(0, 3);
     if (factEssence.length) return factEssence.join("; ") + ".";
     if (!candidates.length) return "";

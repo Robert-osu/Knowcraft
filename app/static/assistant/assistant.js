@@ -461,7 +461,6 @@
     if (handlePendingUnverifiedReply(question)) return;
 
     const contextStartedAt = monotonicNow();
-    const understoodQuestion = correction.text || question;
     const topicEchoQuestion = resolveTopicEcho(understoodQuestion);
     const contextualQuestionForRouting = resolveEllipticalQuestion(understoodQuestion) || topicEchoQuestion;
     recordStageTiming("contextResolution", contextStartedAt);

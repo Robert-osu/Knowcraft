@@ -207,3 +207,11 @@ Coordinated CN nodes are realized as inflected NP members in the requested case.
 ### Package 38 — coordinated phrase agreement and interrogative adverbs
 
 Coordinated NP animacy now remains animate when at least one conjunct is animate, preserving animate-accusative behavior in mixed groups. Coordinated CNs use plural agreement for «и» and the final conjunct's agreement for «или», defaulting to singular when the final CN has no explicit number; animacy is carried from the members. The existing `mkConjIAdv` constructor now has a realization path that recursively realizes and joins all members.
+
+
+### Пассивный залог и возвратная частица (пакет 39)
+
+- `PassV2` по-прежнему принимает только переходный `V2` с невозвратным лексическим глаголом; `ReflVP` заполняет типизированную незаполненную валентность возвратным местоимением в падеже рамки.
+- Выбор частицы пассивной формы перенесён из проверки лица/времени в общее фонологическое правило: после гласной выводится `-сь`, после согласной — `-ся`.
+- Правило применяется к настоящему, прошедшему и аналитическому будущему времени. Например, оно не добавляет ошибочное `-ся` к формам типа «строилась» и корректно обрабатывает «строится» / «будет строиться».
+- Это исправление русской реализации пассивной конструкции GF, а не расширение её семантики. Пассивный агент и полная система страдательных причастий остаются за пределами текущего покрытия.

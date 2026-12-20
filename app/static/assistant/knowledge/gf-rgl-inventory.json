@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 23,
+  "version": 24,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3470,7 +3470,7 @@
       "id": "passive-reflexive-constructions",
       "label": "Пассивный залог PassV2 и возвратное дополнение ReflVP",
       "status": "partial",
-      "evidence": "russian-grammar.js: mkPassV2, mkReflVP; syntax-generator.js: reflexive passive realization. Passive reflexive constructions are represented; complete GF passive paradigms and agent phrases remain incomplete."
+      "evidence": "russian-grammar.js: mkPassV2 accepts only non-reflexive transitive V2; mkReflVP fills an explicitly typed VPSlash gap with a reflexive pronoun. syntax-generator.js: passive reflexive particle selection follows the final phoneme of the finite/analytic verb form (-сь after vowels, -ся after consonants), including past, imperative and analytic future forms. Full passive agent phrases and participial voice paradigms remain incomplete."
     },
     {
       "id": "verb-question-complement-family",
@@ -4097,6 +4097,17 @@
       "limitations": [
         "The transfer uses numeric-value composition rather than the full GF place/form tables; inflection of compound numerals in all grammatical cases, fractional thousand/million expressions and ordinal paradigms remain incomplete.",
         "The highest abstract GF billion-scale constructors are represented in the AST but are not accepted by the top-level Numeral constructor, which follows the Russian abstract module's 1..999999 range."
+      ]
+    },
+    {
+      "version": 39,
+      "modules": [
+        "Verb / passive voice / reflexive constructions / valency"
+      ],
+      "summary": "Corrected the Russian reflexive passive particle rule at the shared realization point: -сь follows a vowel-final finite or analytic verb form, -ся follows a consonant-final form. The rule covers present, past and analytic future outputs without person/tense-specific exceptions. Existing typed constraints remain: PassV2 requires a non-reflexive transitive V2; ReflVP fills a licensed VPSlash gap with a case-matched reflexive pronoun.",
+      "limitations": [
+        "Passive agent phrases and complete GF participial passive paradigms remain incomplete.",
+        "The passive remains the Russian reflexive-passive strategy; no unsupported short passive forms or lexical alternations are guessed."
       ]
     }
   ]

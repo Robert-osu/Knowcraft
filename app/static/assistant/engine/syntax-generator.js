@@ -38,6 +38,15 @@
     return parts.slice(0, -1).join(", ") + " " + conjunction + " " + parts[parts.length - 1];
   }
 
+  function appendReflexiveParticle(form) {
+    const value = String(form || "");
+    const match = value.match(/\\S+$/u);
+    if (!match) return null;
+    const word = match[0];
+    const particle = /[аеёиоуыэюя]$/iu.test(word) ? "сь" : "ся";
+    return value.slice(0, -word.length) + word + particle;
+  }
+
   async function realizeVerbPhrase(vp, agreement = { person: 3, number: "singular", gender: "masculine" }) {
     if (vp?.category === "ConjVP") {
       const parts = [];
@@ -96,7 +105,8 @@
 
     if (!finiteVerb) return null;
     if (vp.passiveConstruction === "reflexive") {
-      finiteVerb += features.tense === "present" && person === 1 && number === "singular" ? "сь" : "ся";
+      finiteVerb = appendReflexiveParticle(finiteVerb);
+      if (!finiteVerb) return null;
     }
     const adverbials = [];
     for (const adverbial of vp.adverbials) {

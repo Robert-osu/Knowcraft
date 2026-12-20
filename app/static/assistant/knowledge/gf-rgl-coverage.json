@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 38,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=23",
+  "version": 39,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=24",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -69,8 +69,6 @@
       "Minor noun cases are supported by the paradigm schema but are not yet populated in the current lexicon.",
       "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated.",
       "Verb principalParts support GF I/I'/II present endings and explicit past/imperative stems. Future tense now selects analytic быть + infinitive for imperfectives and synthetic personal forms for perfectives; perfective forms are not exposed as present tense. Complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
-      "Russian PassV2 and ReflVP constructions are represented in the typed grammar. Reflexive passive forms are generated from finite verb forms; passive agent phrases and the complete GF passive paradigm remain incomplete.",
-      "Passive GF coverage is partial: PassV2 reflexive passive forms and ReflVP reflexive objects are implemented, but passive agent phrases, full voice alternations, and slash-complement generality are not.",
       "Verb valency now has typed VQ/V2Q and VPSlash gap constructions for V2/V3/V2V/V2S/V2Q/V2A, plus ComplSlash, SlashVV, ReflVP, and VP/VPSlash adverbial attachment. VPSlashPrep gap completion and full lexical valency coverage remain incomplete.",
       "Adjective comparison, A2 government, reflexive complements, degree modifiers and embedded sentential complements are represented. Comparative and superlative forms are only generated when the lexicon supplies them; no productive forms are guessed.",
       "Adverb formation from adjectives depends on explicit short neuter adjective forms. Comparative adverbs, prepositional adverbials and subordinate clauses are structurally supported, but lexical coverage is incomplete.",
@@ -84,7 +82,8 @@
       "Imperfective future is realized as a multiword auxiliary construction; token-level analyzeWord does not yet analyze the full auxiliary phrase as one syntactic unit. Irregular lexical paradigms must supply explicit forms when they do not follow the productive principal-part model.",
       "Past verb forms accept validated lexical pastForms and pastStems in principalParts; legacy past/pastStem fields remain supported. Derived perfective gerunds use explicit masculine past forms when available, and explicit null derivative values suppress unsupported forms.",
       "Active-present and passive-past participles accept exact lexical lemma overrides and exact short passive forms. Automatic passive-past formation remains limited to validated productive conjugation classes; lexical transitivity and semantics still require explicit annotation.",
-      "Nominal construction support includes coordinated CN realization, cardinal declension for 1–10 and case/number agreement of counted nouns; compound, collective and fractional numerals remain incomplete."
+      "Nominal construction support includes coordinated CN realization, cardinal declension for 1–10 and case/number agreement of counted nouns; compound, collective and fractional numerals remain incomplete.",
+      "Russian PassV2 and ReflVP use typed transitive/reflexive valency constraints. Reflexive passive suffix selection is phonologically shared: -сь after vowel-final verb forms and -ся after consonant-final forms, including past and analytic future. Passive agent phrases and complete GF participial passive paradigms remain incomplete."
     ]
   },
   "measurement": {
@@ -426,6 +425,16 @@
       "limitations": [
         "Coordination agreement remains partial for mixed-gender, semantic and collective agreement outside the implemented person/number/animacy rules.",
         "IAdv coordination supports the existing «и»/«или» constructor forms; punctuation and discourse-sensitive conjunction choice remain basic."
+      ]
+    },
+    {
+      "version": 39,
+      "modules": [
+        "Verb / passive voice / reflexive constructions / valency"
+      ],
+      "summary": "Fixed reflexive passive suffix selection for all finite forms using the final segment of the realized verb form; preserved typed PassV2 and ReflVP valency constraints.",
+      "limitations": [
+        "Passive agent phrases and full participial passive paradigms remain incomplete; mechanism coverage remains partial."
       ]
     }
   ]

@@ -1359,9 +1359,10 @@
         ? await realizePP(modifier)
         : modifier.category === "Participle"
           ? await root.syntaxGenerator?.realizeParticiple(modifier, np.agreement, targetCase)
-          : await root.syntaxGenerator?.realizeAP(modifier, np.agreement, targetCase);
+          : modifier.category === "Adv" ? modifier.text
+            : await root.syntaxGenerator?.realizeAP(modifier, np.agreement, targetCase);
       if (!text) return null;
-      realized += " " + text;
+      realized += (modifier.extended ? ", " : " ") + text;
     }
     for (const apposition of np.cn?.appositions || []) {
       const text = await realizeNP(apposition, targetCase);

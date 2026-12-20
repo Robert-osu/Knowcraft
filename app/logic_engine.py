@@ -250,3 +250,120 @@ def truth_label(value: TruthValue) -> str:
     if value is None:
         return "unknown"
     raise TypeError("Truth value must be True, False, or None.")
+
+
+def check_entailment(
+    premises: list[dict[str, Any]],
+    conclusion: dict[str, Any],
+    *,
+    resolve_fact: FactResolver | None = None,
+    max_atoms: int = 16,
+) -> dict[str, Any]:
+    """Check propositional entailment by exhaustive model enumeration.
+
+    A conclusion is entailed only when every model satisfying all premises
+    and every verified fact assignment also makes the conclusion true.
+    Unknown facts remain free variables. Inconsistent premises are reported
+    separately and never treated as proof.
+    """
+    if not isinstance(premises, list) or not premises:
+        raise FormulaValidationError("At least one premise is required.")
+    for premise in premises:
+        validate_formula(premise)
+    validate_formula(conclusion)
+
+    variables: dict[str, None] = {}
+    fixed: dict[str, bool] = {}
+
+    def collect(node: dict[str, Any]) -> None:
+        kind = node["type"]
+        if kind == "atom":
+            if "fact_id" in node:
+                key = "fact:" + node["fact_id"]
+                value = resolve_fact(node["fact_id"]) if resolve_fact else None
+            else:
+                import json
+                key = "claim:" + json.dumps(node["claim"], ensure_ascii=False, sort_keys=True)
+                value = True if node["evidence"]["status"] == "verified" else None
+            if value is not None:
+                if key in fixed and fixed[key] is not value:
+                    fixed[key] = None
+                else:
+                    fixed[key] = value
+            variables[key] = None
+            return
+        if kind == "not":
+            collect(node["child"])
+            return
+        for child in node["children"]:
+            collect(child)
+
+    for premise in premises:
+        collect(premise)
+    collect(conclusion)
+
+    # Conflicting resolver assignments cannot be silently collapsed.
+    if any(value is None for value in fixed.values()):
+        return {
+            "status": "inconsistent-premises",
+            "entailed": False,
+            "models_checked": 0,
+            "variables": sorted(variables),
+            "reason": "conflicting-verified-assignments",
+        }
+
+    free_keys = [key for key in variables if key not in fixed]
+    if len(free_keys) > max_atoms:
+        raise FormulaValidationError(
+            f"Entailment check exceeds the maximum of {max_atoms} unknown atoms."
+        )
+
+    def evaluate(node: dict[str, Any], assignment: dict[str, bool]) -> bool:
+        kind = node["type"]
+        if kind == "atom":
+            if "fact_id" in node:
+                key = "fact:" + node["fact_id"]
+                known = resolve_fact(node["fact_id"]) if resolve_fact else None
+            else:
+                import json
+                key = "claim:" + json.dumps(node["claim"], ensure_ascii=False, sort_keys=True)
+                known = True if node["evidence"]["status"] == "verified" else None
+            return known if known is not None else assignment[key]
+        if kind == "not":
+            return not evaluate(node["child"], assignment)
+        values = [evaluate(child, assignment) for child in node["children"]]
+        return all(values) if kind == "and" else any(values)
+
+    satisfying = 0
+    conclusion_true = 0
+    conclusion_false = 0
+    for mask in range(1 << len(free_keys)):
+        assignment = dict(fixed)
+        assignment.update({
+            key: bool(mask & (1 << index))
+            for index, key in enumerate(free_keys)
+        })
+        if all(evaluate(premise, assignment) for premise in premises):
+            satisfying += 1
+            if evaluate(conclusion, assignment):
+                conclusion_true += 1
+            else:
+                conclusion_false += 1
+
+    if satisfying == 0:
+        status = "inconsistent-premises"
+    elif conclusion_false == 0:
+        status = "entailed"
+    elif conclusion_true == 0:
+        status = "refuted"
+    else:
+        status = "undetermined"
+
+    return {
+        "status": status,
+        "entailed": status == "entailed",
+        "models_checked": satisfying,
+        "conclusion_true_models": conclusion_true,
+        "conclusion_false_models": conclusion_false,
+        "variables": sorted(variables),
+    }

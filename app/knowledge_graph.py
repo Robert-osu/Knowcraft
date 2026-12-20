@@ -13,7 +13,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, select
+from sqlalchemy import Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, event, inspect as sa_inspect, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .database import Base, get_db
@@ -399,19 +399,19 @@ def evaluate_formula_expression(expression: dict[str, Any], db: Session) -> dict
 
 
 def _proof_dependency_ids(tree: dict[str, Any]) -> list[str]:
-    """Collect only leaves belonging to one sufficient proof of a true result."""
-    if tree.get("truth") != "true":
-        return []
+    """Collect leaves in one sufficient proof, including verified false leaves under NOT."""
     node_type = tree.get("type")
+    truth = tree.get("truth")
     if node_type == "atom":
         fact_id = tree.get("fact_id")
-        return [fact_id] if fact_id else []
+        return [fact_id] if fact_id and truth in {"true", "false"} else []
     if node_type == "not":
-        return _proof_dependency_ids(tree.get("child") or {})
+        child = tree.get("child") or {}
+        return _proof_dependency_ids(child) if child.get("truth") in {"true", "false"} else []
     children = tree.get("children") or []
-    if node_type == "and":
+    if node_type == "and" and truth == "true":
         selected = children
-    elif node_type == "or":
+    elif node_type == "or" and truth == "true":
         relevant = tree.get("relevant_children") or []
         selected = [children[relevant[0]]] if relevant else []
     else:
@@ -420,7 +420,6 @@ def _proof_dependency_ids(tree: dict[str, Any]) -> list[str]:
     for child in selected:
         result.extend(_proof_dependency_ids(child))
     return list(dict.fromkeys(result))
-
 
 def _fact_truth(fact: GraphFact) -> bool | None:
     if fact.status != "verified":
@@ -434,6 +433,7 @@ def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[s
     if not changed_fact_ids:
         return []
     affected_derivations: set[str] = set()
+    ordered_derived_ids: list[str] = []
     frontier = set(changed_fact_ids)
     visited_facts = set(frontier)
     while frontier:
@@ -448,16 +448,12 @@ def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[s
             affected_derivations.add(derivation.id)
             if derivation.derived_fact_id not in visited_facts:
                 visited_facts.add(derivation.derived_fact_id)
+                ordered_derived_ids.append(derivation.derived_fact_id)
                 next_frontier.add(derivation.derived_fact_id)
         frontier = next_frontier
 
     changed: list[str] = []
-    derived_ids = {
-        db.get(GraphDerivation, derivation_id).derived_fact_id
-        for derivation_id in affected_derivations
-        if db.get(GraphDerivation, derivation_id) is not None
-    }
-    for derived_id in derived_ids:
+    for derived_id in ordered_derived_ids:
         fact = db.get(GraphFact, derived_id)
         if fact is None:
             continue
@@ -508,6 +504,21 @@ def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[s
             }, "logic_engine")
             changed.append(fact.id)
     return changed
+
+
+def _recalculate_after_fact_change(session: Session, flush_context: Any, instances: Any) -> None:
+    changed_ids: set[str] = set()
+    for instance in session.dirty:
+        if not isinstance(instance, GraphFact):
+            continue
+        state = sa_inspect(instance)
+        if any(state.attrs[field].history.has_changes() for field in ("status", "confidence", "value_json")):
+            changed_ids.add(instance.id)
+    if changed_ids:
+        recalculate_derived_facts(session, changed_ids)
+
+
+event.listen(Session, "before_flush", _recalculate_after_fact_change)
 
 
 def serialize_formula(formula: GraphFormula, db: Session) -> dict[str, Any]:

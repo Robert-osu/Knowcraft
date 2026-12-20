@@ -2,29 +2,14 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 1;
+  const VERSION = 2;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=2";
 
-  // GF is treated as an external grammar contract. This adapter translates
-  // constructor/category names into the existing Knowcraft grammar API;
-  // it deliberately does not implement morphology or syntax itself.
-  const CATEGORY_MAP = Object.freeze({
-    N: "N", A: "A", A2: "A2", Pron: "Pron", Det: "Det", Num: "Num",
-    N2: "N2", N3: "N3", CN: "CN", NP: "NP", Prep: "Prep", PP: "PP",
-    Adv: "Adv", V: "V", V2: "V2", V3: "V3", VV: "VV", VS: "VS",
-    VA: "VA", V2V: "V2V", V2S: "V2S", V2A: "V2A", VP: "VP",
-    Comp: "Comp", Cl: "Cl", S: "S", IP: "IP", IAdv: "IAdv",
-    RP: "RP", RCl: "RCl", QCl: "QCl", QS: "QS", AP: "AP",
-    AdvCl: "AdvCl", Participle: "Participle", Gerund: "Gerund",
-    // GF categories with no first-class Knowcraft equivalent yet.
-    Predet: null, Quant: null, Card: null, Ord: null, DAP: null,
-    Numeral: null, Digits: null, Decimal: null, Conj: null, Subj: null,
-    IDet: null, IQuant: null, IComp: null, ClSlash: null, SSlash: null,
-    VPSlash: null, RS: null, Imp: null, Utt: null, Phr: null, Text: null
-  });
-
+  // Only mappings whose input/output shape is compatible are callable here.
+  // Broader GF constructors remain inventoried until an explicit translator
+  // is implemented; a similarly named API method is not enough.
   const CONSTRUCTOR_MAP = Object.freeze({
     UseN: "mkCN",
-    UsePron: "mkNP",
     ComplN2: "mkComplN2",
     ComplN3: "mkComplN3",
     RelCN: "mkRelCN",
@@ -33,28 +18,28 @@
     IdRP: "mkRP",
     UseV: "mkVP",
     ComplA2: "mkComplA2",
-    PrepNP: "mkPP",
-    ConjNP: "mkConjNP",
-    ConjAP: "mkConjAP",
-    ConjS: "mkConjS"
+    PrepNP: "mkPP"
   });
 
   const MODULES = Object.freeze({
-    Noun: ["nominal-phrases", "determiners", "possessives", "relational-nouns", "nominal-modifiers"],
-    Verb: ["valency-frames", "complement-types", "verb-phrases", "passive", "reflexive", "slash-complements"],
-    Adjective: ["adjective-phrases", "comparison", "adjective-complements", "degree-modifiers"],
-    Adverb: ["adverbial-phrases", "prepositional-phrases", "comparative-adverbs", "subordinate-adverbials"],
-    Numeral: ["cardinals", "ordinals", "digit-strings", "decimals", "numeral-agreement"],
-    Sentence: ["clauses", "sentence-forms", "imperatives", "embedded-clauses", "ellipsis-and-slash"],
-    Question: ["polar-questions", "wh-questions", "interrogative-pronouns", "interrogative-adverbs", "multi-wh"],
-    Relative: ["relative-clauses", "relative-pronouns", "relative-complements"],
-    Conjunction: ["coordination", "correlative-coordination", "agreement-in-coordination"],
-    Phrase: ["utterances", "vocatives", "polite-imperatives"],
-    Text: ["punctuation", "multi-sentence-text"],
-    Structural: ["closed-class-lexicon", "pronouns", "prepositions", "subordinators"],
-    Idiom: ["existentials", "impersonals", "clefts", "progressives", "self-constructions"],
-    Tense: ["tense", "aspectual-anteriority", "polarity", "conditional-mood"]
+    Noun: ["noun phrases", "determiners", "possessives", "relational nouns", "nominal modifiers"],
+    Verb: ["valency frames", "complement types", "verb phrases", "passive", "reflexive", "slash complements"],
+    Adjective: ["adjective phrases", "comparison", "adjective complements", "degree modifiers"],
+    Adverb: ["adverbial phrases", "prepositional phrases", "comparative adverbs", "subordinate adverbials"],
+    Numeral: ["cardinals", "ordinals", "digit strings", "decimals", "numeral agreement"],
+    Sentence: ["clauses", "sentence forms", "imperatives", "embedded clauses", "slash constructions"],
+    Question: ["polar questions", "wh questions", "interrogative pronouns", "interrogative adverbs", "multi-wh"],
+    Relative: ["relative clauses", "relative pronouns", "relative complements"],
+    Conjunction: ["coordination", "correlative coordination", "agreement in coordination"],
+    Phrase: ["utterances", "vocatives", "polite imperatives"],
+    Text: ["punctuation", "multi-sentence text"],
+    Structural: ["closed-class lexicon", "pronouns", "prepositions", "subordinators"],
+    Idiom: ["existentials", "impersonals", "clefts", "progressives", "self constructions"],
+    Tense: ["tense", "aspectual anteriority", "polarity", "conditional mood"],
+    Names: ["given names", "surnames", "geographical names"]
   });
+
+  let inventoryPromise = null;
 
   function getApi() {
     const grammar = root.russianGrammar;
@@ -63,56 +48,110 @@
   }
 
   function resolveCategory(gfCategory) {
-    if (!Object.prototype.hasOwnProperty.call(CATEGORY_MAP, gfCategory)) {
-      return { status: "unknown", gfCategory, knowcraftCategory: null };
-    }
-    const knowcraftCategory = CATEGORY_MAP[gfCategory];
+    const api = root.russianGrammar;
+    const available = Array.isArray(api?.categories) && api.categories.includes(gfCategory);
     return {
-      status: knowcraftCategory ? "mapped" : "not-implemented",
       gfCategory,
-      knowcraftCategory
+      knowcraftCategory: available ? gfCategory : null,
+      status: available ? "partial" : "missing"
     };
   }
 
   function resolveConstructor(gfConstructor) {
     const method = CONSTRUCTOR_MAP[gfConstructor] || null;
     const api = root.russianGrammar;
+    const available = Boolean(method && typeof api?.[method] === "function");
     return {
       gfConstructor,
       method,
-      status: !method ? "not-mapped" : typeof api?.[method] === "function" ? "available" : "api-unavailable"
+      status: available ? "partial" : "missing",
+      reason: available
+        ? "Native API bridge exists; full GF argument and semantic equivalence is not yet certified."
+        : "No verified direct constructor bridge."
     };
   }
 
   function construct(gfConstructor, ...args) {
     const resolution = resolveConstructor(gfConstructor);
-    if (resolution.status !== "available") {
+    if (resolution.status !== "partial") {
       return { ok: false, ...resolution, value: null };
     }
-    return {
-      ok: true,
-      ...resolution,
-      value: getApi()[resolution.method](...args)
-    };
+    const value = getApi()[resolution.method](...args);
+    return { ok: value != null, ...resolution, value: value ?? null };
+  }
+
+  async function loadInventory() {
+    if (!inventoryPromise) {
+      inventoryPromise = fetch(INVENTORY_URL, {
+        credentials: "same-origin",
+        cache: "no-cache"
+      }).then(async response => {
+        if (!response.ok) throw new Error("GF RGL inventory unavailable: " + response.status);
+        const data = await response.json();
+        if (data?.schema !== "knowcraft.gf-rgl-inventory" || !Array.isArray(data.modules)
+          || !Array.isArray(data.categories) || !Array.isArray(data.mechanisms)) {
+          throw new Error("Invalid GF RGL inventory.");
+        }
+        return data;
+      }).catch(error => {
+        inventoryPromise = null;
+        throw error;
+      });
+    }
+    return inventoryPromise;
+  }
+
+  async function loadCoverage() {
+    const inventory = await loadInventory();
+    const api = getApi();
+    const constructors = inventory.modules.flatMap(module => module.declarations.map(item => ({
+      ...item,
+      module: module.name,
+      ...resolveConstructor(item.name)
+    })));
+    const categories = inventory.categories.map(item => ({
+      ...item,
+      ...resolveCategory(item.name)
+    }));
+    const count = (items, status) => items.filter(item => item.status === status).length;
+    const mechanisms = inventory.mechanisms;
+    const weighted = (items, key = "status") => Number((
+      (items.filter(item => item[key] === "implemented").length
+        + items.filter(item => item[key] === "partial").length * 0.5)
+      / Math.max(1, items.length) * 100
+    ).toFixed(2));
+    const moduleStatuses = inventory.modules.map(module => ({
+      name: module.name,
+      nativeStatus: module.nativeStatus,
+      bridgeStatus: module.bridgeStatus,
+      constructorCount: module.declarations.length
+    }));
+    return Object.freeze({
+      schema: "knowcraft.gf-rgl-coverage-report",
+      version: VERSION,
+      upstream: inventory.upstream,
+      counts: {
+        constructors: { total: constructors.length, implemented: count(constructors, "implemented"), partial: count(constructors, "partial"), missing: count(constructors, "missing"), weightedPercent: weighted(constructors) },
+        categories: { total: categories.length, implemented: count(categories, "implemented"), partial: count(categories, "partial"), missing: count(categories, "missing"), weightedPercent: weighted(categories) },
+        mechanisms: { total: mechanisms.length, implemented: count(mechanisms, "implemented"), partial: count(mechanisms, "partial"), missing: count(mechanisms, "missing"), weightedPercent: weighted(mechanisms) }
+      },
+      modules: moduleStatuses,
+      constructors,
+      categories,
+      mechanisms,
+      nativeApiCategories: Array.isArray(api.categories) ? api.categories.slice() : []
+    });
   }
 
   function inspect() {
-    const api = root.russianGrammar;
-    const categories = Object.keys(CATEGORY_MAP).map(resolveCategory);
-    const constructors = Object.keys(CONSTRUCTOR_MAP).map(resolveConstructor);
     return Object.freeze({
       schema: "knowcraft.gf-rgl-adapter",
       version: VERSION,
       source: "GrammaticalFramework/gf-rgl",
       language: "Russian",
       runtime: "native-knowcraft",
-      categories,
-      constructors,
-      modules: Object.keys(MODULES).map(name => ({
-        name,
-        domains: MODULES[name],
-        status: api ? "inventory-in-progress" : "api-unavailable"
-      }))
+      constructorMappings: Object.keys(CONSTRUCTOR_MAP).map(resolveConstructor),
+      modules: Object.keys(MODULES).map(name => ({ name, domains: MODULES[name] }))
     });
   }
 
@@ -122,6 +161,8 @@
     resolveCategory,
     resolveConstructor,
     construct,
+    loadInventory,
+    loadCoverage,
     inspect
   });
 })();

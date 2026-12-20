@@ -1535,10 +1535,9 @@ def create_relational_derivation(
         raise HTTPException(status_code=422, detail="Некорректный predicate заключения.")
 
     rule_id = str(rule_value.get("rule_id") or rule_fact.logical_key)
-    identity = dump_json({
-        "rule_fact_id": rule_fact.id, "bindings": payload.bindings,
-        "conclusion": conclusion,
-    })
+    # The fact identity is the proposition, not the proof path. Independent
+    # rules must be able to add alternative derivations to the same conclusion.
+    identity = dump_json(conclusion)
     stable_id = str(uuid.uuid5(uuid.NAMESPACE_URL, identity))
     logical_key = ("derived-relational:" + stable_id)[:240]
     timestamp = now_iso()

@@ -236,6 +236,15 @@
     } else {
       return null;
     }
+    for (const part of parts) {
+      if (!["noun", "adjective"].includes(part.partOfSpeech)) continue;
+      const features = {
+        ...(part.features || {}),
+        partOfSpeech: part.partOfSpeech
+      };
+      const form = await morphology.inflect?.(part.lemma, features);
+      if (!form) return null;
+    }
     const realized = await morphology.realizePhrase(parts);
     return String(realized || "").trim() || null;
   }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 8,
+  "version": 9,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -73,7 +73,7 @@
       "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated.",
       "Verb principalParts support GF I/I'/II present endings and explicitly supplied past/imperative stems; complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
       "Six GF special verb classes are implemented as explicit templates; other InflectionRus conjugation classes, accent/stress variants and full participle/transgressive generation remain incomplete.",
-      "The regular GF makeVerb present-person paradigm for conjugations I, I' and II and metadata-driven past/imperative realization are integrated. Full Zaliznyak conjugation indices, accent alternations, all irregular classes, passive participles and transgressives remain incomplete."
+      "GF present-person paradigms I, I' and II are implemented when explicit principal parts are supplied. GF past formation remains metadata-driven and incomplete for Zaliznyak classes; imperative generation still needs complete stress/index coverage, with lexical overrides for irregular reflexives."
     ]
   },
   "measurement": {
@@ -101,11 +101,11 @@
       "weightedPercent": 0
     },
     "russianMechanisms": {
-      "total": 44,
-      "implemented": 9,
+      "total": 47,
+      "implemented": 12,
       "partial": 26,
       "missing": 9,
-      "weightedPercent": 50
+      "weightedPercent": 53.19
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -116,7 +116,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 21,
       "lexiconEntries": 64,
-      "lexiconVersion": 15
+      "lexiconVersion": 16
     }
   }
 }

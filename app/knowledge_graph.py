@@ -1738,7 +1738,7 @@ def run_relational_inference(
                 matches = match_relation_rule({
                     "premises": pattern.get("premises"),
                     "conclusion": pattern.get("conclusion"),
-                }, fact_records, max_matches=100)
+                }, fact_records, max_matches=25)
             except FormulaValidationError:
                 # A malformed stored rule is isolated; it must not block other rules.
                 continue
@@ -1758,7 +1758,7 @@ def run_relational_inference(
                             bindings=match["bindings"],
                             source={
                                 "type": "automatic-relational-inference",
-                                "engine": "nemo-with-python-fallback",
+                                "engine": "relational-rule-engine",
                                 "round": round_index + 1,
                             },
                             actor="thought-cycle",
@@ -1778,7 +1778,7 @@ def run_relational_inference(
                     round_created += 1
                 if created >= max_new_derivations:
                     return {
-                        "engine": "nemo-datalog",
+                        "engine": "relational-rule-engine",
                         "rules_checked": rule_count,
                         "rounds": round_index + 1,
                         "new_derivations": created,

@@ -533,6 +533,45 @@
       });
       recordStageTiming("intentClassification", classificationStartedAt);
       if (currentRequest !== requestId) return;
+      const dialogueContext = root.conversationMemory?.getContext?.(understoodQuestion) || {};
+      const semanticMessage = root.semanticMessage?.create({
+        source: {
+          originalText: question,
+          correctedText: understoodQuestion,
+          corrections: correction.corrections || []
+        },
+        interpretation: {
+          intent: classification.intent || "unknown",
+          mode: classification.mode || "unknown",
+          confidence: Number.isFinite(classification.score)
+            ? Math.max(0, Math.min(1, classification.score)) : null,
+          method: classification.method || null,
+          alternatives: [
+            classification.bestIntent && classification.bestIntent !== classification.intent
+              ? { intent: classification.bestIntent, confidence: classification.score ?? null }
+              : null,
+            classification.secondIntent
+              ? { intent: classification.secondIntent, confidence: classification.secondScore ?? null }
+              : null
+          ].filter(Boolean)
+        },
+        context: {
+          topic: dialogueContext.topic || null,
+          relatedTurns: (dialogueContext.recent || []).map(turn => ({
+            role: turn.role, text: turn.text, timestamp: turn.timestamp
+          })),
+          unresolvedReferences: []
+        }
+      }) || null;
+      updateDiagnostic({
+        semanticMessage: semanticMessage ? {
+          schema: semanticMessage.schema,
+          schemaVersion: semanticMessage.schemaVersion,
+          intent: semanticMessage.interpretation.intent,
+          mode: semanticMessage.interpretation.mode,
+          contextTurnCount: semanticMessage.context.relatedTurns.length
+        } : null
+      });
       updateDiagnostic({
         stage: "classified",
         intent: classification.intent || null,
@@ -653,6 +692,7 @@
         intent: classification.intent,
         questionText: originalSearchQuestion,
         dialogueContext: memoryDetails,
+        semanticMessage,
         onQuestionIntent: selection => updateDiagnostic({ questionIntentSelection: selection })
       });
       recordStageTiming("knowledgeSearchTotal", knowledgeSearchStartedAt);

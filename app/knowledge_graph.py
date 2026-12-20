@@ -828,10 +828,14 @@ def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[s
         if any(status == "verified" for status, _ in proof_states):
             new_status = "verified"
             new_confidence = max(confidence for status, confidence in proof_states if status == "verified")
-        elif any(status == "disputed" for status, _ in proof_states):
-            new_status, new_confidence = "disputed", 0.0
         elif any(status == "unverified" for status, _ in proof_states):
+            # A failed proof path does not refute the conclusion when another
+            # alternative proof is still unresolved.
             new_status, new_confidence = "unverified", 0.0
+        elif any(status == "unknown" for status, _ in proof_states):
+            new_status, new_confidence = "unknown", 0.0
+        elif proof_states and all(status == "disputed" for status, _ in proof_states):
+            new_status, new_confidence = "disputed", 0.0
         else:
             new_status, new_confidence = "unknown", 0.0
 

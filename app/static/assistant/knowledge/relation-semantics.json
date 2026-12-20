@@ -373,10 +373,5 @@
   },
   "functionalPredicates": [
     "created_by"
-  ],
-  "temporalPolicy": {
-    "interval": "[valid_from, valid_to)",
-    "defaultSnapshot": "now",
-    "excludeFutureFacts": true
-  }
+  ]
 }

@@ -41,6 +41,37 @@ def _fact_references(expression: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def _resolve_stable_fact_keys(expression: dict[str, Any], db: Session) -> dict[str, Any]:
+    """Resolve registry references by stable GraphFact.logical_key, never by volatile UUID."""
+    if not isinstance(expression, dict):
+        raise ValueError("Rule expression must be an object.")
+    kind = expression.get("type")
+    if kind == "atom" and "fact_key" in expression:
+        if set(expression) != {"type", "fact_key"}:
+            raise ValueError("A fact_key atom cannot contain additional fields.")
+        logical_key = str(expression.get("fact_key") or "").strip()
+        if not logical_key:
+            raise ValueError("fact_key must be a non-empty logical key.")
+        fact = db.scalar(select(GraphFact).where(
+            GraphFact.logical_key == logical_key,
+            GraphFact.valid_to.is_(None),
+        ).order_by(GraphFact.recorded_at.desc()))
+        if fact is None:
+            raise ValueError(f"Referenced fact_key does not exist: {logical_key}")
+        return {"type": "atom", "fact_id": fact.id}
+    if kind == "not":
+        return {"type": "not", "child": _resolve_stable_fact_keys(expression.get("child"), db)}
+    if kind in {"and", "or"}:
+        children = expression.get("children")
+        if not isinstance(children, list):
+            raise ValueError(f"{kind.upper()} requires a children list.")
+        return {
+            "type": kind,
+            "children": [_resolve_stable_fact_keys(child, db) for child in children],
+        }
+    return expression
+
+
 def import_curated_logical_rules() -> dict[str, int]:
     """Idempotently synchronize reviewed rules; never trust incomplete review records."""
     if not RULES_PATH.is_file():
@@ -82,7 +113,8 @@ def import_curated_logical_rules() -> dict[str, int]:
                 counts["skipped"] += 1
                 continue
             try:
-                expression = normalize_formula_expression(expression_raw)
+                resolved_expression = _resolve_stable_fact_keys(expression_raw, db)
+                expression = normalize_formula_expression(resolved_expression)
                 validate_formula_expression(expression, db)
                 subject_id = str(conclusion_raw.get("subject_id") or "").strip()
                 predicate = str(conclusion_raw.get("predicate") or "").strip()

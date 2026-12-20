@@ -356,15 +356,16 @@
   async function buildAtomicFactAnswer(question, entry) {
     if (entry?.verification?.status !== "verified" || !Array.isArray(entry.atomicFacts)) return null;
     const q = normalize(question);
-    if (!/(?:кто ты|кто такая|кто такой|что такое|расскажи о|расскажи про|опиши|твоя роль|твоя задача)/u.test(q)) return null;
+    const creatorQuestion = /(?:кто создал|кто автор|кто разработчик|кто его создатель)/u.test(q);
+    if (!creatorQuestion && !/(?:кто ты|кто такая|кто такой|что такое|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен)/u.test(q)) return null;
     const facts = entry.atomicFacts.filter(fact => fact && typeof fact.predicate === "string" && fact.subject && fact.object);
     if (!facts.length) return null;
     const subject = facts[0].subject;
     if (!subject?.id || facts.some(fact => fact.subject?.id !== subject.id)) return null;
     const perspective = subject.perspective || "third_person";
-    const typeFact = facts.find(fact => fact.predicate === "is_a");
-    const membership = facts.find(fact => fact.predicate === "belongs_to");
-    const helpFacts = facts.filter(fact => fact.predicate === "helps" && fact.object?.type === "action");
+    const typeFact = creatorQuestion ? null : facts.find(fact => fact.predicate === "is_a");
+    const membership = creatorQuestion ? null : facts.find(fact => fact.predicate === "belongs_to");
+    const helpFacts = creatorQuestion ? [] : facts.filter(fact => fact.predicate === "helps" && fact.object?.type === "action");
     const clauses = [];
     const selected = [];
     if (typeFact) {
@@ -383,7 +384,7 @@
       selected.push(typeFact);
       if (membership) selected.push(membership);
     }
-    const progressFact = facts.find(fact => fact.predicate === "tracks_progress_by");
+    const progressFact = creatorQuestion ? null : facts.find(fact => fact.predicate === "tracks_progress_by");
     if (progressFact?.object) {
       const phrase = await realizeStructuredPhrase(progressFact.object);
       if (phrase) {
@@ -391,7 +392,7 @@
         selected.push(progressFact);
       }
     }
-    const gameplayFact = facts.find(fact => fact.predicate === "uses_game_mechanics_for");
+    const gameplayFact = creatorQuestion ? null : facts.find(fact => fact.predicate === "uses_game_mechanics_for");
     if (gameplayFact?.object) {
       const phrase = await realizeStructuredPhrase(gameplayFact.object);
       if (phrase) {

@@ -7,7 +7,18 @@
     root.gfRglAdapterReady = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = "/static/assistant/engine/gf-rgl-adapter.js?v=1";
-      script.onload = () => resolve(root.gfRglAdapter || null);
+      script.onload = async () => {
+        const adapter = root.gfRglAdapter || null;
+        if (adapter?.loadCoverage) {
+          try {
+            root.gfRglCoverage = await adapter.loadCoverage();
+            console.info("[Knowcraft assistant] GF RGL coverage inventory loaded.", root.gfRglCoverage.counts);
+          } catch (error) {
+            console.warn("[Knowcraft assistant] GF RGL coverage inventory unavailable:", error);
+          }
+        }
+        resolve(adapter);
+      };
       script.onerror = () => reject(new Error("GF RGL adapter failed to load."));
       document.head.appendChild(script);
     });

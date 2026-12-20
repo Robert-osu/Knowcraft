@@ -1169,30 +1169,33 @@
 
     const objectText = typeof objectValue === "string"
       ? objectValue
-      : String(objectValue?.metadata?.lemma || objectValue?.name || objectValue?.id || "");
+      : String(objectValue?.name || objectValue?.metadata?.lemma || objectValue?.id || "");
     if (!objectText) return null;
-    let object = { text: objectText };
-    if (syntax.objectCase) {
-      const lemma = String(objectValue?.metadata?.lemma || objectValue?.lemma || objectText);
-      object = {
-        parts: [{
-          lemma,
-          partOfSpeech: objectValue?.metadata?.partOfSpeech || "noun",
-          features: {
-            case: syntax.objectCase,
-            number: objectValue?.metadata?.number || "singular"
-          }
-        }]
-      };
-    }
-    if (syntax.objectPreposition && object.parts) object.preposition = syntax.objectPreposition;
 
+    const grammar = root.russianGrammar;
+    let objectCase = "nominative";
+    if (syntax.kind === "verb") {
+      const verb = await grammar?.getVerb?.(syntax.verbLemma);
+      if (!verb || verb.complements.length !== 1) return null;
+      objectCase = verb.complements[0].case;
+    }
+    const object = await root.utterancePlanner.realizeConcept({
+      name: objectText,
+      grammar: objectValue?.grammar || objectValue?.metadata?.grammar || {},
+      agreement: objectValue?.agreement || objectValue?.metadata?.agreement || {},
+      number: objectValue?.number || objectValue?.metadata?.number
+    }, objectCase);
+    if (!object) return null;
+
+    const subject = grammar?.mkNP({
+      text: firstPerson ? "Я" : subjectName,
+      grammaticalCase: "nominative",
+      agreement: { person: firstPerson ? 1 : 3, number: "singular" }
+    });
+    if (!subject) return null;
     const text = await root.utterancePlanner.realizeRelation({
       predicate,
-      subject: {
-        text: firstPerson ? "Я" : subjectName,
-        agreement: { person: firstPerson ? 1 : 3, number: "singular" }
-      },
+      subject,
       object,
       punctuation: "."
     }, { relationSemantics: registry });

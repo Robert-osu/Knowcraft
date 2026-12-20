@@ -412,6 +412,7 @@
   async function handleSingleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
+    await root.conversationMemory?.ready;
     if (!event.detail?.compoundPart) {
       root.conversationMemory?.addTurn("user", question);
       recordDiagnosticTurn("user", question);

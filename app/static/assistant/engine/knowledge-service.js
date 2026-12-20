@@ -671,6 +671,113 @@
     return null;
   }
 
+  const appliedRuleAttempts = new Set();
+
+  function collectRuleFactReferences(expression, output = []) {
+    if (!expression || typeof expression !== "object") return output;
+    if (expression.type === "atom" && typeof expression.fact_id === "string") {
+      output.push(expression.fact_id);
+    } else if (expression.type === "not") {
+      collectRuleFactReferences(expression.child, output);
+    } else if (Array.isArray(expression.children)) {
+      expression.children.forEach(child => collectRuleFactReferences(child, output));
+    }
+    return [...new Set(output)];
+  }
+
+  function buildRuleConclusionExpression(conclusion) {
+    if (!conclusion || typeof conclusion.subject_id !== "string"
+      || typeof conclusion.predicate !== "string" || !Object.prototype.hasOwnProperty.call(conclusion, "value")) {
+      return null;
+    }
+    const claim = { subject_id: conclusion.subject_id, predicate: conclusion.predicate };
+    if (typeof conclusion.value !== "boolean") claim.value = conclusion.value;
+    const atom = {
+      type: "atom",
+      claim,
+      evidence: {
+        status: "unknown",
+        source: { type: "logical-rule-conclusion" },
+        confidence: 0
+      }
+    };
+    return conclusion.value === false ? { type: "not", child: atom } : atom;
+  }
+
+  async function applyVerifiedRulesToRetrievedFacts(retrieval) {
+    const graph = retrieval?.graph;
+    if (!graph || !Array.isArray(graph.facts) || !graph.facts.length) return [];
+    let rules = [];
+    try {
+      rules = await loadVerifiedLogicalRules();
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Verified logical rules unavailable:", error);
+      return [];
+    }
+    const currentFacts = graph.facts.filter(fact => fact.status === "verified");
+    const currentIds = new Set(currentFacts.map(fact => fact.id));
+    const derived = [];
+    for (const record of rules) {
+      const rule = record?.rule;
+      const ruleFactId = record?.id;
+      if (!ruleFactId || !rule || !rule.expression || !rule.conclusion) continue;
+      const premiseIds = collectRuleFactReferences(rule.expression);
+      if (!premiseIds.length || !premiseIds.every(id => currentIds.has(id))) continue;
+      const conclusion = rule.conclusion;
+      const alreadyPresent = currentFacts.some(fact =>
+        fact.subject_id === conclusion.subject_id
+        && fact.predicate === conclusion.predicate
+        && JSON.stringify(fact.value) === JSON.stringify(conclusion.value)
+      );
+      if (alreadyPresent) continue;
+      const attemptKey = ruleFactId + ":" + [...premiseIds].sort().join(",");
+      if (appliedRuleAttempts.has(attemptKey)) continue;
+      appliedRuleAttempts.add(attemptKey);
+      const expression = buildRuleConclusionExpression(conclusion);
+      if (!expression) continue;
+      try {
+        const response = await fetch("/api/knowledge-graph/derivations", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            logical_key: "derived:" + String(rule.rule_id || ruleFactId) + ":" + conclusion.subject_id + ":" + conclusion.predicate,
+            subject_id: conclusion.subject_id,
+            predicate: conclusion.predicate,
+            value: conclusion.value,
+            rule_fact_id: ruleFactId,
+            premise_fact_ids: premiseIds,
+            expression,
+            source: {
+              type: "assistant-rule-inference",
+              rule_id: rule.rule_id || null,
+              question_context: "current-graph-retrieval"
+            },
+            verification_question: rule.verification_question || undefined,
+            verification_rationale: rule.verification_rationale || "Проверка наблюдением одной из предпосылок логического вывода."
+          })
+        });
+        if (!response.ok) {
+          const detail = await response.json().catch(() => ({}));
+          if (response.status !== 409) {
+            console.warn("[Knowcraft assistant] Rule application rejected:", detail.detail || response.status);
+          }
+          continue;
+        }
+        const result = await response.json();
+        if (result.fact?.status === "verified") {
+          derived.push(result.fact);
+          currentFacts.push(result.fact);
+          currentIds.add(result.fact.id);
+        }
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Rule application failed:", error);
+      }
+    }
+    if (derived.length) graph.facts.push(...derived);
+    return derived;
+  }
+
   async function retrieveGraphCandidates(question, knowledge) {
     if (typeof fetch !== "function") return null;
     try {
@@ -1285,6 +1392,9 @@
     }
 
     const graphRetrieval = await retrieveGraphCandidates(question, knowledge);
+    if (graphRetrieval) {
+      await applyVerifiedRulesToRetrievedFacts(graphRetrieval);
+    }
     if (parsedQuestionLogic && countLogicAtoms(parsedQuestionLogic) > 1 && graphRetrieval?.graph?.facts?.length) {
       try {
         const relationRegistry = await loadRelationSemantics();

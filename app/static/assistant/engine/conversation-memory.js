@@ -45,7 +45,14 @@
   }).then(result => {
     const restored = Array.isArray(result.turns) ? result.turns : [];
     for (const item of restored) {
-      turns.push({ role: item.role, text: clean(item.text), topic: item.topic || null, timestamp: ++sequence });
+      const turn = { role: item.role, text: clean(item.text), topic: item.topic || null, timestamp: ++sequence };
+      turns.push(turn);
+      if (turn.topic) currentTopic = turn.topic;
+      if (turn.role === "assistant") {
+        const act = /можешь спросить|могу (подсказать|рассказать)|давай поговорим/i.test(turn.text)
+          ? "offer" : /\?\s*$/.test(turn.text) ? "question" : "answer";
+        lastAssistantAct = { act, text: turn.text, topic: turn.topic || currentTopic, timestamp: turn.timestamp };
+      }
     }
     while (turns.length > MAX_TURNS) turns.shift();
     persistenceAvailable = true;
@@ -182,7 +189,7 @@
     if (metadata.onceKey) onceKeys.add(metadata.onceKey);
     // Loading/progress messages are not part of the meaningful conversation.
     if (role === "assistant" && /^(сейчас (определю|попробую)|приняла\. ищу|сохраняю текущие координаты|прокладываю путь|ищу точку)/i.test(value)) return;
-    const turn = { role, text: value, topic: metadata.topic || null, timestamp: ++sequence };
+    const turn = { role, text: value, topic: metadata.topic || currentTopic || null, timestamp: ++sequence };
     turns.push(turn);
     persistTurn(turn);
     if (role === "assistant") {

@@ -323,8 +323,13 @@
         case: spec.head.grammaticalCase || "nominative",
         number: spec.head.number || "singular"
       }});
-      return morphology?.realizePhrase ? morphology.realizePhrase(parts)
+      let phrase = morphology?.realizePhrase ? await morphology.realizePhrase(parts)
         : [...(spec.modifiers || []).map(x => x.lemma), spec.head.lemma].join(" ");
+      if (spec.purpose?.phrase) {
+        const purpose = await realizeStructuredPhrase(spec.purpose.phrase);
+        phrase += " " + (spec.purpose.preposition || "для") + " " + purpose;
+      }
+      return phrase;
     }
     if (spec.type === "entity" && spec.container) {
       const container = await morphology?.inflect?.(spec.container.lemma, {
@@ -377,6 +382,27 @@
       }
       selected.push(typeFact);
       if (membership) selected.push(membership);
+    }
+    const progressFact = facts.find(fact => fact.predicate === "tracks_progress_by");
+    if (progressFact?.object) {
+      const phrase = await realizeStructuredPhrase(progressFact.object);
+      if (phrase) {
+        clauses.push("Прогресс отслеживается " + phrase + ".");
+        selected.push(progressFact);
+      }
+    }
+    const gameplayFact = facts.find(fact => fact.predicate === "uses_game_mechanics_for");
+    if (gameplayFact?.object) {
+      const phrase = await realizeStructuredPhrase(gameplayFact.object);
+      if (phrase) {
+        clauses.push("Knowcraft использует игровые механики " + phrase + ".");
+        selected.push(gameplayFact);
+      }
+    }
+    const creatorFact = facts.find(fact => fact.predicate === "created_by");
+    if (creatorFact?.object?.name) {
+      clauses.push("Создатель Knowcraft — " + creatorFact.object.name + ".");
+      selected.push(creatorFact);
     }
     if (helpFacts.length) {
       const firstAction = helpFacts[0].object;

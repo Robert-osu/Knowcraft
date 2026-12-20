@@ -66,3 +66,9 @@
 - `mya`: neuter nouns ending in `-мя`; generates singular and plural paradigms (имя → имени / имена / имён).
 - `indeclinable`: invariant forms across cases and numbers, with optional explicit overrides.
 - Both models remain subject to explicit lexical number restrictions. Irregular forms outside these models should be supplied as explicit paradigm data.
+
+### Расширение именных моделей (пакет 22)
+
+- `neuter-o` отделён от `neuter-e`: окно → окну, окна, окнам; море остаётся в модели на `-е`.
+- Генитив множественного числа уточнён для мужских существительных на `-й` (музей → музеев), женских на `-ья` (семья → семей) и `-ия` (станция → станций).
+- Для беглых гласных, нестандартного выпадения/чередования согласных и ударных вариантов следует задавать явные формы или `stemAlternations`; эвристика не заменяет лексическую парадигму.

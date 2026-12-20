@@ -110,7 +110,7 @@
         const clause = await realizeStructure(complement, true);
         text = clause ? ", " + (frame.conjunction || "что") + " " + clause : null;
       } else if (frame.category === "AP") {
-        text = await realizeAP(complement, agreement);
+        text = await realizeAP(complement, agreement, frame.case || "nominative");
       } else {
         text = await grammar.realizeNP(complement, frame.case);
         if (text && frame.preposition) text = frame.preposition + " " + text;

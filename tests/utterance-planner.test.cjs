@@ -27,7 +27,8 @@ const valency = {
   verbs: [
     { lemma: "помогать", category: "V2", aspect: "imperfective", complements: [{ role: "recipient", case: "dative" }] },
     { lemma: "относиться", category: "V2", aspect: "imperfective", complements: [{ role: "reference", preposition: "к", case: "dative" }] },
-    { lemma: "передавать", category: "V3", aspect: "imperfective", complements: [{ role: "theme", case: "accusative" }, { role: "recipient", case: "dative" }] }
+    { lemma: "передавать", category: "V3", aspect: "imperfective", complements: [{ role: "theme", case: "accusative" }, { role: "recipient", case: "dative" }] },
+    { lemma: "уметь", category: "VV", aspect: "imperfective", complements: [{ category: "VP", role: "action" }] }
   ]
 };
 const lexicon = {
@@ -68,6 +69,7 @@ const window = {
         }
         if (lemma === "относиться") return "относится";
         if (lemma === "хотеть") return features.form === "infinitive" ? "хотеть" : "хочу";
+        if (lemma === "уметь") return features.form === "infinitive" ? "уметь" : "умею";
         if (lemma === "читать") return features.form === "infinitive" ? "читать" : null;
         if (lemma === "знать") return features.form === "infinitive" ? "знать" : "знаю";
         if (lemma === "становиться") return features.form === "infinitive" ? "становиться" : "становится";
@@ -208,6 +210,11 @@ async function run() {
   assert.equal(await grammar.realizeNP(n3Phrase), "обмен проекта роботом");
 
   const infinitiveVP = grammar.mkVP(grammar.mkV("читать"), [], { mood: "infinitive" });
+  const abilityVerb = await grammar.getVerb("уметь");
+  assert.equal(abilityVerb.category, "VV");
+  const abilityVP = grammar.mkVP(abilityVerb, [infinitiveVP]);
+  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, abilityVP))),
+    "Я умею читать.");
   const wantVP = grammar.mkVP(grammar.mkVV("хотеть"), [infinitiveVP]);
   assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, wantVP))),
     "Я хочу читать.");

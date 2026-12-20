@@ -2169,6 +2169,21 @@ def get_fact_reliability(
         "observed_at": item.observed_at, "valid_from": item.valid_from,
         "valid_to": item.valid_to, "review_after": item.review_after,
     } for item in records]
+    # Existing human-dialogue responses are retained as pending evidence until
+    # an explicit review evaluates their reliability and independence.
+    human_records = db.scalars(select(GraphHumanEvidence).where(
+        GraphHumanEvidence.target_fact_id == fact_id
+    ).order_by(GraphHumanEvidence.recorded_at.asc())).all()
+    evidence.extend({
+        "id": item.id,
+        "stance": item.stance,
+        "strength": 0.0,
+        "independence_group": item.respondent_key or ("verification-prompt:" + item.prompt_id),
+        "assessment_status": "pending",
+        "source": load_json(item.source_json, {}),
+        "details": {"response_text": item.response_text, "prompt_id": item.prompt_id},
+        "observed_at": item.recorded_at,
+    } for item in human_records)
     try:
         assessment = assess_evidence(evidence, time_sensitive=time_sensitive)
     except EvidenceValidationError as error:

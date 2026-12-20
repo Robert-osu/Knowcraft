@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=3";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "Det", "Num", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP", "AdvCl"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "Det", "Num", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP", "AdvCl", "Participle"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -294,8 +294,26 @@
     if (noun?.category !== "CN" || relativeClause?.category !== "RCl") return null;
     return node("CN", { ...noun, relativeClauses: Object.freeze([...(noun.relativeClauses || []), relativeClause]) });
   }
+  function mkParticiple(verb, options = {}) {
+    const lexicalVerb = verb?.category === "V" ? verb : verb?.verb?.category === "V" ? verb.verb : null;
+    const form = options.form || "active-present";
+    const allowed = new Set(["active-present", "active-past", "passive-present", "passive-past"]);
+    if (!lexicalVerb || !allowed.has(form)) return null;
+    const lemma = normalize(options.lemma || lexicalVerb.participles?.[form] || "");
+    if (!lemma) return null;
+    return node("Participle", {
+      lemma,
+      sourceVerb: lexicalVerb.lemma,
+      form,
+      voice: form.startsWith("active") ? "active" : "passive",
+      tense: form.endsWith("present") ? "present" : "past",
+      reflexive: Boolean(options.reflexive ?? lexicalVerb.reflexive),
+      features: normalizeFeatures({ voice: form.startsWith("active") ? "active" : "passive" })
+    });
+  }
+
   function mkModCN(noun, modifier) {
-    if (noun?.category !== "CN" || !["AP", "PP"].includes(modifier?.category)) return null;
+    if (noun?.category !== "CN" || !["AP", "PP", "Participle"].includes(modifier?.category)) return null;
     return node("CN", {
       ...noun,
       postModifiers: Object.freeze([...(noun.postModifiers || []), modifier])
@@ -407,7 +425,8 @@
       aspect: features.aspect,
       voice: features.voice,
       features,
-      reflexive: options.reflexive ?? /ся$|сь$/u.test(normalize(lemma))
+      reflexive: options.reflexive ?? /ся$|сь$/u.test(normalize(lemma)),
+      participles: options.participles && typeof options.participles === "object" ? Object.freeze({ ...options.participles }) : null
     });
   }
 
@@ -688,7 +707,9 @@
     for (const modifier of np.cn?.postModifiers || []) {
       const text = modifier.category === "PP"
         ? await realizePP(modifier)
-        : await root.syntaxGenerator?.realizeAP(modifier, np.agreement, targetCase);
+        : modifier.category === "Participle"
+          ? await root.syntaxGenerator?.realizeParticiple(modifier, np.agreement, targetCase)
+          : await root.syntaxGenerator?.realizeAP(modifier, np.agreement, targetCase);
       if (!text) return null;
       realized += " " + text;
     }
@@ -707,7 +728,7 @@
     mergeFeatures,
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkNum, mkNumCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
+    mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkNum, mkNumCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
     mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
     realizeNP, realizePP
   });

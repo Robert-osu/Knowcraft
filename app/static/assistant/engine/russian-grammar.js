@@ -1,0 +1,250 @@
+(() => {
+  "use strict";
+
+  const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
+  const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=1";
+  const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
+  const CATEGORIES = new Set(["N", "A", "CN", "NP", "Prep", "Adv", "V", "V2", "V3", "VP", "Comp", "Cl", "S"]);
+  const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
+  let valencyPromise = null;
+
+  function node(category, fields = {}) {
+    if (!CATEGORIES.has(category)) throw new TypeError("Unknown Russian grammar category: " + category);
+    return Object.freeze({ category, ...fields });
+  }
+
+  function validCase(value, fallback = "nominative") {
+    const result = value || fallback;
+    if (!CASES.has(result)) throw new TypeError("Unsupported Russian grammatical case: " + result);
+    return result;
+  }
+
+  async function loadValencyLexicon() {
+    if (!valencyPromise) {
+      valencyPromise = fetch(VALENCY_URL, { credentials: "same-origin", cache: "force-cache" })
+        .then(async response => {
+          if (!response.ok) throw new Error("Russian verb valency lexicon unavailable: " + response.status);
+          const data = await response.json();
+          if (data?.schema !== "knowcraft.russian-verb-valency" || !Array.isArray(data.verbs)) {
+            throw new Error("Invalid Russian verb valency lexicon.");
+          }
+          const verbs = new Map();
+          for (const entry of data.verbs) {
+            if (!entry?.lemma || !["V", "V2", "V3"].includes(entry.category)) continue;
+            const complements = Array.isArray(entry.complements) ? entry.complements : [];
+            const expected = entry.category === "V" ? 0 : entry.category === "V2" ? 1 : 2;
+            if (complements.length !== expected) continue;
+            if (complements.some(item => !CASES.has(item.case)
+              || (item.preposition && typeof item.preposition !== "string"))) continue;
+            const key = normalize(entry.lemma);
+            if (!verbs.has(key)) verbs.set(key, Object.freeze({
+              ...entry,
+              lemma: key,
+              complements: Object.freeze(complements.map(item => Object.freeze({ ...item })))
+            }));
+          }
+          return { data, verbs };
+        })
+        .catch(error => {
+          valencyPromise = null;
+          throw error;
+        });
+    }
+    return valencyPromise;
+  }
+
+  function mkN(lemma, lexical = {}) {
+    if (!lemma) return null;
+    return node("N", {
+      lemma: normalize(lemma),
+      gender: lexical.gender || null,
+      animacy: lexical.animate ? "animate" : "inanimate",
+      nounClass: lexical.nounClass || null
+    });
+  }
+
+  function mkA(lemma) {
+    return lemma ? node("A", { lemma: normalize(lemma) }) : null;
+  }
+
+  function mkCN(head, modifiers = []) {
+    if (head?.category !== "N") return null;
+    const normalizedModifiers = modifiers.filter(item => item?.category === "A");
+    return node("CN", { head, modifiers: Object.freeze(normalizedModifiers) });
+  }
+
+  function mkNP(source, options = {}) {
+    if (source?.category === "NP") {
+      return node("NP", {
+        ...source,
+        grammaticalCase: validCase(options.grammaticalCase || source.grammaticalCase || "nominative")
+      });
+    }
+    const cn = source?.category === "CN" ? source : null;
+    const head = cn?.head || null;
+    const agreement = options.agreement || source?.agreement || {};
+    const number = options.number || agreement.number || source?.number || "singular";
+    return node("NP", {
+      cn,
+      parts: Array.isArray(source?.parts) ? source.parts : null,
+      text: typeof source === "string" ? source : (typeof source?.text === "string" ? source.text : null),
+      grammaticalCase: validCase(options.grammaticalCase || source?.grammaticalCase || "nominative"),
+      agreement: Object.freeze({
+        person: Number(agreement.person || options.person || 3),
+        number,
+        gender: agreement.gender || options.gender || head?.gender || source?.gender || "masculine"
+      }),
+      animate: options.animate ?? source?.animate ?? (head?.animacy === "animate")
+    });
+  }
+
+  function mkPrep(text, grammaticalCase) {
+    if (!text) return null;
+    return node("Prep", { text: String(text), grammaticalCase: validCase(grammaticalCase) });
+  }
+
+  function mkAdv(text) {
+    if (!text) return null;
+    return node("Adv", { text: String(text) });
+  }
+
+  function mkV(lemma, options = {}) {
+    if (!lemma) return null;
+    return node("V", {
+      lemma: normalize(lemma),
+      aspect: options.aspect || "unknown",
+      reflexive: options.reflexive ?? /ся$|сь$/u.test(normalize(lemma))
+    });
+  }
+
+  function mkV2(verb, complement = { case: "accusative" }) {
+    const base = typeof verb === "string" ? mkV(verb) : verb;
+    if (!base || !complement?.case) return null;
+    return node("V2", {
+      verb: base,
+      complements: Object.freeze([{ role: complement.role || "object", case: validCase(complement.case), preposition: complement.preposition || null }])
+    });
+  }
+
+  function mkV3(verb, firstComplement, secondComplement) {
+    const base = typeof verb === "string" ? mkV(verb) : verb;
+    if (!base || !firstComplement?.case || !secondComplement?.case) return null;
+    return node("V3", {
+      verb: base,
+      complements: Object.freeze([
+        { role: firstComplement.role || "first", case: validCase(firstComplement.case), preposition: firstComplement.preposition || null },
+        { role: secondComplement.role || "second", case: validCase(secondComplement.case), preposition: secondComplement.preposition || null }
+      ])
+    });
+  }
+
+  async function getVerb(lemma) {
+    const { verbs } = await loadValencyLexicon();
+    const entry = verbs.get(normalize(lemma));
+    if (!entry) return null;
+    const base = mkV(entry.lemma, entry);
+    if (entry.category === "V") return base;
+    if (entry.category === "V2") return mkV2(base, entry.complements[0]);
+    return mkV3(base, entry.complements[0], entry.complements[1]);
+  }
+
+  function mkVP(verb, complements = [], options = {}) {
+    if (!verb || !["V", "V2", "V3"].includes(verb.category)) return null;
+    const frames = verb.category === "V" ? [] : verb.complements;
+    if (!Array.isArray(complements) || complements.length !== frames.length) return null;
+    if (complements.some(item => item?.category !== "NP")) return null;
+    return node("VP", {
+      verb,
+      complements: Object.freeze(complements.slice()),
+      adverbials: Object.freeze((options.adverbials || []).filter(item => item?.category === "Adv")),
+      tense: options.tense || "present",
+      mood: options.mood || "indicative",
+      polarity: options.polarity === "negative" ? "negative" : "positive"
+    });
+  }
+
+  function mkComp(complement, options = {}) {
+    if (complement?.category !== "NP") return null;
+    return node("Comp", { complement, copula: options.copula || "dash" });
+  }
+
+  function mkCl(subject, predicate, options = {}) {
+    if (subject !== null && subject?.category !== "NP") return null;
+    if (!["VP", "Comp"].includes(predicate?.category)) return null;
+    if (predicate.category === "VP" && !subject && predicate.mood !== "imperative") return null;
+    return node("Cl", {
+      subject,
+      predicate,
+      punctuation: options.punctuation || "."
+    });
+  }
+
+  function mkS(clause) {
+    return clause?.category === "Cl" ? node("S", { clause }) : null;
+  }
+
+  async function realizeNP(np, grammaticalCase = null) {
+    if (np?.category !== "NP") return null;
+    const targetCase = validCase(grammaticalCase || np.grammaticalCase || "nominative");
+    if (np.grammaticalCase && np.grammaticalCase !== targetCase) return null;
+    if (typeof np.text === "string" && np.text.trim()) {
+      return targetCase === "nominative" || np.grammaticalCase === targetCase
+        ? np.text.trim() : null;
+    }
+    const morphology = root.morphologyEngine;
+    if (typeof morphology?.realizePhrase !== "function") return null;
+    let parts = [];
+    if (np.cn) {
+      const headIndex = np.cn.modifiers.length;
+      parts = np.cn.modifiers.map(modifier => ({
+        lemma: modifier.lemma,
+        partOfSpeech: "adjective",
+        agreeWith: headIndex,
+        features: {
+          case: targetCase,
+          number: np.agreement.number,
+          gender: np.agreement.gender,
+          animate: np.animate
+        }
+      }));
+      parts.push({
+        lemma: np.cn.head.lemma,
+        partOfSpeech: "noun",
+        features: {
+          case: targetCase,
+          number: np.agreement.number,
+          animate: np.animate
+        }
+      });
+    } else if (np.parts) {
+      let headIndex = np.parts.findIndex(part => part?.partOfSpeech === "noun");
+      if (headIndex < 0) return null;
+      parts = np.parts.map((part, index) => {
+        const features = { ...(part.features || {}) };
+        if (index === headIndex) {
+          features.case = targetCase;
+          features.number = np.agreement.number;
+          features.animate = np.animate;
+        } else if (part.partOfSpeech === "adjective") {
+          features.case = targetCase;
+          features.number = np.agreement.number;
+          features.gender = np.agreement.gender;
+        }
+        return { ...part, features };
+      });
+    } else {
+      return null;
+    }
+    const realized = await morphology.realizePhrase(parts);
+    return String(realized || "").trim() || null;
+  }
+
+  root.russianGrammar = Object.freeze({
+    categories: Object.freeze([...CATEGORIES]),
+    loadValencyLexicon,
+    getVerb,
+    mkN, mkA, mkCN, mkNP, mkPrep, mkAdv,
+    mkV, mkV2, mkV3, mkVP, mkComp, mkCl, mkS,
+    realizeNP
+  });
+})();

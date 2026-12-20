@@ -196,6 +196,7 @@ def ensure_semantic_node(db: Session, node_id: str, node_type: str, name: str,
             created_at=timestamp, updated_at=timestamp,
         )
         db.add(node)
+        db.flush()
         record_revision(db, "node", node_id, "import", {
             "name": node.name, "node_type": node_type, "metadata": metadata,
         })
@@ -258,6 +259,8 @@ def import_semantic_terms(db: Session, parent_id: str, value: Any, relation_pref
 
     lemma = value.get("lemma")
     part_of_speech = value.get("partOfSpeech")
+    if not part_of_speech and (relation_prefix.endswith(":head") or relation_prefix.endswith(":container")):
+        part_of_speech = "noun"
     if lemma and part_of_speech in {"noun", "adjective", "verb"}:
         lexeme_id = semantic_node_id(str(lemma).casefold(), "lexeme")
         ensure_semantic_node(db, lexeme_id, "lexeme", str(lemma), {

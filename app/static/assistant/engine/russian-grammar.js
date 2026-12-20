@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=1";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "ConjVP", "ConjS", "AP"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "QCl", "QS", "ConjVP", "ConjS", "AP"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -320,6 +320,35 @@
     return node("Comp", { complement, copula: options.copula || (complement.category === "AP" ? "none" : "dash") });
   }
 
+  const INTERROGATIVE_FORMS = Object.freeze({
+    кто: Object.freeze({ nominative: "кто", genitive: "кого", dative: "кому", accusative: "кого", instrumental: "кем", prepositional: "ком" }),
+    что: Object.freeze({ nominative: "что", genitive: "чего", dative: "чему", accusative: "что", instrumental: "чем", prepositional: "чем" })
+  });
+
+  function mkIP(lemma, options = {}) {
+    const normalized = normalize(lemma);
+    if (!INTERROGATIVE_FORMS[normalized]) return null;
+    const grammaticalCase = validCase(options.grammaticalCase || "nominative");
+    return node("IP", { lemma: normalized, grammaticalCase, agreement: Object.freeze({ person: 3, number: "singular", gender: normalized === "что" ? "neuter" : "masculine" }), animate: normalized === "кто" });
+  }
+
+  async function realizeIP(phrase, grammaticalCase = null) {
+    if (phrase?.category !== "IP") return null;
+    const targetCase = validCase(grammaticalCase || phrase.grammaticalCase);
+    return INTERROGATIVE_FORMS[phrase.lemma]?.[targetCase] || null;
+  }
+
+  function mkQCl(question, subject, predicate, options = {}) {
+    const kind = options.kind || (question ? "wh-subject" : "polar");
+    if (!["polar", "wh-subject"].includes(kind) || predicate?.category !== "VP") return null;
+    if (kind === "polar" && subject?.category !== "NP") return null;
+    if (kind === "wh-subject" && (question?.category !== "IP" || subject !== null)) return null;
+    return node("QCl", { kind, question: question || null, subject: subject || null, predicate });
+  }
+
+  function mkQS(questionClause) {
+    return questionClause?.category === "QCl" ? node("QS", { clause: questionClause }) : null;
+  }
   function mkCl(subject, predicate, options = {}) {
     if (subject !== null && subject?.category !== "NP") return null;
     if (!["VP", "ConjVP", "Comp"].includes(predicate?.category)) return null;
@@ -429,7 +458,7 @@
     loadValencyLexicon,
     getVerb,
     mkN, mkA, mkA2, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
-    mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS,
+    mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkQCl, mkQS,
     realizeNP, realizePP
   });
 })();

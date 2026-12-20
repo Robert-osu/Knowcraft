@@ -317,7 +317,7 @@
         }) : null);
       return base ? modifier + " " + base : null;
     }
-    if ((adverb?.category === "Adv" || adverb?.category === "AdV") && adverb.text) return adverb.text;
+    if ((adverb?.category === "Adv" || adverb?.category === "AdV" || adverb?.category === "AdA" || adverb?.category === "AdN" || adverb?.category === "Subj") && adverb.text) return adverb.text;
     const morphology = root.morphologyEngine;
     const grammar = root.russianGrammar;
     if (adverb?.sourceAdjective && !adverb?.comparative) {

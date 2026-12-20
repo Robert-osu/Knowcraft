@@ -3,6 +3,7 @@ import unittest
 from app.logic_engine import (
     FormulaValidationError,
     evaluate_formula,
+    explain_formula,
     truth_label,
     validate_formula,
 )
@@ -92,6 +93,54 @@ class ThreeValuedLogicTests(unittest.TestCase):
     def test_rejects_single_child_and(self):
         with self.assertRaises(FormulaValidationError):
             validate_formula({"type": "and", "children": [atom()]})
+
+
+    def test_explanation_tree_keeps_atom_provenance(self):
+        expression = formula("and", atom(), atom("unverified"))
+        result = explain_formula(expression)
+        self.assertEqual(result["truth"], "unknown")
+        self.assertEqual(result["tree"]["type"], "and")
+        self.assertEqual(result["tree"]["reason"], "no-false-condition-but-some-are-unknown")
+        self.assertEqual(result["tree"]["relevant_children"], [1])
+        verified_leaf = result["tree"]["children"][0]
+        self.assertEqual(verified_leaf["truth"], "true")
+        self.assertEqual(verified_leaf["evidence"]["source"], {"type": "test"})
+
+    def test_explanation_tree_describes_fact_reference(self):
+        expression = {"type": "not", "child": {"type": "atom", "fact_id": "fact-1"}}
+        result = explain_formula(
+            expression,
+            resolve_fact=lambda _: False,
+            describe_fact=lambda _: {
+                "fact_id": "fact-1",
+                "status": "verified",
+                "source": {"type": "user"},
+                "confidence": 0.9,
+            },
+        )
+        self.assertEqual(result["truth"], "true")
+        self.assertEqual(result["tree"]["reason"], "negates-child-truth-value")
+        leaf = result["tree"]["child"]
+        self.assertEqual(leaf["truth"], "false")
+        self.assertEqual(leaf["evidence"]["source"], {"type": "user"})
+
+    def test_explanation_tree_or_selects_true_alternatives(self):
+        expression = formula(
+            "or",
+            {"type": "atom", "fact_id": "a"},
+            {"type": "atom", "fact_id": "b"},
+        )
+        result = explain_formula(expression, resolve_fact={"a": True, "b": None}.get)
+        self.assertEqual(result["truth"], "true")
+        self.assertEqual(result["tree"]["relevant_children"], [0])
+        self.assertEqual(result["tree"]["reason"], "at-least-one-alternative-is-true")
+
+    def test_unknown_not_remains_unknown_in_explanation(self):
+        expression = {"type": "not", "child": {"type": "atom", "fact_id": "missing"}}
+        result = explain_formula(expression, resolve_fact=lambda _: None)
+        self.assertEqual(result["truth"], "unknown")
+        self.assertEqual(result["tree"]["reason"], "unknown-remains-unknown")
+
 
     def test_truth_labels(self):
         self.assertEqual(truth_label(True), "true")

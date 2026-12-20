@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=1";
+  const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=2";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
   const CATEGORIES = new Set(["N", "A", "A2", "Pron", "Det", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
@@ -30,17 +30,27 @@
           }
           const verbs = new Map();
           for (const entry of data.verbs) {
-            if (!entry?.lemma || !["V", "V2", "V3"].includes(entry.category)) continue;
+            const frameTypes = { V: [], V2: ["NP"], V3: ["NP", "NP"], VV: ["VP"], VS: ["S"], VA: ["AP"], V2V: ["NP", "VP"], V2S: ["NP", "S"], V2A: ["NP", "AP"] };
+            if (!entry?.lemma || !Object.prototype.hasOwnProperty.call(frameTypes, entry.category)) continue;
+            const expectedTypes = frameTypes[entry.category];
             const complements = Array.isArray(entry.complements) ? entry.complements : [];
-            const expected = entry.category === "V" ? 0 : entry.category === "V2" ? 1 : 2;
-            if (complements.length !== expected) continue;
-            if (complements.some(item => !CASES.has(item.case)
-              || (item.preposition && typeof item.preposition !== "string"))) continue;
+            if (complements.length !== expectedTypes.length) continue;
+            const invalidFrame = complements.some((item, index) => {
+              const expectedType = expectedTypes[index];
+              if (expectedType === "NP") return !CASES.has(item.case)
+                || (item.preposition && typeof item.preposition !== "string");
+              if (item.category !== expectedType) return true;
+              if (item.preposition && typeof item.preposition !== "string") return true;
+              return item.case != null && !CASES.has(item.case);
+            });
+            if (invalidFrame) continue;
             const key = normalize(entry.lemma);
             if (!verbs.has(key)) verbs.set(key, Object.freeze({
               ...entry,
               lemma: key,
-              complements: Object.freeze(complements.map(item => Object.freeze({ ...item })))
+              complements: Object.freeze(complements.map((item, index) => Object.freeze({
+                ...item, category: item.category || expectedTypes[index]
+              })))
             }));
           }
           return { data, verbs };
@@ -314,7 +324,8 @@
     const base = mkV(entry.lemma, entry);
     if (entry.category === "V") return base;
     if (entry.category === "V2") return mkV2(base, entry.complements[0]);
-    return mkV3(base, entry.complements[0], entry.complements[1]);
+    if (entry.category === "V3") return mkV3(base, entry.complements[0], entry.complements[1]);
+    return mkVerbComplementType(entry.category, base, entry.complements);
   }
 
   function mkVP(verb, complements = [], options = {}) {

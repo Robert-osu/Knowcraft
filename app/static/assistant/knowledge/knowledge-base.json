@@ -94,6 +94,61 @@
       }
     },
     {
+      "id": "assistant-conversation",
+      "topic": "assistant-conversation",
+      "questions": [
+        "Привет",
+        "Привет!",
+        "Здравствуй",
+        "Здравствуйте",
+        "Доброе утро",
+        "Добрый день",
+        "Добрый вечер",
+        "Как дела?",
+        "Можно просто поболтать?",
+        "Ты умеешь общаться не только об игре?"
+      ],
+      "keywords": [
+        "приветствие",
+        "привет",
+        "здравствуй",
+        "доброе утро",
+        "добрый день",
+        "добрый вечер",
+        "поболтать",
+        "общение",
+        "разговор"
+      ],
+      "verification": {
+        "status": "verified",
+        "review": "conversation-observed-2026-12-20"
+      },
+      "facts": {
+        "name": "Комплекс",
+        "subject": "Комплекс",
+        "kind": "виртуальный помощник, который может общаться с пользователем",
+        "properties": {
+          "responds_to_greetings": true,
+          "supports_general_conversation": true,
+          "can_discuss_knowcraft": true,
+          "greeting_tone": "доброжелательный и ненавязчивый",
+          "conversation_is_not_limited_to_gameplay_questions": true
+        },
+        "grammar": {
+          "gender": "f",
+          "forms": [
+            "Комплекс",
+            "Комплекса",
+            "Комплексу",
+            "Комплекс",
+            "Комплексом",
+            "Комплексе"
+          ]
+        }
+      },
+      "searchText": "Комплекс отвечает на приветствия, поддерживает обычный разговор и может обсуждать Knowcraft. Общение с Комплексом не ограничено вопросами об игровых механиках. Для приветствия подходит доброжелательный и ненавязчивый тон."
+    },
+    {
       "id": "assistant-observation",
       "topic": "assistant-capabilities",
       "questions": [

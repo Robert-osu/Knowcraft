@@ -109,6 +109,8 @@
       } else if (frame.category === "S") {
         const clause = await realizeStructure(complement, true);
         text = clause ? ", " + (frame.conjunction || "что") + " " + clause : null;
+      } else if (frame.category === "AP") {
+        text = await realizeAP(complement, agreement);
       } else {
         text = await grammar.realizeNP(complement, frame.case);
         if (text && frame.preposition) text = frame.preposition + " " + text;

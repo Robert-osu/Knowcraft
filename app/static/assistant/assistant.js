@@ -624,7 +624,7 @@
 
       if (!result || result.knowledgeEvidence?.decision !== "answer") {
         const candidate = buildUnverifiedCandidate(result);
-        if (result?.entry && candidate) {
+        if (result?.entry && result.entry.verification?.status !== "verified" && candidate) {
           const topic = result.entry.topic || "Knowcraft";
           const subject = topic === "gameplay" ? "игровых механик Knowcraft" : "темы «" + topic + "»";
           pendingUnverifiedAnswer = {

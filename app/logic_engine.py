@@ -5,9 +5,12 @@ Atoms are resolved from their attached evidence or through an injected fact reso
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
+
+logger = logging.getLogger(__name__)
 
 TruthValue = bool | None
 FactResolver = Callable[[str], TruthValue]
@@ -558,7 +561,8 @@ def match_relation_rule(
         return _match_relation_rule_python(rule, facts, max_matches=max_matches)
     try:
         return match_relation_rule_with_nemo(rule, facts, max_matches=max_matches)
-    except NemoUnavailable:
+    except NemoUnavailable as error:
+        logger.warning("Nemo unavailable; using bounded Python rule matcher: %s", error)
         return _match_relation_rule_python(rule, facts, max_matches=max_matches)
 
 

@@ -461,15 +461,35 @@
     }
     if (!result) return null;
     const evidence = assessKnowledgeEvidence(result);
-    let answer = result.entry.verification?.status === "planned"
-      ? { text: result.entry.plannedAnswer, knownParts: 0, unknownParts: 1, partial: false }
-      : ((await buildFactAnswer(question, result.entry)) || formatEvidenceAwareAnswer(result.entry));
+    let answer = result.entry.verification?.status === "verified"
+      ? await buildFactAnswer(question, result.entry)
+      : null;
+    if (!answer || !String(answer.text || "").trim()) {
+      answer = {
+        text: "",
+        knownParts: 0,
+        unknownParts: 1,
+        partial: false,
+        generated: false,
+        questionType: "unsupported-realization"
+      };
+    }
     const answerValidation = validateGeneratedAnswer(answer, knowledge, result.entry);
     if (!answerValidation.valid) {
-      answer = formatEvidenceAwareAnswer(result.entry);
-      answer.validation = { status: "unverified", reason: answerValidation.reason };
+      answer = {
+        text: "",
+        knownParts: 0,
+        unknownParts: 1,
+        partial: false,
+        generated: false,
+        questionType: "invalid-generated-answer",
+        validation: { status: "unverified", reason: answerValidation.reason }
+      };
     }
-    return { ...result, knowledgeEvidence: evidence, knowledgeAnswer: answer };
+    const finalEvidence = String(answer.text || "").trim()
+      ? evidence
+      : { ...evidence, decision: "unknown", reason: "no-generated-answer", level: "low" };
+    return { ...result, knowledgeEvidence: finalEvidence, knowledgeAnswer: answer };
   }
 
   root.knowledgeService = Object.freeze({

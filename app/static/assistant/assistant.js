@@ -555,7 +555,9 @@
       if (currentRequest !== requestId) return;
 
       // Ordinary conversational acts must not enter the knowledge retrieval pipeline.
-      if (["greeting", "thanks", "small_talk", "current_activity"].includes(classification.intent)) {
+      const directConversationalIntent = ["greeting", "thanks", "small_talk", "current_activity"].includes(classification.intent);
+      updateDiagnostic({ earlyGreetingChecked: true, earlyGreetingMatched: directConversationalIntent && classification.intent === "greeting" });
+      if (directConversationalIntent) {
         const conversational = root.conversationalResponseGenerator?.generate(
           understoodQuestion, null, classification.intent, root.conversationMemory?.getContext?.(understoodQuestion) || {}
         );

@@ -468,7 +468,7 @@
           text: perspective === "first_person" ? "Я" : String(subject.name || "Сущность"),
           agreement: { person: perspective === "first_person" ? 1 : 3, number: "singular" }
         },
-        object: { text: recipientPhrase },
+        object: { text: recipientPhrase, grammaticalCase: "dative" },
         complements: [{ text: coordinated }],
         punctuation: "."
       });

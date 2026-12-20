@@ -31,7 +31,7 @@
     "/static/tile-world/core/tile-scene-preparer.js?v=tile-scene-preparer-1",
     "/static/tile-world/core/game-events.js?v=game-events-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-1",
-    "/static/tile-world/core/world-mining-controller.js?v=world-mining-controller-3",
+    "/static/tile-world/core/world-mining-controller.js?v=world-mining-controller-4",
     "/static/tile-world/core/world-scan-controller.js?v=world-scan-controller-1",
     "/static/tile-world/core/agent-task-planner.js?v=agent-task-planner-1",
     "/static/tile-world/core/agent-world-map.js?v=agent-world-map-1",
@@ -41,7 +41,7 @@
     "/static/tile-world/core/agent-mining.js?v=agent-mining-2",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-2",
-    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-9",
+    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-10",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-terrain-manager-1",
     "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"
@@ -64,8 +64,8 @@
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-11");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
-  versionedScripts.push("/static/assistant/assistant.js?v=persistent-dialogue-memory-1");
-  versionedScripts.push("/static/new-world.js?v=standalone-game-root-1");
+  versionedScripts.push("/static/assistant/assistant.js?v=persistent-dialogue-memory-2");
+  versionedScripts.push("/static/new-world.js?v=standalone-game-root-2");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");
 

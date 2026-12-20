@@ -548,6 +548,23 @@
         } : null
       });
 
+      if (classification.intent === "memory_recall") {
+        const summary = root.conversationMemory?.getSummary?.();
+        const normalizeRecallText = value => String(value || "").toLocaleLowerCase("ru")
+          .replace(/ё/g, "е").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
+        const currentMessage = normalizeRecallText(question);
+        const previousUserMessages = (summary?.userMessages || [])
+          .filter(message => normalizeRecallText(message) !== currentMessage);
+        const topics = [...new Set(previousUserMessages.slice(-5))];
+        if (topics.length) {
+          respond("В этой сессии мы недавно обсуждали: " + topics.map(message => "«" + message + "»").join("; ") + ".");
+        } else {
+          respond("В доступной мне истории этой сессии пока нет предыдущих содержательных реплик. Долгосрочный поиск по прошлым диалогам ещё не подключён к этому вопросу.");
+        }
+        updateDiagnostic({ stage: "answered", memoryRecall: { scope: "current-session", messagesFound: topics.length } });
+        return;
+      }
+
       if (classification.intent === "command") {
         await commandExecutor.execute(
           classification.command,

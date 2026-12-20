@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=23";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=24";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -148,8 +148,8 @@
       }
     } else if(conjugationType===9&&/[её]$/u.test(infinitiveStem)){
       masculineStem=infinitiveStem.slice(0,-1);commonStem=masculineStem;
-    } else if(conjugationType===3&&pp.pastAlternation==="Deg"&&/ну$/u.test(infinitiveStem)){
-      masculineStem=infinitiveStem.slice(0,-2);commonStem=masculineStem;
+    } else if(conjugationType===3&&pp.pastAlternation==="Deg"){
+      return null;
     } else if(/[бвгджзйклмнпрстфхцчшщ]$/u.test(infinitiveStem)){
       masculineStem=infinitiveStem;commonStem=infinitiveStem;
     } else {
@@ -212,6 +212,7 @@
       const stems=pp.pastStem
         ? {masculine:pp.pastMasculineStem||pp.pastStem+"л",common:pp.pastStem}
         : gfPastStems(entry,pp);
+      if(!stems)return null;
       const gender=number==="plural"?"plural":features.gender||"masculine";
       const value=gender==="masculine"?stems.masculine:stems.common+(gender==="feminine"?"ла":gender==="neuter"?"ло":"ли");
       return value+(reflexive?(gender==="masculine"?"ся":"сь"):"");

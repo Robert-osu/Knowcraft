@@ -1,3 +1,4 @@
+import json
 import unittest
 
 from sqlalchemy import create_engine
@@ -143,6 +144,65 @@ class DerivedEvidenceTests(unittest.TestCase):
         self.db.get(GraphFact, "source").valid_to = "2026-01-02T00:00:00+00:00"
         recalculate_derived_facts(self.db, {"source"})
         self.assertEqual(self.db.get(GraphFact, "derived").status, "unknown")
+
+    def _add_rule_backed_derivation(self):
+        source = fact("source", "source", confidence=0.72)
+        rule_expression = {
+            "type": "or",
+            "children": [
+                {"type": "not", "child": atom("source")},
+                {
+                    "type": "atom",
+                    "claim": {"subject": "system", "predicate": "is_ready"},
+                    "evidence": {"status": "unknown", "source": {"type": "rule"}},
+                },
+            ],
+        }
+        rule = GraphFact(
+            id="rule", logical_key="rule", subject_id="subject",
+            predicate="logical_rule",
+            value_json=json.dumps({"expression": rule_expression}),
+            status="verified", confidence=0.95,
+            source_json='{"type":"reviewed-rule"}', context_json="{}",
+            recorded_at="2026-01-01T00:00:00+00:00",
+        )
+        conclusion = {
+            "type": "atom",
+            "claim": {"subject": "system", "predicate": "is_ready"},
+            "evidence": {"status": "unknown", "source": {"type": "derived-conclusion"}},
+        }
+        derived = fact("derived", "derived", confidence=0.5)
+        proof = GraphDerivation(
+            id="proof-derived", derived_fact_id="derived",
+            expression_json=json.dumps(conclusion), rule_fact_id="rule",
+            premise_fact_ids_json='["source"]', proof_json="{}",
+            active=True, recorded_at="2026-01-01T00:00:00+00:00",
+        )
+        self.db.add_all([source, rule, derived, proof])
+        self.db.add_all([
+            GraphDependency(derivation_id="proof-derived", premise_fact_id="source"),
+            GraphDependency(derivation_id="proof-derived", premise_fact_id="rule"),
+        ])
+        self.db.commit()
+
+    def test_verified_rule_and_premise_support_derived_conclusion(self):
+        self._add_rule_backed_derivation()
+        recalculate_derived_facts(self.db, {"source"})
+        derived = self.db.get(GraphFact, "derived")
+        self.assertEqual(derived.status, "verified")
+        self.assertEqual(derived.confidence, 0.72)
+
+    def test_rule_reliability_change_invalidates_derived_conclusion(self):
+        self._add_rule_backed_derivation()
+        self.db.get(GraphFact, "rule").status = "unverified"
+        recalculate_derived_facts(self.db, {"rule"})
+        self.assertEqual(self.db.get(GraphFact, "derived").status, "unverified")
+
+    def test_premise_change_invalidates_rule_based_conclusion(self):
+        self._add_rule_backed_derivation()
+        self.db.get(GraphFact, "source").status = "unverified"
+        recalculate_derived_facts(self.db, {"source"})
+        self.assertEqual(self.db.get(GraphFact, "derived").status, "unverified")
 
     def test_not_of_verified_false_fact_keeps_its_provenance(self):
         tree = {

@@ -29,6 +29,7 @@
     const interpretation = objectOrEmpty(input.interpretation);
     const meaning = objectOrEmpty(input.meaning);
     const context = objectOrEmpty(input.context);
+    const resolution = objectOrEmpty(context.resolution);
     const confidence = interpretation.confidence;
     const provenance = {
       origin: nullableText(source.provenance?.origin) || "conversation",
@@ -75,7 +76,13 @@
         topic: nullableText(context.topic),
         relatedTurns: clone(arrayOrEmpty(context.relatedTurns)),
         unresolvedReferences: clone(arrayOrEmpty(context.unresolvedReferences)),
-        resolution: clone(objectOrEmpty(context.resolution))
+        resolution: {
+          status: ["none", "contextual", "resolved", "ambiguous"].includes(resolution.status)
+            ? resolution.status : "none",
+          strategy: nullableText(resolution.strategy),
+          references: clone(arrayOrEmpty(resolution.references)),
+          unresolved: clone(arrayOrEmpty(resolution.unresolved))
+        }
       }
     };
   }

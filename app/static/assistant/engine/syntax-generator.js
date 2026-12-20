@@ -149,7 +149,7 @@
       if (!phrase) return null;
       parts.push([item.frame.preposition, phrase].filter(Boolean).join(" "));
     }
-    return ap.conjunction ? coordinate(parts, ap.conjunction) : (parts[0] || null);
+    return ap.conjunction ? coordinate(parts, ap.conjunction) : (parts.join(" ") || null);
   }
 
   async function realizeStructure(structure, embedded = false) {

@@ -525,11 +525,12 @@
       if (logicalMessage?.kind === "FACT") {
         try {
           const stored = await root.dialogueKnowledge?.submitLogicalProposition?.(logicalMessage, semanticMessage);
-          updateDiagnostic({ logicalLanguage: { ...logicalMessage, storage: stored || { stored: false } } });
+          updateDiagnostic({ logicalLanguage: { ...logicalMessage, storage: stored || { stored: false }, stage: "fact_recorded_without_reply" } });
         } catch (error) {
           console.warn("[Knowcraft assistant] Logical fact submission failed:", error);
-          updateDiagnostic({ logicalLanguage: { ...logicalMessage, storage: { stored: false, error: String(error.message || error) } } });
+          updateDiagnostic({ logicalLanguage: { ...logicalMessage, storage: { stored: false, error: String(error.message || error) }, stage: "storage_failed" } });
         }
+        window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: false } }));
         return;
       }
       if (logicalMessage?.kind === "QUERY") {

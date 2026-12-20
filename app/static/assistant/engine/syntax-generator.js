@@ -56,6 +56,29 @@
     const grammar = root.russianGrammar;
     const morphology = root.morphologyEngine;
     if (vp?.category !== "VP" || typeof morphology?.inflect !== "function") return null;
+    if (vp.copularComplement) {
+      const complement = vp.complements?.[0];
+      const complementText = complement?.category === "AP"
+        ? await realizeAP(complement, agreement)
+        : complement?.category === "NP"
+          ? await grammar.realizeNP(complement, "nominative")
+          : null;
+      if (!complementText) return null;
+      const tense = vp.features?.tense || "present";
+      const mood = vp.features?.mood || "indicative";
+      const polarity = vp.features?.polarity || "positive";
+      if (tense === "present" && mood !== "conditional") {
+        return polarity === "negative" ? "не " + complementText : complementText;
+      }
+      const copulaFeatures = tense === "future"
+        ? { tense: "future", person: agreement.person || 3, number: agreement.number || "singular" }
+        : { tense: "past", number: agreement.number || "singular",
+            ...(agreement.number !== "plural" ? { gender: agreement.gender || "masculine" } : {}) };
+      const copula = await morphology.inflect("быть", copulaFeatures);
+      if (!copula) return null;
+      return [polarity === "negative" ? "не" : "", copula,
+        mood === "conditional" ? "бы" : "", complementText].filter(Boolean).join(" ");
+    }
     const lexicalVerb = vp.verb.category === "V" ? vp.verb : vp.verb.verb;
     if (!lexicalVerb?.lemma) return null;
 

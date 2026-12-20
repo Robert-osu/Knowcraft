@@ -163,7 +163,29 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         self.assertTrue(result["stored"])
         self.assertEqual(result["stance"], "refutes")
         self.assertEqual(result["assessment_status"], "pending")
-        self.assertEqual(self.db.query(GraphEvidence).one().stance, "refutes")
+        evidence = self.db.query(GraphEvidence).one()
+        self.assertEqual(evidence.stance, "refutes")
+        details = __import__("json").loads(evidence.details_json)
+        self.assertEqual(details["collection_method"], "same_clause_semantic_relation")
+        self.assertEqual(details["content_assessment"], "structurally_aligned_pending_review")
+        self.assertIn("source_authenticity_not_assessed", details["assessment_limits"])
+        self.assertEqual(evidence.strength, 0.0)
+
+        unclear = enqueue_dialogue_evidence(DialogueEvidenceSubmission(
+            fact_id=fact.id, stance="unclear",
+            evidence_text="Проверка не позволяет однозначно установить направление.",
+            source_key="browser-session-user-2", source_message_id="message-012",
+            source_speaker="user",
+        ), self.db)
+        self.assertEqual(unclear["assessment_status"], "pending")
+        self.db.expire_all()
+        unclear_record = self.db.query(GraphEvidence).filter(
+            GraphEvidence.id == unclear["id"]
+        ).one()
+        unclear_details = __import__("json").loads(unclear_record.details_json)
+        self.assertEqual(unclear_record.stance, "unclear")
+        self.assertEqual(unclear_details["content_assessment"], "ambiguous_pending_review")
+        self.assertEqual(unclear_record.strength, 0.0)
 
     def test_dialogue_evidence_is_pending_and_same_source_is_grouped(self):
         from app.knowledge_graph import GraphNode

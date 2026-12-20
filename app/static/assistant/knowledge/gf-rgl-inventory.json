@@ -3433,9 +3433,9 @@
     },
     {
       "id": "verb-past-stem-selection-gf",
-      "label": "Выбор основы прошедшего времени по классам GF 3, 7, 8 и 9",
+      "label": "Выбор основы прошедшего времени по классам GF 7, 8 и 9 и согласным основам",
       "status": "implemented",
-      "evidence": "morphology-engine.js gfPastStems: explicit GF makeVerbPast branches for conjugation types 3/7/8/9, Deg alternation and consonant-final infinitive stems; verified with synthetic paradigms."
+      "evidence": "morphology-engine.js gfPastStems: explicit GF makeVerbPast branches for conjugation types 7/8/9 and consonant-final infinitive stems; class 3 Deg is deliberately left unsupported pending validated lexical stem data."
     }
   ],
   "measurement": {

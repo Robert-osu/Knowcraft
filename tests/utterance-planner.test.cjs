@@ -82,6 +82,8 @@ const window = {
             "робот:dative:singular": "роботу",
             "проект:dative:singular": "проекту",
             "проект:genitive:singular": "проекта",
+            "проект:instrumental:singular": "проектом",
+            "робот:instrumental:singular": "роботом",
             "письмо:accusative:singular": "письмо"
           };
           if (forms[key]) return forms[key];

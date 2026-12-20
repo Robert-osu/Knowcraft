@@ -329,7 +329,9 @@
       if (adverb.comparisonNP) comparison = await grammar?.realizeNP?.(adverb.comparisonNP, "nominative");
       else if (adverb.comparisonSentence) comparison = await realizeStructure(adverb.comparisonSentence, true);
       if (!comparison) return null;
-      return [adverb.comparative.text, adjective, adverb.comparative.preposition, comparison].filter(Boolean).join(" ");
+      return adverb.comparisonNP
+        ? [adverb.comparative.text, adjective, ",", adverb.comparative.preposition, comparison].filter(Boolean).join(" ").replace(" ,", ",")
+        : [adverb.comparative.text, adjective, adverb.comparative.preposition, comparison].filter(Boolean).join(" ");
     }
     if (adverb?.category === "AdN" && adverb.comparative) {
       return [adverb.comparative.text, adverb.comparative.preposition].filter(Boolean).join(" ");

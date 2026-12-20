@@ -11,7 +11,7 @@
     const morphology = root.morphologyEngine;
     if (typeof morphology?.getLexicalEntry !== "function") return null;
     let entry = await morphology.getLexicalEntry(surface);
-    if (entry) return entry;
+    if (entry) return { entry, features: {} };
     if (typeof morphology.analyzeWord !== "function") return null;
     const readings = await morphology.analyzeWord(surface);
     const candidates = readings.filter(item =>
@@ -19,7 +19,19 @@
     );
     const lemmas = [...new Set(candidates.map(item => item.lemma))];
     if (lemmas.length !== 1) return null;
-    return morphology.getLexicalEntry(lemmas[0]);
+    const lexical = await morphology.getLexicalEntry(lemmas[0]);
+    const matching = candidates.filter(item => item.lemma === lemmas[0]);
+    const numbers = [...new Set(matching.flatMap(item =>
+      item.features?.numbers || (item.features?.number ? [item.features.number] : [])
+    ))];
+    return {
+      entry: lexical,
+      features: {
+        ...(matching[0]?.features || {}),
+        ...(numbers.length === 1 ? { number: numbers[0] } : {}),
+        ...(numbers.length > 1 ? { numbers } : {})
+      }
+    };
   }
 
   function fallbackNP(text, grammaticalCase, agreement = {}) {
@@ -75,7 +87,7 @@
     const entries = await Promise.all(tokens.map(resolveLexeme));
     let headIndex = -1;
     for (let index = entries.length - 1; index >= 0; index -= 1) {
-      if (entries[index]?.partOfSpeech === "noun") {
+      if (entries[index]?.entry?.partOfSpeech === "noun") {
         headIndex = index;
         break;
       }
@@ -85,11 +97,15 @@
       return fallbackNP(name, grammaticalCase, concept.agreement || descriptor);
     }
 
-    const headEntry = entries[headIndex];
+    const headEntry = entries[headIndex].entry;
+    const headFeatures = entries[headIndex].features || {};
+    const inferredNumber = headFeatures.numbers?.length === 1
+      ? headFeatures.numbers[0] : headFeatures.number;
+    const number = descriptor.number || concept.number || inferredNumber || "singular";
     const head = grammar.mkN(headEntry.lemma, headEntry);
     const modifiers = [];
     for (let index = 0; index < headIndex; index += 1) {
-      const entry = entries[index];
+      const entry = entries[index]?.entry;
       if (!entry) {
         if (grammaticalCase !== "nominative") return null;
         continue;
@@ -100,10 +116,10 @@
     const cn = grammar.mkCN(head, modifiers);
     return grammar.mkNP(cn, {
       grammaticalCase,
-      number: descriptor.number || concept.number || "singular",
+      number,
       agreement: concept.agreement || {
         person: 3,
-        number: descriptor.number || concept.number || "singular",
+        number,
         gender: descriptor.gender || headEntry.gender || "masculine"
       }
     });

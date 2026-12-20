@@ -39,11 +39,54 @@
       .filter(Boolean);
   }
 
+  function findRecentReferent(pronoun, sourceTurn) {
+    const normalized = String(pronoun || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
+    const feminine = /^(она|ее|ей|нее|ней)$/u.test(normalized);
+    const masculine = /^(он|его|ему|него|нему)$/u.test(normalized);
+    const plural = /^(они|их|ним)$/u.test(normalized);
+    const candidates = [
+      { name: "Комплекс", aliases: ["комплекс", "помощница", "ассистентка"], gender: "f" },
+      { name: "Knowcraft", aliases: ["knowcraft", "проект"], gender: "m" },
+      { name: "робот", aliases: ["робот", "персонаж"], gender: "m" },
+      { name: "игрок", aliases: ["игрок", "пользователь"], gender: "m" },
+      { name: "кристалл", aliases: ["кристалл"], gender: "m" },
+      { name: "скала", aliases: ["скала"], gender: "f" },
+      { name: "игра", aliases: ["игра"], gender: "f" },
+      { name: "карточки", aliases: ["карточки", "карточка"], gender: "p" }
+    ];
+    for (const turn of [...turns].filter(item => item.timestamp !== sourceTurn).reverse()) {
+      const text = normalize(turn.text);
+      const matches = candidates.filter(item =>
+        item.aliases.some(alias => text.includes(normalize(alias))) &&
+        (plural ? item.gender === "p" : feminine ? item.gender === "f" : masculine ? item.gender === "m" : true)
+      );
+      if (matches.length === 1) {
+        return { entity: matches[0].name, turnTimestamp: turn.timestamp, pronoun: normalized };
+      }
+      if (matches.length > 1) return null;
+    }
+    return null;
+  }
+
   function classifyClause(clause, sourceTurn) {
     const value = clean(clause);
     const lower = value.toLocaleLowerCase("ru").replace(/ё/g, "е");
     const negative = /\b(?:не|нет|никогда|ни)\b/iu.test(lower);
     const details = { sourceTurn, polarity: negative ? "negative" : "positive" };
+    const referenceMatch = value.match(/^(она|он|они|ее|его|их|это|этот|эта|эти)\\s+(.+)$/iu);
+    if (referenceMatch) {
+      const reference = findRecentReferent(referenceMatch[1], sourceTurn);
+      if (reference) {
+        rememberFact(value, "contextual_statement", 0.68, {
+          ...details,
+          subject: reference.entity,
+          predicate: "contextual_statement",
+          value: clean(referenceMatch[2]),
+          references: [reference]
+        });
+        return true;
+      }
+    }
     const rules = [
       { kind: "goal", predicate: "wants", re: /^(?:я хочу|мне нужно|мне надо|планирую|моя цель|хочу научиться)\s+(.+)/iu },
       { kind: "preference", predicate: "prefers", re: /^(?:мне нравится|мне не нравится|предпочитаю|не хочу|не используй|давай без)\s*(.*)$/iu },

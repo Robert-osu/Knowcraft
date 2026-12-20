@@ -255,7 +255,7 @@ def assess_dialogue_evidence_content(fact: GraphFact, evidence_text: str, db: Se
     subject_present = _contains_evidence_entity(normalized, subject_names)
     object_present = _contains_evidence_entity(normalized, object_names)
     return {
-        "status": "relevant_entities_present" if subject_present and object_present else "insufficient_content",
+        "status": "entity_mentions_present" if subject_present and object_present else "insufficient_content",
         "subject_present": subject_present,
         "object_present": object_present,
         "assessment_method": "exact_normalized_entity_mentions",

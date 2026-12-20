@@ -23,18 +23,20 @@
   });
 
   const CONSTRUCTOR_MAP = Object.freeze({
-    UseN: "mkCN", UseA: "mkAP", PositA: "mkAP",
-    DetCN: "mkNP", UsePron: "mkNP", UsePN: "mkNP",
-    ComplN2: "mkComplN2", ComplN3: "mkComplN3",
-    RelCN: "mkRelCN", AdjCN: "mkCN", AdvCN: "mkModCN",
-    PredVP: "mkCl", UseCl: "mkS", QuestCl: "mkQCl",
-    RelVP: "mkRCl", RelSlash: "mkRCl", IdRP: "mkRP",
-    ComplVV: "mkVV", ComplVS: "mkVS", ComplVA: "mkVA",
-    ComplSlash: "mkVP", UseV: "mkVP",
-    ComplA2: "mkComplA2", ComparA: "mkAP",
-    PrepNP: "mkPP", SubjS: "mkAdvCl",
-    ConjNP: "mkConjNP", ConjAP: "mkConjAP",
-    ConjS: "mkConjS", ConjVP: "mkConjVP"
+    UseN: "mkCN",
+    UsePron: "mkNP",
+    ComplN2: "mkComplN2",
+    ComplN3: "mkComplN3",
+    RelCN: "mkRelCN",
+    PositA: "mkAP",
+    PredVP: "mkCl",
+    IdRP: "mkRP",
+    UseV: "mkVP",
+    ComplA2: "mkComplA2",
+    PrepNP: "mkPP",
+    ConjNP: "mkConjNP",
+    ConjAP: "mkConjAP",
+    ConjS: "mkConjS"
   });
 
   const MODULES = Object.freeze({

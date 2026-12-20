@@ -514,10 +514,13 @@
         searchQuestion
       });
       const knowledgeSearchStartedAt = monotonicNow();
-      const liveWorldSnapshot = isLiveViewCountQuestion(understoodQuestion)
+      const liveWorldRequested = isLiveViewCountQuestion(understoodQuestion);
+      const liveWorldSnapshot = liveWorldRequested
         ? window.KnowcraftGameAgent?.getVisibleResources?.() || null
         : null;
-      const result = await root.knowledgeService.findAnswer(searchQuestion, knowledge, { liveWorldSnapshot, intent: classification.intent });
+      const result = await root.knowledgeService.findAnswer(searchQuestion, knowledge, {
+        liveWorldRequested, liveWorldSnapshot, intent: classification.intent
+      });
       recordStageTiming("knowledgeSearchTotal", knowledgeSearchStartedAt);
       if (currentRequest !== requestId) return;
       updateDiagnostic({

@@ -164,7 +164,6 @@ class GraphQuery(BaseModel):
 
 
 
-LOGICAL_OPERATORS = {"and", "or", "not"}
 MAX_FORMULA_DEPTH = 16
 MAX_FORMULA_NODES = 256
 
@@ -180,6 +179,8 @@ def validate_formula_expression(expression: Any, db: Session, depth: int = 0,
         raise HTTPException(status_code=422, detail="Узел логической формулы должен быть объектом.")
     node_type = expression.get("type")
     if node_type in {"and", "or"}:
+        if set(expression.keys()) != {"type", "children"}:
+            raise HTTPException(status_code=422, detail=f"{node_type.upper()} должен содержать только поле children.")
         children = expression.get("children")
         if not isinstance(children, list) or len(children) < 2:
             raise HTTPException(status_code=422, detail=f"{node_type.upper()} требует не менее двух дочерних выражений.")
@@ -199,10 +200,14 @@ def validate_formula_expression(expression: Any, db: Session, depth: int = 0,
             if db.get(GraphFact, str(fact_id)) is None:
                 raise HTTPException(status_code=404, detail=f"Факт {fact_id} не найден.")
             return
+        if not {"type", "claim", "truth", "status", "source"}.issubset(expression.keys()) or not set(expression.keys()).issubset(
+            {"type", "claim", "truth", "status", "source", "confidence"}
+        ):
+            raise HTTPException(status_code=422, detail="Встроенный атом содержит некорректный набор полей.")
         truth = expression.get("truth")
         status = expression.get("status")
         source = expression.get("source")
-        if truth not in (True, False, None) or status not in ALLOWED_STATUSES:
+        if (truth is not True and truth is not False and truth is not None) or status not in ALLOWED_STATUSES:
             raise HTTPException(status_code=422, detail="Атомарное утверждение требует truth и допустимый status.")
         if not isinstance(source, dict) or not source:
             raise HTTPException(status_code=422, detail="У каждого встроенного атомарного утверждения должен быть источник.")

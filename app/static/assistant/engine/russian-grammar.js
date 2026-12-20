@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=1";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "Det", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -101,6 +101,25 @@
     return node("CN", { head, modifiers: Object.freeze(normalizedModifiers), relationalComplements: Object.freeze([]) });
   }
 
+  function mkDet(lemma) {
+    const normalized = normalize(lemma);
+    return ["этот", "мой"].includes(normalized) ? node("Det", { lemma: normalized }) : null;
+  }
+
+  function mkDetCN(determiner, nounPhrase) {
+    if (determiner?.category !== "Det" || nounPhrase?.category !== "CN") return null;
+    return node("CN", { ...nounPhrase, determiner });
+  }
+
+  function realizeDeterminer(determiner, agreement, grammaticalCase, animate) {
+    const number = agreement.number || "singular";
+    const gender = agreement.gender || "masculine";
+    const tables = {
+      "этот": { singular: { masculine: { nominative: "этот", genitive: "этого", dative: "этому", accusative: animate ? "этого" : "этот", instrumental: "этим", prepositional: "этом" }, feminine: { nominative: "эта", genitive: "этой", dative: "этой", accusative: "эту", instrumental: "этой", prepositional: "этой" }, neuter: { nominative: "это", genitive: "этого", dative: "этому", accusative: "это", instrumental: "этим", prepositional: "этом" } }, plural: { all: { nominative: "эти", genitive: "этих", dative: "этим", accusative: animate ? "этих" : "эти", instrumental: "этими", prepositional: "этих" } } },
+      "мой": { singular: { masculine: { nominative: "мой", genitive: "моего", dative: "моему", accusative: animate ? "моего" : "мой", instrumental: "моим", prepositional: "моём" }, feminine: { nominative: "моя", genitive: "моей", dative: "моей", accusative: "мою", instrumental: "моей", prepositional: "моей" }, neuter: { nominative: "моё", genitive: "моего", dative: "моему", accusative: "моё", instrumental: "моим", prepositional: "моём" } }, plural: { all: { nominative: "мои", genitive: "моих", dative: "моим", accusative: animate ? "моих" : "мои", instrumental: "моими", prepositional: "моих" } } }
+    };
+    return tables[determiner?.lemma]?.[number]?.[number === "plural" ? "all" : gender]?.[grammaticalCase] || null;
+  }
   function mkN2(lemma, complement = { case: "genitive" }, lexical = {}) {
     const head = lemma?.category === "N" ? lemma : mkN(lemma, lexical);
     if (!head || !complement?.case) return null;
@@ -489,6 +508,11 @@
     }
     let realized = String(await morphology.realizePhrase(parts) || "").trim();
     if (!realized) return null;
+    if (np.cn?.determiner) {
+      const determiner = realizeDeterminer(np.cn.determiner, np.agreement, targetCase, np.animate);
+      if (!determiner) return null;
+      realized = determiner + " " + realized;
+    }
     for (const item of np.cn?.relationalComplements || []) {
       const complement = await realizeNP(item.phrase, item.frame.case);
       if (!complement) return null;
@@ -513,7 +537,7 @@
     categories: Object.freeze([...CATEGORIES]),
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkA2, mkPron, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
+    mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
     mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS,
     realizeNP, realizePP
   });

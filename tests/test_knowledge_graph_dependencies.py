@@ -213,5 +213,86 @@ class DerivedEvidenceTests(unittest.TestCase):
         self.assertEqual(_proof_dependency_ids(tree), ["source"])
 
 
+    def _add_relational_derivation(self):
+        first = fact("rel-first", "rel-first", confidence=0.82)
+        first.predicate = "is_a"
+        first.value_json = '"living_thing"'
+        second = fact("rel-second", "rel-second", confidence=0.76)
+        second.predicate = "has_property"
+        second.value_json = '"mortal"'
+        rule = GraphFact(
+            id="rel-rule", logical_key="rel-rule", subject_id="subject",
+            predicate="logical_rule",
+            value_json=json.dumps({
+                "rule_id": "sample-relational-rule",
+                "pattern": {
+                    "premises": [
+                        {"subject_id": {"var": "x"}, "predicate": "is_a", "value": "living_thing"},
+                        {"subject_id": {"var": "x"}, "predicate": "has_property", "value": "mortal"},
+                    ],
+                    "conclusion": {
+                        "subject_id": {"var": "x"}, "predicate": "is_a", "value": "mortal"
+                    },
+                },
+            }),
+            status="verified", confidence=0.9,
+            source_json='{"type":"reviewed-rule"}', context_json="{}",
+            recorded_at="2026-01-01T00:00:00+00:00",
+        )
+        derived = GraphFact(
+            id="rel-derived", logical_key="rel-derived", subject_id="subject",
+            predicate="is_a", value_json='"mortal"', status="verified",
+            confidence=0.76, source_json='{"type":"logical-derivation"}',
+            context_json="{}", recorded_at="2026-01-01T00:00:00+00:00",
+        )
+        proof = GraphDerivation(
+            id="rel-proof", derived_fact_id="rel-derived",
+            expression_json=json.dumps({
+                "subject_id": "subject", "predicate": "is_a", "value": "mortal"
+            }),
+            rule_fact_id="rel-rule",
+            premise_fact_ids_json='["rel-first", "rel-second"]',
+            proof_json=json.dumps({
+                "kind": "relational-rule", "status": "entailed",
+                "rule_fact_id": "rel-rule",
+                "pattern": rule.value_json and json.loads(rule.value_json)["pattern"],
+                "bindings": {"x": "subject"},
+                "premise_fact_ids": ["rel-first", "rel-second"],
+                "conclusion": {
+                    "subject_id": "subject", "predicate": "is_a", "value": "mortal"
+                },
+            }),
+            active=True, recorded_at="2026-01-01T00:00:00+00:00",
+        )
+        self.db.add_all([first, second, rule, derived, proof])
+        self.db.add_all([
+            GraphDependency(derivation_id="rel-proof", premise_fact_id="rel-rule"),
+            GraphDependency(derivation_id="rel-proof", premise_fact_id="rel-first"),
+            GraphDependency(derivation_id="rel-proof", premise_fact_id="rel-second"),
+        ])
+        self.db.commit()
+
+    def test_relational_derivation_rechecks_saved_binding(self):
+        self._add_relational_derivation()
+        changed = recalculate_derived_facts(self.db, {"rel-first"})
+        self.assertEqual(changed, [])
+        derived = self.db.get(GraphFact, "rel-derived")
+        self.assertEqual(derived.status, "verified")
+        self.assertEqual(derived.confidence, 0.76)
+
+    def test_relational_derivation_is_disputed_when_premise_no_longer_matches(self):
+        self._add_relational_derivation()
+        self.db.get(GraphFact, "rel-second").value_json = '"immortal"'
+        changed = recalculate_derived_facts(self.db, {"rel-second"})
+        self.assertEqual(changed, ["rel-derived"])
+        self.assertEqual(self.db.get(GraphFact, "rel-derived").status, "disputed")
+
+    def test_relational_derivation_downgrades_when_premise_is_unverified(self):
+        self._add_relational_derivation()
+        self.db.get(GraphFact, "rel-first").status = "unverified"
+        changed = recalculate_derived_facts(self.db, {"rel-first"})
+        self.assertEqual(changed, ["rel-derived"])
+        self.assertEqual(self.db.get(GraphFact, "rel-derived").status, "unverified")
+
 if __name__ == "__main__":
     unittest.main()

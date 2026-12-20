@@ -744,6 +744,26 @@
     };
   }
 
+  function frameEpistemicClaim(claim, assessment = {}, source = {}) {
+    const statement = String(claim || "").trim().replace(/[.!?;]+$/u, "");
+    if (!statement) return "";
+    if (source.type === "dialogue-user-claim") {
+      return "В одном из прошлых разговоров прозвучало: «" + statement
+        + "». Это сохранённое утверждение, но оно пока не подтверждено независимо.";
+    }
+    const label = String(assessment.reliability_label || assessment.level || "unknown").toLowerCase();
+    const frames = {
+      unknown: "Пока не могу это подтвердить: ",
+      minimal: "Я встречала лишь единичное неподтверждённое упоминание: ",
+      low: "Возможно, ",
+      moderate: "По имеющимся свидетельствам, ",
+      high: "Несколько независимых свидетельств указывают, что ",
+      very_high: "Совокупность независимых свидетельств убедительно подтверждает, что ",
+      exceptional: "Это исключительно хорошо подтверждённое утверждение: "
+    };
+    return (frames[label] || frames.unknown) + statement + ".";
+  }
+
   function buildUnverifiedCandidate(entry) {
     const facts = (entry?.atomicFacts || []).filter(fact =>
       fact && typeof fact.predicate === "string" && typeof fact.object === "string" && fact.object.trim()
@@ -848,5 +868,5 @@
     return "По запросу «" + request + "» генератор не нашёл достаточных подтверждённых фактов, чтобы составить ответ.";
   }
 
-  root.factRealizer = Object.freeze({ buildFactAnswer, buildConversationalAnswer, buildLiveWorldAnswer, buildUnverifiedCandidate, buildLogicExplanation, realizePhrase, buildKnowledgeGapAnswer });
+  root.factRealizer = Object.freeze({ buildFactAnswer, buildConversationalAnswer, buildLiveWorldAnswer, buildUnverifiedCandidate, frameEpistemicClaim, buildLogicExplanation, realizePhrase, buildKnowledgeGapAnswer });
 })();

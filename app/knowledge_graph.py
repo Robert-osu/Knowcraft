@@ -18,7 +18,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .database import Base, get_db
 from .storage import PROJECT_ROOT
-from .logic_engine import FormulaValidationError, evaluate_formula, explain_formula, truth_label, validate_formula
+from .logic_engine import FormulaValidationError, check_entailment, evaluate_formula, explain_formula, truth_label, validate_formula
 
 router = APIRouter(prefix="/api/knowledge-graph", tags=["knowledge-graph"])
 ALLOWED_STATUSES = {"verified", "unverified", "planned", "unknown", "disputed"}
@@ -110,6 +110,8 @@ class GraphDerivation(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     derived_fact_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_facts.id"), nullable=False, index=True)
     expression_json: Mapped[str] = mapped_column(Text, nullable=False)
+    rule_fact_id: Mapped[str | None] = mapped_column(ForeignKey("knowledge_graph_facts.id"), nullable=True, index=True)
+    premise_fact_ids_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     proof_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     active: Mapped[bool] = mapped_column(default=True, nullable=False)
     recorded_at: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -183,6 +185,8 @@ class DerivationCreate(BaseModel):
     subject_id: str = Field(min_length=1, max_length=180)
     predicate: str = Field(min_length=1, max_length=160)
     value: Any
+    rule_fact_id: str = Field(min_length=1, max_length=36)
+    premise_fact_ids: list[str] = Field(min_length=1)
     expression: dict[str, Any]
     source: dict[str, Any] = Field(default_factory=dict)
     actor: str = "assistant"
@@ -444,6 +448,14 @@ def _proof_dependency_ids(tree: dict[str, Any]) -> list[str]:
         result.extend(_proof_dependency_ids(child))
     return list(dict.fromkeys(result))
 
+def _resolve_verified_fact(db: Session, fact_id: str) -> bool | None:
+    fact = db.get(GraphFact, fact_id)
+    if fact is None or fact.status != "verified" or fact.valid_to is not None:
+        return None
+    value = load_json(fact.value_json)
+    return value if isinstance(value, bool) else True
+
+
 def _fact_truth(fact: GraphFact) -> bool | None:
     if fact.status != "verified":
         return None
@@ -509,14 +521,65 @@ def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[s
         )).all()
         proof_states: list[tuple[str, float]] = []
         for derivation in derivations:
-            expression = normalize_formula_expression(load_json(derivation.expression_json, {}))
-            evaluation = evaluate_formula_expression(expression, db)
             dependencies = db.scalars(select(GraphDependency).where(
                 GraphDependency.derivation_id == derivation.id
             )).all()
-            premise_facts = [
+            watched_facts = [
                 db.get(GraphFact, item.premise_fact_id) for item in dependencies
             ]
+            if derivation.rule_fact_id:
+                rule_fact = db.get(GraphFact, derivation.rule_fact_id)
+                rule_value = load_json(rule_fact.value_json, {}) if rule_fact else {}
+                rule_expression = rule_value.get("expression") if isinstance(rule_value, dict) else None
+                premise_ids = load_json(derivation.premise_fact_ids_json, [])
+                if rule_fact is None or rule_fact.status != "verified" or rule_fact.valid_to is not None:
+                    proof_states.append(("unverified", 0.0))
+                    continue
+                try:
+                    normalized_rule = normalize_formula_expression(rule_expression)
+                    conclusion = normalize_formula_expression(load_json(derivation.expression_json, {}))
+                    entailment = check_entailment(
+                        [normalized_rule, *[
+                            {"type": "atom", "fact_id": premise_id}
+                            for premise_id in premise_ids
+                        ]],
+                        conclusion,
+                        resolve_fact=lambda fact_id: _resolve_verified_fact(db, fact_id),
+                    )
+                except (HTTPException, FormulaValidationError, TypeError, ValueError):
+                    proof_states.append(("disputed", 0.0))
+                    continue
+                if entailment["status"] == "entailed":
+                    trusted_facts = [rule_fact, *[
+                        db.get(GraphFact, premise_id) for premise_id in premise_ids
+                    ]]
+                    if all(item is not None and item.status == "verified" and item.valid_to is None
+                           for item in trusted_facts):
+                        confidence = min(item.confidence for item in trusted_facts)
+                        derivation.proof_json = dump_json({
+                            "status": "entailed", "rule_fact_id": rule_fact.id,
+                            "premise_fact_ids": premise_ids, "result": entailment,
+                        })
+                        proof_states.append(("verified", confidence))
+                        continue
+                if entailment["status"] in {"refuted", "inconsistent-premises"}:
+                    proof_states.append(("disputed", 0.0))
+                    continue
+                statuses = [
+                    item.status if item is not None and item.valid_to is None else "unknown"
+                    for item in watched_facts
+                ]
+                if "disputed" in statuses:
+                    proof_states.append(("disputed", 0.0))
+                elif any(status in {"unverified", "planned"} for status in statuses):
+                    proof_states.append(("unverified", 0.0))
+                else:
+                    proof_states.append(("unknown", 0.0))
+                continue
+
+            # Legacy internal derivations remain readable, but new API writes require a verified rule fact.
+            expression = normalize_formula_expression(load_json(derivation.expression_json, {}))
+            evaluation = evaluate_formula_expression(expression, db)
             if evaluation["truth"] == "true":
                 selected_ids = _proof_dependency_ids(evaluation["explanation"])
                 selected_facts = [db.get(GraphFact, item) for item in selected_ids]
@@ -533,7 +596,7 @@ def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[s
                 continue
             statuses = [
                 item.status if item is not None and item.valid_to is None else "unknown"
-                for item in premise_facts
+                for item in watched_facts
             ]
             if "disputed" in statuses:
                 proof_states.append(("disputed", 0.0))

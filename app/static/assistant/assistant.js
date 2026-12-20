@@ -406,18 +406,20 @@
         ? "Какие игровые механики уже реализованы в Knowcraft?"
         : null;
       const classificationStartedAt = monotonicNow();
-      // Let the normal intent classifier interpret the original message before
-      // a topic echo can turn it into a forced gameplay question. This preserves
-      // direct conversational intents already supported by the classifier.
-      const topicEchoClassification = topicEchoQuestion
-        ? await root.classifyIntent(question, { correction })
-        : null;
-      const hasIndependentIntent = topicEchoClassification
-        && topicEchoClassification.intent !== "unknown"
-        && topicEchoClassification.intent !== "gameplay";
+      // Classify the corrected user message before applying any conversational
+      // context rewrite. A topic echo or elliptical follow-up must never replace
+      // an independently recognized speech act (greeting, thanks, small talk,
+      // identity question, etc.) with a forced knowledge/gameplay query.
+      const originalClassification = await root.classifyIntent(question, { correction });
+      const hasIndependentIntent = originalClassification
+        && originalClassification.intent !== "unknown"
+        && originalClassification.intent !== "gameplay"
+        && originalClassification.intent !== "continuation";
+      const contextualRewriteApplied = !hasIndependentIntent
+        && Boolean(topicEchoQuestion || contextualInformationFollowUp || directMechanicsQuestion);
       const classification = hasIndependentIntent
-        ? topicEchoClassification
-        : topicEchoQuestion || contextualInformationFollowUp || directMechanicsQuestion
+        ? originalClassification
+        : contextualRewriteApplied
           ? {
               intent: "gameplay",
               mode: "information",
@@ -428,7 +430,14 @@
                 : "conversation-context-follow-up",
               correctedText: directMechanicsRewrite || contextualQuestionForRouting
             }
-          : await root.classifyIntent(question, { correction, contextText: contextualQuestionForRouting || undefined });
+          : await root.classifyIntent(question, {
+              correction,
+              contextText: contextualQuestionForRouting || undefined
+            });
+      updateDiagnostic({
+        contextualRewrite: contextualRewriteApplied ? contextualQuestionForRouting : null,
+        contextualRewriteRejected: hasIndependentIntent ? contextualQuestionForRouting : null
+      });
       recordStageTiming("intentClassification", classificationStartedAt);
       if (currentRequest !== requestId) return;
       updateDiagnostic({

@@ -54,7 +54,6 @@ const window = {
           "проект:genitive:singular": "проекта",
           "проект:instrumental:singular": "проектом",
           "робот:instrumental:singular": "роботом",
-            "робот:accusative:singular": "робота",
           "сильный:instrumental:singular": "сильным",
           "который:dative:singular": "которому",
           "письмо:accusative:singular": "письмо"
@@ -83,6 +82,7 @@ const window = {
           const key = part.lemma + ":" + (part.features?.case || "nominative") + ":" + (part.features?.number || "singular");
           const forms = {
             "робот:dative:singular": "роботу",
+            "робот:accusative:singular": "робота",
             "проект:dative:singular": "проекту",
             "проект:genitive:singular": "проекта",
             "проект:instrumental:singular": "проектом",

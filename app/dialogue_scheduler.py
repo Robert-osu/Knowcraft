@@ -117,3 +117,39 @@ async def run_thought_scheduler():
         except Exception:
             logger.exception("Background dialogue processing failed; retrying")
         await asyncio.sleep(1)
+
+
+class DialogueRecallRequest(BaseModel):
+    subject: str = Field(min_length=1, max_length=180)
+    predicate: str | None = Field(default=None, max_length=160)
+    limit: int = Field(default=20, ge=1, le=50)
+
+
+@router.post("/dialogue-recall")
+def recall_dialogue_claims(payload: DialogueRecallRequest, db: Session = Depends(get_db)):
+    """Retrieve stored user assertions, not verified knowledge.
+
+    Match the same normalized subject key used by the inbox. Return provenance
+    and status so callers cannot mistake an assertion for an established fact.
+    """
+    subject = payload.subject.strip().casefold()
+    node_id = "dialogue-subject:" + hashlib.sha256(subject.encode()).hexdigest()
+    query = select(GraphFact).where(
+        GraphFact.subject_id == node_id,
+        GraphFact.valid_to.is_(None),
+    )
+    if payload.predicate:
+        query = query.where(GraphFact.predicate == payload.predicate)
+    rows = db.scalars(query.order_by(GraphFact.recorded_at.desc(), GraphFact.id)
+                      .limit(payload.limit + 1)).all()
+    return {
+        "claims": [{
+            "id": fact.id, "subject": payload.subject.strip(),
+            "predicate": fact.predicate, "value": load_json(fact.value_json),
+            "status": fact.status, "confidence": fact.confidence,
+            "source": load_json(fact.source_json, {}),
+            "context": load_json(fact.context_json, {}),
+            "recorded_at": fact.recorded_at,
+        } for fact in rows[:payload.limit]],
+        "has_more": len(rows) > payload.limit,
+    }

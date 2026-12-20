@@ -967,20 +967,30 @@ def create_fact(payload: FactCreate, db: Session = Depends(get_db)):
     if db.get(GraphNode, payload.subject_id) is None:
         raise HTTPException(status_code=404, detail="Узел-субъект не найден.")
     timestamp = now_iso()
-    # Each submission is an independent piece of evidence. Never overwrite another
-    # source's assertion under the same logical key: opposite verified values must
-    # remain available for conflict analysis and provenance.
+    # This endpoint records claims, not verified knowledge. A caller cannot promote
+    # their own assertion by sending status="verified" or confidence=1.
+    if payload.status == "verified":
+        raise HTTPException(
+            status_code=403,
+            detail="Пользовательское утверждение нельзя подтвердить через этот endpoint. Нужна отдельная проверка.",
+        )
+    submitted_source = {
+        "type": "user-claim",
+        "submitted_source": payload.source,
+    }
     fact = GraphFact(
         logical_key=payload.logical_key, subject_id=payload.subject_id,
         predicate=payload.predicate, value_json=dump_json(payload.value),
-        status=payload.status, confidence=payload.confidence,
-        source_json=dump_json(payload.source), context_json=dump_json(payload.context),
+        status="unverified", confidence=0.0,
+        source_json=dump_json(submitted_source), context_json=dump_json(payload.context),
         recorded_at=timestamp,
     )
     db.add(fact)
-    db.flush()  # Assign the generated fact ID before recording its provenance.
-    record_revision(db, "fact", payload.logical_key, "add_evidence",
-                    {**payload.model_dump(), "fact_id": fact.id}, payload.actor)
+    db.flush()
+    record_revision(db, "fact", payload.logical_key, "add_unverified_claim", {
+        **payload.model_dump(), "status": "unverified", "confidence": 0.0,
+        "actor": "user_submission", "fact_id": fact.id,
+    }, "user_submission")
     db.commit()
     db.refresh(fact)
     return serialize_fact(fact, db.get(GraphNode, fact.subject_id))
@@ -988,31 +998,53 @@ def create_fact(payload: FactCreate, db: Session = Depends(get_db)):
 
 @router.get("/conflicts")
 def list_fact_conflicts(db: Session = Depends(get_db)):
-    """Return logical claims with independently verified, opposite boolean evidence."""
+    """Separate confirmed contradictions from unverified claims needing review."""
     facts = db.scalars(select(GraphFact).where(
         GraphFact.valid_to.is_(None),
-        GraphFact.status == "verified",
+        GraphFact.status.in_({"verified", "unverified"}),
     ).order_by(GraphFact.recorded_at.asc())).all()
-    grouped: dict[str, dict[bool, list[GraphFact]]] = {}
+    grouped: dict[str, dict[str, dict[bool, list[GraphFact]]]] = {}
     for fact in facts:
         value = load_json(fact.value_json)
         if not isinstance(value, bool):
             continue
-        grouped.setdefault(fact.logical_key, {True: [], False: []})[value].append(fact)
-
-    conflicts = []
-    for logical_key, polarities in grouped.items():
-        if not polarities[True] or not polarities[False]:
-            continue
-        conflicts.append({
-            "logical_key": logical_key,
-            "truth": "conflict",
-            "asserts": [serialize_fact(item, db.get(GraphNode, item.subject_id))
-                        for item in polarities[True]],
-            "refutes": [serialize_fact(item, db.get(GraphNode, item.subject_id))
-                        for item in polarities[False]],
+        status_group = grouped.setdefault(fact.logical_key, {
+            "verified": {True: [], False: []},
+            "unverified": {True: [], False: []},
         })
-    return {"count": len(conflicts), "conflicts": conflicts}
+        status_group[fact.status][value].append(fact)
+
+    confirmed_conflicts = []
+    pending_review = []
+    for logical_key, evidence in grouped.items():
+        verified = evidence["verified"]
+        unverified = evidence["unverified"]
+        serialize_many = lambda items: [
+            serialize_fact(item, db.get(GraphNode, item.subject_id)) for item in items
+        ]
+        if verified[True] and verified[False]:
+            confirmed_conflicts.append({
+                "logical_key": logical_key,
+                "state": "verified_conflict",
+                "asserts": serialize_many(verified[True]),
+                "refutes": serialize_many(verified[False]),
+            })
+            continue
+        verified_value = True if verified[True] else False if verified[False] else None
+        if verified_value is not None and unverified[not verified_value]:
+            pending_review.append({
+                "logical_key": logical_key,
+                "state": "unverified_claim_conflicts_with_verified_knowledge",
+                "verified_value": verified_value,
+                "verified_evidence": serialize_many(verified[verified_value]),
+                "unverified_claims": serialize_many(unverified[not verified_value]),
+            })
+    return {
+        "confirmed_count": len(confirmed_conflicts),
+        "pending_review_count": len(pending_review),
+        "confirmed_conflicts": confirmed_conflicts,
+        "pending_review": pending_review,
+    }
 
 
 @router.post("/relations")

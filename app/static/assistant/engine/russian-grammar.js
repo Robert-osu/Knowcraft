@@ -123,6 +123,19 @@
     });
   }
 
+  function mkConjNP(phrases, conjunction = "и") {
+    if (!Array.isArray(phrases) || phrases.length < 2
+      || phrases.some(item => item?.category !== "NP")
+      || !["и", "или"].includes(conjunction)) return null;
+    const person = Math.min(...phrases.map(item => Number(item.agreement?.person || 3)));
+    return node("NP", {
+      members: Object.freeze(phrases.slice()), conjunction,
+      grammaticalCase: "nominative",
+      agreement: Object.freeze({ person, number: "plural", gender: "masculine" }),
+      animate: phrases.every(item => item.animate)
+    });
+  }
+
   function mkPrep(text, grammaticalCase) {
     if (!text) return null;
     return node("Prep", { text: String(text), grammaticalCase: validCase(grammaticalCase) });
@@ -212,6 +225,15 @@
   async function realizeNP(np, grammaticalCase = null) {
     if (np?.category !== "NP") return null;
     const targetCase = validCase(grammaticalCase || np.grammaticalCase || "nominative");
+    if (np.members) {
+      const members = [];
+      for (const member of np.members) {
+        const phrase = await realizeNP(member, targetCase);
+        if (!phrase) return null;
+        members.push(phrase);
+      }
+      return members.slice(0, -1).join(", ") + " " + np.conjunction + " " + members[members.length - 1];
+    }
     if (np.grammaticalCase && np.grammaticalCase !== targetCase) return null;
     if (typeof np.text === "string" && np.text.trim()) {
       return targetCase === "nominative" || np.grammaticalCase === targetCase
@@ -284,7 +306,7 @@
     categories: Object.freeze([...CATEGORIES]),
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkN2, mkCN, mkComplN2, mkNP, mkPrep, mkAdv,
+    mkN, mkA, mkN2, mkCN, mkComplN2, mkNP, mkConjNP, mkPrep, mkAdv,
     mkV, mkV2, mkV3, mkVP, mkComp, mkCl, mkS,
     realizeNP
   });

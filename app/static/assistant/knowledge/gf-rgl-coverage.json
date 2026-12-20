@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 30,
+  "version": 31,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,7 +135,7 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 11,
+      "version": 12,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
@@ -167,7 +167,10 @@
         "postpositive participial phrases attach to CN/NP with comma-boundary metadata",
         "gerund nodes retain governed verb complements and adverbials",
         "gerundial phrases realize dependent NPs, PPs and adverbs",
-        "gerundial subject control and anterior/simultaneous aspect relation are explicit in syntax nodes"
+        "gerundial subject control and anterior/simultaneous aspect relation are explicit in syntax nodes",
+        "gerund adjuncts are validated against the matrix clause subject",
+        "explicit gerund controller references must match the matrix subject",
+        "gerund adjuncts are rejected in impersonal clauses and supported with generic or imperative implicit subjects"
       ]
     }
   },
@@ -322,6 +325,18 @@
         "Subject control is represented as an explicit syntactic relation; semantic coreference resolution is not implemented.",
         "Only lexically or productively supported gerund forms can be realized; missing or suppressed forms remain unavailable.",
         "This package does not add independent gerundial clauses with their own overt subjects."
+      ]
+    },
+    {
+      "version": 31,
+      "modules": [
+        "Russian syntax / gerundial subject control / clause validation"
+      ],
+      "summary": "Added recursive gerund-control validation for VP and coordinated VP predicates. A gerund may specify a controller NP; it must be the same syntactic subject (or share a referentId) as the matrix clause. Impersonal clauses reject gerund adjuncts; generic-person and imperative clauses permit implicit controlled subjects.",
+      "limitations": [
+        "Subject identity is structural or based on an explicitly shared referentId; semantic coreference across independently built phrases is not inferred.",
+        "Impersonal constructions with a separately licensed dative controller are not implemented.",
+        "This validation applies to grammar constructors and the syntax generator; arbitrary externally fabricated ASTs must still be passed through the syntax generator for validation."
       ]
     }
   ]

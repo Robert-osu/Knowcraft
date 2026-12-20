@@ -870,7 +870,8 @@
       reflexive: Boolean(options.reflexive ?? lexicalVerb.reflexive),
       dependents: Object.freeze(dependents.slice()),
       adverbials: Object.freeze(adverbials.slice()),
-      subjectControl: options.subjectControl || "matrix-subject"
+      subjectControl: options.subjectControl || "matrix-subject",
+      controllerSubject: options.controllerSubject?.category === "NP" ? options.controllerSubject : null
     });
   }
 
@@ -1258,8 +1259,8 @@
       features:normalizeFeatures({tense:tense.tense==="conditional"?"past":tense.tense,mood:tense.tense==="conditional"?"conditional":"indicative"})});
   }
   function mkPolarity(name) { return name==="PPos" ? node("Pol",{polarity:"positive",name}) : name==="PNeg" ? node("Pol",{polarity:"negative",name}) : null; }
-  function mkImpersCl(vp) { return vp?.category==="VP" ? node("Cl",{idiom:"impersonal",subject:null,predicate:vp,features:mergeFeatures(vp.features,{person:3,number:"singular",gender:"neuter"})}) : null; }
-  function mkGenericCl(vp) { return vp?.category==="VP" ? node("Cl",{idiom:"generic",subject:null,predicate:vp,features:mergeFeatures(vp.features,{person:2,number:"singular",gender:"masculine"})}) : null; }
+  function mkImpersCl(vp) { return vp?.category==="VP"&&validateGerundControl(vp,null,{idiom:"impersonal"}) ? node("Cl",{idiom:"impersonal",subject:null,predicate:vp,features:mergeFeatures(vp.features,{person:3,number:"singular",gender:"neuter"})}) : null; }
+  function mkGenericCl(vp) { return vp?.category==="VP"&&validateGerundControl(vp,null,{idiom:"generic"}) ? node("Cl",{idiom:"generic",subject:null,predicate:vp,features:mergeFeatures(vp.features,{person:2,number:"singular",gender:"masculine"})}) : null; }
   function mkProgrVP(vp) { return vp?.category==="VP" ? node("VP",{...vp,progressive:true,progressiveStrategy:"russian-imperfective-present"}) : null; }
   function mkTEmpty(){return node("Text",{kind:"empty"})} function mkTFullStop(p,t){return p?.category==="Phr"&&t?.category==="Text"?node("Text",{kind:"full-stop",phrase:p,rest:t}):null;}
   function mkTQuestMark(p,t){return p?.category==="Phr"&&t?.category==="Text"?node("Text",{kind:"question",phrase:p,rest:t}):null;}
@@ -1673,6 +1674,31 @@
   function mkQS(questionClause) {
     return questionClause?.category === "QCl" ? node("QS", { clause: questionClause }) : null;
   }
+  function gerundsInPredicate(predicate, result = []) {
+    if (predicate?.category === "ConjVP") {
+      for (const member of predicate.members || []) gerundsInPredicate(member, result);
+    } else if (predicate?.category === "VP") {
+      for (const item of predicate.adverbials || []) if (item?.category === "Gerund") result.push(item);
+    }
+    return result;
+  }
+  function sameSyntacticSubject(left, right) {
+    if (left === right) return true;
+    if (!left || !right) return false;
+    return Boolean(left.referentId && right.referentId && left.referentId === right.referentId);
+  }
+  function validateGerundControl(predicate, subject, options = {}) {
+    const gerunds = gerundsInPredicate(predicate);
+    if (!gerunds.length) return true;
+    if (options.idiom === "impersonal") return false;
+    for (const gerund of gerunds) {
+      if (gerund.subjectControl !== "matrix-subject") return false;
+      if (gerund.controllerSubject && (!subject || !sameSyntacticSubject(gerund.controllerSubject, subject))) return false;
+      if (!subject && !["generic", "imperative"].includes(options.idiom) && options.mood !== "imperative") return false;
+    }
+    return true;
+  }
+
   function mkCl(subject, predicate, options = {}) {
     if (subject !== null && !["NP", "SC"].includes(subject?.category)) return null;
     if (!["VP", "ConjVP", "Comp"].includes(predicate?.category)) return null;
@@ -1684,7 +1710,7 @@
       { polarity: options.polarity, tense: options.tense, mood: options.mood },
       subject?.agreement
     );
-    if (!features) return null;
+    if (!features || !validateGerundControl(predicate, subject, { idiom: options.idiom, mood: features.mood })) return null;
     return node("Cl", {
       subject,
       predicate,
@@ -1880,6 +1906,7 @@
     getVerb,
     mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumeralConstructor, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
     mkStructuralWord, mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
+    validateGerundControl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation,
     resolveComparisonRelation, resolveResultRelation,
     mkTense, mkAnteriority, mkTTAnt, mkPolarity, mkImpersCl, mkGenericCl, mkProgrVP,

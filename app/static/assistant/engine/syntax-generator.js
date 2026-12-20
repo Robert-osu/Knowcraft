@@ -507,6 +507,7 @@
       return relative ? (embedded ? relative : capitalize(relative) + ".") : null;
     }
     if (structure?.category === "Imp") {
+      if (!grammar.validateGerundControl(structure.predicate, null, { idiom: "imperative" })) return null;
       const predicate = await realizeVerbPhrase(structure.predicate, { person: 2, number: structure.number || "singular", gender: "masculine" });
       if (!predicate) return null;
       const adverb = structure.adverb?.category === "PP" ? await root.russianGrammar.realizePP(structure.adverb)
@@ -574,6 +575,7 @@
     const clause = structure?.category === "S" ? structure.clause
       : structure?.category === "Cl" ? structure : null;
     if (!clause) return null;
+    if (!grammar.validateGerundControl(clause.predicate, clause.subject, { idiom: clause.idiom, mood: clause.features?.mood })) return null;
     if (clause.idiom === "impersonal" || clause.idiom === "generic") {
       const agreement = clause.idiom === "impersonal"
         ? { person: 3, number: "singular", gender: "neuter" }

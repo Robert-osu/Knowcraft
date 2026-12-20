@@ -175,6 +175,143 @@ def serialize_fact(fact: GraphFact, node: GraphNode | None = None) -> dict[str, 
     }
 
 
+
+def semantic_node_id(value: Any, prefix: str = "semantic") -> str:
+    raw = str(value or "").strip()
+    safe = "".join(char if char.isalnum() or char in "-_." else "-" for char in raw)
+    if not safe:
+        safe = str(uuid.uuid5(uuid.NAMESPACE_URL, dump_json(value)))
+    if len(safe) > 160:
+        safe = str(uuid.uuid5(uuid.NAMESPACE_URL, raw))
+    return f"{prefix}:{safe}"[:180]
+
+
+def ensure_semantic_node(db: Session, node_id: str, node_type: str, name: str,
+                         metadata: dict[str, Any], timestamp: str) -> GraphNode:
+    node = db.get(GraphNode, node_id)
+    if node is None:
+        node = GraphNode(
+            id=node_id, node_type=node_type, name=(name or node_id)[:300],
+            aliases_json="[]", metadata_json=dump_json(metadata),
+            created_at=timestamp, updated_at=timestamp,
+        )
+        db.add(node)
+        record_revision(db, "node", node_id, "import", {
+            "name": node.name, "node_type": node_type, "metadata": metadata,
+        })
+    else:
+        current_metadata = load_json(node.metadata_json, {})
+        if current_metadata.get("knowledge_graph_import") and (
+            node.name != (name or node_id)[:300] or node.node_type != node_type
+            or current_metadata != metadata
+        ):
+            node.name = (name or node_id)[:300]
+            node.node_type = node_type
+            node.metadata_json = dump_json(metadata)
+            node.updated_at = timestamp
+    return node
+
+
+def ensure_semantic_relation(db: Session, logical_key: str, source_id: str,
+                             target_id: str, relation_type: str, status: str,
+                             source: dict[str, Any], timestamp: str) -> None:
+    previous = db.scalar(select(GraphRelation).where(
+        GraphRelation.logical_key == logical_key,
+        GraphRelation.valid_to.is_(None),
+    ).order_by(GraphRelation.recorded_at.desc()))
+    confidence = 1.0 if status == "verified" else 0.0
+    if previous and (
+        previous.source_node_id == source_id
+        and previous.target_node_id == target_id
+        and previous.relation_type == relation_type
+        and previous.status == status
+        and load_json(previous.source_json, {}) == source
+    ):
+        return
+    supersedes_id = None
+    if previous:
+        previous.valid_to = timestamp
+        supersedes_id = previous.id
+    db.add(GraphRelation(
+        logical_key=logical_key, source_node_id=source_id, target_node_id=target_id,
+        relation_type=relation_type, status=status, confidence=confidence,
+        source_json=dump_json(source), recorded_at=timestamp, valid_from=timestamp,
+        supersedes_id=supersedes_id,
+    ))
+    record_revision(db, "relation", logical_key, "replace" if supersedes_id else "import", {
+        "source_node_id": source_id, "target_node_id": target_id,
+        "relation_type": relation_type, "status": status, "supersedes_id": supersedes_id,
+    })
+
+
+def import_semantic_terms(db: Session, parent_id: str, value: Any, relation_prefix: str,
+                          provenance: dict[str, Any], status: str, timestamp: str) -> None:
+    if isinstance(value, list):
+        for index, item in enumerate(value):
+            import_semantic_terms(
+                db, parent_id, item, f"{relation_prefix}:{index}",
+                provenance, status, timestamp,
+            )
+        return
+    if not isinstance(value, dict):
+        return
+
+    lemma = value.get("lemma")
+    part_of_speech = value.get("partOfSpeech")
+    if lemma and part_of_speech in {"noun", "adjective", "verb"}:
+        lexeme_id = semantic_node_id(str(lemma).casefold(), "lexeme")
+        ensure_semantic_node(db, lexeme_id, "lexeme", str(lemma), {
+            "knowledge_graph_import": True, "lemma": str(lemma),
+            "part_of_speech": part_of_speech,
+        }, timestamp)
+        ensure_semantic_relation(
+            db, f"{provenance['entry_id']}:atomic:{provenance['atomic_fact_id']}:term:{relation_prefix}",
+            parent_id, lexeme_id, relation_prefix, status, provenance, timestamp,
+        )
+
+    for field, relation_type in (("head", "head"), ("verb", "action_verb"), ("container", "container")):
+        nested = value.get(field)
+        if isinstance(nested, dict):
+            import_semantic_terms(db, parent_id, nested, f"{relation_prefix}:{relation_type}",
+                                  provenance, status, timestamp)
+    for field, relation_type in (("modifiers", "modifier"), ("phrase", "phrase_term")):
+        nested = value.get(field)
+        if isinstance(nested, list):
+            import_semantic_terms(db, parent_id, nested, f"{relation_prefix}:{relation_type}",
+                                  provenance, status, timestamp)
+    for field in ("purpose",):
+        nested = value.get(field)
+        if isinstance(nested, dict):
+            import_semantic_terms(db, parent_id, nested, f"{relation_prefix}:{field}",
+                                  provenance, status, timestamp)
+    for field in ("complements",):
+        nested = value.get(field)
+        if isinstance(nested, list):
+            import_semantic_terms(db, parent_id, nested, f"{relation_prefix}:{field}",
+                                  provenance, status, timestamp)
+    for index, participant in enumerate(value.get("participants") or []):
+        if not isinstance(participant, dict):
+            continue
+        entity = participant.get("entity")
+        if not isinstance(entity, dict):
+            continue
+        entity_key = entity.get("id") or entity.get("name") or entity.get("lemma")
+        if not entity_key:
+            continue
+        entity_name = entity.get("name") or entity.get("lemma") or str(entity_key)
+        entity_id = semantic_node_id(entity_key)
+        ensure_semantic_node(db, entity_id, "entity", str(entity_name), {
+            "knowledge_graph_import": True, "semantic_id": str(entity_key),
+            "entity_type": entity.get("type", "entity"),
+        }, timestamp)
+        role = str(participant.get("role") or "participant")
+        ensure_semantic_relation(
+            db, f"{provenance['entry_id']}:atomic:{provenance['atomic_fact_id']}:participant:{index}",
+            parent_id, entity_id, f"participant:{role}", status, provenance, timestamp,
+        )
+        import_semantic_terms(db, entity_id, entity, f"{relation_prefix}:participant:{index}",
+                              provenance, status, timestamp)
+
 def initialize_knowledge_graph() -> None:
     """Import existing assistant knowledge once, without overwriting graph edits."""
     from .database import SessionLocal
@@ -285,16 +422,26 @@ def initialize_knowledge_graph() -> None:
             name = str(facts.get("name") or facts.get("subject") or entry.get("id") or "").strip()
             if not name:
                 continue
-            node_id = str((entry.get("concept_refs") or [None])[0] or ("entry:" + str(entry.get("id", ""))))
+            entry_node_id = str((entry.get("concept_refs") or [None])[0] or ("entry:" + str(entry.get("id", ""))))
+            structured_subject = next((
+                item.get("subject") for item in (entry.get("atomicFacts") or [])
+                if isinstance(item, dict) and isinstance(item.get("subject"), dict)
+                and item["subject"].get("id")
+            ), None)
+            node_id = semantic_node_id(structured_subject["id"]) if structured_subject else entry_node_id
+            node_name = str((structured_subject or {}).get("name") or name)
             node = db.get(GraphNode, node_id)
             if node is None:
                 node = GraphNode(
-                    id=node_id, node_type="entity", name=name,
+                    id=node_id, node_type=str((structured_subject or {}).get("type") or "entity"), name=node_name,
                     aliases_json=dump_json([]), metadata_json=dump_json({"entry_id": entry.get("id")}),
                     created_at=timestamp, updated_at=timestamp,
                 )
                 db.add(node)
-                record_revision(db, "node", node_id, "create", {"name": name, "node_type": "entity"})
+                record_revision(db, "node", node_id, "create", {"name": node_name, "node_type": str((structured_subject or {}).get("type") or "entity")})
+            if node.name != node_name and node.metadata_json == dump_json({"entry_id": entry.get("id")}):
+                node.name = node_name
+                node.updated_at = timestamp
             status = (entry.get("verification") or {}).get("status", "unverified")
             if status not in ALLOWED_STATUSES:
                 status = "unverified"
@@ -308,11 +455,50 @@ def initialize_knowledge_graph() -> None:
                 if not predicate or not atomic_id or not isinstance(value, (str, int, float, bool, dict, list)):
                     continue
                 logical_key = str(entry.get("id", node_id)) + ":atomic:" + atomic_id
+                fact_subject = atomic_fact.get("subject") if isinstance(atomic_fact.get("subject"), dict) else {}
+                subject_key = fact_subject.get("id") or node_id
+                subject_node_id = semantic_node_id(subject_key) if fact_subject.get("id") else node_id
+                subject_node = ensure_semantic_node(
+                    db, subject_node_id, str(fact_subject.get("type") or "entity"),
+                    str(fact_subject.get("name") or name),
+                    {"knowledge_graph_import": True, "semantic_id": str(subject_key),
+                     "entry_id": entry.get("id")}, timestamp,
+                )
+                object_value = value if isinstance(value, dict) else {"value": value}
+                object_key = object_value.get("id") or atomic_id
+                object_node_id = semantic_node_id(
+                    f"{entry.get('id')}:{object_key}", "value"
+                )
+                object_name = (
+                    object_value.get("name")
+                    or object_value.get("head", {}).get("lemma")
+                    or object_value.get("verb", {}).get("lemma")
+                    or " ".join(str(part.get("lemma")) for part in object_value.get("phrase", [])
+                                if isinstance(part, dict) and part.get("lemma"))
+                    or str(object_key)
+                )
+                object_node = ensure_semantic_node(
+                    db, object_node_id, str(object_value.get("type") or "value"),
+                    str(object_name),
+                    {"knowledge_graph_import": True, "entry_id": entry.get("id"),
+                     "atomic_fact_id": atomic_id, "structured_value": value},
+                    timestamp,
+                )
+                provenance = {"type": "knowledge-base", "entry_id": entry.get("id"),
+                              "atomic_fact_id": atomic_id}
+                ensure_semantic_relation(
+                    db, logical_key + ":relation", subject_node.id, object_node.id,
+                    predicate, status, provenance, timestamp,
+                )
+                import_semantic_terms(
+                    db, object_node.id, object_value, "object",
+                    provenance, status, timestamp,
+                )
                 existing = db.scalar(select(GraphFact).where(
                     GraphFact.logical_key == logical_key, GraphFact.valid_to.is_(None)
                 ).order_by(GraphFact.recorded_at.desc()))
                 if existing and (
-                    existing.subject_id == node_id
+                    existing.subject_id == subject_node_id
                     and existing.predicate == predicate
                     and load_json(existing.value_json) == value
                     and existing.status == status
@@ -323,16 +509,15 @@ def initialize_knowledge_graph() -> None:
                     existing.valid_to = timestamp
                     supersedes_id = existing.id
                 db.add(GraphFact(
-                    logical_key=logical_key, subject_id=node_id, predicate=predicate,
+                    logical_key=logical_key, subject_id=subject_node_id, predicate=predicate,
                     value_json=dump_json(value), status=status,
                     confidence=1.0 if status == "verified" else 0.0,
-                    source_json=dump_json({"type": "knowledge-base", "entry_id": entry.get("id"),
-                                           "atomic_fact_id": atomic_id}),
+                    source_json=dump_json(provenance),
                     context_json="{}", recorded_at=timestamp, valid_from=timestamp,
                     supersedes_id=supersedes_id,
                 ))
                 record_revision(db, "fact", logical_key, "replace" if supersedes_id else "import", {
-                    "subject_id": node_id, "predicate": predicate, "value": value,
+                    "subject_id": subject_node_id, "predicate": predicate, "value": value,
                     "status": status, "supersedes_id": supersedes_id,
                 })
                 imported += 1

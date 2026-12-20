@@ -513,6 +513,104 @@
     };
   }
 
+  function buildConversationalAnswer(question, knowledge) {
+    const q = normalize(question).replace(/[^а-яa-z0-9 ]/giu, " ").replace(/\\s+/gu, " ").trim();
+    let text = "";
+    let questionType = "";
+    let sourceEntryIds = [];
+    if (/^(?:привет|здравствуй|здравствуйте|хай|доброе утро|добрый день|добрый вечер)(?: комплекс)?$/u.test(q)) {
+      text = "Привет! Я на связи. Что хочешь узнать?";
+      questionType = "greeting";
+    } else if (/^(?:спасибо|спс|благодарю|спасибо большое|очень помогла|очень помог)$/u.test(q)) {
+      text = "Пожалуйста! Если понадобится, продолжим.";
+      questionType = "thanks";
+    } else if (/^(?:(?:что|че|чо) (?:ты )?)?(?:делаешь|делаеш|делешь|далешь)(?: сейчас)?(?: комплекс)?$/.test(q)
+      || /^(?:чем (?:ты )?)?занимаешься(?: сейчас)?(?: комплекс)?$/.test(q)) {
+      text = "Сейчас я обрабатываю твой вопрос и готова помочь с Knowcraft.";
+      questionType = "current-activity";
+    } else if (/^(?:как дела|как ты|как жизнь|как поживаешь|ты тут|ты здесь|ты работаешь|че дела|чо дела|че как|чё как)$/u.test(q)) {
+      text = "Я на связи и готова продолжить разговор. Что обсудим?";
+      questionType = "small-talk";
+    } else if (/^(?:о чем поболтать|о чем поговорить|о чем можем поговорить|о чем можем поболтать|предложи темы|предложи тему|какие темы обсудим|какие темы ты знаешь)$/u.test(q)) {
+      const labels = {
+        project: "идее и назначении Knowcraft",
+        "assistant-role": "роли Комплекса",
+        gameplay: "игровом мире и его механиках",
+        mining: "добыче ресурсов",
+        controls: "управлении роботом",
+        scan: "сканировании территории",
+        "world-concepts": "объектах игрового мира",
+        player: "твоём игровом персонаже"
+      };
+      const seen = new Set();
+      const topics = [];
+      for (const entry of knowledge?.entries || []) {
+        const label = labels[entry?.topic];
+        const example = (entry?.questions || []).find(value => String(value || "").trim());
+        if (entry?.verification?.status !== "verified" || !label || !example || seen.has(entry.topic)) continue;
+        seen.add(entry.topic);
+        topics.push({ label, example: String(example).trim(), id: entry.id });
+      }
+      if (topics.length) {
+        text = "Можем обсудить:\\n" + topics.slice(0, 6).map(item => "• " + item.label + " — например: «" + item.example + "»").join("\\n");
+        sourceEntryIds = topics.slice(0, 6).map(item => item.id);
+      } else {
+        text = "Пока в подтверждённой базе нет тем, которые я могу предложить.";
+      }
+      questionType = "topic-suggestions";
+    } else if (/^(?:можешь ли ты|ты можешь|сможешь ли ты|умеешь ли ты)\\b/u.test(q) && /\\?$/u.test(String(question || "").trim())) {
+      text = "Я поняла это как вопрос о возможности, а не как команду. Уточни, что именно ты хочешь узнать или поручить.";
+      questionType = "capability-clarification";
+    }
+    if (!text) return null;
+    return {
+      text,
+      generated: true,
+      generationMethod: "fact-realizer-conversation",
+      questionType,
+      knownParts: sourceEntryIds.length,
+      unknownParts: 0,
+      partial: false,
+      sourceEntryIds,
+      factProvenance: sourceEntryIds,
+      validation: { status: "runtime-grounded", reason: "conversation-state-or-verified-topic-index" }
+    };
+  }
+
+  async function buildLiveWorldAnswer(question, snapshot) {
+    if (!snapshot?.ready) return null;
+    const q = normalize(question);
+    if (!/(?:^|\\s)сколько(?:\\s|$)/u.test(q)) return null;
+    const wantsRock = /\\b(?:скал|камн)\\w*/u.test(q);
+    const wantsCrystal = /\\bкристалл\\w*/u.test(q);
+    const includeBoth = !wantsRock && !wantsCrystal;
+    const counts = snapshot.counts || {};
+    const morphology = root.morphologyEngine;
+    if (typeof morphology?.realizeCountedNoun !== "function") return null;
+    const parts = [];
+    if (wantsRock || includeBoth) {
+      const phrase = await morphology.realizeCountedNoun("скала", Number(counts.rocks) || 0);
+      if (!phrase) return null;
+      parts.push(phrase);
+    }
+    if (wantsCrystal || includeBoth) {
+      const phrase = await morphology.realizeCountedNoun("кристалл", Number(counts.crystals) || 0);
+      if (!phrase) return null;
+      parts.push(phrase);
+    }
+    return {
+      text: "Сейчас в пределах текущего окна мира: " + parts.join(" и ") + ".",
+      generated: true,
+      generationMethod: "fact-realizer-live-world",
+      questionType: "live-world-count",
+      knownParts: parts.length,
+      unknownParts: 0,
+      partial: false,
+      factProvenance: ["KnowcraftGameAgent.getVisibleResources"],
+      validation: { status: "runtime-grounded", reason: "live-world-snapshot", snapshotRevision: snapshot.mapRevision ?? null }
+    };
+  }
+
   async function realizePhrase(parts) {
     if (typeof root.morphologyEngine?.realizePhrase !== "function") {
       return (parts || []).map(part => String(part.lemma || "")).filter(Boolean).join(" ");
@@ -526,5 +624,5 @@
     return "По запросу «" + request + "» генератор не нашёл достаточных подтверждённых фактов, чтобы составить ответ.";
   }
 
-  root.factRealizer = Object.freeze({ buildFactAnswer, realizePhrase, buildKnowledgeGapAnswer });
+  root.factRealizer = Object.freeze({ buildFactAnswer, buildConversationalAnswer, buildLiveWorldAnswer, realizePhrase, buildKnowledgeGapAnswer });
 })();

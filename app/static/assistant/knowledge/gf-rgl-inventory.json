@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 15,
+  "version": 16,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -2904,15 +2904,15 @@
           "kind": "fun",
           "name": "ImpersCl",
           "signature": "VP -> Cl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkImpersCl"
         },
         {
           "kind": "fun",
           "name": "GenericCl",
           "signature": "VP -> Cl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkGenericCl"
         },
         {
           "kind": "fun",
@@ -2960,8 +2960,8 @@
           "kind": "fun",
           "name": "ProgrVP",
           "signature": "VP -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkProgrVP"
         },
         {
           "kind": "fun",
@@ -2999,8 +2999,8 @@
           "method": null
         }
       ],
-      "nativeStatus": "missing",
-      "bridgeStatus": "missing"
+      "nativeStatus": "partial",
+      "bridgeStatus": "partial"
     },
     {
       "name": "Tense",
@@ -3014,68 +3014,68 @@
           "kind": "fun",
           "name": "TTAnt",
           "signature": "Tense -> Ant -> Temp",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkTTAnt"
         },
         {
           "kind": "fun",
           "name": "PPos",
           "signature": "Pol",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPolarity"
         },
         {
           "kind": "fun",
           "name": "PNeg",
           "signature": "Pol",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPolarity"
         },
         {
           "kind": "fun",
           "name": "TPres",
           "signature": "Tense",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkTense"
         },
         {
           "kind": "fun",
           "name": "ASimul",
           "signature": "Ant",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAnteriority"
         },
         {
           "kind": "fun",
           "name": "TPast",
           "signature": "Tense",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkTense"
         },
         {
           "kind": "fun",
           "name": "TFut",
           "signature": "Tense",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkTense"
         },
         {
           "kind": "fun",
           "name": "TCond",
           "signature": "Tense",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkTense"
         },
         {
           "kind": "fun",
           "name": "AAnter",
           "signature": "Ant",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAnteriority"
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "missing"
+      "bridgeStatus": "partial"
     },
     {
       "name": "Names",
@@ -4049,6 +4049,23 @@
       ],
       "limitations": [
         "Coordination remains partial: category-specific agreement, distributive conjunctions, and full Russian CN/Det coordination are not yet equivalent to ResRus."
+      ]
+    },
+    {
+      "version": 16,
+      "modules": [
+        "Tense",
+        "Idiom"
+      ],
+      "changes": [
+        "Added typed GF tense/anteriority/polarity values and TTAnt composition.",
+        "Added Russian impersonal and generic clause structures with dedicated realization.",
+        "Added progressive VP marker with explicit Russian imperfective realization strategy metadata."
+      ],
+      "limitations": [
+        "Anteriority is retained in AST but full perfect/anterior morphology is not yet realized.",
+        "Conditional tense uses past morphology plus conditional mood metadata; complete conditional paradigms are not yet provided.",
+        "ProgrVP currently preserves the VP and marks aspectual strategy; it does not invent a separate progressive auxiliary."
       ]
     }
   ]

@@ -225,6 +225,8 @@ def normalize_formula_expression(expression: Any, depth: int = 0,
                 "confidence": expression.get("confidence", 0.0),
             }
             legacy_truth = expression.get("truth", True)
+            if legacy_truth is not True and legacy_truth is not False and legacy_truth is not None:
+                raise HTTPException(status_code=422, detail="Старое поле truth должно быть true, false или null.")
         else:
             if set(expression.keys()) != {"type", "claim", "evidence"}:
                 raise HTTPException(status_code=422, detail="Атом должен содержать только claim и evidence.")

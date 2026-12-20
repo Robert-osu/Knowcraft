@@ -328,7 +328,6 @@
         }
         occupied.push({ start, end });
         seen.add(key);
-        break;
       }
     }
     return { entities, concepts, unresolved };

@@ -234,7 +234,7 @@
       const phrase = await grammar?.realizeNP?.(ap.comparisonNP, ap.comparisonCase || "genitive");
       if (!phrase) return null;
       realized += ap.comparative
-        ? " " + ap.comparative.preposition + " " + phrase
+        ? ", " + ap.comparative.preposition + " " + phrase
         : " " + phrase;
     }
     if (ap.postAdverb) {

@@ -129,7 +129,7 @@
     function generateForms(entry) {
     if (!entry) return [];
     const forms=new Set([norm(entry.lemma)]);
-    if(entry.partOfSpeech==="noun"&&entry.nounClass){
+    if(entry.partOfSpeech==="noun"&&(entry.nounClass||entry.paradigm?.noun)){
       for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
         const value=noun(entry,{case:grammaticalCase,number});if(value)forms.add(value);
       }
@@ -164,14 +164,8 @@
 
   function featuresForForm(word,entry) {
     const surface=norm(word), features=[];
-    if(entry.partOfSpeech==="noun"&&entry.nounClass){
+    if(entry.partOfSpeech==="noun"&&(entry.nounClass||entry.paradigm?.noun)){
       for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
-        if(grammaticalCase==="accusative"){
-          const accusative=noun(entry,{case:"accusative",number});
-          const nominative=noun(entry,{case:"nominative",number});
-          const genitive=noun(entry,{case:"genitive",number});
-          if(accusative===nominative||(Boolean(entry.animate)&&accusative===genitive))continue;
-        }
         if(noun(entry,{case:grammaticalCase,number})===surface)
           features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
       }
@@ -252,17 +246,15 @@
         if(cases.length){merged.cases=cases;if(cases.length===1)merged.case=cases[0];else delete merged.case;}
         if(numbers.length>1){merged.numbers=numbers;delete merged.number;merged.ambiguous=true;}
         else if(numbers.length===1)merged.number=numbers[0];
+        const genders=[...new Set([...(current.genders||[]),...(current.gender?[current.gender]:[]),...(features.genders||[]),...(features.gender?[features.gender]:[])])];
+        if(genders.length>1){merged.genders=genders;delete merged.gender;merged.ambiguous=true;}
+        else if(genders.length===1)merged.gender=genders[0];
+        if(cases.length>1||numbers.length>1||genders.length>1)merged.ambiguous=true;
         analyses.set(form,merged);
       };
       add(entry.lemma,entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"]}:{});
-      if(entry.partOfSpeech==="noun"&&entry.nounClass){
+      if(entry.partOfSpeech==="noun"&&(entry.nounClass||entry.paradigm?.noun)){
         for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
-          if(grammaticalCase==="accusative"){
-            const accusative=noun(entry,{case:"accusative",number});
-            const nominative=noun(entry,{case:"nominative",number});
-            const genitive=noun(entry,{case:"genitive",number});
-            if(accusative===nominative||(Boolean(entry.animate)&&accusative===genitive))continue;
-          }
           const form=noun(entry,{case:grammaticalCase,number});
           add(form,{gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
         }

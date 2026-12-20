@@ -498,7 +498,7 @@
       return form?(derived.activePresent.reflexive?form+"ся":form):null;
     }
     if(kind==="passive-past"&&derived.passivePast){
-      if(features.form==="short"){
+      if(features.form==="short"||features.short===true){
         const short=derived.passivePast.shortForms;
         return short?.[features.number==="plural"?"plural":features.gender||"masculine"]||null;
       }
@@ -708,7 +708,11 @@
 
   function form(entry,features={}) {
     if(entry.partOfSpeech==="noun") return noun(entry,features);
-    if(entry.partOfSpeech==="verb") return verb(entry,features);
+    if(entry.partOfSpeech==="verb"){
+      if(features.form==="participle"&&["active-present","passive-past"].includes(features.participleForm))
+        return inflectDerivedVerbForm(entry,features.participleForm,features);
+      return verb(entry,features);
+    }
     if(entry.partOfSpeech==="adjective") return adjective(entry.lemma,features,entry);
     return (features.case||"nominative")==="nominative"?entry.lemma:null;
   }
@@ -815,14 +819,23 @@
 
   async function realizePhrase(parts=[]){
     const data=await lexicon(),items=parts.map(x=>({...x,lemma:norm(x.lemma)}));
-    return items.map((part,index)=>{
+    return items.map(part=>{
       const entry=getEntry(data,part.lemma);
       let f={...(part.features||{})};
       if(!entry&&part.partOfSpeech!=="adjective")return part.lemma;
-      if(part.agreeWith!==undefined){const target=items[Number(part.agreeWith)];if(target)f={...(target.features||{}),...f};}
-      if(part.partOfSpeech==="adjective"&&!f.gender){
-        const nounPart=items.find(x=>x.partOfSpeech==="noun"),nounEntry=nounPart&&getEntry(data,nounPart.lemma);
-        if(nounPart)f={gender:nounEntry?.gender||"masculine",number:nounPart.features?.number||"singular",case:nounPart.features?.case||"nominative",animate:Boolean(nounEntry?.animate),...f};
+      const target=part.agreeWith!==undefined
+        ? items[Number(part.agreeWith)]
+        : (part.partOfSpeech==="adjective"||part.partOfSpeech==="participle")
+          ? items.find(x=>x.partOfSpeech==="noun")
+          : null;
+      if(target)f={...(target.features||{}),...f};
+      if(target&&target.partOfSpeech==="noun"&&(part.partOfSpeech==="adjective"||part.partOfSpeech==="participle")){
+        const nounEntry=getEntry(data,target.lemma);
+        f={gender:nounEntry?.gender||target.features?.gender||"masculine",number:target.features?.number||"singular",case:target.features?.case||"nominative",animate:Boolean(nounEntry?.animate),...(target.features||{}),...f};
+      }
+      if(part.partOfSpeech==="participle"){
+        if(!entry||entry.partOfSpeech!=="verb")return part.lemma;
+        f={...f,form:"participle",participleForm:part.participleForm||f.participleForm};
       }
       return (entry?form(entry,f):adjective(part.lemma,f))||part.lemma;
     }).join(" ");

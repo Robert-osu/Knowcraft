@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 27,
+  "version": 28,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,7 +135,7 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 8,
+      "version": 9,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
@@ -158,7 +158,10 @@
         "person-specific present forms and stems",
         "gender/number-specific past forms and stems",
         "explicit derived-form overrides",
-        "explicit participle lemmas and exact short passive forms"
+        "explicit participle lemmas and exact short passive forms",
+        "productive active-present participle generation from generated third-person plural present forms",
+        "full and short passive participle inflection",
+        "participle realization with noun gender, number, case and animacy agreement"
       ]
     }
   },
@@ -277,6 +280,18 @@
       "limitations": [
         "Exact overrides are lexical facts, not a productive model for every participle class.",
         "Automatic passive participles remain bounded by conjugation metadata and explicit transitivity."
+      ]
+    },
+    {
+      "version": 28,
+      "modules": [
+        "Russian morphology / participles / phrase realization"
+      ],
+      "summary": "Connected derived participles to the public inflection API and phrase realizer. Active-present and passive-past participles now inflect through the existing adjective agreement model; phrase realization accepts explicit participle nodes and inherits features from an agreed noun, including case, gender, number and animacy.",
+      "limitations": [
+        "Productive active-present generation is limited to verbs with usable present principal parts; irregular stems still need explicit lexical overrides.",
+        "Passive-past generation still requires explicit participle data or supported transitive conjugation metadata.",
+        "Participial modifiers are supported; full participial clauses, punctuation and syntactic attachment are not implemented."
       ]
     }
   ]

@@ -247,19 +247,19 @@
 
   function resolveFollowUp(query) {
     const context = getContext(), normalized = normalize(query);
-    const refersBack = /^(а |и )?(он|она|оно|они|его|ее|их|это|этот|эта|эти|там|туда|так)\\b/.test(normalized)
+    const refersBack = /^(а |и )?(он|она|оно|они|его|ее|их|это|этот|эта|эти|там|туда|так)\b/.test(normalized)
       || /^(подробнее|расскажи подробнее|а подробнее|что насчет (него|нее|этого|этой|них)|а насчет (него|нее|этого|этой|них)|а почему так|почему так|а зачем так|что дальше|а дальше)$/.test(normalized)
       || /^(а |и )?(первый|второй|третий|четвертый|последний|предыдущий)$/.test(normalized);
     if (normalized.length > 80 || !refersBack || (!context.topic && !context.lastUserMessage)) return null;
 
-    const ordinal = normalized.match(/\\b(первый|второй|третий|четвертый|последний|предыдущий)\\b/);
+    const ordinal = normalized.match(/\b(первый|второй|третий|четвертый|последний|предыдущий)\b/);
     const items = knowledgeContext?.items || [];
     let entity = knowledgeContext?.subject || "";
     if (ordinal && items.length) {
       const index = ordinal[1] === "первый" ? 0 : ordinal[1] === "второй" ? 1
         : ordinal[1] === "третий" ? 2 : ordinal[1] === "четвертый" ? 3 : items.length - 1;
       entity = items[index] ? "навык " + items[index] : "";
-    } else if (items.length > 1 && /\\b(он|она|оно|они|его|ее|их|это|этот|эта|эти)\\b/.test(normalized)) {
+    } else if (items.length > 1 && /\b(он|она|оно|они|его|ее|их|это|этот|эта|эти)\b/.test(normalized)) {
       return { ...context, resolvedReference: null, unresolvedReferences: [{
         text: query, candidates: items.map(item => "навык " + item),
         reason: "multiple-recent-knowledge-items"

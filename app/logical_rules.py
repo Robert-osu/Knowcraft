@@ -1,0 +1,157 @@
+"""Import explicitly reviewed logical rules into the persistent knowledge graph.
+
+Rules are version-controlled data. A rule is trusted only when its review metadata is
+complete and every referenced premise is currently verified. User-submitted facts are
+never promoted by this importer.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .database import SessionLocal
+from .knowledge_graph import (
+    GraphFact, GraphNode, ALLOWED_STATUSES, dump_json, load_json, now_iso,
+    normalize_formula_expression, validate_formula_expression, record_revision,
+)
+
+RULES_PATH = Path(__file__).resolve().parent / "static" / "assistant" / "knowledge" / "logical-rules.json"
+RULES_NODE_ID = "system:logical-rules"
+
+
+def _fact_references(expression: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+
+    def visit(node: dict[str, Any]) -> None:
+        if node.get("type") == "atom":
+            fact_id = node.get("fact_id")
+            if fact_id:
+                found.append(fact_id)
+        elif node.get("type") == "not":
+            visit(node["child"])
+        else:
+            for child in node.get("children", []):
+                visit(child)
+
+    visit(expression)
+    return list(dict.fromkeys(found))
+
+
+def import_curated_logical_rules() -> dict[str, int]:
+    """Idempotently synchronize reviewed rules; never trust incomplete review records."""
+    if not RULES_PATH.is_file():
+        return {"imported": 0, "updated": 0, "unverified": 0, "skipped": 0}
+    try:
+        payload = json.loads(RULES_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"imported": 0, "updated": 0, "unverified": 0, "skipped": 1}
+    if not isinstance(payload, dict) or payload.get("schema_version") != 1 or not isinstance(payload.get("rules"), list):
+        return {"imported": 0, "updated": 0, "unverified": 0, "skipped": 1}
+
+    counts = {"imported": 0, "updated": 0, "unverified": 0, "skipped": 0}
+    with SessionLocal() as db:
+        timestamp = now_iso()
+        system_node = db.get(GraphNode, RULES_NODE_ID)
+        if system_node is None:
+            system_node = GraphNode(
+                id=RULES_NODE_ID, node_type="system", name="Реестр логических правил",
+                aliases_json="[]", metadata_json=dump_json({"managed_by": "logical-rules.json"}),
+                created_at=timestamp, updated_at=timestamp,
+            )
+            db.add(system_node)
+            db.flush()
+
+        seen: set[str] = set()
+        for item in payload["rules"]:
+            if not isinstance(item, dict):
+                counts["skipped"] += 1
+                continue
+            rule_id = str(item.get("id") or "").strip()
+            expression_raw = item.get("expression")
+            review = item.get("review") if isinstance(item.get("review"), dict) else {}
+            if not rule_id or len(rule_id) > 160 or rule_id in seen or not isinstance(expression_raw, dict):
+                counts["skipped"] += 1
+                continue
+            seen.add(rule_id)
+            try:
+                expression = normalize_formula_expression(expression_raw)
+                validate_formula_expression(expression, db)
+            except Exception:
+                counts["skipped"] += 1
+                continue
+
+            references = _fact_references(expression)
+            referenced_facts = [db.get(GraphFact, fact_id) for fact_id in references]
+            references_verified = bool(references) and all(
+                fact is not None and fact.status == "verified" and fact.valid_to is None
+                for fact in referenced_facts
+            )
+            review_complete = (
+                review.get("status") == "verified"
+                and bool(str(review.get("reviewer") or "").strip())
+                and bool(str(review.get("rationale") or "").strip())
+                and isinstance(review.get("sources"), list)
+                and len(review["sources"]) > 0
+                and all(isinstance(source, dict) and str(source.get("reference") or "").strip()
+                        for source in review["sources"])
+            )
+            try:
+                confidence = float(review.get("confidence", 0.0))
+            except (TypeError, ValueError):
+                confidence = 0.0
+            if not 0.0 <= confidence <= 1.0:
+                confidence = 0.0
+            status = "verified" if review_complete and references_verified else "unverified"
+            logical_key = "curated-rule:" + rule_id
+            existing = db.scalar(select(GraphFact).where(
+                GraphFact.logical_key == logical_key,
+                GraphFact.valid_to.is_(None),
+            ).order_by(GraphFact.recorded_at.desc()))
+            value = {"rule_id": rule_id, "expression": expression, "schema_version": 1}
+            source = {
+                "type": "curated-logical-rule",
+                "registry": "app/static/assistant/knowledge/logical-rules.json",
+                "review": review,
+                "referenced_fact_ids": references,
+            }
+            if existing is None:
+                existing = GraphFact(
+                    logical_key=logical_key, subject_id=RULES_NODE_ID,
+                    predicate="logical_rule", value_json=dump_json(value),
+                    status=status, confidence=confidence if status == "verified" else 0.0,
+                    source_json=dump_json(source), context_json="{}", recorded_at=timestamp,
+                )
+                db.add(existing)
+                db.flush()
+                record_revision(db, "fact", logical_key, "import_rule", {
+                    "rule_id": rule_id, "status": status, "referenced_fact_ids": references,
+                }, "logical_rule_registry")
+                counts["imported"] += 1
+            else:
+                changed = (
+                    existing.value_json != dump_json(value)
+                    or existing.status != status
+                    or existing.confidence != (confidence if status == "verified" else 0.0)
+                    or existing.source_json != dump_json(source)
+                )
+                if changed:
+                    previous = {"status": existing.status, "confidence": existing.confidence}
+                    existing.value_json = dump_json(value)
+                    existing.status = status
+                    existing.confidence = confidence if status == "verified" else 0.0
+                    existing.source_json = dump_json(source)
+                    existing.recorded_at = timestamp
+                    record_revision(db, "fact", logical_key, "sync_rule", {
+                        "rule_id": rule_id, "previous": previous, "status": status,
+                        "referenced_fact_ids": references,
+                    }, "logical_rule_registry")
+                    counts["updated"] += 1
+            if status != "verified":
+                counts["unverified"] += 1
+
+        db.commit()
+    return counts

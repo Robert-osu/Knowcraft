@@ -326,6 +326,21 @@
     if (!entry || answer.sourceEntryId !== entry.id) {
       return { valid: false, reason: "source-entry-mismatch" };
     }
+    if (answer.generationMethod === "atomic-fact-realization") {
+      const sourceFacts = new Map((entry.atomicFacts || []).map(fact => [entry.id + ":atomicFacts:" + fact.id, fact]));
+      const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
+      const assertions = answer.answerPlan?.assertions || [];
+      if (!provenance.length || provenance.length !== assertions.length ||
+          provenance.length !== validation.checkedAssertions ||
+          provenance.some((id, index) => {
+            const fact = sourceFacts.get(id);
+            return !fact || fact.object !== assertions[index]?.value ||
+              fact.predicate !== assertions[index]?.predicate;
+          })) {
+        return { valid: false, reason: "atomic-fact-provenance-invalid" };
+      }
+      return { valid: true, reason: "atomic-facts-verified" };
+    }
     const assertionCount = answer.answerPlan?.assertions?.length || 0;
     const provenanceCount = Array.isArray(answer.factProvenance) ? answer.factProvenance.length : 0;
     if (assertionCount && assertionCount !== validation.checkedAssertions) {

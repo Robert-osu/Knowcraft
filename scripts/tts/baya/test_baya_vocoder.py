@@ -60,7 +60,7 @@ def overlap_add(frames):
         )
         result = contribution if result is None else result + contribution
 
-    return result.reshape(batch, 600 * (frame_count + 3))
+    return result.permute(0, 2, 1).reshape(batch, 600 * (frame_count + 3))
 
 
 class ISTFTHead(nn.Module):

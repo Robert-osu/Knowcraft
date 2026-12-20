@@ -580,8 +580,20 @@
   }
 
   async function buildLiveWorldAnswer(question, snapshot) {
-    if (!snapshot?.ready) return null;
     const q = normalize(question);
+    if (!snapshot?.ready) {
+      return {
+        text: "Пока не могу проверить количество объектов: игровой обзор ещё не предоставил готовые данные.",
+        generated: true,
+        generationMethod: "fact-realizer-live-world",
+        questionType: "live-world-count-unavailable",
+        knownParts: 0,
+        unknownParts: 1,
+        partial: true,
+        factProvenance: ["KnowcraftGameAgent.getVisibleResources"],
+        validation: { status: "runtime-unavailable", reason: "live-world-snapshot-not-ready" }
+      };
+    }
     if (!/(?:^|\s)сколько(?:\s|$)/u.test(q)) return null;
     const wantsRock = /\b(?:скал|камн)\w*/u.test(q);
     const wantsCrystal = /\bкристалл\w*/u.test(q);
@@ -590,13 +602,15 @@
     const morphology = root.morphologyEngine;
     if (typeof morphology?.realizeCountedNoun !== "function") return null;
     const parts = [];
+    if ((wantsRock || includeBoth) && !Number.isFinite(counts.rocks)) return null;
+    if ((wantsCrystal || includeBoth) && !Number.isFinite(counts.crystals)) return null;
     if (wantsRock || includeBoth) {
-      const phrase = await morphology.realizeCountedNoun("скала", Number(counts.rocks) || 0);
+      const phrase = await morphology.realizeCountedNoun("скала", counts.rocks);
       if (!phrase) return null;
       parts.push(phrase);
     }
     if (wantsCrystal || includeBoth) {
-      const phrase = await morphology.realizeCountedNoun("кристалл", Number(counts.crystals) || 0);
+      const phrase = await morphology.realizeCountedNoun("кристалл", counts.crystals);
       if (!phrase) return null;
       parts.push(phrase);
     }

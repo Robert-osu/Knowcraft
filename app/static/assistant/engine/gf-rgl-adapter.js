@@ -2,8 +2,8 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 17;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=17";
+  const VERSION = 18;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=18";
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator
@@ -242,6 +242,40 @@
     yes_Utt: "mkStructuralWord",
     no_Utt: "mkStructuralWord",
     language_title_Utt: "mkStructuralWord",
+    all_Predet: "mkStructuralWord",
+    and_Conj: "mkStructuralWord",
+    both7and_DConj: "mkStructuralWord",
+    can8know_VV: "mkStructuralWord",
+    can_VV: "mkStructuralWord",
+    either7or_DConj: "mkStructuralWord",
+    every_Det: "mkStructuralWord",
+    everybody_NP: "mkStructuralWord",
+    everything_NP: "mkStructuralWord",
+    few_Det: "mkStructuralWord",
+    how8many_IDet: "mkStructuralWord",
+    less_CAdv: "mkStructuralWord",
+    many_Det: "mkStructuralWord",
+    more_CAdv: "mkStructuralWord",
+    most_Predet: "mkStructuralWord",
+    much_Det: "mkStructuralWord",
+    only_Predet: "mkStructuralWord",
+    or_Conj: "mkStructuralWord",
+    quite_Adv: "mkStructuralWord",
+    someSg_Det: "mkStructuralWord",
+    somePl_Det: "mkStructuralWord",
+    somebody_NP: "mkStructuralWord",
+    something_NP: "mkStructuralWord",
+    that_Quant: "mkStructuralWord",
+    this_Quant: "mkStructuralWord",
+    which_IQuant: "mkStructuralWord",
+    no_Quant: "mkStructuralWord",
+    not_Predet: "mkStructuralWord",
+    if_then_Conj: "mkStructuralWord",
+    nobody_NP: "mkStructuralWord",
+    nothing_NP: "mkStructuralWord",
+    as_CAdv: "mkStructuralWord",
+    have_V2: "mkStructuralWord",
+    want_VV: "mkStructuralWord",
     i_Pron: "mkStructuralWord",
     we_Pron: "mkStructuralWord",
     youSg_Pron: "mkStructuralWord",
@@ -257,7 +291,7 @@
     whoPl_IP: "mkStructuralWord",
   });
 
-  const STRUCTURAL_CONSTRUCTORS = new Set(["above_Prep","after_Prep","before_Prep","behind_Prep","between_Prep","by8agent_Prep","by8means_Prep","during_Prep","except_Prep","for_Prep","from_Prep","in8front_Prep","in_Prep","on_Prep","part_Prep","possess_Prep","through_Prep","to_Prep","under_Prep","with_Prep","without_Prep","everywhere_Adv","here_Adv","here7to_Adv","here7from_Adv","somewhere_Adv","there_Adv","there7to_Adv","there7from_Adv","almost_AdA","quite_AdA","so_AdA","too_AdA","very_AdA","almost_AdN","at_least_AdN","at_most_AdN","always_AdV","although_Subj","because_Subj","if_Subj","that_Subj","when_Subj","how_IAdv","how8much_IAdv","when_IAdv","where_IAdv","why_IAdv","but_PConj","otherwise_PConj","therefore_PConj","please_Voc","yes_Utt","no_Utt","language_title_Utt","i_Pron","we_Pron","youSg_Pron","youPl_Pron","youPol_Pron","he_Pron","she_Pron","it_Pron","they_Pron","whatSg_IP","whatPl_IP","whoSg_IP","whoPl_IP"]);
+  const STRUCTURAL_CONSTRUCTORS = new Set(["above_Prep","after_Prep","before_Prep","behind_Prep","between_Prep","by8agent_Prep","by8means_Prep","during_Prep","except_Prep","for_Prep","from_Prep","in8front_Prep","in_Prep","on_Prep","part_Prep","possess_Prep","through_Prep","to_Prep","under_Prep","with_Prep","without_Prep","everywhere_Adv","here_Adv","here7to_Adv","here7from_Adv","somewhere_Adv","there_Adv","there7to_Adv","there7from_Adv","almost_AdA","quite_AdA","so_AdA","too_AdA","very_AdA","almost_AdN","at_least_AdN","at_most_AdN","always_AdV","although_Subj","because_Subj","if_Subj","that_Subj","when_Subj","how_IAdv","how8much_IAdv","when_IAdv","where_IAdv","why_IAdv","but_PConj","otherwise_PConj","therefore_PConj","please_Voc","yes_Utt","no_Utt","language_title_Utt","i_Pron","we_Pron","youSg_Pron","youPl_Pron","youPol_Pron","he_Pron","she_Pron","it_Pron","they_Pron","whatSg_IP","whatPl_IP","whoSg_IP","whoPl_IP","all_Predet","and_Conj","both7and_DConj","can8know_VV","can_VV","either7or_DConj","every_Det","everybody_NP","everything_NP","few_Det","how8many_IDet","less_CAdv","many_Det","more_CAdv","most_Predet","much_Det","only_Predet","or_Conj","quite_Adv","someSg_Det","somePl_Det","somebody_NP","something_NP","that_Quant","this_Quant","which_IQuant","no_Quant","not_Predet","if_then_Conj","nobody_NP","nothing_NP","as_CAdv","have_V2","want_VV"]);
 
   const MODULES = Object.freeze({
     Noun: ["noun phrases", "determiners", "possessives", "relational nouns", "nominal modifiers"],

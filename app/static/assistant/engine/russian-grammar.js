@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=3";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "Det", "Quant", "Predet", "Num", "Card", "Ord", "DAP", "Numeral", "Digits", "Decimal", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "ClSlash", "SSlash", "Imp", "S", "RS", "IP", "IAdv", "IComp", "IDet", "IQuant", "QVP", "RP", "RCl", "QCl", "QS", "Conj", "DConj", "ConjVP", "ConjS", "ConjRS", "Utt", "PConj", "Voc", "Phr", "Text", "AP", "AdvCl", "Participle", "Gerund", "AdA", "AdN", "CAdv", "Subj", "PConj", "Voc", "Interj"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "Det", "Quant", "Predet", "Num", "Card", "Ord", "DAP", "Numeral", "Digits", "Decimal", "Digit", "Sub10", "Sub100", "Sub1000", "Sub1000000", "Sub1000000000", "Sub1000000000000", "Dig", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "ClSlash", "SSlash", "Imp", "S", "RS", "IP", "IAdv", "IComp", "IDet", "IQuant", "QVP", "RP", "RCl", "QCl", "QS", "Conj", "DConj", "ConjVP", "ConjS", "ConjRS", "Utt", "PConj", "Voc", "Phr", "Text", "AP", "AdvCl", "Participle", "Gerund", "AdA", "AdN", "CAdv", "Subj", "PConj", "Voc", "Interj"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -171,10 +171,35 @@
     10: { masculine: "десять", feminine: "десять", neuter: "десять", plural: "десять" }
   });
 
-  function mkNum(value) {
-    const number = Number(value);
-    return Number.isInteger(number) && CARDINALS[number]
-      ? node("Num", { value: number, number: number === 1 ? "singular" : "plural" }) : null;
+  const NUMERAL_UNITS = Object.freeze({0:"ноль",1:{masculine:"один",feminine:"одна",neuter:"одно"},2:{masculine:"два",feminine:"две",neuter:"два"},3:"три",4:"четыре",5:"пять",6:"шесть",7:"семь",8:"восемь",9:"девять"});
+  const NUMERAL_TEENS=["десять","одиннадцать","двенадцать","тринадцать","четырнадцать","пятнадцать","шестнадцать","семнадцать","восемнадцать","девятнадцать"];
+  const NUMERAL_TENS=["","","двадцать","тридцать","сорок","пятьдесят","шестьдесят","семьдесят","восемьдесят","девяносто"];
+  const NUMERAL_HUNDREDS=["","сто","двести","триста","четыреста","пятьсот","шестьсот","семьсот","восемьсот","девятьсот"];
+  function numeralUnit(value,gender="masculine"){const item=NUMERAL_UNITS[value];return typeof item==="string"?item:item?.[gender]||item?.masculine||null;}
+  function renderUnder1000(value,gender="masculine"){const parts=[];const h=Math.floor(value/100),r=value%100;if(h)parts.push(NUMERAL_HUNDREDS[h]);if(r>=10&&r<20)parts.push(NUMERAL_TEENS[r-10]);else{const t=Math.floor(r/10),u=r%10;if(t)parts.push(NUMERAL_TENS[t]);if(u)parts.push(numeralUnit(u,gender));}return parts.join(" ");}
+  function renderRussianCardinal(value,gender="masculine"){const n=Number(value);if(!Number.isInteger(n)||n<0||n>999999)return null;if(n===0)return "ноль";const parts=[];const thousands=Math.floor(n/1000),rest=n%1000;if(thousands){parts.push(renderUnder1000(thousands,"feminine"));const last2=thousands%100,last=thousands%10;parts.push(last2>=11&&last2<=14?"тысяч":last===1?"тысяча":last>=2&&last<=4?"тысячи":"тысяч");}if(rest)parts.push(renderUnder1000(rest,gender));return parts.join(" ");}
+  function numeralAgreement(value){const n=Math.abs(Number(value))%100,last=n%10;return n>=11&&n<=14?"plural":last===1?"singular":last>=2&&last<=4?"paucal":"plural";}
+  function mkNum(value) { const number=Number(value);return Number.isInteger(number)&&number>=0&&number<=999999?node("Num",{value:number,number:numeralAgreement(number),surface:renderRussianCardinal(number)}):null; }
+  function mkNumeralConstructor(name,...args){
+    const val=x=>x&&typeof x==="object"?x.value??x.number??null:Number.isFinite(Number(x))?Number(x):null;
+    const wrap=(category,value,extra={})=>value==null?null:node(category,{value,...extra,surface:extra.surface||((category==="Numeral"||category==="Sub1000000")?renderRussianCardinal(value):String(value))});
+    const a=val(args[0]),b=val(args[1]);let value=null,category="Numeral";
+    if(/^n[2-9]$/.test(name))return wrap("Digit",Number(name.slice(1)));
+    if(/^D_[0-9]$/.test(name))return wrap("Dig",Number(name.slice(2)));
+    if(name==="pot01")return wrap("Sub10",1,{justOne:true});
+    if(name==="pot0")return wrap("Sub10",a);
+    if(name==="pot0as1"||name==="pot1as2"||name==="pot2as3"||name==="pot3as4"||name==="pot4as5")return wrap(({pot0as1:"Sub100",pot1as2:"Sub1000",pot2as3:"Sub1000000",pot3as4:"Sub1000000000",pot4as5:"Sub1000000000000"})[name],a);
+    if(name==="pot110")return wrap("Sub100",10);if(name==="pot111")return wrap("Sub100",11);
+    if(name==="pot1to19")return wrap("Sub100",10+a);if(name==="pot1")return wrap("Sub100",a*10);if(name==="pot1plus")return wrap("Sub100",a*10+b);
+    if(name==="pot21")return wrap("Sub1000",100);if(name==="pot2")return wrap("Sub1000",a*100);if(name==="pot2plus")return wrap("Sub1000",a*100+b);
+    if(name==="pot31")return wrap("Sub1000000",1000);if(name==="pot3")return wrap("Sub1000000",a*1000);if(name==="pot3plus")return wrap("Sub1000000",a*1000+b);
+    if(name==="pot41")return wrap("Sub1000000000",1000000);if(name==="pot4")return wrap("Sub1000000000",a*1000000);if(name==="pot4plus")return wrap("Sub1000000000",a*1000000+b);
+    if(name==="pot51")return wrap("Sub1000000000000",1000000000);if(name==="pot5")return wrap("Sub1000000000000",a*1000000000);if(name==="pot5plus")return wrap("Sub1000000000000",a*1000000000+b);
+    if(name==="IDig")return wrap("Digits",a,{tail:1});if(name==="IIDig")return wrap("Digits",Number(String(a)+String(b)),{tail:(args[1]?.tail||1)+1});
+    if(name==="PosDecimal")return wrap("Decimal",a,{negative:false});if(name==="NegDecimal")return wrap("Decimal",-a,{negative:true});if(name==="IFrac"){const left=val(args[0]),right=val(args[1]);return wrap("Decimal",Number(String(left)+"."+String(right)),{negative:left<0});}
+    if(name==="pot3decimal"||name==="pot4decimal"||name==="pot5decimal"){const factor=name==="pot3decimal"?1000:name==="pot4decimal"?1000000:1000000000;return wrap(name==="pot3decimal"?"Sub1000000":name==="pot4decimal"?"Sub1000000000":"Sub1000000000000",a*factor,{decimal:true});}
+    if(name==="num")return wrap("Numeral",a,{surface:args[0]?.surface||renderRussianCardinal(a)});
+    return null;
   }
 
   function mkNumCN(numeral, nounPhrase) {
@@ -193,10 +218,11 @@
       3: { nominative: "три", accusative: animateAccusative ? "трёх" : "три" },
       4: { nominative: "четыре", accusative: animateAccusative ? "четырёх" : "четыре" }
     };
-    const numeral = cn.numeral.surface || numeralForms[value]?.[grammaticalCase] || CARDINALS[value]?.plural;
+    const numeral = cn.numeral.surface || numeralForms[value]?.[grammaticalCase] || renderRussianCardinal(value, gender);
     if (!numeral) return null;
-    const nounNumber = value === 1 ? "singular" : value <= 4 && !animateAccusative ? "singular" : "plural";
-    const nounCase = value === 1 ? grammaticalCase : "genitive";
+    const lastTwo = Math.abs(Number(value)) % 100, lastDigit = Math.abs(Number(value)) % 10;
+    const nounNumber = lastTwo >= 11 && lastTwo <= 14 ? "plural" : lastDigit === 1 ? "singular" : lastDigit >= 2 && lastDigit <= 4 ? "singular" : "plural";
+    const nounCase = lastDigit === 1 && !(lastTwo >= 11 && lastTwo <= 14) ? grammaticalCase : "genitive";
     const morphology = root.morphologyEngine;
     if (typeof morphology?.realizePhrase !== "function") return null;
     const headIndex = cn.modifiers.length;
@@ -248,7 +274,7 @@
   function mkNumPl() { return node("Num", { number: "plural", size: "all", surface: "" }); }
   function mkNumCard(card) {
     if (card?.category !== "Card" || card.value == null) return null;
-    return node("Num", { value: card.value, surface: card.surface, number: Number(card.value) === 1 ? "singular" : "plural", card });
+    return node("Num", { value: card.value, surface: card.surface || renderRussianCardinal(card.value), number: numeralAgreement(card.value), card });
   }
   function mkCard(kind, value, surface = null) {
     if (!["digits", "decimal", "numeral"].includes(kind) || value == null) return null;
@@ -1819,7 +1845,7 @@
     mergeFeatures,
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
+    mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumeralConstructor, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
     mkStructuralWord, mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation,
     resolveComparisonRelation, resolveResultRelation,

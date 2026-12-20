@@ -65,10 +65,6 @@
               {
                 "lemma": "персональный",
                 "partOfSpeech": "adjective"
-              },
-              {
-                "lemma": "учебный",
-                "partOfSpeech": "adjective"
               }
             ],
             "purpose": {
@@ -329,7 +325,13 @@
                   "partOfSpeech": "noun",
                   "number": "plural",
                   "grammaticalCase": "dative",
-                  "animate": true
+                  "animate": true,
+                  "modifiers": [
+                    {
+                      "lemma": "новый",
+                      "partOfSpeech": "adjective"
+                    }
+                  ]
                 }
               }
             ]
@@ -387,7 +389,13 @@
                   "partOfSpeech": "noun",
                   "number": "plural",
                   "grammaticalCase": "dative",
-                  "animate": true
+                  "animate": true,
+                  "modifiers": [
+                    {
+                      "lemma": "новый",
+                      "partOfSpeech": "adjective"
+                    }
+                  ]
                 }
               }
             ]
@@ -452,7 +460,13 @@
                   "partOfSpeech": "noun",
                   "number": "plural",
                   "grammaticalCase": "dative",
-                  "animate": true
+                  "animate": true,
+                  "modifiers": [
+                    {
+                      "lemma": "новый",
+                      "partOfSpeech": "adjective"
+                    }
+                  ]
                 }
               }
             ]

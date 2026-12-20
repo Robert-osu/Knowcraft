@@ -87,7 +87,12 @@
       complementTexts.push([frame.preposition, text].filter(Boolean).join(" "));
     }
 
-    const pieces = [...adverbials, ...verbParts, ...complementTexts];
+    const postModifiers = [];
+    for (const modifier of vp.postModifiers || []) {
+      const text = await realizePart(modifier);
+      if (text) postModifiers.push(text);
+    }
+    const pieces = [...adverbials, ...verbParts, ...complementTexts, ...postModifiers];
     return pieces.join(" ").trim() || null;
   }
 

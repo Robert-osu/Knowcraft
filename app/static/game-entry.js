@@ -63,7 +63,7 @@
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=knowledge-service-17");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-6");
   versionedScripts.push("/static/assistant/engine/response-variation.js?v=response-variation-3");
-  versionedScripts.push("/static/assistant/engine/response-style.js?v=response-style-2");
+  versionedScripts.push("/static/assistant/engine/response-style.js?v=response-style-3");
   versionedScripts.push("/static/assistant/engine/dialog-manager.js?v=dialog-manager-8");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-1");

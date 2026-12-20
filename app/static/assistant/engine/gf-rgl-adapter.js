@@ -2,8 +2,8 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 16;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=16";
+  const VERSION = 17;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=17";
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator
@@ -187,7 +187,77 @@
     ImpersCl: "mkImpersCl",
     GenericCl: "mkGenericCl",
     ProgrVP: "mkProgrVP",
+    above_Prep: "mkStructuralWord",
+    after_Prep: "mkStructuralWord",
+    before_Prep: "mkStructuralWord",
+    behind_Prep: "mkStructuralWord",
+    between_Prep: "mkStructuralWord",
+    by8agent_Prep: "mkStructuralWord",
+    by8means_Prep: "mkStructuralWord",
+    during_Prep: "mkStructuralWord",
+    except_Prep: "mkStructuralWord",
+    for_Prep: "mkStructuralWord",
+    from_Prep: "mkStructuralWord",
+    in8front_Prep: "mkStructuralWord",
+    in_Prep: "mkStructuralWord",
+    on_Prep: "mkStructuralWord",
+    part_Prep: "mkStructuralWord",
+    possess_Prep: "mkStructuralWord",
+    through_Prep: "mkStructuralWord",
+    to_Prep: "mkStructuralWord",
+    under_Prep: "mkStructuralWord",
+    with_Prep: "mkStructuralWord",
+    without_Prep: "mkStructuralWord",
+    everywhere_Adv: "mkStructuralWord",
+    here_Adv: "mkStructuralWord",
+    here7to_Adv: "mkStructuralWord",
+    here7from_Adv: "mkStructuralWord",
+    somewhere_Adv: "mkStructuralWord",
+    there_Adv: "mkStructuralWord",
+    there7to_Adv: "mkStructuralWord",
+    there7from_Adv: "mkStructuralWord",
+    almost_AdA: "mkStructuralWord",
+    quite_AdA: "mkStructuralWord",
+    so_AdA: "mkStructuralWord",
+    too_AdA: "mkStructuralWord",
+    very_AdA: "mkStructuralWord",
+    almost_AdN: "mkStructuralWord",
+    at_least_AdN: "mkStructuralWord",
+    at_most_AdN: "mkStructuralWord",
+    always_AdV: "mkStructuralWord",
+    although_Subj: "mkStructuralWord",
+    because_Subj: "mkStructuralWord",
+    if_Subj: "mkStructuralWord",
+    that_Subj: "mkStructuralWord",
+    when_Subj: "mkStructuralWord",
+    how_IAdv: "mkStructuralWord",
+    how8much_IAdv: "mkStructuralWord",
+    when_IAdv: "mkStructuralWord",
+    where_IAdv: "mkStructuralWord",
+    why_IAdv: "mkStructuralWord",
+    but_PConj: "mkStructuralWord",
+    otherwise_PConj: "mkStructuralWord",
+    therefore_PConj: "mkStructuralWord",
+    please_Voc: "mkStructuralWord",
+    yes_Utt: "mkStructuralWord",
+    no_Utt: "mkStructuralWord",
+    language_title_Utt: "mkStructuralWord",
+    i_Pron: "mkStructuralWord",
+    we_Pron: "mkStructuralWord",
+    youSg_Pron: "mkStructuralWord",
+    youPl_Pron: "mkStructuralWord",
+    youPol_Pron: "mkStructuralWord",
+    he_Pron: "mkStructuralWord",
+    she_Pron: "mkStructuralWord",
+    it_Pron: "mkStructuralWord",
+    they_Pron: "mkStructuralWord",
+    whatSg_IP: "mkStructuralWord",
+    whatPl_IP: "mkStructuralWord",
+    whoSg_IP: "mkStructuralWord",
+    whoPl_IP: "mkStructuralWord",
   });
+
+  const STRUCTURAL_CONSTRUCTORS = new Set(["above_Prep","after_Prep","before_Prep","behind_Prep","between_Prep","by8agent_Prep","by8means_Prep","during_Prep","except_Prep","for_Prep","from_Prep","in8front_Prep","in_Prep","on_Prep","part_Prep","possess_Prep","through_Prep","to_Prep","under_Prep","with_Prep","without_Prep","everywhere_Adv","here_Adv","here7to_Adv","here7from_Adv","somewhere_Adv","there_Adv","there7to_Adv","there7from_Adv","almost_AdA","quite_AdA","so_AdA","too_AdA","very_AdA","almost_AdN","at_least_AdN","at_most_AdN","always_AdV","although_Subj","because_Subj","if_Subj","that_Subj","when_Subj","how_IAdv","how8much_IAdv","when_IAdv","where_IAdv","why_IAdv","but_PConj","otherwise_PConj","therefore_PConj","please_Voc","yes_Utt","no_Utt","language_title_Utt","i_Pron","we_Pron","youSg_Pron","youPl_Pron","youPol_Pron","he_Pron","she_Pron","it_Pron","they_Pron","whatSg_IP","whatPl_IP","whoSg_IP","whoPl_IP"]);
 
   const MODULES = Object.freeze({
     Noun: ["noun phrases", "determiners", "possessives", "relational nouns", "nominal modifiers"],
@@ -244,7 +314,7 @@
     if (resolution.status !== "partial") {
       return { ok: false, ...resolution, value: null };
     }
-    const callArgs = ["TPres","TPast","TFut","TCond","ASimul","AAnter","PPos","PNeg"].includes(gfConstructor) ? [gfConstructor]
+    const callArgs = STRUCTURAL_CONSTRUCTORS.has(gfConstructor) ? [gfConstructor] : ["TPres","TPast","TFut","TCond","ASimul","AAnter","PPos","PNeg"].includes(gfConstructor) ? [gfConstructor]
       : ["ConjS","ConjRS","ConjAP","ConjNP","ConjAdv","ConjAdV","ConjIAdv","ConjCN","ConjDet"].includes(gfConstructor) && Array.isArray(args[1]) ? [args[1], typeof args[0]==="string"?args[0]:args[0]?.text||args[0]?.s2||"и"] : ["UttImpSg","UttImpPl","UttImpPol"].includes(gfConstructor) ? [args[0],args[1],gfConstructor==="UttImpSg"?"singular":gfConstructor==="UttImpPl"?"plural":"polite"] : args;
     const value = getApi()[resolution.method](...callArgs);
     return { ok: value != null, ...resolution, value: value ?? null };

@@ -428,12 +428,10 @@
     const groups = [];
     let current = [];
     for (const token of output) {
-      if (token.type === "open" || token.type === "close" || token.type === "and" || token.type === "or") {
+      if (token.type === "open" || token.type === "close" || token.type === "and" || token.type === "or" || token.type === "not") {
         if (current.length) groups.push({ type: "atom", text: current.join(" ") });
         current = [];
         groups.push(token);
-      } else if (token.type === "not") {
-        current.push("не");
       } else {
         current.push(token.value);
       }
@@ -493,7 +491,7 @@
         expression.text, facts, relationRegistry, context?.dialogueContext || ""
       );
       const selected = selection.facts || [];
-      if (!selected.length) return { type: "atom", truth: "unknown", reason: "no-matching-verified-fact", evidence: { claim: expression.text } };
+      if (!selected.length) return { type: "atom", truth: "unknown", reason: "no-matching-verified-fact", claim: { text: expression.text } };
       if (selected.length === 1) {
         const fact = selected[0];
         return {
@@ -519,13 +517,25 @@
       };
     }
     if (expression.type === "not") {
-      return { type: "not", child: await resolveQuestionLogic(expression.child, facts, relationRegistry, context) };
+      const child = await resolveQuestionLogic(expression.child, facts, relationRegistry, context);
+      return { type: "not", truth: child.truth === "true" ? "false" : child.truth === "false" ? "true" : "unknown", child };
     }
     const children = [];
     for (const child of expression.children || []) {
       children.push(await resolveQuestionLogic(child, facts, relationRegistry, context));
     }
-    return { type: expression.type, children };
+    const truths = children.map(child => child.truth || "unknown");
+    const truth = expression.type === "and"
+      ? (truths.includes("false") ? "false" : truths.every(value => value === "true") ? "true" : "unknown")
+      : (truths.includes("true") ? "true" : truths.every(value => value === "false") ? "false" : "unknown");
+    const relevant = expression.type === "and"
+      ? (truth === "false" ? children.map((child, index) => child.truth === "false" ? index : -1).filter(index => index >= 0)
+        : truth === "unknown" ? children.map((child, index) => child.truth === "unknown" ? index : -1).filter(index => index >= 0)
+          : children.map((_, index) => index))
+      : (truth === "true" ? children.map((child, index) => child.truth === "true" ? index : -1).filter(index => index >= 0)
+        : truth === "unknown" ? children.map((child, index) => child.truth === "unknown" ? index : -1).filter(index => index >= 0)
+          : children.map((_, index) => index));
+    return { type: expression.type, truth, children, relevant_children: relevant };
   }
 
   async function retrieveFormulaCandidates(question) {

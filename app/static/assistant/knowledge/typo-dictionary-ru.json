@@ -781,7 +781,7 @@
     "paradigmShape": {
       "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}; optional stemAlternations.{singular|plural}.{case}, endingVariants.{singular|plural}.{case}.{unstressed|stressed}, and stressSchema",
       "adjective": "paradigm.adjective.full.{masculine|feminine|neuter|plural}.{case}; optional short, comparative and superlative",
-      "verb": "paradigm.verb.present.{person-number}, past.{masculine|feminine|neuter|plural}, imperative.{singular|plural}, infinitive; optional principalParts.{present1sg,present3sg,conjugation:I|I'|II,pastStem,imperativeStem,past?,imperative?}; optional principalParts.specialClass (khotet6|bezhat6|est|dat6|byt6) and specialStem; opt-in GF special templates; principalParts optional derivatives.{activePresentStem,passivePastFullStem,passivePastShortStem,gerundImperfective,gerundPerfective}, conjugationType, infinitiveStem, transitivity"
+      "verb": "paradigm.verb.present.{person-number}, past.{masculine|feminine|neuter|plural}, imperative.{singular|plural}, infinitive; optional principalParts.{present1sg,present3sg,conjugation:I|I'|II,pastStem,imperativeStem,past?,imperative?}; optional principalParts.specialClass (khotet6|bezhat6|est|dat6|byt6|jti) and specialStem; opt-in GF special templates; principalParts optional derivatives.{activePresentStem,passivePastFullStem,passivePastShortStem,gerundImperfective,gerundPerfective}, conjugationType, infinitiveStem, transitivity"
     },
     "rule": "Explicit paradigm forms take precedence over productive class rules and exception fallbacks. Only attested lexical forms belong in explicit paradigms.",
     "rules": [

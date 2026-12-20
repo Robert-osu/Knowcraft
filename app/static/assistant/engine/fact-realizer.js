@@ -307,7 +307,7 @@
   }
 
   function buildKnowledgePartsAnswer(entry) {
-    if (entry?.verification?.status !== "verified" || !Array.isArray(entry.knowledgeParts)) return null;
+    return null; // Sentence-based knowledgeParts are not atomic facts and cannot ground generated answers.\n    if (entry?.verification?.status !== "verified" || !Array.isArray(entry.knowledgeParts)) return null;
     const known = entry.knowledgeParts
       .map((part, index) => ({ part, index }))
       .filter(item => item.part?.status === "known" && String(item.part.text || "").trim());
@@ -352,11 +352,45 @@
     };
   }
 
+  function buildAtomicFactAnswer(question, entry) {
+    if (entry?.verification?.status !== "verified" || !Array.isArray(entry.atomicFacts)) return null;
+    const q = normalize(question);
+    if (!/(?:кто ты|кто такая|кто такой|что такое|расскажи о|расскажи про|опиши|твоя роль|твоя задача)/u.test(q)) return null;
+    const facts = entry.atomicFacts.filter(fact => fact && typeof fact.predicate === "string"
+      && typeof fact.object === "string" && fact.object.trim());
+    if (!facts.length) return null;
+    const first = facts.find(fact => fact.predicate === "is_a");
+    const project = facts.find(fact => fact.predicate === "belongs_to");
+    const helps = facts.filter(fact => fact.predicate === "helps");
+    const clauses = [];
+    if (first) clauses.push(entry.facts?.subject + " — " + first.object.trim() + ".");
+    if (project) clauses.push("Она относится к проекту " + project.object.trim() + ".");
+    if (helps.length) clauses.push("Она помогает " + joinAssertions(helps.map(fact => fact.object.trim())) + ".");
+    if (!clauses.length) return null;
+    const selected = [first, project, ...helps].filter(Boolean);
+    return {
+      text: clauses.join(" "),
+      generated: true,
+      generationMethod: "atomic-fact-realization",
+      realization: "structured-subject-predicate-object",
+      questionType: "description",
+      sourceEntryId: entry.id,
+      knownParts: selected.length,
+      unknownParts: 0,
+      partial: false,
+      answerPlan: { status: "verified", assertions: selected.map(fact => ({
+        factKey: fact.id, predicate: fact.predicate, value: fact.object, text: fact.object
+      })) },
+      factProvenance: selected.map(fact => entry.id + ":atomicFacts:" + fact.id),
+      validation: { status: "verified", reason: "structured-atomic-facts", checkedAssertions: selected.length }
+    };
+  }
+
   async function buildFactAnswer(question, entry) {
-    const knowledgePartsAnswer = buildKnowledgePartsAnswer(entry);
-    if (knowledgePartsAnswer) return knowledgePartsAnswer;
+    const atomicAnswer = buildAtomicFactAnswer(question, entry);
+    if (atomicAnswer) return atomicAnswer;
     const facts = entry?.facts;
-    if (entry?.verification?.status !== "verified" || !facts?.subject || !facts.kind || !facts.name) return null;
+    if (entry?.verification?.status !== "verified" || !facts?.subject || !facts?.name) return null;
 
     const entity = await resolveEntity(question, facts);
     if (!entity) return null;

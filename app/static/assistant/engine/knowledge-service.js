@@ -418,6 +418,7 @@
 
   root.knowledgeService = Object.freeze({
     loadKnowledge,
+    loadSkillDefinitions,
     loadPlayerSkills,
     addSkillKnowledge,
     findAnswer,

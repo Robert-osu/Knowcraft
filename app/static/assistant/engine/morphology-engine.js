@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=16";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=17";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -213,6 +213,11 @@
         present:{"1-singular":"уду","2-singular":"удешь","3-singular":"удет","1-plural":"удем","2-plural":"удете","3-plural":"удут"},
         past:{masculine:"ыл",feminine:"ыла",neuter:"ыло",plural:"ыли"},
         imperative:"удь"
+      },
+      jti:{
+        present:{"1-singular":"ду","2-singular":"дёшь","3-singular":"дёт","1-plural":"дём","2-plural":"дёте","3-plural":"дут"},
+        past:{masculine:"шёл",feminine:"шла",neuter:"шло",plural:"шли"},
+        imperative:"иди"
       }
     };
     const rule=tables[special];
@@ -220,7 +225,7 @@
     const tense=features.tense||"present";
     let value=null;
     if(features.form==="imperative"||features.mood==="imperative"){
-      const base=pp.imperative?.[n]||com+rule.imperative+(n==="plural"?"те":"");
+      const base=pp.imperative?.[n]||(special==="jti"?"иди":com+rule.imperative)+(n==="plural"?"те":"");
       return base+(reflexive?(n==="plural"||/[и]$/u.test(base)?"сь":"ся"):"");
     }
     if(tense==="past"){

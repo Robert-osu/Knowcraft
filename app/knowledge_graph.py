@@ -312,7 +312,7 @@ def import_semantic_terms(db: Session, parent_id: str, value: Any, relation_pref
             db, f"{provenance['entry_id']}:atomic:{provenance['atomic_fact_id']}:participant:{index}",
             parent_id, entity_id, f"participant:{role}", status, provenance, timestamp,
         )
-        import_semantic_terms(db, entity_id, entity, f"{relation_prefix}:participant:{index}",
+        import_semantic_terms(db, parent_id, entity, f"{relation_prefix}:participant:{index}",
                               provenance, status, timestamp)
 
 def initialize_knowledge_graph() -> None:

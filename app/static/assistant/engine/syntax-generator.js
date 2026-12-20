@@ -166,6 +166,21 @@
       const text = coordinate(parts, structure.conjunction);
       return text ? (embedded ? text : capitalize(text) + ".") : null;
     }
+    if (structure?.category === "QS" || structure?.category === "QCl") {
+      const question = structure.category === "QS" ? structure.clause : structure;
+      if (question?.category !== "QCl") return null;
+      const subject = question.kind === "wh-subject"
+        ? await grammar.realizeIP(question.question)
+        : await grammar.realizeNP(question.subject, "nominative");
+      if (!subject) return null;
+      const agreement = question.kind === "wh-subject"
+        ? question.question.agreement
+        : question.subject.agreement;
+      const predicate = await realizeVerbPhrase(question.predicate, agreement);
+      if (!predicate) return null;
+      return capitalize(subject + " " + predicate.replace(/^,\\s*/u, "")) + "?";
+    }
+
     const clause = structure?.category === "S" ? structure.clause
       : structure?.category === "Cl" ? structure : null;
     if (!clause) return null;

@@ -605,6 +605,14 @@
           unresolvedReferences: []
         }
       }) || null;
+      if (semanticMessage && root.conversationMemory?.submitSemanticClaims) {
+        root.conversationMemory.submitSemanticClaims(semanticMessage).then(result => {
+          updateDiagnostic({ semanticClaimSubmission: result });
+        }).catch(error => {
+          console.warn("[Knowcraft assistant] Semantic claim queue submission failed:", error);
+          updateDiagnostic({ semanticClaimSubmission: { error: String(error.message || error) } });
+        });
+      }
       updateDiagnostic({
         semanticMessage: semanticMessage ? {
           schema: semanticMessage.schema,

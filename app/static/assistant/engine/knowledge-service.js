@@ -724,6 +724,9 @@
       const premiseIds = collectRuleFactReferences(rule.expression);
       if (!premiseIds.length || !premiseIds.every(id => currentIds.has(id))) continue;
       const conclusion = rule.conclusion;
+      if (!conclusion.value || typeof conclusion.value !== "object"
+        || typeof conclusion.value.object_node_id !== "string"
+        || !(graph.nodes || []).some(node => node.id === conclusion.value.object_node_id)) continue;
       const alreadyPresent = currentFacts.some(fact =>
         fact.subject_id === conclusion.subject_id
         && fact.predicate === conclusion.predicate

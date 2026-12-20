@@ -367,3 +367,87 @@ def check_entailment(
         "conclusion_false_models": conclusion_false,
         "variables": sorted(variables),
     }
+
+
+DEPENDENCY_STATUSES = {"verified", "unverified", "planned", "unknown", "disputed"}
+
+
+def propagate_dependency_reliability(
+    facts: dict[str, dict[str, Any]],
+    derivations: dict[str, list[str]],
+) -> dict[str, dict[str, Any]]:
+    """Recompute derived evidence from its actual proof dependencies.
+
+    Each derivation maps a derived fact ID to the premise IDs used by its proof.
+    For OR formulas, callers must pass only the selected sufficient proof branch;
+    for AND formulas, all required premises must be included.
+    Derived confidence is bounded by the weakest premise and derived status can
+    never be stronger than any required premise.
+    """
+    for fact_id, evidence in facts.items():
+        if not isinstance(fact_id, str) or not isinstance(evidence, dict):
+            raise FormulaValidationError("Facts must map IDs to evidence objects.")
+        if evidence.get("status") not in DEPENDENCY_STATUSES:
+            raise FormulaValidationError(f"Unsupported evidence status for {fact_id}.")
+        confidence = evidence.get("confidence", 0.0)
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+            raise FormulaValidationError(f"Invalid confidence for {fact_id}.")
+
+    for derived_id, premise_ids in derivations.items():
+        if not isinstance(derived_id, str) or not derived_id.strip():
+            raise FormulaValidationError("Derived fact IDs must be non-empty strings.")
+        if not isinstance(premise_ids, list) or not premise_ids:
+            raise FormulaValidationError(f"Derivation {derived_id} requires at least one premise.")
+        if len(set(premise_ids)) != len(premise_ids):
+            raise FormulaValidationError(f"Derivation {derived_id} contains duplicate premises.")
+
+    memo: dict[str, dict[str, Any]] = {}
+    visiting: set[str] = set()
+    order: list[str] = []
+
+    def resolve(fact_id: str) -> dict[str, Any]:
+        if fact_id in memo:
+            return memo[fact_id]
+        if fact_id in visiting:
+            raise FormulaValidationError("Dependency graph contains a cycle.")
+        if fact_id not in derivations:
+            evidence = facts.get(fact_id)
+            if evidence is None:
+                return {"status": "unknown", "confidence": 0.0, "missing": True}
+            return {
+                "status": evidence["status"],
+                "confidence": float(evidence.get("confidence", 0.0)),
+                "missing": False,
+            }
+
+        visiting.add(fact_id)
+        premises = [resolve(premise_id) for premise_id in derivations[fact_id]]
+        visiting.remove(fact_id)
+        statuses = [item["status"] for item in premises]
+        if any(item["missing"] for item in premises) or "unknown" in statuses:
+            status = "unknown"
+        elif "disputed" in statuses:
+            status = "disputed"
+        elif "unverified" in statuses or "planned" in statuses:
+            status = "unverified"
+        else:
+            status = "verified"
+        confidence = min((item["confidence"] for item in premises), default=0.0)
+        result = {
+            "status": status,
+            "confidence": confidence if status == "verified" else min(confidence, 0.0),
+            "missing": False,
+            "premises": list(derivations[fact_id]),
+        }
+        memo[fact_id] = result
+        order.append(fact_id)
+        return result
+
+    for derived_id in derivations:
+        resolve(derived_id)
+
+    return {
+        "facts": {fact_id: resolve(fact_id) for fact_id in derivations},
+        "recalculation_order": order,
+        "affected": order,
+    }

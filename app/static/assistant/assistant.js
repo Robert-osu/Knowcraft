@@ -553,6 +553,44 @@
       });
       recordStageTiming("intentClassification", classificationStartedAt);
       if (currentRequest !== requestId) return;
+
+      // Ordinary conversational acts must not enter the knowledge retrieval pipeline.
+      if (["greeting", "thanks", "small_talk", "current_activity"].includes(classification.intent)) {
+        const conversational = root.conversationalResponseGenerator?.generate(
+          understoodQuestion, null, classification.intent, root.conversationMemory?.getContext?.(understoodQuestion) || {}
+        );
+        if (conversational) {
+          updateDiagnostic({
+            stage: "answered",
+            responseDecision: "conversational",
+            responseDecisionReason: "direct-conversational-intent",
+            answerGenerationMethod: conversational.generationMethod,
+            answerQuestionType: conversational.questionType,
+            knowledgeDecision: "not-used-for-conversational-response",
+            knowledgeConfidence: null
+          });
+          respond(conversational.text);
+          return;
+        }
+      }
+
+      const personalEventRecall = root.conversationMemory?.recallPersonalEvent?.(understoodQuestion);
+      if (personalEventRecall) {
+        updateDiagnostic({
+          stage: "answered",
+          responseDecision: "personal-dialogue-memory",
+          responseDecisionReason: "matched-user-reported-personal-event",
+          personalEvent: {
+            kind: personalEventRecall.event.kind,
+            occurredOn: personalEventRecall.event.occurredOn,
+            sourceTurn: personalEventRecall.event.sourceTurn,
+            verification: personalEventRecall.event.verification
+          }
+        });
+        respond(personalEventRecall.text);
+        return;
+      }
+
       const dialogueContext = root.conversationMemory?.getContext?.(understoodQuestion) || {};
       let extractedMeaning = { entities: [], concepts: [], unresolved: [] };
       try {

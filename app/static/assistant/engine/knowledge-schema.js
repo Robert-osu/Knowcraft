@@ -379,7 +379,10 @@
   function classifySpeechAct(text, intent = null) {
     const value = normalizeText(text);
     if (!value) return "unknown";
-    if (/[?？]\s*$/.test(String(text))) return "question";
+    if (/[?？]\s*$/.test(String(text))
+      || /^(?:кто|что|где|когда|почему|зачем|как|какой|какая|какие|какое|кому|чей|чья|чье|чьи|сколько|есть ли)(?![\\p{L}\\p{N}])/u.test(value)) {
+      return "question";
+    }
     if (/^(?:если|при условии|допустим|предположим)(?![\p{L}\p{N}])/u.test(value)) return "conditional";
     if (/^(?:возможно|вероятно|кажется|похоже|думаю|предполагаю|мне кажется)(?![\p{L}\p{N}])/u.test(value)) return "hypothesis";
     if (/^(?:необходимо|нужно|пожалуйста|сделай|покажи|объясни|расскажи|проверь|найди|создай|добавь|удали|измени)(?![\p{L}\p{N}])/u.test(value)) {
@@ -396,6 +399,7 @@
       kind: speechAct === "question" ? "query"
         : speechAct === "conditional" ? "conditional"
         : speechAct === "hypothesis" ? "hypothesis"
+        : speechAct === "directive" ? "directive"
         : "claim",
       subjectConceptId: relation.subjectConceptId,
       predicate: relation.relationType,

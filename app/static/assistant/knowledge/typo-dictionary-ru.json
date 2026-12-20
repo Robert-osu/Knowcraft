@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -439,6 +439,11 @@
     },
     {
       "lemma": "выполненный",
+      "category": "assistant-generation",
+      "partOfSpeech": "adjective"
+    },
+    {
+      "lemma": "новый",
       "category": "assistant-generation",
       "partOfSpeech": "adjective"
     }

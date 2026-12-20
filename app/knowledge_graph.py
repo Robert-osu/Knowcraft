@@ -168,6 +168,68 @@ MAX_FORMULA_DEPTH = 16
 MAX_FORMULA_NODES = 256
 
 
+def normalize_formula_expression(expression: Any, depth: int = 0,
+                                 counter: list[int] | None = None) -> dict[str, Any]:
+    """Return the canonical formula AST.
+
+    Canonical atoms describe a proposition and its evidence. Logical negation
+    is represented only by a NOT node, never by an atom-level truth flag.
+    Legacy atom truth values are converted when old formulas are read.
+    """
+    if counter is None:
+        counter = [0]
+    counter[0] += 1
+    if counter[0] > MAX_FORMULA_NODES or depth > MAX_FORMULA_DEPTH:
+        raise HTTPException(status_code=422, detail="Логическая формула превышает допустимую сложность.")
+    if not isinstance(expression, dict):
+        raise HTTPException(status_code=422, detail="Узел логической формулы должен быть объектом.")
+
+    node_type = expression.get("type")
+    if node_type in {"and", "or"}:
+        children = expression.get("children")
+        if not isinstance(children, list):
+            raise HTTPException(status_code=422, detail=f"{node_type.upper()} должен содержать список children.")
+        return {
+            "type": node_type,
+            "children": [
+                normalize_formula_expression(child, depth + 1, counter)
+                for child in children
+            ],
+        }
+    if node_type == "not":
+        return {
+            "type": "not",
+            "child": normalize_formula_expression(expression.get("child"), depth + 1, counter),
+        }
+    if node_type == "atom":
+        if "fact_id" in expression:
+            return {"type": "atom", "fact_id": expression.get("fact_id")}
+
+        claim = expression.get("claim")
+        evidence = expression.get("evidence")
+        # Backward compatibility for formulas saved with the initial API shape.
+        if evidence is None and "status" in expression and "source" in expression:
+            evidence = {
+                "status": expression.get("status"),
+                "source": expression.get("source"),
+                "confidence": expression.get("confidence", 0.0),
+            }
+            legacy_truth = expression.get("truth", True)
+        else:
+            legacy_truth = True
+
+        atom = {"type": "atom", "claim": claim, "evidence": evidence}
+        if legacy_truth is False:
+            return {"type": "not", "child": atom}
+        if legacy_truth is None and isinstance(evidence, dict):
+            evidence = dict(evidence)
+            evidence["status"] = "unknown"
+            atom["evidence"] = evidence
+        return atom
+
+    raise HTTPException(status_code=422, detail="Неизвестный тип узла логической формулы.")
+
+
 def validate_formula_expression(expression: Any, db: Session, depth: int = 0,
                                 counter: list[int] | None = None) -> None:
     if counter is None:
@@ -177,6 +239,7 @@ def validate_formula_expression(expression: Any, db: Session, depth: int = 0,
         raise HTTPException(status_code=422, detail="Логическая формула превышает допустимую сложность.")
     if not isinstance(expression, dict):
         raise HTTPException(status_code=422, detail="Узел логической формулы должен быть объектом.")
+
     node_type = expression.get("type")
     if node_type in {"and", "or"}:
         if set(expression.keys()) != {"type", "children"}:
@@ -187,64 +250,85 @@ def validate_formula_expression(expression: Any, db: Session, depth: int = 0,
         for child in children:
             validate_formula_expression(child, db, depth + 1, counter)
         return
+
     if node_type == "not":
         if set(expression.keys()) != {"type", "child"}:
             raise HTTPException(status_code=422, detail="NOT должен содержать ровно одно поле child.")
         validate_formula_expression(expression.get("child"), db, depth + 1, counter)
         return
+
     if node_type == "atom":
-        fact_id = expression.get("fact_id")
-        if fact_id:
-            if set(expression.keys()) != {"type", "fact_id"}:
-                raise HTTPException(status_code=422, detail="Атомарная ссылка на факт содержит лишние поля.")
-            if db.get(GraphFact, str(fact_id)) is None:
+        if set(expression.keys()) == {"type", "fact_id"}:
+            fact_id = expression.get("fact_id")
+            if not isinstance(fact_id, str) or not fact_id.strip():
+                raise HTTPException(status_code=422, detail="fact_id должен быть непустой строкой.")
+            if db.get(GraphFact, fact_id) is None:
                 raise HTTPException(status_code=404, detail=f"Факт {fact_id} не найден.")
             return
-        if not {"type", "claim", "truth", "status", "source"}.issubset(expression.keys()) or not set(expression.keys()).issubset(
-            {"type", "claim", "truth", "status", "source", "confidence"}
-        ):
-            raise HTTPException(status_code=422, detail="Встроенный атом содержит некорректный набор полей.")
-        truth = expression.get("truth")
-        status = expression.get("status")
-        source = expression.get("source")
-        if (truth is not True and truth is not False and truth is not None) or status not in ALLOWED_STATUSES:
-            raise HTTPException(status_code=422, detail="Атомарное утверждение требует truth и допустимый status.")
-        if not isinstance(source, dict) or not source:
-            raise HTTPException(status_code=422, detail="У каждого встроенного атомарного утверждения должен быть источник.")
-        if not isinstance(expression.get("claim"), dict) or not expression["claim"]:
-            raise HTTPException(status_code=422, detail="У атомарного утверждения должно быть описание claim.")
-        confidence = expression.get("confidence", 0.0)
-        if not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+
+        if set(expression.keys()) != {"type", "claim", "evidence"}:
+            raise HTTPException(
+                status_code=422,
+                detail="Атом должен содержать claim и evidence; truth и status на верхнем уровне запрещены.",
+            )
+        claim = expression.get("claim")
+        evidence = expression.get("evidence")
+        if not isinstance(claim, dict) or not claim:
+            raise HTTPException(status_code=422, detail="У атома должно быть непустое описание claim.")
+        if not isinstance(evidence, dict) or not {"status", "source"}.issubset(evidence):
+            raise HTTPException(status_code=422, detail="У атома должны быть status и source внутри evidence.")
+        if not set(evidence.keys()).issubset({"status", "source", "confidence"}):
+            raise HTTPException(status_code=422, detail="В evidence обнаружены неизвестные поля.")
+        if evidence.get("status") not in ALLOWED_STATUSES:
+            raise HTTPException(status_code=422, detail="У атома указан недопустимый статус доказательства.")
+        if not isinstance(evidence.get("source"), dict) or not evidence["source"]:
+            raise HTTPException(status_code=422, detail="У каждого атома должен быть источник.")
+        confidence = evidence.get("confidence", 0.0)
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
             raise HTTPException(status_code=422, detail="confidence должен быть числом от 0 до 1.")
         return
+
     raise HTTPException(status_code=422, detail="Неизвестный тип узла логической формулы.")
 
 
 def evaluate_formula_expression(expression: dict[str, Any], db: Session) -> dict[str, Any]:
-    evidence: list[dict[str, Any]] = []
+    evidence_items: list[dict[str, Any]] = []
 
     def visit(node: dict[str, Any]) -> bool | None:
         kind = node["type"]
         if kind == "atom":
-            if node.get("fact_id"):
-                fact = db.get(GraphFact, str(node["fact_id"]))
+            if "fact_id" in node:
+                fact = db.get(GraphFact, node["fact_id"])
                 if fact is None:
                     return None
-                status = fact.status
-                truth = True if status == "verified" else None
-                evidence.append({"fact_id": fact.id, "status": status,
-                                 "confidence": fact.confidence,
-                                 "source": load_json(fact.source_json, {})})
-                return truth
-            status = node["status"]
-            truth = node["truth"] if status == "verified" else None
-            evidence.append({"claim": node["claim"], "status": status,
-                             "confidence": node.get("confidence", 0.0),
-                             "source": node["source"], "truth": truth})
-            return truth
+                fact_value = load_json(fact.value_json)
+                value = None
+                if fact.status == "verified":
+                    value = fact_value if isinstance(fact_value, bool) else True
+                evidence_items.append({
+                    "fact_id": fact.id,
+                    "status": fact.status,
+                    "confidence": fact.confidence,
+                    "source": load_json(fact.source_json, {}),
+                    "value": value,
+                })
+                return value
+
+            proof = node["evidence"]
+            value = True if proof["status"] == "verified" else None
+            evidence_items.append({
+                "claim": node["claim"],
+                "status": proof["status"],
+                "confidence": proof.get("confidence", 0.0),
+                "source": proof["source"],
+                "value": value,
+            })
+            return value
+
         if kind == "not":
             value = visit(node["child"])
             return None if value is None else not value
+
         values = [visit(child) for child in node["children"]]
         if kind == "and":
             if False in values:
@@ -258,12 +342,12 @@ def evaluate_formula_expression(expression: dict[str, Any], db: Session) -> dict
     return {
         "value": value,
         "truth": "true" if value is True else "false" if value is False else "unknown",
-        "evidence": evidence,
+        "evidence": evidence_items,
     }
 
 
 def serialize_formula(formula: GraphFormula, db: Session) -> dict[str, Any]:
-    expression = load_json(formula.expression_json, {})
+    expression = normalize_formula_expression(load_json(formula.expression_json, {}))
     return {
         "id": formula.id,
         "logical_key": formula.logical_key,
@@ -735,26 +819,27 @@ def initialize_knowledge_graph() -> None:
 
 @router.post("/formulas")
 def create_formula(payload: FormulaCreate, db: Session = Depends(get_db)):
-    validate_formula_expression(payload.expression, db)
+    expression = normalize_formula_expression(payload.expression)
+    validate_formula_expression(expression, db)
     timestamp = now_iso()
     formula = db.scalar(select(GraphFormula).where(GraphFormula.logical_key == payload.logical_key))
     operation = "update" if formula else "create"
     if formula:
-        formula.expression_json = dump_json(payload.expression)
+        formula.expression_json = dump_json(expression)
         formula.source_json = dump_json(payload.source)
         formula.actor = payload.actor[:120]
         formula.recorded_at = timestamp
     else:
         formula = GraphFormula(
             logical_key=payload.logical_key,
-            expression_json=dump_json(payload.expression),
+            expression_json=dump_json(expression),
             source_json=dump_json(payload.source),
             actor=payload.actor[:120],
             recorded_at=timestamp,
         )
         db.add(formula)
     record_revision(db, "formula", payload.logical_key, operation, {
-        "expression": payload.expression, "source": payload.source,
+        "expression": expression, "source": payload.source,
     }, payload.actor)
     db.commit()
     db.refresh(formula)

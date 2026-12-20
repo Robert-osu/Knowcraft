@@ -1268,7 +1268,8 @@ def get_fact_derivations(fact_id: str, db: Session = Depends(get_db)):
             "active": derivation.active,
             "expression": load_json(derivation.expression_json, {}),
             "proof": load_json(derivation.proof_json, {}),
-            "proof_premise_fact_ids": _proof_dependency_ids(load_json(derivation.proof_json, {})),
+            "rule_fact_id": derivation.rule_fact_id,
+            "proof_premise_fact_ids": load_json(derivation.premise_fact_ids_json, []),
             "premises": [
                 serialize_fact(item, db.get(GraphNode, item.subject_id))
                 for dependency in dependencies

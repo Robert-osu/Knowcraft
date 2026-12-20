@@ -18,7 +18,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .database import Base, get_db
 from .storage import PROJECT_ROOT
-from .logic_engine import FormulaValidationError, evaluate_formula, truth_label, validate_formula
+from .logic_engine import FormulaValidationError, evaluate_formula, explain_formula, truth_label, validate_formula
 
 router = APIRouter(prefix="/api/knowledge-graph", tags=["knowledge-graph"])
 ALLOWED_STATUSES = {"verified", "unverified", "planned", "unknown", "disputed"}
@@ -269,23 +269,38 @@ def validate_formula_expression(expression: Any, db: Session, depth: int = 0,
 
 def evaluate_formula_expression(expression: dict[str, Any], db: Session) -> dict[str, Any]:
     evidence_items: list[dict[str, Any]] = []
+    fact_cache: dict[str, GraphFact | None] = {}
+
+    def get_fact(fact_id: str) -> GraphFact | None:
+        if fact_id not in fact_cache:
+            fact_cache[fact_id] = db.get(GraphFact, fact_id)
+        return fact_cache[fact_id]
 
     def resolve_fact(fact_id: str) -> bool | None:
-        fact = db.get(GraphFact, fact_id)
+        fact = get_fact(fact_id)
         if fact is None:
             return None
         fact_value = load_json(fact.value_json)
-        value = None
-        if fact.status == "verified":
-            value = fact_value if isinstance(fact_value, bool) else True
-        evidence_items.append({
+        if fact.status != "verified":
+            return None
+        return fact_value if isinstance(fact_value, bool) else True
+
+    def describe_fact(fact_id: str) -> dict[str, Any] | None:
+        fact = get_fact(fact_id)
+        if fact is None:
+            return None
+        return {
             "fact_id": fact.id,
+            "logical_key": fact.logical_key,
+            "subject_id": fact.subject_id,
+            "predicate": fact.predicate,
+            "value": load_json(fact.value_json),
             "status": fact.status,
             "confidence": fact.confidence,
             "source": load_json(fact.source_json, {}),
-            "value": value,
-        })
-        return value
+            "context": load_json(fact.context_json, {}),
+            "recorded_at": fact.recorded_at,
+        }
 
     def collect_inline_evidence(node: dict[str, Any]) -> None:
         if node["type"] == "atom":
@@ -306,11 +321,28 @@ def evaluate_formula_expression(expression: dict[str, Any], db: Session) -> dict
             collect_inline_evidence(child)
 
     collect_inline_evidence(expression)
+    proof = explain_formula(
+        expression,
+        resolve_fact=resolve_fact,
+        describe_fact=describe_fact,
+    )
+    for fact_id in fact_cache:
+        fact = fact_cache[fact_id]
+        if fact is not None:
+            evidence_items.append({
+                "fact_id": fact.id,
+                "status": fact.status,
+                "confidence": fact.confidence,
+                "source": load_json(fact.source_json, {}),
+                "value": resolve_fact(fact_id),
+            })
+
     value = evaluate_formula(expression, resolve_fact=resolve_fact)
     return {
         "value": value,
         "truth": truth_label(value),
         "evidence": evidence_items,
+        "explanation": proof["tree"],
     }
 
 

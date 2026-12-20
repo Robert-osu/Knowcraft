@@ -15,7 +15,11 @@
         "Расскажи о проекте",
         "Что это за проект?",
         "В чем идея проекта?",
-        "Для чего нужен Knowcraft?"
+        "Для чего нужен Knowcraft?",
+        "Кто создал Knowcraft?",
+        "Кто автор Knowcraft?",
+        "Кто разработчик Knowcraft?",
+        "Кто его создатель?"
       ],
       "verification": {
         "status": "verified",
@@ -28,7 +32,10 @@
         "properties": {
           "purpose": "обучение и развитие через практику",
           "progress_evidence": "факты выполненных действий",
-          "gameplay_role": "игровые механики помогают поддерживать интерес"
+          "gameplay_role": "игровые механики помогают поддерживать интерес",
+          "creator": "Majin",
+          "creator_role": "создатель Knowcraft",
+          "creator_is_user": true
         },
         "grammar": {
           "gender": "m",
@@ -36,7 +43,8 @@
             "Knowcraft"
           ]
         }
-      }
+      },
+      "searchText": "Создатель Knowcraft — Majin, пользователь, который создал проект."
     },
     {
       "id": "assistant-role",

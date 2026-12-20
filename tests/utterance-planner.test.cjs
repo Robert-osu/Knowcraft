@@ -144,6 +144,26 @@ async function run() {
   assert.equal(await grammar.realizeNP(coordinated, "dative"), "роботу и проекту");
   assert.equal(grammar.mkConjNP([coordinated]), null);
 
+  const syntax = window.KnowcraftAssistant.syntaxGenerator;
+  const robotNP = grammar.mkNP(grammar.mkCN(grammar.mkN("робот", lexicon.робот)));
+  const projectNP = grammar.mkNP(grammar.mkCN(grammar.mkN("проект", lexicon.проект)));
+  const helpVP = grammar.mkVP(grammarVerb, [robotNP]);
+  const helpProjectVP = grammar.mkVP(grammarVerb, [projectNP]);
+  const coordinatedVP = grammar.mkConjVP([helpVP, helpProjectVP]);
+  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, coordinatedVP))),
+    "Я помогаю роботу и помогаю проекту.");
+  assert.equal(grammar.mkConjVP([helpVP]), null);
+  const sentence1 = grammar.mkS(grammar.mkCl(sender, helpVP));
+  const sentence2 = grammar.mkS(grammar.mkCl(robotNP, helpProjectVP));
+  assert.equal(await syntax.realizeStructure(grammar.mkConjS([sentence1, sentence2])),
+    "Я помогаю роботу и робот помогает проекту.");
+  const ap = grammar.mkAP(grammar.mkA("виртуальный"));
+  const coordinatedAP = grammar.mkConjAP([ap, ap]);
+  const masculine = grammar.mkNP(grammar.mkCN(grammar.mkN("робот", lexicon.робот)));
+  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(masculine, grammar.mkComp(coordinatedAP)))),
+    "Робот виртуальный и виртуальный.");
+  assert.equal(grammar.mkConjAP([ap]), null);
+
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);
 

@@ -308,11 +308,20 @@ def initialize_knowledge_graph() -> None:
                 if not predicate or not atomic_id or not isinstance(value, (str, int, float, bool, dict, list)):
                     continue
                 logical_key = str(entry.get("id", node_id)) + ":atomic:" + atomic_id
-                exists = db.scalar(select(GraphFact.id).where(
+                existing = db.scalar(select(GraphFact).where(
                     GraphFact.logical_key == logical_key, GraphFact.valid_to.is_(None)
-                ))
-                if exists:
+                ).order_by(GraphFact.recorded_at.desc()))
+                if existing and (
+                    existing.subject_id == node_id
+                    and existing.predicate == predicate
+                    and load_json(existing.value_json) == value
+                    and existing.status == status
+                ):
                     continue
+                supersedes_id = None
+                if existing:
+                    existing.valid_to = timestamp
+                    supersedes_id = existing.id
                 db.add(GraphFact(
                     logical_key=logical_key, subject_id=node_id, predicate=predicate,
                     value_json=dump_json(value), status=status,
@@ -320,9 +329,11 @@ def initialize_knowledge_graph() -> None:
                     source_json=dump_json({"type": "knowledge-base", "entry_id": entry.get("id"),
                                            "atomic_fact_id": atomic_id}),
                     context_json="{}", recorded_at=timestamp, valid_from=timestamp,
+                    supersedes_id=supersedes_id,
                 ))
-                record_revision(db, "fact", logical_key, "import", {
-                    "subject_id": node_id, "predicate": predicate, "value": value, "status": status
+                record_revision(db, "fact", logical_key, "replace" if supersedes_id else "import", {
+                    "subject_id": node_id, "predicate": predicate, "value": value,
+                    "status": status, "supersedes_id": supersedes_id,
                 })
                 imported += 1
 

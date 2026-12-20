@@ -262,7 +262,9 @@ def enqueue_dialogue_evidence(
         if previous_source.get("source_message_id") == payload.source_message_id:
             return {
                 "id": item.id, "fact_id": item.fact_id, "stance": item.stance,
-                "assessment_status": item.assessment_status, "duplicate": True,
+                "assessment_status": item.assessment_status,
+                "content_assessment": previous.get("content_assessment", "unassessed"),
+                "duplicate": True,
             }
 
     evidence = GraphEvidence(
@@ -287,7 +289,9 @@ def enqueue_dialogue_evidence(
     return {
         "id": evidence.id, "fact_id": evidence.fact_id, "stance": evidence.stance,
         "strength": evidence.strength, "independence_group": evidence.independence_group,
-        "assessment_status": evidence.assessment_status, "duplicate": False,
+        "assessment_status": evidence.assessment_status,
+        "content_assessment": details["content_assessment"],
+        "duplicate": False,
     }
 
 

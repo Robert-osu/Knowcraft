@@ -333,6 +333,49 @@
     return { entities, concepts, unresolved };
   }
 
+  function extractRelationCandidates(meaning, text, semantics) {
+    const source = normalizeText(text);
+    if (!source || !meaning || !semantics || !semantics.relationPatterns) return [];
+    const mentions = [...(meaning.entities || []), ...(meaning.concepts || [])]
+      .filter(item => item?.status === "resolved" && item.conceptId && Number.isInteger(item.start) && Number.isInteger(item.end))
+      .sort((a, b) => a.start - b.start);
+    const candidates = [];
+    for (let index = 0; index < mentions.length - 1; index += 1) {
+      const left = mentions[index], right = mentions[index + 1];
+      if (left.end > right.start) continue;
+      const connector = source.slice(left.end, right.start).trim().replace(/\\s+/g, " ");
+      if (!connector) continue;
+      for (const [relationType, definitions] of Object.entries(semantics.relationPatterns)) {
+        for (const definition of Array.isArray(definitions) ? definitions : []) {
+          let matches = false;
+          try { matches = new RegExp("^(?:" + definition.pattern + ")$", "iu").test(connector); }
+          catch (_) { continue; }
+          if (!matches) continue;
+          const subject = definition.subject === "right" ? right : left;
+          const object = definition.object === "left" ? left : right;
+          candidates.push({
+            relationType,
+            subjectConceptId: subject.conceptId,
+            objectConceptId: object.conceptId,
+            polarity: definition.polarity === "negative" ? "negative" : "positive",
+            status: "candidate",
+            assertion: false,
+            evidence: {
+              text: String(text).slice(left.start, right.end),
+              connector: String(text).slice(left.end, right.start).trim(),
+              start: left.start,
+              end: right.end
+            }
+          });
+          break;
+        }
+        if (candidates.length && candidates[candidates.length - 1].evidence.start === left.start
+          && candidates[candidates.length - 1].evidence.end === right.end) break;
+      }
+    }
+    return candidates;
+  }
+
   function getEntityFacts(registry, entityId, options = {}) {")
       ).join("\\\\s+");
       const pattern = new RegExp("(^|[^\\\\p{L}\\\\p{N}])(" + escaped + ")(?=$|[^\\\\p{L}\\\\p{N}])", "giu");
@@ -442,7 +485,7 @@
 
   root.knowledgeSchema = Object.freeze({
     normalize, buildRegistry, toLogicFacts, getConcept, findConcepts,
-    getEntityFacts, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities, extractMeaning,
+    getEntityFacts, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities, extractMeaning, extractRelationCandidates,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))
   });
 })();

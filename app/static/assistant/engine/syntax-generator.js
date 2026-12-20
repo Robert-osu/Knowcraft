@@ -94,6 +94,12 @@
     if (!finiteVerb) return null;
     const adverbials = [];
     for (const adverbial of vp.adverbials) {
+      if (adverbial?.category === "AdvCl") {
+        const clause = await realizeStructure(adverbial.sentence, true);
+        if (!clause) return null;
+        adverbials.push(", " + adverbial.conjunction + " " + clause);
+        continue;
+      }
       const text = adverbial?.category === "PP"
         ? await grammar.realizePP(adverbial)
         : adverbial?.text || await realizePart(adverbial);

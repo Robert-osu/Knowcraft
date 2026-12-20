@@ -640,6 +640,25 @@
     }
   }
 
+  const factReliabilityCache = new Map();
+
+  async function loadFactReliability(factId) {
+    if (!factId) return null;
+    if (factReliabilityCache.has(factId)) return factReliabilityCache.get(factId);
+    const request = fetch("/api/knowledge-graph/facts/" + encodeURIComponent(factId) + "/reliability", {
+      credentials: "same-origin"
+    }).then(async response => {
+      if (!response.ok) throw new Error("Fact reliability unavailable: " + response.status);
+      const payload = await response.json();
+      return payload.assessment || null;
+    }).catch(error => {
+      console.warn("[Knowcraft assistant] Fact reliability unavailable:", error);
+      return null;
+    });
+    factReliabilityCache.set(factId, request);
+    return request;
+  }
+
   async function realizeLogicAtom(node) {
     if (node?.type !== "atom") return null;
     const fact = node.evidence || {};
@@ -662,9 +681,15 @@
       if (!objectText) return null;
       const realized = await realizeRelation(String(fact.predicate), subjectName, objectText, firstPerson);
       if (!realized?.text) return null;
+      const factId = fact.fact_id || node.fact_id;
+      const assessment = await loadFactReliability(factId);
+      const framedText = assessment
+        ? (root.factRealizer?.frameEpistemicClaim?.(realized.text, assessment) || realized.text)
+        : realized.text;
       return {
-        text: realized.text,
-        factProvenance: [fact.fact_id || node.fact_id].filter(Boolean)
+        text: framedText,
+        reliability: assessment,
+        factProvenance: [factId].filter(Boolean)
       };
     }
 

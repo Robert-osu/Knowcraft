@@ -3412,6 +3412,24 @@
       "label": "GF идти (makeVerbJti)",
       "status": "implemented",
       "evidence": "morphology-engine.js: explicit GF class template; lexicon annotation; generation and reverse analysis verified"
+    },
+    {
+      "id": "verb-present-conjugation-I",
+      "label": "Личные формы настоящего/простого будущего: I спряжение GF",
+      "status": "implemented",
+      "evidence": "morphology-engine.js principalPartVerb: explicit 1sg/3sg, GF I endings; verified generation and reverse analysis."
+    },
+    {
+      "id": "verb-present-conjugation-I-prime",
+      "label": "Личные формы настоящего/простого будущего: I' (ё) спряжение GF",
+      "status": "implemented",
+      "evidence": "morphology-engine.js principalPartVerb: I' endings ёшь/ём/ёте and 1sg+t plural; verified generation and reverse analysis."
+    },
+    {
+      "id": "verb-present-conjugation-II",
+      "label": "Личные формы настоящего/простого будущего: II спряжение GF",
+      "status": "implemented",
+      "evidence": "morphology-engine.js principalPartVerb: II endings ишь/им/ите and at/ят plural selection; verified generation and reverse analysis."
     }
   ],
   "measurement": {

@@ -54,5 +54,5 @@ class EvidenceAssessmentTests(unittest.TestCase):
             }], assessed_at="2026-12-20T10:00:00Z")
 
 
-if __set__ == "__main__":
+if __name__ == "__main__":
     unittest.main()

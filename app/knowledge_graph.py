@@ -90,6 +90,19 @@ class GraphRelation(Base):
     supersedes_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
+
+
+class GraphFormula(Base):
+    __tablename__ = "knowledge_graph_formulas"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    logical_key: Mapped[str] = mapped_column(String(240), nullable=False, unique=True, index=True)
+    expression_json: Mapped[str] = mapped_column(Text, nullable=False)
+    source_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    actor: Mapped[str] = mapped_column(String(120), nullable=False, default="assistant")
+    recorded_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+
+
 class GraphRevision(Base):
     __tablename__ = "knowledge_graph_revisions"
 
@@ -133,11 +146,128 @@ class RelationCreate(BaseModel):
     actor: str = "assistant"
 
 
+
+
+class FormulaCreate(BaseModel):
+    logical_key: str = Field(min_length=1, max_length=240)
+    expression: dict[str, Any]
+    source: dict[str, Any] = Field(default_factory=dict)
+    actor: str = "assistant"
+
+
 class GraphQuery(BaseModel):
     query: str = Field(min_length=1, max_length=1000)
     limit: int = Field(default=40, ge=1, le=200)
     depth: int = Field(default=1, ge=0, le=2)
     include_unverified: bool = False
+
+
+
+
+LOGICAL_OPERATORS = {"and", "or", "not"}
+MAX_FORMULA_DEPTH = 16
+MAX_FORMULA_NODES = 256
+
+
+def validate_formula_expression(expression: Any, db: Session, depth: int = 0,
+                                counter: list[int] | None = None) -> None:
+    if counter is None:
+        counter = [0]
+    counter[0] += 1
+    if counter[0] > MAX_FORMULA_NODES or depth > MAX_FORMULA_DEPTH:
+        raise HTTPException(status_code=422, detail="Логическая формула превышает допустимую сложность.")
+    if not isinstance(expression, dict):
+        raise HTTPException(status_code=422, detail="Узел логической формулы должен быть объектом.")
+    node_type = expression.get("type")
+    if node_type in {"and", "or"}:
+        children = expression.get("children")
+        if not isinstance(children, list) or len(children) < 2:
+            raise HTTPException(status_code=422, detail=f"{node_type.upper()} требует не менее двух дочерних выражений.")
+        for child in children:
+            validate_formula_expression(child, db, depth + 1, counter)
+        return
+    if node_type == "not":
+        if set(expression.keys()) != {"type", "child"}:
+            raise HTTPException(status_code=422, detail="NOT должен содержать ровно одно поле child.")
+        validate_formula_expression(expression.get("child"), db, depth + 1, counter)
+        return
+    if node_type == "atom":
+        fact_id = expression.get("fact_id")
+        if fact_id:
+            if set(expression.keys()) != {"type", "fact_id"}:
+                raise HTTPException(status_code=422, detail="Атомарная ссылка на факт содержит лишние поля.")
+            if db.get(GraphFact, str(fact_id)) is None:
+                raise HTTPException(status_code=404, detail=f"Факт {fact_id} не найден.")
+            return
+        truth = expression.get("truth")
+        status = expression.get("status")
+        source = expression.get("source")
+        if truth not in (True, False, None) or status not in ALLOWED_STATUSES:
+            raise HTTPException(status_code=422, detail="Атомарное утверждение требует truth и допустимый status.")
+        if not isinstance(source, dict) or not source:
+            raise HTTPException(status_code=422, detail="У каждого встроенного атомарного утверждения должен быть источник.")
+        if not isinstance(expression.get("claim"), dict) or not expression["claim"]:
+            raise HTTPException(status_code=422, detail="У атомарного утверждения должно быть описание claim.")
+        confidence = expression.get("confidence", 0.0)
+        if not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+            raise HTTPException(status_code=422, detail="confidence должен быть числом от 0 до 1.")
+        return
+    raise HTTPException(status_code=422, detail="Неизвестный тип узла логической формулы.")
+
+
+def evaluate_formula_expression(expression: dict[str, Any], db: Session) -> dict[str, Any]:
+    evidence: list[dict[str, Any]] = []
+
+    def visit(node: dict[str, Any]) -> bool | None:
+        kind = node["type"]
+        if kind == "atom":
+            if node.get("fact_id"):
+                fact = db.get(GraphFact, str(node["fact_id"]))
+                if fact is None:
+                    return None
+                status = fact.status
+                truth = True if status == "verified" else None
+                evidence.append({"fact_id": fact.id, "status": status,
+                                 "confidence": fact.confidence,
+                                 "source": load_json(fact.source_json, {})})
+                return truth
+            status = node["status"]
+            truth = node["truth"] if status == "verified" else None
+            evidence.append({"claim": node["claim"], "status": status,
+                             "confidence": node.get("confidence", 0.0),
+                             "source": node["source"], "truth": truth})
+            return truth
+        if kind == "not":
+            value = visit(node["child"])
+            return None if value is None else not value
+        values = [visit(child) for child in node["children"]]
+        if kind == "and":
+            if False in values:
+                return False
+            return None if None in values else True
+        if True in values:
+            return True
+        return None if None in values else False
+
+    value = visit(expression)
+    return {
+        "value": value,
+        "truth": "true" if value is True else "false" if value is False else "unknown",
+        "evidence": evidence,
+    }
+
+
+def serialize_formula(formula: GraphFormula, db: Session) -> dict[str, Any]:
+    expression = load_json(formula.expression_json, {})
+    return {
+        "id": formula.id,
+        "logical_key": formula.logical_key,
+        "expression": expression,
+        "source": load_json(formula.source_json, {}),
+        "actor": formula.actor,
+        "recorded_at": formula.recorded_at,
+        "evaluation": evaluate_formula_expression(expression, db),
+    }
 
 
 def record_revision(db: Session, entity_type: str, entity_key: str, operation: str,
@@ -596,6 +726,44 @@ def initialize_knowledge_graph() -> None:
         db.commit()
 
 
+
+
+@router.post("/formulas")
+def create_formula(payload: FormulaCreate, db: Session = Depends(get_db)):
+    validate_formula_expression(payload.expression, db)
+    timestamp = now_iso()
+    formula = db.scalar(select(GraphFormula).where(GraphFormula.logical_key == payload.logical_key))
+    operation = "update" if formula else "create"
+    if formula:
+        formula.expression_json = dump_json(payload.expression)
+        formula.source_json = dump_json(payload.source)
+        formula.actor = payload.actor[:120]
+        formula.recorded_at = timestamp
+    else:
+        formula = GraphFormula(
+            logical_key=payload.logical_key,
+            expression_json=dump_json(payload.expression),
+            source_json=dump_json(payload.source),
+            actor=payload.actor[:120],
+            recorded_at=timestamp,
+        )
+        db.add(formula)
+    record_revision(db, "formula", payload.logical_key, operation, {
+        "expression": payload.expression, "source": payload.source,
+    }, payload.actor)
+    db.commit()
+    db.refresh(formula)
+    return serialize_formula(formula, db)
+
+
+@router.get("/formulas/{logical_key:path}")
+def get_formula(logical_key: str, db: Session = Depends(get_db)):
+    formula = db.scalar(select(GraphFormula).where(GraphFormula.logical_key == logical_key))
+    if formula is None:
+        raise HTTPException(status_code=404, detail="Логическая формула не найдена.")
+    return serialize_formula(formula, db)
+
+
 @router.get("/stats")
 def graph_stats(db: Session = Depends(get_db)):
     from sqlalchemy import func
@@ -604,6 +772,7 @@ def graph_stats(db: Session = Depends(get_db)):
         "facts": db.scalar(select(func.count()).select_from(GraphFact).where(GraphFact.valid_to.is_(None))) or 0,
         "relations": db.scalar(select(func.count()).select_from(GraphRelation).where(GraphRelation.valid_to.is_(None))) or 0,
         "revisions": db.scalar(select(func.count()).select_from(GraphRevision)) or 0,
+        "formulas": db.scalar(select(func.count()).select_from(GraphFormula)) or 0,
     }
 
 

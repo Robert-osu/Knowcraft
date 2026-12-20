@@ -415,7 +415,7 @@
     const predicate = await realizeVerbPhrase(predicateStructure, agreement);
     if (!predicate) return null;
     if (relativeClause.kind === "relative-subject") return [relativePrefix, predicate].filter(Boolean).join(" ");
-    if (relativeClause.kind === "relative-object") return [subject, relativePrefix, predicate].filter(Boolean).join(" ");
+    if (relativeClause.kind === "relative-object") return [relativePrefix, subject, predicate].filter(Boolean).join(" ");
     return [relativePrefix, subject, predicate].filter(Boolean).join(" ");
   }
 
@@ -457,6 +457,12 @@
     if (structure?.category === "RS") {
       const relative = await realizeRelativeClause(structure.relativeClause, { gender: "neuter", number: "singular" });
       return relative ? (embedded ? relative : capitalize(relative) + ".") : null;
+    }
+    if (structure?.category === "Imp") {
+      const predicate = await realizeVerbPhrase(structure.predicate, { person: 2, number: structure.number || "singular", gender: "masculine" });
+      if (!predicate) return null;
+      const text = [structure.adverb ? await realizeAdverb(structure.adverb) : "", predicate].filter(Boolean).join(" ");
+      return embedded ? text : capitalize(text) + "!";
     }
     if (structure?.category === "QS" || structure?.category === "QCl") {
       const question = structure.category === "QS" ? structure.clause : structure;

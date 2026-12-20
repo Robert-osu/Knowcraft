@@ -627,12 +627,29 @@
     };
     return forms[lemma]?.[grammaticalCase] || phrase;
   }
+  function selectPrepositionForm(preposition, governedPhrase) {
+    const variants = {
+      "с": [/^(?:мной|мною|всеми|всех|всей|всем)\\b/u, "со"],
+      "к": [/^мне\\b/u, "ко"],
+      "в": [/^(?:мне|всех|всем|всё|вторник)\\b/u, "во"],
+      "из": [/^(?:всех|всего|всей)\\b/u, "изо"],
+      "под": [/^(?:мной|мною|льдом)\\b/u, "подо"],
+      "над": [/^(?:мной|мною)\\b/u, "надо"],
+      "от": [/^всех\\b/u, "ото"],
+      "перед": [/^(?:мной|мною)\\b/u, "передо"],
+      "без": [/^всех\\b/u, "безо"]
+    };
+    const rule = variants[preposition];
+    return rule && rule[0].test(governedPhrase) ? rule[1] : preposition;
+  }
   async function realizePP(pp) {
     if (pp?.category !== "PP") return null;
     const grammaticalCase = pp.preposition.grammaticalCase;
     const phrase = await realizeNP(pp.phrase, grammaticalCase);
     const governed = phrase ? inflectPronounAfterPreposition(pp.phrase, phrase, grammaticalCase) : null;
-    return governed ? pp.preposition.text + " " + governed : null;
+    if (!governed) return null;
+    const preposition = selectPrepositionForm(pp.preposition.text, governed);
+    return preposition + " " + governed;
   }
 
   function mkAdv(text) {

@@ -152,6 +152,31 @@
     return ap.conjunction ? coordinate(parts, ap.conjunction) : (parts.join(" ") || null);
   }
 
+  async function realizeRelativeClause(relativeClause, antecedentAgreement = {}) {
+    if (relativeClause?.category !== "RCl") return null;
+    const grammar = root.russianGrammar;
+    const objectFrame = relativeClause.kind === "relative-object"
+      ? relativeClause.predicate.verb.complements[relativeClause.complementIndex] : null;
+    const pronoun = await root.morphologyEngine?.inflect?.("который", {
+      partOfSpeech: "adjective",
+      case: objectFrame?.case || "nominative",
+      number: antecedentAgreement.number || "singular",
+      gender: antecedentAgreement.gender || "masculine",
+      animate: true
+    });
+    if (!pronoun) return null;
+    const subject = relativeClause.kind === "relative-subject"
+      ? pronoun : await grammar.realizeNP(relativeClause.subject, "nominative");
+    if (!subject) return null;
+    const agreement = relativeClause.kind === "relative-subject"
+      ? antecedentAgreement : relativeClause.subject.agreement;
+    const predicateStructure = relativeClause.kind === "relative-object"
+      ? { ...relativeClause.predicate, complements: relativeClause.predicate.complements.map((item, index) => index === relativeClause.complementIndex ? null : item) }
+      : relativeClause.predicate;
+    const predicate = await realizeVerbPhrase(predicateStructure, agreement);
+    if (!predicate) return null;
+    return [pronoun, subject === pronoun ? "" : subject, predicate].filter(Boolean).join(" ");
+  }
   async function realizeStructure(structure, embedded = false) {
     const grammar = root.russianGrammar;
     if (!grammar) return null;
@@ -270,5 +295,5 @@
     return sentence + punctuation;
   }
 
-  root.syntaxGenerator = Object.freeze({ realizeSentence, realizeStructure, realizeVerbPhrase, realizePart, realizeAP });
+  root.syntaxGenerator = Object.freeze({ realizeSentence, realizeStructure, realizeVerbPhrase, realizePart, realizeAP, realizeRelativeClause });
 })();

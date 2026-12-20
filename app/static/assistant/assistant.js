@@ -413,6 +413,26 @@
       return;
     }
 
+    // Greetings are conversational turns, never topic echoes or knowledge queries.
+    // Handle them before typo correction and context restoration to keep the reply instant.
+    const greetingText = question.toLocaleLowerCase("ru").replace(/ё/g, "е")
+      .replace(/[^а-яa-z]+/gi, " ").trim().replace(/\\s+/g, " ");
+    if (/^(?:привет|приветик|здравствуй|здравствуйте|хай|хей|доброе утро|добрый день|добрый вечер)$/.test(greetingText)) {
+      pendingUnverifiedAnswer = null;
+      const answer = "Привет! Я на связи. Можешь спросить меня о Knowcraft или просто поболтать.";
+      updateDiagnostic({
+        stage: "answered",
+        correctedText: question,
+        intent: "greeting",
+        classificationMethod: "direct-greeting",
+        classificationScore: 1,
+        classificationMargin: 1,
+        answer
+      });
+      respond(answer);
+      return;
+    }
+
     // Consent applies only to the immediately preceding unverified result.
     if (handlePendingUnverifiedReply(question)) return;
 

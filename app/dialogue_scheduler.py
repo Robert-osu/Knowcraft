@@ -315,6 +315,7 @@ def enqueue_dialogue_evidence(
                 "id": item.id, "fact_id": item.fact_id, "stance": item.stance,
                 "assessment_status": item.assessment_status,
                 "content_assessment": previous.get("content_assessment", "unassessed"),
+                "content_check": previous.get("content_check"),
                 "duplicate": True,
             }
 
@@ -342,6 +343,7 @@ def enqueue_dialogue_evidence(
         "strength": evidence.strength, "independence_group": evidence.independence_group,
         "assessment_status": evidence.assessment_status,
         "content_assessment": details["content_assessment"],
+        "content_check": content_check,
         "duplicate": False,
     }
 

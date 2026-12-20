@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 17,
+  "version": 14,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -128,5 +128,17 @@
       "lexiconEntries": 65,
       "lexiconVersion": 18
     }
+  },
+  "constructorBridge": {
+    "total": 349,
+    "implemented": 0,
+    "partial": 156,
+    "missing": 193,
+    "weightedPercent": 22.35
+  },
+  "modules": {
+    "total": 15,
+    "partial": 9,
+    "missing": 6
   }
 }

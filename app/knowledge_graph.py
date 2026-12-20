@@ -634,6 +634,71 @@ def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[s
                     }, "logic_engine")
                     proof_states.append((rule_status, 0.0))
                     continue
+                relational_proof = load_json(derivation.proof_json, {})
+                if relational_proof.get("kind") == "relational-rule":
+                    premise_records = [
+                        db.get(GraphFact, premise_id) for premise_id in premise_ids
+                    ]
+                    active_premises = [
+                        item for item in premise_records
+                        if item is not None and item.status == "verified" and item.valid_to is None
+                    ]
+                    if len(active_premises) != len(premise_ids):
+                        statuses = [
+                            item.status if item is not None and item.valid_to is None else "unknown"
+                            for item in premise_records
+                        ]
+                        if "disputed" in statuses:
+                            proof_states.append(("disputed", 0.0))
+                        elif any(status in {"unverified", "planned"} for status in statuses):
+                            proof_states.append(("unverified", 0.0))
+                        else:
+                            proof_states.append(("unknown", 0.0))
+                        record_revision(db, "derivation", derivation.id, "recheck", {
+                            "status": proof_states[-1][0], "reason": "relational-premise-not-verified",
+                            "premise_fact_ids": premise_ids,
+                            "triggered_by": sorted(changed_fact_ids),
+                        }, "logic_engine")
+                        continue
+                    try:
+                        relational_matches = match_relation_rule(
+                            {
+                                "premises": relational_proof["pattern"].get("premises"),
+                                "conclusion": relational_proof["pattern"].get("conclusion"),
+                            },
+                            [{
+                                "id": item.id, "subject_id": item.subject_id,
+                                "predicate": item.predicate, "value": load_json(item.value_json),
+                                "status": item.status, "valid_to": item.valid_to,
+                            } for item in active_premises],
+                            max_matches=100,
+                        )
+                        still_valid = any(
+                            item["premise_fact_ids"] == premise_ids
+                            and item["bindings"] == relational_proof.get("bindings")
+                            and item["conclusion"] == relational_proof.get("conclusion")
+                            for item in relational_matches
+                        )
+                    except (FormulaValidationError, KeyError, TypeError, ValueError):
+                        still_valid = False
+                    if still_valid:
+                        confidence = min([rule_fact.confidence, *[item.confidence for item in active_premises]])
+                        proof_states.append(("verified", confidence))
+                        record_revision(db, "derivation", derivation.id, "recheck", {
+                            "status": "entailed", "kind": "relational-rule",
+                            "rule_fact_id": rule_fact.id, "premise_fact_ids": premise_ids,
+                            "bindings": relational_proof.get("bindings"),
+                            "triggered_by": sorted(changed_fact_ids),
+                        }, "logic_engine")
+                    else:
+                        proof_states.append(("disputed", 0.0))
+                        record_revision(db, "derivation", derivation.id, "recheck", {
+                            "status": "disputed", "reason": "relational-match-no-longer-valid",
+                            "rule_fact_id": rule_fact.id, "premise_fact_ids": premise_ids,
+                            "bindings": relational_proof.get("bindings"),
+                            "triggered_by": sorted(changed_fact_ids),
+                        }, "logic_engine")
+                    continue
                 try:
                     normalized_rule = normalize_formula_expression(rule_expression)
                     conclusion = normalize_formula_expression(load_json(derivation.expression_json, {}))

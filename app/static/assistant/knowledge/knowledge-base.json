@@ -3,6 +3,38 @@
   "language": "ru",
   "entries": [
     {
+      "id": "project-about",
+      "topic": "project",
+      "questions": [
+        "Что такое Knowcraft?",
+        "Что за Knowcraft?",
+        "Что за ноукрафт?",
+        "Что такое ноукрафт?",
+        "Расскажи о Knowcraft",
+        "Расскажи про Knowcraft",
+        "Расскажи о проекте",
+        "Что это за проект?",
+        "В чем идея проекта?",
+        "Для чего нужен Knowcraft?"
+      ],
+      "verification": {
+        "status": "verified",
+        "review": "user-approved-project-positioning-2026-12-20"
+      },
+      "facts": {
+        "name": "Knowcraft",
+        "subject": "Knowcraft",
+        "kind": "персональный инструмент для обучения и развития через практику, в котором прогресс подтверждается фактами выполненных действий, а игровые механики помогают поддерживать интерес",
+        "properties": {},
+        "grammar": {
+          "gender": "m",
+          "forms": [
+            "Knowcraft"
+          ]
+        }
+      }
+    },
+    {
       "id": "assistant-role",
       "topic": "assistant-role",
       "questions": [

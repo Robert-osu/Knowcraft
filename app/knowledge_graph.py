@@ -1684,6 +1684,122 @@ def create_relational_derivation(
     }
 
 
+def run_relational_inference(
+    db: Session,
+    *,
+    max_rounds: int = 3,
+    max_new_derivations: int = 20,
+) -> dict[str, Any]:
+    """Apply active verified relational rules to the graph until a bounded fixpoint.
+
+    Each round sees conclusions from earlier rounds. Every new conclusion is
+    persisted through the same provenance/dependency path as an explicit
+    relational derivation. Only verified, current facts and rules participate.
+    """
+    if not 1 <= max_rounds <= 5 or not 1 <= max_new_derivations <= 100:
+        raise ValueError("Invalid relational inference bounds.")
+
+    created = 0
+    reused = 0
+    rounds = 0
+    rule_count = 0
+    seen_matches: set[tuple[str, tuple[str, ...], str]] = set()
+
+    for round_index in range(max_rounds):
+        rules = db.scalars(select(GraphFact).where(
+            GraphFact.predicate == "logical_rule",
+            GraphFact.status == "verified",
+            GraphFact.valid_to.is_(None),
+        ).order_by(GraphFact.recorded_at, GraphFact.id).limit(100)).all()
+        rule_count = len(rules)
+        if not rules:
+            break
+
+        facts = db.scalars(select(GraphFact).where(
+            GraphFact.status == "verified",
+            GraphFact.valid_to.is_(None),
+        ).order_by(GraphFact.recorded_at, GraphFact.id).limit(5000)).all()
+        fact_records = [{
+            "id": item.id,
+            "subject_id": item.subject_id,
+            "predicate": item.predicate,
+            "value": load_json(item.value_json),
+            "status": item.status,
+            "valid_to": item.valid_to,
+        } for item in facts]
+
+        round_created = 0
+        for rule_fact in rules:
+            rule_value = load_json(rule_fact.value_json, {})
+            pattern = rule_value.get("pattern") if isinstance(rule_value, dict) else None
+            if not isinstance(pattern, dict):
+                continue
+            try:
+                matches = match_relation_rule({
+                    "premises": pattern.get("premises"),
+                    "conclusion": pattern.get("conclusion"),
+                }, fact_records, max_matches=100)
+            except FormulaValidationError:
+                # A malformed stored rule is isolated; it must not block other rules.
+                continue
+
+            for match in matches:
+                premise_ids = match["premise_fact_ids"]
+                conclusion_key = dump_json(match["conclusion"])
+                match_key = (rule_fact.id, tuple(premise_ids), conclusion_key)
+                if match_key in seen_matches:
+                    continue
+                seen_matches.add(match_key)
+                try:
+                    result = create_relational_derivation(
+                        RelationalDerivationCreate(
+                            rule_fact_id=rule_fact.id,
+                            premise_fact_ids=premise_ids,
+                            bindings=match["bindings"],
+                            source={
+                                "type": "automatic-relational-inference",
+                                "engine": "nemo-datalog",
+                                "round": round_index + 1,
+                            },
+                            actor="thought-cycle",
+                        ),
+                        db,
+                    )
+                except HTTPException as error:
+                    # A stale/invalid match or dependency cycle is not a proof.
+                    if error.status_code in {404, 409, 422}:
+                        continue
+                    raise
+
+                if result.get("reused"):
+                    reused += 1
+                else:
+                    created += 1
+                    round_created += 1
+                if created >= max_new_derivations:
+                    return {
+                        "engine": "nemo-datalog",
+                        "rules_checked": rule_count,
+                        "rounds": round_index + 1,
+                        "new_derivations": created,
+                        "reused_derivations": reused,
+                        "limit_reached": True,
+                    }
+
+        rounds = round_index + 1
+        if round_created == 0:
+            break
+
+    return {
+        "engine": "nemo-datalog",
+        "rules_checked": rule_count,
+        "rounds": rounds,
+        "new_derivations": created,
+        "reused_derivations": reused,
+        "limit_reached": False,
+    }
+
+
 @router.get("/derivations/{fact_id}")
 def get_fact_derivations(fact_id: str, db: Session = Depends(get_db)):
     fact = db.get(GraphFact, fact_id)

@@ -73,7 +73,7 @@
       "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated.",
       "Verb principalParts support GF I/I'/II present endings and explicitly supplied past/imperative stems; complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
       "Six GF special verb classes are implemented as explicit templates; other InflectionRus conjugation classes, accent/stress variants and full participle/transgressive generation remain incomplete.",
-      "GF past-stem selection for conjugation types 3, 7, 8 and 9 is implemented when the relevant conjugationType and pastAlternation metadata are supplied; complete Zaliznyak index coverage remains incomplete."
+      "GF past-stem selection for conjugation types 7, 8 and 9 plus consonant-final infinitive stems is implemented. Type 3 Deg alternation is not generated without validated lexical override; complete Zaliznyak index coverage remains incomplete."
     ]
   },
   "measurement": {

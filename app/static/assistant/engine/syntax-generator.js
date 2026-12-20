@@ -16,6 +16,7 @@
     if (typeof part === "string") return clean(part);
     if (!part || typeof part !== "object") return "";
     if (typeof part.text === "string") return clean(part.text);
+    if (part.category === "Adv" || part.category === "AdN") return realizeAdverb(part);
     if (part.category === "Participle") return realizeParticiple(part);
     if (part.category === "Gerund") return realizeGerund(part);
     if (Array.isArray(part.parts)) {
@@ -178,25 +179,108 @@
 
   async function realizeAP(ap, agreement = {}, grammaticalCase = "nominative") {
     if (ap?.category !== "AP") return null;
+    const morphology = root.morphologyEngine;
+    const grammar = root.russianGrammar;
+    const features = {
+      case: grammaticalCase,
+      number: agreement.number || "singular",
+      gender: agreement.gender || "masculine",
+      animate: agreement.animacy === "animate"
+    };
     const parts = [];
-    for (const member of ap.members) {
+    for (const member of ap.members || []) {
       if (member.category === "AP") {
         parts.push(await realizeAP(member, agreement, grammaticalCase));
+      } else if (member.category === "Ord") {
+        const form = member.surface || await morphology?.inflect?.(String(member.value), {
+          partOfSpeech: "adjective", ...features, degree: "superlative"
+        });
+        if (!form) return null;
+        parts.push(form);
       } else if (["A", "A2"].includes(member.category)) {
-        const form = await root.morphologyEngine?.inflect?.(member.lemma, {
-          partOfSpeech: "adjective", case: grammaticalCase,
-          number: agreement.number || "singular", gender: agreement.gender || "masculine"
+        const form = await morphology?.inflect?.(member.lemma, {
+          partOfSpeech: "adjective", ...features,
+          ...(ap.degree === "comparative" ? { degree: "comparative" } : {}),
+          ...(ap.degree === "superlative" ? { degree: "superlative" } : {})
         });
         if (!form) return null;
         parts.push(form);
       } else return null;
     }
+    if (parts.some(part => !part)) return null;
+    let realized = parts.join(" ");
+    if (ap.adAdjective) realized = ap.adAdjective.text + " " + realized;
+    if (ap.comparative) realized = ap.comparative.text + " " + realized;
     for (const item of ap.complements || []) {
-      const phrase = await root.russianGrammar.realizeNP(item.phrase, item.frame.case);
+      const phrase = await grammar?.realizeNP?.(item.phrase, item.frame.case);
       if (!phrase) return null;
-      parts.push([item.frame.preposition, phrase].filter(Boolean).join(" "));
+      realized += " " + [item.frame.preposition, phrase].filter(Boolean).join(" ");
     }
-    return ap.conjunction ? coordinate(parts, ap.conjunction) : (parts.join(" ") || null);
+    if (ap.reflexive) {
+      const frame = ap.members?.[0]?.complement;
+      const reflexive = await grammar?.realizeNP?.({
+        category: "NP", reflexivePronoun: true,
+        agreement: { number: "singular", gender: "masculine", person: 3 },
+        animate: true
+      }, frame?.case || "instrumental");
+      if (!reflexive) return null;
+      realized += " " + [frame?.preposition, reflexive].filter(Boolean).join(" ");
+    }
+    if (ap.comparisonNP) {
+      const phrase = await grammar?.realizeNP?.(ap.comparisonNP, ap.comparisonCase || "genitive");
+      if (!phrase) return null;
+      realized += ap.comparative
+        ? " " + ap.comparative.preposition + " " + phrase
+        : " " + phrase;
+    }
+    if (ap.postAdverb) {
+      const adverb = ap.postAdverb.category === "PP"
+        ? await grammar?.realizePP?.(ap.postAdverb)
+        : await realizeAdverb(ap.postAdverb);
+      if (!adverb) return null;
+      realized += " " + adverb;
+    }
+    if (ap.sententialComplement) {
+      const sentence = await realizeStructure(ap.sententialComplement, true);
+      if (!sentence) return null;
+      realized += " " + sentence;
+    }
+    return realized.trim() || null;
+  }
+
+  async function realizeAdverb(adverb) {
+    if (adverb?.category === "Adv" && adverb.text) return adverb.text;
+    const morphology = root.morphologyEngine;
+    const grammar = root.russianGrammar;
+    if (adverb?.sourceAdjective) {
+      return morphology?.inflect?.(adverb.sourceAdjective.lemma, {
+        partOfSpeech: "adjective", form: "short", number: "singular", gender: "neuter"
+      }) || null;
+    }
+    if (adverb?.derivation === "prepositional-adverb") {
+      return grammar?.realizePP?.({ category: "PP", preposition: adverb.preposition, phrase: adverb.phrase }) || null;
+    }
+    if (adverb?.derivation === "subordinate-adverbial") {
+      const sentence = await realizeStructure(adverb.sentence, true);
+      return sentence ? adverb.subordinator.text + " " + sentence : null;
+    }
+    if (adverb?.sourceAdjective && adverb?.comparative) return null;
+    if (adverb?.comparative && adverb?.sourceAdjective) {
+      const adjective = await morphology?.inflect?.(adverb.sourceAdjective.lemma, {
+        partOfSpeech: "adjective", form: "short", number: "singular", gender: "neuter"
+      });
+      if (!adjective) return null;
+      let comparison = "";
+      if (adverb.comparisonNP) comparison = await grammar?.realizeNP?.(adverb.comparisonNP, "nominative");
+      else if (adverb.comparisonSentence) comparison = await realizeStructure(adverb.comparisonSentence, true);
+      if (!comparison) return null;
+      return [adverb.comparative.text, adjective, adverb.comparative.preposition, comparison].filter(Boolean).join(" ");
+    }
+    if (adverb?.adAdjective && adverb.text) return adverb.adAdjective.text + " " + adverb.text;
+    if (adverb?.category === "AdN" && adverb.comparative) {
+      return [adverb.comparative.text, adverb.comparative.preposition].filter(Boolean).join(" ");
+    }
+    return null;
   }
 
   async function realizeGerund(gerund) {
@@ -388,5 +472,5 @@
     return sentence + punctuation;
   }
 
-  root.syntaxGenerator = Object.freeze({ realizeSentence, realizeStructure, realizeVerbPhrase, realizePart, realizeAP, realizeParticiple, realizeGerund, realizeRelativeClause });
+  root.syntaxGenerator = Object.freeze({ realizeSentence, realizeStructure, realizeVerbPhrase, realizePart, realizeAP, realizeAdverb, realizeParticiple, realizeGerund, realizeRelativeClause });
 })();

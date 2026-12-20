@@ -25,4 +25,16 @@ assert.doesNotMatch(topics.text, /игровом мире/u);
 assert.deepEqual(Array.from(topics.factProvenance), ["verified-project"]);
 
 assert.equal(generate("Расскажи неизвестное", { entries: [] }, "question"), null);
+
+const contextual = generate("подробнее", { entries: [] }, "continuation", {
+  topic: "логике Комплекса",
+  recent: [
+    { role: "user", text: "Как Комплекс проверяет выводы?" },
+    { role: "assistant", text: "Комплекс сопоставляет факты и свидетельства." }
+  ]
+});
+assert.equal(contextual.questionType, "contextual-follow-up");
+assert.match(contextual.text, /логике Комплекса/u);
+assert.equal(contextual.validation.status, "conversational");
+assert.equal(generate("подробнее", { entries: [] }, "continuation", null), null);
 console.log("conversational-response-generator tests passed");

@@ -264,6 +264,16 @@ def initialize_knowledge_graph() -> None:
                     })
         db.flush()
 
+        # Retire legacy sentence-shaped imports. Keep their revision history, but do not expose them as current graph facts.
+        legacy_sentences = db.scalars(select(GraphFact).where(
+            GraphFact.valid_to.is_(None),
+            GraphFact.predicate.in_(["kind", "statement"])
+        )).all()
+        for legacy_fact in legacy_sentences:
+            source = load_json(legacy_fact.source_json, {})
+            if source.get("type") == "knowledge-base":
+                legacy_fact.valid_to = timestamp
+
         for entry in payload.get("entries", []):
             if not isinstance(entry, dict):
                 continue
@@ -287,6 +297,33 @@ def initialize_knowledge_graph() -> None:
             properties = dict(facts.get("properties") or {})
             if facts.get("kind") is not None:
                 properties["kind"] = facts["kind"]
+            for atomic_fact in entry.get("atomicFacts") or []:
+                if not isinstance(atomic_fact, dict):
+                    continue
+                predicate = str(atomic_fact.get("predicate") or "").strip()
+                value = atomic_fact.get("object")
+                atomic_id = str(atomic_fact.get("id") or "")
+                if not predicate or not atomic_id or not isinstance(value, (str, int, float, bool)):
+                    continue
+                logical_key = str(entry.get("id", node_id)) + ":atomic:" + atomic_id
+                exists = db.scalar(select(GraphFact.id).where(
+                    GraphFact.logical_key == logical_key, GraphFact.valid_to.is_(None)
+                ))
+                if exists:
+                    continue
+                db.add(GraphFact(
+                    logical_key=logical_key, subject_id=node_id, predicate=predicate,
+                    value_json=dump_json(value), status=status,
+                    confidence=1.0 if status == "verified" else 0.0,
+                    source_json=dump_json({"type": "knowledge-base", "entry_id": entry.get("id"),
+                                           "atomic_fact_id": atomic_id}),
+                    context_json="{}", recorded_at=timestamp, valid_from=timestamp,
+                ))
+                record_revision(db, "fact", logical_key, "import", {
+                    "subject_id": node_id, "predicate": predicate, "value": value, "status": status
+                })
+                imported += 1
+
             for predicate, value in properties.items():
                 if not isinstance(value, (str, int, float, bool, type(None))):
                     continue
@@ -310,33 +347,6 @@ def initialize_knowledge_graph() -> None:
                 })
                 imported += 1
 
-            for index, part in enumerate(entry.get("knowledgeParts") or []):
-                if not isinstance(part, dict) or not str(part.get("text") or "").strip():
-                    continue
-                part_status = part.get("status", "unknown")
-                if part_status == "known" and status == "verified":
-                    part_status = "verified"
-                elif part_status not in ALLOWED_STATUSES:
-                    part_status = "unknown"
-                logical_key = str(entry.get("id", node_id)) + ":statement:" + str(index)
-                exists = db.scalar(select(GraphFact.id).where(
-                    GraphFact.logical_key == logical_key, GraphFact.valid_to.is_(None)
-                ))
-                if exists:
-                    continue
-                value = str(part["text"]).strip()
-                db.add(GraphFact(
-                    logical_key=logical_key, subject_id=node_id, predicate="statement",
-                    value_json=dump_json(value), status=part_status,
-                    confidence=1.0 if part_status == "verified" else 0.0,
-                    source_json=dump_json({"type": "knowledge-base", "entry_id": entry.get("id"),
-                                           "part_index": index}),
-                    context_json="{}", recorded_at=timestamp, valid_from=timestamp,
-                ))
-                record_revision(db, "fact", logical_key, "import", {
-                    "subject_id": node_id, "predicate": "statement", "value": value, "status": part_status
-                })
-                imported += 1
         db.commit()
 
 

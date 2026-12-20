@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 24,
+  "version": 25,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -125,9 +125,9 @@
       "missing": 3
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 22,
-      "lexiconEntries": 65,
-      "lexiconVersion": 20,
+      "entriesWithExplicitParadigms": 25,
+      "lexiconEntries": 68,
+      "lexiconVersion": 21,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -135,20 +135,25 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 5,
+      "version": 6,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
         "neuter-o"
       ],
       "verbAspects": {
-        "annotated": 21,
-        "total": 21,
+        "annotated": 24,
+        "total": 24,
         "values": [
           "imperfective",
           "perfective"
         ]
-      }
+      },
+      "supportedVerbConjugations": [
+        "I",
+        "I'",
+        "II"
+      ]
     }
   },
   "constructorBridge": {
@@ -233,6 +238,17 @@
         "All lexicon verbs are annotated, but new runtime-registered verbs must supply aspect to receive generated future forms.",
         "This is a Knowcraft-native implementation and does not claim complete GF conjugation or all Russian irregular classes.",
         "The full multiword imperfective future is not yet a single token-level morphological analysis."
+      ]
+    },
+    {
+      "version": 25,
+      "modules": [
+        "Russian morphology / verb conjugation paradigms"
+      ],
+      "summary": "Extended the reusable principal-part conjugation model with validated person-specific present stems and complete present-form overrides. Added representative I, II and I' verb paradigms (писать, любить, жечь); lexical analysis indexes their generated and overridden forms.",
+      "limitations": [
+        "Person-specific stem metadata is lexical input, not automatic phonological inference; irregular alternations must be supplied by the lexicon.",
+        "The supported I, I' and II models cover common productive patterns but do not reproduce every GF conjugation type, stress alternation or irregular verb."
       ]
     }
   ]

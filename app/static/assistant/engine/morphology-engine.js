@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=30";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=31";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -47,6 +47,16 @@
       if(!entry.nounClass&&!entry.paradigm?.noun)return{valid:false,reason:"noun-paradigm-required"};
     }
     if(entry.partOfSpeech==="verb"&&!entry.paradigm?.verb?.principalParts&&!entry.paradigm?.verb?.present&&!entry.paradigm?.verb?.past&&!entry.paradigm?.verb?.infinitive)return{valid:false,reason:"verb-principal-parts-required"};
+    if(entry.partOfSpeech==="verb"){
+      const pp=entry.paradigm?.verb?.principalParts||{};
+      if(pp.conjugation!==undefined&& !["I","I'","II"].includes(pp.conjugation))return{valid:false,reason:"invalid-verb-conjugation"};
+      const validKeys=["1-singular","2-singular","3-singular","1-plural","2-plural","3-plural"];
+      for(const field of ["presentForms","presentStems"]){
+        const values=pp[field];
+        if(values!==undefined&&(!values||typeof values!=="object"||Array.isArray(values)))return{valid:false,reason:"invalid-"+field};
+        if(values&&Object.entries(values).some(([key,value])=>!validKeys.includes(key)||typeof value!=="string"||!value.trim()))return{valid:false,reason:"invalid-"+field};
+      }
+    }
     const verbAspect=entry.paradigm?.verb?.aspect||entry.paradigm?.verb?.principalParts?.aspect||entry.aspect;
     if(entry.partOfSpeech==="verb"&&verbAspect!==undefined&&!["imperfective","perfective"].includes(verbAspect))return{valid:false,reason:"invalid-verb-aspect"};
     if(entry.partOfSpeech==="adjective"&&!/(?:ый|ий|ой)$/u.test(norm(entry.lemma))&&!entry.paradigm?.adjective?.full&&!entry.paradigm?.adjective?.comparative)return{valid:false,reason:"adjective-paradigm-required"};
@@ -67,7 +77,10 @@
     return validateLexicalEntry(entry).valid?entry:null;
   }
   function createVerbEntry(lemma,options={}) {
-    const paradigm={...(options.forms||{}),...(options.principalParts?{principalParts:options.principalParts}:{}),...(options.aspect?{aspect:options.aspect}:{})};
+    const principalParts=options.principalParts?{...options.principalParts}:null;
+    if(principalParts&&options.presentForms)principalParts.presentForms={...options.presentForms};
+    if(principalParts&&options.presentStems)principalParts.presentStems={...options.presentStems};
+    const paradigm={...(options.forms||{}),...(principalParts?{principalParts}:{}),...(options.aspect?{aspect:options.aspect}:{})};
     const entry={lemma:norm(lemma),partOfSpeech:"verb",reflexive:Boolean(options.reflexive||/(?:ся|сь)$/u.test(norm(lemma))),paradigm:{verb:paradigm},category:options.category||"general"};
     return validateLexicalEntry(entry).valid?entry:null;
   }
@@ -271,17 +284,24 @@
       return value+(reflexive?(number==="plural"||/[и]$/u.test(base)?"сь":"ся"):"");
     }
     if(tense==="present"){
+      const endings={
+        "2-singular":conjugation==="II"?"ишь":conjugation==="I'"?"ёшь":"ешь",
+        "1-plural":conjugation==="II"?"им":conjugation==="I'"?"ём":"ем",
+        "2-plural":conjugation==="II"?"ите":conjugation==="I'"?"ёте":"ете"
+      };
       const present={
         "1-singular":pp.present1sg,
         "3-singular":pp.present3sg,
-        "2-singular":p3Stem+(conjugation==="II"?"ишь":conjugation==="I'"?"ёшь":"ешь"),
-        "1-plural":p3Stem+(conjugation==="II"?"им":conjugation==="I'"?"ём":"ем"),
-        "2-plural":p3Stem+(conjugation==="II"?"ите":conjugation==="I'"?"ёте":"ете"),
-        "3-plural":conjugation==="II"
-          ? p3Stem+(/[жшчщ]$/u.test(p3Stem)?"ат":"ят")
-          : p1+"т"
+        "2-singular":(pp.presentStems?.["2-singular"]||p3Stem)+endings["2-singular"],
+        "1-plural":(pp.presentStems?.["1-plural"]||p3Stem)+endings["1-plural"],
+        "2-plural":(pp.presentStems?.["2-plural"]||p3Stem)+endings["2-plural"],
+        "3-plural":pp.presentStems?.["3-plural"]
+          ? pp.presentStems["3-plural"]+(conjugation==="II"?(/[жшчщ]$/u.test(pp.presentStems["3-plural"])?"ат":"ят"):"т")
+          : conjugation==="II"
+            ? p3Stem+(/[жшчщ]$/u.test(p3Stem)?"ат":"ят")
+            : p1+"т"
       };
-      const value=present[personKey];
+      const value=pp.presentForms?.[personKey]||present[personKey];
       if(!value)return null;
       if(/(?:ся|сь)$/u.test(value))return value;
       return value+(reflexive?((person===1&&number==="singular")||(person===2&&number==="plural")?"сь":"ся"):"");

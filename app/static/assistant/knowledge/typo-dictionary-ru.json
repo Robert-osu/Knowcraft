@@ -1,5 +1,5 @@
 {
-  "version": 20,
+  "version": 21,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -787,6 +787,95 @@
           "imperative": {
             "singular": "добудь",
             "plural": "добудьте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "писать",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "principalParts": {
+            "present1sg": "пишу",
+            "present3sg": "пишет",
+            "present3sgStem": "пиш",
+            "conjugation": "I",
+            "past": {
+              "masculine": "писал",
+              "feminine": "писала",
+              "neuter": "писало",
+              "plural": "писали"
+            },
+            "imperative": {
+              "singular": "пиши",
+              "plural": "пишите"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "любить",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "principalParts": {
+            "present1sg": "люблю",
+            "present3sg": "любит",
+            "present3sgStem": "люб",
+            "conjugation": "II",
+            "past": {
+              "masculine": "любил",
+              "feminine": "любила",
+              "neuter": "любило",
+              "plural": "любили"
+            },
+            "imperative": {
+              "singular": "люби",
+              "plural": "любите"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "жечь",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "principalParts": {
+            "present1sg": "жгу",
+            "present3sg": "жжёт",
+            "present3sgStem": "жж",
+            "conjugation": "I'",
+            "presentForms": {
+              "1-singular": "жгу",
+              "2-singular": "жжёшь",
+              "3-singular": "жжёт",
+              "1-plural": "жжём",
+              "2-plural": "жжёте",
+              "3-plural": "жгут"
+            },
+            "past": {
+              "masculine": "жёг",
+              "feminine": "жгла",
+              "neuter": "жгло",
+              "plural": "жгли"
+            },
+            "imperative": {
+              "singular": "жги",
+              "plural": "жгите"
+            }
           }
         }
       }

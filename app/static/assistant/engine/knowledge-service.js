@@ -1444,6 +1444,17 @@
       graphSelectedFacts: uniqueFacts.map(fact => fact.id)
     };
   }
+  async function searchDialogueClaims(question, limit = 5) {
+    const response = await fetch("/api/assistant/dialogue-recall/search", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: String(question || "").slice(0, 420), limit })
+    });
+    if (!response.ok) throw new Error("Dialogue claim search failed: " + response.status);
+    const result = await response.json();
+    return Array.isArray(result.claims) ? result.claims : [];
+  }
+
   async function findAnswer(question, knowledge, context = {}) {
     const parsedQuestionLogic = parseQuestionLogic(question);
     let proofTree = context.logicProofTree || null;
@@ -1630,6 +1641,45 @@
         };
       }
     }
+    if (!result || result.entry?.verification?.status !== "verified") {
+      try {
+        const claims = await searchDialogueClaims(question, 5);
+        const candidate = claims.find(item => Number(item.match_score || 0) >= 0.25
+          && item.status === "unverified"
+          && typeof item.source?.text === "string"
+          && item.source.text.trim());
+        if (candidate) {
+          const original = candidate.source.text.trim();
+          return {
+            entry: null,
+            dialogueClaim: candidate,
+            knowledgeAnswer: {
+              text: "Кажется, в одном из наших прошлых разговоров упоминалось: «" + original
+                + "». Я сохранила это как утверждение из диалога, но оно пока не подтверждено независимо.",
+              generated: true,
+              unverified: true,
+              epistemicStatus: "unverified-dialogue-claim",
+              questionType: "recalled-dialogue-claim",
+              factProvenance: [candidate.id],
+              answerPlan: {
+                epistemicStatus: "unverified",
+                sourceType: candidate.source?.type || "dialogue-user-claim",
+                recordedAt: candidate.recorded_at || null
+              }
+            },
+            knowledgeEvidence: {
+              decision: "answer",
+              confidence: 0,
+              reason: "recalled-unverified-dialogue-claim",
+              level: "unknown"
+            },
+            method: "dialogue-claim-recall"
+          };
+        }
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Dialogue claim recall unavailable:", error);
+      }
+    }
     if (!result) return null;
     const evidence = assessKnowledgeEvidence(result);
     let answer = result.entry.verification?.status === "verified"
@@ -1672,6 +1722,7 @@
     submitVerificationResponse,
     skipVerificationPrompt,
     loadVerificationPrompt,
+    searchDialogueClaims,
     loadSkillDefinitions,
     loadPlayerSkills,
     addSkillKnowledge,

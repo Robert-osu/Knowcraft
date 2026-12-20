@@ -446,6 +446,59 @@
       "lemma": "новый",
       "category": "assistant-generation",
       "partOfSpeech": "adjective"
+    },
+    {
+      "lemma": "относиться",
+      "category": "assistant-generation",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "reflexive": true,
+      "presentStem": "относи",
+      "pastStem": "относи",
+      "exceptions": {
+        "отношусь": {
+          "features": {
+            "person": 1,
+            "number": "singular",
+            "tense": "present"
+          }
+        },
+        "относишься": {
+          "features": {
+            "person": 2,
+            "number": "singular",
+            "tense": "present"
+          }
+        },
+        "относится": {
+          "features": {
+            "person": 3,
+            "number": "singular",
+            "tense": "present"
+          }
+        },
+        "относимся": {
+          "features": {
+            "person": 1,
+            "number": "plural",
+            "tense": "present"
+          }
+        },
+        "относитесь": {
+          "features": {
+            "person": 2,
+            "number": "plural",
+            "tense": "present"
+          }
+        },
+        "относятся": {
+          "features": {
+            "person": 3,
+            "number": "plural",
+            "tense": "present"
+          }
+        }
+      }
     }
   ]
 }

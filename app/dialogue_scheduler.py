@@ -125,6 +125,62 @@ class DialogueRecallRequest(BaseModel):
     limit: int = Field(default=20, ge=1, le=50)
 
 
+class DialogueRecallSearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=420)
+    limit: int = Field(default=5, ge=1, le=20)
+
+
+@router.post("/dialogue-recall/search")
+def search_dialogue_claims(payload: DialogueRecallSearchRequest, db: Session = Depends(get_db)):
+    """Find earlier conversational assertions as unverified answer candidates."""
+    import re
+
+    stop_words = {"это", "что", "как", "где", "когда", "если", "или", "для", "при",
+                  "про", "мне", "меня", "моя", "мой", "мое", "ты", "она", "они",
+                  "был", "была", "были", "есть", "будет", "будут", "так", "то"}
+    terms = {
+        token for token in re.findall(r"[a-zа-яё0-9]{3,}", payload.query.casefold())
+        if token not in stop_words
+    }
+    if not terms:
+        return {"claims": [], "has_more": False}
+
+    # Search is deliberately bounded. Dialogue claims are candidates, never promoted
+    # to verified knowledge by retrieval.
+    rows = db.scalars(select(GraphFact).where(
+        GraphFact.valid_to.is_(None),
+        GraphFact.status == "unverified",
+    ).order_by(GraphFact.recorded_at.desc()).limit(1000)).all()
+    matches = []
+    for fact in rows:
+        source = load_json(fact.source_json, {})
+        if source.get("type") != "dialogue-user-claim":
+            continue
+        context = load_json(fact.context_json, {})
+        value = load_json(fact.value_json, {})
+        searchable = " ".join([
+            str(fact.predicate or ""), str(value.get("value", "") if isinstance(value, dict) else value),
+            str(source.get("text", "")), str(fact.subject_id or ""),
+        ]).casefold()
+        matched = [term for term in terms if term in searchable]
+        if not matched:
+            continue
+        score = len(matched) / max(1, len(terms))
+        matches.append((score, fact))
+    matches.sort(key=lambda item: (-item[0], item[1].recorded_at), reverse=False)
+    selected = matches[:payload.limit]
+    return {
+        "claims": [{
+            "id": fact.id, "predicate": fact.predicate,
+            "value": load_json(fact.value_json), "status": fact.status,
+            "confidence": fact.confidence, "source": load_json(fact.source_json, {}),
+            "context": load_json(fact.context_json, {}), "recorded_at": fact.recorded_at,
+            "match_score": round(score, 4),
+        } for score, fact in selected],
+        "has_more": len(matches) > payload.limit,
+    }
+
+
 @router.post("/dialogue-recall")
 def recall_dialogue_claims(payload: DialogueRecallRequest, db: Session = Depends(get_db)):
     """Retrieve stored user assertions, not verified knowledge.

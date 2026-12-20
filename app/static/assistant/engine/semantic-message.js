@@ -45,7 +45,11 @@
         intent: nullableText(interpretation.intent),
         speechAct: nullableText(interpretation.speechAct),
         mode: MODES.has(interpretation.mode) ? interpretation.mode : "unknown",
+        // Similarity scores are not calibrated probabilities; confidence stays
+        // null until the classifier exposes a calibrated confidence estimate.
         confidence: Number.isFinite(confidence) ? confidence : null,
+        score: Number.isFinite(interpretation.score) ? interpretation.score : null,
+        margin: Number.isFinite(interpretation.margin) ? interpretation.margin : null,
         method: nullableText(interpretation.method),
         alternatives: clone(arrayOrEmpty(interpretation.alternatives))
       },
@@ -89,9 +93,11 @@
       if (message.interpretation.mode !== null && !MODES.has(message.interpretation.mode)) {
         errors.push("interpretation.mode is invalid");
       }
-      const confidence = message.interpretation.confidence;
-      if (confidence !== null && (!Number.isFinite(confidence) || confidence < 0 || confidence > 1)) {
-        errors.push("interpretation.confidence must be null or between 0 and 1");
+      for (const key of ["confidence", "score", "margin"]) {
+        const value = message.interpretation[key];
+        if (value !== null && (!Number.isFinite(value) || value < 0 || value > 1)) {
+          errors.push("interpretation." + key + " must be null or between 0 and 1");
+        }
       }
       if (!Array.isArray(message.interpretation.alternatives)) {
         errors.push("interpretation.alternatives must be an array");

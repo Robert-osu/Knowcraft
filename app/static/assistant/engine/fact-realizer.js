@@ -760,7 +760,7 @@
     return root.morphologyEngine.realizePhrase(parts);
   }
 
-  async function buildLogicExplanation(proofTree, realizeAtom) {
+  async function buildLogicExplanation(proofTree, realizeAtom, options = {}) {
     if (!proofTree || typeof proofTree !== "object" || typeof realizeAtom !== "function") return null;
 
     async function realizeNode(node) {
@@ -818,7 +818,9 @@
       false: "Логический вывод опровергается",
       unknown: "Логический вывод пока нельзя подтвердить"
     };
-    const prefix = truthLabels[realized.truth] || truthLabels.unknown;
+    const prefix = options.mode === "fact-composition"
+      ? "По подтверждённым фактам"
+      : (truthLabels[realized.truth] || truthLabels.unknown);
     return {
       text: prefix + ": " + realized.text + ".",
       generated: true,

@@ -305,7 +305,55 @@
     return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 }).format(value);
   }
 
+  function buildKnowledgePartsAnswer(entry) {
+    if (entry?.verification?.status !== "verified" || !Array.isArray(entry.knowledgeParts)) return null;
+    const known = entry.knowledgeParts
+      .map((part, index) => ({ part, index }))
+      .filter(item => item.part?.status === "known" && String(item.part.text || "").trim());
+    const unknown = entry.knowledgeParts
+      .filter(part => part?.status === "unknown" && String(part.text || "").trim());
+    if (!known.length) return null;
+
+    const cleanSentence = value => {
+      const sentence = String(value || "").trim();
+      if (!sentence) return "";
+      const capitalized = capitalize(sentence);
+      return /[.!?…]$/u.test(capitalized) ? capitalized : capitalized + ".";
+    };
+    const knownText = known.map(item => cleanSentence(item.part.text)).join(" ");
+    const unknownText = unknown.map(part => cleanSentence(part.text)).join(" ");
+    const text = [knownText, unknownText ? "При этом " + unknownText[0].toLocaleLowerCase("ru") + unknownText.slice(1) : ""]
+      .filter(Boolean).join(" ");
+
+    return {
+      text,
+      knownParts: known.length,
+      unknownParts: unknown.length,
+      partial: unknown.length > 0,
+      generated: true,
+      realization: "verified-knowledge-parts",
+      questionType: "knowledge-parts",
+      sourceEntryId: entry.id,
+      answerPlan: {
+        status: "verified",
+        assertions: known.map(item => ({
+          factKey: "knowledgeParts." + item.index,
+          value: item.part.text,
+          text: item.part.text
+        }))
+      },
+      factProvenance: known.map(item => entry.id + ":knowledgeParts:" + item.index),
+      validation: {
+        status: "verified",
+        reason: "source-verified-knowledge-parts",
+        checkedAssertions: known.length
+      }
+    };
+  }
+
   async function buildFactAnswer(question, entry) {
+    const knowledgePartsAnswer = buildKnowledgePartsAnswer(entry);
+    if (knowledgePartsAnswer) return knowledgePartsAnswer;
     const facts = entry?.facts;
     if (entry?.verification?.status !== "verified" || !facts?.subject || !facts.kind || !facts.name) return null;
 

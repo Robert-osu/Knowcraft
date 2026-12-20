@@ -178,7 +178,7 @@
   function numeralUnit(value,gender="masculine"){const item=NUMERAL_UNITS[value];return typeof item==="string"?item:item?.[gender]||item?.masculine||null;}
   function renderUnder1000(value,gender="masculine"){const parts=[];const h=Math.floor(value/100),r=value%100;if(h)parts.push(NUMERAL_HUNDREDS[h]);if(r>=10&&r<20)parts.push(NUMERAL_TEENS[r-10]);else{const t=Math.floor(r/10),u=r%10;if(t)parts.push(NUMERAL_TENS[t]);if(u)parts.push(numeralUnit(u,gender));}return parts.join(" ");}
   function renderRussianCardinal(value,gender="masculine"){const n=Number(value);if(!Number.isInteger(n)||n<0||n>999999)return null;if(n===0)return "ноль";const parts=[];const thousands=Math.floor(n/1000),rest=n%1000;if(thousands){parts.push(renderUnder1000(thousands,"feminine"));const last2=thousands%100,last=thousands%10;parts.push(last2>=11&&last2<=14?"тысяч":last===1?"тысяча":last>=2&&last<=4?"тысячи":"тысяч");}if(rest)parts.push(renderUnder1000(rest,gender));return parts.join(" ");}
-  function numeralAgreement(value){const n=Math.abs(Number(value))%100,last=n%10;return n>=11&&n<=14?"plural":last===1?"singular":last>=2&&last<=4?"paucal":"plural";}
+  function numeralAgreement(value){const n=Math.abs(Number(value))%100,last=n%10;return n>=11&&n<=14?"plural":last===1?"singular":"plural";}
   function mkNum(value) { const number=Number(value);return Number.isInteger(number)&&number>=0&&number<=999999?node("Num",{value:number,number:numeralAgreement(number),surface:renderRussianCardinal(number)}):null; }
   function mkNumeralConstructor(name,...args){
     const val=x=>x&&typeof x==="object"?x.value??x.number??null:Number.isFinite(Number(x))?Number(x):null;
@@ -204,7 +204,7 @@
 
   function mkNumCN(numeral, nounPhrase) {
     if (numeral?.category !== "Num" || nounPhrase?.category !== "CN") return null;
-    return node("CN", { ...nounPhrase, numeral, agreement: Object.freeze({ number: numeral.value === 1 ? "singular" : "plural", gender: nounPhrase.head.gender || "masculine", person: 3 }) });
+    return node("CN", { ...nounPhrase, numeral, agreement: Object.freeze({ number: numeralAgreement(numeral.value), gender: nounPhrase.head.gender || "masculine", person: 3 }) });
   }
 
   async function realizeNumeralCN(cn, agreement, grammaticalCase, animate) {

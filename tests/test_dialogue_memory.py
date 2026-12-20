@@ -209,7 +209,9 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         details = __import__("json").loads(evidence.details_json)
         self.assertEqual(details["collection_method"], "same_clause_semantic_relation")
         self.assertEqual(details["content_assessment"], "relevant_entities_present")
-        self.assertTrue(details["content_check"]["subject_present"])\n        self.assertTrue(details["content_check"]["object_present"])\n        self.assertIn("claim_truth_not_established", details["assessment_limits"])
+        self.assertTrue(details["content_check"]["subject_present"])
+        self.assertTrue(details["content_check"]["object_present"])
+        self.assertIn("claim_truth_not_established", details["assessment_limits"])
         self.assertIn("source_authenticity_not_assessed", details["assessment_limits"])
         self.assertEqual(evidence.strength, 0.0)
 

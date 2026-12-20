@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 11,
+  "version": 12,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -114,9 +114,9 @@
       "missing": 4
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 21,
-      "lexiconEntries": 64,
-      "lexiconVersion": 17
+      "entriesWithExplicitParadigms": 22,
+      "lexiconEntries": 65,
+      "lexiconVersion": 18
     }
   }
 }

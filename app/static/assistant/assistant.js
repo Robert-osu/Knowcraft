@@ -534,7 +534,10 @@
       recordStageTiming("intentClassification", classificationStartedAt);
       if (currentRequest !== requestId) return;
       const dialogueContext = root.conversationMemory?.getContext?.(understoodQuestion) || {};
-      const semanticMessage = root.semanticMessage?.create({
+      if (!root.semanticMessage?.create) {
+        throw new Error("SemanticMessage module is not loaded.");
+      }
+      const semanticMessage = root.semanticMessage.create({
         source: {
           originalText: question,
           correctedText: understoodQuestion,
@@ -543,15 +546,19 @@
         interpretation: {
           intent: classification.intent || "unknown",
           mode: classification.mode || "unknown",
-          confidence: Number.isFinite(classification.score)
+          // E5 similarity is a ranking score, not a calibrated probability.
+          confidence: null,
+          score: Number.isFinite(classification.score)
             ? Math.max(0, Math.min(1, classification.score)) : null,
+          margin: Number.isFinite(classification.margin)
+            ? Math.max(0, Math.min(1, classification.margin)) : null,
           method: classification.method || null,
           alternatives: [
             classification.bestIntent && classification.bestIntent !== classification.intent
-              ? { intent: classification.bestIntent, confidence: classification.score ?? null }
+              ? { intent: classification.bestIntent, score: classification.score ?? null }
               : null,
             classification.secondIntent
-              ? { intent: classification.secondIntent, confidence: classification.secondScore ?? null }
+              ? { intent: classification.secondIntent, score: classification.secondScore ?? null }
               : null
           ].filter(Boolean)
         },

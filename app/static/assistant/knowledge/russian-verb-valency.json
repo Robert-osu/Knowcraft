@@ -1,0 +1,137 @@
+{
+  "schema": "knowcraft.russian-verb-valency",
+  "version": 1,
+  "language": "ru",
+  "source": {
+    "model": "Grammatical Framework Resource Grammar Library",
+    "reference": "https://github.com/GrammaticalFramework/gf-rgl/tree/master/src/russian",
+    "note": "Valency categories and typed phrase composition are adapted as architecture; lexical entries below are Knowcraft data."
+  },
+  "verbs": [
+    {
+      "lemma": "работать",
+      "category": "V",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "помогать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "recipient",
+          "case": "dative"
+        }
+      ]
+    },
+    {
+      "lemma": "относиться",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "reference",
+          "preposition": "к",
+          "case": "dative"
+        }
+      ]
+    },
+    {
+      "lemma": "занимать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "добывать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "сканировать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "сделать",
+      "category": "V2",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "создать",
+      "category": "V2",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "использовать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "передавать",
+      "category": "V3",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "theme",
+          "case": "accusative"
+        },
+        {
+          "role": "recipient",
+          "case": "dative"
+        }
+      ]
+    },
+    {
+      "lemma": "дать",
+      "category": "V3",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "recipient",
+          "case": "dative"
+        },
+        {
+          "role": "theme",
+          "case": "accusative"
+        }
+      ]
+    }
+  ]
+}

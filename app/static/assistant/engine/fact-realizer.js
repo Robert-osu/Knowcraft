@@ -763,10 +763,8 @@
   }
 
 
-  function buildKnowledgeGapAnswer(question) {
-    const request = String(question || "").replace(/\s+/g, " ").trim().slice(0, 180);
-    if (!request) return "Ответ не сформирован: в подтверждённых фактах не нашлось подходящих сведений.";
-    return "По запросу «" + request + "» генератор не нашёл достаточных подтверждённых фактов, чтобы составить ответ.";
+  function buildKnowledgeGapAnswer() {
+    return "Я пока не знаю ответа на этот вопрос.";
   }
 
   root.factRealizer = Object.freeze({ buildFactAnswer, buildLiveWorldAnswer, buildUnverifiedCandidate, frameEpistemicClaim, realizePhrase, buildKnowledgeGapAnswer });

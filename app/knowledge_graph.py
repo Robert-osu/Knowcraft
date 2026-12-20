@@ -13,7 +13,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import Float, ForeignKey, Index, Integer, String, Text, select
+from sqlalchemy import Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .database import Base, get_db
@@ -104,6 +104,28 @@ class GraphFormula(Base):
     recorded_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
 
 
+class GraphDerivation(Base):
+    __tablename__ = "knowledge_graph_derivations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    derived_fact_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_facts.id"), nullable=False, index=True)
+    expression_json: Mapped[str] = mapped_column(Text, nullable=False)
+    proof_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    recorded_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class GraphDependency(Base):
+    __tablename__ = "knowledge_graph_dependencies"
+    __table_args__ = (
+        UniqueConstraint("derivation_id", "premise_fact_id", name="uq_knowledge_graph_dependency"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    derivation_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_derivations.id"), nullable=False, index=True)
+    premise_fact_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_facts.id"), nullable=False, index=True)
+
+
 class GraphRevision(Base):
     __tablename__ = "knowledge_graph_revisions"
 
@@ -151,6 +173,16 @@ class RelationCreate(BaseModel):
 
 class FormulaCreate(BaseModel):
     logical_key: str = Field(min_length=1, max_length=240)
+    expression: dict[str, Any]
+    source: dict[str, Any] = Field(default_factory=dict)
+    actor: str = "assistant"
+
+
+class DerivationCreate(BaseModel):
+    logical_key: str = Field(min_length=1, max_length=240)
+    subject_id: str = Field(min_length=1, max_length=180)
+    predicate: str = Field(min_length=1, max_length=160)
+    value: Any
     expression: dict[str, Any]
     source: dict[str, Any] = Field(default_factory=dict)
     actor: str = "assistant"
@@ -364,6 +396,118 @@ def evaluate_formula_expression(expression: dict[str, Any], db: Session) -> dict
         "evidence": evidence_items,
         "explanation": proof["tree"],
     }
+
+
+def _proof_dependency_ids(tree: dict[str, Any]) -> list[str]:
+    """Collect only leaves belonging to one sufficient proof of a true result."""
+    if tree.get("truth") != "true":
+        return []
+    node_type = tree.get("type")
+    if node_type == "atom":
+        fact_id = tree.get("fact_id")
+        return [fact_id] if fact_id else []
+    if node_type == "not":
+        return _proof_dependency_ids(tree.get("child") or {})
+    children = tree.get("children") or []
+    if node_type == "and":
+        selected = children
+    elif node_type == "or":
+        relevant = tree.get("relevant_children") or []
+        selected = [children[relevant[0]]] if relevant else []
+    else:
+        selected = []
+    result: list[str] = []
+    for child in selected:
+        result.extend(_proof_dependency_ids(child))
+    return list(dict.fromkeys(result))
+
+
+def _fact_truth(fact: GraphFact) -> bool | None:
+    if fact.status != "verified":
+        return None
+    value = load_json(fact.value_json)
+    return value if isinstance(value, bool) else True
+
+
+def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[str]:
+    """Recompute all downstream derived facts while preserving every proof record."""
+    if not changed_fact_ids:
+        return []
+    affected_derivations: set[str] = set()
+    frontier = set(changed_fact_ids)
+    visited_facts = set(frontier)
+    while frontier:
+        rows = db.scalars(select(GraphDependency).where(
+            GraphDependency.premise_fact_id.in_(frontier)
+        )).all()
+        next_frontier: set[str] = set()
+        for dependency in rows:
+            derivation = db.get(GraphDerivation, dependency.derivation_id)
+            if derivation is None or not derivation.active:
+                continue
+            affected_derivations.add(derivation.id)
+            if derivation.derived_fact_id not in visited_facts:
+                visited_facts.add(derivation.derived_fact_id)
+                next_frontier.add(derivation.derived_fact_id)
+        frontier = next_frontier
+
+    changed: list[str] = []
+    derived_ids = {
+        db.get(GraphDerivation, derivation_id).derived_fact_id
+        for derivation_id in affected_derivations
+        if db.get(GraphDerivation, derivation_id) is not None
+    }
+    for derived_id in derived_ids:
+        fact = db.get(GraphFact, derived_id)
+        if fact is None:
+            continue
+        derivations = db.scalars(select(GraphDerivation).where(
+            GraphDerivation.derived_fact_id == derived_id,
+            GraphDerivation.active.is_(True),
+        )).all()
+        proof_states = []
+        for derivation in derivations:
+            dependencies = db.scalars(select(GraphDependency).where(
+                GraphDependency.derivation_id == derivation.id
+            )).all()
+            premises = [db.get(GraphFact, item.premise_fact_id) for item in dependencies]
+            if not premises or any(item is None for item in premises):
+                proof_states.append(("unknown", 0.0))
+                continue
+            statuses = [item.status for item in premises]
+            if all(status == "verified" for status in statuses):
+                status = "verified"
+            elif "disputed" in statuses:
+                status = "disputed"
+            elif any(status in {"unverified", "planned"} for status in statuses):
+                status = "unverified"
+            else:
+                status = "unknown"
+            proof_states.append((status, min(item.confidence for item in premises)))
+
+        if any(status == "verified" for status, _ in proof_states):
+            new_status = "verified"
+            new_confidence = max(confidence for status, confidence in proof_states if status == "verified")
+        elif any(status == "disputed" for status, _ in proof_states):
+            new_status, new_confidence = "disputed", 0.0
+        elif any(status == "unverified" for status, _ in proof_states):
+            new_status, new_confidence = "unverified", 0.0
+        else:
+            new_status, new_confidence = "unknown", 0.0
+
+        if fact.status != new_status or fact.confidence != new_confidence:
+            previous = {"status": fact.status, "confidence": fact.confidence}
+            fact.status = new_status
+            fact.confidence = new_confidence
+            fact.recorded_at = now_iso()
+            record_revision(db, "fact", fact.logical_key, "recalculate_derived_evidence", {
+                "fact_id": fact.id, "previous": previous,
+                "status": new_status, "confidence": new_confidence,
+                "triggered_by": sorted(changed_fact_ids),
+                "derivation_ids": [item.id for item in derivations],
+            }, "logic_engine")
+            changed.append(fact.id)
+    return changed
 
 
 def serialize_formula(formula: GraphFormula, db: Session) -> dict[str, Any]:
@@ -835,6 +979,119 @@ def initialize_knowledge_graph() -> None:
         db.commit()
 
 
+
+
+@router.post("/derivations", status_code=201)
+def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
+    """Persist a derived fact together with its proof and reverse dependencies."""
+    if db.get(GraphNode, payload.subject_id) is None:
+        raise HTTPException(status_code=404, detail="Узел-субъект не найден.")
+    expression = normalize_formula_expression(payload.expression)
+    validate_formula_expression(expression, db)
+    evaluation = evaluate_formula_expression(expression, db)
+    if evaluation["truth"] != "true":
+        raise HTTPException(
+            status_code=409,
+            detail="Нельзя сохранить вывод без полностью подтверждённого доказательства.",
+        )
+    dependency_ids = _proof_dependency_ids(evaluation["explanation"])
+    if not dependency_ids:
+        raise HTTPException(
+            status_code=422,
+            detail="Для производного факта требуется доказательство, связанное с фактами графа.",
+        )
+    premises = [db.get(GraphFact, fact_id) for fact_id in dependency_ids]
+    if any(item is None or item.status != "verified" for item in premises):
+        raise HTTPException(status_code=409, detail="Все использованные предпосылки должны быть подтверждены.")
+    timestamp = now_iso()
+    fact = db.scalar(select(GraphFact).where(
+        GraphFact.logical_key == payload.logical_key,
+        GraphFact.value_json == dump_json(payload.value),
+        GraphFact.valid_to.is_(None),
+        GraphFact.source_json.like('%"type":"logical-derivation"%'),
+    ).order_by(GraphFact.recorded_at.desc()))
+    if fact is None:
+        fact = GraphFact(
+            logical_key=payload.logical_key, subject_id=payload.subject_id,
+            predicate=payload.predicate, value_json=dump_json(payload.value),
+            status="verified",
+            confidence=min(item.confidence for item in premises),
+            source_json=dump_json({
+                "type": "logical-derivation", "source": payload.source,
+            }),
+            context_json="{}", recorded_at=timestamp,
+        )
+        db.add(fact)
+        db.flush()
+    elif fact.subject_id != payload.subject_id or fact.predicate != payload.predicate:
+        raise HTTPException(status_code=409, detail="Ключ вывода уже используется для другого утверждения.")
+
+    derivation = GraphDerivation(
+        derived_fact_id=fact.id,
+        expression_json=dump_json(expression),
+        proof_json=dump_json(evaluation["explanation"]),
+        active=True,
+        recorded_at=timestamp,
+    )
+    db.add(derivation)
+    db.flush()
+    for premise_id in dependency_ids:
+        db.add(GraphDependency(derivation_id=derivation.id, premise_fact_id=premise_id))
+    record_revision(db, "fact", fact.logical_key, "derive", {
+        "fact_id": fact.id, "derivation_id": derivation.id,
+        "premise_fact_ids": dependency_ids,
+        "expression": expression, "proof": evaluation["explanation"],
+        "status": fact.status, "confidence": fact.confidence,
+    }, payload.actor)
+    db.commit()
+    db.refresh(fact)
+    return {
+        "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
+        "derivation_id": derivation.id,
+        "premise_fact_ids": dependency_ids,
+        "proof": evaluation["explanation"],
+    }
+
+
+@router.get("/derivations/{fact_id}")
+def get_fact_derivations(fact_id: str, db: Session = Depends(get_db)):
+    fact = db.get(GraphFact, fact_id)
+    if fact is None:
+        raise HTTPException(status_code=404, detail="Факт не найден.")
+    derivations = db.scalars(select(GraphDerivation).where(
+        GraphDerivation.derived_fact_id == fact_id
+    ).order_by(GraphDerivation.recorded_at.asc())).all()
+    result = []
+    for derivation in derivations:
+        dependencies = db.scalars(select(GraphDependency).where(
+            GraphDependency.derivation_id == derivation.id
+        )).all()
+        result.append({
+            "id": derivation.id,
+            "active": derivation.active,
+            "expression": load_json(derivation.expression_json, {}),
+            "proof": load_json(derivation.proof_json, {}),
+            "premises": [
+                serialize_fact(item, db.get(GraphNode, item.subject_id))
+                for dependency in dependencies
+                if (item := db.get(GraphFact, dependency.premise_fact_id)) is not None
+            ],
+            "recorded_at": derivation.recorded_at,
+        })
+    return {"fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)), "derivations": result}
+
+
+@router.post("/dependencies/recalculate")
+def recalculate_dependencies(payload: dict[str, list[str]], db: Session = Depends(get_db)):
+    fact_ids = payload.get("fact_ids")
+    if not isinstance(fact_ids, list) or not fact_ids or any(not isinstance(item, str) for item in fact_ids):
+        raise HTTPException(status_code=422, detail="Укажите непустой список fact_ids.")
+    missing = [fact_id for fact_id in fact_ids if db.get(GraphFact, fact_id) is None]
+    if missing:
+        raise HTTPException(status_code=404, detail={"missing_fact_ids": missing})
+    changed = recalculate_derived_facts(db, set(fact_ids))
+    db.commit()
+    return {"triggered_by": fact_ids, "recalculated_fact_ids": changed, "count": len(changed)}
 
 
 @router.post("/formulas")

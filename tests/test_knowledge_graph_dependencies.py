@@ -2,7 +2,7 @@ import json
 import os
 import unittest
 
-os.environ.setdefault("NEMO_AUTO_INSTALL", "0")
+os.environ["NEMO_AUTO_INSTALL"] = "0"
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -15,6 +15,7 @@ from app.knowledge_graph import (
     GraphNode,
     _proof_dependency_ids,
     recalculate_derived_facts,
+    run_relational_inference,
 )
 
 
@@ -82,6 +83,61 @@ class DerivedEvidenceTests(unittest.TestCase):
         proof, dependencies = derivation(derived_id, expression, premise_ids, derivation_id)
         self.db.add(proof)
         self.db.add_all(dependencies)
+
+
+    def test_automatic_relational_inference_persists_a_multi_premise_proof(self):
+        first = fact("auto-first", "auto-first")
+        first.predicate = "is_a"
+        first.value_json = '"human"'
+        second = fact("auto-second", "auto-second")
+        second.predicate = "has_property"
+        second.value_json = '"mortal"'
+        rule = GraphFact(
+            id="auto-rule",
+            logical_key="auto-rule",
+            subject_id="subject",
+            predicate="logical_rule",
+            value_json=json.dumps({
+                "rule_id": "automatic-sample",
+                "pattern": {
+                    "premises": [
+                        {"subject_id": {"var": "x"}, "predicate": "is_a", "value": "human"},
+                        {"subject_id": {"var": "x"}, "predicate": "has_property", "value": "mortal"},
+                    ],
+                    "conclusion": {
+                        "subject_id": {"var": "x"}, "predicate": "is_a", "value": "mortal"
+                    },
+                },
+            }),
+            status="verified",
+            confidence=0.9,
+            source_json='{"type":"reviewed-rule"}',
+            context_json="{}",
+            recorded_at="2026-01-01T00:00:00+00:00",
+        )
+        self.db.add_all([first, second, rule])
+        self.db.commit()
+
+        result = run_relational_inference(self.db, max_rounds=2, max_new_derivations=5)
+
+        self.assertEqual(result["new_derivations"], 1)
+        derived = self.db.query(GraphFact).filter(
+            GraphFact.predicate == "is_a",
+            GraphFact.id != "auto-first",
+            GraphFact.source_json.contains("logical-derivation"),
+        ).one()
+        self.assertEqual(json.loads(derived.value_json), "mortal")
+        proof = self.db.query(GraphDerivation).filter(
+            GraphDerivation.derived_fact_id == derived.id
+        ).one()
+        self.assertEqual(json.loads(proof.premise_fact_ids_json), ["auto-first", "auto-second"])
+        self.assertEqual(
+            {item.premise_fact_id for item in self.db.query(GraphDependency).filter(
+                GraphDependency.derivation_id == proof.id
+            ).all()},
+            {"auto-rule", "auto-first", "auto-second"},
+        )
+
 
     def test_source_status_downgrade_propagates_through_entire_chain(self):
         self.add_fact(fact("source", "source"))

@@ -193,7 +193,7 @@
       3: { nominative: "три", accusative: animateAccusative ? "трёх" : "три" },
       4: { nominative: "четыре", accusative: animateAccusative ? "четырёх" : "четыре" }
     };
-    const numeral = numeralForms[value]?.[grammaticalCase] || CARDINALS[value].plural;
+    const numeral = cn.numeral.surface || numeralForms[value]?.[grammaticalCase] || CARDINALS[value].plural;
     const nounNumber = value === 1 ? "singular" : value <= 4 ? "singular" : "plural";
     const nounCase = value === 1 ? grammaticalCase : "genitive";
     const morphology = root.morphologyEngine;
@@ -227,7 +227,7 @@
     });
   }
   function mkQuant(lemma, options = {}) {
-    if (!lemma && options.kind !== "article") return null;
+    if (!lemma && !["article", "indefinite-article", "definite-article"].includes(options.kind)) return null;
     return node("Quant", { lemma: lemma ? normalize(lemma) : null, kind: options.kind || "lexical", forms: options.forms ? Object.freeze({ ...options.forms }) : null, number: options.number || null });
   }
   function mkPredet(lemma, options = {}) {
@@ -542,6 +542,7 @@
   }
 
   function mkNP(source, options = {}) {
+    if (source?.category === "PN") return mkUsePN(source);
     if (source?.category === "NP") {
       const grammaticalCase = validCase(options.grammaticalCase || source.grammaticalCase || "nominative");
       const inherited = mergeFeatures(source.features, source.agreement, options.features, options.agreement, {

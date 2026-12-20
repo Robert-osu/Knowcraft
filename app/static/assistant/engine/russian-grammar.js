@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=1";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "CN", "NP", "Prep", "Adv", "V", "V2", "V3", "VP", "Comp", "Cl", "S"]);
+  const CATEGORIES = new Set(["N", "A", "N2", "CN", "NP", "Prep", "Adv", "V", "V2", "V3", "VP", "Comp", "Cl", "S"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -70,7 +70,32 @@
   function mkCN(head, modifiers = []) {
     if (head?.category !== "N") return null;
     const normalizedModifiers = modifiers.filter(item => item?.category === "A");
-    return node("CN", { head, modifiers: Object.freeze(normalizedModifiers) });
+    return node("CN", { head, modifiers: Object.freeze(normalizedModifiers), relationalComplements: Object.freeze([]) });
+  }
+
+  function mkN2(lemma, complement = { case: "genitive" }, lexical = {}) {
+    const head = lemma?.category === "N" ? lemma : mkN(lemma, lexical);
+    if (!head || !complement?.case) return null;
+    return node("N2", {
+      head,
+      complement: Object.freeze({
+        role: complement.role || "complement",
+        case: validCase(complement.case),
+        preposition: complement.preposition || null
+      })
+    });
+  }
+
+  function mkComplN2(noun, complementNP) {
+    if (noun?.category !== "N2" || complementNP?.category !== "NP") return null;
+    return node("CN", {
+      head: noun.head,
+      modifiers: Object.freeze([]),
+      relationalComplements: Object.freeze([Object.freeze({
+        frame: noun.complement,
+        phrase: complementNP
+      })])
+    });
   }
 
   function mkNP(source, options = {}) {
@@ -245,15 +270,21 @@
       const form = await morphology.inflect?.(part.lemma, features);
       if (!form) return null;
     }
-    const realized = await morphology.realizePhrase(parts);
-    return String(realized || "").trim() || null;
+    let realized = String(await morphology.realizePhrase(parts) || "").trim();
+    if (!realized) return null;
+    for (const item of np.cn?.relationalComplements || []) {
+      const complement = await realizeNP(item.phrase, item.frame.case);
+      if (!complement) return null;
+      realized += " " + [item.frame.preposition, complement].filter(Boolean).join(" ");
+    }
+    return realized;
   }
 
   root.russianGrammar = Object.freeze({
     categories: Object.freeze([...CATEGORIES]),
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkCN, mkNP, mkPrep, mkAdv,
+    mkN, mkA, mkN2, mkCN, mkComplN2, mkNP, mkPrep, mkAdv,
     mkV, mkV2, mkV3, mkVP, mkComp, mkCl, mkS,
     realizeNP
   });

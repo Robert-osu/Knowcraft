@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=3";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "Det", "Num", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP", "AdvCl", "Participle"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "Det", "Num", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP", "AdvCl", "Participle", "Gerund"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -409,10 +409,27 @@
   }
 
   const SUBORDINATORS = new Set(["когда", "пока", "прежде чем", "после того как", "потому что", "так как", "если", "если бы", "хотя", "несмотря на то что", "чтобы", "для того чтобы"]);
-  function mkAdvCl(conjunction, sentence) {
+  function mkAdvCl(conjunction, sentence, options = {}) {
     const marker = normalize(conjunction);
     if (!SUBORDINATORS.has(marker) || sentence?.category !== "S") return null;
-    return node("AdvCl", { conjunction: marker, sentence });
+    const temporalRelation = options.temporalRelation || null;
+    if (temporalRelation && !["simultaneous", "anterior", "posterior", "overlap"].includes(temporalRelation)) return null;
+    return node("AdvCl", { conjunction: marker, sentence, temporalRelation });
+  }
+
+  function mkGerund(verb, options = {}) {
+    const lexicalVerb = verb?.category === "V" ? verb : verb?.verb?.category === "V" ? verb.verb : null;
+    const form = options.form || (lexicalVerb?.aspect === "perfective" ? "perfective" : "imperfective");
+    if (!lexicalVerb || !["perfective", "imperfective"].includes(form)) return null;
+    const lemma = normalize(options.lemma || lexicalVerb.gerunds?.[form] || "");
+    if (!lemma) return null;
+    return node("Gerund", {
+      lemma,
+      sourceVerb: lexicalVerb.lemma,
+      aspect: form,
+      temporalRelation: form === "perfective" ? "anterior" : "simultaneous",
+      reflexive: Boolean(options.reflexive ?? lexicalVerb.reflexive)
+    });
   }
 
   function mkV(lemma, options = {}) {
@@ -504,7 +521,7 @@
     return node("VP", {
       verb,
       complements: Object.freeze(complements.slice()),
-      adverbials: Object.freeze((options.adverbials || []).filter(item => ["Adv", "PP", "AdvCl"].includes(item?.category))),
+      adverbials: Object.freeze((options.adverbials || []).filter(item => ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))),
       postModifiers: Object.freeze((options.postModifiers || []).slice()),
       tense: features.tense,
       mood: features.mood,
@@ -732,7 +749,7 @@
     loadValencyLexicon,
     getVerb,
     mkN, mkA, mkA2, mkPron, mkDet, mkDetCN, mkNum, mkNumCN, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
-    mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
+    mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkV2V, mkV2S, mkV2A, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
     realizeNP, realizePP
   });
 })();

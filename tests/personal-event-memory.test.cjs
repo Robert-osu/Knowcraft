@@ -42,13 +42,19 @@ test("does not turn a question into a remembered personal event", async () => {
   assert.equal(memory.recallPersonalEvent("Питался ли я вчера супом?"), null);
 });
 
-test("excludes technical knowledge-gap responses from conversational recall", async () => {
+test("returns a concise gist instead of a message transcript", async () => {
   const memory = createMemory();
   await memory.ready;
-  memory.addTurn("user", "Я вчера обедал супом");
-  memory.addTurn("assistant", "По запросу «привет» генератор не нашёл достаточных подтверждённых фактов, чтобы составить ответ.");
+  memory.addTurn("user", "Привет!");
+  memory.addTurn("user", "Я хочу научиться программированию на Python.");
+  memory.addTurn("assistant", "Хорошо, можем разобрать основы.");
+  memory.addTurn("user", "Мне нравится практический подход с небольшими проектами.");
   const summary = memory.getSummary();
-  assert.equal(summary.recentDialogue.some(turn => turn.role === "assistant"), false);
+  assert.equal(typeof summary.essence, "string");
+  assert.match(summary.essence, /научиться программированию на Python/u);
+  assert.match(summary.essence, /практический подход/u);
+  assert.equal(Object.hasOwn(summary, "recentDialogue"), false);
+  assert.equal(Object.hasOwn(summary, "userMessages"), false);
 });
 
 test("rebuilds personal events from persisted user dialogue on session restore", async () => {

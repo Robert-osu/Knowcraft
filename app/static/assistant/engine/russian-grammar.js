@@ -289,8 +289,16 @@
     if (kind === "relative-object" && (complementIndex < 0
       || predicate.complements[complementIndex]?.category !== "RP")) return null;
     const adverb = normalize(options.adverb || "");
-    if (kind === "relative-adverbial" && !new Set(["где", "куда", "откуда", "когда"]).has(adverb)) return null;
-    return node("RCl", { kind, subject: subject || null, predicate, complementIndex, adverb: kind === "relative-adverbial" ? adverb : null });
+    const relativeAdverbs = new Set(["где", "куда", "откуда", "когда", "почему", "зачем", "как"]);
+    if (kind === "relative-adverbial" && !relativeAdverbs.has(adverb)) return null;
+    const antecedentType = options.antecedentType || "entity";
+    if (!["entity", "place", "time", "reason", "manner"].includes(antecedentType)) return null;
+    return node("RCl", {
+      kind, subject: subject || null, predicate, complementIndex,
+      adverb: kind === "relative-adverbial" ? adverb : null,
+      antecedentType,
+      relativeMarker: kind === "relative-adverbial" ? adverb : "который"
+    });
   }
 
   function mkRelCN(noun, relativeClause) {

@@ -3,7 +3,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const handlerInstanceId = "assistant-" + ((root.__assistantInstanceSequence = (root.__assistantInstanceSequence || 0) + 1));
   let handlerInvocation = 0;
-  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-5";
+  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-6";
   const identity = Object.freeze({ name: "Комплекс", projectName: "Knowcraft" });
   root.identity = identity;
   function isContextualFollowUp(value) {

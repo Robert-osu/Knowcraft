@@ -573,7 +573,7 @@
         if (best && best.score >= 0.56 && margin >= 0.025) {
           return { intent: best.intent, score: best.score, margin, method: "e5-question-intent", secondScore: second?.score ?? null };
         }
-        return {
+        var semanticAssessment = {
           intent: null, score: best?.score || 0, margin,
           method: "e5-question-intent-ambiguous",
           candidateIntent: best?.intent?.id || null
@@ -596,7 +596,7 @@
       .sort((a, b) => b.match.length - a.match.length);
     return intents.length
       ? { intent: intents[0].intent, score: 1, margin: 1, method: "exact-phrase-fallback" }
-      : { intent: null, score: 0, margin: 0, method: "no-question-intent" };
+      : semanticAssessment || { intent: null, score: 0, margin: 0, method: "no-question-intent" };
   }
 
   function scoreFactForIntent(fact, intent, registry) {

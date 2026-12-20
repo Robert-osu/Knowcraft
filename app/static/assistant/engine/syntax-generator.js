@@ -17,6 +17,7 @@
     if (!part || typeof part !== "object") return "";
     if (typeof part.text === "string") return clean(part.text);
     if (part.category === "Participle") return realizeParticiple(part);
+    if (part.category === "Gerund") return realizeGerund(part);
     if (Array.isArray(part.parts)) {
       const morphology = root.morphologyEngine;
       if (typeof morphology?.realizePhrase !== "function") return "";
@@ -101,6 +102,12 @@
         adverbials.push(", " + adverbial.conjunction + " " + clause);
         continue;
       }
+      if (adverbial?.category === "Gerund") {
+        const gerund = await realizeGerund(adverbial);
+        if (!gerund) return null;
+        adverbials.push(", " + gerund);
+        continue;
+      }
       const text = adverbial?.category === "PP"
         ? await grammar.realizePP(adverbial)
         : adverbial?.text || await realizePart(adverbial);
@@ -170,6 +177,11 @@
       parts.push([item.frame.preposition, phrase].filter(Boolean).join(" "));
     }
     return ap.conjunction ? coordinate(parts, ap.conjunction) : (parts.join(" ") || null);
+  }
+
+  async function realizeGerund(gerund) {
+    if (gerund?.category !== "Gerund" || !gerund.lemma) return null;
+    return gerund.lemma;
   }
 
   async function realizeParticiple(participle, agreement = {}, grammaticalCase = "nominative") {
@@ -347,5 +359,5 @@
     return sentence + punctuation;
   }
 
-  root.syntaxGenerator = Object.freeze({ realizeSentence, realizeStructure, realizeVerbPhrase, realizePart, realizeAP, realizeParticiple, realizeRelativeClause });
+  root.syntaxGenerator = Object.freeze({ realizeSentence, realizeStructure, realizeVerbPhrase, realizePart, realizeAP, realizeParticiple, realizeGerund, realizeRelativeClause });
 })();

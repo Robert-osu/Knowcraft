@@ -160,6 +160,13 @@
         : stripReflexiveVerbForm(pp.present1sg)+"т"
     };
     const tense=features.tense||"present";
+    if(features.form==="imperative"||features.mood==="imperative"){
+      const explicit=pp.imperative?.[number];
+      if(explicit)return explicit;
+      if(!pp.imperativeStem)return null;
+      const value=pp.imperativeStem+(number==="plural"?"те":"");
+      return value+(reflexive?(number==="plural"||/[и]$/u.test(pp.imperativeStem)?"сь":"ся"):"");
+    }
     if(tense==="present"||tense==="future"){
       const value=present[personKey];
       if(!value)return null;
@@ -172,13 +179,6 @@
       const ending=number==="plural"?"ли":features.gender==="feminine"?"ла":features.gender==="neuter"?"ло":"л";
       const value=pp.pastStem+ending;
       return value+(reflexive?(ending==="л"?"ся":"сь"):"");
-    }
-    if(features.form==="imperative"||features.mood==="imperative"){
-      const explicit=pp.imperative?.[number];
-      if(explicit)return explicit;
-      if(!pp.imperativeStem)return null;
-      const value=pp.imperativeStem+(number==="plural"?"те":"");
-      return value+(reflexive?(number==="plural"||/[и]$/u.test(pp.imperativeStem)?"сь":"ся"):"");
     }
     return null;
   }

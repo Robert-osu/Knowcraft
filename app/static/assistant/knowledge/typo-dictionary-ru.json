@@ -1,5 +1,5 @@
 {
-  "version": 14,
+  "version": 15,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -105,6 +105,17 @@
             "form": "infinitive"
           }
         }
+      },
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "добываю",
+            "present3sg": "добывает",
+            "conjugation": "I",
+            "pastStem": "добыва",
+            "imperativeStem": "добывай"
+          }
+        }
       }
     },
     {
@@ -113,7 +124,18 @@
       "partOfSpeech": "verb",
       "verbClass": "ova",
       "presentStem": "сканир",
-      "pastStem": "сканирова"
+      "pastStem": "сканирова",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "сканирую",
+            "present3sg": "сканирует",
+            "conjugation": "I",
+            "pastStem": "сканирова",
+            "imperativeStem": "сканируй"
+          }
+        }
+      }
     },
     {
       "lemma": "сканирование",
@@ -143,7 +165,18 @@
       "verbClass": "a",
       "presentStem": "перемеща",
       "pastStem": "перемеща",
-      "reflexive": true
+      "reflexive": true,
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "перемещаюсь",
+            "present3sg": "перемещается",
+            "conjugation": "I",
+            "pastStem": "перемеща",
+            "imperativeStem": "перемещай"
+          }
+        }
+      }
     },
     {
       "lemma": "эволюция",
@@ -228,7 +261,18 @@
       "verbClass": "e",
       "presentStem": "уме",
       "pastStem": "уме",
-      "imperativeStem": "уме"
+      "imperativeStem": "уме",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "умею",
+            "present3sg": "умеет",
+            "conjugation": "I",
+            "pastStem": "уме",
+            "imperativeStem": "умей"
+          }
+        }
+      }
     },
     {
       "lemma": "работать",
@@ -271,7 +315,18 @@
       "verbClass": "a",
       "presentStem": "занима",
       "pastStem": "занима",
-      "imperativeStem": "занима"
+      "imperativeStem": "занима",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "занимаю",
+            "present3sg": "занимает",
+            "conjugation": "I",
+            "pastStem": "занима",
+            "imperativeStem": "занимай"
+          }
+        }
+      }
     },
     {
       "lemma": "выступ",
@@ -423,7 +478,18 @@
       "partOfSpeech": "verb",
       "verbClass": "a",
       "presentStem": "помога",
-      "pastStem": "помога"
+      "pastStem": "помога",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "помогаю",
+            "present3sg": "помогает",
+            "conjugation": "I",
+            "pastStem": "помога",
+            "imperativeStem": "помогай"
+          }
+        }
+      }
     },
     {
       "lemma": "разобраться",
@@ -432,7 +498,18 @@
       "verbClass": "a",
       "presentStem": "разбира",
       "pastStem": "разбира",
-      "reflexive": true
+      "reflexive": true,
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "разберусь",
+            "present3sg": "разберётся",
+            "conjugation": "I'",
+            "pastStem": "разобра",
+            "imperativeStem": "разберись"
+          }
+        }
+      }
     },
     {
       "lemma": "освоиться",
@@ -441,7 +518,18 @@
       "verbClass": "a",
       "presentStem": "осваива",
       "pastStem": "осваива",
-      "reflexive": true
+      "reflexive": true,
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "освоюсь",
+            "present3sg": "освоится",
+            "conjugation": "II",
+            "pastStem": "освои",
+            "imperativeStem": "освойся"
+          }
+        }
+      }
     },
     {
       "lemma": "сделать",
@@ -449,7 +537,18 @@
       "partOfSpeech": "verb",
       "verbClass": "a",
       "presentStem": "сдела",
-      "pastStem": "сдела"
+      "pastStem": "сдела",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "сделаю",
+            "present3sg": "сделает",
+            "conjugation": "I",
+            "pastStem": "сдела",
+            "imperativeStem": "сделай"
+          }
+        }
+      }
     },
     {
       "lemma": "выполненный",
@@ -507,7 +606,18 @@
       "partOfSpeech": "verb",
       "verbClass": "a",
       "presentStem": "переда",
-      "pastStem": "передава"
+      "pastStem": "передава",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "передаю",
+            "present3sg": "передаёт",
+            "conjugation": "I'",
+            "pastStem": "передава",
+            "imperativeStem": "передавай"
+          }
+        }
+      }
     },
     {
       "lemma": "дать",
@@ -562,7 +672,18 @@
       "partOfSpeech": "verb",
       "verbClass": "ova",
       "presentStem": "использ",
-      "pastStem": "использова"
+      "pastStem": "использова",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "использую",
+            "present3sg": "использует",
+            "conjugation": "I",
+            "pastStem": "использова",
+            "imperativeStem": "используй"
+          }
+        }
+      }
     },
     {
       "lemma": "хотеть",
@@ -626,7 +747,7 @@
     }
   ],
   "morphologySchema": {
-    "version": 6,
+    "version": 7,
     "paradigmShape": {
       "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}; optional stemAlternations.{singular|plural}.{case}, endingVariants.{singular|plural}.{case}.{unstressed|stressed}, and stressSchema",
       "adjective": "paradigm.adjective.full.{masculine|feminine|neuter|plural}.{case}; optional short, comparative and superlative",

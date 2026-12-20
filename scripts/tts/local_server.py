@@ -10,6 +10,8 @@ from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
 from xml.sax.saxutils import escape
+import re
+import unicodedata
 
 import torch
 from fastapi import FastAPI, Header, HTTPException
@@ -23,6 +25,82 @@ SAMPLE_RATE = 48_000
 SPEAKER = os.getenv("TTS_SPEAKER", "baya")
 THREADS = max(1, int(os.getenv("TTS_NUM_THREADS", "2")))
 CACHE_LIMIT = max(0, int(os.getenv("TTS_CACHE_SIZE", "48")))
+
+# Adapted text-normalization ideas and a small technical-term stress lexicon
+# from Mat-TTS v2's Apache-2.0 phonemizer.py. Baya still performs its own
+# neural stress, homograph resolution, and final tokenization.
+_LATIN_WORDS = {
+    "ai": "эйай", "api": "эйпиай", "cpu": "сипию", "gpu": "джипию",
+    "ram": "рам", "vram": "вирам", "sdk": "эсдэка", "cli": "сиэлай",
+    "ui": "юай", "ux": "юикс", "usb": "юэсби", "python": "пайтон",
+    "pytorch": "пайторч", "torch": "торч", "cuda": "куда", "onnx": "онникс",
+    "vocos": "вокос", "google": "гугл", "youtube": "ютуб", "windows": "виндоус",
+    "linux": "линукс", "macos": "макос", "telegram": "телеграм",
+    "github": "гитхаб", "huggingface": "хаггингфейс", "wifi": "вайфай",
+    "bluetooth": "блютуз", "gpt": "джипити", "llm": "элэлэм",
+    "tts": "тэтээс", "asr": "аэсэр", "mp3": "эмпи три", "wav": "вав",
+}
+_LATIN_DIGRAPHS = (
+    ("shch", "щ"), ("sch", "щ"), ("sh", "ш"), ("ch", "ч"),
+    ("zh", "ж"), ("kh", "х"), ("ts", "ц"), ("th", "з"),
+    ("ph", "ф"), ("ck", "к"), ("qu", "кв"), ("ee", "и"),
+    ("oo", "у"), ("ya", "я"), ("yu", "ю"), ("yo", "ё"), ("ye", "е"),
+)
+_LATIN_CHARS = {
+    "a": "а", "b": "б", "c": "к", "d": "д", "e": "е", "f": "ф",
+    "g": "г", "h": "х", "i": "и", "j": "дж", "k": "к", "l": "л",
+    "m": "м", "n": "н", "o": "о", "p": "п", "q": "к", "r": "р",
+    "s": "с", "t": "т", "u": "у", "v": "в", "w": "в", "x": "кс",
+    "y": "и", "z": "з",
+}
+# Force only technical terms; ordinary homographs remain Baya's responsibility.
+_STRESS_WORDS = {
+    "синтез": "с+интез", "синтеза": "с+интеза", "синтезатор": "синтез+атор",
+    "нейросеть": "нейрос+еть", "нейросети": "нейрос+ети",
+    "декодер": "дек+одер", "энкодер": "энк+одер", "вокодер": "вок+одер",
+    "кодек": "к+одек", "токен": "т+окен", "токены": "т+окены",
+    "тензор": "т+ензор", "инференс": "+инференс",
+    "датасет": "датас+ет", "чекпоинт": "чекп+оинт",
+    "промпт": "пр+омпт", "фонема": "фон+ема", "фонемы": "фон+емы",
+    "пайтон": "п+айтон", "пайторч": "пайт+орч", "вокос": "в+окос",
+    "колаб": "кол+аб", "гитхаб": "гитх+аб", "вайфай": "вайф+ай",
+    "блютуз": "блют+уз", "интерфейс": "интерф+ейс",
+    "интернет": "интерн+ет", "компьютер": "компь+ютер",
+    "контент": "конт+ент", "подкаст": "подк+аст",
+}
+_RE_LATIN = re.compile(r"[A-Za-z]+(?:-[A-Za-z]+)*")
+_RE_INVIS = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff\u00ad]")
+
+
+def _transliterate_latin(word: str) -> str:
+    value = word.lower()
+    if value in _LATIN_WORDS:
+        return _LATIN_WORDS[value]
+    for source, target in _LATIN_DIGRAPHS:
+        value = value.replace(source, target)
+    return "".join(_LATIN_CHARS.get(char, char) for char in value)
+
+
+def _normalize_text(text: str) -> str:
+    value = unicodedata.normalize("NFC", str(text))
+    value = _RE_INVIS.sub("", value)
+    value = re.sub(r"([аеёиоуыэюяАЕЁИОУЫЭЮЯ])\u0301", r"+\1", value)
+    value = value.replace("\r", " ").replace("\n", " ").replace("\t", " ")
+    value = value.replace("—", " — ").replace("–", " — ").replace("--", " — ")
+    value = re.sub(r"\.{2,}", "…", value)
+    value = value.replace(";", ",")
+    value = _RE_LATIN.sub(lambda match: _transliterate_latin(match.group(0).replace("-", "")), value)
+    value = re.sub(r"\s+([,.!?…:])", r"\1", value)
+    return re.sub(r"\s{2,}", " ", value).strip()
+
+
+def _apply_stress_overrides(text: str) -> str:
+    for word, marked in _STRESS_WORDS.items():
+        marker = marked.index("+")
+        pattern = re.compile(r"(?<![а-яё])" + re.escape(word) + r"(?![а-яё])", re.IGNORECASE)
+        text = pattern.sub(lambda match, pos=marker: match.group(0)[:pos] + "+" + match.group(0)[pos:], text)
+    return text
+
 
 _model = None
 _model_lock = threading.Lock()
@@ -68,7 +146,7 @@ def _to_wav(audio: torch.Tensor) -> bytes:
 
 
 def _synthesize(text: str) -> bytes:
-    normalized = " ".join(text.split())
+    normalized = _apply_stress_overrides(_normalize_text(text))
     cache_key = hashlib.sha256((SPEAKER + "\\0" + normalized).encode("utf-8")).hexdigest()
     if CACHE_LIMIT:
         cached = _cache.get(cache_key)

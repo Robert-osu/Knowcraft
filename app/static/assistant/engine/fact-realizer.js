@@ -751,6 +751,12 @@
       return "В одном из прошлых разговоров прозвучало: «" + statement
         + "». Это сохранённое утверждение, но оно пока не подтверждено независимо.";
     }
+    if (assessment.freshness === "review_due") {
+      return "Сведения требуют повторной проверки: " + statement + ".";
+    }
+    if (assessment.freshness === "no_current_evidence") {
+      return "Ранее были свидетельства, но сейчас нет действующих подтверждений: " + statement + ".";
+    }
 
     const label = String(assessment.reliability_label || assessment.level || "unknown").toLowerCase();
     const truth = String(assessment.truth_state || "unknown").toLowerCase();

@@ -133,7 +133,7 @@
       for (const key of ["entities", "concepts", "relations", "claims", "unresolved"]) {
         if (!Array.isArray(message.meaning[key])) errors.push("meaning." + key + " must be an array");
       }
-      for (const [index, claim] of message.meaning.claims.entries()) {
+      for (const [index, claim] of (Array.isArray(message.meaning.claims) ? message.meaning.claims : []).entries()) {
         if (!claim || typeof claim !== "object" || Array.isArray(claim)
           || !claim.provenance || typeof claim.provenance !== "object" || Array.isArray(claim.provenance)) {
           errors.push("meaning.claims[" + index + "].provenance must be an object");

@@ -2,8 +2,8 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 14;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=14";
+  const VERSION = 15;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=15";
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator

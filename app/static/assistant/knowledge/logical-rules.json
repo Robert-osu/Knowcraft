@@ -30,7 +30,7 @@
         "rationale": "This is a definitional rule: if an entity belongs to a category and that category has a defined function, the function is an intended purpose of the entity. It does not imply that the entity can already perform the function or performs it successfully.",
         "sources": [
           {
-            "reference": "Knowcraft predicate contract v1: is_a, defines_function, has_purpose"
+            "reference": "docs/knowledge-graph-predicate-contract.md"
           }
         ],
         "confidence": 1.0

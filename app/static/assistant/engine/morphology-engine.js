@@ -29,7 +29,8 @@
     if(/мя$/u.test(word))return gender&&gender!=="neuter"?null:"mya";
     if(/а$/u.test(word))return gender&&gender!=="feminine"?null:"feminine-a";
     if(/я$/u.test(word))return gender&&gender!=="feminine"?null:"feminine-ya";
-    if(/[ое]$/u.test(word))return gender&&gender!=="neuter"?null:"neuter-e";
+    if(/о$/u.test(word))return gender&&gender!=="neuter"?null:"neuter-o";
+    if(/е$/u.test(word))return gender&&gender!=="neuter"?null:"neuter-e";
     if(/й$/u.test(word))return gender&&gender!=="masculine"?null:"masculine-soft";
     if(/ь$/u.test(word))return gender==="feminine"?"feminine-soft":gender==="masculine"?"masculine-soft":null;
     if(/[бвгджзйклмнпрстфхцчшщ]$/u.test(word))return gender&&gender!=="masculine"?null:"masculine-hard";
@@ -42,7 +43,7 @@
       if(entry.gender&&!["masculine","feminine","neuter"].includes(entry.gender))return{valid:false,reason:"invalid-gender"};
       if(entry.nounClass==="mya"&&entry.gender&&entry.gender!=="neuter")return{valid:false,reason:"mya-nouns-must-be-neuter"};
       if(entry.numberRestriction&&!["singular","plural"].includes(entry.numberRestriction))return{valid:false,reason:"invalid-number-restriction"};
-      if(entry.nounClass&&!["masculine-hard","masculine-soft","feminine-a","feminine-ya","feminine-soft","neuter-e","mya","indeclinable"].includes(entry.nounClass))return{valid:false,reason:"invalid-noun-class"};
+      if(entry.nounClass&&!["masculine-hard","masculine-soft","feminine-a","feminine-ya","feminine-soft","neuter-e","neuter-o","mya","indeclinable"].includes(entry.nounClass))return{valid:false,reason:"invalid-noun-class"};
       if(!entry.nounClass&&!entry.paradigm?.noun)return{valid:false,reason:"noun-paradigm-required"};
     }
     if(entry.partOfSpeech==="verb"&&!entry.paradigm?.verb?.principalParts&&!entry.paradigm?.verb?.present&&!entry.paradigm?.verb?.past&&!entry.paradigm?.verb?.infinitive)return{valid:false,reason:"verb-principal-parts-required"};
@@ -143,21 +144,26 @@
         "feminine-a":{nominative:l,genitive:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),dative:stem+"е",accusative:stem+"у",instrumental:stem+"ой",prepositional:stem+"е"},
         "feminine-ya":{nominative:l,genitive:stem+"и",dative:stem+"и",accusative:stem+"ю",instrumental:stem+"ей",prepositional:stem+"и"},
         "feminine-soft":{nominative:l,genitive:stem+"и",dative:stem+"и",accusative:l,instrumental:stem+"ью",prepositional:stem+"и"},
-        "neuter-e":{nominative:l,genitive:stem+"я",dative:stem+"ю",accusative:l,instrumental:stem+"ем",prepositional:stem+"и"}
+        "neuter-e":{nominative:l,genitive:stem+"я",dative:stem+"ю",accusative:l,instrumental:stem+"ем",prepositional:stem+"и"},
+        "neuter-o":{nominative:l,genitive:stem+"а",dative:stem+"у",accusative:l,instrumental:stem+"ом",prepositional:stem+"е"}
       };
       const baseForm=tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);
       return baseForm?applyNounStemAndEndingMetadata(entry,n,c,baseForm):null;
     }
     if (n!=="plural") return null;
     const stem=l.slice(0,-1), sibilant=/[гкхжчшщц]$/u.test(l), genitiveSibilant=/[жчшщ]$/u.test(l);
-    const genitivePlural=l+(genitiveSibilant?"ей":"ов");
+    let genitivePlural=l+(genitiveSibilant?"ей":"ов");
+    if(entry.nounClass==="masculine-soft"&&l.endsWith("й"))genitivePlural=stem+"ев";
+    if(entry.nounClass==="feminine-ya"&&l.endsWith("ья"))genitivePlural=stem+"ей";
+    if(entry.nounClass==="feminine-ya"&&l.endsWith("ия"))genitivePlural=stem+"й";
     const tables={
       "masculine-hard":{nominative:l+(sibilant?"и":"ы"),genitive:genitivePlural,dative:l+"ам",accusative:anim?genitivePlural:l+(sibilant?"и":"ы"),instrumental:l+"ами",prepositional:l+"ах"},
       "masculine-soft":{nominative:stem+"и",genitive:stem+"ей",dative:stem+"ям",accusative:anim?stem+"ей":stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
       "feminine-a":{nominative:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),genitive:stem,dative:stem+"ам",accusative:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),instrumental:stem+"ами",prepositional:stem+"ах"},
       "feminine-ya":{nominative:stem+"и",genitive:stem+"й",dative:stem+"ям",accusative:stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
       "feminine-soft":{nominative:stem+"и",genitive:stem+"ей",dative:stem+"ям",accusative:stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},
-      "neuter-e":{nominative:stem+"я",genitive:stem+"й",dative:stem+"ям",accusative:stem+"я",instrumental:stem+"ями",prepositional:stem+"ях"}
+      "neuter-e":{nominative:stem+"я",genitive:stem+"й",dative:stem+"ям",accusative:stem+"я",instrumental:stem+"ями",prepositional:stem+"ях"},
+      "neuter-o":{nominative:stem+"а",genitive:stem,dative:stem+"ам",accusative:stem+"а",instrumental:stem+"ами",prepositional:stem+"ах"}
     };
     const baseForm=tables[entry.nounClass]?.[c] || (c==="nominative"?l:null);
     return baseForm?applyNounStemAndEndingMetadata(entry,n,c,baseForm):null;

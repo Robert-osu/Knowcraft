@@ -169,7 +169,7 @@ async function run() {
   assert.equal(grammar.mkPP(grammar.mkPrep("к", "dative"), null), null);
   const go = await grammar.getVerb("помогать");
   const withAdjunct = grammar.mkVP(go, [robotNP], { adverbials: [toProject] });
-  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, withAdjunct))),
+  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, withAdjunct)),
     "Я к проекту помогаю роботу.");
   const modified = grammar.mkModCN(grammar.mkCN(grammar.mkN("робот", lexicon.робот)), toProject);
   assert.equal(await grammar.realizeNP(grammar.mkNP(modified)), "робот к проекту");

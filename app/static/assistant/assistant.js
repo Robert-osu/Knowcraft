@@ -1,6 +1,8 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
+  const handlerInstanceId = "assistant-" + ((root.__assistantInstanceSequence = (root.__assistantInstanceSequence || 0) + 1));
+  let handlerInvocation = 0;
   const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-5";
   const identity = Object.freeze({ name: "Комплекс", projectName: "Knowcraft" });
   root.identity = identity;
@@ -389,11 +391,17 @@
       corrections: [],
       intent: null,
       searchQuestion: null,
-      answer: null
+      answer: null,
+      handlerInstanceId,
+      handlerInvocation: ++handlerInvocation,
+      requestId: null,
+      earlyGreetingChecked: false,
+      earlyGreetingMatched: false
     };
     const currentRequest = Number.isInteger(event.detail?.requestId)
       ? event.detail.requestId
       : ++requestId;
+    updateDiagnostic({ requestId: currentRequest });
 
     // Exact emergency stop always wins over typo correction and all dialogue routing.
     if (isStopCommand(question)) {
@@ -417,7 +425,13 @@
     // Handle them before typo correction and context restoration to keep the reply instant.
     const greetingText = question.toLocaleLowerCase("ru").replace(/ё/g, "е")
       .replace(/[^а-яa-z]+/gi, " ").trim().replace(/\s+/g, " ");
-    if (/^(?:привет|приветик|здравствуй|здравствуйте|хай|хей|доброе утро|добрый день|добрый вечер)$/.test(greetingText)) {
+    const greetingMatched = /^(?:привет|приветик|здравствуй|здравствуйте|хай|хей|доброе утро|добрый день|добрый вечер)$/.test(greetingText);
+    updateDiagnostic({
+      earlyGreetingChecked: true,
+      earlyGreetingMatched: greetingMatched,
+      earlyGreetingNormalized: greetingText
+    });
+    if (greetingMatched) {
       pendingUnverifiedAnswer = null;
       const answer = "Привет! Я на связи. Можешь спросить меня о Knowcraft или просто поболтать.";
       updateDiagnostic({
@@ -767,7 +781,8 @@
     const warmup = async () => {
       try {
         const baseKnowledge = await root.knowledgeService.loadKnowledge();
-        const skillDefinitions = await root.knowledgeService.loadSkillDefinitions();
+        const skillDefinitions = (await root.knowledgeService.loadSkillDefinitions())
+          .filter(definition => definition.status === "active");
         const searchableKnowledge = root.knowledgeService.addSkillKnowledge(baseKnowledge, skillDefinitions);
         await root.prepareKnowledgeSearch(searchableKnowledge);
         // Keep the embedding worker/model warm even when passage vectors were

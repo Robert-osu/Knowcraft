@@ -160,10 +160,18 @@
         text = question ? ", " + question.replace(/[?]+$/u, "") : null;
       } else if (frame.category === "AP") {
         text = await realizeAP(complement, agreement, frame.case || "nominative");
+      } else if (complement.category === "IP") {
+        text = await grammar.realizeIP(complement, frame.case);
+      } else if (complement.category === "RP") {
+        text = await morphology.inflect?.(complement.lemma || "который", {
+          partOfSpeech: "adjective", case: frame.case || complement.grammaticalCase || "nominative",
+          number: agreement.number || "singular", gender: agreement.gender || "masculine",
+          animate: agreement.animacy === "animate"
+        });
       } else {
         text = await grammar.realizeNP(complement, frame.case);
-        if (text && frame.preposition) text = frame.preposition + " " + text;
       }
+      if (text && frame.preposition) text = frame.preposition + " " + text;
       if (!text) return null;
       complementTexts.push(text);
     }
@@ -489,7 +497,9 @@
       if (!complement) return null;
       predicate = clause.predicate.copula === "dash" ? "— " + complement : complement;
     } else if (["VP", "ConjVP"].includes(clause.predicate.category)) {
-      const agreement = clause.subject?.agreement || { person: 2, number: "singular", gender: "masculine" };
+      const agreement = clause.subject?.agreement || (clause.subject?.category === "SC"
+        ? { person: 3, number: "singular", gender: "neuter" }
+        : { person: 2, number: "singular", gender: "masculine" });
       const predicateStructure = inheritClauseFeatures(clause.predicate, clause.features, grammar);
       if (!predicateStructure) return null;
       predicate = await realizeVerbPhrase(predicateStructure, agreement);

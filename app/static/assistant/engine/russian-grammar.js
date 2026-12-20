@@ -295,9 +295,44 @@
   }
 
 
-  function realizeDeterminer(determiner, agreement, grammaticalCase, animate) {
-    const number = agreement.number || "singular";
+  async function realizeDeterminer(determiner, agreement, grammaticalCase, animate) {
+    const number = agreement.number || determiner?.agreement?.number || "singular";
     const gender = agreement.gender || "masculine";
+    if (determiner?.quant) {
+      const quant = determiner.quant;
+      const numeral = determiner.numeral;
+      const ordinal = determiner.ordinal;
+      const pieces = [];
+      if (numeral?.surface) pieces.push(numeral.surface);
+      else if (numeral?.value != null) {
+        const value = Number(numeral.value);
+        const forms = CARDINALS[value];
+        if (forms) pieces.push(forms[gender] || forms.plural);
+        else return null;
+      }
+      if (quant.kind !== "definite-article" && quant.kind !== "indefinite-article") {
+        const form = quant.forms?.[number === "plural" ? "plural" : gender]
+          || quant.forms?.[gender] || quant.forms?.default;
+        const inflected = form || (quant.lemma === "этот" || quant.lemma === "мой"
+          ? realizeDeterminer({ lemma: quant.lemma }, agreement, grammaticalCase, animate)
+          : quant.lemma ? await root.morphologyEngine?.inflect?.(quant.lemma, {
+            partOfSpeech: "adjective", case: grammaticalCase, number, gender, animate
+          }) : null);
+        if (!inflected) return null;
+        pieces.push(inflected);
+      }
+      if (ordinal) {
+        if (ordinal.surface) pieces.push(ordinal.surface);
+        else if (ordinal.kind === "superlative" && ordinal.value) {
+          const value = await root.morphologyEngine?.inflect?.(String(ordinal.value), {
+            partOfSpeech: "adjective", degree: "superlative", case: grammaticalCase, number, gender, animate
+          });
+          if (!value) return null;
+          pieces.push(value);
+        } else return null;
+      }
+      return pieces.join(" ");
+    }
     const tables = {
       "этот": { singular: { masculine: { nominative: "этот", genitive: "этого", dative: "этому", accusative: animate ? "этого" : "этот", instrumental: "этим", prepositional: "этом" }, feminine: { nominative: "эта", genitive: "этой", dative: "этой", accusative: "эту", instrumental: "этой", prepositional: "этой" }, neuter: { nominative: "это", genitive: "этого", dative: "этому", accusative: "это", instrumental: "этим", prepositional: "этом" } }, plural: { all: { nominative: "эти", genitive: "этих", dative: "этим", accusative: animate ? "этих" : "эти", instrumental: "этими", prepositional: "этих" } } },
       "мой": { singular: { masculine: { nominative: "мой", genitive: "моего", dative: "моему", accusative: animate ? "моего" : "мой", instrumental: "моим", prepositional: "моём" }, feminine: { nominative: "моя", genitive: "моей", dative: "моей", accusative: "мою", instrumental: "моей", prepositional: "моей" }, neuter: { nominative: "моё", genitive: "моего", dative: "моему", accusative: "моё", instrumental: "моим", prepositional: "моём" } }, plural: { all: { nominative: "мои", genitive: "моих", dative: "моим", accusative: animate ? "моих" : "мои", instrumental: "моими", prepositional: "моих" } } }
@@ -516,7 +551,7 @@
     });
     if (!suppliedFeatures) return null;
     const agreement = suppliedFeatures;
-    const number = agreement.number || source?.number || "singular";
+    const number = agreement.number || source?.agreement?.number || source?.determiner?.agreement?.number || source?.numeral?.number || source?.number || "singular";
     return node("NP", {
       cn,
       pronoun,
@@ -1144,6 +1179,19 @@
   async function realizeNP(np, grammaticalCase = null) {
     if (np?.category !== "NP") return null;
     const targetCase = validCase(grammaticalCase || np.grammaticalCase || "nominative");
+    if (np.detOnly) {
+      return await realizeDeterminer(np.detOnly, np.agreement, targetCase, np.animate);
+    }
+    if (np.properName) {
+      const form = np.properName.forms?.[targetCase];
+      if (form) return form;
+      return targetCase === "nominative" ? np.properName.text : null;
+    }
+    if (np.quantity) {
+      const value = np.quantity.surface || String(np.quantity.value ?? "");
+      const unit = np.unit.text || np.unit.lemma || "";
+      return value && unit ? value + " " + unit : null;
+    }
     if (np.reflexivePronoun) {
       return ({ nominative: "себя", genitive: "себя", dative: "себе", accusative: "себя", instrumental: "собой", prepositional: "себе" })[targetCase] || null;
     }
@@ -1221,7 +1269,7 @@
     let realized = String(await morphology.realizePhrase(parts) || "").trim();
     if (!realized) return null;
     if (np.cn?.determiner) {
-      const determiner = realizeDeterminer(np.cn.determiner, np.agreement, targetCase, np.animate);
+      const determiner = await realizeDeterminer(np.cn.determiner, np.agreement, targetCase, np.animate);
       if (!determiner) return null;
       realized = determiner + " " + realized;
     }
@@ -1238,6 +1286,35 @@
           : await root.syntaxGenerator?.realizeAP(modifier, np.agreement, targetCase);
       if (!text) return null;
       realized += " " + text;
+    }
+    for (const predeterminer of np.predeterminers || []) {
+      const form = predeterminer.forms?.[np.agreement.number === "plural" ? "plural" : np.agreement.gender]
+        || predeterminer.forms?.default || predeterminer.lemma;
+      if (!form) return null;
+      realized = form + " " + realized;
+    }
+    for (const modifier of np.postModifiers || []) {
+      const text = modifier.category === "PP" ? await realizePP(modifier)
+        : modifier.category === "Participle" ? await root.syntaxGenerator?.realizeParticiple(modifier, np.agreement, targetCase)
+        : modifier.category === "Adv" ? modifier.text
+        : null;
+      if (!text) return null;
+      realized += (modifier.extended ? ", " : " ") + text;
+    }
+    for (const apposition of np.cn?.appositions || []) {
+      const text = await realizeNP(apposition, targetCase);
+      if (!text) return null;
+      realized += " " + text;
+    }
+    for (const sentence of np.cn?.sententialComplements || []) {
+      const text = await root.syntaxGenerator?.realizeStructure?.(sentence, true);
+      if (!text) return null;
+      realized += ", " + text;
+    }
+    if (np.countedBy) {
+      const count = await realizeDeterminer(np.countedBy, np.countedBy.agreement || {}, targetCase, false);
+      if (!count) return null;
+      realized = count + " " + np.partitiveMarker + " " + realized;
     }
     for (const relativeClause of np.cn?.relativeClauses || []) {
       const text = await root.syntaxGenerator?.realizeRelativeClause(relativeClause, np.agreement);

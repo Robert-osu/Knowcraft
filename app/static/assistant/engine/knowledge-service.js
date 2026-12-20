@@ -1460,10 +1460,12 @@
         }
       },
       knowledgeEvidence: {
-        decision: "answer",
-        confidence: 0.94,
-        reason: questionIntent ? "verified-graph-facts-selected-by-question-intent" : "verified-graph-facts-composed",
-        level: "high"
+        decision: logicalComposition?.reliability?.score == null ? "unknown" : "answer",
+        confidence: logicalComposition?.reliability?.score ?? 0,
+        reason: questionIntent
+          ? "graph-facts-selected-by-question-intent-and-evidence-reliability"
+          : "graph-facts-composed-with-evidence-reliability",
+        level: logicalComposition?.reliability?.reliability_label || "unknown"
       },
       method: "knowledge-graph-compositional-generation",
       graphSelectedFacts: uniqueFacts.map(fact => fact.id)
@@ -1481,6 +1483,7 @@
   }
 
   async function findAnswer(question, knowledge, context = {}) {
+    factReliabilityCache.clear();
     const parsedQuestionLogic = parseQuestionLogic(question);
     let proofTree = context.logicProofTree || null;
     let proofFormula = null;
@@ -1507,10 +1510,10 @@
             }
           },
           knowledgeEvidence: {
-            decision: "answer",
-            confidence: proofFormula?.evaluation?.truth === "unknown" ? 0.35 : 0.95,
-            reason: "logical-proof-realized-from-source-facts",
-            level: proofFormula?.evaluation?.truth === "unknown" ? "low" : "high"
+            decision: logicalAnswer.reliability?.score == null ? "unknown" : "answer",
+            confidence: logicalAnswer.reliability?.score ?? 0,
+            reason: "logical-proof-realized-from-source-facts-and-evidence-reliability",
+            level: logicalAnswer.reliability?.reliability_label || "unknown"
           },
           method: "logic-proof-fact-realization"
         };

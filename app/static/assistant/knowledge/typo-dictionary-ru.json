@@ -1,5 +1,5 @@
 {
-  "version": 21,
+  "version": 22,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -804,15 +804,15 @@
             "present3sg": "пишет",
             "present3sgStem": "пиш",
             "conjugation": "I",
-            "past": {
+            "imperative": {
+              "singular": "пиши",
+              "plural": "пишите"
+            },
+            "pastForms": {
               "masculine": "писал",
               "feminine": "писала",
               "neuter": "писало",
               "plural": "писали"
-            },
-            "imperative": {
-              "singular": "пиши",
-              "plural": "пишите"
             }
           }
         }
@@ -831,15 +831,15 @@
             "present3sg": "любит",
             "present3sgStem": "люб",
             "conjugation": "II",
-            "past": {
+            "imperative": {
+              "singular": "люби",
+              "plural": "любите"
+            },
+            "pastForms": {
               "masculine": "любил",
               "feminine": "любила",
               "neuter": "любило",
               "plural": "любили"
-            },
-            "imperative": {
-              "singular": "люби",
-              "plural": "любите"
             }
           }
         }
@@ -866,15 +866,15 @@
               "2-plural": "жжёте",
               "3-plural": "жгут"
             },
-            "past": {
+            "imperative": {
+              "singular": "жги",
+              "plural": "жгите"
+            },
+            "pastForms": {
               "masculine": "жёг",
               "feminine": "жгла",
               "neuter": "жгло",
               "plural": "жгли"
-            },
-            "imperative": {
-              "singular": "жги",
-              "plural": "жгите"
             }
           }
         }

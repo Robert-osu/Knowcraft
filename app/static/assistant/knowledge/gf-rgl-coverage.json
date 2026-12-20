@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 25,
+  "version": 26,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -69,8 +69,6 @@
       "Minor noun cases are supported by the paradigm schema but are not yet populated in the current lexicon.",
       "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated.",
       "Verb principalParts support GF I/I'/II present endings and explicit past/imperative stems. Future tense now selects analytic быть + infinitive for imperfectives and synthetic personal forms for perfectives; perfective forms are not exposed as present tense. Complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
-      "GF past-stem selection for conjugation types 7, 8 and 9 plus consonant-final infinitive stems is implemented. Type 3 Deg alternation is not generated without validated lexical override; complete Zaliznyak index coverage remains incomplete.",
-      "GF active-present participles and imperfective gerunds are generated from principal parts; passive-past participles require explicit transitivity and conjugation metadata, while perfective gerunds retain class-specific exceptions. Active-past participles and passive-present participles are not provided by the current GF makeVerb record.",
       "Russian PassV2 and ReflVP constructions are represented in the typed grammar. Reflexive passive forms are generated from finite verb forms; passive agent phrases and the complete GF passive paradigm remain incomplete.",
       "Passive GF coverage is partial: PassV2 reflexive passive forms and ReflVP reflexive objects are implemented, but passive agent phrases, full voice alternations, and slash-complement generality are not.",
       "Verb valency now has typed VQ/V2Q and VPSlash gap constructions for V2/V3/V2V/V2S/V2Q/V2A, plus ComplSlash, SlashVV, ReflVP, and VP/VPSlash adverbial attachment. VPSlashPrep gap completion and full lexical valency coverage remain incomplete.",
@@ -84,7 +82,9 @@
       "Slash extraction currently handles NP gaps and a bounded prepositional path. Embedded SSlash extraction and general slash-complement composition are still partial.",
       "Relative clauses support subject, object, prepositional and adverbial gaps. RelCl uses a simplified Russian 'такой, что' realization and does not yet reproduce the complete ResRus agreement paradigm.",
       "Sentence modifiers and subordinate clauses are structurally represented; full punctuation, intonation, and every Temp/Pol combination have not been validated against GF.",
-      "Imperfective future is realized as a multiword auxiliary construction; token-level analyzeWord does not yet analyze the full auxiliary phrase as one syntactic unit. Irregular lexical paradigms must supply explicit forms when they do not follow the productive principal-part model."
+      "Imperfective future is realized as a multiword auxiliary construction; token-level analyzeWord does not yet analyze the full auxiliary phrase as one syntactic unit. Irregular lexical paradigms must supply explicit forms when they do not follow the productive principal-part model.",
+      "Past verb forms accept validated lexical pastForms and pastStems in principalParts; legacy past/pastStem fields remain supported. Derived perfective gerunds use explicit masculine past forms when available, and explicit null derivative values suppress unsupported forms.",
+      "Derived participles and gerunds still require lexical overrides for irregular stem changes and class-specific forms; complete productive coverage of all Russian participle and gerund classes is not implemented."
     ]
   },
   "measurement": {
@@ -127,7 +127,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 25,
       "lexiconEntries": 68,
-      "lexiconVersion": 21,
+      "lexiconVersion": 22,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -135,7 +135,7 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 6,
+      "version": 7,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
@@ -153,6 +153,11 @@
         "I",
         "I'",
         "II"
+      ],
+      "supportedVerbParadigmFeatures": [
+        "person-specific present forms and stems",
+        "gender/number-specific past forms and stems",
+        "explicit derived-form overrides"
       ]
     }
   },
@@ -249,6 +254,17 @@
       "limitations": [
         "Person-specific stem metadata is lexical input, not automatic phonological inference; irregular alternations must be supplied by the lexicon.",
         "The supported I, I' and II models cover common productive patterns but do not reproduce every GF conjugation type, stress alternation or irregular verb."
+      ]
+    },
+    {
+      "version": 26,
+      "modules": [
+        "Russian morphology / past and derived verb paradigms"
+      ],
+      "summary": "Unified lexical representation for gender/number-specific past forms and past stems; added validation and builder support; migrated representative irregular past paradigms to pastForms; derived perfective gerunds now use explicit masculine past forms, and explicit null values suppress unsupported derivatives.",
+      "limitations": [
+        "Legacy past and pastStem fields remain accepted for compatibility; new entries should prefer pastForms/pastStems.",
+        "Derived participles and gerunds still require explicit lexical alternations where productive rules are insufficient; this is not complete GF/Russian participle coverage."
       ]
     }
   ]

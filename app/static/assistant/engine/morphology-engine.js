@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=31";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=32";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -56,6 +56,15 @@
         if(values!==undefined&&(!values||typeof values!=="object"||Array.isArray(values)))return{valid:false,reason:"invalid-"+field};
         if(values&&Object.entries(values).some(([key,value])=>!validKeys.includes(key)||typeof value!=="string"||!value.trim()))return{valid:false,reason:"invalid-"+field};
       }
+      const pastForms=pp.pastForms;
+      if(pastForms!==undefined&&(!pastForms||typeof pastForms!=="object"||Array.isArray(pastForms)))return{valid:false,reason:"invalid-pastForms"};
+      if(pastForms&&Object.entries(pastForms).some(([key,value])=>!["masculine","feminine","neuter","plural"].includes(key)||typeof value!=="string"||!value.trim()))return{valid:false,reason:"invalid-pastForms"};
+      const pastStems=pp.pastStems;
+      if(pastStems!==undefined&&(!pastStems||typeof pastStems!=="object"||Array.isArray(pastStems)))return{valid:false,reason:"invalid-pastStems"};
+      if(pastStems&&Object.entries(pastStems).some(([key,value])=>!["masculine","common"].includes(key)||typeof value!=="string"||!value.trim()))return{valid:false,reason:"invalid-pastStems"};
+      const derivatives=pp.derivatives;
+      if(derivatives!==undefined&&(!derivatives||typeof derivatives!=="object"||Array.isArray(derivatives)))return{valid:false,reason:"invalid-derivatives"};
+      if(derivatives&&Object.entries(derivatives).some(([key,value])=>!["activePresentStem","passivePastFullStem","passivePastShortStem","gerundImperfective","gerundPerfective"].includes(key)||(value!==null&&(typeof value!=="string"||!value.trim()))))return{valid:false,reason:"invalid-derivatives"};
     }
     const verbAspect=entry.paradigm?.verb?.aspect||entry.paradigm?.verb?.principalParts?.aspect||entry.aspect;
     if(entry.partOfSpeech==="verb"&&verbAspect!==undefined&&!["imperfective","perfective"].includes(verbAspect))return{valid:false,reason:"invalid-verb-aspect"};
@@ -80,6 +89,9 @@
     const principalParts=options.principalParts?{...options.principalParts}:null;
     if(principalParts&&options.presentForms)principalParts.presentForms={...options.presentForms};
     if(principalParts&&options.presentStems)principalParts.presentStems={...options.presentStems};
+    if(principalParts&&options.pastForms)principalParts.pastForms={...options.pastForms};
+    if(principalParts&&options.pastStems)principalParts.pastStems={...options.pastStems};
+    if(principalParts&&options.derivatives)principalParts.derivatives={...options.derivatives};
     const paradigm={...(options.forms||{}),...(principalParts?{principalParts}:{}),...(options.aspect?{aspect:options.aspect}:{})};
     const entry={lemma:norm(lemma),partOfSpeech:"verb",reflexive:Boolean(options.reflexive||/(?:ся|сь)$/u.test(norm(lemma))),paradigm:{verb:paradigm},category:options.category||"general"};
     return validateLexicalEntry(entry).valid?entry:null;
@@ -307,11 +319,14 @@
       return value+(reflexive?((person===1&&number==="singular")||(person===2&&number==="plural")?"сь":"ся"):"");
     }
     if(tense==="past"){
-      const explicit=pp.past?.[number==="plural"?"plural":features.gender||"masculine"];
+      const pastGender=number==="plural"?"plural":features.gender||"masculine";
+      const explicit=pp.pastForms?.[pastGender]||pp.past?.[pastGender];
       if(explicit)return explicit;
-      const stems=pp.pastStem
-        ? {masculine:pp.pastMasculineStem||pp.pastStem+"л",common:pp.pastStem}
-        : gfPastStems(entry,pp);
+      const stems=pp.pastStems
+        ? {masculine:pp.pastStems.masculine||pp.pastStems.common,common:pp.pastStems.common||pp.pastStems.masculine}
+        : pp.pastStem
+          ? {masculine:pp.pastMasculineStem||pp.pastStem+"л",common:pp.pastStem}
+          : gfPastStems(entry,pp);
       if(!stems)return null;
       const gender=number==="plural"?"plural":features.gender||"masculine";
       const value=gender==="masculine"?stems.masculine:stems.common+(gender==="feminine"?"ла":gender==="neuter"?"ло":"ли");
@@ -432,7 +447,7 @@
         }};
       }
     }
-    if(typeof explicit.gerundImperfective==="string")derived.gerund.imperfective=explicit.gerundImperfective;
+    if(Object.prototype.hasOwnProperty.call(explicit,"gerundImperfective"))derived.gerund.imperfective=typeof explicit.gerundImperfective==="string"?explicit.gerundImperfective:null;
     else if(pp.present1sg&&pp.present3sg){
       const ct=Number(pp.conjugationType||0),infStem=pp.infinitiveStem||String(entry.lemma).replace(/(?:ся|сь)$/u,"").replace(/(?:ть|ти|чь)$/u,"");
       const conjugation=pp.conjugation||"I";
@@ -442,10 +457,11 @@
       const gerund=ct===13?infStem+"я":stem+(/[жшчщ]$/u.test(stem)?"а":"я");
       derived.gerund.imperfective=gerund+(reflexive?"сь":"");
     }
-    if(typeof explicit.gerundPerfective==="string")derived.gerund.perfective=explicit.gerundPerfective;
+    if(Object.prototype.hasOwnProperty.call(explicit,"gerundPerfective"))derived.gerund.perfective=typeof explicit.gerundPerfective==="string"?explicit.gerundPerfective:null;
     else if(pp.present1sg&&pp.present3sg){
-      const past=gfPastStems(entry,pp)?.masculine;
-      if(past)derived.gerund.perfective=(past.endsWith("л")?past.slice(0,-1)+"вши":past+"ши")+(reflexive?"сь":"");
+      const pastForm=pp.pastForms?.masculine||pp.past?.masculine||entry.paradigm?.verb?.past?.masculine;
+      const pastStem=pastForm?stripReflexiveVerbForm(pastForm):(pp.pastStems?.masculine||gfPastStems(entry,pp)?.masculine);
+      if(pastStem)derived.gerund.perfective=(pastStem.endsWith("л")?pastStem.slice(0,-1)+"вши":pastStem+"ши")+(reflexive?"сь":"");
     }
     return derived;
   }

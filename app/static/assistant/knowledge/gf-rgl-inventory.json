@@ -44,6 +44,24 @@
         "path": "src/russian/ParamRus.gf",
         "blobSha": "5421e3db68b0578e25f22aad07366c9fc0f7fbf"
       }
+    ],
+    "abstractGrammarPath": "src/abstract/Grammar.gf",
+    "abstractGrammarBlobSha": "8bb5ac42023b9bab6974a8a40d6d372eda3857f3",
+    "typeSystemModules": [
+      {
+        "name": "Common",
+        "abstractPath": "src/abstract/Common.gf",
+        "abstractBlobSha": "c56f73bf8df76233a507324f60b0bbddc6531f7b",
+        "concreteImplementation": "CommonX imported by CatRus"
+      },
+      {
+        "name": "Cat",
+        "abstractPath": "src/abstract/Cat.gf",
+        "abstractBlobSha": "72bd5f583bfbc2c44d54c41fe8b22272ccb47dda",
+        "concreteModule": "CatRus",
+        "concretePath": "src/russian/CatRus.gf",
+        "concreteBlobSha": "30483b2fd7a492a84f1205055da5497059b696d5"
+      }
     ]
   },
   "categories": [

@@ -106,7 +106,15 @@
         renderAssistantFrame(assistantFrameCount - 1);
         return;
       }
+      const wasThinking = assistantDialogText.classList.contains("is-thinking");
       assistantDialogText.classList.remove("is-thinking");
+      // A completed silent turn has no assistant-message event to replace the
+      // temporary "Думаю" bubble. Clear and hide only that temporary state;
+      // a real response is rendered by handleAssistantMessage separately.
+      if (wasThinking) {
+        assistantDialogText.textContent = "";
+        setAssistantDialogVisible(false);
+      }
     }
 
     function handleAssistantThinking(event) {

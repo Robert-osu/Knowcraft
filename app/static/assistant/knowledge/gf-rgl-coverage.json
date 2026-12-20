@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 32,
+  "version": 33,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -348,6 +348,18 @@
       "limitations": [
         "Complex punctuation interactions between nested coordinated subordinate clauses remain a separate task.",
         "Semantic relation metadata remains descriptive and does not independently prove causality, factuality, or temporal ordering."
+      ]
+    },
+    {
+      "version": 33,
+      "modules": [
+        "Russian syntax / temporal subordinate clauses / conditional agreement / clause realization"
+      ],
+      "summary": "Shared adverbial-clause interpretation applies to VP and sentence attachments. Conditional metadata records expected protasis/apodosis patterns and canonical versus noncanonical 'если бы' combinations. Shared realization preparation applies past indicative after 'если бы' in both attachment positions without mutating the source AST.",
+      "limitations": [
+        "Conditional pattern labels are descriptive and do not reject noncanonical but potentially valid discourse patterns.",
+        "Temporal conjunctions annotate event ordering but do not automatically rewrite tense or aspect; context is required.",
+        "Counterfactuality is not inferred solely from past tense."
       ]
     }
   ]

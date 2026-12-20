@@ -1123,7 +1123,10 @@
         moodAgreement: subordinateFeatures.mood && matrixFeatures?.mood
           ? subordinateFeatures.mood === matrixFeatures.mood ? "aligned" : "mixed"
           : "undetermined",
-        automaticMoodAdjustment: "none"
+        expectedProtasis: adverbial.conjunction === "если бы" ? Object.freeze({ mood: "indicative", tense: "past", particle: "бы" }) : Object.freeze({ mood: "indicative", tense: "context-dependent" }),
+        expectedApodosis: adverbial.conditionType === "open" ? Object.freeze(["indicative", "imperative", "conditional"]) : Object.freeze(["conditional"]),
+        canonicalPattern: adverbial.conjunction === "если бы" ? matrixFeatures?.mood === "conditional" ? "canonical-counterfactual" : matrixFeatures?.mood ? "noncanonical-apodosis" : "underspecified" : subordinateFeatures.mood && subordinateFeatures.mood !== "indicative" ? "noncanonical-protasis" : "open-condition",
+        automaticMoodAdjustment: "subordinate-if-by-rendering-only"
       })
     });
   }
@@ -1158,11 +1161,16 @@
     return mkComplSlash(slash, reflexiveObject);
   }
 
+  function interpretAdverbialClause(adverbial, matrixFeatures = {}) {
+    if (adverbial?.category !== "AdvCl") return adverbial;
+    return interpretComparisonResultClause(interpretPurposeClause(interpretDiscourseClause(
+      interpretConditionalClause(interpretTemporalClause(adverbial, matrixFeatures), matrixFeatures), matrixFeatures
+    ), matrixFeatures), matrixFeatures);
+  }
+
   function mkAdvVP(vp, adverb, options = {}) {
     if (vp?.category !== "VP" || !["Adv", "PP", "AdvCl", "Gerund"].includes(adverb?.category)) return null;
-    const item = adverb.category === "AdvCl"
-      ? interpretComparisonResultClause(interpretPurposeClause(interpretDiscourseClause(interpretConditionalClause(interpretTemporalClause(adverb, vp.features), vp.features), vp.features), vp.features), vp.features)
-      : adverb;
+    const item = adverb.category === "AdvCl" ? interpretAdverbialClause(adverb, vp.features) : adverb;
     return node("VP", { ...vp, adverbials: Object.freeze([...(vp.adverbials || []), item]) });
   }
   function mkExtAdvVP(vp, adverb) {
@@ -1560,8 +1568,10 @@
     const config = typeof options === "boolean" ? { extended: options } : options || {};
     const position = config.position || "initial";
     if (!["initial", "final"].includes(position)) return null;
+    const matrixFeatures = sentence.clause?.features || {};
+    const interpreted = adverb.category === "AdvCl" ? interpretAdverbialClause(adverb, matrixFeatures) : adverb;
     return node("S", { ...sentence, sentenceModifiers: Object.freeze([...(sentence.sentenceModifiers || []), {
-      adverb, extended: adverb.category === "AdvCl" || Boolean(config.extended), position
+      adverb: interpreted, extended: interpreted.category === "AdvCl" || Boolean(config.extended), position
     }]) });
   }
   function mkExtAdvS(adverb, sentence) { return mkAdvS(adverb, sentence, { extended: true }); }
@@ -1912,7 +1922,7 @@
     mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumeralConstructor, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
     mkStructuralWord, mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
     validateGerundControl,
-    resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation,
+    resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation, interpretAdverbialClause,
     resolveComparisonRelation, resolveResultRelation,
     mkTense, mkAnteriority, mkTTAnt, mkPolarity, mkImpersCl, mkGenericCl, mkProgrVP,
     mkUttS, mkUttQS, mkUttImp, mkUttIP, mkUttIAdv, mkUttNP, mkUttAdv, mkUttVP, mkUttCN, mkUttCard, mkUttAP, mkUttInterj, mkNoPConj, mkPConjConj, mkNoVoc, mkVocNP, mkPhrUtt, mkTEmpty, mkTFullStop, mkTQuestMark, mkTExclMark,

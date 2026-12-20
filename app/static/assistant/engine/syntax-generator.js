@@ -101,20 +101,8 @@
     const adverbials = [];
     for (const adverbial of vp.adverbials) {
       if (adverbial?.category === "AdvCl") {
-        let subordinate = adverbial.sentence;
-        if (adverbial.conjunction === "если бы") {
-          const clause = subordinate?.clause;
-          if (!clause) return null;
-          const features = grammar.mergeFeatures
-            ? grammar.mergeFeatures(clause.features, { mood: "indicative", tense: "past" })
-            : { ...(clause.features || {}), mood: "indicative", tense: "past" };
-          if (!features) return null;
-          const predicate = clause.predicate?.category === "VP"
-            ? { ...clause.predicate, features: grammar.mergeFeatures(clause.predicate.features, { mood: "indicative", tense: "past" }) }
-            : clause.predicate;
-          if (clause.predicate?.category === "VP" && !predicate.features) return null;
-          subordinate = { ...subordinate, clause: { ...clause, features, predicate } };
-        }
+        const subordinate = prepareAdverbialClause(adverbial);
+        if (!subordinate) return null;
         const clauseText = await realizeStructure(subordinate, true);
         if (!clauseText) return null;
         adverbials.push(", " + adverbial.conjunction + " " + clauseText);
@@ -468,8 +456,22 @@
     return predicate;
   }
 
+  function prepareAdverbialClause(adverbial) {
+    const subordinate = adverbial?.sentence;
+    if (!subordinate || adverbial.conjunction !== "если бы") return subordinate;
+    const clause = subordinate.clause;
+    if (!clause) return null;
+    const grammar = root.russianGrammar;
+    const features = grammar.mergeFeatures ? grammar.mergeFeatures(clause.features, { mood: "indicative", tense: "past" }) : { ...(clause.features || {}), mood: "indicative", tense: "past" };
+    if (!features) return null;
+    const predicate = clause.predicate?.category === "VP"
+      ? { ...clause.predicate, features: grammar.mergeFeatures ? grammar.mergeFeatures(clause.predicate.features, { mood: "indicative", tense: "past" }) : { ...(clause.predicate.features || {}), mood: "indicative", tense: "past" } }
+      : clause.predicate;
+    if (clause.predicate?.category === "VP" && !predicate.features) return null;
+    return { ...subordinate, clause: { ...clause, features, predicate } };
+  }
   async function realizeAdverbialClause(adverbial) {
-    const sentence = await realizeStructure(adverbial?.sentence, true);
+    const sentence = await realizeStructure(prepareAdverbialClause(adverbial), true);
     return sentence ? [adverbial.conjunction, sentence].filter(Boolean).join(" ") : null;
   }
 

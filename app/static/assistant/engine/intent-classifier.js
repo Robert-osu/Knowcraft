@@ -187,7 +187,10 @@
 
   root.classifyIntent = async function classifyIntent(value, options = {}) {
     const text = normalizeText(value);
-    if (isMemoryRecallRequest(value)) {\n      return { intent: "memory_recall", mode: "conversation", score: 1, margin: 1, method: "explicit-memory-recall" };\n    }\n    // Resolve speech act and game concepts before legacy phrase rules.
+    if (isMemoryRecallRequest(value)) {
+      return { intent: "memory_recall", mode: "conversation", score: 1, margin: 1, method: "explicit-memory-recall" };
+    }
+    // Resolve speech act and game concepts before legacy phrase rules.
     // A modal ability question is never treated as permission to execute.
     const ontologyRequest = await commandRouter.resolveOntologyMiningRequest(value);
     if (ontologyRequest) return ontologyRequest;

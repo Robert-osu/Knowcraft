@@ -237,7 +237,7 @@ def match_relation_rule_with_nemo(
                         name: json.loads(row[index])
                         for index, name in enumerate(variable_names)
                     }
-                    premise_ids = row[len(variable_names):]
+                    premise_ids = [json.loads(value) for value in row[len(variable_names):]]
                     conclusion = {
                         field: (
                             bindings[term["var"]] if _is_variable(term) else term

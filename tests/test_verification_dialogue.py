@@ -12,6 +12,7 @@ from app.knowledge_graph import (
     GraphDerivation,
     VerificationPromptCreate,
     VerificationResponseCreate,
+    VerificationPromptClaim,
     create_verification_prompt,
     claim_next_verification_prompt,
     record_verification_response,
@@ -53,7 +54,7 @@ class HumanVerificationDialogueTests(unittest.TestCase):
             question="Соответствует ли это твоему опыту?",
             rationale="Проверка логического вывода по независимому наблюдению.",
         ), self.db)
-        claimed = claim_next_verification_prompt(self.db)
+        claimed = claim_next_verification_prompt(VerificationPromptClaim(relevant_fact_ids=["derived"]), self.db)
         self.assertEqual(claimed["prompt"]["id"], created["id"])
 
         response = record_verification_response(created["id"], VerificationResponseCreate(

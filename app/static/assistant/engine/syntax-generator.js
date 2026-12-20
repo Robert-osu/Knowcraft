@@ -114,7 +114,12 @@
       if (!complement) continue;
       let text = null;
       if (frame.category === "VP") {
-        text = await realizeVerbPhrase({ ...complement, mood: "infinitive" }, agreement);
+        const infinitiveFeatures = grammar.mergeFeatures
+          ? grammar.mergeFeatures(complement.features, { mood: "infinitive" })
+          : { ...(complement.features || {}), mood: "infinitive" };
+        text = infinitiveFeatures
+          ? await realizeVerbPhrase({ ...complement, features: infinitiveFeatures }, agreement)
+          : null;
       } else if (frame.category === "S") {
         const clause = await realizeStructure(complement, true);
         text = clause ? ", " + (frame.conjunction || "что") + " " + clause : null;

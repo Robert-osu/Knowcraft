@@ -19,6 +19,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from .database import Base, get_db
 from .storage import PROJECT_ROOT
 from .logic_engine import FormulaValidationError, check_entailment, evaluate_formula, explain_formula, match_relation_rule, truth_label, validate_formula
+from .knowledge_reliability import EvidenceValidationError, assess_evidence
 
 router = APIRouter(prefix="/api/knowledge-graph", tags=["knowledge-graph"])
 ALLOWED_STATUSES = {"verified", "unverified", "planned", "unknown", "disputed"}
@@ -168,6 +169,24 @@ class GraphHumanEvidence(Base):
     recorded_at: Mapped[str] = mapped_column(String(40), nullable=False)
 
 
+class GraphEvidence(Base):
+    __tablename__ = "knowledge_graph_evidence"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    fact_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_facts.id"), nullable=False, index=True)
+    stance: Mapped[str] = mapped_column(String(16), nullable=False)
+    strength: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    independence_group: Mapped[str] = mapped_column(String(240), nullable=False, index=True)
+    assessment_status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending", index=True)
+    source_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    details_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    observed_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    valid_from: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    valid_to: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    review_after: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    recorded_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+
+
 class NodeCreate(BaseModel):
     id: str = Field(min_length=1, max_length=180)
     node_type: str = Field(default="concept", min_length=1, max_length=40)
@@ -186,6 +205,18 @@ class FactCreate(BaseModel):
     source: dict[str, Any] = Field(default_factory=dict)
     context: dict[str, Any] = Field(default_factory=dict)
     actor: str = "assistant"
+
+
+class EvidenceCreate(BaseModel):
+    stance: str = Field(pattern="^(supports|refutes|unclear)$")
+    strength: float = Field(default=0.0, ge=0.0, le=1.0)
+    independence_group: str = Field(min_length=1, max_length=240)
+    source: dict[str, Any] = Field(default_factory=dict)
+    details: dict[str, Any] = Field(default_factory=dict)
+    observed_at: str | None = None
+    valid_from: str | None = None
+    valid_to: str | None = None
+    review_after: str | None = None
 
 
 class RelationCreate(BaseModel):
@@ -2020,6 +2051,7 @@ def graph_stats(db: Session = Depends(get_db)):
         "dependencies": db.scalar(select(func.count()).select_from(GraphDependency)) or 0,
         "verification_prompts": db.scalar(select(func.count()).select_from(GraphVerificationPrompt)) or 0,
         "human_evidence": db.scalar(select(func.count()).select_from(GraphHumanEvidence)) or 0,
+        "evidence_records": db.scalar(select(func.count()).select_from(GraphEvidence)) or 0,
     }
 
 
@@ -2074,6 +2106,77 @@ def create_fact(payload: FactCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(fact)
     return serialize_fact(fact, db.get(GraphNode, fact.subject_id))
+
+
+@router.post("/facts/{fact_id}/evidence", status_code=201)
+def add_fact_evidence(fact_id: str, payload: EvidenceCreate, db: Session = Depends(get_db)):
+    """Record evidence without silently accepting or verifying it."""
+    fact = db.get(GraphFact, fact_id)
+    if fact is None:
+        raise HTTPException(status_code=404, detail="Факт не найден.")
+    timestamp = now_iso()
+    evidence = GraphEvidence(
+        fact_id=fact_id, stance=payload.stance, strength=payload.strength,
+        independence_group=payload.independence_group.strip(),
+        assessment_status="pending", source_json=dump_json(payload.source),
+        details_json=dump_json(payload.details), observed_at=payload.observed_at,
+        valid_from=payload.valid_from, valid_to=payload.valid_to,
+        review_after=payload.review_after, recorded_at=timestamp,
+    )
+    db.add(evidence)
+    db.flush()
+    record_revision(db, "evidence", evidence.id, "submit_pending", {
+        "fact_id": fact_id, "stance": payload.stance,
+        "independence_group": payload.independence_group,
+        "assessment_status": "pending", "source": payload.source,
+        "details": payload.details, "observed_at": payload.observed_at,
+        "valid_from": payload.valid_from, "valid_to": payload.valid_to,
+        "review_after": payload.review_after,
+    }, "evidence_submission")
+    db.commit()
+    db.refresh(evidence)
+    return {
+        "id": evidence.id, "fact_id": evidence.fact_id, "stance": evidence.stance,
+        "strength": evidence.strength, "independence_group": evidence.independence_group,
+        "assessment_status": evidence.assessment_status,
+        "source": load_json(evidence.source_json, {}),
+        "details": load_json(evidence.details_json, {}),
+        "observed_at": evidence.observed_at, "valid_from": evidence.valid_from,
+        "valid_to": evidence.valid_to, "review_after": evidence.review_after,
+        "recorded_at": evidence.recorded_at,
+    }
+
+
+@router.get("/facts/{fact_id}/reliability")
+def get_fact_reliability(
+    fact_id: str,
+    time_sensitive: bool = Query(default=False),
+    db: Session = Depends(get_db),
+):
+    """Return the current multi-dimensional evidence assessment for one fact."""
+    fact = db.get(GraphFact, fact_id)
+    if fact is None:
+        raise HTTPException(status_code=404, detail="Факт не найден.")
+    records = db.scalars(select(GraphEvidence).where(
+        GraphEvidence.fact_id == fact_id
+    ).order_by(GraphEvidence.recorded_at.asc())).all()
+    evidence = [{
+        "id": item.id, "stance": item.stance, "strength": item.strength,
+        "independence_group": item.independence_group,
+        "assessment_status": item.assessment_status,
+        "source": load_json(item.source_json, {}),
+        "details": load_json(item.details_json, {}),
+        "observed_at": item.observed_at, "valid_from": item.valid_from,
+        "valid_to": item.valid_to, "review_after": item.review_after,
+    } for item in records]
+    try:
+        assessment = assess_evidence(evidence, time_sensitive=time_sensitive)
+    except EvidenceValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
+        "assessment": assessment, "evidence": evidence,
+    }
 
 
 @router.get("/conflicts")

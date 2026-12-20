@@ -265,7 +265,7 @@
   }
 
   function mkVP(verb, complements = [], options = {}) {
-    if (!verb || !["V", "V2", "V3", "VV", "VS", "VA", "VQ", "V2V", "V2S", "V2A", "V2Q"].includes(verb.category)) return null;
+    if (!verb || !["V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A"].includes(verb.category)) return null;
     const frames = verb.category === "V" ? [] : verb.complements;
     if (!Array.isArray(complements) || complements.length !== frames.length) return null;
     if (complements.some((item, index) => item?.category !== (frames[index].category || "NP"))) return null;

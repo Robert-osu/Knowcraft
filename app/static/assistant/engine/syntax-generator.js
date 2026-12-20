@@ -40,7 +40,7 @@
 
   function appendReflexiveParticle(form) {
     const value = String(form || "");
-    const match = value.match(/\\S+$/u);
+    const match = value.match(/\S+$/u);
     if (!match) return null;
     const word = match[0];
     const particle = /[аеёиоуыэюя]$/iu.test(word) ? "сь" : "ся";

@@ -183,6 +183,8 @@
   const diagnosticTimings = {};
   let pendingUnverifiedAnswer = null;
   let pendingVerificationPrompt = null;
+  let verifiedAnswerTurnCount = 0;
+  let lastVerificationPromptTurn = 0;
   const monotonicNow = () => typeof performance !== "undefined" && typeof performance.now === "function"
     ? performance.now() : Date.now();
 
@@ -378,6 +380,9 @@
 
   async function offerNextVerificationPrompt(answerResult) {
     if (responseCollector || pendingVerificationPrompt) return;
+    verifiedAnswerTurnCount += 1;
+    // Keep corroboration conversational: at most one prompt per four substantive answers.
+    if (verifiedAnswerTurnCount - lastVerificationPromptTurn < 4) return;
     const answer = answerResult?.knowledgeAnswer || {};
     const relevantFactIds = [...new Set([
       ...(Array.isArray(answer.factProvenance) ? answer.factProvenance : []),
@@ -388,6 +393,7 @@
     try {
       const prompt = await root.knowledgeService.claimNextVerificationPrompt(relevantFactIds);
       if (!prompt) return;
+      lastVerificationPromptTurn = verifiedAnswerTurnCount;
       pendingVerificationPrompt = prompt;
       updateDiagnostic({
         humanVerification: {

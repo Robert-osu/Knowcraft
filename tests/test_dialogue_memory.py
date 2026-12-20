@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
-from app.knowledge_graph import GraphFact
+from app.knowledge_graph import GraphFact, get_fact_reliability
 from app.dialogue_scheduler import (
     DialogueClaim,
     DialogueSubmission,
@@ -104,6 +104,13 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         self.assertEqual(source["corrected_text"], "Knowcraft создан Majin")
         self.assertEqual(context["speech_act"], "assertion")
         self.assertEqual(context["semantic_claim_id"], "message-claim:0")
+
+        reliability = get_fact_reliability(fact.id, db=self.db)
+        self.assertEqual(reliability["assessment"]["truth_state"], "unknown")
+        self.assertIsNone(reliability["assessment"]["score"])
+        self.assertEqual(reliability["source_assessment"]["status"], "unassessed")
+        self.assertIsNone(reliability["source_assessment"]["reliability"])
+        self.assertEqual(reliability["source_assessment"]["speaker"], "user")
 
     def test_sessions_are_isolated(self):
         store_dialogue_turn(DialogueTurnPayload(

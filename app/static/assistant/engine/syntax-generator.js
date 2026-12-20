@@ -74,7 +74,7 @@
     } else if (features.tense === "past") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, {
         tense: "past", number,
-        ...(number === "singular" ? { gender: agreement.gender || "masculine" } : {})
+        ...(number === "singular" ? { gender: features.gender || agreement.gender || "masculine" } : {})
       });
     } else if (features.tense === "future") {
       if (features.aspect === "perfective") {
@@ -185,6 +185,21 @@
     if (!predicate) return null;
     return [pronoun, subject === pronoun ? "" : subject, predicate].filter(Boolean).join(" ");
   }
+  function inheritClauseFeatures(predicate, clauseFeatures, grammar) {
+    if (!clauseFeatures) return predicate;
+    if (predicate?.category === "VP") {
+      const features = grammar.mergeFeatures
+        ? grammar.mergeFeatures(predicate.features, clauseFeatures)
+        : { ...(predicate.features || {}), ...clauseFeatures };
+      return features ? { ...predicate, features } : null;
+    }
+    if (predicate?.category === "ConjVP") {
+      const members = predicate.members.map(member => inheritClauseFeatures(member, clauseFeatures, grammar));
+      return members.some(member => !member) ? null : { ...predicate, members };
+    }
+    return predicate;
+  }
+
   async function realizeStructure(structure, embedded = false) {
     const grammar = root.russianGrammar;
     if (!grammar) return null;
@@ -239,7 +254,9 @@
       predicate = clause.predicate.copula === "dash" ? "— " + complement : complement;
     } else if (["VP", "ConjVP"].includes(clause.predicate.category)) {
       const agreement = clause.subject?.agreement || { person: 2, number: "singular", gender: "masculine" };
-      predicate = await realizeVerbPhrase(clause.predicate, agreement);
+      const predicateStructure = inheritClauseFeatures(clause.predicate, clause.features, grammar);
+      if (!predicateStructure) return null;
+      predicate = await realizeVerbPhrase(predicateStructure, agreement);
       if (!predicate) return null;
     } else {
       return null;

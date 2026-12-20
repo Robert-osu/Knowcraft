@@ -304,9 +304,22 @@
 
   function mkNP(source, options = {}) {
     if (source?.category === "NP") {
+      const grammaticalCase = validCase(options.grammaticalCase || source.grammaticalCase || "nominative");
+      const inherited = mergeFeatures(source.features, source.agreement, options.features, options.agreement, {
+        case: grammaticalCase,
+        number: options.number,
+        gender: options.gender,
+        person: options.person
+      });
+      if (!inherited) return null;
+      const agreement = mergeFeatures(source.agreement, inherited);
+      if (!agreement) return null;
       return node("NP", {
         ...source,
-        grammaticalCase: validCase(options.grammaticalCase || source.grammaticalCase || "nominative")
+        agreement,
+        features: mergeFeatures(source.features, inherited, { case: grammaticalCase }),
+        grammaticalCase,
+        animate: options.animate ?? source.animate ?? (inherited.animacy ? inherited.animacy === "animate" : false)
       });
     }
     const pronoun = source?.category === "Pron" ? source : null;
@@ -346,7 +359,9 @@
     return node("NP", {
       members: Object.freeze(phrases.slice()), conjunction,
       grammaticalCase: phrases[0].grammaticalCase,
-      agreement: Object.freeze({ person, number: "plural", gender: "masculine" }),
+      agreement: mergeFeatures({ person, number: "plural" }, {
+        gender: phrases.every(item => item.agreement?.gender === "feminine") ? "feminine" : "masculine"
+      }),
       animate: phrases.every(item => item.animate)
     });
   }
@@ -559,10 +574,10 @@
     if (predicate.category === "ConjVP" && !subject) return null;
     if (predicate.category === "VP" && !subject && predicate.mood !== "imperative") return null;
     const features = mergeFeatures(
-      subject?.agreement,
       predicate?.features,
       options.features,
-      { polarity: options.polarity, tense: options.tense, mood: options.mood }
+      { polarity: options.polarity, tense: options.tense, mood: options.mood },
+      subject?.agreement
     );
     if (!features) return null;
     return node("Cl", {

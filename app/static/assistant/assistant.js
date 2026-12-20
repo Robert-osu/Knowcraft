@@ -534,6 +534,16 @@
       recordStageTiming("intentClassification", classificationStartedAt);
       if (currentRequest !== requestId) return;
       const dialogueContext = root.conversationMemory?.getContext?.(understoodQuestion) || {};
+      let extractedMeaning = { entities: [], concepts: [], unresolved: [] };
+      try {
+        const ontology = typeof root.loadGameOntology === "function"
+          ? await root.loadGameOntology() : null;
+        const ontologyRegistry = root.knowledgeSchema?.buildRegistry({ entries: [] }, ontology);
+        extractedMeaning = root.knowledgeSchema?.extractMeaning(ontologyRegistry, understoodQuestion)
+          || extractedMeaning;
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Could not extract ontology mentions:", error);
+      }
       if (!root.semanticMessage?.create) {
         throw new Error("SemanticMessage module is not loaded.");
       }
@@ -542,6 +552,11 @@
           originalText: question,
           correctedText: understoodQuestion,
           corrections: correction.corrections || []
+        },
+        meaning: {
+          entities: extractedMeaning.entities,
+          concepts: extractedMeaning.concepts,
+          unresolved: extractedMeaning.unresolved
         },
         interpretation: {
           intent: classification.intent || "unknown",
@@ -576,6 +591,9 @@
           schemaVersion: semanticMessage.schemaVersion,
           intent: semanticMessage.interpretation.intent,
           mode: semanticMessage.interpretation.mode,
+          entityCount: semanticMessage.meaning.entities.length,
+          conceptCount: semanticMessage.meaning.concepts.length,
+          unresolvedMeaningCount: semanticMessage.meaning.unresolved.length,
           contextTurnCount: semanticMessage.context.relatedTurns.length
         } : null
       });

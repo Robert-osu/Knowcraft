@@ -11,7 +11,7 @@ from sqlalchemy import String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .database import Base, SessionLocal, get_db
-from .knowledge_graph import GraphEvidence, GraphFact, GraphNode, dump_json, load_json, now_iso, record_revision
+from .knowledge_graph import (GraphEvidence, GraphFact, GraphNode, dump_json, load_json, now_iso, record_revision, run_relational_inference)
 from .thought_scheduler import ThoughtScheduler
 from .logic_engine import explain_formula
 
@@ -469,17 +469,44 @@ def process_one_claim_batch() -> bool:
     return False
 
 
+def process_relational_inference_batch() -> bool:
+    """Run one bounded graph-inference pass and persist its diagnostic result."""
+    with SessionLocal() as db:
+        result = run_relational_inference(
+            db,
+            max_rounds=3,
+            max_new_derivations=20,
+        )
+        result["task"] = "relational-inference"
+        result["completed_at"] = now_iso()
+        db.add(ThoughtResult(
+            id=str(uuid.uuid4()),
+            result_json=dump_json(result),
+            created_at=result["completed_at"],
+        ))
+        db.commit()
+    if result.get("new_derivations"):
+        logger.info(
+            "Relational inference created %s derivations in %s rounds",
+            result["new_derivations"], result["rounds"],
+        )
+    return True
+
+
 async def run_thought_scheduler():
     """Single process owner; restart resumes pending inbox entries."""
     scheduler = ThoughtScheduler()
     scheduler.submit("dialogue-inbox", process_one_claim_batch)
+    scheduler.submit("relational-inference", process_relational_inference_batch, priority=-1)
     while True:
         try:
             await asyncio.to_thread(scheduler.tick)
             if "dialogue-inbox" not in scheduler.pending:
                 scheduler.submit("dialogue-inbox", process_one_claim_batch)
+            if "relational-inference" not in scheduler.pending:
+                scheduler.submit("relational-inference", process_relational_inference_batch, priority=-1)
         except Exception:
-            logger.exception("Background dialogue processing failed; retrying")
+            logger.exception("Background thought processing failed; retrying")
         await asyncio.sleep(1)
 
 

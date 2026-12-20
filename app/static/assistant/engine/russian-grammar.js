@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=2";
+  const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=3";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
   const CATEGORIES = new Set(["N", "A", "A2", "Pron", "Det", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();

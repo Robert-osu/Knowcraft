@@ -1573,15 +1573,6 @@
         method: "fact-realizer-live-world"
       };
     }
-    const conversationalAnswer = await root.factRealizer?.buildConversationalAnswer(question, knowledge, context.intent);
-    if (conversationalAnswer) {
-      return {
-        entry: null,
-        knowledgeAnswer: conversationalAnswer,
-        knowledgeEvidence: { decision: "answer", confidence: 1, reason: "fact-realizer-conversation", level: "high" },
-        method: "fact-realizer-conversation"
-      };
-    }
     const countEntries=findCountQuestionEntries(question,knowledge);
     if(countEntries.length>1){
       return {

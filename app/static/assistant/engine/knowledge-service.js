@@ -396,8 +396,8 @@
     );
     const head = terms.find(relation => /:head$/u.test(relation.type));
     const modifiers = terms
-      .filter(relation => /:modifier:\\d+$/u.test(relation.type))
-      .sort((a, b) => Number(a.type.match(/:(\\d+)$/u)?.[1] || 0) - Number(b.type.match(/:(\\d+)$/u)?.[1] || 0));
+      .filter(relation => /:modifier:\d+$/u.test(relation.type))
+      .sort((a, b) => Number(a.type.match(/:(\d+)$/u)?.[1] || 0) - Number(b.type.match(/:(\d+)$/u)?.[1] || 0));
     if (!head && !modifiers.length) return String(objectNode.name || "");
     const toPart = relation => {
       const node = nodes.get(relation.target_node_id);
@@ -489,12 +489,12 @@
         if (recipientRelation) {
           const participantPrefix = actionRelations.find(relation =>
             relation.type.includes(":participant:") && /:head$/u.test(relation.type)
-          )?.type.match(/^(.*:participant:\\d+)/u)?.[1];
+          )?.type.match(/^(.*:participant:\d+)/u)?.[1];
           if (participantPrefix) {
             const headRelation = actionRelations.find(relation => relation.type === participantPrefix + ":head");
             const modifierRelations = actionRelations.filter(relation =>
               relation.type.startsWith(participantPrefix + ":modifier:")
-            ).sort((a, b) => Number(a.type.match(/:(\\d+)$/u)?.[1] || 0) - Number(b.type.match(/:(\\d+)$/u)?.[1] || 0));
+            ).sort((a, b) => Number(a.type.match(/:(\d+)$/u)?.[1] || 0) - Number(b.type.match(/:(\d+)$/u)?.[1] || 0));
             const toPart = relation => {
               const node = nodes.get(relation.target_node_id);
               if (!node) return null;

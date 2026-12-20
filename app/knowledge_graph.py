@@ -1567,7 +1567,7 @@ def create_relational_derivation(
         matches = match_relation_rule({
             "premises": pattern.get("premises"),
             "conclusion": pattern.get("conclusion"),
-        }, fact_records, max_matches=100)
+        }, fact_records, max_matches=25)
     except FormulaValidationError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     match = next((item for item in matches
@@ -1710,7 +1710,7 @@ def run_relational_inference(
             GraphFact.predicate == "logical_rule",
             GraphFact.status == "verified",
             GraphFact.valid_to.is_(None),
-        ).order_by(GraphFact.recorded_at, GraphFact.id).limit(100)).all()
+        ).order_by(GraphFact.recorded_at, GraphFact.id).limit(25)).all()
         rule_count = len(rules)
         if not rules:
             break
@@ -1758,7 +1758,7 @@ def run_relational_inference(
                             bindings=match["bindings"],
                             source={
                                 "type": "automatic-relational-inference",
-                                "engine": "nemo-datalog",
+                                "engine": "nemo-with-python-fallback",
                                 "round": round_index + 1,
                             },
                             actor="thought-cycle",

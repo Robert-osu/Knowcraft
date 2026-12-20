@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 26,
+  "version": 27,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -84,7 +84,7 @@
       "Sentence modifiers and subordinate clauses are structurally represented; full punctuation, intonation, and every Temp/Pol combination have not been validated against GF.",
       "Imperfective future is realized as a multiword auxiliary construction; token-level analyzeWord does not yet analyze the full auxiliary phrase as one syntactic unit. Irregular lexical paradigms must supply explicit forms when they do not follow the productive principal-part model.",
       "Past verb forms accept validated lexical pastForms and pastStems in principalParts; legacy past/pastStem fields remain supported. Derived perfective gerunds use explicit masculine past forms when available, and explicit null derivative values suppress unsupported forms.",
-      "Derived participles and gerunds still require lexical overrides for irregular stem changes and class-specific forms; complete productive coverage of all Russian participle and gerund classes is not implemented."
+      "Active-present and passive-past participles accept exact lexical lemma overrides and exact short passive forms. Automatic passive-past formation remains limited to validated productive conjugation classes; lexical transitivity and semantics still require explicit annotation."
     ]
   },
   "measurement": {
@@ -127,7 +127,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 25,
       "lexiconEntries": 68,
-      "lexiconVersion": 22,
+      "lexiconVersion": 23,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -135,7 +135,7 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 7,
+      "version": 8,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
@@ -157,7 +157,8 @@
       "supportedVerbParadigmFeatures": [
         "person-specific present forms and stems",
         "gender/number-specific past forms and stems",
-        "explicit derived-form overrides"
+        "explicit derived-form overrides",
+        "explicit participle lemmas and exact short passive forms"
       ]
     }
   },
@@ -265,6 +266,17 @@
       "limitations": [
         "Legacy past and pastStem fields remain accepted for compatibility; new entries should prefer pastForms/pastStems.",
         "Derived participles and gerunds still require explicit lexical alternations where productive rules are insufficient; this is not complete GF/Russian participle coverage."
+      ]
+    },
+    {
+      "version": 27,
+      "modules": [
+        "Russian morphology / participle paradigms"
+      ],
+      "summary": "Added validated full participle lemma overrides and exact short passive forms; corrected special-verb participle entries to avoid unsupported passive derivations for intransitive verbs; suppressed an invalid generated imperfective gerund for жечь.",
+      "limitations": [
+        "Exact overrides are lexical facts, not a productive model for every participle class.",
+        "Automatic passive participles remain bounded by conjugation metadata and explicit transitivity."
       ]
     }
   ]

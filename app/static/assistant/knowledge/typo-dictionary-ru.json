@@ -1,5 +1,5 @@
 {
-  "version": 22,
+  "version": 23,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -601,11 +601,16 @@
             "specialClass": "dat6",
             "specialStem": "да",
             "derivatives": {
-              "activePresentStem": "дающ",
-              "passivePastFullStem": "данн",
-              "passivePastShortStem": "дан",
               "gerundImperfective": "давая",
-              "gerundPerfective": "дав"
+              "gerundPerfective": "дав",
+              "activePresentLemma": "дающий",
+              "passivePastLemma": "данный",
+              "passivePastShortForms": {
+                "masculine": "дан",
+                "feminine": "дана",
+                "neuter": "дано",
+                "plural": "даны"
+              }
             }
           },
           "aspect": "perfective"
@@ -672,11 +677,9 @@
             "specialClass": "khotet6",
             "specialStem": "хо",
             "derivatives": {
-              "activePresentStem": "хотящ",
-              "passivePastFullStem": "хотим",
-              "passivePastShortStem": "хотим",
               "gerundImperfective": "хотя",
-              "gerundPerfective": "хотев"
+              "gerundPerfective": "хотев",
+              "activePresentLemma": "хотящий"
             }
           },
           "aspect": "imperfective"
@@ -692,11 +695,9 @@
             "specialClass": "bezhat6",
             "specialStem": "бе",
             "derivatives": {
-              "activePresentStem": "бегущ",
-              "passivePastFullStem": "беган",
-              "passivePastShortStem": "беган",
               "gerundImperfective": "бежа",
-              "gerundPerfective": "бежав"
+              "gerundPerfective": "бежав",
+              "activePresentLemma": "бегущий"
             }
           },
           "aspect": "imperfective"
@@ -712,11 +713,9 @@
             "specialClass": "est",
             "specialStem": "е",
             "derivatives": {
-              "activePresentStem": "едящ",
-              "passivePastFullStem": "еденн",
-              "passivePastShortStem": "еден",
               "gerundImperfective": "едя",
-              "gerundPerfective": "ев"
+              "gerundPerfective": "ев",
+              "activePresentLemma": "едящий"
             }
           },
           "aspect": "imperfective"
@@ -732,11 +731,9 @@
             "specialClass": "byt6",
             "specialStem": "б",
             "derivatives": {
-              "activePresentStem": "бывающ",
-              "passivePastFullStem": "быт",
-              "passivePastShortStem": "быт",
               "gerundImperfective": "бывая",
-              "gerundPerfective": "быв"
+              "gerundPerfective": "быв",
+              "activePresentLemma": "бывающий"
             }
           },
           "aspect": "imperfective"
@@ -752,11 +749,9 @@
             "specialClass": "jti",
             "specialStem": "и",
             "derivatives": {
-              "activePresentStem": "идущ",
-              "passivePastFullStem": "иденн",
-              "passivePastShortStem": "иден",
               "gerundImperfective": "идя",
-              "gerundPerfective": null
+              "gerundPerfective": null,
+              "activePresentLemma": "идущий"
             }
           },
           "aspect": "imperfective"
@@ -875,6 +870,9 @@
               "feminine": "жгла",
               "neuter": "жгло",
               "plural": "жгли"
+            },
+            "derivatives": {
+              "gerundImperfective": null
             }
           }
         }

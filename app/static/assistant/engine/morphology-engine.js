@@ -64,7 +64,15 @@
       if(pastStems&&Object.entries(pastStems).some(([key,value])=>!["masculine","common"].includes(key)||typeof value!=="string"||!value.trim()))return{valid:false,reason:"invalid-pastStems"};
       const derivatives=pp.derivatives;
       if(derivatives!==undefined&&(!derivatives||typeof derivatives!=="object"||Array.isArray(derivatives)))return{valid:false,reason:"invalid-derivatives"};
-      if(derivatives&&Object.entries(derivatives).some(([key,value])=>!["activePresentStem","passivePastFullStem","passivePastShortStem","gerundImperfective","gerundPerfective"].includes(key)||(value!==null&&(typeof value!=="string"||!value.trim()))))return{valid:false,reason:"invalid-derivatives"};
+      if(derivatives){
+        const allowed=["activePresentStem","activePresentLemma","passivePastFullStem","passivePastShortStem","passivePastLemma","passivePastShortForms","gerundImperfective","gerundPerfective"];
+        for(const [key,value] of Object.entries(derivatives)){
+          if(!allowed.includes(key))return{valid:false,reason:"invalid-derivatives"};
+          if(key==="passivePastShortForms"){
+            if(!value||typeof value!=="object"||Array.isArray(value)||Object.entries(value).some(([gender,form])=>!["masculine","feminine","neuter","plural"].includes(gender)||typeof form!=="string"||!form.trim()))return{valid:false,reason:"invalid-derivatives"};
+          } else if(value!==null&&(typeof value!=="string"||!value.trim()))return{valid:false,reason:"invalid-derivatives"};
+        }
+      }
     }
     const verbAspect=entry.paradigm?.verb?.aspect||entry.paradigm?.verb?.principalParts?.aspect||entry.aspect;
     if(entry.partOfSpeech==="verb"&&verbAspect!==undefined&&!["imperfective","perfective"].includes(verbAspect))return{valid:false,reason:"invalid-verb-aspect"};
@@ -91,7 +99,7 @@
     if(principalParts&&options.presentStems)principalParts.presentStems={...options.presentStems};
     if(principalParts&&options.pastForms)principalParts.pastForms={...options.pastForms};
     if(principalParts&&options.pastStems)principalParts.pastStems={...options.pastStems};
-    if(principalParts&&options.derivatives)principalParts.derivatives={...options.derivatives};
+    if(principalParts&&options.derivatives)principalParts.derivatives={...options.derivatives,...(options.derivatives.passivePastShortForms?{passivePastShortForms:{...options.derivatives.passivePastShortForms}}:{})};
     const paradigm={...(options.forms||{}),...(principalParts?{principalParts}:{}),...(options.aspect?{aspect:options.aspect}:{})};
     const entry={lemma:norm(lemma),partOfSpeech:"verb",reflexive:Boolean(options.reflexive||/(?:ся|сь)$/u.test(norm(lemma))),paradigm:{verb:paradigm},category:options.category||"general"};
     return validateLexicalEntry(entry).valid?entry:null;
@@ -407,21 +415,23 @@
     const reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(entry.lemma));
     const special=pp.specialClass;
     const derived={activePresent:null,passivePast:null,gerund:{imperfective:null,perfective:null}};
-    if(explicit.activePresentStem){
+    if(explicit.activePresentLemma){
+      derived.activePresent={lemma:explicit.activePresentLemma,reflexive};
+    } else if(explicit.activePresentStem){
       derived.activePresent={lemma:explicit.activePresentStem+"ий",reflexive};
     } else if(pp.present1sg&&pp.present3sg){
       const thirdPlural=stripReflexiveVerbForm(gfSpecialVerb(entry,{person:3,number:"plural",tense:"present"})||principalPartVerb(entry,{person:3,number:"plural",tense:"present"})||"");
       if(thirdPlural.length>1)derived.activePresent={lemma:thirdPlural.slice(0,-1)+"щий",reflexive};
     }
-    if(explicit.passivePastFullStem){
+    if(explicit.passivePastLemma||explicit.passivePastFullStem){
       derived.passivePast={
-        lemma:explicit.passivePastFullStem+"ый",
-        shortForms:explicit.passivePastShortStem?{
+        lemma:explicit.passivePastLemma||explicit.passivePastFullStem+"ый",
+        shortForms:explicit.passivePastShortForms||(explicit.passivePastShortStem?{
           masculine:explicit.passivePastShortStem,
           feminine:explicit.passivePastShortStem+"а",
           neuter:explicit.passivePastShortStem+"о",
           plural:explicit.passivePastShortStem+"ы"
-        }:null
+        }:null)
       };
     } else if(!special&&pp.transitivity==="transitive"&&Number.isInteger(Number(pp.conjugationType))){
       const ct=Number(pp.conjugationType), infs=pp.infinitiveStem||String(entry.lemma).replace(/(?:ся|сь)$/u,"").replace(/(?:ть|ти|чь)$/u,"");

@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=3";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "Det", "Quant", "Predet", "Num", "Card", "Ord", "DAP", "Numeral", "Digits", "Decimal", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP", "AdvCl", "Participle", "Gerund"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "Det", "Quant", "Predet", "Num", "Card", "Ord", "DAP", "Numeral", "Digits", "Decimal", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "S", "IP", "IAdv", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP", "AdvCl", "Participle", "Gerund", "AdA", "CAdv", "AdN", "Subj"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -1137,6 +1137,79 @@
       || !["и", "или"].includes(conjunction)) return null;
     return node("AP", { members: Object.freeze(phrases.slice()), conjunction });
   }
+  function mkUseA2(adjective) {
+    return adjective?.category === "A2" ? mkAP(adjective) : null;
+  }
+  function mkReflA2(adjective) {
+    if (adjective?.category !== "A2") return null;
+    return node("AP", { members: Object.freeze([adjective]), reflexive: true, complements: Object.freeze([]), conjunction: null });
+  }
+  function mkComparA(adjective, comparisonNP) {
+    if (adjective?.category !== "A" || comparisonNP?.category !== "NP") return null;
+    return node("AP", { members: Object.freeze([adjective]), degree: "comparative", comparisonNP, comparisonCase: "genitive", conjunction: null });
+  }
+  function mkUseComparA(adjective) {
+    return adjective?.category === "A" ? node("AP", { members: Object.freeze([adjective]), degree: "comparative", conjunction: null }) : null;
+  }
+  function mkCAdv(text = "более", preposition = "чем") {
+    return text ? node("CAdv", { text: String(text), preposition: String(preposition || "чем") }) : null;
+  }
+  function mkCAdvAP(comparative, adjectivePhrase, comparisonNP) {
+    if (comparative?.category !== "CAdv" || adjectivePhrase?.category !== "AP" || comparisonNP?.category !== "NP") return null;
+    return node("AP", { ...adjectivePhrase, comparative, comparisonNP, comparisonCase: "nominative" });
+  }
+  function mkAdjOrd(ordinal) {
+    return ordinal?.category === "Ord" ? node("AP", { members: Object.freeze([ordinal]), degree: "superlative", conjunction: null }) : null;
+  }
+  function mkSentAP(adjectivePhrase, sentenceComplement) {
+    if (adjectivePhrase?.category !== "AP" || sentenceComplement?.category !== "SC") return null;
+    return node("AP", { ...adjectivePhrase, sententialComplement: sentenceComplement });
+  }
+  function mkAdA(text) {
+    if (!text) return null;
+    return node("AdA", { text: String(text) });
+  }
+  function mkAdAP(adAdjective, adjectivePhrase) {
+    if (adAdjective?.category !== "AdA" || adjectivePhrase?.category !== "AP") return null;
+    return node("AP", { ...adjectivePhrase, adAdjective });
+  }
+  function mkAdvAP(adjectivePhrase, adverb) {
+    if (adjectivePhrase?.category !== "AP" || !["Adv", "PP"].includes(adverb?.category)) return null;
+    return node("AP", { ...adjectivePhrase, postAdverb: adverb });
+  }
+  function mkPositAdvAdj(adjective) {
+    return adjective?.category === "A" ? node("Adv", { sourceAdjective: adjective, derivation: "positive-adverb" }) : null;
+  }
+  function mkPrepNP(preposition, nounPhrase) {
+    if (preposition?.category !== "Prep" || nounPhrase?.category !== "NP") return null;
+    return node("Adv", { preposition, phrase: nounPhrase, derivation: "prepositional-adverb" });
+  }
+  function mkComparAdvAdj(comparative, adjective, nounPhrase) {
+    if (comparative?.category !== "CAdv" || adjective?.category !== "A" || nounPhrase?.category !== "NP") return null;
+    return node("Adv", { comparative, sourceAdjective: adjective, comparisonNP: nounPhrase, comparisonCase: "nominative" });
+  }
+  function mkComparAdvAdjS(comparative, adjective, sentence) {
+    if (comparative?.category !== "CAdv" || adjective?.category !== "A" || sentence?.category !== "S") return null;
+    return node("Adv", { comparative, sourceAdjective: adjective, comparisonSentence: sentence });
+  }
+  function mkAdAdv(adAdjective, adverb) {
+    if (adAdjective?.category !== "AdA" || adverb?.category !== "Adv") return null;
+    return node("Adv", { ...adverb, adAdjective });
+  }
+  function mkPositAdAAdj(adjective) {
+    return adjective?.category === "A" ? node("AdA", { sourceAdjective: adjective }) : null;
+  }
+  function mkSubj(text) {
+    return text ? node("Subj", { text: String(text) }) : null;
+  }
+  function mkSubjS(subordinator, sentence) {
+    if (subordinator?.category !== "Subj" || sentence?.category !== "S") return null;
+    return node("Adv", { subordinator, sentence, derivation: "subordinate-adverbial" });
+  }
+  function mkAdnCAdv(comparative) {
+    return comparative?.category === "CAdv" ? node("AdN", { comparative }) : null;
+  }
+
 
   function mkComp(complement, options = {}) {
     if (!["NP", "AP"].includes(complement?.category)) return null;
@@ -1391,7 +1464,7 @@
     loadValencyLexicon,
     getVerb,
     mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv, mkAdV,
-    mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
+    mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation,
     resolveComparisonRelation, resolveResultRelation,
     realizeNP, realizePP

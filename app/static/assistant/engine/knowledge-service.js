@@ -352,7 +352,27 @@
     return matches;
   }
 
-  async function findAnswer(question, knowledge) {
+  async function findAnswer(question, knowledge, context = {}) {
+    const liveAnswer = context.liveWorldSnapshot
+      ? await root.factRealizer?.buildLiveWorldAnswer(question, context.liveWorldSnapshot)
+      : null;
+    if (liveAnswer) {
+      return {
+        entry: null,
+        knowledgeAnswer: liveAnswer,
+        knowledgeEvidence: { decision: "answer", confidence: 1, reason: "live-runtime-fact", level: "high" },
+        method: "fact-realizer-live-world"
+      };
+    }
+    const conversationalAnswer = await root.factRealizer?.buildConversationalAnswer(question, knowledge);
+    if (conversationalAnswer) {
+      return {
+        entry: null,
+        knowledgeAnswer: conversationalAnswer,
+        knowledgeEvidence: { decision: "answer", confidence: 1, reason: "fact-realizer-conversation", level: "high" },
+        method: "fact-realizer-conversation"
+      };
+    }
     const countEntries=findCountQuestionEntries(question,knowledge);
     if(countEntries.length>1){
       return {

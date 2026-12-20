@@ -116,7 +116,45 @@
       body: JSON.stringify({ submission_id: submissionId, claims: submissions })
     });
     if (!response.ok) throw new Error("Semantic dialogue claim submission failed: " + response.status);
-    return { submitted: submissions.length, submissionId };
+
+    // A semantic relation is not evidence by itself. Only explicit evidential
+    // wording opens the evidence path; ordinary assertions stay claims.
+    const sourceText = String(message.source.correctedText || message.source.originalText || "");
+    const supportCue = /(?:я\s+(?:лично\s+)?(?:проверил|проверила|наблюдал|наблюдала|видел|видела|измерил|измерила)|могу подтвердить|подтверждается|по документации|в документации указано|в исходном коде видно|в логах видно|на практике проверено|вот (?:ссылка|лог|результат|доказательство))/iu.test(sourceText);
+    const refuteCue = /(?:я\s+(?:лично\s+)?(?:проверил|проверила|обнаружил|обнаружила)\s+.{0,80}(?:ошибк|неверн|опроверг)|(?:это|утверждение|факт)\s+(?:неверно|ошибочно|не подтверждается|опровергнуто)|не соответствует действительности|проверка показала обратное)/iu.test(sourceText);
+    let evidenceResult = { submitted: 0, reason: "no_explicit_evidence_cue" };
+    if (supportCue || refuteCue) {
+      const evidenceClaims = claims.filter(claim =>
+        claim && claim.assertion === false
+        && [ "assertion", "hypothesis" ].includes(claim.speechAct)
+        && mentionById.has(claim.subjectConceptId)
+        && mentionById.has(claim.objectConceptId)
+      ).slice(0, 8);
+      const evidenceResponses = await Promise.all(evidenceClaims.map(async claim => {
+        const evidenceResponse = await fetch("/api/assistant/dialogue-evidence/match", {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            subject_concept_id: String(claim.subjectConceptId),
+            object_concept_id: String(claim.objectConceptId),
+            predicate: String(claim.predicate || ""),
+            stance: refuteCue || claim.polarity === "negative" ? "refutes" : "supports",
+            evidence_text: sourceText.slice(0, 3000),
+            source_key: dialogueSession,
+            source_message_id: String(provenance.turnId || message.id || ""),
+            source_speaker: String(provenance.speaker || "user"),
+            source_origin: String(provenance.origin || "conversation")
+          })
+        });
+        if (!evidenceResponse.ok) throw new Error("Dialogue evidence match failed: " + evidenceResponse.status);
+        return evidenceResponse.json();
+      }));
+      evidenceResult = {
+        submitted: evidenceResponses.filter(item => item.stored).length,
+        matches: evidenceResponses
+      };
+    }
+    return { submitted: submissions.length, submissionId, evidence: evidenceResult };
   }
 
   function clean(value) {

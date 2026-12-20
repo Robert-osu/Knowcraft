@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "language": "ru",
+  "default": {
+    "meaning": "unspecified_relation",
+    "realization": {
+      "strategy": "labeled_relation",
+      "firstPerson": "У меня",
+      "thirdPerson": "У {subject}",
+      "separator": " — "
+    }
+  },
+  "relations": {
+    "is_a": {
+      "meaning": "classification",
+      "subjectRole": "instance",
+      "objectRole": "class",
+      "realization": {
+        "strategy": "copula",
+        "firstPerson": "Я — {object}.",
+        "thirdPerson": "{subject} — {object}."
+      }
+    },
+    "belongs_to": {
+      "meaning": "membership_or_ownership",
+      "subjectRole": "member",
+      "objectRole": "group_or_owner",
+      "realization": {
+        "strategy": "verb",
+        "firstPerson": "Я отношусь к {object}.",
+        "thirdPerson": "{subject} относится к {object}."
+      }
+    },
+    "created_by": {
+      "meaning": "authorship_or_creation",
+      "subjectRole": "created_entity",
+      "objectRole": "creator",
+      "realization": {
+        "strategy": "nominal",
+        "firstPerson": "Меня создал {object}.",
+        "thirdPerson": "Создатель {subject} — {object}."
+      }
+    },
+    "helps": {
+      "meaning": "assistance",
+      "subjectRole": "helper",
+      "objectRole": "supported_action_or_goal",
+      "realization": {
+        "strategy": "verb",
+        "firstPerson": "Помогаю {object}.",
+        "thirdPerson": "{subject} помогает {object}."
+      }
+    },
+    "tracks_progress_by": {
+      "meaning": "measurement_method",
+      "subjectRole": "measured_system",
+      "objectRole": "measurement_basis",
+      "realization": {
+        "strategy": "verb",
+        "firstPerson": "Отслеживаю прогресс по {object}.",
+        "thirdPerson": "{subject} отслеживает прогресс по {object}."
+      }
+    },
+    "uses_game_mechanics_for": {
+      "meaning": "instrumental_purpose",
+      "subjectRole": "system",
+      "objectRole": "purpose",
+      "realization": {
+        "strategy": "verb",
+        "firstPerson": "Использую игровые механики {object}.",
+        "thirdPerson": "{subject} использует игровые механики {object}."
+      }
+    }
+  }
+}

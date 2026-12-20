@@ -53,14 +53,14 @@
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-3");
   versionedScripts.push("/static/assistant/engine/command-router.js?v=command-router-2");
-  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-41");
+  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-42");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-12");
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
-  versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=fact-realizer-21");
-  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=knowledge-service-25");
+  versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=fact-realizer-22");
+  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=knowledge-service-26");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-9");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");

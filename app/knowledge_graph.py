@@ -259,6 +259,19 @@ def import_semantic_terms(db: Session, parent_id: str, value: Any, relation_pref
     if not isinstance(value, dict):
         return
 
+    preposition = value.get("preposition")
+    if preposition:
+        preposition_id = semantic_node_id(str(preposition).casefold(), "lexeme")
+        ensure_semantic_node(db, preposition_id, "function_word", str(preposition), {
+            "knowledge_graph_import": True, "lemma": str(preposition),
+            "part_of_speech": "preposition",
+        }, timestamp)
+        ensure_semantic_relation(
+            db, f"{provenance['entry_id']}:atomic:{provenance['atomic_fact_id']}:preposition:{relation_prefix}",
+            parent_id, preposition_id, f"{relation_prefix}:preposition", status,
+            provenance, timestamp,
+        )
+
     lemma = value.get("lemma")
     part_of_speech = value.get("partOfSpeech")
     if not part_of_speech and (relation_prefix.endswith(":head") or relation_prefix.endswith(":container")):

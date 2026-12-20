@@ -182,6 +182,7 @@
     const paradigm=entry.paradigm?.verb;
     const number=f.number||"singular", tense=f.tense||"present";
     const person=Number(f.person||3), personKey=person+"-"+number;
+    const l=entry.lemma;
     let explicit=null;
     if(f.form==="infinitive"||tense==="infinitive")explicit=paradigm?.infinitive;
     else if(f.form==="imperative"||f.mood==="imperative")explicit=paradigm?.imperative?.[number];
@@ -200,7 +201,7 @@
     }
     if(f.form==="infinitive"||tense==="infinitive")return l;
     if(paradigm?.principalParts)return principalPartVerb(entry,f);
-    const l=entry.lemma, reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(l));
+    const reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(l));
     const stem=norm(entry.presentStem||l.replace(/ся$|сь$|ть$/u,""));
     const past=norm(entry.pastStem||stem);
     if(f.form==="infinitive"||tense==="infinitive")return l;

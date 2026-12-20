@@ -101,11 +101,9 @@
     const adverbials = [];
     for (const adverbial of vp.adverbials) {
       if (adverbial?.category === "AdvCl") {
-        const subordinate = prepareAdverbialClause(adverbial);
-        if (!subordinate) return null;
-        const clauseText = await realizeStructure(subordinate, true);
+        const clauseText = await realizeAdverbialClause(adverbial);
         if (!clauseText) return null;
-        adverbials.push(", " + adverbial.conjunction + " " + clauseText);
+        adverbials.push(", " + clauseText);
         continue;
       }
       if (adverbial?.category === "Gerund") {

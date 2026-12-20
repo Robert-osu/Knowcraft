@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 33,
+  "version": 34,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -113,10 +113,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 70,
-      "partial": 64,
+      "implemented": 73,
+      "partial": 61,
       "missing": 8,
-      "weightedPercent": 71.83
+      "weightedPercent": 72.89
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -360,6 +360,19 @@
         "Conditional pattern labels are descriptive and do not reject noncanonical but potentially valid discourse patterns.",
         "Temporal conjunctions annotate event ordering but do not automatically rewrite tense or aspect; context is required.",
         "Counterfactuality is not inferred solely from past tense."
+      ]
+    },
+    {
+      "version": 34,
+      "modules": [
+        "Russian syntax / adverbial subordinate clauses / cause / concession / purpose / shared realization"
+      ],
+      "summary": "Unified cause, concession and purpose interpretation across sentence-level modifiers, active VP attachment and passive VP attachment. Added shared relation records with semantic direction, provenance, polarity/tense context and descriptive mood expectations. VP realization now uses the same subordinate-clause renderer as sentence modifiers.",
+      "limitations": [
+        "Relation labels are licensed by the supported conjunction inventory; they do not independently prove real-world causality, intention or factuality.",
+        "Mood expectations are diagnostics only; contextually valid noncanonical clauses are not rejected or rewritten.",
+        "Purpose clauses permit infinitive and finite realizations; subject control is not inferred automatically.",
+        "Nested subordinate punctuation and broader conjunction coverage remain separate work."
       ]
     }
   ]

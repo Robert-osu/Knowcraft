@@ -845,7 +845,9 @@
       conditionType,
       conditionTypeSource: options.conditionType ? "explicit" : conditionType ? "conjunction" : null,
       discourseRelation: resolveDiscourseRelation(marker),
+      discourseRelationSource: resolveDiscourseRelation(marker) ? "conjunction-inventory" : null,
       clauseRelation: resolveClauseRelation(marker, "adverbial"),
+      clauseRelationSource: resolveClauseRelation(marker, "adverbial") ? "conjunction-inventory" : null,
       comparisonRelation: resolveComparisonRelation(marker),
       resultRelation: resolveResultRelation(marker)
     });
@@ -1146,7 +1148,8 @@
       verb: transitiveVerb,
       complements: Object.freeze([]),
       adverbials: Object.freeze((options.adverbials || []).filter(item =>
-        ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))),
+        ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))
+        .map(item => item?.category === "AdvCl" ? interpretAdverbialClause(item, features) : item)),
       postModifiers: Object.freeze([]),
       tense: features.tense, mood: features.mood, polarity: features.polarity,
       voice: "passive", features, passiveConstruction: "reflexive"
@@ -1161,11 +1164,35 @@
     return mkComplSlash(slash, reflexiveObject);
   }
 
+  function interpretAdverbialRelation(adverbial, matrixFeatures = {}) {
+    if (adverbial?.category !== "AdvCl") return adverbial;
+    const relation = adverbial.discourseRelation || adverbial.clauseRelation;
+    if (!["cause", "concession", "purpose"].includes(relation)) return adverbial;
+    const subordinateFeatures = adverbial.sentence?.clause?.features || {};
+    const expectedMoods = relation === "purpose" ? Object.freeze(["infinitive", "conditional", "indicative"])
+      : relation === "cause" ? Object.freeze(["indicative", "conditional"])
+        : Object.freeze(["indicative", "conditional", "imperative"]);
+    const observedMood = subordinateFeatures.mood || "unknown";
+    return Object.freeze({ ...adverbial, relationInterpretation: Object.freeze({
+      relation, marker: adverbial.conjunction,
+      source: relation === "purpose" ? "clause-link-inventory" : "discourse-link-inventory",
+      scope: relation === "purpose" ? "subordinate-goal-of-matrix-event" : "subordinate-to-matrix-proposition",
+      semanticDirection: relation === "cause" ? "subordinate-explains-matrix"
+        : relation === "concession" ? "matrix-holds-despite-subordinate" : "subordinate-is-intended-goal-of-matrix",
+      matrixTense: matrixFeatures?.tense || "unknown", subordinateTense: subordinateFeatures.tense || "unknown",
+      matrixPolarity: matrixFeatures?.polarity || "positive", subordinatePolarity: subordinateFeatures.polarity || "positive",
+      expectedSubordinateMoods: expectedMoods, observedSubordinateMood: observedMood,
+      moodAssessment: observedMood === "unknown" ? "undetermined" : expectedMoods.includes(observedMood) ? "within-expected-range" : "context-dependent",
+      factuality: "not-inferred", causality: relation === "cause" ? "relation-marked-not-independent-proof" : "not-applicable",
+      automaticTenseOrMoodAdjustment: "none"
+    }) });
+  }
   function interpretAdverbialClause(adverbial, matrixFeatures = {}) {
     if (adverbial?.category !== "AdvCl") return adverbial;
-    return interpretComparisonResultClause(interpretPurposeClause(interpretDiscourseClause(
+    const interpreted = interpretComparisonResultClause(interpretPurposeClause(interpretDiscourseClause(
       interpretConditionalClause(interpretTemporalClause(adverbial, matrixFeatures), matrixFeatures), matrixFeatures
     ), matrixFeatures), matrixFeatures);
+    return interpretAdverbialRelation(interpreted, matrixFeatures);
   }
 
   function mkAdvVP(vp, adverb, options = {}) {
@@ -1175,7 +1202,8 @@
   }
   function mkExtAdvVP(vp, adverb) {
     if (vp?.category !== "VP" || !["Adv", "PP", "AdvCl"].includes(adverb?.category)) return null;
-    return node("VP", { ...vp, adverbials: Object.freeze([...(vp.adverbials || []), Object.freeze({ ...adverb, extended: true })]) });
+    const interpreted = adverb.category === "AdvCl" ? interpretAdverbialClause(adverb, vp.features) : adverb;
+    return node("VP", { ...vp, adverbials: Object.freeze([...(vp.adverbials || []), Object.freeze({ ...interpreted, extended: true })]) });
   }
   function mkAdVVP(adverb, vp) {
     if (adverb?.category !== "AdV" || vp?.category !== "VP") return null;
@@ -1216,7 +1244,7 @@
     if (!features) return null;
     const adverbials = (options.adverbials || [])
       .filter(item => ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))
-      .map(item => interpretComparisonResultClause(interpretPurposeClause(interpretDiscourseClause(interpretConditionalClause(interpretTemporalClause(item, features), features), features), features), features));
+      .map(item => item?.category === "AdvCl" ? interpretAdverbialClause(item, features) : item);
     return node("VP", {
       verb,
       complements: Object.freeze(complements.slice()),

@@ -253,6 +253,13 @@
     if (conceptAgreement && semantic >= 0.72 && margin >= 0.025) {
       return { decision: "answer", confidence: Math.min(0.9, 0.68 + (semantic - 0.72) * 0.7 + Math.min(margin, 0.1)), reason: "semantic-and-concept-agreement", level: "medium" };
     }
+    // Some verified knowledge entries (notably the assistant's own role) are
+    // grounded by structured source facts but are not yet linked to ontology
+    // concepts. Strong semantic retrieval plus lexical agreement is sufficient
+    // retrieval evidence; answer validation still checks the actual source facts.
+    if (lexicalAgreement && semantic >= 0.85 && margin >= 0.025) {
+      return { decision: "answer", confidence: Math.min(0.88, 0.74 + Math.min(semantic - 0.85, 0.1)), reason: "strong-semantic-and-lexical-agreement-without-concept-link", level: "medium" };
+    }
     if (lexicalAgreement && lexical >= 0.48 && semantic >= 0.62) {
       return { decision: "answer", confidence: 0.66, reason: "lexical-and-semantic-agreement", level: "medium" };
     }
@@ -426,6 +433,20 @@
     }
     if (!entry || answer.sourceEntryId !== entry.id) {
       return { valid: false, reason: "source-entry-mismatch" };
+    }
+    if (answer.generationMethod === "verified-entry-name-realization") {
+      const assertion = answer.answerPlan?.assertions?.[0];
+      const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
+      if (entry.verification?.status !== "verified"
+        || !entry.facts?.name
+        || assertion?.factKey !== "facts.name"
+        || assertion?.value !== entry.facts.name
+        || provenance.length !== 1
+        || provenance[0] !== entry.id + ":facts:name"
+        || validation.checkedAssertions !== 1) {
+        return { valid: false, reason: "verified-entry-name-provenance-invalid" };
+      }
+      return { valid: true, reason: "verified-entry-name" };
     }
     if (answer.generationMethod === "atomic-fact-realization") {
       const sourceFacts = new Map((entry.atomicFacts || []).map(fact => [entry.id + ":atomicFacts:" + fact.id, fact]));

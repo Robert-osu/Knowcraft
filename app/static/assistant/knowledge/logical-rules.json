@@ -1,4 +1,29 @@
 {
   "schema_version": 1,
-  "rules": []
+  "rules": [
+    {
+      "id": "category-function-purpose",
+      "description": "An instance of a category inherits the category's defined purpose.",
+      "pattern": {
+        "premises": [
+          {
+            "subject_id": { "var": "entity" },
+            "predicate": "is_a",
+            "value": { "var": "category_value" },
+            "object_id": { "var": "category" }
+          },
+          {
+            "subject_id": { "var": "category" },
+            "predicate": "defines_function",
+            "value": { "var": "function_value" }
+          }
+        ],
+        "conclusion": {
+          "subject_id": { "var": "entity" },
+          "predicate": "has_purpose",
+          "value": { "var": "function_value" }
+        }
+      }
+    }
+  ]
 }

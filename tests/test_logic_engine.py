@@ -1,4 +1,7 @@
+import os
 import unittest
+
+os.environ.setdefault("NEMO_AUTO_INSTALL", "0")
 
 from app.logic_engine import (
     FormulaValidationError,

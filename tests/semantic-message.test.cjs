@@ -42,6 +42,7 @@ test("creates a versioned message without changing the original text", () => {
   assert.equal(message.interpretation.score, 0.84);
   assert.equal(message.interpretation.confidence, null);
   assert.equal(message.context.topic, "Knowcraft");
+  assert.equal(message.context.resolution.status, "none");
   assert.equal(semanticMessage.validate(message).valid, true);
 });
 
@@ -208,5 +209,26 @@ test("attaches source provenance to every extracted claim", () => {
   });
   assert.deepEqual(JSON.parse(JSON.stringify(message.meaning.claims[0].provenance)),
     JSON.parse(JSON.stringify(message.source.provenance)));
+  assert.equal(semanticMessage.validate(message).valid, true);
+});
+
+
+test("keeps dialogue resolution separate from the original user message", () => {
+  const message = semanticMessage.create({
+    source: { originalText: "А почему?", correctedText: "А почему?" },
+    context: {
+      resolution: {
+        status: "resolved",
+        strategy: "knowledge-context",
+        references: [{ entity: "добыча", source: "knowledge-context" }],
+        unresolved: []
+      }
+    }
+  });
+
+  assert.equal(message.source.originalText, "А почему?");
+  assert.equal(message.source.correctedText, "А почему?");
+  assert.equal(message.context.resolution.status, "resolved");
+  assert.equal(message.context.resolution.references[0].entity, "добыча");
   assert.equal(semanticMessage.validate(message).valid, true);
 });

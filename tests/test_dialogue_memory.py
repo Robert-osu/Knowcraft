@@ -228,7 +228,7 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         ).one()
         unclear_details = __import__("json").loads(unclear_record.details_json)
         self.assertEqual(unclear_record.stance, "unclear")
-        self.assertEqual(unclear_details["content_assessment"], "ambiguous_pending_review")
+        self.assertEqual(unclear_details["content_assessment"], "insufficient_content")
         self.assertEqual(unclear_record.strength, 0.0)
 
     def test_dialogue_evidence_is_pending_and_same_source_is_grouped(self):

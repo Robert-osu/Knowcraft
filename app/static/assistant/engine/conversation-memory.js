@@ -1,13 +1,58 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const MAX_TURNS = 16, MAX_FACTS = 32, MAX_TEXT = 420;
+  const MAX_TURNS = 100, MAX_FACTS = 32, MAX_TEXT = 420;
   const turns = [];
   const facts = new Map();
   const onceKeys = new Set();
   let currentTopic = null, sequence = 0, lastAssistantAct = null;
   let knowledgeContext = null;
-  const dialogueSession = globalThis.crypto?.randomUUID?.() || (Date.now() + "-" + Math.random().toString(36).slice(2));
+  const SESSION_STORAGE_KEY = "knowcraft-dialogue-session-v1";
+  function getDialogueSession() {
+    try {
+      let value = localStorage.getItem(SESSION_STORAGE_KEY);
+      if (!value) {
+        value = globalThis.crypto?.randomUUID?.() || (Date.now() + "-" + Math.random().toString(36).slice(2));
+        localStorage.setItem(SESSION_STORAGE_KEY, value);
+      }
+      return value;
+    } catch (_) {
+      return globalThis.crypto?.randomUUID?.() || (Date.now() + "-" + Math.random().toString(36).slice(2));
+    }
+  }
+  const dialogueSession = getDialogueSession();
+  let persistenceAvailable = null;
+  function persistTurn(turn) {
+    const turnId = globalThis.crypto?.randomUUID?.() || (dialogueSession + "-" + turn.timestamp);
+    fetch("/api/assistant/dialogue-memory/turn", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: dialogueSession, turn_id: turnId,
+        role: turn.role, text: turn.text, topic: turn.topic })
+    }).then(response => {
+      if (!response.ok) throw new Error("Dialogue memory write failed: " + response.status);
+      persistenceAvailable = true;
+    }).catch(error => {
+      persistenceAvailable = false;
+      console.error("[Knowcraft assistant] Could not persist dialogue turn:", error);
+    });
+  }
+  const ready = fetch("/api/assistant/dialogue-memory?session_id=" + encodeURIComponent(dialogueSession), {
+    credentials: "same-origin"
+  }).then(response => {
+    if (!response.ok) throw new Error("Dialogue memory restore failed: " + response.status);
+    return response.json();
+  }).then(result => {
+    const restored = Array.isArray(result.turns) ? result.turns : [];
+    for (const item of restored) {
+      turns.push({ role: item.role, text: clean(item.text), topic: item.topic || null, timestamp: ++sequence });
+    }
+    while (turns.length > MAX_TURNS) turns.shift();
+    persistenceAvailable = true;
+  }).catch(error => {
+    persistenceAvailable = false;
+    console.error("[Knowcraft assistant] Could not restore dialogue memory:", error);
+  });
   function submitDialogueClaims(turn) {
     const claims = [...facts.values()].filter(fact => fact.sourceTurn === turn.timestamp);
     if (!claims.length) return;
@@ -139,6 +184,7 @@
     if (role === "assistant" && /^(сейчас (определю|попробую)|приняла\. ищу|сохраняю текущие координаты|прокладываю путь|ищу точку)/i.test(value)) return;
     const turn = { role, text: value, topic: metadata.topic || null, timestamp: ++sequence };
     turns.push(turn);
+    persistTurn(turn);
     if (role === "assistant") {
       const act = metadata.act || (/можешь спросить|могу (подсказать|рассказать)|давай поговорим/i.test(value)
         ? "offer" : /\?\s*$/.test(value) ? "question" : "answer");
@@ -181,7 +227,8 @@
     }
     return {
       topic: currentTopic,
-      userMessages: uniqueUserTurns.slice(-5),
+      persistenceAvailable,
+      userMessages: uniqueUserTurns.slice(-12),
       latestAnswer: meaningfulAssistant.at(-1)?.text || "",
       facts: [...facts.values()].slice(-8)
     };
@@ -223,7 +270,7 @@
   }
   root.conversationMemory = Object.freeze({
     recallClaims,
-    addTurn, getContext, getSummary, resolveFollowUp, resolveAssistantReply,
+    ready, addTurn, getContext, getSummary, resolveFollowUp, resolveAssistantReply,
     setTopic(topic) { if (topic) currentTopic = clean(topic); },
     setKnowledgeContext(context) {
       knowledgeContext = context && typeof context === "object"

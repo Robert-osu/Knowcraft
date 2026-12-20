@@ -5,7 +5,7 @@
   const ONTOLOGY_URL = "/static/assistant/knowledge/game-concepts.json";
   let ontologyPromise = null;
 
-  const RELATION_SEMANTICS_URL = "/static/assistant/knowledge/relation-semantics.json";
+  const RELATION_SEMANTICS_URL = "/static/assistant/knowledge/relation-semantics.json?v=5";
   let relationSemanticsPromise = null;
 
   root.loadRelationSemantics = function loadRelationSemantics() {

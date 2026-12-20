@@ -10,7 +10,8 @@ class NemoProgramRenderingTests(unittest.TestCase):
                 {
                     "subject_id": {"var": "entity"},
                     "predicate": "is_a",
-                    "value": {"var": "category"},
+                    "value": {"var": "category_value"},
+                    "object_id": {"var": "category"},
                 },
                 {
                     "subject_id": {"var": "category"},
@@ -45,9 +46,11 @@ class NemoProgramRenderingTests(unittest.TestCase):
 
         source, variables, premise_ids = _render_program(rule, facts)
 
-        self.assertEqual(variables, ["entity", "category", "function"])
+        self.assertEqual(variables, ["entity", "category_value", "category", "function"])
         self.assertEqual(premise_ids, ["?f0", "?f1"])
-        self.assertIn("match(?v0,?v1,?v2,?f0,?f1)", source)
+        self.assertIn("match(?v0,?v1,?v2,?v3,?f0,?f1)", source)
+        self.assertIn("fact(?v0", source)
+        self.assertIn("?v2,?f0)", source)
         self.assertIn("?f0 != ?f1", source)
         self.assertIn("defines_function", source)
         self.assertIn('resource="matches.csv"', source)

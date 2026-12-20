@@ -111,6 +111,9 @@
     const normalized = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
       .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
     if (!normalized || normalized.length > 90) return null;
+    // Topic echo is reserved for elliptical noun fragments (for example, "игры?").
+    // A complete utterance with a speaker or question word keeps its own meaning.
+    if (/^(?:я|ты|вы|мы|он|она|оно|они|кто|что|как|где|когда|почему|зачем|сколько|есть ли|можно ли|нужно ли)\b/.test(normalized)) return null;
     const context = root.conversationMemory?.getContext?.();
     const recent = context?.recent || [];
     if (recent.length < 2 || recent.at(-1)?.role !== "user" || recent.at(-2)?.role !== "assistant") return null;

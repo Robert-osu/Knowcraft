@@ -50,6 +50,7 @@ const window = {
         const forms = {
           "робот:dative:singular": "роботу",
           "проект:dative:singular": "проекту",
+          "проект:genitive:singular": "проекта",
           "письмо:accusative:singular": "письмо"
         };
         if (features.partOfSpeech === "adjective" || features.partOfSpeech === "noun") {
@@ -73,6 +74,7 @@ const window = {
           const forms = {
             "робот:dative:singular": "роботу",
             "проект:dative:singular": "проекту",
+            "проект:genitive:singular": "проекта",
             "письмо:accusative:singular": "письмо"
           };
           if (forms[key]) return forms[key];
@@ -98,6 +100,11 @@ for (const file of [
 }
 
 async function run() {
+  const valencyData = JSON.parse(fs.readFileSync("app/static/assistant/knowledge/russian-verb-valency.json", "utf8"));
+  const morphologyData = JSON.parse(fs.readFileSync("app/static/assistant/knowledge/typo-dictionary-ru.json", "utf8"));
+  const morphologyLemmas = new Set(morphologyData.entries.map(entry => entry.lemma));
+  assert.ok(valencyData.verbs.every(entry => morphologyLemmas.has(entry.lemma)));
+
   const grammar = window.KnowcraftAssistant.russianGrammar;
   const planner = window.KnowcraftAssistant.utterancePlanner;
   const grammarVerb = await grammar.getVerb("помогать");

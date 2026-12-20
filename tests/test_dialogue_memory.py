@@ -115,6 +115,7 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         self.assertEqual(reliability["source_assessment"]["status"], "unassessed")
         self.assertIsNone(reliability["source_assessment"]["reliability"])
         self.assertEqual(reliability["source_assessment"]["speaker"], "user")
+        self.assertEqual(reliability["source_assessment"]["source_type"], "dialogue-user-claim")
 
     def test_dialogue_evidence_without_claim_entities_is_marked_insufficient(self):
         from app.knowledge_graph import GraphNode
@@ -155,6 +156,15 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         self.assertFalse(details["content_check"]["subject_present"])
         self.assertFalse(details["content_check"]["object_present"])
         self.assertEqual(evidence.strength, 0.0)
+
+        reliability = get_fact_reliability(fact.id, db=self.db)
+        self.assertEqual(reliability["assessment"]["truth_state"], "unknown")
+        self.assertEqual(reliability["evidence"], [])
+        self.assertEqual(len(reliability["evidence_records"]), 1)
+        pending_record = reliability["evidence_records"][0]
+        self.assertEqual(pending_record["assessment_status"], "pending")
+        self.assertEqual(pending_record["source"]["source_message_id"], "message-013")
+        self.assertEqual(pending_record["details"]["content_assessment"], "insufficient_content")
 
     def test_semantic_evidence_requires_one_exact_graph_fact(self):
         from app.knowledge_graph import GraphNode

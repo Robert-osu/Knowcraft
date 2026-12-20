@@ -18,7 +18,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .database import Base, get_db
 from .storage import PROJECT_ROOT
-from .logic_engine import FormulaValidationError, check_entailment, evaluate_formula, explain_formula, truth_label, validate_formula
+from .logic_engine import FormulaValidationError, check_entailment, evaluate_formula, explain_formula, match_relation_rule, truth_label, validate_formula
 
 router = APIRouter(prefix="/api/knowledge-graph", tags=["knowledge-graph"])
 ALLOWED_STATUSES = {"verified", "unverified", "planned", "unknown", "disputed"}
@@ -243,6 +243,11 @@ class GraphQuery(BaseModel):
     limit: int = Field(default=40, ge=1, le=200)
     depth: int = Field(default=1, ge=0, le=2)
     include_unverified: bool = False
+
+
+class RelationalRuleMatchRequest(BaseModel):
+    rule: dict[str, Any]
+    max_matches: int = Field(default=100, ge=1, le=100)
 
 
 class FormulaQuery(BaseModel):
@@ -1712,6 +1717,42 @@ def get_verification_prompt(prompt_id: str, db: Session = Depends(get_db)):
             "status": item.status, "recorded_at": item.recorded_at,
             "source": load_json(item.source_json, {}),
         } for item in evidence],
+    }
+
+
+@router.post("/rules/match")
+def match_verified_graph_facts(
+    payload: RelationalRuleMatchRequest,
+    db: Session = Depends(get_db),
+):
+    """Unify a relational rule against current verified graph facts.
+
+    This endpoint only returns candidate substitutions and their exact premises;
+    it does not create facts or promote any evidence.
+    """
+    facts = db.scalars(select(GraphFact).where(
+        GraphFact.status == "verified",
+        GraphFact.valid_to.is_(None),
+    ).order_by(GraphFact.recorded_at.asc())).all()
+    candidates = [{
+        "id": fact.id,
+        "subject_id": fact.subject_id,
+        "predicate": fact.predicate,
+        "value": load_json(fact.value_json),
+        "status": fact.status,
+        "valid_to": fact.valid_to,
+    } for fact in facts]
+    try:
+        matches = match_relation_rule(
+            payload.rule, candidates, max_matches=payload.max_matches
+        )
+    except FormulaValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        "matches": matches,
+        "count": len(matches),
+        "facts_considered": len(candidates),
+        "creates_facts": False,
     }
 
 

@@ -7,6 +7,18 @@
   const onceKeys = new Set();
   let currentTopic = null, sequence = 0, lastAssistantAct = null;
   let knowledgeContext = null;
+  const dialogueSession = globalThis.crypto?.randomUUID?.() || (Date.now() + "-" + Math.random().toString(36).slice(2));
+  function submitDialogueClaims(turn) {
+    const claims = [...facts.values()].filter(fact => fact.sourceTurn === turn.timestamp);
+    if (!claims.length) return;
+    const submission_id = dialogueSession + ":" + turn.timestamp;
+    fetch("/api/assistant/dialogue-claims", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ submission_id, claims })
+    }).then(response => {
+      if (!response.ok) throw new Error("Dialogue claim submission failed: " + response.status);
+    }).catch(error => console.error("[Knowcraft assistant]", error));
+  }
 
   function clean(value) {
     return String(value || "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
@@ -133,7 +145,10 @@
       lastAssistantAct = { act, text: value, topic: metadata.topic || currentTopic, timestamp: turn.timestamp };
     }
     while (turns.length > MAX_TURNS) turns.shift();
-    if (role === "user") extractUserFacts(value, turn.timestamp);
+    if (role === "user") {
+      extractUserFacts(value, turn.timestamp);
+      submitDialogueClaims(turn);
+    }
     if (metadata.topic) currentTopic = clean(metadata.topic);
   }
   function getContext(query = "") {

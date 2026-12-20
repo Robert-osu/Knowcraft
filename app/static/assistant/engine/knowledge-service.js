@@ -668,6 +668,76 @@
     };
   }
 
+  function buildConnectedFactPaths(primaryFacts, allFacts, registry, intent) {
+    const policy = registry?.composition || {};
+    const maxDepth = Math.max(0, Math.min(3, Number(policy.maxDepth ?? 2)));
+    const maxSupportingFacts = Math.max(0, Math.min(8, Number(policy.maxSupportingFacts ?? 3)));
+    const bySubject = new Map();
+    for (const fact of allFacts) {
+      if (!fact?.subject?.id || !fact?.object?.id || fact.status !== "verified") continue;
+      if (!bySubject.has(fact.subject.id)) bySubject.set(fact.subject.id, []);
+      bySubject.get(fact.subject.id).push(fact);
+    }
+
+    const selected = new Map();
+    const paths = [];
+    const queue = [];
+    for (const fact of primaryFacts) {
+      if (!fact?.id) continue;
+      selected.set(fact.id, { fact, role: "primary", depth: 0 });
+      paths.push({ factIds: [fact.id], depth: 0, role: "primary" });
+      queue.push({ nodeId: fact.object.id, parentFact: fact, path: [fact.id], depth: 0 });
+    }
+
+    const compatibleRoles = (parentFact, candidate) => {
+      const parent = registry?.relations?.[parentFact.predicate] || {};
+      const next = registry?.relations?.[candidate.predicate] || {};
+      const producedRole = parent.objectRole;
+      const acceptedRoles = [
+        next.subjectRole,
+        ...(Array.isArray(next.subjectRoleAliases) ? next.subjectRoleAliases : [])
+      ].filter(Boolean);
+      if (!producedRole || !acceptedRoles.length) return false;
+      if (acceptedRoles.includes("*") && policy.allowUniversalSubjectRole !== false) return true;
+      return acceptedRoles.includes(producedRole);
+    };
+
+    let supportingCount = 0;
+    while (queue.length && supportingCount < maxSupportingFacts) {
+      const current = queue.shift();
+      if (current.depth >= maxDepth) continue;
+      const candidates = (bySubject.get(current.nodeId) || [])
+        .filter(fact => !selected.has(fact.id) && compatibleRoles(current.parentFact, fact))
+        .map(fact => ({
+          fact,
+          focusMatch: intent && (registry?.relations?.[fact.predicate]?.questionFocus || []).includes(intent.id),
+          matchedObject: false
+        }))
+        .sort((a, b) => Number(b.focusMatch) - Number(a.focusMatch));
+      for (const item of candidates) {
+        if (supportingCount >= maxSupportingFacts) break;
+        const fact = item.fact;
+        const path = [...current.path, fact.id];
+        selected.set(fact.id, { fact, role: "supporting", depth: current.depth + 1 });
+        paths.push({ factIds: path, depth: current.depth + 1, role: "supporting" });
+        supportingCount += 1;
+        queue.push({
+          nodeId: fact.object.id,
+          parentFact: fact,
+          path,
+          depth: current.depth + 1
+        });
+      }
+    }
+
+    return {
+      facts: [...selected.values()].map(item => item.fact),
+      paths,
+      roles: Object.fromEntries([...selected.entries()].map(([id, item]) => [id, item.role])),
+      supportingFactIds: [...selected.entries()].filter(([, item]) => item.role === "supporting").map(([id]) => id)
+    };
+  }
+
   async function buildGraphCandidateAnswer(question, retrieval, context = {}) {
     const graph = retrieval?.graph;
     if (!graph?.facts?.length) return null;
@@ -718,20 +788,29 @@
     }
     if (!selectedFacts.length) return null;
 
+    const composition = buildConnectedFactPaths(
+      selectedFacts,
+      facts,
+      relationRegistry,
+      questionIntent
+    );
+    const answerFacts = composition.facts;
     const clauses = [];
     const used = [];
-    const subjectName = selectedGroup.subject.name || "Сущность";
-    const firstPerson = selectedGroup.subject.id === "semantic:assistant"
-      || selectedGroup.subject.metadata?.perspective === "first_person";
-
-    for (const fact of selectedFacts) {
+    const assertionRoles = {};
+    for (const fact of answerFacts) {
       const objectText = await realizeGraphObject(fact.object, graph);
       if (!objectText) continue;
+      const subjectNode = nodes.get(fact.subject.id) || fact.subject;
+      const subjectName = subjectNode.name || "Сущность";
+      const firstPerson = subjectNode.id === "semantic:assistant"
+        || subjectNode.metadata?.perspective === "first_person";
       const predicate = String(fact.predicate || "");
       const realized = await realizeRelation(predicate, subjectName, objectText, firstPerson);
       if (!realized?.text) continue;
       clauses.push(realized.text);
       used.push(fact);
+      assertionRoles[fact.id] = composition.roles[fact.id] || "primary";
     }
     if (!clauses.length || !used.length) return null;
 
@@ -748,10 +827,13 @@
         partial: false,
         answerPlan: {
           assertions: uniqueFacts.map(fact => ({
+            factId: fact.id,
             predicate: fact.predicate,
             subjectNodeId: fact.subject.id,
-            objectNodeId: fact.object.id
-          }))
+            objectNodeId: fact.object.id,
+            role: assertionRoles[fact.id] || "primary"
+          })),
+          paths: composition.paths
         },
         factProvenance: uniqueFacts.map(fact => fact.id),
         validation: {
@@ -762,6 +844,8 @@
         graphEvidence: {
           subjectNodeId: selectedGroup.subject.id,
           questionIntent: questionIntent?.id || null,
+          primaryFactIds: selectedFacts.map(fact => fact.id),
+          supportingFactIds: composition.supportingFactIds,
           matchedNodeIds: retrieval.matchedNodeIds || []
         }
       },

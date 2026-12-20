@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 18,
+  "version": 19,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1226,362 +1226,362 @@
           "kind": "data",
           "name": "num",
           "signature": "Sub1000000 -> Numeral",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "n2",
           "signature": "Digit",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "n3",
           "signature": "Digit",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "n4",
           "signature": "Digit",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "n5",
           "signature": "Digit",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "n6",
           "signature": "Digit",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "n7",
           "signature": "Digit",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "n8",
           "signature": "Digit",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "n9",
           "signature": "Digit",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot01",
           "signature": "Sub10",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot0",
           "signature": "Digit -> Sub10",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot0as1",
           "signature": "Sub10 -> Sub100",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot110",
           "signature": "Sub100",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot111",
           "signature": "Sub100",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot1to19",
           "signature": "Digit -> Sub100",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot1",
           "signature": "Digit -> Sub100",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot1plus",
           "signature": "Digit -> Sub10 -> Sub100",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot1as2",
           "signature": "Sub100 -> Sub1000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot21",
           "signature": "Sub1000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot2",
           "signature": "Sub10 -> Sub1000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot2plus",
           "signature": "Sub10 -> Sub100 -> Sub1000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot2as3",
           "signature": "Sub1000 -> Sub1000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot31",
           "signature": "Sub1000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot3",
           "signature": "Sub1000 -> Sub1000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot3plus",
           "signature": "Sub1000 -> Sub1000 -> Sub1000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot3as4",
           "signature": "Sub1000000 -> Sub1000000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot3decimal",
           "signature": "Decimal -> Sub1000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot41",
           "signature": "Sub1000000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot4",
           "signature": "Sub1000 -> Sub1000000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot4plus",
           "signature": "Sub1000 -> Sub1000000 -> Sub1000000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot4as5",
           "signature": "Sub1000000000 -> Sub1000000000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot4decimal",
           "signature": "Decimal -> Sub1000000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot51",
           "signature": "Sub1000000000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot5",
           "signature": "Sub1000 -> Sub1000000000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot5plus",
           "signature": "Sub1000 -> Sub1000000000 -> Sub1000000000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "pot5decimal",
           "signature": "Decimal -> Sub1000000000000",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "IDig",
           "signature": "Dig -> Digits",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "IIDig",
           "signature": "Dig -> Digits -> Digits",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "D_0",
           "signature": "Dig",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "D_1",
           "signature": "Dig",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "D_2",
           "signature": "Dig",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "D_3",
           "signature": "Dig",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "D_4",
           "signature": "Dig",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "D_5",
           "signature": "Dig",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "D_6",
           "signature": "Dig",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "D_7",
           "signature": "Dig",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "D_8",
           "signature": "Dig",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "D_9",
           "signature": "Dig",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "PosDecimal",
           "signature": "Digits -> Decimal",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "NegDecimal",
           "signature": "Digits -> Decimal",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         },
         {
           "kind": "data",
           "name": "IFrac",
           "signature": "Decimal -> Dig -> Decimal",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkNumeralConstructor"
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "missing"
+      "bridgeStatus": "partial"
     },
     {
       "name": "Sentence",
@@ -4021,8 +4021,8 @@
     "counting": "Each distinct abstract fun/data constructor is one item; categories and paradigmatic mechanisms are tracked separately. Structural contains closed-class lexical constructors and is included because the assistant needs these grammatical operators.",
     "counts": {
       "constructors": 349,
-      "mappedPartial": 272,
-      "missing": 77,
+      "mappedPartial": 323,
+      "missing": 26,
       "categories": 74,
       "categoriesPartial": 59,
       "localCategories": 18,
@@ -4031,8 +4031,8 @@
       "mechanismsPartial": 64,
       "mechanismsMissing": 8,
       "categoryMissing": 15,
-      "modulesPartial": 12,
-      "modulesMissing": 3
+      "modulesPartial": 13,
+      "modulesMissing": 2
     }
   },
   "transferNotes": [
@@ -4080,6 +4080,20 @@
       "limitations": [
         "Several fixed NP lexemes are nominative-only; distributive conjunctions have typed paired markers but no complete category-specific linearization.",
         "Modal VV realization depends on lexical verb morphology and does not reproduce every GF modal paradigm."
+      ]
+    },
+    {
+      "version": 19,
+      "modules": [
+        "Numeral"
+      ],
+      "changes": [
+        "Added typed numeric AST constructors for GF cardinal composition up to the million scale, digit strings, and decimal composition.",
+        "Added Russian nominative cardinal rendering through 999999 and final-digit noun agreement selection."
+      ],
+      "limitations": [
+        "The transfer uses numeric-value composition rather than the full GF place/form tables; inflection of compound numerals in all grammatical cases, fractional thousand/million expressions and ordinal paradigms remain incomplete.",
+        "The highest abstract GF billion-scale constructors are represented in the AST but are not accepted by the top-level Numeral constructor, which follows the Russian abstract module's 1..999999 range."
       ]
     }
   ]

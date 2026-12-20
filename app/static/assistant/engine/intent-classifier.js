@@ -141,7 +141,8 @@
     { intent: "player_identity", phrases: ["кто я", "кто я такой", "кто я такая", "что я такое", "что я за", "кем я являюсь"] },
     { intent: "thanks", phrases: ["спасибо", "спс", "благодарю", "спасибо большое"] },
     { intent: "greeting", phrases: ["привет", "здравствуй", "здравствуйте", "хай", "доброе утро", "добрый день", "добрый вечер"] },
-    { intent: "small_talk", phrases: ["че как дела", "чо как дела", "что как дела", "как делишки", "как жизнь", "как поживаешь", "как у тебя дела", "как дела у тебя", "че дела", "чо дела", "че как", "чё как", "че делаешь", "что делаешь", "чем занимаешься", "как дела", "как ты", "ты тут", "ты здесь", "ты работаешь"] },
+    { intent: "assistant_role", phrases: ["что делаешь", "что ты делаешь", "чем занимаешься", "чем ты занимаешься", "для чего ты здесь", "какая у тебя задача", "в чем твоя задача", "чем ты можешь помочь новым игрокам", "ты помогаешь новым игрокам", "как ты помогаешь освоиться в knowcraft", "зачем нужен комплекс"] },
+    { intent: "small_talk", phrases: ["че как дела", "чо как дела", "что как дела", "как делишки", "как жизнь", "как поживаешь", "как у тебя дела", "как дела у тебя", "че дела", "чо дела", "че как", "чё как", "как дела", "как ты", "ты тут", "ты здесь", "ты работаешь"] },
     { intent: "continuation", phrases: ["дальше", "продолжай", "повтори", "давай дальше", "что дальше", "покажи другое"] },
     { intent: "feedback", phrases: ["не то", "неправильно", "я имел в виду другое", "ты не поняла"] }
   ];
@@ -164,7 +165,8 @@
   // Preserve the intended activity question when a common typo is corrected
   // into a different valid Russian word (e.g. "что далешь" -> "что даешь").
   function isAssistantActivityQuestion(text) {
-    return /^(?:что|че|чо) (?:ты )?(?:делаешь|делаеш|делешь|далешь)$/.test(text);
+    return /^(?:что|че|чо) (?:ты )?(?:делаешь|делаеш|делешь|далешь)$/.test(text)
+      || /^чем (?:ты )?занимаешься$/.test(text);
   }
 
 
@@ -261,16 +263,16 @@
     }
 
     const directIntent = findDirectIntent(text) || findDirectIntent(classifiedText) || findDirectIntent(morphologyText)
-      || (isAssistantActivityQuestion(text) ? "small_talk" : null);
+      || (isAssistantActivityQuestion(text) ? "assistant_role" : null);
     if (directIntent) {
       return {
         intent: directIntent,
-        mode: directIntent === "identity" || directIntent === "player_identity" || directIntent === "project_about" ? "information" : "conversation",
+        mode: ["identity", "player_identity", "project_about", "assistant_role"].includes(directIntent) ? "information" : "conversation",
         score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+phrase" : "phrase",
         morphologyText,
-        correctedText: directIntent === "small_talk" && isAssistantActivityQuestion(text)
-          ? "что делаешь"
+        correctedText: directIntent === "assistant_role"
+          ? "кто такая Комплекс"
           : options.contextText || (correction.corrections?.length ? correction.text : undefined),
         corrections: correction.corrections || []
       };

@@ -927,6 +927,26 @@
     };
   }
   async function findAnswer(question, knowledge, context = {}) {
+    if (context.logicProofTree && typeof context.realizeLogicAtom === "function") {
+      const logicalAnswer = await root.factRealizer?.buildLogicExplanation(
+        context.logicProofTree,
+        context.realizeLogicAtom
+      );
+      if (logicalAnswer) {
+        return {
+          entry: null,
+          knowledgeAnswer: logicalAnswer,
+          knowledgeEvidence: {
+            decision: logicalAnswer.answerPlan?.truth === "unknown" ? "unknown" : "answer",
+            confidence: logicalAnswer.answerPlan?.truth === "unknown" ? 0 : 1,
+            reason: "logical-proof-realized-from-source-facts",
+            level: logicalAnswer.answerPlan?.truth === "unknown" ? "low" : "high"
+          },
+          method: "logic-proof-fact-realization"
+        };
+      }
+    }
+
     const graphRetrieval = await retrieveGraphCandidates(question, knowledge);
     const graphAnswer = await buildGraphCandidateAnswer(question, graphRetrieval, context);
     if (graphAnswer) return graphAnswer;

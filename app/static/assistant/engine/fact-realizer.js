@@ -319,9 +319,9 @@
     const project = facts.find(fact => fact.predicate === "belongs_to");
     const helps = facts.filter(fact => fact.predicate === "helps");
     const clauses = [];
-    if (first) clauses.push(entry.facts?.subject + " — " + first.object.trim() + ".");
-    if (project) clauses.push("Она относится к проекту " + project.object.trim() + ".");
-    if (helps.length) clauses.push("Она помогает " + joinAssertions(helps.map(fact => fact.object.trim())) + ".");
+    if (first) clauses.push("Я — " + first.object.trim() + (project ? " проекта " + project.object.trim() : "") + ".");
+    else if (project) clauses.push("Я работаю в проекте " + project.object.trim() + ".");
+    if (helps.length) clauses.push("Помогаю " + joinAssertions(helps.map(fact => fact.object.trim())) + ".");
     if (!clauses.length) return null;
     const selected = [first, project, ...helps].filter(Boolean);
     return {

@@ -415,7 +415,7 @@ def validate_relation_pattern(pattern: Any) -> None:
         raise FormulaValidationError(f"Unsupported term in {field}.")
 
 
-def match_relation_rule(
+def _match_relation_rule_python(
     rule: dict[str, Any],
     facts: list[dict[str, Any]],
     *,
@@ -512,6 +512,56 @@ def match_relation_rule(
 
     join(0, {}, [])
     return matches
+
+
+def match_relation_rule(
+    rule: dict[str, Any],
+    facts: list[dict[str, Any]],
+    *,
+    max_matches: int = MAX_RULE_MATCHES,
+) -> list[dict[str, Any]]:
+    """Use Nemo for relational joins, preserving the existing result contract.
+
+    The bounded Python implementation remains a fallback when the official
+    local Nemo executable is unavailable on the current deployment platform.
+    """
+    if not isinstance(rule, dict) or set(rule) != {"premises", "conclusion"}:
+        raise FormulaValidationError("A relational rule requires premises and conclusion.")
+    patterns = rule["premises"]
+    if not isinstance(patterns, list) or not patterns or len(patterns) > MAX_RULE_PATTERN_TERMS:
+        raise FormulaValidationError("A relational rule requires 1..32 premise patterns.")
+    for pattern in patterns:
+        validate_relation_pattern(pattern)
+    validate_relation_pattern(rule["conclusion"])
+    premise_variables = {
+        term["var"]
+        for pattern in patterns
+        for term in pattern.values()
+        if _is_rule_variable(term)
+    }
+    conclusion_variables = {
+        term["var"] for term in rule["conclusion"].values() if _is_rule_variable(term)
+    }
+    if not conclusion_variables.issubset(premise_variables):
+        raise FormulaValidationError("Every conclusion variable must be bound by a premise.")
+    if isinstance(max_matches, bool) or not isinstance(max_matches, int) or not 1 <= max_matches <= MAX_RULE_MATCHES:
+        raise FormulaValidationError(f"max_matches must be between 1 and {MAX_RULE_MATCHES}.")
+    if not isinstance(facts, list):
+        raise FormulaValidationError("facts must be a list.")
+    if len(facts) > MAX_RULE_FACTS:
+        raise FormulaValidationError(f"Rule matching is limited to {MAX_RULE_FACTS} candidate facts.")
+
+    try:
+        from .nemo_reasoner import match_relation_rule_with_nemo
+        return match_relation_rule_with_nemo(rule, facts, max_matches=max_matches)
+    except ImportError:
+        # Keep the pure logic engine usable in isolated environments.
+        return _match_relation_rule_python(rule, facts, max_matches=max_matches)
+    except Exception as error:
+        from .nemo_reasoner import NemoUnavailable
+        if isinstance(error, NemoUnavailable):
+            return _match_relation_rule_python(rule, facts, max_matches=max_matches)
+        raise
 
 
 DEPENDENCY_STATUSES = {"verified", "unverified", "planned", "unknown", "disputed"}

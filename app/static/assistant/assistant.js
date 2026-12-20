@@ -813,7 +813,7 @@
           return;
         }
         pendingUnverifiedAnswer = null;
-        respond(root.factRealizer?.buildKnowledgeGapAnswer(question) || "В подтверждённой базе не найдено фактов для ответа на этот запрос.");
+        respond(root.factRealizer?.buildKnowledgeGapAnswer(question) || "Я пока не знаю ответа на этот вопрос.");
         return;
       }
       const verifiedAnswerText = responsePlan.answerText;
@@ -822,7 +822,7 @@
           knowledgeDecision: "unknown",
           knowledgeEvidenceReason: "empty-verified-answer"
         });
-        respond(root.factRealizer?.buildKnowledgeGapAnswer(question) || "Для этого запроса не удалось сформировать ответ из подтверждённых фактов.");
+        respond(root.factRealizer?.buildKnowledgeGapAnswer(question) || "Я пока не знаю ответа на этот вопрос.");
         return;
       }
       rememberAnswer(result, knowledge.entries.filter(entry => String(entry.id || "").startsWith("skill-")).map(entry => ({
@@ -837,7 +837,7 @@
         error: String(error?.message || error).slice(0, 500)
       });
       if (currentRequest === requestId) {
-        respond(root.factRealizer?.buildKnowledgeGapAnswer(question) || "Обработка запроса не завершилась, поэтому ответ не сформирован.");
+        respond("Сейчас не получилось обработать твой вопрос. Попробуй ещё раз.");
       }
     }
   }
@@ -914,7 +914,7 @@
     handleQuestion(event)
       .catch(error => {
         console.error("[Knowcraft assistant] Unhandled dialogue error:", error);
-        respond(root.factRealizer?.buildKnowledgeGapAnswer(event.detail?.text || "") || "Обработка запроса не завершилась, поэтому ответ не сформирован.");
+        respond("Сейчас не получилось обработать твой вопрос. Попробуй ещё раз.");
       })
       .finally(() => {
         // The thinking indicator belongs to the whole incoming turn, not to

@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=18";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=19";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -360,14 +360,14 @@
       for(const [gender,value] of Object.entries(short))if(norm(value)===surface)features.push({form:"short",gender:gender==="plural"?null:gender,number:gender==="plural"?"plural":"singular",partOfSpeech:"adjective"});
     } else if(entry.partOfSpeech==="verb"){
       for(const person of [1,2,3])for(const number of ["singular","plural"]){
-        if(verb(entry,{person,number,tense:"present"})===surface)features.push({person,number,tense:"present"});
+        if(norm(verb(entry,{person,number,tense:"present"}))===surface)features.push({person,number,tense:"present"});
       }
       for(const gender of ["masculine","feminine","neuter"]){
-        if(verb(entry,{gender,number:"singular",tense:"past"})===surface)features.push({gender,number:"singular",tense:"past"});
+        if(norm(verb(entry,{gender,number:"singular",tense:"past"}))===surface)features.push({gender,number:"singular",tense:"past"});
       }
-      if(verb(entry,{number:"plural",tense:"past"})===surface)features.push({number:"plural",tense:"past"});
+      if(norm(verb(entry,{number:"plural",tense:"past"}))===surface)features.push({number:"plural",tense:"past"});
       for(const number of ["singular","plural"]){
-        if(verb(entry,{number,form:"imperative"})===surface)features.push({number,form:"imperative"});
+        if(norm(verb(entry,{number,form:"imperative"}))===surface)features.push({number,form:"imperative"});
       }
       if(surface===norm(entry.lemma))features.push({form:"infinitive"});
     }

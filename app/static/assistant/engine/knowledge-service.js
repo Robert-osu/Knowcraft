@@ -390,6 +390,7 @@
     if(countEntry){
       const countAnswer=await buildFactAnswer(question,countEntry);
       if(countAnswer){
+        countAnswer.generationMethod = "fact-realizer-verified-facts";
         const validation=validateGeneratedAnswer(countAnswer,knowledge,countEntry);
         if(validation.valid){
           return {
@@ -412,6 +413,7 @@
       };
     }
     const comparisonAnswer = buildConceptComparison(question, knowledge);
+    if (comparisonAnswer) comparisonAnswer.generationMethod = "fact-realizer-verified-facts";
     if (comparisonAnswer) {
       const comparisonValidation = validateGeneratedAnswer(comparisonAnswer, knowledge);
       if (!comparisonValidation.valid) return null;
@@ -463,6 +465,7 @@
     let answer = result.entry.verification?.status === "verified"
       ? await buildFactAnswer(question, result.entry)
       : null;
+    if (answer?.generated) answer.generationMethod = "fact-realizer-verified-facts";
     if (!answer || !String(answer.text || "").trim()) {
       answer = {
         text: "",

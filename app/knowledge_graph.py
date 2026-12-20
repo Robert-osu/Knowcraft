@@ -186,6 +186,8 @@ def normalize_formula_expression(expression: Any, depth: int = 0,
 
     node_type = expression.get("type")
     if node_type in {"and", "or"}:
+        if set(expression.keys()) != {"type", "children"}:
+            raise HTTPException(status_code=422, detail=f"{node_type.upper()} должен содержать только поле children.")
         children = expression.get("children")
         if not isinstance(children, list):
             raise HTTPException(status_code=422, detail=f"{node_type.upper()} должен содержать список children.")
@@ -197,18 +199,26 @@ def normalize_formula_expression(expression: Any, depth: int = 0,
             ],
         }
     if node_type == "not":
+        if set(expression.keys()) != {"type", "child"}:
+            raise HTTPException(status_code=422, detail="NOT должен содержать ровно одно поле child.")
         return {
             "type": "not",
             "child": normalize_formula_expression(expression.get("child"), depth + 1, counter),
         }
     if node_type == "atom":
         if "fact_id" in expression:
+            if set(expression.keys()) != {"type", "fact_id"}:
+                raise HTTPException(status_code=422, detail="Атомарная ссылка на факт содержит лишние поля.")
             return {"type": "atom", "fact_id": expression.get("fact_id")}
 
         claim = expression.get("claim")
         evidence = expression.get("evidence")
         # Backward compatibility for formulas saved with the initial API shape.
         if evidence is None and "status" in expression and "source" in expression:
+            if not {"type", "claim", "truth", "status", "source"}.issubset(expression.keys()) or not set(expression.keys()).issubset(
+                {"type", "claim", "truth", "status", "source", "confidence"}
+            ):
+                raise HTTPException(status_code=422, detail="Старая форма атома содержит некорректные поля.")
             evidence = {
                 "status": expression.get("status"),
                 "source": expression.get("source"),
@@ -216,6 +226,8 @@ def normalize_formula_expression(expression: Any, depth: int = 0,
             }
             legacy_truth = expression.get("truth", True)
         else:
+            if set(expression.keys()) != {"type", "claim", "evidence"}:
+                raise HTTPException(status_code=422, detail="Атом должен содержать только claim и evidence.")
             legacy_truth = True
 
         atom = {"type": "atom", "claim": claim, "evidence": evidence}

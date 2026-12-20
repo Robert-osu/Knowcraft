@@ -7,15 +7,6 @@
     return String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   }
 
-  function agreementFor(concept, lexicalEntry) {
-    const grammar = concept?.grammar || {};
-    return {
-      person: 3,
-      number: grammar.number || "singular",
-      gender: grammar.gender || lexicalEntry?.gender || "masculine"
-    };
-  }
-
   async function resolveLexeme(surface) {
     const morphology = root.morphologyEngine;
     if (typeof morphology?.getLexicalEntry !== "function") return null;
@@ -31,34 +22,54 @@
     return morphology.getLexicalEntry(lemmas[0]);
   }
 
+  function fallbackNP(text, grammaticalCase, agreement = {}) {
+    const grammar = root.russianGrammar;
+    if (!grammar || grammaticalCase !== "nominative") return null;
+    return grammar.mkNP({
+      text: String(text || "").trim(),
+      grammaticalCase: "nominative",
+      agreement: {
+        person: agreement.person || 3,
+        number: agreement.number || "singular",
+        gender: agreement.gender || "masculine"
+      }
+    });
+  }
+
   async function realizeConcept(concept, grammaticalCase = "nominative") {
     if (!concept || typeof concept !== "object") return null;
+    const grammar = root.russianGrammar;
     const morphology = root.morphologyEngine;
-    if (concept.phrase && Array.isArray(concept.phrase)) {
-      return morphology?.realizePhrase
-        ? morphology.realizePhrase(concept.phrase)
-        : null;
+    if (!grammar || !morphology) return null;
+    if (concept.category === "NP") return concept;
+    if (Array.isArray(concept.phrase)) {
+      return grammar.mkNP({ parts: concept.phrase }, {
+        grammaticalCase,
+        agreement: concept.agreement || {}
+      });
     }
 
-    const grammar = concept.grammar || {};
-    if (grammar.lemma) {
-      const phrase = await morphology?.realizePhrase?.([{
-        lemma: grammar.lemma,
-        partOfSpeech: grammar.partOfSpeech || "noun",
-        features: {
-          case: grammaticalCase,
-          number: grammar.number || "singular",
-          gender: grammar.gender,
-          animate: grammar.animate
+    const descriptor = concept.grammar || concept.metadata?.grammar || {};
+    if (descriptor.lemma) {
+      const entry = await morphology.getLexicalEntry?.(descriptor.lemma);
+      if (entry?.partOfSpeech === "noun") {
+        const head = grammar.mkN(entry.lemma, entry);
+        const modifiers = [];
+        for (const modifier of descriptor.modifiers || []) {
+          const adjective = await resolveLexeme(modifier.lemma || modifier);
+          if (adjective?.partOfSpeech !== "adjective") return null;
+          modifiers.push(grammar.mkA(adjective.lemma));
         }
-      }]);
-      return phrase ? {
-        text: phrase,
-        agreement: agreementFor(concept, await morphology.getLexicalEntry(grammar.lemma))
-      } : null;
+        const cn = grammar.mkCN(head, modifiers);
+        return grammar.mkNP(cn, {
+          grammaticalCase,
+          number: descriptor.number || concept.number || "singular",
+          agreement: concept.agreement || {}
+        });
+      }
     }
 
-    const name = String(concept.name || concept.label || "").trim();
+    const name = String(concept.name || concept.label || concept.text || "").trim();
     if (!name) return null;
     const tokens = name.split(/\s+/u);
     const entries = await Promise.all(tokens.map(resolveLexeme));
@@ -71,64 +82,61 @@
     }
 
     if (headIndex < 0) {
-      if (grammaticalCase !== "nominative") return null;
-      return {
-        text: name,
-        agreement: agreementFor(concept, null)
-      };
+      return fallbackNP(name, grammaticalCase, concept.agreement || descriptor);
     }
 
-    const head = entries[headIndex];
-    const number = grammar.number || "singular";
-    const parts = [];
-    for (let index = 0; index < tokens.length; index += 1) {
+    const headEntry = entries[headIndex];
+    const head = grammar.mkN(headEntry.lemma, headEntry);
+    const modifiers = [];
+    for (let index = 0; index < headIndex; index += 1) {
       const entry = entries[index];
       if (!entry) {
         if (grammaticalCase !== "nominative") return null;
-        parts.push({ lemma: tokens[index], partOfSpeech: "other" });
         continue;
       }
-      if (entry.partOfSpeech === "adjective" && index < headIndex) {
-        parts.push({
-          lemma: entry.lemma,
-          partOfSpeech: "adjective",
-          agreeWith: headIndex,
-          features: { case: grammaticalCase, number, gender: head.gender || "masculine" }
-        });
-      } else if (index === headIndex) {
-        parts.push({
-          lemma: entry.lemma,
-          partOfSpeech: "noun",
-          features: {
-            case: grammaticalCase,
-            number,
-            animate: Boolean(head.animate)
-          }
-        });
-      } else {
-        if (grammaticalCase !== "nominative") return null;
-        parts.push({ lemma: tokens[index], partOfSpeech: "other" });
-      }
+      if (entry.partOfSpeech !== "adjective") return null;
+      modifiers.push(grammar.mkA(entry.lemma));
     }
-    const text = await morphology?.realizePhrase?.(parts);
-    if (!text) return null;
-    return { text, agreement: agreementFor(concept, head) };
+    const cn = grammar.mkCN(head, modifiers);
+    return grammar.mkNP(cn, {
+      grammaticalCase,
+      number: descriptor.number || concept.number || "singular",
+      agreement: concept.agreement || {
+        person: 3,
+        number: descriptor.number || concept.number || "singular",
+        gender: descriptor.gender || headEntry.gender || "masculine"
+      }
+    });
   }
 
-  function applyCase(spec, grammaticalCase) {
-    if (!spec || !grammaticalCase) return spec;
-    if (Array.isArray(spec.parts)) {
-      return {
-        ...spec,
-        parts: spec.parts.map(part => part?.partOfSpeech === "noun"
-          ? { ...part, features: { ...(part.features || {}), case: grammaticalCase } }
-          : part)
-      };
+  async function toNP(value, grammaticalCase) {
+    if (value?.category === "NP") {
+      return value.grammaticalCase === grammaticalCase ? value : null;
     }
-    if (spec.head) {
-      return { ...spec, head: { ...spec.head, grammaticalCase } };
+    if (typeof value === "string") {
+      return realizeConcept({ name: value }, grammaticalCase);
     }
-    return spec;
+    if (!value || typeof value !== "object") return null;
+    if (value.category === "CN") {
+      return root.russianGrammar.mkNP(value, { grammaticalCase, agreement: value.agreement || {} });
+    }
+    const text = String(value.name || value.label || value.text || value.metadata?.lemma || "").trim();
+    if (!text) return null;
+    const np = await realizeConcept({
+      name: text,
+      grammar: value.grammar || value.metadata?.grammar || {},
+      agreement: value.agreement || {},
+      number: value.number || value.metadata?.number
+    }, grammaticalCase);
+    if (np) return np;
+    if (value.grammaticalCase === grammaticalCase) {
+      return root.russianGrammar.mkNP({
+        text,
+        grammaticalCase,
+        agreement: value.agreement || {}
+      });
+    }
+    return null;
   }
 
   async function loadRelationConfig() {
@@ -136,55 +144,56 @@
     return root.loadRelationSemantics();
   }
 
-  async function buildSentencePlan(input, relationConfig) {
+  async function buildSentencePlan(input, relationConfig, options = {}) {
     if (!input || typeof input !== "object") return null;
-    const relation = relationConfig?.relations?.[input.predicate];
-    const syntax = relation?.syntax;
-    if (!syntax) return null;
+    const grammar = root.russianGrammar;
+    const syntax = relationConfig?.relations?.[input.predicate]?.syntax;
+    if (!grammar || !syntax) return null;
+
+    const subject = await toNP(input.subject, "nominative");
+    if (!subject) return null;
 
     if (syntax.kind === "copula") {
-      return {
-        subject: input.subject,
-        predicate: input.object,
-        copula: "dash",
+      const complement = await toNP(input.object, "nominative");
+      if (!complement) return null;
+      const clause = grammar.mkCl(subject, grammar.mkComp(complement, { copula: "dash" }), {
         punctuation: input.punctuation || "."
-      };
+      });
+      return grammar.mkS(clause);
     }
 
-    if (syntax.kind !== "verb" || !syntax.verbLemma || !input.object) return null;
-    const object = applyCase(input.object, syntax.objectCase);
-    const complements = [...(input.complements || [])];
-    if (syntax.objectPreposition) {
-      if (!object || typeof object !== "object") return null;
-      object.preposition = syntax.objectPreposition;
+    if (syntax.kind !== "verb" || !syntax.verbLemma) return null;
+    const verb = options.verb || await grammar.getVerb(syntax.verbLemma);
+    if (!verb) return null;
+    const supplied = Array.isArray(input.arguments)
+      ? input.arguments
+      : [input.object, ...(input.argumentsAfterObject || [])];
+    const complements = [];
+    for (let index = 0; index < verb.complements.length; index += 1) {
+      const frame = verb.complements[index];
+      const np = await toNP(supplied[index], frame.case);
+      if (!np) return null;
+      complements.push(np);
     }
-    return {
-      subject: input.subject,
-      verb: { lemma: syntax.verbLemma, tense: input.tense || "present" },
-      object,
-      complements,
-      negation: input.polarity === "negative",
-      punctuation: input.punctuation || "."
-    };
+    const adverbials = (input.adverbials || []).map(value =>
+      typeof value === "string" ? grammar.mkAdv(value) : value
+    ).filter(Boolean);
+    const vp = grammar.mkVP(verb, complements, {
+      tense: input.tense || "present",
+      mood: input.mood || "indicative",
+      polarity: input.polarity || "positive",
+      adverbials,
+      postModifiers: input.complements || []
+    });
+    if (!vp) return null;
+    return grammar.mkS(grammar.mkCl(subject, vp, { punctuation: input.punctuation || "." }));
   }
 
   async function realizeRelation(input, options = {}) {
     const relationConfig = options.relationSemantics || await loadRelationConfig();
-    const relationSyntax = relationConfig?.relations?.[input?.predicate]?.syntax;
-    if (!relationSyntax) return null;
-    if (relationSyntax.objectCase && input.object?.parts) {
-      const morphology = root.morphologyEngine;
-      for (const part of input.object.parts) {
-        if (part?.partOfSpeech !== "noun") continue;
-        const entry = await morphology?.getLexicalEntry?.(part.lemma);
-        if (!entry) return null;
-      }
-    }
-    if (relationSyntax.objectCase && input.object?.text
-      && input.object.grammaticalCase !== relationSyntax.objectCase) return null;
-    const plan = await buildSentencePlan(input, relationConfig);
-    if (!plan) return null;
-    return root.syntaxGenerator?.realizeSentence?.(plan) || null;
+    const structure = await buildSentencePlan(input, relationConfig, options);
+    if (!structure) return null;
+    return root.syntaxGenerator?.realizeStructure?.(structure) || null;
   }
 
   async function realizeMeaning(meaning, options = {}) {
@@ -203,61 +212,68 @@
     const sentenceSubjects = [];
     const usedRelations = [];
     for (const relation of meaning.relations) {
-      const definition = relationConfig.relations?.[relation.relationType]?.syntax;
-      if (!definition) continue;
+      const syntax = relationConfig.relations?.[relation.relationType]?.syntax;
+      if (!syntax) continue;
       const subjectConcept = mentions.get(relation.subjectConceptId)
         || ontologyConcepts.get(relation.subjectConceptId);
       const objectConcept = mentions.get(relation.objectConceptId)
         || ontologyConcepts.get(relation.objectConceptId);
       if (!subjectConcept || !objectConcept) continue;
 
-      const subjectResult = await realizeConcept(subjectConcept, "nominative");
-      const objectCase = definition.objectCase || "nominative";
-      const objectResult = await realizeConcept(objectConcept, objectCase);
-      if (!subjectResult || !objectResult) continue;
+      let objectCase = "nominative";
+      if (syntax.kind === "verb") {
+        const verb = await root.russianGrammar?.getVerb?.(syntax.verbLemma);
+        if (!verb) continue;
+        if (verb.complements.length !== 1) continue;
+        objectCase = verb.complements[0].case;
+      }
+      const subject = await realizeConcept(subjectConcept, "nominative");
+      const object = await realizeConcept(objectConcept, objectCase);
+      if (!subject || !object) continue;
 
       const sentence = await realizeRelation({
         predicate: relation.relationType,
-        subject: {
-          text: subjectResult.text,
-          agreement: subjectResult.agreement
-        },
-        object: { text: objectResult.text, grammaticalCase: objectCase },
+        subject,
+        object,
         polarity: relation.polarity,
         punctuation: "."
-      });
+      }, { relationSemantics: relationConfig });
       if (!sentence) continue;
       sentences.push(sentence);
-      sentenceSubjects.push({ id: relation.subjectConceptId, text: subjectResult.text });
+      sentenceSubjects.push({ id: relation.subjectConceptId });
       usedRelations.push(relation);
     }
 
     if (!sentences.length) return null;
-    const sameSubject = sentenceSubjects.every(item =>
-      item.id === sentenceSubjects[0].id && normalize(item.text) === normalize(sentenceSubjects[0].text)
-    );
+    const sameSubject = sentenceSubjects.every(item => item.id === sentenceSubjects[0].id);
     let text;
     if (sameSubject && sentences.length > 1) {
-      const subjectText = sentenceSubjects[0].text;
-      const clauses = sentences.map((sentence, index) => {
-        const prefixLength = sentenceSubjects[index].text.length;
-        return sentence.slice(prefixLength).trim().replace(/[.!?]+$/u, "");
-      }).filter(Boolean);
-      const first = sentences[0].slice(0, subjectText.length + clauses[0].length).replace(/[.!?]+$/u, "");
-      const tail = clauses.slice(1);
-      const coordinated = tail.length === 1 ? tail[0]
-        : tail.slice(0, -1).join(", ") + " и " + tail[tail.length - 1];
-      text = first + ", " + coordinated + ".";
+      const subjectName = String(
+        mentions.get(sentenceSubjects[0].id)?.name
+        || ontologyConcepts.get(sentenceSubjects[0].id)?.name
+        || ""
+      ).trim();
+      if (subjectName && sentences.every(sentence => sentence.startsWith(subjectName))) {
+        const clauses = sentences.map(sentence =>
+          sentence.slice(subjectName.length).trim().replace(/[.!?]+$/u, "")
+        ).filter(Boolean);
+        const first = clauses.shift();
+        const coordinated = clauses.length === 1 ? clauses[0]
+          : clauses.slice(0, -1).join(", ") + " и " + clauses[clauses.length - 1];
+        text = subjectName + first + (coordinated ? ", " + coordinated : "") + ".";
+      } else {
+        text = sentences.join(" ");
+      }
     } else {
       text = sentences.join(" ");
     }
     return {
       text,
       generated: true,
-      generationMethod: "semantic-relation-to-sentence",
+      generationMethod: "gf-inspired-russian-syntax",
       usedRelations,
       validation: {
-        status: "semantic-roles-realized",
+        status: "typed-syntax-realized",
         realizedRelations: sentences.length,
         skippedRelations: meaning.relations.length - sentences.length
       }

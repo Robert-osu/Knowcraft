@@ -28,7 +28,8 @@ const valency = {
     { lemma: "помогать", category: "V2", aspect: "imperfective", complements: [{ role: "recipient", case: "dative" }] },
     { lemma: "относиться", category: "V2", aspect: "imperfective", complements: [{ role: "reference", preposition: "к", case: "dative" }] },
     { lemma: "передавать", category: "V3", aspect: "imperfective", complements: [{ role: "theme", case: "accusative" }, { role: "recipient", case: "dative" }] },
-    { lemma: "уметь", category: "VV", aspect: "imperfective", complements: [{ category: "VP", role: "action" }] }
+    { lemma: "уметь", category: "VV", aspect: "imperfective", complements: [{ category: "VP", role: "action" }] },
+    { lemma: "разобраться", category: "V2", aspect: "perfective", complements: [{ role: "topic", preposition: "в", case: "prepositional" }] }
   ]
 };
 const lexicon = {
@@ -54,6 +55,7 @@ const window = {
           "проект:dative:singular": "проекту",
           "проект:genitive:singular": "проекта",
           "проект:instrumental:singular": "проектом",
+          "проект:prepositional:singular": "проекте",
           "робот:instrumental:singular": "роботом",
           "сильный:instrumental:singular": "сильным",
           "который:dative:singular": "которому",
@@ -68,6 +70,7 @@ const window = {
           if (features.tense === "present") return features.person === 1 ? "помогаю" : "помогает";
         }
         if (lemma === "относиться") return "относится";
+        if (lemma === "разобраться") return features.tense === "past" ? "разобрался" : "разберётся";
         if (lemma === "хотеть") return features.form === "infinitive" ? "хотеть" : "хочу";
         if (lemma === "уметь") return features.form === "infinitive" ? "уметь" : "умею";
         if (lemma === "читать") return features.form === "infinitive" ? "читать" : null;
@@ -88,6 +91,7 @@ const window = {
             "проект:dative:singular": "проекту",
             "проект:genitive:singular": "проекта",
             "проект:instrumental:singular": "проектом",
+            "проект:prepositional:singular": "проекте",
             "робот:instrumental:singular": "роботом",
             "письмо:accusative:singular": "письмо"
           };
@@ -267,6 +271,11 @@ async function run() {
   const possessiveRobot = grammar.mkNP(grammar.mkDetCN(grammar.mkDet("мой"),
     grammar.mkCN(grammar.mkN("робот", lexicon.робот))));
   assert.equal(await grammar.realizeNP(possessiveRobot, "dative"), "моему роботу");
+  const разобратьсяVerb = await grammar.getVerb("разобраться");
+  assert.equal(разобратьсяVerb.category, "V2");
+  const разобратьсяVP = grammar.mkVP(разобратьсяVerb, [projectNP], { tense: "past" });
+  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, разобратьсяVP))),
+    "Я разобрался в проекте.");
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);
 

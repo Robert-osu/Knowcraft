@@ -88,3 +88,52 @@ test("extracts canonical ontology mentions and preserves ambiguity", () => {
   assert.equal(Array.from(meaning.unresolved[0].conceptIds).join(","), "rock,stone");
   assert.equal(meaning.concepts.length, 0);
 });
+
+test("extracts relation candidates with explicit direction and keeps negation non-assertive", () => {
+  const registry = knowledgeSchema.buildRegistry({ entries: [] }, {
+    concepts: [
+      { id: "knowcraft", name: "Knowcraft", type: "entity", aliases: [] },
+      { id: "project", name: "проект", type: "concept", aliases: [] },
+      { id: "assistant", name: "Комплекс", type: "entity", aliases: [] },
+      { id: "system", name: "система", type: "concept", aliases: [] }
+    ]
+  });
+  const semantics = {
+    relationPatterns: {
+      is_a: [
+        { pattern: "является", subject: "left", object: "right" },
+        { pattern: "не является", subject: "left", object: "right", polarity: "negative" }
+      ]
+    }
+  };
+  const positiveText = "Knowcraft является проект";
+  const positiveMeaning = knowledgeSchema.extractMeaning(registry, positiveText);
+  const positive = knowledgeSchema.extractRelationCandidates(positiveMeaning, positiveText, semantics);
+  assert.equal(positive.length, 1);
+  assert.equal(positive[0].relationType, "is_a");
+  assert.equal(positive[0].subjectConceptId, "knowcraft");
+  assert.equal(positive[0].objectConceptId, "project");
+  assert.equal(positive[0].status, "candidate");
+  assert.equal(positive[0].assertion, false);
+
+  const negativeText = "Комплекс не является система";
+  const negativeMeaning = knowledgeSchema.extractMeaning(registry, negativeText);
+  const negative = knowledgeSchema.extractRelationCandidates(negativeMeaning, negativeText, semantics);
+  assert.equal(negative.length, 1);
+  assert.equal(negative[0].polarity, "negative");
+  assert.equal(negative[0].assertion, false);
+});
+
+test("does not invent a relation when the connector is not modeled", () => {
+  const registry = knowledgeSchema.buildRegistry({ entries: [] }, {
+    concepts: [
+      { id: "a", name: "Робот", type: "entity" },
+      { id: "b", name: "кристалл", type: "entity" }
+    ]
+  });
+  const text = "Робот рядом кристалл";
+  const meaning = knowledgeSchema.extractMeaning(registry, text);
+  assert.deepEqual(Array.from(knowledgeSchema.extractRelationCandidates(meaning, text, {
+    relationPatterns: { is_a: [{ pattern: "является", subject: "left", object: "right" }] }
+  })), []);
+});

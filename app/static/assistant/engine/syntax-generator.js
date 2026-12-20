@@ -97,9 +97,23 @@
     const adverbials = [];
     for (const adverbial of vp.adverbials) {
       if (adverbial?.category === "AdvCl") {
-        const clause = await realizeStructure(adverbial.sentence, true);
-        if (!clause) return null;
-        adverbials.push(", " + adverbial.conjunction + " " + clause);
+        let subordinate = adverbial.sentence;
+        if (adverbial.conjunction === "если бы") {
+          const clause = subordinate?.clause;
+          if (!clause) return null;
+          const features = grammar.mergeFeatures
+            ? grammar.mergeFeatures(clause.features, { mood: "indicative", tense: "past" })
+            : { ...(clause.features || {}), mood: "indicative", tense: "past" };
+          if (!features) return null;
+          const predicate = clause.predicate?.category === "VP"
+            ? { ...clause.predicate, features: grammar.mergeFeatures(clause.predicate.features, { mood: "indicative", tense: "past" }) }
+            : clause.predicate;
+          if (clause.predicate?.category === "VP" && !predicate.features) return null;
+          subordinate = { ...subordinate, clause: { ...clause, features, predicate } };
+        }
+        const clauseText = await realizeStructure(subordinate, true);
+        if (!clauseText) return null;
+        adverbials.push(", " + adverbial.conjunction + " " + clauseText);
         continue;
       }
       if (adverbial?.category === "Gerund") {

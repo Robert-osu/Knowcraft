@@ -44,9 +44,7 @@
       ],
       "syntax": {
         "kind": "verb",
-        "verbLemma": "относиться",
-        "objectPreposition": "к",
-        "objectCase": "dative"
+        "verbLemma": "относиться"
       }
     },
     "created_by": {
@@ -78,8 +76,7 @@
       ],
       "syntax": {
         "kind": "verb",
-        "verbLemma": "помогать",
-        "objectCase": "dative"
+        "verbLemma": "помогать"
       }
     },
     "tracks_progress_by": {

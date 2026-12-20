@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .database import get_db
 from .flashcards import router as flashcards_router
+from .knowledge_graph import router as knowledge_graph_router
 from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, GameAchievementCounter, GameAchievementReward, GameAchievementUnlock, GameCharacterProgress, SkillProgress, Topic, TopicProgressEvent
 from .schemas import TopicOut, TopicUpdate
 from .startup import initialize_database
@@ -41,6 +42,7 @@ app = FastAPI(
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.mount("/anki-media", StaticFiles(directory=ANKI_MEDIA_DIR), name="anki-media")
 app.include_router(flashcards_router)
+app.include_router(knowledge_graph_router)
 
 
 class SkillProgressUpdate(BaseModel):

@@ -221,8 +221,10 @@
     for(const item of features)Object.assign(merged,item);
     const cases=[...new Set(features.flatMap(item=>item.cases|| (item.case?[item.case]:[])))];
     const numbers=[...new Set(features.map(item=>item.number).filter(Boolean))];
+    const genders=[...new Set(features.map(item=>item.gender).filter(Boolean))];
     if(cases.length){merged.cases=cases;if(cases.length===1)merged.case=cases[0];else delete merged.case;}
     if(numbers.length>1){merged.numbers=numbers;delete merged.number;}
+    if(genders.length>1){merged.genders=genders;delete merged.gender;}
     if(features.length>1)merged.ambiguous=true;
     return merged;
   }

@@ -47,3 +47,11 @@ Creator: Grug Digital — https://grugdigital.com/
 `app/static/assistant/knowledge/frequency-dictionary-ru.txt` contains a 40,000-entry subset of the Russian `ru-100k.txt` frequency dictionary from the [SymSpell project](https://github.com/wolfgarbe/SymSpell/blob/master/SymSpell.FrequencyDictionary/ru-100k.txt).
 
 The upstream [frequency-dictionary notes](https://github.com/wolfgarbe/SymSpell/blob/master/SymSpell.FrequencyDictionary/README.md) describe the source as Google Books Ngram data intersected with wordlists generated from Hunspell dictionaries. The dictionary is used only as local frequency data by Knowcraft's typo-correction engine; no SymSpell third-party JavaScript package is bundled.
+
+## Nemo rule engine
+
+Knowcraft can use the **Nemo** Datalog rule engine as a local executable for relational inference. The executable is obtained from the official `knowsys/nemo` release repository at a pinned version and verified against the release SHA-256 digest before use.
+
+Project: https://github.com/knowsys/nemo
+
+Nemo is dual-licensed under the Apache License 2.0 or MIT License. The engine is not bundled into Knowcraft's source tree.

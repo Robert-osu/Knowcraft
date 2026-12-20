@@ -19,7 +19,10 @@
         "strategy": "copula",
         "firstPerson": "Я — {object}.",
         "thirdPerson": "{subject} — {object}."
-      }
+      },
+      "questionFocus": [
+        "classification"
+      ]
     },
     "belongs_to": {
       "meaning": "membership_or_ownership",
@@ -29,7 +32,10 @@
         "strategy": "verb",
         "firstPerson": "Я отношусь к {object}.",
         "thirdPerson": "{subject} относится к {object}."
-      }
+      },
+      "questionFocus": [
+        "membership"
+      ]
     },
     "created_by": {
       "meaning": "authorship_or_creation",
@@ -39,7 +45,10 @@
         "strategy": "nominal",
         "firstPerson": "Меня создал {object}.",
         "thirdPerson": "Создатель {subject} — {object}."
-      }
+      },
+      "questionFocus": [
+        "creator"
+      ]
     },
     "helps": {
       "meaning": "assistance",
@@ -49,7 +58,11 @@
         "strategy": "verb",
         "firstPerson": "Помогаю {object}.",
         "thirdPerson": "{subject} помогает {object}."
-      }
+      },
+      "questionFocus": [
+        "recipient",
+        "purpose"
+      ]
     },
     "tracks_progress_by": {
       "meaning": "measurement_method",
@@ -59,7 +72,10 @@
         "strategy": "verb",
         "firstPerson": "Отслеживаю прогресс по {object}.",
         "thirdPerson": "{subject} отслеживает прогресс по {object}."
-      }
+      },
+      "questionFocus": [
+        "measurement"
+      ]
     },
     "uses_game_mechanics_for": {
       "meaning": "instrumental_purpose",
@@ -69,7 +85,174 @@
         "strategy": "verb",
         "firstPerson": "Использую игровые механики {object}.",
         "thirdPerson": "{subject} использует игровые механики {object}."
-      }
+      },
+      "questionFocus": [
+        "purpose"
+      ]
     }
-  }
+  },
+  "questionIntents": [
+    {
+      "id": "creator",
+      "patterns": [
+        "кто создал",
+        "кто автор",
+        "кто разработчик",
+        "кто является создателем",
+        "создатель"
+      ],
+      "preferredMeanings": [
+        "authorship_or_creation"
+      ],
+      "preferredRoles": [
+        "creator",
+        "author",
+        "developer"
+      ]
+    },
+    {
+      "id": "classification",
+      "patterns": [
+        "что такое",
+        "кто ты",
+        "кто такая",
+        "кто такой",
+        "к какому типу",
+        "что за"
+      ],
+      "preferredMeanings": [
+        "classification"
+      ],
+      "preferredRoles": [
+        "class",
+        "type",
+        "category"
+      ]
+    },
+    {
+      "id": "purpose",
+      "patterns": [
+        "для чего",
+        "зачем",
+        "какова цель",
+        "с какой целью",
+        "назначение"
+      ],
+      "preferredMeanings": [
+        "purpose",
+        "instrumental_purpose"
+      ],
+      "preferredRoles": [
+        "purpose",
+        "goal",
+        "intended_outcome"
+      ]
+    },
+    {
+      "id": "method",
+      "patterns": [
+        "как работает",
+        "как устроен",
+        "каким образом",
+        "за счет чего",
+        "по какому принципу"
+      ],
+      "preferredMeanings": [
+        "method",
+        "mechanism",
+        "measurement_method"
+      ],
+      "preferredRoles": [
+        "method",
+        "mechanism",
+        "measurement_basis"
+      ]
+    },
+    {
+      "id": "location",
+      "patterns": [
+        "где находится",
+        "где расположен",
+        "в каком месте"
+      ],
+      "preferredMeanings": [
+        "location",
+        "spatial_relation"
+      ],
+      "preferredRoles": [
+        "location",
+        "place",
+        "container"
+      ]
+    },
+    {
+      "id": "time",
+      "patterns": [
+        "когда",
+        "в какое время",
+        "как давно"
+      ],
+      "preferredMeanings": [
+        "time",
+        "temporal_relation"
+      ],
+      "preferredRoles": [
+        "time",
+        "date",
+        "period"
+      ]
+    },
+    {
+      "id": "recipient",
+      "patterns": [
+        "кому помогает",
+        "кому предназначен",
+        "для кого",
+        "кто получает помощь"
+      ],
+      "preferredMeanings": [
+        "assistance",
+        "recipient_relation"
+      ],
+      "preferredRoles": [
+        "recipient",
+        "beneficiary",
+        "target"
+      ]
+    },
+    {
+      "id": "membership",
+      "patterns": [
+        "кому принадлежит",
+        "к чему относится",
+        "в составе чего",
+        "членом чего"
+      ],
+      "preferredMeanings": [
+        "membership_or_ownership"
+      ],
+      "preferredRoles": [
+        "group",
+        "owner",
+        "container"
+      ]
+    },
+    {
+      "id": "measurement",
+      "patterns": [
+        "по чему отслеживает",
+        "как измеряет",
+        "чем измеряет",
+        "по каким показателям"
+      ],
+      "preferredMeanings": [
+        "measurement_method"
+      ],
+      "preferredRoles": [
+        "measurement_basis",
+        "metric",
+        "instrument"
+      ]
+    }
+  ]
 }

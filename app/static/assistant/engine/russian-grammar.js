@@ -1514,7 +1514,12 @@
   function mkUseRCl(temp, polarity, relativeClause) {
     if (relativeClause?.category !== "RCl") return null;
     const features = sentenceFeatures(temp, polarity);
-    return features ? node("RS", { relativeClause, features }) : null;
+    if (!features) return null;
+    const predicate = relativeClause.predicate?.category === "VP"
+      ? { ...relativeClause.predicate, features: mergeFeatures(relativeClause.predicate.features, features) }
+      : relativeClause.predicate;
+    if (relativeClause.predicate?.category === "VP" && !predicate.features) return null;
+    return node("RS", { relativeClause: { ...relativeClause, predicate }, features });
   }
 
   function mkUseSlash(temp, polarity, clauseSlash) {

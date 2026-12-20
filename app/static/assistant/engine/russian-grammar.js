@@ -333,7 +333,7 @@
         gender: agreement.gender || pronoun?.gender || head?.gender || source?.gender || "masculine"
       }),
       features: mergeFeatures(agreement, { case: options.grammaticalCase || source?.grammaticalCase }),
-      animate: options.animate ?? source?.animate ?? (agreement.animacy === "animate") ?? (head?.animacy === "animate")
+      animate: options.animate ?? source?.animate ?? (agreement.animacy ? agreement.animacy === "animate" : head?.animacy === "animate")
     });
   }
 

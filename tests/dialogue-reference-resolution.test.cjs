@@ -59,7 +59,7 @@ test("resolves an ordinal only to the corresponding item in the active list", as
     subject: "навыки робота",
     items: ["добыча", "скорость", "защита"]
   });
-  memory.addTurn("assistant", "Первый навык — добыча.");
+  memory.addTurn("assistant", "Навыки: добыча, скорость и защита. Первый навык — добыча.");
   memory.addTurn("user", "А второй?");
   const result = memory.resolveFollowUp("А второй?");
   assert.equal(result.resolvedReference.entity, "навык скорость");

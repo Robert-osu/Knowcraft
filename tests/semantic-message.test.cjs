@@ -137,3 +137,50 @@ test("does not invent a relation when the connector is not modeled", () => {
     relationPatterns: { is_a: [{ pattern: "является", subject: "left", object: "right" }] }
   })), []);
 });
+
+test("classifies speech acts without promoting linguistic claims to facts", () => {
+  const assertion = "Knowcraft является проект.";
+  const question = "Knowcraft является проект?";
+  const conditional = "Если Knowcraft является проект, это важно.";
+  assert.equal(knowledgeSchema.classifySpeechAct(assertion), "assertion");
+  assert.equal(knowledgeSchema.classifySpeechAct(question), "question");
+  assert.equal(knowledgeSchema.classifySpeechAct(conditional), "conditional");
+
+  const registry = knowledgeSchema.buildRegistry({ entries: [] }, {
+    concepts: [
+      { id: "knowcraft", name: "Knowcraft", type: "entity" },
+      { id: "project", name: "проект", type: "concept" }
+    ]
+  });
+  const semantics = {
+    relationPatterns: {
+      is_a: [{ pattern: "является", subject: "left", object: "right" }]
+    }
+  };
+  const meaning = knowledgeSchema.extractMeaning(registry, assertion);
+  const relations = knowledgeSchema.extractRelationCandidates(meaning, assertion, semantics);
+  const claims = knowledgeSchema.extractClaimCandidates(relations, assertion);
+  assert.equal(claims.length, 1);
+  assert.equal(claims[0].kind, "claim");
+  assert.equal(claims[0].declarativeForm, true);
+  assert.equal(claims[0].assertion, false);
+  assert.equal(claims[0].status, "candidate");
+});
+
+test("marks interrogative relation candidates as queries, not assertions", () => {
+  const registry = knowledgeSchema.buildRegistry({ entries: [] }, {
+    concepts: [
+      { id: "knowcraft", name: "Knowcraft", type: "entity" },
+      { id: "project", name: "проект", type: "concept" }
+    ]
+  });
+  const text = "Knowcraft является проект?";
+  const meaning = knowledgeSchema.extractMeaning(registry, text);
+  const relations = knowledgeSchema.extractRelationCandidates(meaning, text, {
+    relationPatterns: { is_a: [{ pattern: "является", subject: "left", object: "right" }] }
+  });
+  const claims = knowledgeSchema.extractClaimCandidates(relations, text);
+  assert.equal(claims[0].kind, "query");
+  assert.equal(claims[0].speechAct, "question");
+  assert.equal(claims[0].assertion, false);
+});

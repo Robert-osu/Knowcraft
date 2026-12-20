@@ -174,7 +174,7 @@
   function mkNum(value) {
     const number = Number(value);
     return Number.isInteger(number) && CARDINALS[number]
-      ? node("Num", { value: number }) : null;
+      ? node("Num", { value: number, number: number === 1 ? "singular" : "plural", surface: CARDINALS[number].masculine }) : null;
   }
 
   function mkNumCN(numeral, nounPhrase) {
@@ -240,7 +240,7 @@
   function mkNumPl() { return node("Num", { number: "plural", size: "all", surface: "" }); }
   function mkNumCard(card) {
     if (card?.category !== "Card" || card.value == null) return null;
-    return node("Num", { value: card.value, number: Number(card.value) === 1 ? "singular" : "plural", card });
+    return node("Num", { value: card.value, surface: card.surface, number: Number(card.value) === 1 ? "singular" : "plural", card });
   }
   function mkCard(kind, value, surface = null) {
     if (!["digits", "decimal", "numeral"].includes(kind) || value == null) return null;
@@ -250,6 +250,18 @@
   function mkNumDigits(value) { return mkCard("digits", value); }
   function mkNumDecimal(value) { return mkCard("decimal", value); }
   function mkNumNumeral(value) { return mkCard("numeral", value?.category === "Numeral" ? value.value : value, value?.surface || value?.text || null); }
+  function mkNumeral(value, surface = null) {
+    if (value == null && !surface) return null;
+    return node("Numeral", { value: Number.isFinite(Number(value)) ? Number(value) : value, surface: surface || String(value) });
+  }
+  function mkMU(text, options = {}) {
+    if (!text) return null;
+    return node("MU", { text: String(text), gender: options.gender || "masculine" });
+  }
+  function mkAdNum(adverb, card) {
+    if (!adverb || card?.category !== "Card") return null;
+    return node("Card", { ...card, surface: normalize(adverb) + " " + card.surface, modifier: normalize(adverb) });
+  }
   function mkOrd(kind, value, surface = null) {
     if (!["digits", "numeral", "superlative", "numeral-superlative"].includes(kind) || value == null) return null;
     return node("Ord", { kind, value: value?.lemma || value?.value || value, surface: surface || value?.surface || value?.text || null });
@@ -274,7 +286,10 @@
       вы: { masculine: "ваш", feminine: "ваша", neuter: "ваше", plural: "ваши" },
       они: { masculine: "их", feminine: "их", neuter: "их", plural: "их" }
     }[pronoun.lemma];
-    return forms ? mkQuant(pronoun.lemma, { kind: "possessive", forms }) : null;
+    if (!forms) return null;
+    const inflectable = { я: "мой", ты: "твой", мы: "наш", вы: "ваш" }[pronoun.lemma];
+    return inflectable ? mkQuant(inflectable, { kind: "possessive" })
+      : mkQuant(forms.masculine, { kind: "possessive", forms });
   }
   function mkPN(text, options = {}) {
     if (!text) return null;
@@ -1316,6 +1331,11 @@
       if (!count) return null;
       realized = count + " " + np.partitiveMarker + " " + realized;
     }
+    for (const relativeClause of np.relativeClauses || []) {
+      const text = await root.syntaxGenerator?.realizeRelativeClause(relativeClause, np.agreement);
+      if (!text) return null;
+      realized += ", " + text;
+    }
     for (const relativeClause of np.cn?.relativeClauses || []) {
       const text = await root.syntaxGenerator?.realizeRelativeClause(relativeClause, np.agreement);
       if (!text) return null;
@@ -1331,7 +1351,7 @@
     mergeFeatures,
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv, mkAdV,
+    mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv, mkAdV,
     mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkIP, realizeIP, mkIAdv, realizeIAdv, mkQCl, mkQS, mkAdvCl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation,
     resolveComparisonRelation, resolveResultRelation,

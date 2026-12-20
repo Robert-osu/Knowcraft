@@ -142,13 +142,14 @@
         });
         if (!form) return null;
         parts.push(form);
-        if (member.category === "A2") {
-          for (const item of ap.complements || []) {
-            const phrase = await root.russianGrammar.realizeNP(item.phrase, item.frame.case);
-            if (!phrase) return null;
-            parts.push([item.frame.preposition, phrase].filter(Boolean).join(" "));
-          }
-        }
+      } else return null;
+    }
+    for (const item of ap.complements || []) {
+      const phrase = await root.russianGrammar.realizeNP(item.phrase, item.frame.case);
+      if (!phrase) return null;
+      parts.push([item.frame.preposition, phrase].filter(Boolean).join(" "));
+    }
+    return ap.conjunction ? coordinate(parts, ap.conjunction) : (parts[0] || null);
       } else return null;
     }
     return ap.conjunction ? coordinate(parts, ap.conjunction) : (parts[0] || null);

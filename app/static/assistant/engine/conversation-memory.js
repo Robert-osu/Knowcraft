@@ -72,6 +72,53 @@
     }).catch(error => console.error("[Knowcraft assistant]", error));
   }
 
+  async function submitSemanticClaims(message) {
+    const provenance = message?.source?.provenance || {};
+    const meaning = message?.meaning || {};
+    const claims = Array.isArray(meaning.claims) ? meaning.claims : [];
+    const mentionById = new Map();
+    for (const mention of [...(meaning.entities || []), ...(meaning.concepts || [])]) {
+      if (mention?.conceptId && mention.surface) mentionById.set(mention.conceptId, mention.surface);
+    }
+    // Questions, conditionals and directives are not propositions asserted by
+    // the speaker. Hypotheses are retained, but explicitly marked as such.
+    const submissions = claims.filter(claim =>
+      claim && ["assertion", "hypothesis"].includes(claim.speechAct)
+      && claim.assertion === false
+      && mentionById.has(claim.subjectConceptId)
+      && mentionById.has(claim.objectConceptId)
+    ).slice(0, 32).map(claim => ({
+      text: String(claim.evidence?.text || message.source.correctedText || "").slice(0, MAX_TEXT),
+      kind: claim.kind || "claim",
+      subject: mentionById.get(claim.subjectConceptId).slice(0, 180),
+      predicate: String(claim.predicate || "related_to").slice(0, 160),
+      value: mentionById.get(claim.objectConceptId).slice(0, MAX_TEXT),
+      polarity: claim.polarity === "negative" ? "negative" : "positive",
+      temporalScope: "unspecified",
+      sourceTurn: null,
+      references: [],
+      semanticClaimId: String(claim.id || "").slice(0, 120) || null,
+      speechAct: claim.speechAct,
+      subjectConceptId: String(claim.subjectConceptId).slice(0, 180),
+      objectConceptId: String(claim.objectConceptId).slice(0, 180),
+      sourceMessageId: String(provenance.turnId || message.id || "").slice(0, 120) || null,
+      sourceSpeaker: String(provenance.speaker || "user").slice(0, 40),
+      sourceOrigin: String(provenance.origin || "conversation").slice(0, 80),
+      sourceRecordedAt: String(provenance.recordedAt || "").slice(0, 40) || null,
+      originalText: String(message.source.originalText || "").slice(0, MAX_TEXT),
+      correctedText: String(message.source.correctedText || "").slice(0, MAX_TEXT)
+    }));
+    if (!submissions.length) return { submitted: 0 };
+    const submissionId = dialogueSession + ":semantic:" + String(provenance.turnId || message.id || Date.now());
+    const response = await fetch("/api/assistant/dialogue-claims", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ submission_id: submissionId, claims: submissions })
+    });
+    if (!response.ok) throw new Error("Semantic dialogue claim submission failed: " + response.status);
+    return { submitted: submissions.length, submissionId };
+  }
+
   function clean(value) {
     return String(value || "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
   }
@@ -277,7 +324,7 @@
     return { claims: Array.isArray(result.claims) ? result.claims : [], hasMore: !!result.has_more };
   }
   root.conversationMemory = Object.freeze({
-    recallClaims,
+    recallClaims, submitSemanticClaims,
     ready, addTurn, getContext, getSummary, resolveFollowUp, resolveAssistantReply,
     setTopic(topic) { if (topic) currentTopic = clean(topic); },
     setKnowledgeContext(context) {

@@ -249,7 +249,10 @@
       } else return null;
     }
     if (parts.some(part => !part)) return null;
-    let realized = parts.join(" ");
+    let realized = ap.members?.length > 1
+      ? coordinate(parts, ap.conjunction || "и")
+      : parts.join(" ");
+    if (!realized) return null;
     if (ap.adAdjective) {
       const modifier = await realizeAdAdjective(ap.adAdjective);
       if (!modifier) return null;

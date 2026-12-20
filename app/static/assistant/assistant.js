@@ -518,6 +518,23 @@
         } : null
       });
 
+      // A greeting is a conversational act, not a request for information about
+      // the assistant. Do not let a topic echo or remembered knowledge context
+      // redirect it into semantic retrieval.
+      if (classification.intent === "greeting") {
+        updateDiagnostic({
+          stage: "answered",
+          searchQuestion: null,
+          contextualQuestion: null,
+          memoryContextUsed: false,
+          knowledgeDecision: "not-required",
+          knowledgeEvidenceReason: "conversational-greeting",
+          answer: "Привет!"
+        });
+        respond("Привет!", { act: "greeting" });
+        return;
+      }
+
       // Small-talk intents continue through semantic retrieval instead of canned replies.
       if (classification.intent === "ambiguous_action") {
         respond("Ты спрашиваешь, могу ли я это сделать, или поручаешь выполнить? Если хочешь, чтобы я начала, скажи команду прямо — например: «добудь кристалл».");

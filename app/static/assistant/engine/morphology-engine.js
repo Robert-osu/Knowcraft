@@ -178,6 +178,65 @@
     return null;
   }
 
+  // Explicit GF special conjugation templates. They are opt-in lexical classes:
+  // no verb is assigned a class from its spelling alone.
+  function gfSpecialVerb(entry, features) {
+    const pp=entry.paradigm?.verb?.principalParts;
+    const special=pp?.specialClass;
+    if(!special)return null;
+    const n=features.number||"singular", person=Number(features.person||3);
+    const key=person+"-"+n, reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(entry.lemma));
+    const com=pp.specialStem;
+    if(typeof com!=="string")return null;
+    const tables={
+      khotet6:{
+        present:{"1-singular":"чу","2-singular":"чешь","3-singular":"чет","1-plural":"тим","2-plural":"тите","3-plural":"тят"},
+        past:{masculine:"тел",feminine:"те",neuter:"тело",plural:"тели"},
+        imperative:"ти"
+      },
+      bezhat6:{
+        present:{"1-singular":"гу","2-singular":"жишь","3-singular":"жит","1-plural":"жим","2-plural":"жите","3-plural":"гут"},
+        past:{masculine:"жал",feminine:"жала",neuter:"жало",plural:"жали"},
+        imperative:"ги"
+      },
+      est:{
+        present:{"1-singular":"м","2-singular":"шь","3-singular":"ст","1-plural":"дим","2-plural":"дите","3-plural":"дят"},
+        past:{masculine:"л",feminine:"ла",neuter:"ло",plural:"ли"},
+        imperative:"шь"
+      },
+      dat6:{
+        present:{"1-singular":"м","2-singular":"шь","3-singular":"ст","1-plural":"дим","2-plural":"дите","3-plural":"дут"},
+        past:{masculine:"л",feminine:"ла",neuter:"ло",plural:"ли"},
+        imperative:"й"
+      },
+      byt6:{
+        present:{"1-singular":"уду","2-singular":"удешь","3-singular":"удет","1-plural":"удем","2-plural":"удете","3-plural":"удут"},
+        past:{masculine:"ыл",feminine:"ыла",neuter:"ыло",plural:"ыли"},
+        imperative:"удь"
+      }
+    };
+    const rule=tables[special];
+    if(!rule)return null;
+    const tense=features.tense||"present";
+    let value=null;
+    if(features.form==="imperative"||features.mood==="imperative"){
+      const base=pp.imperative?.[n]||com+rule.imperative+(n==="plural"?"те":"");
+      return base+(reflexive?(n==="plural"||/[и]$/u.test(base)?"сь":"ся"):"");
+    }
+    if(tense==="past"){
+      const genderKey=n==="plural"?"plural":features.gender||"masculine";
+      value=pp.past?.[genderKey]||com+rule.past[genderKey];
+    } else if(tense==="present"||tense==="future"){
+      value=pp.present?.[key]||com+rule.present[key];
+    }
+    if(!value)return null;
+    if(reflexive&&!/(?:ся|сь)$/u.test(value)){
+      const ending=/л$|ла$|ло$|ли$|м$|шь$|т$|дим$|дите$|дят$|дут$|гу$|жишь$|жит$|жим$|жите$|гут$|чу$|чешь$|чет$|тим$|тите$|тят$/u.test(value);
+      if(ending)value+=/^(?:1-singular|2-plural)$/.test(key)?"сь":"ся";
+    }
+    return value;
+  }
+
   function verb(entry,f) {
     const paradigm=entry.paradigm?.verb;
     const number=f.number||"singular", tense=f.tense||"present";
@@ -200,7 +259,11 @@
       if(Object.keys(f).length&&matches&&Object.entries(target).every(([key,value])=>f[key]===value))return form;
     }
     if(f.form==="infinitive"||tense==="infinitive")return l;
-    if(paradigm?.principalParts)return principalPartVerb(entry,f);
+    if(paradigm?.principalParts){
+      const special=gfSpecialVerb(entry,f);
+      if(special)return special;
+      return principalPartVerb(entry,f);
+    }
     const reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(l));
     const stem=norm(entry.presentStem||l.replace(/ся$|сь$|ть$/u,""));
     const past=norm(entry.pastStem||stem);

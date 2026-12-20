@@ -1,5 +1,5 @@
 {
-  "version": 16,
+  "version": 17,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -638,7 +638,14 @@
         "verb": {
           "principalParts": {
             "specialClass": "dat6",
-            "specialStem": "да"
+            "specialStem": "да",
+            "derivatives": {
+              "activePresentStem": "дающ",
+              "passivePastFullStem": "данн",
+              "passivePastShortStem": "дан",
+              "gerundImperfective": "давая",
+              "gerundPerfective": "дав"
+            }
           }
         }
       }
@@ -700,7 +707,14 @@
         "verb": {
           "principalParts": {
             "specialClass": "khotet6",
-            "specialStem": "хо"
+            "specialStem": "хо",
+            "derivatives": {
+              "activePresentStem": "хотящ",
+              "passivePastFullStem": "хотим",
+              "passivePastShortStem": "хотим",
+              "gerundImperfective": "хотя",
+              "gerundPerfective": "хотев"
+            }
           }
         }
       }
@@ -712,7 +726,14 @@
         "verb": {
           "principalParts": {
             "specialClass": "bezhat6",
-            "specialStem": "бе"
+            "specialStem": "бе",
+            "derivatives": {
+              "activePresentStem": "бегущ",
+              "passivePastFullStem": "беган",
+              "passivePastShortStem": "беган",
+              "gerundImperfective": "бежа",
+              "gerundPerfective": "бежав"
+            }
           }
         }
       }
@@ -724,7 +745,14 @@
         "verb": {
           "principalParts": {
             "specialClass": "est",
-            "specialStem": "е"
+            "specialStem": "е",
+            "derivatives": {
+              "activePresentStem": "едящ",
+              "passivePastFullStem": "еденн",
+              "passivePastShortStem": "еден",
+              "gerundImperfective": "едя",
+              "gerundPerfective": "ев"
+            }
           }
         }
       }
@@ -736,7 +764,14 @@
         "verb": {
           "principalParts": {
             "specialClass": "byt6",
-            "specialStem": "б"
+            "specialStem": "б",
+            "derivatives": {
+              "activePresentStem": "бывающ",
+              "passivePastFullStem": "быт",
+              "passivePastShortStem": "быт",
+              "gerundImperfective": "бывая",
+              "gerundPerfective": "быв"
+            }
           }
         }
       }
@@ -748,14 +783,21 @@
         "verb": {
           "principalParts": {
             "specialClass": "jti",
-            "specialStem": "и"
+            "specialStem": "и",
+            "derivatives": {
+              "activePresentStem": "идущ",
+              "passivePastFullStem": "иденн",
+              "passivePastShortStem": "иден",
+              "gerundImperfective": "идя",
+              "gerundPerfective": null
+            }
           }
         }
       }
     }
   ],
   "morphologySchema": {
-    "version": 8,
+    "version": 9,
     "paradigmShape": {
       "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}; optional stemAlternations.{singular|plural}.{case}, endingVariants.{singular|plural}.{case}.{unstressed|stressed}, and stressSchema",
       "adjective": "paradigm.adjective.full.{masculine|feminine|neuter|plural}.{case}; optional short, comparative and superlative",

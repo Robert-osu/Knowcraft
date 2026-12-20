@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 31,
+  "version": 32,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -337,6 +337,17 @@
         "Subject identity is structural or based on an explicitly shared referentId; semantic coreference across independently built phrases is not inferred.",
         "Impersonal constructions with a separately licensed dative controller are not implemented.",
         "This validation applies to grammar constructors and the syntax generator; arbitrary externally fabricated ASTs must still be passed through the syntax generator for validation."
+      ]
+    },
+    {
+      "version": 32,
+      "modules": [
+        "Russian syntax / adverbial subordinate clauses / sentence modifiers"
+      ],
+      "summary": "Sentence-level AdvCl modifiers support initial and final placement. Subordinate clauses are comma-separated automatically in either position; ordinary Adv and PP modifiers preserve the prior extended/comma behavior. mkAdvS remains backward compatible with its boolean extended argument and also accepts an options object.",
+      "limitations": [
+        "Complex punctuation interactions between nested coordinated subordinate clauses remain a separate task.",
+        "Semantic relation metadata remains descriptive and does not independently prove causality, factuality, or temporal ordering."
       ]
     }
   ]

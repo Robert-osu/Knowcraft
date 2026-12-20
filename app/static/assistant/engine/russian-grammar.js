@@ -1555,11 +1555,16 @@
     return node("QS", { clause: { ...questionClause, predicate, features } });
   }
 
-  function mkAdvS(adverb, sentence, extended = false) {
+  function mkAdvS(adverb, sentence, options = false) {
     if (!["Adv", "PP", "AdvCl"].includes(adverb?.category) || sentence?.category !== "S") return null;
-    return node("S", { ...sentence, sentenceModifiers: Object.freeze([...(sentence.sentenceModifiers || []), { adverb, extended: Boolean(extended) }]) });
+    const config = typeof options === "boolean" ? { extended: options } : options || {};
+    const position = config.position || "initial";
+    if (!["initial", "final"].includes(position)) return null;
+    return node("S", { ...sentence, sentenceModifiers: Object.freeze([...(sentence.sentenceModifiers || []), {
+      adverb, extended: adverb.category === "AdvCl" || Boolean(config.extended), position
+    }]) });
   }
-  function mkExtAdvS(adverb, sentence) { return mkAdvS(adverb, sentence, true); }
+  function mkExtAdvS(adverb, sentence) { return mkAdvS(adverb, sentence, { extended: true }); }
 
   function mkSSubjS(first, subordinator, second) {
     if (first?.category !== "S" || subordinator?.category !== "Subj" || second?.category !== "S") return null;

@@ -614,14 +614,19 @@
     let sentence = [subject, predicate].filter(Boolean).join(" ").trim();
     if (!sentence) return null;
     if (structure?.category === "S") {
+      const initialModifiers = [], finalModifiers = [];
       for (const modifier of structure.sentenceModifiers || []) {
         const adverb = modifier.adverb;
-        let text = adverb.category === "PP" ? await grammar.realizePP(adverb)
+        const text = adverb.category === "PP" ? await grammar.realizePP(adverb)
           : adverb.category === "AdvCl" ? await realizeAdverbialClause(adverb)
             : await realizeAdverb(adverb);
         if (!text) return null;
-        sentence = text + (modifier.extended ? ", " : " ") + sentence;
+        (modifier.position === "final" ? finalModifiers : initialModifiers).push({
+          text, comma: adverb.category === "AdvCl" || Boolean(modifier.extended)
+        });
       }
+      for (const modifier of initialModifiers) sentence = modifier.text + (modifier.comma ? ", " : " ") + sentence;
+      for (const modifier of finalModifiers) sentence += (modifier.comma ? ", " : " ") + modifier.text;
       if (structure.relativeSentence) {
         const relative = await realizeRelativeClause(structure.relativeSentence.relativeClause, { gender: "neuter", number: "singular" });
         if (!relative) return null;

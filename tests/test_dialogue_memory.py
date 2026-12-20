@@ -10,7 +10,9 @@ from app.dialogue_scheduler import (
     DialogueClaim,
     DialogueSubmission,
     DialogueEvidenceSubmission,
+    DialogueEvidenceMatchSubmission,
     enqueue_dialogue_evidence,
+    match_and_enqueue_dialogue_evidence,
     DialogueInbox,
     enqueue_claims,
     process_one_claim_batch,
@@ -113,6 +115,55 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         self.assertEqual(reliability["source_assessment"]["status"], "unassessed")
         self.assertIsNone(reliability["source_assessment"]["reliability"])
         self.assertEqual(reliability["source_assessment"]["speaker"], "user")
+
+    def test_semantic_evidence_requires_one_exact_graph_fact(self):
+        from app.knowledge_graph import GraphNode
+
+        subject = GraphNode(
+            id="semantic-subject", node_type="concept", name="Knowcraft",
+            aliases_json="[]", metadata_json="{}",
+            created_at="2026-12-20T10:00:00+00:00",
+            updated_at="2026-12-20T10:00:00+00:00",
+        )
+        target = GraphNode(
+            id="semantic-target", node_type="person", name="Majin",
+            aliases_json="[]", metadata_json="{}",
+            created_at="2026-12-20T10:00:00+00:00",
+            updated_at="2026-12-20T10:00:00+00:00",
+        )
+        self.db.add_all([subject, target])
+        fact = GraphFact(
+            id="semantic-fact-0001", logical_key="knowcraft:created_by",
+            subject_id=subject.id, predicate="created_by",
+            value_json='{"value":"Majin"}', status="unverified", confidence=0.0,
+            source_json="{}", context_json="{}",
+            recorded_at="2026-12-20T10:00:00+00:00",
+        )
+        self.db.add(fact)
+        self.db.commit()
+
+        missing = match_and_enqueue_dialogue_evidence(DialogueEvidenceMatchSubmission(
+            subject_concept_id=subject.id, object_concept_id="missing-target",
+            predicate="created_by", stance="supports",
+            evidence_text="Я проверил это по документации.",
+            source_key="browser-session-user-1", source_message_id="message-010",
+            source_speaker="user",
+        ), self.db)
+        self.assertFalse(missing["stored"])
+        self.assertEqual(missing["reason"], "concept_not_in_graph")
+        self.assertEqual(self.db.query(GraphEvidence).count(), 0)
+
+        result = match_and_enqueue_dialogue_evidence(DialogueEvidenceMatchSubmission(
+            subject_concept_id=subject.id, object_concept_id=target.id,
+            predicate="created_by", stance="refutes",
+            evidence_text="Я проверил это по документации, утверждение неверно.",
+            source_key="browser-session-user-1", source_message_id="message-011",
+            source_speaker="user",
+        ), self.db)
+        self.assertTrue(result["stored"])
+        self.assertEqual(result["stance"], "refutes")
+        self.assertEqual(result["assessment_status"], "pending")
+        self.assertEqual(self.db.query(GraphEvidence).one().stance, "refutes")
 
     def test_dialogue_evidence_is_pending_and_same_source_is_grouped(self):
         from app.knowledge_graph import GraphNode

@@ -130,21 +130,21 @@ async function run() {
   const grammar = window.KnowcraftAssistant.russianGrammar;
   const planner = window.KnowcraftAssistant.utterancePlanner;
 
-  assert.deepEqual(grammar.normalizeFeatures({
+  assert.equal(JSON.stringify(grammar.normalizeFeatures({
     person: 2, number: "plural", gender: "feminine", case: "dative",
     tense: "future", aspect: "imperfective", mood: "indicative",
     polarity: "negative", voice: "active", animacy: "animate"
-  }), {
+  })), JSON.stringify({
     person: 2, number: "plural", gender: "feminine", case: "dative",
     tense: "future", aspect: "imperfective", mood: "indicative",
     polarity: "negative", voice: "active", animacy: "animate"
-  });
+  }));
   assert.equal(grammar.normalizeFeatures({ number: "dual" }), null);
   assert.equal(grammar.normalizeFeatures({ person: 4 }), null);
-  assert.deepEqual(grammar.mergeFeatures(
+  assert.equal(JSON.stringify(grammar.mergeFeatures(
     { person: 1, number: "singular" },
     { tense: "past", polarity: "negative" }
-  ), { person: 1, number: "singular", tense: "past", polarity: "negative" });
+  )), JSON.stringify({ person: 1, number: "singular", tense: "past", polarity: "negative" }));
   const grammarVerb = await grammar.getVerb("помогать");
   assert.equal(grammarVerb.category, "V2");
   assert.equal(grammarVerb.complements[0].case, "dative");

@@ -478,7 +478,10 @@
 
     const components = [];
     if (preposition?.lemma) components.push(preposition.lemma);
-    if (container?.lemma) components.push(container.lemma);
+    if (container?.lemma) {
+      const inflectedContainer = await root.morphologyEngine?.realizePhrase?.([container]);
+      components.push(inflectedContainer || container.lemma);
+    }
     if (objectNode.name && objectNode.name !== objectNode.id && !verb) components.push(objectNode.name);
     components.push(...participantPhrases);
     if (verb?.lemma) components.push(verb.lemma);

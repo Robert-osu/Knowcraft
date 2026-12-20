@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 14,
+  "version": 15,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4034,5 +4034,22 @@
       "modulesPartial": 9,
       "modulesMissing": 6
     }
-  }
+  },
+  "transferNotes": [
+    {
+      "version": 15,
+      "modules": [
+        "Conjunction",
+        "Phrase",
+        "Text"
+      ],
+      "changes": [
+        "Russian coordination agreement for disjunction now follows the final coordinated NP.",
+        "Adjective phrase coordination now realizes members with comma-separated coordination and the selected conjunction."
+      ],
+      "limitations": [
+        "Coordination remains partial: category-specific agreement, distributive conjunctions, and full Russian CN/Det coordination are not yet equivalent to ResRus."
+      ]
+    }
+  ]
 }

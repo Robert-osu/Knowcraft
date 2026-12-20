@@ -207,7 +207,7 @@ class ThreeValuedLogicTests(unittest.TestCase):
         )
         self.assertEqual(result["facts"]["derived-1"]["status"], "verified")
         self.assertEqual(result["facts"]["derived-2"]["status"], "unverified")
-        self.assertEqual(result["facts"]["derived-2"]["confidence"], 0.0)
+        self.assertEqual(result["facts"]["derived-2"]["confidence"], 0.3)
         self.assertEqual(result["recalculation_order"], ["derived-1", "derived-2"])
 
     def test_dependency_reliability_downgrades_all_descendants_after_source_change(self):

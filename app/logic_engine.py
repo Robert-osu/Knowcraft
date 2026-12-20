@@ -381,6 +381,117 @@ def check_entailment(
     }
 
 
+
+
+MAX_RULE_PATTERN_TERMS = 32
+MAX_RULE_MATCHES = 100
+
+
+def _is_rule_variable(term: Any) -> bool:
+    return (
+        isinstance(term, dict)
+        and set(term) == {"var"}
+        and isinstance(term["var"], str)
+        and bool(term["var"].strip())
+        and len(term["var"]) <= 80
+    )
+
+
+def validate_relation_pattern(pattern: Any) -> None:
+    """Validate one relation pattern: subject_id, predicate and value terms."""
+    if not isinstance(pattern, dict) or set(pattern) != {"subject_id", "predicate", "value"}:
+        raise FormulaValidationError(
+            "A relation pattern must contain subject_id, predicate and value."
+        )
+    for field, term in pattern.items():
+        if _is_rule_variable(term):
+            continue
+        if isinstance(term, dict) and "var" in term:
+            raise FormulaValidationError("Rule variables must use exactly {'var': name}.")
+        if term is None or isinstance(term, (str, int, float, bool, list, dict)):
+            continue
+        raise FormulaValidationError(f"Unsupported term in {field}.")
+
+
+def match_relation_rule(
+    rule: dict[str, Any],
+    facts: list[dict[str, Any]],
+    *,
+    max_matches: int = MAX_RULE_MATCHES,
+) -> list[dict[str, Any]]:
+    """Unify a conjunction of relation patterns against verified graph facts.
+
+    Variables use {"var": "name"} terms. Matching is a relational join:
+    bindings are shared across patterns, constants must match exactly, and
+    every returned match carries the exact source fact IDs used as premises.
+    Unverified, disputed, retired, malformed and identifier-less facts are ignored.
+    """
+    if not isinstance(rule, dict) or set(rule) != {"premises", "conclusion"}:
+        raise FormulaValidationError("A relational rule requires premises and conclusion.")
+    patterns = rule["premises"]
+    if not isinstance(patterns, list) or not patterns or len(patterns) > MAX_RULE_PATTERN_TERMS:
+        raise FormulaValidationError("A relational rule requires 1..32 premise patterns.")
+    for pattern in patterns:
+        validate_relation_pattern(pattern)
+    validate_relation_pattern(rule["conclusion"])
+    if isinstance(max_matches, bool) or not isinstance(max_matches, int) or not 1 <= max_matches <= MAX_RULE_MATCHES:
+        raise FormulaValidationError(f"max_matches must be between 1 and {MAX_RULE_MATCHES}.")
+    if not isinstance(facts, list):
+        raise FormulaValidationError("facts must be a list.")
+
+    eligible = []
+    for fact in facts:
+        if not isinstance(fact, dict) or fact.get("status") != "verified":
+            continue
+        fact_id = fact.get("id")
+        if not isinstance(fact_id, str) or not fact_id.strip() or fact.get("valid_to") is not None:
+            continue
+        if not all(key in fact for key in ("subject_id", "predicate", "value")):
+            continue
+        eligible.append(fact)
+
+    def unify(pattern: dict[str, Any], fact: dict[str, Any], bindings: dict[str, Any]) -> dict[str, Any] | None:
+        updated = dict(bindings)
+        for field, expected in pattern.items():
+            actual = fact[field]
+            if _is_rule_variable(expected):
+                name = expected["var"]
+                if name in updated and updated[name] != actual:
+                    return None
+                updated[name] = actual
+            elif expected != actual:
+                return None
+        return updated
+
+    matches: list[dict[str, Any]] = []
+
+    def join(index: int, bindings: dict[str, Any], premise_ids: list[str]) -> None:
+        if len(matches) >= max_matches:
+            return
+        if index == len(patterns):
+            conclusion = {}
+            for field, term in rule["conclusion"].items():
+                conclusion[field] = bindings[term["var"]] if _is_rule_variable(term) else term
+            matches.append({
+                "bindings": dict(bindings),
+                "premise_fact_ids": list(premise_ids),
+                "conclusion": conclusion,
+            })
+            return
+        pattern = patterns[index]
+        for fact in eligible:
+            if fact["id"] in premise_ids:
+                continue
+            next_bindings = unify(pattern, fact, bindings)
+            if next_bindings is not None:
+                join(index + 1, next_bindings, premise_ids + [fact["id"]])
+                if len(matches) >= max_matches:
+                    break
+
+    join(0, {}, [])
+    return matches
+
+
 DEPENDENCY_STATUSES = {"verified", "unverified", "planned", "unknown", "disputed"}
 
 

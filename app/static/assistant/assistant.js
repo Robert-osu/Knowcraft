@@ -61,6 +61,19 @@
     latestDiagnostic = { ...latestDiagnostic, ...values };
   }
 
+  // Concise execution telemetry for the in-game activity panel.
+  // It reports completed processing stages, not private chain-of-thought.
+  function publishThought(stage, summary, details = {}) {
+    window.dispatchEvent(new CustomEvent("knowcraft:assistant-thought", {
+      detail: {
+        stage: String(stage || "Обработка"),
+        summary: String(summary || ""),
+        details,
+        timestamp: new Date().toISOString()
+      }
+    }));
+  }
+
   function recordDiagnosticTurn(role, text) {
     const value = String(text || "").trim();
     if (!value) return;
@@ -274,6 +287,7 @@
   async function handleSingleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
+    publishThought("Входящее сообщение", "Получила новое сообщение. Начинаю обработку.");
     await root.conversationMemory?.ready;
     if (!event.detail?.compoundPart) {
       root.conversationMemory?.addTurn("user", question);
@@ -303,6 +317,7 @@
 
     // Text correction is the first processing stage for every incoming message.
     // Exact commands below are still checked against the untouched original text.
+    publishThought("Коррекция текста", "Проверяю опечатки и нормализую формулировку.");
     const correctionStartedAt = monotonicNow();
     const correction = typeof root.correctAssistantText === "function"
       ? await root.correctAssistantText(question)
@@ -336,6 +351,7 @@
     // Consent applies only to the immediately preceding unverified result.
     if (handlePendingUnverifiedReply(question)) return;
 
+    publishThought("Контекст диалога", "Сопоставляю сообщение с предыдущими репликами.");
     const contextStartedAt = monotonicNow();
     const memoryContext = root.conversationMemory?.resolveFollowUp(understoodQuestion) || null;
     const unresolvedReferences = memoryContext?.unresolvedReferences || [];
@@ -365,6 +381,9 @@
       unresolved: unresolvedReferences
     };
     recordStageTiming("contextResolution", contextStartedAt);
+    publishThought(resolvedReference ? "Контекст найден" : "Контекст проверен", resolvedReference
+      ? "Связала сообщение с предыдущим упоминанием."
+      : "Явной ссылки на предыдущую тему не обнаружено.");
     const routedQuestion = understoodQuestion;
     updateDiagnostic({
       stage: "corrected",
@@ -376,6 +395,7 @@
 
     respond("Сейчас определю, о чём ты спрашиваешь…");
     try {
+      publishThought("Определение намерения", "Определяю тип сообщения и способ дальнейшей обработки.");
       const classificationStartedAt = monotonicNow();
       // Classify only the user's corrected utterance. Dialogue context is
       // carried separately and is never converted into replacement wording.
@@ -389,6 +409,7 @@
           method: "structured-dialogue-reference"
         };
       }
+      publishThought("Намерение определено", "Тип сообщения: " + String(classification.intent || "не определён") + ".");
       updateDiagnostic({
         contextualRewrite: null,
         contextualRewriteRejected: null,
@@ -436,6 +457,7 @@
         return;
       }
 
+      publishThought("Семантический разбор", "Выделяю понятия, сущности, отношения и возможные утверждения.");
       const dialogueContext = root.conversationMemory?.getContext?.(understoodQuestion) || {};
       let extractedMeaning = { entities: [], concepts: [], unresolved: [] };
       try {
@@ -514,12 +536,16 @@
       }) || null;
       if (semanticMessage && root.dialogueKnowledge?.submitSemanticClaims) {
         root.dialogueKnowledge.submitSemanticClaims(semanticMessage).then(result => {
+          publishThought("Передача опыта", "Кандидаты знаний переданы в очередь фоновой обработки.", { state: result?.state || "queued" });
           updateDiagnostic({ semanticClaimSubmission: result });
         }).catch(error => {
           console.warn("[Knowcraft assistant] Semantic claim queue submission failed:", error);
           updateDiagnostic({ semanticClaimSubmission: { error: String(error.message || error) } });
         });
       }
+      publishThought("Семантическая структура готова", semanticMessage
+        ? "Понятий: " + semanticMessage.meaning.concepts.length + "; отношений-кандидатов: " + semanticMessage.meaning.relations.length + "; утверждений-кандидатов: " + semanticMessage.meaning.claims.length + "."
+        : "Не удалось сформировать семантическую структуру.");
       updateDiagnostic({
         semanticMessage: semanticMessage ? {
           schema: semanticMessage.schema,
@@ -588,6 +614,7 @@
         return;
       }
 
+      publishThought("Поиск знаний", "Сопоставляю вопрос с уже сохранёнными сведениями.");
       let semanticQuestion = classification.correctedText || understoodQuestion || question;
       if (classification.intent === "assistant_role") {
         // Preserve the user's actual question; append the entity name only to

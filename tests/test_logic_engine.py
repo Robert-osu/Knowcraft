@@ -234,6 +234,18 @@ class ThreeValuedLogicTests(unittest.TestCase):
         self.assertEqual(result["facts"]["derived"]["status"], "unknown")
         self.assertEqual(result["facts"]["derived"]["confidence"], 0.0)
 
+
+    def test_or_derivation_can_depend_only_on_selected_proof_branch(self):
+        result = propagate_dependency_reliability(
+            {
+                "verified-source": {"status": "verified", "confidence": 0.74},
+                "unused-claim": {"status": "unverified", "confidence": 0.0},
+            },
+            {"derived": ["verified-source"]},
+        )
+        self.assertEqual(result["facts"]["derived"]["status"], "verified")
+        self.assertEqual(result["facts"]["derived"]["confidence"], 0.74)
+
     def test_truth_labels(self):
         self.assertEqual(truth_label(True), "true")
         self.assertEqual(truth_label(False), "false")

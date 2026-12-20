@@ -449,9 +449,10 @@
     if (!Array.isArray(complements) || complements.length !== frames.length) return null;
     if (complements.some((item, index) => item?.category !== (frames[index].category || "NP")
       && !(["IP", "RP"].includes(item?.category) && (frames[index].category || "NP") === "NP"))) return null;
+    const lexicalVerb = verb.category === "V" ? verb : verb.verb;
     const features = mergeFeatures(
-      { tense: "present", mood: "indicative", polarity: "positive", voice: verb.voice || "active" },
-      verb.features,
+      { tense: "present", mood: "indicative", polarity: "positive", voice: lexicalVerb?.voice || "active" },
+      lexicalVerb?.features,
       options.features,
       { tense: options.tense, mood: options.mood, polarity: options.polarity }
     );

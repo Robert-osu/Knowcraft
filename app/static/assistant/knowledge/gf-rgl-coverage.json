@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 20,
+  "version": 21,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -133,7 +133,12 @@
         "adjective",
         "verb"
       ],
-      "sessionRegistration": true
+      "sessionRegistration": true,
+      "version": 2,
+      "supportedNounClasses": [
+        "mya",
+        "indeclinable"
+      ]
     }
   },
   "constructorBridge": {
@@ -173,6 +178,17 @@
         "Noun class inference is heuristic; ambiguous forms require explicit gender or forms.",
         "Registration is in-memory for the current page and does not persist to the knowledge base.",
         "This does not reproduce all Zaliznyak declension/stress classes or the complete GF InflectionRus algorithm."
+      ]
+    },
+    {
+      "version": 21,
+      "modules": [
+        "Russian morphology / noun paradigms"
+      ],
+      "summary": "Added productive -мя declension and invariant indeclinable noun paradigms, with gender validation and number-restriction enforcement.",
+      "limitations": [
+        "The -мя model covers the regular productive pattern; exceptional lexical forms still require explicit paradigm overrides.",
+        "This is not a complete implementation of the Zaliznyak declension index or GF InflectionRus."
       ]
     }
   ]

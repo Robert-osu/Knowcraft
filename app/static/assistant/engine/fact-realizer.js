@@ -513,7 +513,7 @@
   }
 
   function buildConversationalAnswer(question, knowledge, intent) {
-    const q = normalize(question).replace(/[^а-яa-z0-9 ]/giu, " ").replace(/\\s+/gu, " ").trim();
+    const q = normalize(question).replace(/[^а-яa-z0-9 ]/giu, " ").replace(/\s+/gu, " ").trim();
     let text = "";
     let questionType = "";
     let sourceEntryIds = [];
@@ -554,13 +554,13 @@
         topics.push({ label, example: String(example).trim(), id: entry.id });
       }
       if (topics.length) {
-        text = "Можем обсудить:\\n" + topics.slice(0, 6).map(item => "• " + item.label + " — например: «" + item.example + "»").join("\\n");
+        text = "Можем обсудить:\n" + topics.slice(0, 6).map(item => "• " + item.label + " — например: «" + item.example + "»").join("\n");
         sourceEntryIds = topics.slice(0, 6).map(item => item.id);
       } else {
         text = "Пока в подтверждённой базе нет тем, которые я могу предложить.";
       }
       questionType = "topic-suggestions";
-    } else if (/^(?:можешь ли ты|ты можешь|сможешь ли ты|умеешь ли ты)\\b/u.test(q) && /\\?$/u.test(String(question || "").trim())) {
+    } else if (/^(?:можешь ли ты|ты можешь|сможешь ли ты|умеешь ли ты)\b/u.test(q) && /\?$/u.test(String(question || "").trim())) {
       text = "Я поняла это как вопрос о возможности, а не как команду. Уточни, что именно ты хочешь узнать или поручить.";
       questionType = "capability-clarification";
     }
@@ -582,9 +582,9 @@
   async function buildLiveWorldAnswer(question, snapshot) {
     if (!snapshot?.ready) return null;
     const q = normalize(question);
-    if (!/(?:^|\\s)сколько(?:\\s|$)/u.test(q)) return null;
-    const wantsRock = /\\b(?:скал|камн)\\w*/u.test(q);
-    const wantsCrystal = /\\bкристалл\\w*/u.test(q);
+    if (!/(?:^|\s)сколько(?:\s|$)/u.test(q)) return null;
+    const wantsRock = /\b(?:скал|камн)\w*/u.test(q);
+    const wantsCrystal = /\bкристалл\w*/u.test(q);
     const includeBoth = !wantsRock && !wantsCrystal;
     const counts = snapshot.counts || {};
     const morphology = root.morphologyEngine;
@@ -620,14 +620,14 @@
     const unknown = parts.filter(part => part?.status === "unknown" && String(part.text || "").trim());
     const sections = [];
     if (recorded.length) {
-      sections.push("В найденной записи указано (это пока не подтверждено):\\n"
-        + recorded.map(part => "• " + part.text.trim()).join("\\n"));
+      sections.push("В найденной записи указано (это пока не подтверждено):\n"
+        + recorded.map(part => "• " + part.text.trim()).join("\n"));
     }
     if (unknown.length) {
-      sections.push("Что в записи пока не установлено:\\n"
-        + unknown.map(part => "• " + part.text.trim()).join("\\n"));
+      sections.push("Что в записи пока не установлено:\n"
+        + unknown.map(part => "• " + part.text.trim()).join("\n"));
     }
-    return sections.join("\\n\\n");
+    return sections.join("\n\n");
   }
 
   async function realizePhrase(parts) {

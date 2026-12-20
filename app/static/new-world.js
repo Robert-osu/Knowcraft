@@ -790,7 +790,10 @@
       settling = false;
       collisionReturn = null;
       collisionBlockedDirection = null;
-      const miningShutdown = miningController.stopAndWait();
+      // Agent cancellation is an emergency control path: never wait for the
+      // animated mining transition or the world update loop to finish.
+      miningController.stopImmediately();
+      const miningShutdown = Promise.resolve();
       scanController.stop();
       if (miningState.mode !== "off") startMovementLoop();
       else stopMovementLoop();

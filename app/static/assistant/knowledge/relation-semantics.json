@@ -41,7 +41,13 @@
       },
       "questionFocus": [
         "membership"
-      ]
+      ],
+      "syntax": {
+        "kind": "verb",
+        "verbLemma": "относиться",
+        "objectPreposition": "к",
+        "objectCase": "dative"
+      }
     },
     "created_by": {
       "meaning": "authorship_or_creation",

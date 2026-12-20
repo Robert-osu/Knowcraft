@@ -352,6 +352,83 @@
     return matches;
   }
 
+  async function retrieveGraphCandidates(question, knowledge, options = {}) {
+    if (typeof fetch !== "function" || !Array.isArray(knowledge?.entries)) return null;
+    try {
+      const response = await fetch("/api/knowledge-graph/query", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: String(question || ""), limit: 60, depth: 2, include_unverified: false })
+      });
+      if (!response.ok) throw new Error("Knowledge graph query failed: " + response.status);
+      const graph = await response.json();
+      const matchedIds = new Set((graph.matched_nodes || []).map(node => node.id));
+      const scores = new Map();
+      const addCandidate = (id, score) => { if (id) scores.set(id, Math.max(scores.get(id) || 0, score)); };
+      for (const fact of graph.facts || []) {
+        if (fact.status === "verified") addCandidate(fact.source?.entry_id, 0.65 + (fact.confidence || 0) * 0.2);
+      }
+      for (const entry of knowledge.entries) {
+        const refs = Array.isArray(entry.concept_refs) ? entry.concept_refs : [];
+        if (refs.some(id => matchedIds.has(id))) {
+          const node = (graph.matched_nodes || []).find(item => refs.includes(item.id));
+          addCandidate(entry.id, 0.55 + (node?.score || 0) * 0.35);
+        }
+      }
+      const byId = new Map(knowledge.entries.map(entry => [entry.id, entry]));
+      const candidates = [...scores.entries()]
+        .map(([id, score]) => ({ entry: byId.get(id), score }))
+        .filter(item => item.entry?.verification?.status === "verified")
+        .sort((a, b) => b.score - a.score)
+        .slice(0, Math.max(1, Math.min(8, options.maxCandidates || 6)));
+      return { graph, candidates, candidateCount: scores.size, matchedNodeIds: [...matchedIds] };
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Knowledge graph retrieval unavailable.", error);
+      return null;
+    }
+  }
+
+  async function buildGraphCandidateAnswer(question, knowledge, retrieval) {
+    if (!retrieval?.candidates?.length) return null;
+    const selected = [];
+    for (const candidate of retrieval.candidates) {
+      const answer = await root.factRealizer?.buildFactAnswer(question, candidate.entry);
+      if (!answer?.generated || !String(answer.text || "").trim()) continue;
+      if (!validateGeneratedAnswer(answer, knowledge, candidate.entry).valid) continue;
+      selected.push({ entry: candidate.entry, answer, score: candidate.score });
+      if (selected.length >= 4) break;
+    }
+    const unique = [];
+    const seen = new Set();
+    for (const item of selected) {
+      const key = String(item.answer.text || "").trim().toLocaleLowerCase("ru").replace(/\s+/gu, " ");
+      if (!key || seen.has(key)) continue;
+      seen.add(key); unique.push(item);
+    }
+    if (!unique.length) return null;
+    const assertions = unique.flatMap(item => item.answer.answerPlan?.assertions || []);
+    const provenance = [...new Set(unique.flatMap(item => item.answer.factProvenance || []))];
+    return {
+      entry: unique[0].entry,
+      knowledgeAnswer: {
+        text: unique.map(item => String(item.answer.text).trim()).join(" "),
+        knownParts: unique.reduce((sum, item) => sum + (item.answer.knownParts || 0), 0),
+        unknownParts: unique.reduce((sum, item) => sum + (item.answer.unknownParts || 0), 0),
+        partial: unique.some(item => item.answer.partial), generated: true,
+        generationMethod: "graph-candidate-fact-selection", questionType: "multi-fact-graph-answer",
+        sourceEntryIds: unique.map(item => item.entry.id),
+        answerPlan: { status: "verified", assertions }, factProvenance: provenance,
+        validation: { status: "verified", reason: "each-selected-candidate-validated-against-its-source-entry",
+          checkedAssertions: unique.reduce((sum, item) => sum + (item.answer.validation?.checkedAssertions || item.answer.knownParts || 0), 0) },
+        graphEvidence: { matchedNodeIds: retrieval.matchedNodeIds, candidateCount: retrieval.candidateCount,
+          selectedEntryIds: unique.map(item => item.entry.id) }
+      },
+      knowledgeEvidence: { decision: "answer", confidence: Math.min(0.98, Math.max(...unique.map(item => item.score))),
+        reason: "verified-facts-selected-from-knowledge-graph", level: "high" },
+      method: "knowledge-graph-fact-selection", graphCandidates: retrieval.candidateCount,
+      graphSelectedEntries: unique.map(item => item.entry.id)
+    };
+  }
   async function findAnswer(question, knowledge, context = {}) {
     const liveAnswer = context.liveWorldRequested
       ? await root.factRealizer?.buildLiveWorldAnswer(question, context.liveWorldSnapshot)
@@ -436,6 +513,10 @@
         method: "ontology-comparison"
       };
     }
+    const graphRetrieval = await retrieveGraphCandidates(question, knowledge);
+    const graphAnswer = await buildGraphCandidateAnswer(question, knowledge, graphRetrieval);
+    if (graphAnswer) return graphAnswer;
+
     let result = null;
     if (typeof root.searchKnowledgeSemantically === "function") {
       try {

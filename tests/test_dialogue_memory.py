@@ -116,6 +116,46 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         self.assertIsNone(reliability["source_assessment"]["reliability"])
         self.assertEqual(reliability["source_assessment"]["speaker"], "user")
 
+    def test_dialogue_evidence_without_claim_entities_is_marked_insufficient(self):
+        from app.knowledge_graph import GraphNode
+
+        subject = GraphNode(
+            id="evidence-subject", node_type="concept", name="Knowcraft",
+            aliases_json='["Кноукрафт"]', metadata_json="{}",
+            created_at="2026-12-20T10:00:00+00:00",
+            updated_at="2026-12-20T10:00:00+00:00",
+        )
+        target = GraphNode(
+            id="evidence-target", node_type="person", name="Majin",
+            aliases_json="[]", metadata_json="{}",
+            created_at="2026-12-20T10:00:00+00:00",
+            updated_at="2026-12-20T10:00:00+00:00",
+        )
+        self.db.add_all([subject, target])
+        fact = GraphFact(
+            id="evidence-fact-0001", logical_key="knowcraft:created_by",
+            subject_id=subject.id, predicate="created_by",
+            value_json='{"value":"Majin"}', status="unverified", confidence=0.0,
+            source_json="{}", context_json="{}",
+            recorded_at="2026-12-20T10:00:00+00:00",
+        )
+        self.db.add(fact)
+        self.db.commit()
+
+        result = enqueue_dialogue_evidence(DialogueEvidenceSubmission(
+            fact_id=fact.id, stance="supports",
+            evidence_text="Я проверил это по документации.",
+            source_key="browser-session-user-3", source_message_id="message-013",
+            source_speaker="user",
+        ), self.db)
+        self.assertEqual(result["assessment_status"], "pending")
+        self.assertEqual(result["content_assessment"], "insufficient_content")
+        evidence = self.db.query(GraphEvidence).one()
+        details = __import__("json").loads(evidence.details_json)
+        self.assertFalse(details["content_check"]["subject_present"])
+        self.assertFalse(details["content_check"]["object_present"])
+        self.assertEqual(evidence.strength, 0.0)
+
     def test_semantic_evidence_requires_one_exact_graph_fact(self):
         from app.knowledge_graph import GraphNode
 
@@ -156,19 +196,19 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         result = match_and_enqueue_dialogue_evidence(DialogueEvidenceMatchSubmission(
             subject_concept_id=subject.id, object_concept_id=target.id,
             predicate="created_by", stance="refutes",
-            evidence_text="Я проверил это по документации, утверждение неверно.",
+            evidence_text="По документации Knowcraft создан Majin; я проверил это, утверждение неверно.",
             source_key="browser-session-user-1", source_message_id="message-011",
             source_speaker="user",
         ), self.db)
         self.assertTrue(result["stored"])
         self.assertEqual(result["stance"], "refutes")
         self.assertEqual(result["assessment_status"], "pending")
-        self.assertEqual(result["content_assessment"], "structurally_aligned_pending_review")
+        self.assertEqual(result["content_assessment"], "relevant_entities_present")
         evidence = self.db.query(GraphEvidence).one()
         self.assertEqual(evidence.stance, "refutes")
         details = __import__("json").loads(evidence.details_json)
         self.assertEqual(details["collection_method"], "same_clause_semantic_relation")
-        self.assertEqual(details["content_assessment"], "structurally_aligned_pending_review")
+        self.assertEqual(details["content_assessment"], "relevant_entities_present")\n        self.assertTrue(details["content_check"]["subject_present"])\n        self.assertTrue(details["content_check"]["object_present"])\n        self.assertIn("claim_truth_not_established", details["assessment_limits"])
         self.assertIn("source_authenticity_not_assessed", details["assessment_limits"])
         self.assertEqual(evidence.strength, 0.0)
 

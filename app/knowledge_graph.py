@@ -2432,23 +2432,43 @@ def get_fact_reliability(
     )
     source = load_json(fact.source_json, {})
     source_assessment = None
-    if isinstance(source, dict) and source.get("type") == "dialogue-user-claim":
-        # A speaker and a conversation are provenance, not proof of truth.
-        # Keep source reliability separate from evidence reliability.
+    if isinstance(source, dict) and source:
+        # Provenance identifies where a statement came from; it is not proof.
+        # Source reliability stays separate from the claim's evidence assessment.
         source_assessment = {
             "status": "unassessed",
             "reliability": None,
+            "source_type": source.get("type"),
             "origin": source.get("origin"),
             "speaker": source.get("speaker"),
             "source_message_id": source.get("source_message_id"),
             "recorded_at": source.get("recorded_at"),
-            "note": "Происхождение высказывания сохранено; надёжность источника отдельно не оценивалась.",
+            "note": "Происхождение сохранено; надёжность источника отдельно не оценивалась.",
         }
+    evidence_records = db.scalars(
+        select(GraphEvidence).where(GraphEvidence.fact_id == fact_id)
+        .order_by(GraphEvidence.recorded_at.asc(), GraphEvidence.id.asc())
+    ).all()
+    evidence_records = [{
+        "id": item.id,
+        "stance": item.stance,
+        "strength": item.strength,
+        "independence_group": item.independence_group,
+        "assessment_status": item.assessment_status,
+        "source": load_json(item.source_json, {}),
+        "details": load_json(item.details_json, {}),
+        "observed_at": item.observed_at,
+        "valid_from": item.valid_from,
+        "valid_to": item.valid_to,
+        "review_after": item.review_after,
+        "recorded_at": item.recorded_at,
+    } for item in evidence_records]
     return {
         "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
         "assessment": assessment,
         "source_assessment": source_assessment,
         "evidence": evidence,
+        "evidence_records": evidence_records,
     }
 
 

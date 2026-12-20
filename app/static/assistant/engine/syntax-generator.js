@@ -353,10 +353,28 @@
 
   async function realizeGerund(gerund) {
     if (gerund?.category !== "Gerund") return null;
-    if (gerund.lemma) return gerund.lemma;
-    const morphology=root.morphologyEngine;
-    if(typeof morphology?.inflectDerivedVerbForm!=="function"||!gerund.sourceVerb)return null;
-    return morphology.inflectDerivedVerbForm(gerund.sourceVerb,gerund.aspect==="perfective"?"gerund-perfective":"gerund-imperfective");
+    const morphology=root.morphologyEngine,grammar=root.russianGrammar;
+    let base=gerund.lemma||null;
+    if(!base){
+      if(typeof morphology?.inflectDerivedVerbForm!=="function"||!gerund.sourceVerb)return null;
+      base=await morphology.inflectDerivedVerbForm(gerund.sourceVerb,gerund.aspect==="perfective"?"gerund-perfective":"gerund-imperfective");
+    }
+    if(!base)return null;
+    const dependents=[];
+    for(const item of gerund.dependents||[]){
+      let text=null;
+      if(item.category==="NP")text=await grammar?.realizeNP?.(item,item.grammaticalCase||"nominative");
+      else if(item.category==="PP")text=await grammar?.realizePP?.(item);
+      else if(item.category==="Adv")text=await realizeAdverb(item);
+      if(!text)return null;
+      dependents.push(text);
+    }
+    for(const item of gerund.adverbials||[]){
+      const text=item.category==="PP"?await grammar?.realizePP?.(item):await realizeAdverb(item);
+      if(!text)return null;
+      dependents.push(text);
+    }
+    return [base,...dependents].join(" ");
   }
 
   async function realizeParticiple(participle, agreement = {}, grammaticalCase = "nominative") {

@@ -852,16 +852,25 @@
   }
 
   function mkGerund(verb, options = {}) {
-    const lexicalVerb = verb?.category === "V" ? verb : verb?.verb?.category === "V" ? verb.verb : null;
+    const sourcePhrase = verb?.category === "VP" ? verb : null;
+    const verbFrame = sourcePhrase?.verb || verb;
+    const lexicalVerb = verbFrame?.category === "V" ? verbFrame : verbFrame?.verb?.category === "V" ? verbFrame.verb : null;
     const form = options.form || (lexicalVerb?.aspect === "perfective" ? "perfective" : lexicalVerb?.aspect === "imperfective" ? "imperfective" : null);
     if (!lexicalVerb || !["perfective", "imperfective"].includes(form)) return null;
+    const dependents = [...(sourcePhrase?.complements || []), ...(options.dependents || [])];
+    const adverbials = [...(sourcePhrase?.adverbials || []), ...(options.adverbials || [])];
+    if (dependents.some(item => !["NP", "PP", "Adv"].includes(item?.category))
+      || adverbials.some(item => !["Adv", "PP"].includes(item?.category))) return null;
     const lemma = normalize(options.lemma || lexicalVerb.gerunds?.[form] || "");
     return node("Gerund", {
       lemma: lemma || null,
       sourceVerb: lexicalVerb.lemma,
       aspect: form,
       temporalRelation: form === "perfective" ? "anterior" : "simultaneous",
-      reflexive: Boolean(options.reflexive ?? lexicalVerb.reflexive)
+      reflexive: Boolean(options.reflexive ?? lexicalVerb.reflexive),
+      dependents: Object.freeze(dependents.slice()),
+      adverbials: Object.freeze(adverbials.slice()),
+      subjectControl: options.subjectControl || "matrix-subject"
     });
   }
 

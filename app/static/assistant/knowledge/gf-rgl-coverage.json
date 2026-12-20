@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 29,
+  "version": 30,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,7 +135,7 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 10,
+      "version": 11,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
@@ -164,7 +164,10 @@
         "participle realization with noun gender, number, case and animacy agreement",
         "participle nodes retain licensed verb complements and adverbials",
         "active participial phrases realize verb dependents; passive phrases omit the promoted accusative object",
-        "postpositive participial phrases attach to CN/NP with comma-boundary metadata"
+        "postpositive participial phrases attach to CN/NP with comma-boundary metadata",
+        "gerund nodes retain governed verb complements and adverbials",
+        "gerundial phrases realize dependent NPs, PPs and adverbs",
+        "gerundial subject control and anterior/simultaneous aspect relation are explicit in syntax nodes"
       ]
     }
   },
@@ -307,6 +310,18 @@
         "Supports participial modifiers inside CN/NP, not unrestricted finite participial clauses or independent clause coordination.",
         "Passive agent and other oblique dependents must be supplied explicitly with their correct case; roles are not inferred from arbitrary text.",
         "Comma metadata marks the left boundary of a postpositive participial phrase; final punctuation remains the enclosing sentence's responsibility."
+      ]
+    },
+    {
+      "version": 30,
+      "modules": [
+        "Russian syntax / gerundial phrases / VP integration"
+      ],
+      "summary": "Gerunds can be built from a lexical verb or completed VP. The node preserves governed complements and adverbials, exposes matrix-subject control, and retains the aspect-based anterior/simultaneous relation. Realization outputs the gerund followed by its dependent NPs, PPs and adverbs; existing VP attachment adds the gerund as a comma-separated adverbial.",
+      "limitations": [
+        "Subject control is represented as an explicit syntactic relation; semantic coreference resolution is not implemented.",
+        "Only lexically or productively supported gerund forms can be realized; missing or suppressed forms remain unavailable.",
+        "This package does not add independent gerundial clauses with their own overt subjects."
       ]
     }
   ]

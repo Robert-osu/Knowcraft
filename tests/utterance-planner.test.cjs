@@ -7,8 +7,8 @@ const vm = require("node:vm");
 const relationSemantics = {
   relations: {
     is_a: { syntax: { kind: "copula" } },
-    helps: { syntax: { kind: "verb", verbLemma: "помогать", objectCase: "dative" } },
-    belongs_to: { syntax: { kind: "verb", verbLemma: "относиться", objectCase: "dative", objectPreposition: "к" } }
+    helps: { syntax: { kind: "verb", verbLemma: "помогать" } },
+    belongs_to: { syntax: { kind: "verb", verbLemma: "относиться" } }
   }
 };
 const ontology = {
@@ -19,16 +19,21 @@ const ontology = {
     { id: "project", name: "Проект", type: "concept" }
   ]
 };
-
+const valency = {
+  schema: "knowcraft.russian-verb-valency",
+  verbs: [
+    { lemma: "помогать", category: "V2", aspect: "imperfective", complements: [{ role: "recipient", case: "dative" }] },
+    { lemma: "относиться", category: "V2", aspect: "imperfective", complements: [{ role: "reference", preposition: "к", case: "dative" }] },
+    { lemma: "передавать", category: "V3", aspect: "imperfective", complements: [{ role: "theme", case: "accusative" }, { role: "recipient", case: "dative" }] }
+  ]
+};
 const lexicon = {
-  робот: { lemma: "робот", partOfSpeech: "noun", gender: "masculine", nounClass: "masculine-hard" },
+  робот: { lemma: "робот", partOfSpeech: "noun", gender: "masculine", nounClass: "masculine-hard", animate: true },
   помощник: { lemma: "помощник", partOfSpeech: "noun", gender: "masculine", nounClass: "masculine-hard", animate: true },
   виртуальный: { lemma: "виртуальный", partOfSpeech: "adjective" },
-  помогать: { lemma: "помогать", partOfSpeech: "verb" },
   проект: { lemma: "проект", partOfSpeech: "noun", gender: "masculine", nounClass: "masculine-hard" },
-  относиться: { lemma: "относиться", partOfSpeech: "verb" }
+  письмо: { lemma: "письмо", partOfSpeech: "noun", gender: "neuter", nounClass: "neuter-e" }
 };
-
 const window = {
   KnowcraftAssistant: {
     morphologyEngine: {
@@ -37,26 +42,51 @@ const window = {
         const entry = lexicon[String(word).toLocaleLowerCase("ru")];
         return entry ? [{ ...entry, features: {} }] : [];
       },
+      async inflect(lemma, features) {
+        const forms = {
+          "робот:dative:singular": "роботу",
+          "проект:dative:singular": "проекту",
+          "письмо:accusative:singular": "письмо"
+        };
+        if (features.partOfSpeech === "adjective" || features.partOfSpeech === "noun") {
+          return forms[lemma + ":" + (features.case || "nominative") + ":" + (features.number || "singular")] || lemma;
+        }
+        if (lemma === "помогать") {
+          if (features.form === "infinitive") return "помогать";
+          if (features.tense === "past") return "помогал";
+          if (features.tense === "present") return features.person === 1 ? "помогаю" : "помогает";
+        }
+        if (lemma === "относиться") return "относится";
+        if (lemma === "передавать") {
+          if (features.tense === "past") return "передавал";
+          if (features.tense === "present") return features.person === 1 ? "передаю" : "передаёт";
+        }
+        return null;
+      },
       async realizePhrase(parts) {
         return parts.map(part => {
-          if (part.lemma === "робот" && part.features?.case === "dative") return "роботу";
-          if (part.lemma === "проект" && part.features?.case === "dative") return "проекту";
+          const key = part.lemma + ":" + (part.features?.case || "nominative") + ":" + (part.features?.number || "singular");
+          const forms = {
+            "робот:dative:singular": "роботу",
+            "проект:dative:singular": "проекту",
+            "письмо:accusative:singular": "письмо"
+          };
+          if (forms[key]) return forms[key];
+          if (part.lemma === "виртуальный") return "виртуальный";
           return part.lemma;
         }).join(" ");
-      },
-      async inflect(lemma, features) {
-        if (lemma === "помогать") return features.person === 1 ? "помогаю" : "помогает";
-        if (lemma === "относиться") return "относится";
-        return null;
       }
     },
     loadRelationSemantics: async () => relationSemantics,
     loadGameOntology: async () => ontology
   }
 };
-
-const context = { window };
+const context = {
+  window,
+  fetch: async () => ({ ok: true, json: async () => valency })
+};
 for (const file of [
+  "app/static/assistant/engine/russian-grammar.js",
   "app/static/assistant/engine/syntax-generator.js",
   "app/static/assistant/engine/utterance-planner.js"
 ]) {
@@ -64,7 +94,12 @@ for (const file of [
 }
 
 async function run() {
+  const grammar = window.KnowcraftAssistant.russianGrammar;
   const planner = window.KnowcraftAssistant.utterancePlanner;
+  const grammarVerb = await grammar.getVerb("помогать");
+  assert.equal(grammarVerb.category, "V2");
+  assert.equal(grammarVerb.complements[0].case, "dative");
+
   const result = await planner.realizeMeaning({
     entities: [
       { conceptId: "complex", status: "resolved" },
@@ -77,9 +112,17 @@ async function run() {
       { relationType: "belongs_to", subjectConceptId: "complex", objectConceptId: "project", polarity: "positive" }
     ]
   });
-
-  assert.equal(result.text, "Комплекс — Виртуальный помощник, помогает роботу и относится к проекту.");
+  assert.equal(result.text, "Комплекс — виртуальный помощник, помогает роботу и относится к проекту.");
   assert.equal(result.validation.realizedRelations, 3);
+
+  const badArity = grammar.mkVP(grammarVerb, []);
+  assert.equal(badArity, null);
+
+  const v3 = await grammar.getVerb("передавать");
+  assert.equal(v3.category, "V3");
+  assert.equal(v3.complements.length, 2);
+  assert.equal(v3.complements[0].case, "accusative");
+  assert.equal(v3.complements[1].case, "dative");
 
   const unknown = await planner.realizeMeaning({
     entities: [{ conceptId: "complex" }],

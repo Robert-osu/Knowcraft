@@ -210,7 +210,19 @@
     if (normalized.length > 80 || !refersBack || (!context.topic && !context.lastUserMessage)) return null;
     return context;
   }
+  async function recallClaims(subject, predicate = null) {
+    const response = await fetch("/api/assistant/dialogue-recall", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subject, predicate, limit: 20 })
+    });
+    if (!response.ok) throw new Error("Dialogue recall failed: " + response.status);
+    const result = await response.json();
+    // Claims remain assertions with provenance; recall does not verify them.
+    return { claims: Array.isArray(result.claims) ? result.claims : [], hasMore: !!result.has_more };
+  }
   root.conversationMemory = Object.freeze({
+    recallClaims,
     addTurn, getContext, getSummary, resolveFollowUp, resolveAssistantReply,
     setTopic(topic) { if (topic) currentTopic = clean(topic); },
     setKnowledgeContext(context) {

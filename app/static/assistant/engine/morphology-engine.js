@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=19";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=20";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -413,7 +413,8 @@
       const analyses=new Map();
       const add=(form,features={})=>{
         if(!form)return;
-        const current=analyses.get(form)||{}, merged={...current,...features};
+        const key=norm(form);
+        const current=analyses.get(key)||{}, merged={...current,...features};
         const caseOrder=["genitive","dative","prepositional","nominative","accusative","instrumental"];
         const numberOrder=["singular","plural"];
         const cases=[...new Set([...(current.cases||[]),...(features.cases||[]),...(features.case?[features.case]:[])])].sort((a,b)=>caseOrder.indexOf(a)-caseOrder.indexOf(b));
@@ -425,7 +426,7 @@
         if(genders.length>1){merged.genders=genders;delete merged.gender;merged.ambiguous=true;}
         else if(genders.length===1)merged.gender=genders[0];
         if(cases.length>1||numbers.length>1||genders.length>1)merged.ambiguous=true;
-        analyses.set(form,merged);
+        analyses.set(key,merged);
       };
       add(entry.lemma,entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"]}:{});
       if(entry.partOfSpeech==="noun"&&(entry.nounClass||entry.paradigm?.noun)){

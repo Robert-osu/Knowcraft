@@ -544,6 +544,16 @@
     const clause = structure?.category === "S" ? structure.clause
       : structure?.category === "Cl" ? structure : null;
     if (!clause) return null;
+    if (clause.idiom === "impersonal" || clause.idiom === "generic") {
+      const agreement = clause.idiom === "impersonal"
+        ? { person: 3, number: "singular", gender: "neuter" }
+        : { person: 2, number: "singular", gender: "masculine" };
+      const predicateStructure = inheritClauseFeatures(clause.predicate, clause.features, grammar);
+      if (!predicateStructure) return null;
+      const predicate = await realizeVerbPhrase(predicateStructure, agreement);
+      if (!predicate) return null;
+      return embedded ? predicate : capitalize(predicate) + (clause.punctuation || ".");
+    }
 
     let subject = "";
     if (clause.subject?.category === "SC") subject = await realizeEmbeddedComplement(clause.subject);

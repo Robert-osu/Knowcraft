@@ -16,7 +16,8 @@ const ontology = {
     { id: "complex", name: "Комплекс", type: "entity" },
     { id: "assistant", name: "Виртуальный помощник", type: "concept" },
     { id: "robot", name: "Робот", type: "entity" },
-    { id: "project", name: "Проект", type: "concept" }
+    { id: "project", name: "Проект", type: "concept" },
+    { id: "majin", name: "Majin", type: "entity" }
   ]
 };
 const valency = {
@@ -32,7 +33,8 @@ const lexicon = {
   помощник: { lemma: "помощник", partOfSpeech: "noun", gender: "masculine", nounClass: "masculine-hard", animate: true },
   виртуальный: { lemma: "виртуальный", partOfSpeech: "adjective" },
   проект: { lemma: "проект", partOfSpeech: "noun", gender: "masculine", nounClass: "masculine-hard" },
-  письмо: { lemma: "письмо", partOfSpeech: "noun", gender: "neuter", nounClass: "neuter-e" }
+  письмо: { lemma: "письмо", partOfSpeech: "noun", gender: "neuter", nounClass: "neuter-e" },
+  создатель: { lemma: "создатель", partOfSpeech: "noun", gender: "masculine", nounClass: "masculine-hard", animate: true }
 };
 const window = {
   KnowcraftAssistant: {
@@ -114,6 +116,15 @@ async function run() {
   });
   assert.equal(result.text, "Комплекс — виртуальный помощник, помогает роботу и относится к проекту.");
   assert.equal(result.validation.realizedRelations, 3);
+
+  const creatorAnswer = await planner.realizeMeaning({
+    entities: [{ conceptId: "project" }, { conceptId: "majin" }],
+    concepts: [],
+    relations: [
+      { relationType: "created_by", subjectConceptId: "project", objectConceptId: "majin", polarity: "positive" }
+    ]
+  });
+  assert.equal(creatorAnswer.text, "Создатель проекта — Majin.");
 
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);

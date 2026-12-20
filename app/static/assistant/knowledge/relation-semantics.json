@@ -373,5 +373,62 @@
   },
   "functionalPredicates": [
     "created_by"
-  ]
+  ],
+  "relationPatterns": {
+    "is_a": [
+      {
+        "pattern": "является",
+        "subject": "left",
+        "object": "right"
+      },
+      {
+        "pattern": "это",
+        "subject": "left",
+        "object": "right"
+      },
+      {
+        "pattern": "—|–|−",
+        "subject": "left",
+        "object": "right"
+      },
+      {
+        "pattern": "не является",
+        "subject": "left",
+        "object": "right",
+        "polarity": "negative"
+      }
+    ],
+    "belongs_to": [
+      {
+        "pattern": "относится к",
+        "subject": "left",
+        "object": "right"
+      },
+      {
+        "pattern": "принадлежит",
+        "subject": "left",
+        "object": "right"
+      }
+    ],
+    "created_by": [
+      {
+        "pattern": "создан|создана|создано|созданы|разработан|разработана|разработано|разработаны",
+        "subject": "left",
+        "object": "right"
+      },
+      {
+        "pattern": "не создан|не создана|не создано|не созданы|не разработан|не разработана|не разработано|не разработаны",
+        "subject": "left",
+        "object": "right",
+        "polarity": "negative"
+      }
+    ],
+    "helps": [
+      {
+        "pattern": "помогает",
+        "subject": "left",
+        "object": "right"
+      }
+    ]
+  }
 }

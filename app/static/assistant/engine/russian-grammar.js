@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=1";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "N2", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VP", "Comp", "Cl", "S", "ConjVP", "ConjS", "AP"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VP", "Comp", "Cl", "S", "ConjVP", "ConjS", "AP"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -67,6 +67,18 @@
     return lemma ? node("A", { lemma: normalize(lemma) }) : null;
   }
 
+  function mkA2(lemma, complement = { case: "genitive" }) {
+    if (!lemma || !complement?.case) return null;
+    return node("A2", {
+      lemma: normalize(lemma),
+      complement: Object.freeze({
+        role: complement.role || "complement",
+        case: validCase(complement.case),
+        preposition: complement.preposition || null
+      })
+    });
+  }
+
   function mkCN(head, modifiers = []) {
     if (head?.category !== "N") return null;
     const normalizedModifiers = modifiers.filter(item => item?.category === "A");
@@ -83,6 +95,30 @@
         case: validCase(complement.case),
         preposition: complement.preposition || null
       })
+    });
+  }
+
+  function mkN3(lemma, firstComplement, secondComplement, lexical = {}) {
+    const head = lemma?.category === "N" ? lemma : mkN(lemma, lexical);
+    if (!head || !firstComplement?.case || !secondComplement?.case) return null;
+    return node("N3", {
+      head,
+      complements: Object.freeze([firstComplement, secondComplement].map((item, index) => Object.freeze({
+        role: item.role || (index ? "second" : "first"),
+        case: validCase(item.case),
+        preposition: item.preposition || null
+      })))
+    });
+  }
+
+  function mkComplN3(noun, firstNP, secondNP) {
+    if (noun?.category !== "N3" || firstNP?.category !== "NP" || secondNP?.category !== "NP") return null;
+    return node("CN", {
+      head: noun.head,
+      modifiers: Object.freeze([]),
+      relationalComplements: Object.freeze(noun.complements.map((frame, index) => Object.freeze({
+        frame, phrase: index ? secondNP : firstNP
+      })))
     });
   }
 
@@ -236,8 +272,17 @@
     return node("ConjS", { members: Object.freeze(sentences.slice()), conjunction });
   }
 
+  function mkComplA2(adjective, complementNP) {
+    if (adjective?.category !== "A2" || complementNP?.category !== "NP") return null;
+    return node("AP", {
+      members: Object.freeze([adjective]),
+      complements: Object.freeze([{ frame: adjective.complement, phrase: complementNP }]),
+      conjunction: null
+    });
+  }
+
   function mkAP(adjective) {
-    if (adjective?.category !== "A") return null;
+    if (!["A", "A2"].includes(adjective?.category)) return null;
     return node("AP", { members: Object.freeze([adjective]), conjunction: null });
   }
 
@@ -361,8 +406,8 @@
     categories: Object.freeze([...CATEGORIES]),
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkN2, mkCN, mkComplN2, mkModCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
-    mkV, mkV2, mkV3, mkVP, mkConjVP, mkConjS, mkAP, mkConjAP, mkComp, mkCl, mkS,
+    mkN, mkA, mkA2, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
+    mkV, mkV2, mkV3, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS,
     realizeNP, realizePP
   });
 })();

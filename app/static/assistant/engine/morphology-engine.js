@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=22";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=23";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -132,6 +132,32 @@
     return String(value||"").toLocaleLowerCase("ru").trim().replace(/(?:ся|сь)$/u,"");
   }
 
+  function gfPastStems(entry, pp) {
+    const conjugationType=Number(pp.conjugationType||0);
+    const infinitiveStem=pp.infinitiveStem||String(entry.lemma||"").toLocaleLowerCase("ru")
+      .replace(/(?:ся|сь)$/u,"").replace(/(?:ть|ти|чь)$/u,"");
+    const present1sg=stripReflexiveVerbForm(pp.present1sg||"");
+    const sg1Stem=present1sg.replace(/[ую]$/u,"");
+    let masculineStem=infinitiveStem, commonStem=infinitiveStem;
+    if([7,8].includes(conjugationType)){
+      if(/[тд]$/u.test(sg1Stem)){
+        const stem=sg1Stem.slice(0,-1);
+        masculineStem=stem+"л";commonStem=stem;
+      } else {
+        masculineStem=sg1Stem;commonStem=sg1Stem;
+      }
+    } else if(conjugationType===9&&/[её]$/u.test(infinitiveStem)){
+      masculineStem=infinitiveStem.slice(0,-1);commonStem=masculineStem;
+    } else if(conjugationType===3&&pp.pastAlternation==="Deg"&&/ну$/u.test(infinitiveStem)){
+      masculineStem=infinitiveStem.slice(0,-2);commonStem=masculineStem;
+    } else if(/[бвгджзйклмнпрстфхцчшщ]$/u.test(infinitiveStem)){
+      masculineStem=infinitiveStem;commonStem=infinitiveStem;
+    } else {
+      masculineStem=infinitiveStem+"л";commonStem=infinitiveStem;
+    }
+    return {masculine:masculineStem,common:commonStem};
+  }
+
   function principalPartVerb(entry, features) {
     const pp=entry.paradigm?.verb?.principalParts;
     if(!pp?.present1sg||!pp?.present3sg)return null;
@@ -183,10 +209,12 @@
     if(tense==="past"){
       const explicit=pp.past?.[number==="plural"?"plural":features.gender||"masculine"];
       if(explicit)return explicit;
-      if(!pp.pastStem)return null;
-      const ending=number==="plural"?"ли":features.gender==="feminine"?"ла":features.gender==="neuter"?"ло":"л";
-      const value=pp.pastStem+ending;
-      return value+(reflexive?(ending==="л"?"ся":"сь"):"");
+      const stems=pp.pastStem
+        ? {masculine:pp.pastMasculineStem||pp.pastStem+"л",common:pp.pastStem}
+        : gfPastStems(entry,pp);
+      const gender=number==="plural"?"plural":features.gender||"masculine";
+      const value=gender==="masculine"?stems.masculine:stems.common+(gender==="feminine"?"ла":gender==="neuter"?"ло":"ли");
+      return value+(reflexive?(gender==="masculine"?"ся":"сь"):"");
     }
     return null;
   }

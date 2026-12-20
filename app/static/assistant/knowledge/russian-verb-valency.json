@@ -143,6 +143,18 @@
           "role": "action"
         }
       ]
+    },
+    {
+      "lemma": "разобраться",
+      "category": "V2",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "topic",
+          "preposition": "в",
+          "case": "prepositional"
+        }
+      ]
     }
   ]
 }

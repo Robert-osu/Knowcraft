@@ -583,7 +583,7 @@
       const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || routedQuestion)
         || (conversationalReply?.type === "follow_up" ? root.conversationMemory?.getContext(question) : null);
       const contextualFollowUp = Boolean(contextualQuestionForRouting) || (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
-      if (classification.intent !== "gameplay" && classification.intent !== "assistant_role" && classification.intent !== "project_about" && !contextualFollowUp) {
+      if (classification.intent !== "gameplay" && classification.intent !== "assistant_role" && classification.intent !== "project_about" && classification.intent !== "topic_suggestions" && !contextualFollowUp) {
         respond("Не совсем поняла, что ты имеешь в виду. Можешь уточнить вопрос или связать его с механикой игры?");
         return;
       }
@@ -603,6 +603,24 @@
       } catch (error) {
         console.warn("[Knowcraft assistant] Could not load dynamic skill knowledge:", error);
       }
+      if (classification.intent === "topic_suggestions") {
+        const suggestions = root.knowledgeService.buildTopicSuggestions(knowledge, 6);
+        updateDiagnostic({
+          stage: "answered",
+          knowledgeDecision: "verified-topic-index",
+          knowledgeEvidenceReason: "topics-derived-from-source-verified-entries",
+          topicSuggestions: suggestions.topics.map(item => ({
+            topic: item.topic,
+            label: item.label,
+            question: item.question,
+            sourceEntryId: item.sourceEntryId
+          })),
+          answer: suggestions.text
+        });
+        respond(suggestions.text);
+        return;
+      }
+
       const originalSearchQuestion = classification.correctedText || question;
       const contextualQuestion = contextualizeQuestion(originalSearchQuestion, knowledge);
       const memoryDetails = memoryContext

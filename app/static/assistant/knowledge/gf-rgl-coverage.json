@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 15,
+  "version": 16,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -65,7 +65,6 @@
       "app/static/assistant/knowledge/typo-dictionary-ru.json"
     ],
     "knownLimitations": [
-      "Adapter mappings are partial bridges, not certified full GF linearization equivalence.",
       "Short adjective forms and productive comparative/superlative formation still require lexical paradigms or dedicated rules.",
       "Minor noun cases are supported by the paradigm schema but are not yet populated in the current lexicon.",
       "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated.",
@@ -74,25 +73,30 @@
       "GF active-present participles and imperfective gerunds are generated from principal parts; passive-past participles require explicit transitivity and conjugation metadata, while perfective gerunds retain class-specific exceptions. Active-past participles and passive-present participles are not provided by the current GF makeVerb record.",
       "Russian PassV2 and ReflVP constructions are represented in the typed grammar. Reflexive passive forms are generated from finite verb forms; passive agent phrases and the complete GF passive paradigm remain incomplete.",
       "Passive GF coverage is partial: PassV2 reflexive passive forms and ReflVP reflexive objects are implemented, but passive agent phrases, full voice alternations, and slash-complement generality are not.",
-      "Verb valency now has typed VQ/V2Q and VPSlash gap constructions for V2/V3/V2V/V2S/V2Q/V2A, plus ComplSlash, SlashVV, ReflVP, and VP/VPSlash adverbial attachment. VPSlashPrep gap completion and full lexical valency coverage remain incomplete."
+      "Verb valency now has typed VQ/V2Q and VPSlash gap constructions for V2/V3/V2V/V2S/V2Q/V2A, plus ComplSlash, SlashVV, ReflVP, and VP/VPSlash adverbial attachment. VPSlashPrep gap completion and full lexical valency coverage remain incomplete.",
+      "Nominal construction support now includes typed N2/N3 staged valency, determiners, pronouns, nominal modifiers and counted phrases; complete lexical coverage and inflection of all numeral classes remain incomplete.",
+      "Adjective comparison, A2 government, reflexive complements, degree modifiers and embedded sentential complements are represented. Comparative and superlative forms are only generated when the lexicon supplies them; no productive forms are guessed.",
+      "Adverb formation from adjectives depends on explicit short neuter adjective forms. Comparative adverbs, prepositional adverbials and subordinate clauses are structurally supported, but lexical coverage is incomplete.",
+      "Preposition allomorphy before pronouns currently covers a bounded set of common Russian combinations; it is not a complete implementation of ResRus applyPrep.",
+      "GF constructor mappings are native Knowcraft bridges and remain partial; they are not certified full GF linearization equivalence."
     ]
   },
   "measurement": {
-    "status": "baseline-inventoried",
+    "status": "active-transfer",
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
       "implemented": 0,
-      "partial": 10,
-      "missing": 339,
-      "weightedPercent": 1.43
+      "partial": 91,
+      "missing": 258,
+      "weightedPercent": 13.04
     },
     "publicCategories": {
       "total": 73,
       "implemented": 0,
-      "partial": 32,
-      "missing": 41,
-      "weightedPercent": 21.92
+      "partial": 52,
+      "missing": 21,
+      "weightedPercent": 35.62
     },
     "moduleLocalCategories": {
       "total": 18,
@@ -102,17 +106,17 @@
       "weightedPercent": 0
     },
     "russianMechanisms": {
-      "total": 66,
-      "implemented": 28,
-      "partial": 30,
+      "total": 102,
+      "implemented": 45,
+      "partial": 49,
       "missing": 8,
-      "weightedPercent": 65.15
+      "weightedPercent": 68.14
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
       "total": 15,
-      "partial": 11,
-      "missing": 4
+      "partial": 6,
+      "missing": 9
     },
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 22,

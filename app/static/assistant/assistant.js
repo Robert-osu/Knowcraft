@@ -907,10 +907,19 @@
   }
 
   window.addEventListener("knowcraft:assistant-query", event => {
-    handleQuestion(event).catch(error => {
-      console.error("[Knowcraft assistant] Unhandled dialogue error:", error);
-      respond(root.factRealizer?.buildKnowledgeGapAnswer(event.detail?.text || "") || "Обработка запроса не завершилась, поэтому ответ не сформирован.");
-    });
+    handleQuestion(event)
+      .catch(error => {
+        console.error("[Knowcraft assistant] Unhandled dialogue error:", error);
+        respond(root.factRealizer?.buildKnowledgeGapAnswer(event.detail?.text || "") || "Обработка запроса не завершилась, поэтому ответ не сформирован.");
+      })
+      .finally(() => {
+        // The thinking indicator belongs to the whole incoming turn, not to
+        // individual response branches. Always release it, including silent
+        // learning turns, compound-question collectors and early returns.
+        window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", {
+          detail: { thinking: false }
+        }));
+      });
   });
   root.ready = true;
 

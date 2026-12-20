@@ -2,6 +2,7 @@
   "use strict";
 
   const REGISTRY_URL = "/static/worlds/2d/evolution/index.json";
+  const INITIAL_EVOLUTION_CHOICE_ENABLED = false;
 
   // Reusable heading copy: title and supporting text form one two-line heading.
   const EVOLUTION_CHOICE_HEADING = {
@@ -205,6 +206,7 @@
   }
 
   async function initialize() {
+    if (!INITIAL_EVOLUTION_CHOICE_ENABLED) return;
     try {
       const registry = await loadJson(REGISTRY_URL);
       const options = registry.initial_choice?.options || [];

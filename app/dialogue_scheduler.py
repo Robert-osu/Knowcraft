@@ -65,6 +65,18 @@ class DialogueEvidenceSubmission(BaseModel):
     observed_at: str | None = Field(default=None, max_length=40)
 
 
+class DialogueEvidenceMatchSubmission(BaseModel):
+    subject_concept_id: str = Field(min_length=1, max_length=180)
+    object_concept_id: str = Field(min_length=1, max_length=180)
+    predicate: str = Field(min_length=1, max_length=160)
+    stance: Literal["supports", "refutes"]
+    evidence_text: str = Field(min_length=1, max_length=3000)
+    source_key: str = Field(min_length=8, max_length=160)
+    source_message_id: str = Field(min_length=1, max_length=120)
+    source_speaker: str = Field(min_length=1, max_length=40)
+    source_origin: str = Field(default="conversation", min_length=1, max_length=80)
+
+
 class DialogueTurn(Base):
     __tablename__ = "assistant_dialogue_turns"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -142,6 +154,61 @@ def claim_status(submission_id: str, db: Session = Depends(get_db)):
     if item is None:
         return {"state": "missing"}
     return {"state": item.state, "processed_at": item.processed_at}
+
+
+@router.post("/dialogue-evidence/match", status_code=202)
+def match_and_enqueue_dialogue_evidence(
+    payload: DialogueEvidenceMatchSubmission,
+    db: Session = Depends(get_db),
+):
+    """Attach evidence only when the message maps to one exact existing graph fact."""
+    from fastapi import HTTPException
+
+    subject = db.get(GraphNode, payload.subject_concept_id)
+    target = db.get(GraphNode, payload.object_concept_id)
+    if subject is None or target is None:
+        return {"stored": False, "reason": "concept_not_in_graph"}
+
+    candidates = db.scalars(select(GraphFact).where(
+        GraphFact.subject_id == subject.id,
+        GraphFact.predicate == payload.predicate,
+        GraphFact.valid_to.is_(None),
+    ).order_by(GraphFact.recorded_at.desc()).limit(50)).all()
+    exact = []
+    for fact in candidates:
+        value = load_json(fact.value_json, {})
+        if isinstance(value, dict):
+            object_id = value.get("object_node_id")
+            scalar_value = value.get("value")
+        else:
+            object_id = None
+            scalar_value = value
+        if object_id == target.id or (
+            isinstance(scalar_value, str)
+            and scalar_value.strip().casefold() == target.name.strip().casefold()
+        ):
+            exact.append(fact)
+
+    # Ambiguous or absent matches must not be guessed.
+    unique = {fact.id: fact for fact in exact}
+    if len(unique) != 1:
+        return {
+            "stored": False,
+            "reason": "fact_not_found" if not unique else "ambiguous_fact_match",
+            "candidate_count": len(unique),
+        }
+
+    fact = next(iter(unique.values()))
+    result = enqueue_dialogue_evidence(DialogueEvidenceSubmission(
+        fact_id=fact.id,
+        stance=payload.stance,
+        evidence_text=payload.evidence_text,
+        source_key=payload.source_key,
+        source_message_id=payload.source_message_id,
+        source_speaker=payload.source_speaker,
+        source_origin=payload.source_origin,
+    ), db)
+    return {"stored": True, "fact_id": fact.id, **result}
 
 
 @router.post("/dialogue-evidence", status_code=202)

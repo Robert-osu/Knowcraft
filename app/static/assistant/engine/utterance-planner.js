@@ -54,6 +54,15 @@
     const morphology = root.morphologyEngine;
     if (!grammar || !morphology) return null;
     if (concept.category === "NP") return concept;
+    if (Array.isArray(concept.members)) {
+      const members = [];
+      for (const member of concept.members) {
+        const phrase = await toNP(member, grammaticalCase);
+        if (!phrase) return null;
+        members.push(phrase);
+      }
+      return grammar.mkConjNP(members, concept.conjunction || "и");
+    }
     if (Array.isArray(concept.phrase)) {
       return grammar.mkNP({ parts: concept.phrase }, {
         grammaticalCase,
@@ -133,6 +142,7 @@
       return realizeConcept({ name: value }, grammaticalCase);
     }
     if (!value || typeof value !== "object") return null;
+    if (Array.isArray(value.members)) return realizeConcept(value, grammaticalCase);
     if (value.category === "CN") {
       return root.russianGrammar.mkNP(value, { grammaticalCase, agreement: value.agreement || {} });
     }

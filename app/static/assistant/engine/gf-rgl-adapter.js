@@ -136,7 +136,42 @@
     AddAdvQVP: "mkAddAdvQVP",
     QuestQVP: "mkQuestQVP",
     ImpVP: "mkImpVP",
-    AdvImp: "mkAdvImp"
+    AdvImp: "mkAdvImp",
+    ConjRS: "mkConjRS",
+    ConjAdv: "mkConjAdv",
+    ConjAdV: "mkConjAdV",
+    ConjIAdv: "mkConjIAdv",
+    ConjCN: "mkConjCN",
+    ConjDet: "mkConjDet",
+    ConjRS: "mkConjRS",
+    ConjAdv: "mkConjAdv",
+    ConjAdV: "mkConjAdV",
+    ConjIAdv: "mkConjIAdv",
+    ConjCN: "mkConjCN",
+    ConjDet: "mkConjDet",
+    PhrUtt: "mkPhrUtt",
+    UttS: "mkUttS",
+    UttQS: "mkUttQS",
+    UttImpSg: "mkUttImp",
+    UttImpPl: "mkUttImp",
+    UttImpPol: "mkUttImp",
+    UttIP: "mkUttIP",
+    UttIAdv: "mkUttIAdv",
+    UttNP: "mkUttNP",
+    UttAdv: "mkUttAdv",
+    UttVP: "mkUttVP",
+    UttCN: "mkUttCN",
+    UttCard: "mkUttCard",
+    UttAP: "mkUttAP",
+    UttInterj: "mkUttInterj",
+    NoPConj: "mkNoPConj",
+    PConjConj: "mkPConjConj",
+    NoVoc: "mkNoVoc",
+    VocNP: "mkVocNP",
+    TEmpty: "mkTEmpty",
+    TFullStop: "mkTFullStop",
+    TQuestMark: "mkTQuestMark",
+    TExclMark: "mkTExclMark",
   });
 
   const MODULES = Object.freeze({
@@ -194,7 +229,8 @@
     if (resolution.status !== "partial") {
       return { ok: false, ...resolution, value: null };
     }
-    const value = getApi()[resolution.method](...args);
+    const callArgs = ["ConjS","ConjRS","ConjAP","ConjNP","ConjAdv","ConjAdV","ConjIAdv","ConjCN","ConjDet"].includes(gfConstructor) && Array.isArray(args[1]) ? [args[1], typeof args[0]==="string"?args[0]:args[0]?.text||args[0]?.s2||"и"] : ["UttImpSg","UttImpPl","UttImpPol"].includes(gfConstructor) ? [args[0],args[1],gfConstructor==="UttImpSg"?"singular":gfConstructor==="UttImpPl"?"plural":"polite"] : args;
+    const value = getApi()[resolution.method](...callArgs);
     return { ok: value != null, ...resolution, value: value ?? null };
   }
 

@@ -2,16 +2,55 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 4;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=4";
+  const VERSION = 5;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=5";
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator
   // is implemented; a similarly named API method is not enough.
   const CONSTRUCTOR_MAP = Object.freeze({
+    DetCN: "mkDetCNNP",
+    UsePN: "mkUsePN",
+    UsePron: "mkUsePron",
+    PredetNP: "mkPredetNP",
+    PPartNP: "mkPPartNP",
+    AdvNP: "mkAdvNP",
+    ExtAdvNP: "mkExtAdvNP",
+    RelNP: "mkRelNP",
+    DetNP: "mkDetNP",
+    DetQuant: "mkDetQuant",
+    DetQuantOrd: "mkDetQuantOrd",
+    NumSg: "mkNumSg",
+    NumPl: "mkNumPl",
+    NumCard: "mkNumCard",
+    NumDigits: "mkNumDigits",
+    NumDecimal: "mkNumDecimal",
+    NumNumeral: "mkNumNumeral",
+    AdNum: "mkAdNum",
+    OrdDigits: "mkOrdDigits",
+    OrdNumeral: "mkOrdNumeral",
+    OrdSuperl: "mkOrdSuperl",
+    OrdNumeralSuperl: "mkOrdNumeralSuperl",
+    IndefArt: "mkIndefArt",
+    DefArt: "mkDefArt",
+    MassNP: "mkMassNP",
+    PossPron: "mkPossPron",
     UseN: "mkCN",
     ComplN2: "mkComplN2",
     ComplN3: "mkComplN3",
+    UseN2: "mkUseN2",
+    Use2N3: "mkUse2N3",
+    Use3N3: "mkUse3N3",
+    AdjCN: "mkAdjCN",
+    AdvCN: "mkAdvCN",
+    SentCN: "mkSentCN",
+    ApposCN: "mkApposCN",
+    PossNP: "mkPossNP",
+    PartNP: "mkPartNP",
+    CountNP: "mkCountNP",
+    AdjDAP: "mkAdjDAP",
+    DetDAP: "mkDetDAP",
+    QuantityNP: "mkQuantityNP",
     RelCN: "mkRelCN",
     PositA: "mkAP",
     PredVP: "mkCl",
@@ -41,7 +80,6 @@
     VPSlashPrep: "mkVPSlashPrep",
     CompAdv: "mkCompAdv",
 
-    PassV2: "mkPassV2",
     ComplA2: "mkComplA2",
     PrepNP: "mkPP"
   });

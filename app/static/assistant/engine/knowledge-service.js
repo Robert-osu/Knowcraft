@@ -384,6 +384,150 @@
     return matches;
   }
 
+  function parseQuestionLogic(question) {
+    const source = String(question || "").replace(/[?!.;]+/gu, " ").replace(/\\s+/gu, " ").trim();
+    if (!source) return null;
+    const tokens = source.match(/\\(|\\)|[а-яёa-z0-9_-]+|[^\\s]/giu) || [];
+    const operators = new Set(["и", "или", "либо", "не"]);
+    const normalized = tokens.map(token => token.toLocaleLowerCase("ru").replace(/ё/g, "е"));
+    const output = [];
+    let depth = 0;
+    let expectingOperand = true;
+    for (let i = 0; i < tokens.length; i++) {
+      const token = normalized[i];
+      if (token === "(") {
+        depth++;
+        output.push({ type: "open" });
+        expectingOperand = true;
+        continue;
+      }
+      if (token === ")") {
+        if (!depth || expectingOperand) return null;
+        depth--;
+        output.push({ type: "close" });
+        expectingOperand = false;
+        continue;
+      }
+      if (token === "не") {
+        if (!expectingOperand) return null;
+        output.push({ type: "not" });
+        continue;
+      }
+      if (token === "и" || token === "или" || token === "либо") {
+        if (expectingOperand) return null;
+        output.push({ type: token === "и" ? "and" : "or" });
+        expectingOperand = true;
+        continue;
+      }
+      if (operators.has(token)) return null;
+      output.push({ type: "word", value: tokens[i] });
+      expectingOperand = false;
+    }
+    if (depth || expectingOperand) return null;
+
+    const groups = [];
+    let current = [];
+    for (const token of output) {
+      if (token.type === "open" || token.type === "close" || token.type === "and" || token.type === "or") {
+        if (current.length) groups.push({ type: "atom", text: current.join(" ") });
+        current = [];
+        groups.push(token);
+      } else if (token.type === "not") {
+        current.push("не");
+      } else {
+        current.push(token.value);
+      }
+    }
+    if (current.length) groups.push({ type: "atom", text: current.join(" ") });
+
+    let position = 0;
+    function parsePrimary() {
+      const token = groups[position++];
+      if (!token) throw new Error("missing-operand");
+      if (token.type === "not") return { type: "not", child: parsePrimary() };
+      if (token.type === "open") {
+        const expression = parseOr();
+        if (groups[position++]?.type !== "close") throw new Error("unclosed-group");
+        return expression;
+      }
+      if (token.type !== "atom" || !token.text.trim()) throw new Error("invalid-atom");
+      return { type: "atom", text: token.text.trim() };
+    }
+    function parseAnd() {
+      let expression = parsePrimary();
+      while (groups[position]?.type === "and") {
+        position++;
+        const right = parsePrimary();
+        expression = { type: "and", children: [expression, right] };
+      }
+      return expression;
+    }
+    function parseOr() {
+      let expression = parseAnd();
+      while (groups[position]?.type === "or") {
+        position++;
+        const right = parseAnd();
+        expression = { type: "or", children: [expression, right] };
+      }
+      return expression;
+    }
+    try {
+      const expression = parseOr();
+      return position === groups.length ? expression : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function countLogicAtoms(expression) {
+    if (!expression) return 0;
+    if (expression.type === "atom") return 1;
+    if (expression.type === "not") return countLogicAtoms(expression.child);
+    return (expression.children || []).reduce((sum, child) => sum + countLogicAtoms(child), 0);
+  }
+
+  async function resolveQuestionLogic(expression, facts, relationRegistry, context) {
+    if (!expression) return null;
+    if (expression.type === "atom") {
+      const selection = await selectFactsForQuestion(
+        expression.text, facts, relationRegistry, context?.dialogueContext || ""
+      );
+      const selected = selection.facts || [];
+      if (!selected.length) return { type: "atom", truth: "unknown", reason: "no-matching-verified-fact", evidence: { claim: expression.text } };
+      if (selected.length === 1) {
+        const fact = selected[0];
+        return {
+          type: "atom", fact_id: fact.id, truth: "true", reason: "matched-verified-graph-fact",
+          evidence: {
+            fact_id: fact.id, subject: fact.subject, predicate: fact.predicate,
+            object: fact.object, value: fact.value, status: fact.status,
+            confidence: fact.confidence, source: fact.source
+          }
+        };
+      }
+      return {
+        type: "and", truth: "true", reason: "all-selected-facts-support-question-clause",
+        relevant_children: selected.map((_, index) => index),
+        children: selected.map(fact => ({
+          type: "atom", fact_id: fact.id, truth: "true", reason: "matched-verified-graph-fact",
+          evidence: {
+            fact_id: fact.id, subject: fact.subject, predicate: fact.predicate,
+            object: fact.object, value: fact.value, status: fact.status,
+            confidence: fact.confidence, source: fact.source
+          }
+        }))
+      };
+    }
+    if (expression.type === "not") {
+      return { type: "not", child: await resolveQuestionLogic(expression.child, facts, relationRegistry, context) };
+    }
+    const children = [];
+    for (const child of expression.children || []) {
+      children.push(await resolveQuestionLogic(child, facts, relationRegistry, context));
+    }
+    return { type: expression.type, children };
+  }
+
   async function retrieveFormulaCandidates(question) {
     if (typeof fetch !== "function") return [];
     try {
@@ -1024,6 +1168,7 @@
     };
   }
   async function findAnswer(question, knowledge, context = {}) {
+    const parsedQuestionLogic = parseQuestionLogic(question);
     let proofTree = context.logicProofTree || null;
     let proofFormula = null;
     if (!proofTree) {
@@ -1060,6 +1205,42 @@
     }
 
     const graphRetrieval = await retrieveGraphCandidates(question, knowledge);
+    if (parsedQuestionLogic && countLogicAtoms(parsedQuestionLogic) > 1 && graphRetrieval?.graph?.facts?.length) {
+      try {
+        const relationRegistry = await loadRelationSemantics();
+        const nodes = new Map((graphRetrieval.graph.nodes || []).map(node => [node.id, node]));
+        const verifiedFacts = graphRetrieval.graph.facts.filter(fact =>
+          fact.status === "verified" && fact.subject?.id && fact.object?.id
+          && nodes.has(fact.subject.id) && nodes.has(fact.object.id)
+        );
+        const questionProof = await resolveQuestionLogic(parsedQuestionLogic, verifiedFacts, relationRegistry, context);
+        const proofAnswer = await root.factRealizer?.buildLogicExplanation(questionProof, realizeLogicAtom);
+        if (proofAnswer) {
+          const provenance = proofAnswer.factProvenance || [];
+          const usedFacts = new Set(verifiedFacts.map(fact => fact.id));
+          const grounded = provenance.length > 0 && provenance.every(id => usedFacts.has(id));
+          if (grounded) {
+            return {
+              entry: null,
+              knowledgeAnswer: {
+                ...proofAnswer,
+                generationMethod: "question-logic-proof-from-verified-graph-facts",
+                answerPlan: { ...proofAnswer.answerPlan, parsedQuestionLogic, proofTree: questionProof }
+              },
+              knowledgeEvidence: {
+                decision: proofAnswer.answerPlan?.truth === "unknown" ? "unknown" : "answer",
+                confidence: proofAnswer.answerPlan?.truth === "unknown" ? 0.25 : 0.93,
+                reason: "question-connectives-resolved-through-verified-fact-provenance",
+                level: proofAnswer.answerPlan?.truth === "unknown" ? "low" : "high"
+              },
+              method: "question-logic-proof"
+            };
+          }
+        }
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Question logic resolution unavailable:", error);
+      }
+    }
     const graphAnswer = await buildGraphCandidateAnswer(question, graphRetrieval, context);
     if (graphAnswer) return graphAnswer;
     const liveAnswer = context.liveWorldRequested

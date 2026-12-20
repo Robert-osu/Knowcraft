@@ -554,15 +554,23 @@
         const normalizeRecallText = value => String(value || "").toLocaleLowerCase("ru")
           .replace(/ё/g, "е").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
         const currentMessage = normalizeRecallText(question);
-        const previousUserMessages = (summary?.userMessages || [])
-          .filter(message => normalizeRecallText(message) !== currentMessage);
-        const topics = [...new Set(previousUserMessages.slice(-5))];
-        if (topics.length) {
-          respond("В этой сессии мы недавно обсуждали: " + topics.map(message => "«" + message + "»").join("; ") + ".");
+        const dialogue = (summary?.recentDialogue || []).slice();
+        if (dialogue.length && dialogue[dialogue.length - 1].role === "user"
+          && normalizeRecallText(dialogue[dialogue.length - 1].text) === currentMessage) dialogue.pop();
+        const previousTurns = dialogue.slice(-12);
+        if (previousTurns.length) {
+          respond("В последних разговорах мы обсуждали:\n" + previousTurns.map(turn =>
+            (turn.role === "user" ? "Ты: " : "Я: ") + turn.text
+          ).join("\n"));
+        } else if (summary?.persistenceAvailable === false) {
+          respond("Не удалось восстановить историю разговоров с сервера. Я не хочу делать вид, что помню то, к чему сейчас нет доступа.");
         } else {
-          respond("В доступной мне истории этой сессии пока нет предыдущих содержательных реплик. Долгосрочный поиск по прошлым диалогам ещё не подключён к этому вопросу.");
+          respond("В сохранённой истории этой сессии пока нет предыдущих содержательных реплик.");
         }
-        updateDiagnostic({ stage: "answered", memoryRecall: { scope: "current-session", messagesFound: topics.length } });
+        updateDiagnostic({ stage: "answered", memoryRecall: {
+          scope: "persistent-browser-session", messagesFound: previousTurns.length,
+          persistenceAvailable: summary?.persistenceAvailable ?? null
+        } });
         return;
       }
 

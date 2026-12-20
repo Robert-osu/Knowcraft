@@ -2430,9 +2430,24 @@ def get_fact_reliability(
         direct.get("support", {}).get("evidence", [])
         + direct.get("refutation", {}).get("evidence", [])
     )
+    source = load_json(fact.source_json, {})
+    source_assessment = None
+    if isinstance(source, dict) and source.get("type") == "dialogue-user-claim":
+        # A speaker and a conversation are provenance, not proof of truth.
+        # Keep source reliability separate from evidence reliability.
+        source_assessment = {
+            "status": "unassessed",
+            "reliability": None,
+            "origin": source.get("origin"),
+            "speaker": source.get("speaker"),
+            "source_message_id": source.get("source_message_id"),
+            "recorded_at": source.get("recorded_at"),
+            "note": "Происхождение высказывания сохранено; надёжность источника отдельно не оценивалась.",
+        }
     return {
         "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
         "assessment": assessment,
+        "source_assessment": source_assessment,
         "evidence": evidence,
     }
 

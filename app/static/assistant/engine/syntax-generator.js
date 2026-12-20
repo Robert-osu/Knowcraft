@@ -94,6 +94,9 @@
     }
 
     if (!finiteVerb) return null;
+    if (vp.passiveConstruction === "reflexive") {
+      finiteVerb += features.tense === "present" && person === 1 && number === "singular" ? "сь" : "ся";
+    }
     const adverbials = [];
     for (const adverbial of vp.adverbials) {
       if (adverbial?.category === "AdvCl") {

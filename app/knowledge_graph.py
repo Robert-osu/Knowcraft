@@ -1350,21 +1350,22 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
     for premise_id in watched_fact_ids:
         db.add(GraphDependency(derivation_id=derivation.id, premise_fact_id=premise_id))
     db.flush()
-    verification_prompt = None
-    if payload.verification_question:
-        verification_prompt = GraphVerificationPrompt(
-            derivation_id=derivation.id, target_fact_id=fact.id,
-            question=payload.verification_question.strip(),
-            rationale=payload.verification_rationale.strip(),
-            status="pending", created_at=timestamp,
-        )
-        db.add(verification_prompt)
-        db.flush()
-        record_revision(db, "verification_prompt", verification_prompt.id, "created", {
-            "derivation_id": derivation.id, "target_fact_id": fact.id,
-            "question": verification_prompt.question,
-            "rationale": verification_prompt.rationale, "status": "pending",
-        }, payload.actor)
+    # Every new logical conclusion enters human corroboration, but the question
+    # remains neutral and can be specialized by the inference layer when available.
+    verification_prompt = GraphVerificationPrompt(
+        derivation_id=derivation.id, target_fact_id=fact.id,
+        question=(payload.verification_question or
+                  "Есть ли у тебя практический пример, который подтверждает или опровергает этот вывод?").strip(),
+        rationale=payload.verification_rationale.strip(),
+        status="pending", created_at=timestamp,
+    )
+    db.add(verification_prompt)
+    db.flush()
+    record_revision(db, "verification_prompt", verification_prompt.id, "created", {
+        "derivation_id": derivation.id, "target_fact_id": fact.id,
+        "question": verification_prompt.question,
+        "rationale": verification_prompt.rationale, "status": "pending",
+    }, payload.actor)
     record_revision(db, "fact", fact.logical_key, "derive", {
         "fact_id": fact.id, "derivation_id": derivation.id,
         "rule_fact_id": rule_fact.id, "premise_fact_ids": premise_ids,

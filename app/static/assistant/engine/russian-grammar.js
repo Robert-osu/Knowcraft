@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=1";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "N2", "CN", "NP", "Prep", "Adv", "V", "V2", "V3", "VP", "Comp", "Cl", "S"]);
+  const CATEGORIES = new Set(["N", "A", "N2", "CN", "NP", "Prep", "Adv", "V", "V2", "V3", "VP", "Comp", "Cl", "S", "ConjVP", "ConjS"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -203,6 +203,20 @@
     });
   }
 
+  function mkConjVP(phrases, conjunction = "и") {
+    if (!Array.isArray(phrases) || phrases.length < 2
+      || phrases.some(item => !["VP", "ConjVP"].includes(item?.category))
+      || !["и", "или"].includes(conjunction)) return null;
+    return node("ConjVP", { members: Object.freeze(phrases.slice()), conjunction });
+  }
+
+  function mkConjS(sentences, conjunction = "и") {
+    if (!Array.isArray(sentences) || sentences.length < 2
+      || sentences.some(item => !["S", "ConjS"].includes(item?.category))
+      || !["и", "или"].includes(conjunction)) return null;
+    return node("ConjS", { members: Object.freeze(sentences.slice()), conjunction });
+  }
+
   function mkComp(complement, options = {}) {
     if (complement?.category !== "NP") return null;
     return node("Comp", { complement, copula: options.copula || "dash" });
@@ -210,7 +224,8 @@
 
   function mkCl(subject, predicate, options = {}) {
     if (subject !== null && subject?.category !== "NP") return null;
-    if (!["VP", "Comp"].includes(predicate?.category)) return null;
+    if (!["VP", "ConjVP", "Comp"].includes(predicate?.category)) return null;
+    if (predicate.category === "ConjVP" && !subject) return null;
     if (predicate.category === "VP" && !subject && predicate.mood !== "imperative") return null;
     return node("Cl", {
       subject,
@@ -309,7 +324,7 @@
     loadValencyLexicon,
     getVerb,
     mkN, mkA, mkN2, mkCN, mkComplN2, mkNP, mkConjNP, mkPrep, mkAdv,
-    mkV, mkV2, mkV3, mkVP, mkComp, mkCl, mkS,
+    mkV, mkV2, mkV3, mkVP, mkConjVP, mkConjS, mkComp, mkCl, mkS,
     realizeNP
   });
 })();

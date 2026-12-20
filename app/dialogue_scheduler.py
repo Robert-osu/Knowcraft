@@ -214,7 +214,7 @@ def match_and_enqueue_dialogue_evidence(
 @router.post("/dialogue-evidence", status_code=202)
 def _normalized_evidence_text(value: str) -> str:
     import re
-    return re.sub(r"\\s+", " ", re.sub(r"[^\\w]+", " ", value.casefold(), flags=re.UNICODE)).strip()
+    return re.sub(r"\s+", " ", re.sub(r"[^\w]+", " ", value.casefold(), flags=re.UNICODE)).strip()
 
 
 def _contains_evidence_entity(text: str, candidates: list[str]) -> bool:
@@ -223,7 +223,7 @@ def _contains_evidence_entity(text: str, candidates: list[str]) -> bool:
         normalized = _normalized_evidence_text(candidate)
         if len(normalized) < 3:
             continue
-        pattern = r"(?<!\\w)" + re.escape(normalized) + r"(?!\\w)"
+        pattern = r"(?<!\w)" + re.escape(normalized) + r"(?!\w)"
         if re.search(pattern, text, flags=re.UNICODE):
             return True
     return False

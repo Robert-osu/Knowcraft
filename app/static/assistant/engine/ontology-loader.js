@@ -5,6 +5,31 @@
   const ONTOLOGY_URL = "/static/assistant/knowledge/game-concepts.json";
   let ontologyPromise = null;
 
+  const RELATION_SEMANTICS_URL = "/static/assistant/knowledge/relation-semantics.json";
+  let relationSemanticsPromise = null;
+
+  root.loadRelationSemantics = function loadRelationSemantics() {
+    if (!relationSemanticsPromise) {
+      relationSemanticsPromise = fetch(RELATION_SEMANTICS_URL, { credentials: "same-origin" })
+        .then(response => {
+          if (!response.ok) throw new Error("Не удалось загрузить семантику отношений.");
+          return response.json();
+        })
+        .then(data => {
+          if (!data || typeof data.relationPatterns !== "object") {
+            throw new Error("Семантика отношений не содержит relationPatterns.");
+          }
+          return data;
+        })
+        .catch(error => {
+          relationSemanticsPromise = null;
+          console.warn("[Knowcraft assistant] Relation semantics unavailable:", error);
+          return null;
+        });
+    }
+    return relationSemanticsPromise;
+  };
+
   root.loadGameOntology = function loadGameOntology() {
     if (!ontologyPromise) {
       ontologyPromise = fetch(ONTOLOGY_URL, { credentials: "same-origin" })

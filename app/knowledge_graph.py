@@ -140,6 +140,34 @@ class GraphRevision(Base):
     recorded_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
 
 
+class GraphVerificationPrompt(Base):
+    __tablename__ = "knowledge_graph_verification_prompts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    derivation_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_derivations.id"), nullable=False, index=True)
+    target_fact_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_facts.id"), nullable=False, index=True)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", index=True)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    asked_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    closed_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
+class GraphHumanEvidence(Base):
+    __tablename__ = "knowledge_graph_human_evidence"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    prompt_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_verification_prompts.id"), nullable=False, index=True)
+    target_fact_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_facts.id"), nullable=False, index=True)
+    response_text: Mapped[str] = mapped_column(Text, nullable=False)
+    stance: Mapped[str] = mapped_column(String(16), nullable=False, default="unclear")
+    respondent_key: Mapped[str | None] = mapped_column(String(160), nullable=True, index=True)
+    source_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="unverified")
+    recorded_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
 class NodeCreate(BaseModel):
     id: str = Field(min_length=1, max_length=180)
     node_type: str = Field(default="concept", min_length=1, max_length=40)
@@ -190,6 +218,18 @@ class DerivationCreate(BaseModel):
     expression: dict[str, Any]
     source: dict[str, Any] = Field(default_factory=dict)
     actor: str = "assistant"
+
+
+class VerificationPromptCreate(BaseModel):
+    derivation_id: str = Field(min_length=1, max_length=36)
+    question: str = Field(min_length=8, max_length=600)
+    rationale: str = Field(default="", max_length=1000)
+
+
+class VerificationResponseCreate(BaseModel):
+    response_text: str = Field(min_length=1, max_length=3000)
+    stance: str = Field(default="unclear", pattern="^(supports|refutes|unclear)$")
+    respondent_key: str | None = Field(default=None, max_length=160)
 
 
 class GraphQuery(BaseModel):
@@ -1468,6 +1508,122 @@ def get_formula(logical_key: str, db: Session = Depends(get_db)):
     if formula is None:
         raise HTTPException(status_code=404, detail="Логическая формула не найдена.")
     return serialize_formula(formula, db)
+
+
+@router.post("/verification/prompts", status_code=201)
+def create_verification_prompt(payload: VerificationPromptCreate, db: Session = Depends(get_db)):
+    derivation = db.get(GraphDerivation, payload.derivation_id)
+    if derivation is None or not derivation.active:
+        raise HTTPException(status_code=404, detail="Активный логический вывод не найден.")
+    existing = db.scalar(select(GraphVerificationPrompt).where(
+        GraphVerificationPrompt.derivation_id == derivation.id,
+        GraphVerificationPrompt.status.in_(["pending", "asked"]),
+    ))
+    if existing:
+        raise HTTPException(status_code=409, detail="Для этого вывода уже есть незавершённый вопрос проверки.")
+    fact = db.get(GraphFact, derivation.derived_fact_id)
+    if fact is None:
+        raise HTTPException(status_code=404, detail="Выведенный факт не найден.")
+    timestamp = now_iso()
+    prompt = GraphVerificationPrompt(
+        derivation_id=derivation.id, target_fact_id=fact.id,
+        question=payload.question.strip(), rationale=payload.rationale.strip(),
+        status="pending", created_at=timestamp,
+    )
+    db.add(prompt)
+    db.flush()
+    record_revision(db, "verification_prompt", prompt.id, "created", {
+        "derivation_id": derivation.id, "target_fact_id": fact.id,
+        "question": prompt.question, "rationale": prompt.rationale,
+        "status": "pending",
+    })
+    db.commit()
+    return {"id": prompt.id, "question": prompt.question, "status": prompt.status,
+            "target_fact_id": fact.id, "derivation_id": derivation.id}
+
+
+@router.post("/verification/prompts/next")
+def claim_next_verification_prompt(db: Session = Depends(get_db)):
+    prompt = db.scalar(select(GraphVerificationPrompt).where(
+        GraphVerificationPrompt.status == "pending"
+    ).order_by(GraphVerificationPrompt.created_at.asc()))
+    if prompt is None:
+        return {"prompt": None}
+    prompt.status = "asked"
+    prompt.asked_at = now_iso()
+    record_revision(db, "verification_prompt", prompt.id, "asked", {
+        "status": "asked", "target_fact_id": prompt.target_fact_id,
+    })
+    db.commit()
+    return {"prompt": {
+        "id": prompt.id, "question": prompt.question,
+        "rationale": prompt.rationale, "target_fact_id": prompt.target_fact_id,
+        "derivation_id": prompt.derivation_id, "status": prompt.status,
+    }}
+
+
+@router.post("/verification/prompts/{prompt_id}/responses", status_code=201)
+def record_verification_response(
+    prompt_id: str, payload: VerificationResponseCreate, db: Session = Depends(get_db)
+):
+    prompt = db.get(GraphVerificationPrompt, prompt_id)
+    if prompt is None:
+        raise HTTPException(status_code=404, detail="Вопрос проверки не найден.")
+    if prompt.status != "asked":
+        raise HTTPException(status_code=409, detail="Ответ можно принять только на заданный вопрос.")
+    if payload.respondent_key:
+        duplicate = db.scalar(select(GraphHumanEvidence.id).where(
+            GraphHumanEvidence.prompt_id == prompt.id,
+            GraphHumanEvidence.respondent_key == payload.respondent_key,
+        ))
+        if duplicate:
+            raise HTTPException(status_code=409, detail="Ответ этого участника уже учтён.")
+    evidence = GraphHumanEvidence(
+        prompt_id=prompt.id, target_fact_id=prompt.target_fact_id,
+        response_text=payload.response_text.strip(), stance=payload.stance,
+        respondent_key=payload.respondent_key,
+        source_json=dump_json({"type": "human-dialogue", "prompt_id": prompt.id}),
+        status="unverified", recorded_at=now_iso(),
+    )
+    db.add(evidence)
+    prompt.status = "answered"
+    prompt.closed_at = now_iso()
+    db.flush()
+    record_revision(db, "verification_evidence", evidence.id, "received", {
+        "prompt_id": prompt.id, "target_fact_id": prompt.target_fact_id,
+        "stance": payload.stance, "status": "unverified",
+        "respondent_key_present": bool(payload.respondent_key),
+    }, "human_dialogue")
+    record_revision(db, "verification_prompt", prompt.id, "answered", {
+        "evidence_id": evidence.id, "status": "answered",
+    }, "human_dialogue")
+    db.commit()
+    return {
+        "evidence_id": evidence.id, "prompt_id": prompt.id,
+        "target_fact_id": prompt.target_fact_id, "stance": evidence.stance,
+        "status": evidence.status,
+        "notice": "Ответ сохранён как отдельное неподтверждённое свидетельство; статус вывода не изменён.",
+    }
+
+
+@router.get("/verification/prompts/{prompt_id}")
+def get_verification_prompt(prompt_id: str, db: Session = Depends(get_db)):
+    prompt = db.get(GraphVerificationPrompt, prompt_id)
+    if prompt is None:
+        raise HTTPException(status_code=404, detail="Вопрос проверки не найден.")
+    evidence = db.scalars(select(GraphHumanEvidence).where(
+        GraphHumanEvidence.prompt_id == prompt.id
+    ).order_by(GraphHumanEvidence.recorded_at.asc())).all()
+    return {
+        "id": prompt.id, "question": prompt.question, "rationale": prompt.rationale,
+        "status": prompt.status, "target_fact_id": prompt.target_fact_id,
+        "derivation_id": prompt.derivation_id,
+        "responses": [{
+            "id": item.id, "text": item.response_text, "stance": item.stance,
+            "status": item.status, "recorded_at": item.recorded_at,
+            "source": load_json(item.source_json, {}),
+        } for item in evidence],
+    }
 
 
 @router.get("/rules")

@@ -69,7 +69,7 @@ class DialogueEvidenceMatchSubmission(BaseModel):
     subject_concept_id: str = Field(min_length=1, max_length=180)
     object_concept_id: str = Field(min_length=1, max_length=180)
     predicate: str = Field(min_length=1, max_length=160)
-    stance: Literal["supports", "refutes"]
+    stance: Literal["supports", "refutes", "unclear"]
     evidence_text: str = Field(min_length=1, max_length=3000)
     source_key: str = Field(min_length=8, max_length=160)
     source_message_id: str = Field(min_length=1, max_length=120)
@@ -236,7 +236,18 @@ def enqueue_dialogue_evidence(
     }
     details = {
         "evidence_text": payload.evidence_text.strip(),
-        "collection_method": "explicit_semantic_link",
+        "collection_method": "same_clause_semantic_relation",
+        "content_assessment": (
+            "structurally_aligned_pending_review"
+            if payload.stance in {"supports", "refutes"}
+            else "ambiguous_pending_review"
+        ),
+        "assessment_limits": [
+            "semantic_relation_extracted_from_same_clause",
+            "source_authenticity_not_assessed",
+            "evidence_sufficiency_not_assessed",
+            "temporal_validity_not_assessed",
+        ],
     }
 
     # Make retries for the same message/fact/stance idempotent.

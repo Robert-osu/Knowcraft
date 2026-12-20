@@ -86,6 +86,12 @@ class DerivedEvidenceTests(unittest.TestCase):
 
 
     def test_automatic_relational_inference_persists_a_multi_premise_proof(self):
+        self.db.add(GraphNode(
+            id="assistant-category", node_type="concept", name="Assistant category",
+            aliases_json="[]", metadata_json="{}",
+            created_at="2026-01-01T00:00:00+00:00",
+            updated_at="2026-01-01T00:00:00+00:00",
+        ))
         first = fact("auto-first", "auto-first")
         first.predicate = "is_a"
         first.value_json = json.dumps({"object_node_id": "assistant-category"})

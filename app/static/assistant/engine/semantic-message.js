@@ -74,7 +74,8 @@
       context: {
         topic: nullableText(context.topic),
         relatedTurns: clone(arrayOrEmpty(context.relatedTurns)),
-        unresolvedReferences: clone(arrayOrEmpty(context.unresolvedReferences))
+        unresolvedReferences: clone(arrayOrEmpty(context.unresolvedReferences)),
+        resolution: clone(objectOrEmpty(context.resolution))
       }
     };
   }
@@ -147,6 +148,12 @@
       if (!Array.isArray(message.context.relatedTurns)) errors.push("context.relatedTurns must be an array");
       if (!Array.isArray(message.context.unresolvedReferences)) {
         errors.push("context.unresolvedReferences must be an array");
+      }
+      if (!message.context.resolution || typeof message.context.resolution !== "object"
+        || Array.isArray(message.context.resolution)) {
+        errors.push("context.resolution must be an object");
+      } else if (!["none", "contextual", "resolved", "ambiguous"].includes(message.context.resolution.status)) {
+        errors.push("context.resolution.status is invalid");
       }
     }
     return { valid: errors.length === 0, errors };

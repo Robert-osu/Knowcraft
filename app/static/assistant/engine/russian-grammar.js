@@ -387,14 +387,12 @@
     });
   }
 
-  function mkComplN3(noun, firstNP, secondNP) {
-    if (noun?.category !== "N3" || firstNP?.category !== "NP" || secondNP?.category !== "NP") return null;
-    return node("CN", {
+  function mkComplN3(noun, firstNP) {
+    if (noun?.category !== "N3" || firstNP?.category !== "NP") return null;
+    return node("N2", {
       head: noun.head,
-      modifiers: Object.freeze([]),
-      relationalComplements: Object.freeze(noun.complements.map((frame, index) => Object.freeze({
-        frame, phrase: index ? secondNP : firstNP
-      })))
+      complement: noun.complements[1],
+      relationalComplements: Object.freeze([Object.freeze({ frame: noun.complements[0], phrase: firstNP })])
     });
   }
 
@@ -482,7 +480,7 @@
     return node("CN", {
       head: noun.head,
       modifiers: Object.freeze([]),
-      relationalComplements: Object.freeze([Object.freeze({
+      relationalComplements: Object.freeze([...(noun.relationalComplements || []), Object.freeze({
         frame: noun.complement,
         phrase: complementNP
       })])

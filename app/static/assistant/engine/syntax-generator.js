@@ -368,11 +368,17 @@
   async function realizeRelativeClause(relativeClause, antecedentAgreement = {}) {
     if (relativeClause?.category !== "RCl") return null;
     const grammar = root.russianGrammar;
+    if (relativeClause.kind === "relative-clause") {
+      const clause = await realizeStructure(relativeClause.sourceClause, true);
+      return clause ? "такой, что " + clause : null;
+    }
     const objectFrame = relativeClause.kind === "relative-object"
       ? relativeClause.predicate.verb.complements[relativeClause.complementIndex] : null;
+    const rp = relativeClause.relativePronoun;
+    const lemma = rp?.lemma || "который";
     const pronoun = relativeClause.kind === "relative-adverbial"
       ? relativeClause.adverb
-      : await root.morphologyEngine?.inflect?.("который", {
+      : await root.morphologyEngine?.inflect?.(lemma, {
         partOfSpeech: "adjective",
         case: objectFrame?.case || "nominative",
         number: antecedentAgreement.number || "singular",
@@ -380,8 +386,18 @@
         animate: antecedentAgreement.animacy === "animate"
       });
     if (!pronoun) return null;
+    let relativePrefix = "";
+    if (rp?.prefix && rp?.preposition) {
+      const prefix = await grammar.realizeNP(rp.prefix, "genitive");
+      if (!prefix) return null;
+      relativePrefix = [prefix, rp.preposition.text, pronoun].join(" ");
+    } else if (relativeClause.preposition) {
+      relativePrefix = relativeClause.preposition + " " + pronoun;
+    } else {
+      relativePrefix = pronoun;
+    }
     const subject = relativeClause.kind === "relative-subject"
-      ? pronoun : await grammar.realizeNP(relativeClause.subject, "nominative");
+      ? relativePrefix : await grammar.realizeNP(relativeClause.subject, "nominative");
     if (!subject) return null;
     const agreement = relativeClause.kind === "relative-subject"
       ? antecedentAgreement : relativeClause.subject.agreement;
@@ -390,8 +406,9 @@
       : relativeClause.predicate;
     const predicate = await realizeVerbPhrase(predicateStructure, agreement);
     if (!predicate) return null;
-    return [objectFrame?.preposition || "", pronoun, subject === pronoun ? "" : subject, predicate].filter(Boolean).join(" ");
+    return [subject, predicate].filter(Boolean).join(" ");
   }
+
   function inheritClauseFeatures(predicate, clauseFeatures, grammar) {
     if (!clauseFeatures) return predicate;
     if (predicate?.category === "VP") {
@@ -410,6 +427,13 @@
   async function realizeStructure(structure, embedded = false) {
     const grammar = root.russianGrammar;
     if (!grammar) return null;
+    if (structure?.coordination) {
+      const first = await realizeStructure(structure.coordination.first, true);
+      const second = await realizeStructure(structure.coordination.second, true);
+      if (!first || !second) return null;
+      const text = first.replace(/[.!?]+$/u, "") + ", " + structure.coordination.conjunction + " " + second.replace(/[.!?]+$/u, "");
+      return embedded ? text : capitalize(text) + ".";
+    }
     if (structure?.category === "ConjS") {
       const parts = [];
       for (const member of structure.members) {
@@ -419,6 +443,10 @@
       }
       const text = coordinate(parts, structure.conjunction);
       return text ? (embedded ? text : capitalize(text) + ".") : null;
+    }
+    if (structure?.category === "RS") {
+      const relative = await realizeRelativeClause(structure.relativeClause, { gender: "neuter", number: "singular" });
+      return relative ? (embedded ? relative : capitalize(relative) + ".") : null;
     }
     if (structure?.category === "QS" || structure?.category === "QCl") {
       const question = structure.category === "QS" ? structure.clause : structure;
@@ -440,7 +468,7 @@
         : question.predicate;
       const predicate = await realizeVerbPhrase(predicateStructure, agreement);
       if (!predicate) return null;
-      const questionText = [questionWord, subject === questionWord ? "" : subject, predicate].filter(Boolean).join(" ");
+      const questionText = [question.preposition || "", questionWord, subject === questionWord ? "" : subject, predicate].filter(Boolean).join(" ");
       return embedded ? questionText : capitalize(questionText) + "?";
     }
 
@@ -448,9 +476,9 @@
       : structure?.category === "Cl" ? structure : null;
     if (!clause) return null;
 
-    const subject = clause.subject
-      ? await grammar.realizeNP(clause.subject, "nominative")
-      : "";
+    let subject = "";
+    if (clause.subject?.category === "SC") subject = await realizeEmbeddedComplement(clause.subject);
+    else if (clause.subject) subject = await grammar.realizeNP(clause.subject, "nominative");
     if (clause.subject && !subject) return null;
 
     let predicate = "";
@@ -472,6 +500,21 @@
 
     let sentence = [subject, predicate].filter(Boolean).join(" ").trim();
     if (!sentence) return null;
+    if (structure?.category === "S") {
+      for (const modifier of structure.sentenceModifiers || []) {
+        const adverb = modifier.adverb;
+        let text = adverb.category === "PP" ? await grammar.realizePP(adverb)
+          : adverb.category === "AdvCl" ? await realizeStructure(adverb.sentence, true)
+            : await realizeAdverb(adverb);
+        if (!text) return null;
+        sentence = text + (modifier.extended ? ", " : " ") + sentence;
+      }
+      if (structure.relativeSentence) {
+        const relative = await realizeRelativeClause(structure.relativeSentence.relativeClause, { gender: "neuter", number: "singular" });
+        if (!relative) return null;
+        sentence += ", " + relative;
+      }
+    }
     if (embedded) return sentence;
     sentence = capitalize(sentence);
     const punctuation = [".", "?", "!"].includes(clause.punctuation) ? clause.punctuation : ".";

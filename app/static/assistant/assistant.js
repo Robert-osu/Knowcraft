@@ -430,15 +430,25 @@
       return;
     }
 
-    // Greetings use the same semantic retrieval and fact realization as other messages.
-    updateDiagnostic({ earlyGreetingChecked: false, earlyGreetingMatched: false });
+    // Detect standalone greetings before topic-echo resolution. Otherwise a word
+    // repeated in the previous assistant answer (for example "привет") can be
+    // mistaken for a gameplay topic and rewritten into a fabricated question.
+    const normalizedGreeting = String(understoodQuestion || "").toLocaleLowerCase("ru")
+      .replace(/ё/g, "е").replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\\s+/g, " ");
+    const isStandaloneGreeting = /^(?:привет|приветик|здравствуй|здравствуйте|хай|хей|доброе утро|добрый день|добрый вечер)$/.test(normalizedGreeting);
+    updateDiagnostic({
+      earlyGreetingChecked: true,
+      earlyGreetingMatched: isStandaloneGreeting
+    });
 
     // Consent applies only to the immediately preceding unverified result.
     if (handlePendingUnverifiedReply(question)) return;
 
     const contextStartedAt = monotonicNow();
-    const topicEchoQuestion = resolveTopicEcho(understoodQuestion);
-    const contextualQuestionForRouting = resolveEllipticalQuestion(understoodQuestion) || topicEchoQuestion;
+    const topicEchoQuestion = isStandaloneGreeting ? null : resolveTopicEcho(understoodQuestion);
+    const contextualQuestionForRouting = isStandaloneGreeting
+      ? null
+      : resolveEllipticalQuestion(understoodQuestion) || topicEchoQuestion;
     recordStageTiming("contextResolution", contextStartedAt);
     const routedQuestion = contextualQuestionForRouting || understoodQuestion;
     updateDiagnostic({
@@ -477,18 +487,26 @@
         ? "Какие игровые механики уже реализованы в Knowcraft?"
         : null;
       const classificationStartedAt = monotonicNow();
-      const classification = topicEchoQuestion || contextualInformationFollowUp || directMechanicsQuestion
+      const classification = isStandaloneGreeting
         ? {
-            intent: "gameplay",
-            mode: "information",
+            intent: "greeting",
+            mode: "conversation",
             score: 1,
             margin: 1,
-            method: topicEchoQuestion ? "conversation-topic-echo"
-              : directMechanicsQuestion ? "direct-game-mechanics-question"
-              : "conversation-context-follow-up",
-            correctedText: directMechanicsRewrite || contextualQuestionForRouting
+            method: "direct-early-greeting"
           }
-        : await root.classifyIntent(question, { correction, contextText: contextualQuestionForRouting || undefined });
+        : topicEchoQuestion || contextualInformationFollowUp || directMechanicsQuestion
+          ? {
+              intent: "gameplay",
+              mode: "information",
+              score: 1,
+              margin: 1,
+              method: topicEchoQuestion ? "conversation-topic-echo"
+                : directMechanicsQuestion ? "direct-game-mechanics-question"
+                : "conversation-context-follow-up",
+              correctedText: directMechanicsRewrite || contextualQuestionForRouting
+            }
+          : await root.classifyIntent(question, { correction, contextText: contextualQuestionForRouting || undefined });
       recordStageTiming("intentClassification", classificationStartedAt);
       if (currentRequest !== requestId) return;
       updateDiagnostic({

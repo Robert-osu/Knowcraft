@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=1";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VP", "Comp", "Cl", "S", "ConjVP", "ConjS", "AP"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "V", "V2", "V3", "VV", "VS", "VA", "VQ", "V2V", "V2S", "V2A", "V2Q", "VP", "Comp", "Cl", "S", "ConjVP", "ConjS", "AP"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -223,6 +223,18 @@
     return node("VS", { verb: base, complements: Object.freeze([{ category: "S", role: complement.role || "clause-complement", conjunction: complement.conjunction || "что" }]) });
   }
 
+  function mkVerbComplementType(category, verb, complements) {
+    const base = typeof verb === "string" ? mkV(verb) : verb;
+    if (!base || !Array.isArray(complements)) return null;
+    return node(category, { verb: base, complements: Object.freeze(complements.map(item => Object.freeze({ ...item }))) });
+  }
+
+  function mkVA(verb) { return mkVerbComplementType("VA", verb, [{ category: "AP", role: "predicative" }]); }
+  function mkVQ(verb, conjunction = "ли") { return mkVerbComplementType("VQ", verb, [{ category: "S", conjunction, role: "question" }]); }
+  function mkV2V(verb, object = { case: "accusative" }) { return mkVerbComplementType("V2V", verb, [{ ...object, category: "NP" }, { category: "VP", role: "verb-complement" }]); }
+  function mkV2S(verb, object = { case: "accusative" }, clause = { conjunction: "что" }) { return mkVerbComplementType("V2S", verb, [{ ...object, category: "NP" }, { ...clause, category: "S", role: "clause-complement" }]); }
+  function mkV2A(verb, object = { case: "accusative" }) { return mkVerbComplementType("V2A", verb, [{ ...object, category: "NP" }, { category: "AP", role: "predicative" }]); }
+  function mkV2Q(verb, object = { case: "accusative" }, conjunction = "ли") { return mkVerbComplementType("V2Q", verb, [{ ...object, category: "NP" }, { category: "S", conjunction, role: "question" }]); }
   function mkV2(verb, complement = { case: "accusative" }) {
     const base = typeof verb === "string" ? mkV(verb) : verb;
     if (!base || !complement?.case) return null;
@@ -255,11 +267,10 @@
   }
 
   function mkVP(verb, complements = [], options = {}) {
-    if (!verb || !["V", "V2", "V3", "VV", "VS"].includes(verb.category)) return null;
+    if (!verb || !["V", "V2", "V3", "VV", "VS", "VA", "VQ", "V2V", "V2S", "V2A", "V2Q"].includes(verb.category)) return null;
     const frames = verb.category === "V" ? [] : verb.complements;
     if (!Array.isArray(complements) || complements.length !== frames.length) return null;
-    if (complements.some((item, index) => item?.category !== frames[index].category
-      && !(["V2", "V3"].includes(verb.category) && item?.category === "NP"))) return null;
+    if (complements.some((item, index) => item?.category !== (frames[index].category || "NP"))) return null;
     return node("VP", {
       verb,
       complements: Object.freeze(complements.slice()),
@@ -420,7 +431,7 @@
     loadValencyLexicon,
     getVerb,
     mkN, mkA, mkA2, mkN2, mkN3, mkCN, mkComplN2, mkComplN3, mkModCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
-    mkV, mkV2, mkV3, mkVV, mkVS, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS,
+    mkV, mkV2, mkV3, mkVV, mkVS, mkVA, mkVQ, mkV2V, mkV2S, mkV2A, mkV2Q, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS,
     realizeNP, realizePP
   });
 })();

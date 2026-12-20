@@ -13,6 +13,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from .database import Base, SessionLocal, get_db
 from .knowledge_graph import GraphEvidence, GraphFact, GraphNode, dump_json, load_json, now_iso, record_revision
 from .thought_scheduler import ThoughtScheduler
+from .logic_engine import explain_formula
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
@@ -424,12 +425,29 @@ def process_one_claim_batch() -> bool:
                                  "temporal_scope": claim["temporalScope"],
                                  "references": claim["references"]}), recorded_at=now_iso())
             db.add(fact)
+            db.flush()
+            logical_check = explain_formula(
+                {"type": "atom", "fact_id": fact_id},
+                resolve_fact=lambda candidate_id: (
+                    True if (candidate := db.get(GraphFact, candidate_id)) is not None
+                    and candidate.status == "verified" and candidate.valid_to is None
+                    else None
+                ),
+                describe_fact=lambda candidate_id: (
+                    {
+                        "fact_id": candidate_id,
+                        "status": (candidate := db.get(GraphFact, candidate_id)).status,
+                        "source": load_json(candidate.source_json, {}),
+                    } if (candidate := db.get(GraphFact, candidate_id)) is not None else None
+                ),
+            )
             record_revision(db, "fact", fact.logical_key, "add_dialogue_claim",
                             {"fact_id": fact_id, "claim": claim, "status": "unverified"}, "dialogue")
             claim_results.append({
                 "claim": claim, "action": "created", "fact_id": fact_id,
                 "subject_node_id": node_id, "subject_node_created": node_created,
                 "fact_status": "unverified", "confidence": 0.0,
+                "logical_check": logical_check,
             })
         item.state = "processed"
         item.processed_at = now_iso()

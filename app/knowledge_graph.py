@@ -1587,8 +1587,12 @@ def create_relational_derivation(
     proof = {
         "kind": "relational-rule", "status": "entailed",
         "rule_fact_id": rule_fact.id, "rule_id": rule_id,
+        "rule_source": load_json(rule_fact.source_json, {}),
         "pattern": pattern, "bindings": payload.bindings,
         "premise_fact_ids": premise_ids, "conclusion": conclusion,
+        "premise_sources": {
+            item.id: load_json(item.source_json, {}) for item in premises
+        },
     }
     derivation = GraphDerivation(
         derived_fact_id=fact.id, expression_json=dump_json(conclusion),

@@ -272,15 +272,27 @@ def check_entailment(
         validate_formula(premise)
     validate_formula(conclusion)
 
+    if isinstance(max_atoms, bool) or not isinstance(max_atoms, int) or max_atoms < 1:
+        raise FormulaValidationError("max_atoms must be a positive integer.")
+
     variables: dict[str, None] = {}
     fixed: dict[str, bool] = {}
+    resolved_facts: dict[str, TruthValue] = {}
+
+    def cached_resolve_fact(fact_id: str) -> TruthValue:
+        if fact_id not in resolved_facts:
+            value = resolve_fact(fact_id) if resolve_fact else None
+            if value is not True and value is not False and value is not None:
+                raise TypeError("Fact resolver must return True, False, or None.")
+            resolved_facts[fact_id] = value
+        return resolved_facts[fact_id]
 
     def collect(node: dict[str, Any]) -> None:
         kind = node["type"]
         if kind == "atom":
             if "fact_id" in node:
                 key = "fact:" + node["fact_id"]
-                value = resolve_fact(node["fact_id"]) if resolve_fact else None
+                value = cached_resolve_fact(node["fact_id"])
             else:
                 import json
                 key = "claim:" + json.dumps(node["claim"], ensure_ascii=False, sort_keys=True)
@@ -323,7 +335,7 @@ def check_entailment(
         if kind == "atom":
             if "fact_id" in node:
                 key = "fact:" + node["fact_id"]
-                known = resolve_fact(node["fact_id"]) if resolve_fact else None
+                known = cached_resolve_fact(node["fact_id"])
             else:
                 import json
                 key = "claim:" + json.dumps(node["claim"], ensure_ascii=False, sort_keys=True)

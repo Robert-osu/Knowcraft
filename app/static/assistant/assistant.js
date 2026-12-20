@@ -552,7 +552,7 @@
       if (classification.intent === "memory_recall") {
         const summary = root.conversationMemory?.getSummary?.();
         const normalizeRecallText = value => String(value || "").toLocaleLowerCase("ru")
-          .replace(/ё/g, "е").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
+          .replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
         const currentMessage = normalizeRecallText(question);
         const dialogue = (summary?.recentDialogue || []).slice();
         if (dialogue.length && dialogue[dialogue.length - 1].role === "user"

@@ -138,6 +138,109 @@ def evaluate_formula(
     return visit(expression)
 
 
+def explain_formula(
+    expression: dict[str, Any],
+    *,
+    resolve_fact: FactResolver | None = None,
+    describe_fact: Callable[[str], dict[str, Any] | None] | None = None,
+) -> dict[str, Any]:
+    """Return a machine-readable proof tree for the existing fact generator.
+
+    The tree records logical relevance and leaf provenance; it deliberately does
+    not produce natural-language explanations.
+    """
+    validate_formula(expression)
+
+    def visit(node: dict[str, Any]) -> dict[str, Any]:
+        kind = node["type"]
+        if kind == "atom":
+            if "fact_id" in node:
+                fact_id = node["fact_id"]
+                value = resolve_fact(fact_id) if resolve_fact else None
+                if value is not True and value is not False and value is not None:
+                    raise TypeError("Fact resolver must return True, False, or None.")
+                details = describe_fact(fact_id) if describe_fact else None
+                return {
+                    "type": "atom",
+                    "fact_id": fact_id,
+                    "truth": truth_label(value),
+                    "reason": (
+                        "verified-fact-asserts-proposition" if value is True
+                        else "verified-fact-refutes-proposition" if value is False
+                        else "fact-missing-or-not-verified"
+                    ),
+                    "evidence": details or {},
+                }
+
+            evidence = node["evidence"]
+            value = True if evidence["status"] == "verified" else None
+            return {
+                "type": "atom",
+                "claim": node["claim"],
+                "truth": truth_label(value),
+                "reason": (
+                    "evidence-is-verified" if value is True
+                    else "evidence-status-does-not-establish-truth"
+                ),
+                "evidence": {
+                    "status": evidence["status"],
+                    "source": evidence["source"],
+                    "confidence": evidence.get("confidence", 0.0),
+                },
+            }
+
+        if kind == "not":
+            child = visit(node["child"])
+            child_value = {"true": True, "false": False, "unknown": None}[child["truth"]]
+            value = None if child_value is None else not child_value
+            return {
+                "type": "not",
+                "truth": truth_label(value),
+                "reason": (
+                    "unknown-remains-unknown" if value is None
+                    else "negates-child-truth-value"
+                ),
+                "child": child,
+            }
+
+        children = [visit(child) for child in node["children"]]
+        values = [ {"true": True, "false": False, "unknown": None}[child["truth"]]
+                   for child in children ]
+        if kind == "and":
+            value = False if False in values else None if None in values else True
+            if value is False:
+                relevant = [i for i, item in enumerate(values) if item is False]
+                reason = "at-least-one-condition-is-false"
+            elif value is None:
+                relevant = [i for i, item in enumerate(values) if item is None]
+                reason = "no-false-condition-but-some-are-unknown"
+            else:
+                relevant = list(range(len(children)))
+                reason = "all-conditions-are-true"
+        else:
+            value = True if True in values else None if None in values else False
+            if value is True:
+                relevant = [i for i, item in enumerate(values) if item is True]
+                reason = "at-least-one-alternative-is-true"
+            elif value is None:
+                relevant = [i for i, item in enumerate(values) if item is None]
+                reason = "no-true-alternative-but-some-are-unknown"
+            else:
+                relevant = list(range(len(children)))
+                reason = "all-alternatives-are-false"
+
+        return {
+            "type": kind,
+            "truth": truth_label(value),
+            "reason": reason,
+            "relevant_children": relevant,
+            "children": children,
+        }
+
+    tree = visit(expression)
+    return {"truth": tree["truth"], "tree": tree}
+
+
 def truth_label(value: TruthValue) -> str:
     """Return the stable API label for a three-valued result."""
     if value is True:

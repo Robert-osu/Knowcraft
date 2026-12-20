@@ -25,6 +25,18 @@
     const previous = String(recent.at(-2).text || "").replace(/\s+/g, " ").trim();
     if (!previous || previous.length > 420) return null;
 
+    // A one-word "игры?" can clarify a preceding question about mechanics.
+    // Resolve it against the earlier user turn instead of echoing the assistant's
+    // generic clarification back into a fabricated broad question.
+    const priorUser = [...recent.slice(0, -2)].reverse().find(turn => turn.role === "user");
+    const priorUserText = String(priorUser?.text || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
+    const previousNormalized = previous.toLocaleLowerCase("ru").replace(/ё/g, "е");
+    if (/^(?:игра|игры|игре|игру)$/.test(normalized)
+      && /механик/.test(priorUserText)
+      && /механик.{0,80}игр|игр.{0,80}механик/.test(previousNormalized)) {
+      return "Какие игровые механики уже реализованы в Knowcraft?";
+    }
+
     // Resolve questions that challenge or clarify the assistant's immediately
     // preceding claim about observing the player's actions.
     const asksWhatIsObserved = /(?:какими действиями|что ты видишь|что именно ты видишь|что можешь видеть|что именно можешь видеть)/.test(normalized);
@@ -103,6 +115,9 @@
     const previous = String(recent.at(-2).text || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
       .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
     if (!previous || previous.length > 900) return null;
+    // Generic clarification prompts are not a meaningful topic source.
+    if (/^(?:не совсем поняла|не совсем понял)/.test(previous)
+      || /можешь уточнить вопрос.*связать его с механик.*игр/.test(previous)) return null;
     const words = normalized.split(" ").filter(Boolean);
     const ignored = new Set(["а", "и", "в", "во", "на", "о", "об", "про", "по", "это", "этот", "эта", "эти", "что", "как", "где", "почему", "зачем", "мне", "ты", "вы", "из", "для"]);
     const contentWords = words.filter(word => !ignored.has(word));
@@ -164,6 +179,7 @@
   let latestDiagnostic = {};
   let diagnosticStartedAt = 0;
   const diagnosticTimings = {};
+  let pendingUnverifiedAnswer = null;
   const monotonicNow = () => typeof performance !== "undefined" && typeof performance.now === "function"
     ? performance.now() : Date.now();
 
@@ -298,6 +314,64 @@
     ]).has(text);
   }
 
+  function buildUnverifiedCandidate(result) {
+    const entry = result?.entry;
+    if (!entry) return "";
+    const parts = Array.isArray(entry.knowledgeParts) ? entry.knowledgeParts : [];
+    if (parts.length) {
+      const recorded = parts.filter(part => part?.status === "known" && String(part.text || "").trim());
+      const unknown = parts.filter(part => part?.status === "unknown" && String(part.text || "").trim());
+      const sections = [];
+      if (recorded.length) {
+        sections.push("В найденной записи указано (это пока не подтверждено):\n"
+          + recorded.map(part => "• " + part.text.trim()).join("\n"));
+      }
+      if (unknown.length) {
+        sections.push("Что в записи пока не установлено:\n"
+          + unknown.map(part => "• " + part.text.trim()).join("\n"));
+      }
+      if (sections.length) return sections.join("\n\n");
+    }
+    return String(entry.plannedAnswer || result.knowledgeAnswer?.text || entry.answer || "").trim();
+  }
+
+  function handlePendingUnverifiedReply(question) {
+    if (!pendingUnverifiedAnswer) return false;
+    const normalized = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
+      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
+    const yes = /^(?:да|давай|конечно|ага|угу|расскажи|расскажи мне|да расскажи|да можешь|хочу|можно)$/.test(normalized);
+    const no = /^(?:нет|не|не надо|не нужно|не хочу|не рассказывай|отмена)$/.test(normalized);
+    if (!yes && !no) {
+      pendingUnverifiedAnswer = null;
+      return false;
+    }
+    const pending = pendingUnverifiedAnswer;
+    pendingUnverifiedAnswer = null;
+    if (yes) {
+      const answer = "Предупреждение: эта информация взята из записи, которая пока не подтверждена проверкой исходного кода проекта. Не воспринимай её как установленный факт.\n\n"
+        + pending.answer;
+      updateDiagnostic({
+        stage: "answered",
+        knowledgeDecision: "unverified-user-approved",
+        knowledgeEvidenceReason: "user-consented-to-unverified-disclosure",
+        pendingUnverifiedEntryId: pending.entryId,
+        answer
+      });
+      respond(answer, { topic: pending.topic });
+      return true;
+    }
+    const answer = "Хорошо, не буду выдавать неподтверждённые сведения. Если захочешь, мы сможем отдельно проверить их по исходному коду.";
+    updateDiagnostic({
+      stage: "answered",
+      knowledgeDecision: "unverified-declined",
+      knowledgeEvidenceReason: "user-declined-unverified-disclosure",
+      pendingUnverifiedEntryId: pending.entryId,
+      answer
+    });
+    respond(answer);
+    return true;
+  }
+
   async function handleSingleQuestion(event) {
     const question = String(event.detail?.text || "").trim();
     if (!question) return;
@@ -338,6 +412,9 @@
       }
       return;
     }
+
+    // Consent applies only to the immediately preceding unverified result.
+    if (handlePendingUnverifiedReply(question)) return;
 
     // Correct text for dialogue/question understanding only. The classifier still
     // checks exact commands against the untouched original message first.
@@ -407,15 +484,23 @@
     respond("Сейчас определю, о чём ты спрашиваешь…");
     try {
       const contextualInformationFollowUp = Boolean(contextualQuestionForRouting && !/помощь/i.test(contextualQuestionForRouting));
+      const normalizedRoutingText = String(understoodQuestion || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
+      const directMechanicsQuestion = /\bмеханик\w*\b/u.test(normalizedRoutingText)
+        && /^(?:а )?(?:какие|какая|какой|что|расскажи|объясни|есть ли)\b/u.test(normalizedRoutingText);
+      const directMechanicsRewrite = directMechanicsQuestion
+        ? "Какие игровые механики уже реализованы в Knowcraft?"
+        : null;
       const classificationStartedAt = monotonicNow();
-      const classification = topicEchoQuestion || contextualInformationFollowUp
+      const classification = topicEchoQuestion || contextualInformationFollowUp || directMechanicsQuestion
         ? {
             intent: "gameplay",
             mode: "information",
             score: 1,
             margin: 1,
-            method: topicEchoQuestion ? "conversation-topic-echo" : "conversation-context-follow-up",
-            correctedText: contextualQuestionForRouting
+            method: topicEchoQuestion ? "conversation-topic-echo"
+              : directMechanicsQuestion ? "direct-game-mechanics-question"
+              : "conversation-context-follow-up",
+            correctedText: directMechanicsRewrite || contextualQuestionForRouting
           }
         : await root.classifyIntent(question, { correction, contextText: contextualQuestionForRouting || undefined });
       recordStageTiming("intentClassification", classificationStartedAt);
@@ -525,7 +610,30 @@
       });
 
       if (!result || result.knowledgeEvidence?.decision !== "answer") {
-        respond("Я пока не знаю этого факта: в моей базе нет достаточно надёжного подтверждения. Это не означает, что факт неверен или что такой механики не существует.");
+        const candidate = buildUnverifiedCandidate(result);
+        if (result?.entry && candidate) {
+          const topic = result.entry.topic || "Knowcraft";
+          const subject = topic === "gameplay" ? "игровых механик Knowcraft" : "темы «" + topic + "»";
+          pendingUnverifiedAnswer = {
+            entryId: result.entry.id || null,
+            topic,
+            answer: candidate
+          };
+          const prompt = "Я нашла сведения по теме " + subject
+            + ", но эта запись пока не подтверждена проверкой исходного кода. "
+            + "Хочешь, я всё равно расскажу, что в ней указано, с явной пометкой, что информация не проверена?";
+          updateDiagnostic({
+            stage: "awaiting-confirmation",
+            knowledgeDecision: "awaiting-user-confirmation",
+            knowledgeEvidenceReason: "unverified-entry-needs-consent",
+            pendingUnverifiedEntryId: result.entry.id || null,
+            answer: prompt
+          });
+          respond(prompt, { act: "question", topic });
+          return;
+        }
+        pendingUnverifiedAnswer = null;
+        respond("Я пока не нашла достаточно надёжных сведений по этому вопросу. Это не означает, что факт неверен или что такой механики не существует.");
         return;
       }
       const verifiedAnswerText = String(result.knowledgeAnswer?.text || "").trim();
@@ -631,4 +739,37 @@
     });
   });
   root.ready = true;
+
+  // Warm the semantic index during browser idle time, before the first question.
+  // Static skill definitions are enough for search text; live progress is rebound
+  // to the current entries when a real query arrives.
+  function scheduleKnowledgeSearchWarmup() {
+    const warmup = async () => {
+      try {
+        const baseKnowledge = await root.knowledgeService.loadKnowledge();
+        const skillDefinitions = await root.knowledgeService.loadSkillDefinitions();
+        const searchableKnowledge = root.knowledgeService.addSkillKnowledge(baseKnowledge, skillDefinitions);
+        await root.prepareKnowledgeSearch(searchableKnowledge);
+        console.info("[Knowcraft assistant] Semantic search index is ready.");
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Semantic search warm-up skipped:", error);
+      }
+    };
+    const schedule = () => {
+      if (document.visibilityState === "hidden") {
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") schedule();
+        }, { once: true });
+        return;
+      }
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(warmup, { timeout: 6000 });
+      } else {
+        window.setTimeout(warmup, 1500);
+      }
+    };
+    if (document.readyState === "complete") schedule();
+    else window.addEventListener("load", schedule, { once: true });
+  }
+  scheduleKnowledgeSearchWarmup();
 })();

@@ -1,0 +1,146 @@
+import unittest
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.database import Base
+from app.knowledge_graph import (
+    GraphDependency,
+    GraphDerivation,
+    GraphFact,
+    GraphNode,
+    _proof_dependency_ids,
+    recalculate_derived_facts,
+)
+
+
+def fact(fact_id, logical_key, value=True, status="verified", confidence=0.9):
+    return GraphFact(
+        id=fact_id,
+        logical_key=logical_key,
+        subject_id="subject",
+        predicate="asserts",
+        value_json="true" if value is True else "false" if value is False else '"value"',
+        status=status,
+        confidence=confidence,
+        source_json='{"type":"test"}',
+        context_json="{}",
+        recorded_at="2026-01-01T00:00:00+00:00",
+    )
+
+
+def atom(fact_id):
+    return {"type": "atom", "fact_id": fact_id}
+
+
+def derivation(derived_id, expression, premise_ids, derivation_id=None):
+    return (
+        GraphDerivation(
+            id=derivation_id or f"proof-{derived_id}",
+            derived_fact_id=derived_id,
+            expression_json=__import__("json").dumps(expression),
+            proof_json="{}",
+            active=True,
+            recorded_at="2026-01-01T00:00:00+00:00",
+        ),
+        [
+            GraphDependency(
+                derivation_id=derivation_id or f"proof-{derived_id}",
+                premise_fact_id=premise_id,
+            )
+            for premise_id in premise_ids
+        ],
+    )
+
+
+class DerivedEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine("sqlite:///:memory:")
+        Base.metadata.create_all(self.engine)
+        self.Session = sessionmaker(bind=self.engine, autoflush=False)
+        self.db = self.Session()
+        self.db.add(GraphNode(
+            id="subject", node_type="concept", name="Subject",
+            aliases_json="[]", metadata_json="{}",
+            created_at="2026-01-01T00:00:00+00:00",
+            updated_at="2026-01-01T00:00:00+00:00",
+        ))
+        self.db.commit()
+
+    def tearDown(self):
+        self.db.close()
+        self.engine.dispose()
+
+    def add_fact(self, item):
+        self.db.add(item)
+
+    def add_derivation(self, derived_id, expression, premise_ids, derivation_id=None):
+        proof, dependencies = derivation(derived_id, expression, premise_ids, derivation_id)
+        self.db.add(proof)
+        self.db.add_all(dependencies)
+
+    def test_source_status_downgrade_propagates_through_entire_chain(self):
+        self.add_fact(fact("source", "source"))
+        self.add_fact(fact("derived-1", "derived-1"))
+        self.add_fact(fact("derived-2", "derived-2"))
+        self.add_derivation("derived-1", atom("source"), ["source"])
+        self.add_derivation("derived-2", atom("derived-1"), ["derived-1"])
+        self.db.commit()
+
+        self.db.get(GraphFact, "source").status = "unverified"
+        changed = recalculate_derived_facts(self.db, {"source"})
+
+        self.assertEqual(changed, ["derived-1", "derived-2"])
+        self.assertEqual(self.db.get(GraphFact, "derived-1").status, "unverified")
+        self.assertEqual(self.db.get(GraphFact, "derived-2").status, "unverified")
+
+    def test_or_alternative_keeps_conclusion_supported(self):
+        self.add_fact(fact("source-a", "source-a", confidence=0.6))
+        self.add_fact(fact("source-b", "source-b", confidence=0.8))
+        self.add_fact(fact("derived", "derived", confidence=0.6))
+        expression = {"type": "or", "children": [atom("source-a"), atom("source-b")]}
+        self.add_derivation("derived", expression, ["source-a", "source-b"])
+        self.db.commit()
+
+        self.db.get(GraphFact, "source-a").status = "unverified"
+        recalculate_derived_facts(self.db, {"source-a"})
+
+        derived = self.db.get(GraphFact, "derived")
+        self.assertEqual(derived.status, "verified")
+        self.assertEqual(derived.confidence, 0.8)
+
+        self.db.get(GraphFact, "source-b").status = "unverified"
+        recalculate_derived_facts(self.db, {"source-b"})
+        self.assertEqual(derived.status, "unverified")
+
+    def test_value_change_can_invalidate_a_previously_true_proof(self):
+        self.add_fact(fact("source", "source", value=True))
+        self.add_fact(fact("derived", "derived"))
+        self.add_derivation("derived", atom("source"), ["source"])
+        self.db.commit()
+
+        self.db.get(GraphFact, "source").value_json = "false"
+        recalculate_derived_facts(self.db, {"source"})
+        self.assertEqual(self.db.get(GraphFact, "derived").status, "disputed")
+
+    def test_retired_fact_no_longer_supports_a_derivation(self):
+        self.add_fact(fact("source", "source"))
+        self.add_fact(fact("derived", "derived"))
+        self.add_derivation("derived", atom("source"), ["source"])
+        self.db.commit()
+
+        self.db.get(GraphFact, "source").valid_to = "2026-01-02T00:00:00+00:00"
+        recalculate_derived_facts(self.db, {"source"})
+        self.assertEqual(self.db.get(GraphFact, "derived").status, "unknown")
+
+    def test_not_of_verified_false_fact_keeps_its_provenance(self):
+        tree = {
+            "type": "not",
+            "truth": "true",
+            "child": {"type": "atom", "fact_id": "source", "truth": "false"},
+        }
+        self.assertEqual(_proof_dependency_ids(tree), ["source"])
+
+
+if __name__ == "__main__":
+    unittest.main()

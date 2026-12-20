@@ -71,7 +71,7 @@
   function classifyClause(clause, sourceTurn) {
     const value = clean(clause);
     const lower = value.toLocaleLowerCase("ru").replace(/ё/g, "е");
-    const negative = /\b(?:не|нет|никогда|ни)\b/iu.test(lower);
+    const negative = /(?:^|\s)(?:не|нет|никогда|ни)(?=\s|$)/iu.test(lower);
     const details = { sourceTurn, polarity: negative ? "negative" : "positive" };
     const referenceMatch = value.match(/^(она|он|они|ее|его|их|это|этот|эта|эти)\s+(.+)$/iu);
     if (referenceMatch) {

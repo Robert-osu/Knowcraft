@@ -72,7 +72,7 @@
       "Minor noun cases are supported by the paradigm schema but are not yet populated in the current lexicon.",
       "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated.",
       "Verb principalParts support GF I/I'/II present endings and explicitly supplied past/imperative stems; complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
-      "GF special verb templates are implemented as opt-in classes, but no current lexicon entries have verified specialClass annotations; additional GF classes remain unsupported."
+      "Five GF irregular verb templates (khotet6, bezhat6, est, byt6, dat6) are wired to explicit lexicon entries; GF идти/jti and other class-specific rules remain unimplemented."
     ]
   },
   "measurement": {

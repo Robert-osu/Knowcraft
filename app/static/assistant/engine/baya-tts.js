@@ -53,7 +53,7 @@
     if (!file) throw new Error("Неизвестная ONNX-модель Baya: " + name);
     if (!sessions.has(name)) {
       const pending = loadRuntime().then(ort =>
-        ort.InferenceSession.create(MODEL_BASE + file, {
+        ort.InferenceSession.create(MODEL_BASE + file + (name === "vocoder" ? "?v=baya-vocoder-2" : ""), {
           executionProviders: ["wasm"]
         })
       ).catch(error => {

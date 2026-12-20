@@ -219,6 +219,10 @@ async function run() {
   assert.equal(await syntax.realizeStructure(polarQuestion), "Я помогаю роботу?");
   assert.equal(await grammar.realizeIP(grammar.mkIP("кто"), "dative"), "кому");
   assert.equal(grammar.mkIP("где"), null);
+  const howQuestion = grammar.mkQS(grammar.mkQCl(grammar.mkIAdv("как"), robotNP, helpProjectVP, { kind: "wh-adverb" }));
+  assert.equal(await syntax.realizeStructure(howQuestion), "Как робот помогает проекту?");
+  assert.equal(grammar.mkIAdv("почему").category, "IAdv");
+  assert.equal(grammar.mkIAdv("неизвестно"), null);
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);
 

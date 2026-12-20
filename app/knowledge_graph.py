@@ -1,0 +1,436 @@
+"""Persistent temporal knowledge graph for the Knowcraft assistant.
+
+The graph is stored in the existing SQLite database. Facts are immutable revisions:
+updating a logical fact closes its previous validity interval and creates a new row.
+"""
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import Float, ForeignKey, Index, Integer, String, Text, select
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from .database import Base, get_db
+from .storage import PROJECT_ROOT
+
+router = APIRouter(prefix="/api/knowledge-graph", tags=["knowledge-graph"])
+ALLOWED_STATUSES = {"verified", "unverified", "planned", "unknown", "disputed"}
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def dump_json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+
+
+def load_json(value: str | None, fallback: Any = None) -> Any:
+    if not value:
+        return fallback
+    try:
+        return json.loads(value)
+    except (TypeError, ValueError):
+        return fallback
+
+
+class GraphNode(Base):
+    __tablename__ = "knowledge_graph_nodes"
+
+    id: Mapped[str] = mapped_column(String(180), primary_key=True)
+    node_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(300), nullable=False, index=True)
+    aliases_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    metadata_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    updated_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class GraphFact(Base):
+    __tablename__ = "knowledge_graph_facts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    logical_key: Mapped[str] = mapped_column(String(240), nullable=False, index=True)
+    subject_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_nodes.id"), nullable=False, index=True)
+    predicate: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
+    value_json: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="unverified", index=True)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    source_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    context_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    recorded_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    valid_from: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    valid_to: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    supersedes_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+Index("ix_knowledge_graph_fact_current", GraphFact.logical_key, GraphFact.valid_to)
+
+
+class GraphRelation(Base):
+    __tablename__ = "knowledge_graph_relations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    logical_key: Mapped[str] = mapped_column(String(240), nullable=False, index=True)
+    source_node_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_nodes.id"), nullable=False, index=True)
+    target_node_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_nodes.id"), nullable=False, index=True)
+    relation_type: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="unverified", index=True)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    source_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    recorded_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    valid_from: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    valid_to: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    supersedes_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class GraphRevision(Base):
+    __tablename__ = "knowledge_graph_revisions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    entity_type: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    entity_key: Mapped[str] = mapped_column(String(240), nullable=False, index=True)
+    operation: Mapped[str] = mapped_column(String(24), nullable=False)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    actor: Mapped[str] = mapped_column(String(120), nullable=False, default="system")
+    recorded_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+
+
+class NodeCreate(BaseModel):
+    id: str = Field(min_length=1, max_length=180)
+    node_type: str = Field(default="concept", min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=300)
+    aliases: list[str] = Field(default_factory=list)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class FactCreate(BaseModel):
+    logical_key: str = Field(min_length=1, max_length=240)
+    subject_id: str = Field(min_length=1, max_length=180)
+    predicate: str = Field(min_length=1, max_length=160)
+    value: Any
+    status: str = "unverified"
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    source: dict[str, Any] = Field(default_factory=dict)
+    context: dict[str, Any] = Field(default_factory=dict)
+    valid_from: str | None = None
+    actor: str = "assistant"
+
+
+class RelationCreate(BaseModel):
+    logical_key: str = Field(min_length=1, max_length=240)
+    source_node_id: str = Field(min_length=1, max_length=180)
+    target_node_id: str = Field(min_length=1, max_length=180)
+    relation_type: str = Field(min_length=1, max_length=100)
+    status: str = "unverified"
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    source: dict[str, Any] = Field(default_factory=dict)
+    actor: str = "assistant"
+
+
+class GraphQuery(BaseModel):
+    query: str = Field(min_length=1, max_length=1000)
+    limit: int = Field(default=40, ge=1, le=200)
+    depth: int = Field(default=1, ge=0, le=2)
+    include_unverified: bool = False
+
+
+def record_revision(db: Session, entity_type: str, entity_key: str, operation: str,
+                    payload: dict[str, Any], actor: str = "system") -> None:
+    db.add(GraphRevision(
+        entity_type=entity_type,
+        entity_key=entity_key,
+        operation=operation,
+        payload_json=dump_json(payload),
+        actor=actor[:120],
+        recorded_at=now_iso(),
+    ))
+
+
+def serialize_node(node: GraphNode) -> dict[str, Any]:
+    return {
+        "id": node.id, "type": node.node_type, "name": node.name,
+        "aliases": load_json(node.aliases_json, []),
+        "metadata": load_json(node.metadata_json, {}),
+        "created_at": node.created_at, "updated_at": node.updated_at,
+    }
+
+
+def serialize_fact(fact: GraphFact, node: GraphNode | None = None) -> dict[str, Any]:
+    return {
+        "id": fact.id, "logical_key": fact.logical_key,
+        "subject": serialize_node(node) if node else {"id": fact.subject_id},
+        "subject_id": fact.subject_id, "predicate": fact.predicate,
+        "value": load_json(fact.value_json), "status": fact.status,
+        "confidence": fact.confidence, "source": load_json(fact.source_json, {}),
+        "context": load_json(fact.context_json, {}),
+        "recorded_at": fact.recorded_at, "valid_from": fact.valid_from,
+        "valid_to": fact.valid_to, "supersedes_id": fact.supersedes_id,
+    }
+
+
+def initialize_knowledge_graph() -> None:
+    """Import existing assistant knowledge once, without overwriting graph edits."""
+    from .database import SessionLocal
+
+    knowledge_path = PROJECT_ROOT / "app" / "static" / "assistant" / "knowledge" / "knowledge-base.json"
+    if not knowledge_path.is_file():
+        return
+    try:
+        payload = json.loads(knowledge_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+
+    with SessionLocal() as db:
+        imported = 0
+        for entry in payload.get("entries", []):
+            if not isinstance(entry, dict):
+                continue
+            facts = entry.get("facts") if isinstance(entry.get("facts"), dict) else {}
+            name = str(facts.get("name") or facts.get("subject") or entry.get("id") or "").strip()
+            if not name:
+                continue
+            node_id = str((entry.get("concept_refs") or [None])[0] or ("entry:" + str(entry.get("id", ""))))
+            node = db.get(GraphNode, node_id)
+            timestamp = now_iso()
+            if node is None:
+                node = GraphNode(
+                    id=node_id, node_type="entity", name=name,
+                    aliases_json=dump_json([]), metadata_json=dump_json({"entry_id": entry.get("id")}),
+                    created_at=timestamp, updated_at=timestamp,
+                )
+                db.add(node)
+                record_revision(db, "node", node_id, "create", {"name": name, "node_type": "entity"})
+            status = (entry.get("verification") or {}).get("status", "unverified")
+            if status not in ALLOWED_STATUSES:
+                status = "unverified"
+            properties = dict(facts.get("properties") or {})
+            if facts.get("kind") is not None:
+                properties["kind"] = facts["kind"]
+            for predicate, value in properties.items():
+                if not isinstance(value, (str, int, float, bool, type(None))):
+                    continue
+                logical_key = str(entry.get("id", node_id)) + ":" + str(predicate)
+                exists = db.scalar(select(GraphFact.id).where(
+                    GraphFact.logical_key == logical_key, GraphFact.valid_to.is_(None)
+                ))
+                if exists:
+                    continue
+                fact = GraphFact(
+                    logical_key=logical_key, subject_id=node_id, predicate=str(predicate),
+                    value_json=dump_json(value), status=status,
+                    confidence=1.0 if status == "verified" else 0.0,
+                    source_json=dump_json({"type": "knowledge-base", "entry_id": entry.get("id"),
+                                           "review": (entry.get("verification") or {}).get("review")}),
+                    context_json="{}", recorded_at=timestamp, valid_from=timestamp,
+                )
+                db.add(fact)
+                record_revision(db, "fact", logical_key, "import", {
+                    "subject_id": node_id, "predicate": predicate, "value": value, "status": status
+                })
+                imported += 1
+
+            for index, part in enumerate(entry.get("knowledgeParts") or []):
+                if not isinstance(part, dict) or not str(part.get("text") or "").strip():
+                    continue
+                part_status = part.get("status", "unknown")
+                if part_status == "known" and status == "verified":
+                    part_status = "verified"
+                elif part_status not in ALLOWED_STATUSES:
+                    part_status = "unknown"
+                logical_key = str(entry.get("id", node_id)) + ":statement:" + str(index)
+                exists = db.scalar(select(GraphFact.id).where(
+                    GraphFact.logical_key == logical_key, GraphFact.valid_to.is_(None)
+                ))
+                if exists:
+                    continue
+                value = str(part["text"]).strip()
+                db.add(GraphFact(
+                    logical_key=logical_key, subject_id=node_id, predicate="statement",
+                    value_json=dump_json(value), status=part_status,
+                    confidence=1.0 if part_status == "verified" else 0.0,
+                    source_json=dump_json({"type": "knowledge-base", "entry_id": entry.get("id"),
+                                           "part_index": index}),
+                    context_json="{}", recorded_at=timestamp, valid_from=timestamp,
+                ))
+                record_revision(db, "fact", logical_key, "import", {
+                    "subject_id": node_id, "predicate": "statement", "value": value, "status": part_status
+                })
+                imported += 1
+        db.commit()
+
+
+@router.get("/stats")
+def graph_stats(db: Session = Depends(get_db)):
+    from sqlalchemy import func
+    return {
+        "nodes": db.scalar(select(func.count()).select_from(GraphNode)) or 0,
+        "facts": db.scalar(select(func.count()).select_from(GraphFact).where(GraphFact.valid_to.is_(None))) or 0,
+        "relations": db.scalar(select(func.count()).select_from(GraphRelation).where(GraphRelation.valid_to.is_(None))) or 0,
+        "revisions": db.scalar(select(func.count()).select_from(GraphRevision)) or 0,
+    }
+
+
+@router.post("/nodes")
+def create_node(payload: NodeCreate, db: Session = Depends(get_db)):
+    existing = db.get(GraphNode, payload.id)
+    if existing:
+        raise HTTPException(status_code=409, detail="Узел с таким id уже существует.")
+    timestamp = now_iso()
+    node = GraphNode(
+        id=payload.id, node_type=payload.node_type, name=payload.name.strip(),
+        aliases_json=dump_json(payload.aliases), metadata_json=dump_json(payload.metadata),
+        created_at=timestamp, updated_at=timestamp,
+    )
+    db.add(node)
+    record_revision(db, "node", node.id, "create", payload.model_dump())
+    db.commit()
+    return serialize_node(node)
+
+
+@router.post("/facts")
+def create_fact(payload: FactCreate, db: Session = Depends(get_db)):
+    if payload.status not in ALLOWED_STATUSES:
+        raise HTTPException(status_code=422, detail="Неизвестный статус достоверности.")
+    if db.get(GraphNode, payload.subject_id) is None:
+        raise HTTPException(status_code=404, detail="Узел-субъект не найден.")
+    timestamp = now_iso()
+    previous = db.scalar(select(GraphFact).where(
+        GraphFact.logical_key == payload.logical_key, GraphFact.valid_to.is_(None)
+    ).order_by(GraphFact.recorded_at.desc()))
+    if previous:
+        previous.valid_to = timestamp
+    fact = GraphFact(
+        logical_key=payload.logical_key, subject_id=payload.subject_id,
+        predicate=payload.predicate, value_json=dump_json(payload.value),
+        status=payload.status, confidence=payload.confidence,
+        source_json=dump_json(payload.source), context_json=dump_json(payload.context),
+        recorded_at=timestamp, valid_from=payload.valid_from or timestamp,
+        supersedes_id=previous.id if previous else None,
+    )
+    db.add(fact)
+    record_revision(db, "fact", payload.logical_key, "revise" if previous else "create",
+                    payload.model_dump(), payload.actor)
+    db.commit()
+    db.refresh(fact)
+    return serialize_fact(fact, db.get(GraphNode, fact.subject_id))
+
+
+@router.post("/relations")
+def create_relation(payload: RelationCreate, db: Session = Depends(get_db)):
+    if payload.status not in ALLOWED_STATUSES:
+        raise HTTPException(status_code=422, detail="Неизвестный статус достоверности.")
+    if db.get(GraphNode, payload.source_node_id) is None or db.get(GraphNode, payload.target_node_id) is None:
+        raise HTTPException(status_code=404, detail="Один из связанных узлов не найден.")
+    timestamp = now_iso()
+    previous = db.scalar(select(GraphRelation).where(
+        GraphRelation.logical_key == payload.logical_key, GraphRelation.valid_to.is_(None)
+    ).order_by(GraphRelation.recorded_at.desc()))
+    if previous:
+        previous.valid_to = timestamp
+    relation = GraphRelation(
+        logical_key=payload.logical_key, source_node_id=payload.source_node_id,
+        target_node_id=payload.target_node_id, relation_type=payload.relation_type,
+        status=payload.status, confidence=payload.confidence,
+        source_json=dump_json(payload.source), recorded_at=timestamp,
+        valid_from=timestamp, supersedes_id=previous.id if previous else None,
+    )
+    db.add(relation)
+    record_revision(db, "relation", payload.logical_key, "revise" if previous else "create",
+                    payload.model_dump(), payload.actor)
+    db.commit()
+    db.refresh(relation)
+    return {"id": relation.id, "logical_key": relation.logical_key,
+            "source_node_id": relation.source_node_id, "target_node_id": relation.target_node_id,
+            "relation_type": relation.relation_type, "status": relation.status,
+            "confidence": relation.confidence, "recorded_at": relation.recorded_at}
+
+
+@router.post("/query")
+def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
+    query = payload.query.casefold().strip()
+    terms = [term for term in query.split() if len(term) > 1]
+    if not terms:
+        return {"query": payload.query, "facts": [], "relations": [], "matched_nodes": []}
+    nodes = db.scalars(select(GraphNode)).all()
+    matched_nodes = []
+    for node in nodes:
+        searchable = " ".join([node.name, *load_json(node.aliases_json, [])]).casefold()
+        score = sum(1 for term in terms if term in searchable)
+        if score:
+            matched_nodes.append((score / len(terms), node))
+    matched_nodes.sort(key=lambda item: (-item[0], item[1].name))
+    seeds = [node for _, node in matched_nodes[:payload.limit]]
+    visited = {node.id for node in seeds}
+    frontier = set(visited)
+    traversed_relations = []
+    for _ in range(payload.depth):
+        if not frontier:
+            break
+        relations = db.scalars(select(GraphRelation).where(
+            GraphRelation.valid_to.is_(None),
+            GraphRelation.status == "verified" if not payload.include_unverified else GraphRelation.status.in_(ALLOWED_STATUSES),
+        )).all()
+        next_frontier = set()
+        for relation in relations:
+            if relation.source_node_id in frontier or relation.target_node_id in frontier:
+                traversed_relations.append(relation)
+                other = relation.target_node_id if relation.source_node_id in frontier else relation.source_node_id
+                if other not in visited:
+                    visited.add(other)
+                    next_frontier.add(other)
+        frontier = next_frontier
+    fact_query = select(GraphFact).where(
+        GraphFact.subject_id.in_(visited),
+        GraphFact.valid_to.is_(None),
+    )
+    if not payload.include_unverified:
+        fact_query = fact_query.where(GraphFact.status == "verified")
+    facts = db.scalars(fact_query.limit(payload.limit)).all()
+    node_map = {node.id: node for node in db.scalars(select(GraphNode).where(GraphNode.id.in_(visited))).all()}
+    return {
+        "query": payload.query,
+        "matched_nodes": [{"id": node.id, "name": node.name, "score": round(score, 3)}
+                          for score, node in matched_nodes[:payload.limit]],
+        "facts": [serialize_fact(fact, node_map.get(fact.subject_id)) for fact in facts],
+        "relations": [{
+            "id": relation.id, "source_node_id": relation.source_node_id,
+            "target_node_id": relation.target_node_id, "type": relation.relation_type,
+            "status": relation.status, "confidence": relation.confidence,
+        } for relation in traversed_relations[:payload.limit]],
+    }
+
+
+@router.get("/history/{logical_key:path}")
+def graph_history(logical_key: str, db: Session = Depends(get_db)):
+    revisions = db.scalars(select(GraphRevision).where(
+        GraphRevision.entity_key == logical_key
+    ).order_by(GraphRevision.recorded_at.asc())).all()
+    facts = db.scalars(select(GraphFact).where(
+        GraphFact.logical_key == logical_key
+    ).order_by(GraphFact.recorded_at.asc())).all()
+    relations = db.scalars(select(GraphRelation).where(
+        GraphRelation.logical_key == logical_key
+    ).order_by(GraphRelation.recorded_at.asc())).all()
+    return {
+        "logical_key": logical_key,
+        "revisions": [{
+            "entity_type": item.entity_type, "operation": item.operation,
+            "payload": load_json(item.payload_json, {}), "actor": item.actor,
+            "recorded_at": item.recorded_at,
+        } for item in revisions],
+        "facts": [serialize_fact(item, db.get(GraphNode, item.subject_id)) for item in facts],
+        "relations": [{
+            "id": item.id, "source_node_id": item.source_node_id,
+            "target_node_id": item.target_node_id, "relation_type": item.relation_type,
+            "status": item.status, "recorded_at": item.recorded_at,
+            "valid_from": item.valid_from, "valid_to": item.valid_to,
+            "supersedes_id": item.supersedes_id,
+        } for item in relations],
+    }

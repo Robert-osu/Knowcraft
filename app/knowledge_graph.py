@@ -222,6 +222,16 @@ class DerivationCreate(BaseModel):
     actor: str = "assistant"
 
 
+class RelationalDerivationCreate(BaseModel):
+    rule_fact_id: str = Field(min_length=1, max_length=36)
+    premise_fact_ids: list[str] = Field(min_length=1, max_length=32)
+    bindings: dict[str, Any]
+    source: dict[str, Any] = Field(default_factory=dict)
+    verification_question: str | None = Field(default=None, min_length=8, max_length=600)
+    verification_rationale: str = Field(default="", max_length=1000)
+    actor: str = "assistant"
+
+
 class VerificationPromptCreate(BaseModel):
     derivation_id: str = Field(min_length=1, max_length=36)
     question: str = Field(min_length=8, max_length=600)
@@ -1412,6 +1422,149 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
         "proof": proof,
         "verification_prompt_id": verification_prompt.id if verification_prompt else None,
     }
+
+@router.post("/derivations/relational", status_code=201)
+def create_relational_derivation(
+    payload: RelationalDerivationCreate,
+    db: Session = Depends(get_db),
+):
+    """Persist one exact variable substitution as a provenance-backed derivation."""
+    rule_fact = db.get(GraphFact, payload.rule_fact_id)
+    if (rule_fact is None or rule_fact.predicate != "logical_rule"
+            or rule_fact.status != "verified" or rule_fact.valid_to is not None):
+        raise HTTPException(status_code=409, detail="Требуется активное подтверждённое логическое правило.")
+    rule_value = load_json(rule_fact.value_json, {})
+    pattern = rule_value.get("pattern") if isinstance(rule_value, dict) else None
+    if not isinstance(pattern, dict):
+        raise HTTPException(status_code=422, detail="Правило не содержит relational pattern.")
+    premise_ids = list(dict.fromkeys(payload.premise_fact_ids))
+    if len(premise_ids) != len(payload.premise_fact_ids):
+        raise HTTPException(status_code=422, detail="Предпосылки не должны повторяться.")
+    premises = [db.get(GraphFact, fact_id) for fact_id in premise_ids]
+    if any(item is None or item.status != "verified" or item.valid_to is not None for item in premises):
+        raise HTTPException(status_code=409, detail="Все предпосылки должны быть подтверждены и актуальны.")
+
+    fact_records = [{
+        "id": item.id, "subject_id": item.subject_id, "predicate": item.predicate,
+        "value": load_json(item.value_json), "status": item.status, "valid_to": item.valid_to,
+    } for item in premises]
+    try:
+        matches = match_relation_rule({
+            "premises": pattern.get("premises"),
+            "conclusion": pattern.get("conclusion"),
+        }, fact_records, max_matches=100)
+    except FormulaValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    match = next((item for item in matches
+                  if item["premise_fact_ids"] == premise_ids
+                  and item["bindings"] == payload.bindings), None)
+    if match is None:
+        raise HTTPException(status_code=409, detail="Подстановка не подтверждается указанными фактами.")
+    conclusion = match["conclusion"]
+    subject_id = conclusion["subject_id"]
+    predicate = conclusion["predicate"]
+    value = conclusion["value"]
+    if not isinstance(subject_id, str) or db.get(GraphNode, subject_id) is None:
+        raise HTTPException(status_code=404, detail="Узел заключения не найден.")
+    if not isinstance(predicate, str) or not predicate or len(predicate) > 160:
+        raise HTTPException(status_code=422, detail="Некорректный predicate заключения.")
+
+    rule_id = str(rule_value.get("rule_id") or rule_fact.logical_key)
+    identity = dump_json({
+        "rule_fact_id": rule_fact.id, "bindings": payload.bindings,
+        "conclusion": conclusion,
+    })
+    stable_id = str(uuid.uuid5(uuid.NAMESPACE_URL, identity))
+    logical_key = ("derived-relational:" + stable_id)[:240]
+    timestamp = now_iso()
+    fact = db.scalar(select(GraphFact).where(
+        GraphFact.logical_key == logical_key,
+        GraphFact.valid_to.is_(None),
+    ).order_by(GraphFact.recorded_at.desc()))
+    if fact is None:
+        fact = GraphFact(
+            logical_key=logical_key, subject_id=subject_id, predicate=predicate,
+            value_json=dump_json(value), status="verified",
+            confidence=min([rule_fact.confidence, *[item.confidence for item in premises]]),
+            source_json=dump_json({
+                "type": "logical-derivation", "rule_fact_id": rule_fact.id,
+                "rule_id": rule_id, "source": payload.source,
+            }),
+            context_json="{}", recorded_at=timestamp,
+        )
+        db.add(fact)
+        db.flush()
+    elif fact.subject_id != subject_id or fact.predicate != predicate or fact.value_json != dump_json(value):
+        raise HTTPException(status_code=409, detail="Ключ вывода уже занят несовместимым фактом.")
+
+    watched_ids = list(dict.fromkeys([rule_fact.id, *premise_ids]))
+    if _would_create_dependency_cycle(db, fact.id, watched_ids):
+        raise HTTPException(status_code=409, detail="Создание вывода образует цикл зависимостей.")
+    existing = db.scalars(select(GraphDerivation).where(
+        GraphDerivation.derived_fact_id == fact.id,
+        GraphDerivation.rule_fact_id == rule_fact.id,
+        GraphDerivation.active.is_(True),
+    )).all()
+    for derivation in existing:
+        proof = load_json(derivation.proof_json, {})
+        if (load_json(derivation.premise_fact_ids_json, []) == premise_ids
+                and proof.get("bindings") == payload.bindings
+                and proof.get("kind") == "relational-rule"):
+            prompt = db.scalar(select(GraphVerificationPrompt).where(
+                GraphVerificationPrompt.derivation_id == derivation.id
+            ).order_by(GraphVerificationPrompt.created_at.desc()))
+            return {
+                "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
+                "derivation_id": derivation.id, "rule_fact_id": rule_fact.id,
+                "premise_fact_ids": premise_ids, "proof": proof,
+                "verification_prompt_id": prompt.id if prompt else None, "reused": True,
+            }
+
+    proof = {
+        "kind": "relational-rule", "status": "entailed",
+        "rule_fact_id": rule_fact.id, "rule_id": rule_id,
+        "pattern": pattern, "bindings": payload.bindings,
+        "premise_fact_ids": premise_ids, "conclusion": conclusion,
+    }
+    derivation = GraphDerivation(
+        derived_fact_id=fact.id, expression_json=dump_json(conclusion),
+        rule_fact_id=rule_fact.id, premise_fact_ids_json=dump_json(premise_ids),
+        proof_json=dump_json(proof), active=True, recorded_at=timestamp,
+    )
+    db.add(derivation)
+    db.flush()
+    for premise_id in watched_ids:
+        db.add(GraphDependency(derivation_id=derivation.id, premise_fact_id=premise_id))
+    db.flush()
+    prompt = GraphVerificationPrompt(
+        derivation_id=derivation.id, target_fact_id=fact.id,
+        question=(payload.verification_question or
+                  "Соответствует ли этот вывод твоим наблюдениям? Если нет, расскажи, что именно расходится.").strip(),
+        rationale=payload.verification_rationale.strip(),
+        status="pending", created_at=timestamp,
+    )
+    db.add(prompt)
+    db.flush()
+    record_revision(db, "verification_prompt", prompt.id, "created", {
+        "derivation_id": derivation.id, "target_fact_id": fact.id,
+        "question": prompt.question, "rationale": prompt.rationale, "status": "pending",
+    }, payload.actor)
+    record_revision(db, "fact", fact.logical_key, "derive_relational", {
+        "fact_id": fact.id, "derivation_id": derivation.id,
+        "rule_fact_id": rule_fact.id, "premise_fact_ids": premise_ids,
+        "bindings": payload.bindings, "conclusion": conclusion, "proof": proof,
+    }, payload.actor)
+    recalculate_derived_facts(db, set(watched_ids))
+    db.commit()
+    db.refresh(fact)
+    return {
+        "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
+        "derivation_id": derivation.id, "rule_fact_id": rule_fact.id,
+        "premise_fact_ids": premise_ids, "watched_fact_ids": watched_ids,
+        "bindings": payload.bindings, "proof": proof,
+        "verification_prompt_id": prompt.id,
+    }
+
 
 @router.get("/derivations/{fact_id}")
 def get_fact_derivations(fact_id: str, db: Session = Depends(get_db)):

@@ -98,6 +98,14 @@
     });
   }
 
+  function mkModCN(noun, modifier) {
+    if (noun?.category !== "CN" || !["AP", "PP"].includes(modifier?.category)) return null;
+    return node("CN", {
+      ...noun,
+      postModifiers: Object.freeze([...(noun.postModifiers || []), modifier])
+    });
+  }
+
   function mkNP(source, options = {}) {
     if (source?.category === "NP") {
       return node("NP", {
@@ -339,6 +347,13 @@
       if (!complement) return null;
       realized += " " + [item.frame.preposition, complement].filter(Boolean).join(" ");
     }
+    for (const modifier of np.cn?.postModifiers || []) {
+      const text = modifier.category === "PP"
+        ? await realizePP(modifier)
+        : await root.syntaxGenerator?.realizeAP(modifier, np.agreement, targetCase);
+      if (!text) return null;
+      realized += " " + text;
+    }
     return realized;
   }
 
@@ -346,7 +361,7 @@
     categories: Object.freeze([...CATEGORIES]),
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkN2, mkCN, mkComplN2, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
+    mkN, mkA, mkN2, mkCN, mkComplN2, mkModCN, mkNP, mkConjNP, mkPrep, mkPP, mkAdv,
     mkV, mkV2, mkV3, mkVP, mkConjVP, mkConjS, mkAP, mkConjAP, mkComp, mkCl, mkS,
     realizeNP, realizePP
   });

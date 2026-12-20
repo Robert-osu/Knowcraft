@@ -300,7 +300,8 @@
         : question.predicate;
       const predicate = await realizeVerbPhrase(predicateStructure, agreement);
       if (!predicate) return null;
-      return capitalize([questionWord, subject === questionWord ? "" : subject, predicate].filter(Boolean).join(" ")) + "?";
+      const questionText = [questionWord, subject === questionWord ? "" : subject, predicate].filter(Boolean).join(" ");
+      return embedded ? questionText : capitalize(questionText) + "?";
     }
 
     const clause = structure?.category === "S" ? structure.clause

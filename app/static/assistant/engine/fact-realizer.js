@@ -393,16 +393,19 @@
     if (typeFact) {
       const typePhrase = await realizeStructuredPhrase(typeFact.object);
       if (!typePhrase) return null;
-      if (perspective === "first_person") {
-        let definition = typePhrase;
-        if (membership) {
-          const membershipPhrase = await realizeStructuredPhrase(membership.object);
-          if (membershipPhrase) definition += " " + membershipPhrase;
-        }
-        clauses.push("Я — " + definition + ".");
-      } else {
-        clauses.push(String(subject.name || "Сущность") + " — " + typePhrase + ".");
+      let definition = typePhrase;
+      if (perspective === "first_person" && membership) {
+        const membershipPhrase = await realizeStructuredPhrase(membership.object);
+        if (membershipPhrase) definition += " " + membershipPhrase;
       }
+      const sentence = await root.syntaxGenerator?.realizeSentence({
+        subject: { text: perspective === "first_person" ? "Я" : String(subject.name || "Сущность") },
+        predicate: { text: definition },
+        copula: "dash",
+        punctuation: "."
+      });
+      if (!sentence) return null;
+      clauses.push(sentence);
       selected.push(typeFact);
       if (membership) selected.push(membership);
     }

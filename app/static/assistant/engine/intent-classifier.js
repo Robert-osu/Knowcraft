@@ -175,9 +175,19 @@
 
 
 
+  // Explicit recall is a conversational speech act, never an executable game command.
+  function isMemoryRecallRequest(text) {
+    const value = normalizeText(text);
+    return /^(?:помнишь|вспомни) (?:ли )?(?:о чем|про что) (?:мы )?(?:говорили|общались|беседовали|обсуждали)$/.test(value)
+      || /^(?:о чем|про что) (?:мы )?(?:говорили|общались|беседовали|обсуждали|договорились)$/.test(value)
+      || /^что (?:мы )?(?:обсуждали|решили|договорились)$/.test(value)
+      || /^что я (?:тебе )?(?:говорил|рассказывал)(?: про .+| о .+)?$/.test(value)
+      || /^что ты помнишь (?:обо мне|из наших разговоров)$/.test(value);
+  }
+
   root.classifyIntent = async function classifyIntent(value, options = {}) {
     const text = normalizeText(value);
-    // Resolve speech act and game concepts before legacy phrase rules.
+    if (isMemoryRecallRequest(value)) {\n      return { intent: "memory_recall", mode: "conversation", score: 1, margin: 1, method: "explicit-memory-recall" };\n    }\n    // Resolve speech act and game concepts before legacy phrase rules.
     // A modal ability question is never treated as permission to execute.
     const ontologyRequest = await commandRouter.resolveOntologyMiningRequest(value);
     if (ontologyRequest) return ontologyRequest;
@@ -193,7 +203,7 @@
       };
     }
     // Classify information-seeking language before attempting command parsing.
-    const informationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|какими|какое|кто|чем|кем|куда|откуда|можно ли|можешь ли|можешь|сможешь ли|сможешь|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)\b/.test(text);
+    const informationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|какими|какое|кто|чем|кем|куда|откуда|можно ли|можешь ли|можешь|сможешь ли|сможешь|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)(?=$|\\s)/u.test(text);
     // Recognize exact commands before correction so coordinates, saved names,
     // and resource terms are never rewritten unnecessarily.
     const rawMovement = commandRouter.parseMovementCommand(value);

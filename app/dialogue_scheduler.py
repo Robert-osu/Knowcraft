@@ -18,6 +18,13 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
 
 
+class ThoughtResult(Base):
+    __tablename__ = "assistant_thought_results"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    result_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), index=True, nullable=False)
+
+
 class DialogueInbox(Base):
     __tablename__ = "assistant_dialogue_inbox"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -145,6 +152,20 @@ def enqueue_claims(payload: DialogueSubmission, db: Session = Depends(get_db)):
                              state="pending", created_at=now_iso()))
         db.commit()
     return {"id": key, "state": existing.state if existing else "pending"}
+
+
+@router.get("/thought-results")
+def get_thought_results(limit: int = 10, db: Session = Depends(get_db)):
+    """Return raw structured results from completed background thought tasks."""
+    bounded_limit = max(1, min(int(limit), 50))
+    rows = db.scalars(
+        select(ThoughtResult).order_by(ThoughtResult.created_at.desc(), ThoughtResult.id.desc())
+        .limit(bounded_limit)
+    ).all()
+    return {"results": [{
+        "id": row.id, "created_at": row.created_at,
+        "result": load_json(row.result_json, {}),
+    } for row in reversed(rows)]}
 
 
 @router.get("/dialogue-claims/{submission_id}")
@@ -349,21 +370,22 @@ def enqueue_dialogue_evidence(
 
 
 def process_one_claim_batch() -> bool:
-    """One bounded batch per step; inbox and graph commit atomically."""
+    """Persist claims and the exact structured outcome of this background step."""
     with SessionLocal() as db:
         item = db.scalar(select(DialogueInbox).where(DialogueInbox.state == "pending")
                          .order_by(DialogueInbox.created_at, DialogueInbox.id).limit(1))
         if item is None:
             return True
         payload = load_json(item.payload_json, {})
+        claim_results = []
         for index, claim in enumerate(payload["claims"]):
             subject = claim["subject"]
-            # Keep claims distinct from curated entities; never promote a user assertion.
             concept_id = claim.get("subjectConceptId")
             node = db.get(GraphNode, concept_id) if concept_id else None
             node_id = node.id if node else "dialogue-subject:" + hashlib.sha256(subject.casefold().encode()).hexdigest()
             if node is None:
                 node = db.get(GraphNode, node_id)
+            node_created = node is None
             if node is None:
                 node = GraphNode(id=node_id, node_type="dialogue_subject", name=subject,
                                  aliases_json="[]", metadata_json=dump_json({
@@ -375,6 +397,10 @@ def process_one_claim_batch() -> bool:
                 db.flush()
             fact_id = str(uuid.uuid5(uuid.UUID(item.id), str(index)))
             if db.get(GraphFact, fact_id) is not None:
+                claim_results.append({
+                    "claim": claim, "action": "already_exists", "fact_id": fact_id,
+                    "subject_node_id": node_id, "subject_node_created": node_created,
+                })
                 continue
             fact = GraphFact(id=fact_id, logical_key="dialogue:" + fact_id,
                              subject_id=node_id, predicate=claim["predicate"],
@@ -400,8 +426,27 @@ def process_one_claim_batch() -> bool:
             db.add(fact)
             record_revision(db, "fact", fact.logical_key, "add_dialogue_claim",
                             {"fact_id": fact_id, "claim": claim, "status": "unverified"}, "dialogue")
+            claim_results.append({
+                "claim": claim, "action": "created", "fact_id": fact_id,
+                "subject_node_id": node_id, "subject_node_created": node_created,
+                "fact_status": "unverified", "confidence": 0.0,
+            })
         item.state = "processed"
         item.processed_at = now_iso()
+        raw_result = {
+            "task": "dialogue-inbox",
+            "submission_id": payload.get("submission_id"),
+            "inbox_id": item.id,
+            "state": item.state,
+            "processed_at": item.processed_at,
+            "claims_received": len(payload.get("claims", [])),
+            "claims": claim_results,
+        }
+        db.add(ThoughtResult(
+            id=str(uuid.uuid4()),
+            result_json=dump_json(raw_result),
+            created_at=item.processed_at,
+        ))
         db.commit()
     return False
 

@@ -49,7 +49,7 @@
 
   versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
   versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=morphology-engine-3");
-  versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-1");
+  versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-2");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-34");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-6");

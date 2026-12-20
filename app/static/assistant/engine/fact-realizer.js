@@ -760,11 +760,91 @@
     return root.morphologyEngine.realizePhrase(parts);
   }
 
+  async function buildLogicExplanation(proofTree, realizeAtom) {
+    if (!proofTree || typeof proofTree !== "object" || typeof realizeAtom !== "function") return null;
+
+    async function realizeNode(node) {
+      if (!node || typeof node !== "object") return null;
+      if (node.type === "atom") {
+        const realized = await realizeAtom(node);
+        const text = typeof realized === "string" ? realized : realized?.text;
+        if (!String(text || "").trim()) return null;
+        return {
+          type: "atom",
+          truth: node.truth || "unknown",
+          text: String(text).trim(),
+          factProvenance: Array.isArray(realized?.factProvenance)
+            ? realized.factProvenance
+            : [node.fact_id].filter(Boolean)
+        };
+      }
+
+      if (node.type === "not") {
+        const child = await realizeNode(node.child);
+        if (!child) return null;
+        return {
+          type: "not",
+          truth: node.truth || "unknown",
+          text: "не (" + child.text + ")",
+          factProvenance: child.factProvenance
+        };
+      }
+
+      if (node.type !== "and" && node.type !== "or") return null;
+      const children = Array.isArray(node.children) ? node.children : [];
+      const selectedIndexes = Array.isArray(node.relevant_children)
+        ? node.relevant_children
+        : children.map((_, index) => index);
+      const realizedChildren = [];
+      for (const index of selectedIndexes) {
+        if (!Number.isInteger(index) || index < 0 || index >= children.length) continue;
+        const child = await realizeNode(children[index]);
+        if (child) realizedChildren.push(child);
+      }
+      if (!realizedChildren.length) return null;
+      const separator = node.type === "and" ? " и " : " или ";
+      return {
+        type: node.type,
+        truth: node.truth || "unknown",
+        text: realizedChildren.map(item => item.text).join(separator),
+        factProvenance: [...new Set(realizedChildren.flatMap(item => item.factProvenance))]
+      };
+    }
+
+    const realized = await realizeNode(proofTree);
+    if (!realized) return null;
+    const truthLabels = {
+      true: "Логический вывод подтверждается",
+      false: "Логический вывод опровергается",
+      unknown: "Логический вывод пока нельзя подтвердить"
+    };
+    const prefix = truthLabels[realized.truth] || truthLabels.unknown;
+    return {
+      text: prefix + ": " + realized.text + ".",
+      generated: true,
+      generationMethod: "fact-realizer-logical-proof",
+      questionType: "logical-explanation",
+      knownParts: realized.factProvenance.length,
+      unknownParts: realized.truth === "unknown" ? 1 : 0,
+      partial: realized.truth === "unknown",
+      answerPlan: {
+        truth: realized.truth,
+        proofTree,
+        realizedTree: realized
+      },
+      factProvenance: realized.factProvenance,
+      validation: {
+        status: "proof-tree-grounded",
+        reason: "atomic-claims-realized-through-existing-fact-generator"
+      }
+    };
+  }
+
   function buildKnowledgeGapAnswer(question) {
     const request = String(question || "").replace(/\s+/g, " ").trim().slice(0, 180);
     if (!request) return "Ответ не сформирован: в подтверждённых фактах не нашлось подходящих сведений.";
     return "По запросу «" + request + "» генератор не нашёл достаточных подтверждённых фактов, чтобы составить ответ.";
   }
 
-  root.factRealizer = Object.freeze({ buildFactAnswer, buildConversationalAnswer, buildLiveWorldAnswer, buildUnverifiedCandidate, realizePhrase, buildKnowledgeGapAnswer });
+  root.factRealizer = Object.freeze({ buildFactAnswer, buildConversationalAnswer, buildLiveWorldAnswer, buildUnverifiedCandidate, buildLogicExplanation, realizePhrase, buildKnowledgeGapAnswer });
 })();

@@ -536,11 +536,16 @@
       const dialogueContext = root.conversationMemory?.getContext?.(understoodQuestion) || {};
       let extractedMeaning = { entities: [], concepts: [], unresolved: [] };
       try {
-        const ontology = typeof root.loadGameOntology === "function"
-          ? await root.loadGameOntology() : null;
+        const [ontology, relationSemantics] = await Promise.all([
+          typeof root.loadGameOntology === "function" ? root.loadGameOntology() : null,
+          typeof root.loadRelationSemantics === "function" ? root.loadRelationSemantics() : null
+        ]);
         const ontologyRegistry = root.knowledgeSchema?.buildRegistry({ entries: [] }, ontology);
         extractedMeaning = root.knowledgeSchema?.extractMeaning(ontologyRegistry, understoodQuestion)
           || extractedMeaning;
+        extractedMeaning.relations = root.knowledgeSchema?.extractRelationCandidates(
+          extractedMeaning, understoodQuestion, relationSemantics
+        ) || [];
       } catch (error) {
         console.warn("[Knowcraft assistant] Could not extract ontology mentions:", error);
       }
@@ -556,6 +561,7 @@
         meaning: {
           entities: extractedMeaning.entities,
           concepts: extractedMeaning.concepts,
+          relations: extractedMeaning.relations || [],
           unresolved: extractedMeaning.unresolved
         },
         interpretation: {
@@ -594,6 +600,7 @@
           entityCount: semanticMessage.meaning.entities.length,
           conceptCount: semanticMessage.meaning.concepts.length,
           unresolvedMeaningCount: semanticMessage.meaning.unresolved.length,
+          relationCandidateCount: semanticMessage.meaning.relations.length,
           contextTurnCount: semanticMessage.context.relatedTurns.length
         } : null
       });

@@ -123,6 +123,18 @@ async function run() {
   assert.equal(v3.complements.length, 2);
   assert.equal(v3.complements[0].case, "accusative");
   assert.equal(v3.complements[1].case, "dative");
+  const letter = grammar.mkNP(grammar.mkCN(grammar.mkN("письмо", lexicon.письмо), []), {
+    grammaticalCase: "accusative"
+  });
+  const recipient = grammar.mkNP(grammar.mkCN(grammar.mkN("робот", lexicon.робот), []), {
+    grammaticalCase: "dative"
+  });
+  const sender = grammar.mkNP({ text: "Я", grammaticalCase: "nominative", agreement: { person: 1, number: "singular" } });
+  const transferVP = grammar.mkVP(v3, [letter, recipient]);
+  const transferSentence = await window.KnowcraftAssistant.syntaxGenerator.realizeStructure(
+    grammar.mkS(grammar.mkCl(sender, transferVP))
+  );
+  assert.equal(transferSentence, "Я передаю письмо роботу.");
 
   const unknown = await planner.realizeMeaning({
     entities: [{ conceptId: "complex" }],

@@ -161,6 +161,12 @@
     return null;
   }
 
+  // Preserve the intended activity question when a common typo is corrected
+  // into a different valid Russian word (e.g. "что далешь" -> "что даешь").
+  function isAssistantActivityQuestion(text) {
+    return /^(?:что|че|чо) (?:ты )?(?:делаешь|делаеш|делешь|далешь)$/.test(text);
+  }
+
 
   const commandRouter = root.commandRouter;
 
@@ -254,7 +260,8 @@
       };
     }
 
-    const directIntent = findDirectIntent(text) || findDirectIntent(classifiedText) || findDirectIntent(morphologyText);
+    const directIntent = findDirectIntent(text) || findDirectIntent(classifiedText) || findDirectIntent(morphologyText)
+      || (isAssistantActivityQuestion(text) ? "small_talk" : null);
     if (directIntent) {
       return {
         intent: directIntent,
@@ -262,7 +269,9 @@
         score: 1, margin: 1,
         method: correction.corrections?.length ? "symspell+phrase" : "phrase",
         morphologyText,
-        correctedText: options.contextText || (correction.corrections?.length ? correction.text : undefined),
+        correctedText: directIntent === "small_talk" && isAssistantActivityQuestion(text)
+          ? "что делаешь"
+          : options.contextText || (correction.corrections?.length ? correction.text : undefined),
         corrections: correction.corrections || []
       };
     }

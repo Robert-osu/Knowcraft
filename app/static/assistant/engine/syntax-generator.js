@@ -361,20 +361,32 @@
 
   async function realizeParticiple(participle, agreement = {}, grammaticalCase = "nominative") {
     if (participle?.category !== "Participle") return null;
-    const features={
-      case:grammaticalCase,
-      number:agreement.number||"singular",
-      gender:agreement.gender||"masculine",
-      animate:agreement.animacy==="animate"
-    };
-    if(participle.lemma){
-      const morphology=root.morphologyEngine;
-      if(typeof morphology?.inflect!=="function")return null;
-      return morphology.inflect(participle.lemma,{partOfSpeech:"adjective",...features});
-    }
+    const features={case:grammaticalCase,number:agreement.number||"singular",gender:agreement.gender||"masculine",animate:agreement.animacy==="animate"};
     const morphology=root.morphologyEngine;
-    if(typeof morphology?.inflectDerivedVerbForm!=="function"||!participle.sourceVerb)return null;
-    return morphology.inflectDerivedVerbForm(participle.sourceVerb,participle.form,features);
+    let base=null;
+    if(participle.lemma){
+      if(typeof morphology?.inflect!=="function")return null;
+      base=await morphology.inflect(participle.lemma,{partOfSpeech:"adjective",...features});
+    }else{
+      if(typeof morphology?.inflectDerivedVerbForm!=="function"||!participle.sourceVerb)return null;
+      base=await morphology.inflectDerivedVerbForm(participle.sourceVerb,participle.form,features);
+    }
+    if(!base)return null;
+    const grammar=root.russianGrammar,dependents=[];
+    for(const item of participle.dependents||[]){
+      let text=null;
+      if(item.category==="NP")text=await grammar?.realizeNP?.(item,item.grammaticalCase||"nominative");
+      else if(item.category==="PP")text=await grammar?.realizePP?.(item);
+      else if(item.category==="Adv")text=await realizeAdverb(item);
+      if(!text)return null;
+      dependents.push(text);
+    }
+    for(const item of participle.adverbials||[]){
+      const text=item.category==="PP"?await grammar?.realizePP?.(item):await realizeAdverb(item);
+      if(!text)return null;
+      dependents.push(text);
+    }
+    return [base,...dependents].join(" ");
   }
 
   async function realizeRelativeClause(relativeClause, antecedentAgreement = {}) {

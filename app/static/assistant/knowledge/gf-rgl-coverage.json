@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 28,
+  "version": 29,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,7 +135,7 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 9,
+      "version": 10,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
@@ -161,7 +161,10 @@
         "explicit participle lemmas and exact short passive forms",
         "productive active-present participle generation from generated third-person plural present forms",
         "full and short passive participle inflection",
-        "participle realization with noun gender, number, case and animacy agreement"
+        "participle realization with noun gender, number, case and animacy agreement",
+        "participle nodes retain licensed verb complements and adverbials",
+        "active participial phrases realize verb dependents; passive phrases omit the promoted accusative object",
+        "postpositive participial phrases attach to CN/NP with comma-boundary metadata"
       ]
     }
   },
@@ -292,6 +295,18 @@
         "Productive active-present generation is limited to verbs with usable present principal parts; irregular stems still need explicit lexical overrides.",
         "Passive-past generation still requires explicit participle data or supported transitive conjugation metadata.",
         "Participial modifiers are supported; full participial clauses, punctuation and syntactic attachment are not implemented."
+      ]
+    },
+    {
+      "version": 29,
+      "modules": [
+        "Russian syntax / participial phrases / NP integration"
+      ],
+      "summary": "Participles built from completed VPs retain dependent complements and adverbials. Passive participles omit the promoted accusative object; active participles retain their objects. Realization renders dependent NPs, PPs and adverbs, and postpositive participial phrases carry separation metadata.",
+      "limitations": [
+        "Supports participial modifiers inside CN/NP, not unrestricted finite participial clauses or independent clause coordination.",
+        "Passive agent and other oblique dependents must be supplied explicitly with their correct case; roles are not inferred from arbitrary text.",
+        "Comma metadata marks the left boundary of a postpositive participial phrase; final punctuation remains the enclosing sentence's responsibility."
       ]
     }
   ]

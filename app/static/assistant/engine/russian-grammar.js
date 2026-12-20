@@ -485,10 +485,13 @@
     const result = mkAdvNP(nounPhrase, adverb);
     return result ? node("NP", { ...result, postModifiers: Object.freeze(result.postModifiers.map(item => Object.freeze({ ...item, extended: true }))) }) : null;
   }
-  function mkPPartNP(nounPhrase, transitiveVerb) {
-    if (nounPhrase?.category !== "NP" || transitiveVerb?.category !== "V2") return null;
-    const participle = mkParticiple(transitiveVerb, { form: "passive-past" });
-    return participle ? node("NP", { ...nounPhrase, postModifiers: Object.freeze([...(nounPhrase.postModifiers || []), participle]) }) : null;
+  function mkPPartNP(nounPhrase, transitiveVerb, options = {}) {
+    const sourceVerb = transitiveVerb?.category === "VP" ? transitiveVerb.verb : transitiveVerb;
+    if (nounPhrase?.category !== "NP" || sourceVerb?.category !== "V2") return null;
+    const participle = mkParticiple(transitiveVerb, { ...options, form: "passive-past" });
+    if (!participle) return null;
+    const attached = Object.freeze({ ...participle, extended: true });
+    return node("NP", { ...nounPhrase, postModifiers: Object.freeze([...(nounPhrase.postModifiers || []), attached]) });
   }
   function mkRelNP(nounPhrase, relativeClause) {
     if (nounPhrase?.category !== "NP" || !["RCl", "RS"].includes(relativeClause?.category)) return null;
@@ -549,11 +552,23 @@
     return node("CN", { ...noun, relativeClauses: Object.freeze([...(noun.relativeClauses || []), relativeClause]) });
   }
   function mkParticiple(verb, options = {}) {
-    const lexicalVerb = verb?.category === "V" ? verb : verb?.verb?.category === "V" ? verb.verb : null;
+    const sourcePhrase = verb?.category === "VP" ? verb : null;
+    const verbFrame = sourcePhrase?.verb || verb;
+    const lexicalVerb = verbFrame?.category === "V" ? verbFrame : verbFrame?.verb?.category === "V" ? verbFrame.verb : null;
     const form = options.form || "active-present";
     const allowed = new Set(["active-present", "active-past", "passive-present", "passive-past"]);
     if (!lexicalVerb || !allowed.has(form)) return null;
+    const frameComplements = verbFrame?.complements || [];
+    const phraseComplements = sourcePhrase?.complements || [];
+    const inheritedComplements = phraseComplements.filter((item, index) =>
+      !(form.startsWith("passive") && frameComplements[index]?.case === "accusative")
+    );
+    const dependents = [...inheritedComplements, ...(options.dependents || [])];
+    const adverbials = [...(sourcePhrase?.adverbials || []), ...(options.adverbials || [])];
+    if (dependents.some(item => !["NP", "PP", "Adv"].includes(item?.category))
+      || adverbials.some(item => !["Adv", "PP"].includes(item?.category))) return null;
     const lemma = normalize(options.lemma || lexicalVerb.participles?.[form] || "");
+    const extended = options.extended ?? (dependents.length > 0 || adverbials.length > 0);
     return node("Participle", {
       lemma: lemma || null,
       sourceVerb: lexicalVerb.lemma,
@@ -561,15 +576,21 @@
       voice: form.startsWith("active") ? "active" : "passive",
       tense: form.endsWith("present") ? "present" : "past",
       reflexive: Boolean(options.reflexive ?? lexicalVerb.reflexive),
+      dependents: Object.freeze(dependents.slice()),
+      adverbials: Object.freeze(adverbials.slice()),
+      extended: Boolean(extended),
       features: normalizeFeatures({ voice: form.startsWith("active") ? "active" : "passive" })
     });
   }
 
   function mkModCN(noun, modifier) {
     if (noun?.category !== "CN" || !["AP", "PP", "Participle"].includes(modifier?.category)) return null;
+    const attached = modifier.category === "Participle" && modifier.extended !== true
+      && ((modifier.dependents || []).length > 0 || (modifier.adverbials || []).length > 0)
+      ? Object.freeze({ ...modifier, extended: true }) : modifier;
     return node("CN", {
       ...noun,
-      postModifiers: Object.freeze([...(noun.postModifiers || []), modifier])
+      postModifiers: Object.freeze([...(noun.postModifiers || []), attached])
     });
   }
 

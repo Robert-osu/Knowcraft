@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import SessionLocal
+from .logic_engine import FormulaValidationError, match_relation_rule
 from .knowledge_graph import (
     GraphFact, GraphNode, ALLOWED_STATUSES, dump_json, load_json, now_iso,
     normalize_formula_expression, validate_formula_expression, record_revision,
@@ -103,54 +104,70 @@ def import_curated_logical_rules() -> dict[str, int]:
                 continue
             rule_id = str(item.get("id") or "").strip()
             expression_raw = item.get("expression")
+            pattern_raw = item.get("pattern")
             conclusion_raw = item.get("conclusion")
             review = item.get("review") if isinstance(item.get("review"), dict) else {}
+            relational = isinstance(pattern_raw, dict)
             if (
                 not rule_id or len(rule_id) > 160 or rule_id in seen
-                or not isinstance(expression_raw, dict)
                 or not isinstance(conclusion_raw, dict)
+                or (relational and expression_raw is not None)
+                or (not relational and not isinstance(expression_raw, dict))
             ):
                 counts["skipped"] += 1
                 continue
             try:
-                resolved_expression = _resolve_stable_fact_keys(expression_raw, db)
-                expression = normalize_formula_expression(resolved_expression)
-                validate_formula_expression(expression, db)
-                subject_id = str(conclusion_raw.get("subject_id") or "").strip()
-                predicate = str(conclusion_raw.get("predicate") or "").strip()
-                if not subject_id or not predicate or len(subject_id) > 180 or len(predicate) > 160:
-                    raise ValueError("Rule conclusion requires subject_id and predicate.")
-                if "value" not in conclusion_raw:
-                    raise ValueError("Rule conclusion requires an explicit value.")
-                conclusion_value = conclusion_raw["value"]
-                claim = {"subject_id": subject_id, "predicate": predicate}
-                if not isinstance(conclusion_value, bool):
-                    claim["value"] = conclusion_value
+                if relational:
+                    match_relation_rule({
+                        "premises": pattern_raw.get("premises"),
+                        "conclusion": conclusion_raw,
+                    }, [], max_matches=1)
+                    expression = None
+                    conclusion = conclusion_raw
+                    references = []
+                else:
+                    resolved_expression = _resolve_stable_fact_keys(expression_raw, db)
+                    expression = normalize_formula_expression(resolved_expression)
+                    validate_formula_expression(expression, db)
+                    subject_id = str(conclusion_raw.get("subject_id") or "").strip()
+                    predicate = str(conclusion_raw.get("predicate") or "").strip()
+                    if not subject_id or not predicate or len(subject_id) > 180 or len(predicate) > 160:
+                        raise ValueError("Rule conclusion requires subject_id and predicate.")
+                    if "value" not in conclusion_raw:
+                        raise ValueError("Rule conclusion requires an explicit value.")
+                    conclusion_value = conclusion_raw["value"]
+                    claim = {"subject_id": subject_id, "predicate": predicate}
+                    if not isinstance(conclusion_value, bool):
+                        claim["value"] = conclusion_value
 
-                def contains_claim(node: dict[str, Any]) -> bool:
-                    if node.get("type") == "atom":
-                        return node.get("claim") == claim
-                    if node.get("type") == "not":
-                        return contains_claim(node["child"])
-                    return any(contains_claim(child) for child in node.get("children", []))
+                    def contains_claim(node: dict[str, Any]) -> bool:
+                        if node.get("type") == "atom":
+                            return node.get("claim") == claim
+                        if node.get("type") == "not":
+                            return contains_claim(node["child"])
+                        return any(contains_claim(child) for child in node.get("children", []))
 
-                if not contains_claim(expression):
-                    raise ValueError("Rule expression must explicitly contain its declared conclusion.")
-                conclusion = {
-                    "subject_id": subject_id,
-                    "predicate": predicate,
-                    "value": conclusion_value,
-                }
-            except Exception:
+                    if not contains_claim(expression):
+                        raise ValueError("Rule expression must explicitly contain its declared conclusion.")
+                    conclusion = {
+                        "subject_id": subject_id,
+                        "predicate": predicate,
+                        "value": conclusion_value,
+                    }
+                    references = _fact_references(expression)
+            except (Exception, FormulaValidationError):
                 counts["skipped"] += 1
                 continue
             seen.add(rule_id)
 
-            references = _fact_references(expression)
             referenced_facts = [db.get(GraphFact, fact_id) for fact_id in references]
-            references_verified = bool(references) and all(
-                fact is not None and fact.status == "verified" and fact.valid_to is None
-                for fact in referenced_facts
+            references_verified = (
+                all(fact is not None and fact.status == "verified" and fact.valid_to is None
+                    for fact in referenced_facts)
+                if relational else bool(references) and all(
+                    fact is not None and fact.status == "verified" and fact.valid_to is None
+                    for fact in referenced_facts
+                )
             )
             review_complete = (
                 review.get("status") == "verified"
@@ -176,14 +193,16 @@ def import_curated_logical_rules() -> dict[str, int]:
             value = {
                 "rule_id": rule_id,
                 "expression": expression,
+                "pattern": pattern_raw if relational else None,
                 "conclusion": conclusion,
-                "schema_version": 2,
+                "schema_version": 3 if relational else 2,
             }
             source = {
                 "type": "curated-logical-rule",
                 "registry": "app/static/assistant/knowledge/logical-rules.json",
                 "review": review,
                 "referenced_fact_ids": references,
+                "rule_type": "relational" if relational else "propositional",
             }
             if existing is None:
                 existing = GraphFact(

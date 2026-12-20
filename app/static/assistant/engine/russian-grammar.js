@@ -1200,24 +1200,53 @@
   async function realizeNP(np, grammaticalCase = null) {
     if (np?.category !== "NP") return null;
     const targetCase = validCase(grammaticalCase || np.grammaticalCase || "nominative");
+    const finishNP = async value => {
+      if (!value) return null;
+      let result = value;
+      for (const predeterminer of np.predeterminers || []) {
+        const form = predeterminer.forms?.[np.agreement.number === "plural" ? "plural" : np.agreement.gender]
+          || predeterminer.forms?.default || predeterminer.lemma;
+        if (!form) return null;
+        result = form + " " + result;
+      }
+      for (const modifier of np.postModifiers || []) {
+        const text = modifier.category === "PP" ? await realizePP(modifier)
+          : modifier.category === "Participle" ? await root.syntaxGenerator?.realizeParticiple(modifier, np.agreement, targetCase)
+          : modifier.category === "Adv" ? modifier.text : null;
+        if (!text) return null;
+        result += (modifier.extended ? ", " : " ") + text;
+      }
+      if (np.countedBy) {
+        const base = result;
+        const count = await realizeDeterminer(np.countedBy, np.countedBy.agreement || {}, targetCase, false);
+        if (!count) return null;
+        result = count + " " + np.partitiveMarker + " " + base;
+      }
+      for (const relativeClause of np.relativeClauses || []) {
+        const text = await root.syntaxGenerator?.realizeRelativeClause(relativeClause, np.agreement);
+        if (!text) return null;
+        result += ", " + text;
+      }
+      return result;
+    };
     if (np.detOnly) {
-      return await realizeDeterminer(np.detOnly, np.agreement, targetCase, np.animate);
+      return finishNP(await realizeDeterminer(np.detOnly, np.agreement, targetCase, np.animate));
     }
     if (np.properName) {
       const form = np.properName.forms?.[targetCase];
-      if (form) return form;
-      return targetCase === "nominative" ? np.properName.text : null;
+      if (form) return finishNP(form);
+      return finishNP(targetCase === "nominative" ? np.properName.text : null);
     }
     if (np.quantity) {
       const value = np.quantity.surface || String(np.quantity.value ?? "");
       const unit = np.unit.text || np.unit.lemma || "";
-      return value && unit ? value + " " + unit : null;
+      return finishNP(value && unit ? value + " " + unit : null);
     }
     if (np.reflexivePronoun) {
-      return ({ nominative: "себя", genitive: "себя", dative: "себе", accusative: "себя", instrumental: "собой", prepositional: "себе" })[targetCase] || null;
+      return finishNP(({ nominative: "себя", genitive: "себя", dative: "себе", accusative: "себя", instrumental: "собой", prepositional: "себе" })[targetCase] || null);
     }
     if (np.pronoun) {
-      return PERSONAL_PRONOUNS[np.pronoun.lemma]?.forms[targetCase] || null;
+      return finishNP(PERSONAL_PRONOUNS[np.pronoun.lemma]?.forms[targetCase] || null);
     }
     if (np.members) {
       const members = [];
@@ -1227,11 +1256,11 @@
         if (!phrase) return null;
         members.push(phrase);
       }
-      return members.slice(0, -1).join(", ") + " " + np.conjunction + " " + members[members.length - 1];
+      return finishNP(members.slice(0, -1).join(", ") + " " + np.conjunction + " " + members[members.length - 1]);
     }
     if (typeof np.text === "string" && np.text.trim()) {
-      return targetCase === "nominative" || np.grammaticalCase === targetCase
-        ? np.text.trim() : null;
+      return finishNP(targetCase === "nominative" || np.grammaticalCase === targetCase
+        ? np.text.trim() : null);
     }
     if (np.cn?.numeral) {
       const phrase = await realizeNumeralCN(np.cn, np.agreement, targetCase, np.animate);
@@ -1318,20 +1347,6 @@
       if (!text) return null;
       realized += " " + text;
     }
-    for (const predeterminer of np.predeterminers || []) {
-      const form = predeterminer.forms?.[np.agreement.number === "plural" ? "plural" : np.agreement.gender]
-        || predeterminer.forms?.default || predeterminer.lemma;
-      if (!form) return null;
-      realized = form + " " + realized;
-    }
-    for (const modifier of np.postModifiers || []) {
-      const text = modifier.category === "PP" ? await realizePP(modifier)
-        : modifier.category === "Participle" ? await root.syntaxGenerator?.realizeParticiple(modifier, np.agreement, targetCase)
-        : modifier.category === "Adv" ? modifier.text
-        : null;
-      if (!text) return null;
-      realized += (modifier.extended ? ", " : " ") + text;
-    }
     for (const apposition of np.cn?.appositions || []) {
       const text = await realizeNP(apposition, targetCase);
       if (!text) return null;
@@ -1342,22 +1357,12 @@
       if (!text) return null;
       realized += ", " + text;
     }
-    if (np.countedBy) {
-      const count = await realizeDeterminer(np.countedBy, np.countedBy.agreement || {}, targetCase, false);
-      if (!count) return null;
-      realized = count + " " + np.partitiveMarker + " " + realized;
-    }
-    for (const relativeClause of np.relativeClauses || []) {
-      const text = await root.syntaxGenerator?.realizeRelativeClause(relativeClause, np.agreement);
-      if (!text) return null;
-      realized += ", " + text;
-    }
     for (const relativeClause of np.cn?.relativeClauses || []) {
       const text = await root.syntaxGenerator?.realizeRelativeClause(relativeClause, np.agreement);
       if (!text) return null;
       realized += ", " + text;
     }
-    return realized;
+    return finishNP(realized);
   }
 
   root.russianGrammar = Object.freeze({

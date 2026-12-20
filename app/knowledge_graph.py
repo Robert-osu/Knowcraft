@@ -2154,6 +2154,71 @@ def add_fact_evidence(fact_id: str, payload: EvidenceCreate, db: Session = Depen
     }
 
 
+def _assess_logic_tree_reliability(
+    db: Session,
+    expression: Any,
+    visiting: set[str],
+    time_sensitive: bool = False,
+) -> dict[str, Any]:
+    """Evaluate reliability through the actual AND/OR/NOT structure."""
+    if not isinstance(expression, dict):
+        return {"score": None, "truth_state": "unknown", "reason": "invalid-expression"}
+    node_type = expression.get("type")
+    if node_type == "atom":
+        fact_id = expression.get("fact_id")
+        if not isinstance(fact_id, str):
+            return {"score": None, "truth_state": "unknown", "reason": "unresolved-atom"}
+        return _assess_fact_reliability_recursive(
+            db, fact_id, visiting.copy(), time_sensitive
+        )
+    if node_type == "not":
+        child = _assess_logic_tree_reliability(
+            db, expression.get("child"), visiting, time_sensitive
+        )
+        truth = child.get("truth_state", "unknown")
+        inverted = {"supported": "refuted", "refuted": "supported"}.get(truth, truth)
+        return {**child, "truth_state": inverted, "combination": "not_same_reliability"}
+    if node_type not in {"and", "or"}:
+        return {"score": None, "truth_state": "unknown", "reason": "unsupported-operator"}
+    children = [
+        _assess_logic_tree_reliability(db, child, visiting.copy(), time_sensitive)
+        for child in expression.get("children", [])
+    ]
+    if not children:
+        return {"score": None, "truth_state": "unknown", "reason": "empty-expression"}
+    supported = [item for item in children if item.get("truth_state") == "supported"
+                 and item.get("score") is not None]
+    refuted = [item for item in children if item.get("truth_state") == "refuted"
+               and item.get("score") is not None]
+    conflicts = [item for item in children if item.get("truth_state") == "conflict"]
+    if node_type == "and":
+        if refuted:
+            truth, score = "refuted", max(item["score"] for item in refuted)
+        elif conflicts:
+            truth, score = "conflict", None
+        elif len(supported) == len(children):
+            truth, score = "supported", min(item["score"] for item in supported)
+        else:
+            truth, score = "unknown", None
+        combination = "and_minimum"
+    else:
+        if supported:
+            truth, score = "supported", max(item["score"] for item in supported)
+        elif conflicts:
+            truth, score = "conflict", None
+        elif len(refuted) == len(children):
+            truth, score = "refuted", min(item["score"] for item in refuted)
+        else:
+            truth, score = "unknown", None
+        combination = "or_maximum"
+    return {
+        "truth_state": truth,
+        "score": score,
+        "combination": combination,
+        "children": children,
+    }
+
+
 def _assess_fact_reliability_recursive(db: Session, fact_id: str,
                                       visiting: set[str] | None = None,
                                       time_sensitive: bool = False) -> dict[str, Any]:
@@ -2210,23 +2275,51 @@ def _assess_fact_reliability_recursive(db: Session, fact_id: str,
         dependency_ids = list(dict.fromkeys(dependency_ids))
         if not dependency_ids:
             continue
-        dependencies = [
-            _assess_fact_reliability_recursive(db, dependency_id, visiting.copy(), time_sensitive)
-            for dependency_id in dependency_ids
-        ]
-        scores = [item.get("score") for item in dependencies]
-        dependencies_support = all(item.get("truth_state") == "supported" for item in dependencies)
-        proof_score = (
-            min(scores)
-            if scores and all(value is not None for value in scores) and dependencies_support
-            else None
+        rule_fact = db.get(GraphFact, derivation.rule_fact_id) if derivation.rule_fact_id else None
+        rule_assessment = (
+            _assess_fact_reliability_recursive(db, rule_fact.id, visiting.copy(), time_sensitive)
+            if rule_fact else None
         )
+        proof_metadata = load_json(derivation.proof_json, {})
+        if proof_metadata.get("kind") == "relational-rule":
+            dependencies = [
+                _assess_fact_reliability_recursive(db, dependency_id, visiting.copy(), time_sensitive)
+                for dependency_id in dependency_ids
+            ]
+            scores = [item.get("score") for item in dependencies]
+            supported = all(item.get("truth_state") == "supported" for item in dependencies)
+            proof_score = min(scores) if scores and all(value is not None for value in scores) and supported else None
+            proof_truth = "supported" if proof_score is not None else "unknown"
+            combination = "and_minimum"
+        else:
+            rule_value = load_json(rule_fact.value_json, {}) if rule_fact else {}
+            rule_expression = rule_value.get("expression") if isinstance(rule_value, dict) else None
+            premise_expression = (
+                _assess_logic_tree_reliability(db, rule_expression, visiting.copy(), time_sensitive)
+                if isinstance(rule_expression, dict) else None
+            )
+            components = [item for item in (rule_assessment, premise_expression) if item is not None]
+            scores = [item.get("score") for item in components]
+            proof_score = (
+                min(scores)
+                if components and all(value is not None for value in scores)
+                    and all(item.get("truth_state") == "supported" for item in components)
+                else None
+            )
+            proof_truth = (
+                "supported" if proof_score is not None
+                else next((item.get("truth_state") for item in components
+                           if item.get("truth_state") in {"refuted", "conflict"}), "unknown")
+            )
+            combination = "and_rule_with_formula"
+            dependencies = components
         alternatives.append({
             "derivation_id": derivation.id,
             "rule_fact_id": derivation.rule_fact_id,
             "premise_fact_ids": load_json(derivation.premise_fact_ids_json, []),
             "score": proof_score,
-            "combination": "and_minimum",
+            "truth_state": proof_truth,
+            "combination": combination,
             "dependencies": dependencies,
         })
 

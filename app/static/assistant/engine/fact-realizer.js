@@ -404,10 +404,10 @@
         const membershipPhrase = await realizeStructuredPhrase(membership.object);
         if (membershipPhrase) definition += " " + membershipPhrase;
       }
-      const sentence = await root.syntaxGenerator?.realizeSentence({
+      const sentence = await root.utterancePlanner?.realizeRelation({
+        predicate: "is_a",
         subject: { text: perspective === "first_person" ? "Я" : String(subject.name || "Сущность") },
-        predicate: { text: definition },
-        copula: "dash",
+        object: { text: definition },
         punctuation: "."
       });
       if (!sentence) return null;
@@ -460,14 +460,21 @@
         selected.push(fact);
       }
       const verb = perspective === "first_person" ? "помогать" : "помогать";
-      const finiteVerb = await root.morphologyEngine?.inflect?.(verb, {
-        person: perspective === "first_person" ? 1 : 3,
-        number: "singular", tense: "present"
-      });
-      if (!finiteVerb || !recipientPhrase) return null;
+      if (!recipientPhrase) return null;
       const coordinated = actionPhrases.length < 2 ? actionPhrases[0]
         : actionPhrases.slice(0, -1).join(", ") + " и " + actionPhrases[actionPhrases.length - 1];
-      clauses.push(capitalize(finiteVerb) + " " + recipientPhrase + " " + coordinated + ".");
+      const helpSentence = await root.utterancePlanner?.realizeRelation({
+        predicate: "helps",
+        subject: {
+          text: perspective === "first_person" ? "Я" : String(subject.name || "Сущность"),
+          agreement: { person: perspective === "first_person" ? 1 : 3, number: "singular" }
+        },
+        object: { text: recipientPhrase },
+        complements: [{ text: coordinated }],
+        punctuation: "."
+      });
+      if (!helpSentence) return null;
+      clauses.push(helpSentence);
     }
     if (!clauses.length) return null;
     return {

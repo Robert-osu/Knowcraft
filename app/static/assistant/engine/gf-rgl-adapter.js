@@ -113,6 +113,10 @@
       ...item,
       ...resolveCategory(item.name)
     }));
+    const localCategories = inventory.localCategories.map(item => ({
+      ...item,
+      ...resolveCategory(item.name)
+    }));
     const count = (items, status) => items.filter(item => item.status === status).length;
     const mechanisms = inventory.mechanisms;
     const weighted = (items, key = "status") => Number((
@@ -133,11 +137,13 @@
       counts: {
         constructors: { total: constructors.length, implemented: count(constructors, "implemented"), partial: count(constructors, "partial"), missing: count(constructors, "missing"), weightedPercent: weighted(constructors) },
         categories: { total: categories.length, implemented: count(categories, "implemented"), partial: count(categories, "partial"), missing: count(categories, "missing"), weightedPercent: weighted(categories) },
+        localCategories: { total: localCategories.length, implemented: count(localCategories, "implemented"), partial: count(localCategories, "partial"), missing: count(localCategories, "missing"), weightedPercent: weighted(localCategories) },
         mechanisms: { total: mechanisms.length, implemented: count(mechanisms, "implemented"), partial: count(mechanisms, "partial"), missing: count(mechanisms, "missing"), weightedPercent: weighted(mechanisms) }
       },
       modules: moduleStatuses,
       constructors,
       categories,
+      localCategories,
       mechanisms,
       nativeApiCategories: Array.isArray(api.categories) ? api.categories.slice() : []
     });

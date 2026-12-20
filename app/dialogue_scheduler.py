@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import logging
+import time
 import uuid
 
 from fastapi import APIRouter, Depends
@@ -498,14 +499,16 @@ async def run_thought_scheduler():
     """Single process owner; restart resumes pending inbox entries."""
     scheduler = ThoughtScheduler()
     scheduler.submit("dialogue-inbox", process_one_claim_batch)
-    scheduler.submit("relational-inference", process_relational_inference_batch, priority=-1)
+    next_inference_at = time.monotonic()
     while True:
         try:
             await asyncio.to_thread(scheduler.tick)
             if "dialogue-inbox" not in scheduler.pending:
                 scheduler.submit("dialogue-inbox", process_one_claim_batch)
-            if "relational-inference" not in scheduler.pending:
+            if (time.monotonic() >= next_inference_at
+                    and "relational-inference" not in scheduler.pending):
                 scheduler.submit("relational-inference", process_relational_inference_batch, priority=-1)
+                next_inference_at = time.monotonic() + 10.0
         except Exception:
             logger.exception("Background thought processing failed; retrying")
         await asyncio.sleep(1)

@@ -83,6 +83,10 @@
                   }
                 },
                 {
+                  "lemma": "и",
+                  "partOfSpeech": "other"
+                },
+                {
                   "lemma": "развитие",
                   "partOfSpeech": "noun",
                   "features": {
@@ -91,10 +95,14 @@
                   }
                 },
                 {
+                  "lemma": "через",
+                  "partOfSpeech": "other"
+                },
+                {
                   "lemma": "практика",
                   "partOfSpeech": "noun",
                   "features": {
-                    "case": "genitive",
+                    "case": "accusative",
                     "number": "singular"
                   }
                 }
@@ -115,6 +123,10 @@
             "type": "method",
             "phrase": [
               {
+                "lemma": "по",
+                "partOfSpeech": "other"
+              },
+              {
                 "lemma": "факт",
                 "partOfSpeech": "noun",
                 "features": {
@@ -123,12 +135,9 @@
                 }
               },
               {
-                "lemma": "выполнение",
-                "partOfSpeech": "noun",
-                "features": {
-                  "case": "genitive",
-                  "number": "plural"
-                }
+                "lemma": "выполненный",
+                "partOfSpeech": "adjective",
+                "agreeWith": 3
               },
               {
                 "lemma": "действие",
@@ -154,6 +163,10 @@
             "type": "purpose",
             "phrase": [
               {
+                "lemma": "для",
+                "partOfSpeech": "other"
+              },
+              {
                 "lemma": "поддержание",
                 "partOfSpeech": "noun",
                 "features": {
@@ -170,10 +183,14 @@
                 }
               },
               {
+                "lemma": "к",
+                "partOfSpeech": "other"
+              },
+              {
                 "lemma": "обучение",
                 "partOfSpeech": "noun",
                 "features": {
-                  "case": "genitive",
+                  "case": "dative",
                   "number": "singular"
                 }
               }

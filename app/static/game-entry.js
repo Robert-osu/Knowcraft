@@ -64,7 +64,7 @@
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=first-person-2");
   versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=conversational-response-2");
   versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
-  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=current-graph-facts-1");
+  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=current-graph-facts-2");
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=response-planner-1");
   versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-2");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");

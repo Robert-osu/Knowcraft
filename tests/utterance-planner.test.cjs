@@ -53,6 +53,7 @@ const window = {
           "проект:genitive:singular": "проекта",
           "проект:instrumental:singular": "проектом",
           "робот:instrumental:singular": "роботом",
+          "сильный:instrumental:singular": "сильным",
           "письмо:accusative:singular": "письмо"
         };
         if (features.partOfSpeech === "adjective" || features.partOfSpeech === "noun") {
@@ -67,6 +68,7 @@ const window = {
         if (lemma === "хотеть") return features.form === "infinitive" ? "хотеть" : "хочу";
         if (lemma === "читать") return features.form === "infinitive" ? "читать" : null;
         if (lemma === "знать") return features.form === "infinitive" ? "знать" : "знаю";
+        if (lemma === "становиться") return features.form === "infinitive" ? "становиться" : "становится";
         if (lemma === "передавать") {
           if (features.tense === "past") return "передавал";
           if (features.tense === "present") return features.person === 1 ? "передаю" : "передаёт";
@@ -208,6 +210,9 @@ async function run() {
   const knowVP = grammar.mkVP(grammar.mkVS("знать"), [subordinate]);
   assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, knowVP))),
     "Я знаю, что робот помогает проекту.");
+  const becomeVP = grammar.mkVP(grammar.mkVA("становиться"), [grammar.mkAP(grammar.mkA("сильный"))]);
+  assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(robotNP, becomeVP))),
+    "Робот становится сильным.");
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);
 

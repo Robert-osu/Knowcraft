@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 34,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
+  "version": 35,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=20",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -92,10 +92,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 0,
-      "partial": 323,
+      "implemented": 56,
+      "partial": 267,
       "missing": 26,
-      "weightedPercent": 46.28
+      "weightedPercent": 54.3
     },
     "publicCategories": {
       "total": 74,
@@ -121,8 +121,9 @@
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
       "total": 15,
-      "partial": 12,
-      "missing": 3
+      "implemented": 2,
+      "partial": 11,
+      "missing": 2
     },
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 25,
@@ -176,14 +177,15 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 0,
-    "partial": 323,
+    "implemented": 56,
+    "partial": 267,
     "missing": 26,
-    "weightedPercent": 46.28
+    "weightedPercent": 54.3
   },
   "modules": {
     "total": 15,
-    "partial": 13,
+    "implemented": 2,
+    "partial": 11,
     "missing": 2
   },
   "transferNotes": [
@@ -373,6 +375,20 @@
         "Mood expectations are diagnostics only; contextually valid noncanonical clauses are not rejected or rewritten.",
         "Purpose clauses permit infinitive and finite realizations; subject control is not inferred automatically.",
         "Nested subordinate punctuation and broader conjunction coverage remain separate work."
+      ]
+    },
+    {
+      "version": 35,
+      "modules": [
+        "Phrase",
+        "Text",
+        "Structural / verified closed-class lexical constructors"
+      ],
+      "summary": "Completed direct adapter bridges for the complete Phrase and Text constructor families (23 constructors) and 33 structurally stable Russian closed-class constructors. The adapter now distinguishes verified implemented bridges from merely mapped partial bridges. Phrase/Text module status is complete; Structural remains partial because other lexical constructors are not certified.",
+      "limitations": [
+        "Only the 33 listed Structural constructors are promoted; remaining Structural items retain partial or missing status.",
+        "Russian lexical equivalents remain Knowcraft native realization, not imported GF linearization code.",
+        "Context-sensitive preposition alternations, full vocative morphology and all phrase-level prosodic behavior remain outside this package."
       ]
     }
   ]

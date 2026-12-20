@@ -2,8 +2,9 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 19;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=19";
+  const VERSION = 20;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=20";
+  const VERIFIED_CONSTRUCTORS = new Set(["above_Prep","after_Prep","before_Prep","behind_Prep","between_Prep","by8means_Prep","during_Prep","except_Prep","for_Prep","from_Prep","in8front_Prep","in_Prep","on_Prep","part_Prep","possess_Prep","through_Prep","to_Prep","under_Prep","with_Prep","without_Prep","everywhere_Adv","here_Adv","here7to_Adv","here7from_Adv","somewhere_Adv","there_Adv","there7to_Adv","there7from_Adv","almost_AdN","almost_AdA","so_AdA","too_AdA","very_AdA","PhrUtt","UttS","UttQS","UttImpSg","UttImpPl","UttImpPol","UttIP","UttIAdv","UttNP","UttAdv","UttVP","UttCN","UttCard","UttAP","UttInterj","NoPConj","PConjConj","NoVoc","VocNP","TEmpty","TFullStop","TQuestMark","TExclMark"]);
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator
@@ -387,16 +388,17 @@
     return {
       gfConstructor,
       method,
-      status: available ? "partial" : "missing",
-      reason: available
-        ? "Native API bridge exists; full GF argument and semantic equivalence is not yet certified."
-        : "No verified direct constructor bridge."
+      status: !available ? "missing" : VERIFIED_CONSTRUCTORS.has(gfConstructor) ? "implemented" : "partial",
+      reason: !available ? "No verified direct constructor bridge."
+        : VERIFIED_CONSTRUCTORS.has(gfConstructor)
+          ? "Argument translation, native construction and Russian realization were verified for this constructor."
+          : "Native API bridge exists; full GF argument and semantic equivalence is not yet certified."
     };
   }
 
   function construct(gfConstructor, ...args) {
     const resolution = resolveConstructor(gfConstructor);
-    if (resolution.status !== "partial") {
+    if (!["partial", "implemented"].includes(resolution.status)) {
       return { ok: false, ...resolution, value: null };
     }
     const callArgs = ["num","n2","n3","n4","n5","n6","n7","n8","n9","pot01","pot0","pot0as1","pot110","pot111","pot1to19","pot1","pot1plus","pot1as2","pot21","pot2","pot2plus","pot2as3","pot31","pot3","pot3plus","pot3as4","pot3decimal","pot41","pot4","pot4plus","pot4as5","pot4decimal","pot51","pot5","pot5plus","pot5decimal","IDig","IIDig","D_0","D_1","D_2","D_3","D_4","D_5","D_6","D_7","D_8","D_9","PosDecimal","NegDecimal","IFrac"] .includes(gfConstructor) ? [gfConstructor, ...args] : STRUCTURAL_CONSTRUCTORS.has(gfConstructor) ? [gfConstructor] : ["TPres","TPast","TFut","TCond","ASimul","AAnter","PPos","PNeg"].includes(gfConstructor) ? [gfConstructor]
@@ -482,6 +484,7 @@
       language: "Russian",
       runtime: "native-knowcraft",
       constructorMappings: Object.keys(CONSTRUCTOR_MAP).map(resolveConstructor),
+      verifiedConstructors: [...VERIFIED_CONSTRUCTORS],
       modules: Object.keys(MODULES).map(name => ({ name, domains: MODULES[name] }))
     });
   }

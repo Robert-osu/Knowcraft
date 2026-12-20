@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 19,
+  "version": 20,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1993,138 +1993,138 @@
           "kind": "fun",
           "name": "PhrUtt",
           "signature": "PConj -> Utt -> Voc -> Phr",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkPhrUtt"
         },
         {
           "kind": "fun",
           "name": "UttS",
           "signature": "S -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttS"
         },
         {
           "kind": "fun",
           "name": "UttQS",
           "signature": "QS -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttQS"
         },
         {
           "kind": "fun",
           "name": "UttImpSg",
           "signature": "Pol -> Imp -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttImp"
         },
         {
           "kind": "fun",
           "name": "UttImpPl",
           "signature": "Pol -> Imp -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttImp"
         },
         {
           "kind": "fun",
           "name": "UttImpPol",
           "signature": "Pol -> Imp -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttImp"
         },
         {
           "kind": "fun",
           "name": "UttIP",
           "signature": "IP -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttIP"
         },
         {
           "kind": "fun",
           "name": "UttIAdv",
           "signature": "IAdv -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttIAdv"
         },
         {
           "kind": "fun",
           "name": "UttNP",
           "signature": "NP -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttNP"
         },
         {
           "kind": "fun",
           "name": "UttAdv",
           "signature": "Adv -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttAdv"
         },
         {
           "kind": "fun",
           "name": "UttVP",
           "signature": "VP -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttVP"
         },
         {
           "kind": "fun",
           "name": "UttCN",
           "signature": "CN -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttCN"
         },
         {
           "kind": "fun",
           "name": "UttCard",
           "signature": "Card -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttCard"
         },
         {
           "kind": "fun",
           "name": "UttAP",
           "signature": "AP -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttAP"
         },
         {
           "kind": "fun",
           "name": "UttInterj",
           "signature": "Interj -> Utt",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkUttInterj"
         },
         {
           "kind": "fun",
           "name": "NoPConj",
           "signature": "PConj",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkNoPConj"
         },
         {
           "kind": "fun",
           "name": "PConjConj",
           "signature": "Conj -> PConj",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkPConjConj"
         },
         {
           "kind": "fun",
           "name": "NoVoc",
           "signature": "Voc",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkNoVoc"
         },
         {
           "kind": "fun",
           "name": "VocNP",
           "signature": "NP -> Voc",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkVocNP"
         }
       ],
-      "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "nativeStatus": "implemented",
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Text",
@@ -2138,33 +2138,33 @@
           "kind": "fun",
           "name": "TEmpty",
           "signature": "Text",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkTEmpty"
         },
         {
           "kind": "fun",
           "name": "TFullStop",
           "signature": "Phr -> Text -> Text",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkTFullStop"
         },
         {
           "kind": "fun",
           "name": "TQuestMark",
           "signature": "Phr -> Text -> Text",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkTQuestMark"
         },
         {
           "kind": "fun",
           "name": "TExclMark",
           "signature": "Phr -> Text -> Text",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkTExclMark"
         }
       ],
-      "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "nativeStatus": "implemented",
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Structural",
@@ -2178,14 +2178,14 @@
           "kind": "fun",
           "name": "above_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "after_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2199,14 +2199,14 @@
           "kind": "fun",
           "name": "almost_AdA",
           "signature": "AdA",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "almost_AdN",
           "signature": "AdN",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2241,21 +2241,21 @@
           "kind": "fun",
           "name": "before_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "behind_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "between_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2283,7 +2283,7 @@
           "kind": "fun",
           "name": "by8means_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2304,7 +2304,7 @@
           "kind": "fun",
           "name": "during_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2339,7 +2339,7 @@
           "kind": "fun",
           "name": "everywhere_Adv",
           "signature": "Adv",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2353,14 +2353,14 @@
           "kind": "fun",
           "name": "for_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "from_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2374,21 +2374,21 @@
           "kind": "fun",
           "name": "here_Adv",
           "signature": "Adv",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "here7to_Adv",
           "signature": "Adv",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "here7from_Adv",
           "signature": "Adv",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2430,14 +2430,14 @@
           "kind": "fun",
           "name": "in8front_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "in_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2500,7 +2500,7 @@
           "kind": "fun",
           "name": "on_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2528,7 +2528,7 @@
           "kind": "fun",
           "name": "part_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2542,7 +2542,7 @@
           "kind": "fun",
           "name": "possess_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2563,7 +2563,7 @@
           "kind": "fun",
           "name": "so_AdA",
           "signature": "AdA",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2598,7 +2598,7 @@
           "kind": "fun",
           "name": "somewhere_Adv",
           "signature": "Adv",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2619,21 +2619,21 @@
           "kind": "fun",
           "name": "there_Adv",
           "signature": "Adv",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "there7to_Adv",
           "signature": "Adv",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "there7from_Adv",
           "signature": "Adv",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2661,35 +2661,35 @@
           "kind": "fun",
           "name": "through_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "to_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "too_AdA",
           "signature": "AdA",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "under_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "very_AdA",
           "signature": "AdA",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2773,14 +2773,14 @@
           "kind": "fun",
           "name": "with_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
           "name": "without_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -2864,7 +2864,7 @@
           "kind": "fun",
           "name": "except_Prep",
           "signature": "Prep",
-          "status": "partial",
+          "status": "implemented",
           "method": "mkStructuralWord"
         },
         {
@@ -4021,18 +4021,21 @@
     "counting": "Each distinct abstract fun/data constructor is one item; categories and paradigmatic mechanisms are tracked separately. Structural contains closed-class lexical constructors and is included because the assistant needs these grammatical operators.",
     "counts": {
       "constructors": 349,
-      "mappedPartial": 323,
+      "mappedPartial": 267,
       "missing": 26,
       "categories": 74,
       "categoriesPartial": 59,
       "localCategories": 18,
       "mechanisms": 142,
-      "mechanismsImplemented": 70,
-      "mechanismsPartial": 64,
+      "mechanismsImplemented": 73,
+      "mechanismsPartial": 61,
       "mechanismsMissing": 8,
       "categoryMissing": 15,
-      "modulesPartial": 13,
-      "modulesMissing": 2
+      "modulesPartial": 11,
+      "modulesMissing": 2,
+      "implemented": 56,
+      "modulesImplemented": 2,
+      "constructorWeightedPercent": 54.3
     }
   },
   "transferNotes": [

@@ -271,7 +271,11 @@ def initialize_knowledge_graph() -> None:
         )).all()
         for legacy_fact in legacy_sentences:
             source = load_json(legacy_fact.source_json, {})
-            if source.get("type") == "knowledge-base":
+            value = load_json(legacy_fact.value_json)
+            if source.get("type") == "knowledge-base" and (
+                legacy_fact.predicate in {"kind", "statement"}
+                or (isinstance(value, str) and not source.get("atomic_fact_id"))
+            ):
                 legacy_fact.valid_to = timestamp
 
         for entry in payload.get("entries", []):
@@ -325,7 +329,8 @@ def initialize_knowledge_graph() -> None:
                 imported += 1
 
             for predicate, value in properties.items():
-                if not isinstance(value, (str, int, float, bool, type(None))):
+                # Free-form strings are descriptions, not atomic graph facts.
+                if not isinstance(value, (int, float, bool, type(None))):
                     continue
                 logical_key = str(entry.get("id", node_id)) + ":" + str(predicate)
                 exists = db.scalar(select(GraphFact.id).where(

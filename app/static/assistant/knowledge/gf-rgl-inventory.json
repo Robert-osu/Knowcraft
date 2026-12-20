@@ -1,0 +1,3333 @@
+{
+  "schema": "knowcraft.gf-rgl-inventory",
+  "version": 2,
+  "upstream": {
+    "repository": "https://github.com/GrammaticalFramework/gf-rgl",
+    "ref": "master",
+    "entrypoint": "src/russian/GrammarRus.gf",
+    "entrypointBlobSha": "4bfdf17820459e6168673c17991833c64837e161",
+    "abstractComposition": [
+      "Noun",
+      "Verb",
+      "Adjective",
+      "Adverb",
+      "Numeral",
+      "Sentence",
+      "Question",
+      "Relative",
+      "Conjunction",
+      "Phrase",
+      "Text",
+      "Structural",
+      "Idiom",
+      "Tense",
+      "Names"
+    ],
+    "supportingRussianModules": [
+      {
+        "name": "ResRus",
+        "path": "src/russian/ResRus.gf",
+        "blobSha": "31c029e113c9daa220a480cfcdafb7f499deb346"
+      },
+      {
+        "name": "ParadigmsRus",
+        "path": "src/russian/ParadigmsRus.gf",
+        "blobSha": "d39ad72ef2c6e953a227726be6d010f415a36204"
+      },
+      {
+        "name": "InflectionRus",
+        "path": "src/russian/InflectionRus.gf",
+        "blobSha": "f96679a2649796c6fcd56215bef8d8e75c9391f"
+      },
+      {
+        "name": "ParamRus",
+        "path": "src/russian/ParamRus.gf",
+        "blobSha": "5421e3db68b0578e25f22aad07366c9fc0f7fbf"
+      }
+    ]
+  },
+  "categories": [
+    {
+      "name": "Text",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Phr",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Utt",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Voc",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "PConj",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Interj",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "SC",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Adv",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "AdV",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "AdA",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "AdN",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "IAdv",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "CAdv",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Temp",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Tense",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Pol",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Ant",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "MU",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "S",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "QS",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "RS",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Cl",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "ClSlash",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "SSlash",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Imp",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "QCl",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "IP",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "IComp",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "IDet",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "IQuant",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "RCl",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "RP",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "VP",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "Comp",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "VPSlash",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "AP",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "CN",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "NP",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "Pron",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "Det",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "Predet",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Quant",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Num",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "Card",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "ACard",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Ord",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "DAP",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Numeral",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Digits",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Decimal",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Conj",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Subj",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "Prep",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "V",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "V2",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "V3",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "VV",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "VS",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "VQ",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "VA",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "V2V",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "V2S",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "V2Q",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "V2A",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "A",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "A2",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "N",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "N2",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "N3",
+      "sourceModule": "Cat",
+      "status": "partial"
+    },
+    {
+      "name": "GN",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "SN",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "LN",
+      "sourceModule": "Cat",
+      "status": "missing"
+    },
+    {
+      "name": "PN",
+      "sourceModule": "Cat",
+      "status": "missing"
+    }
+  ],
+  "localCategories": [
+    {
+      "name": "Digit",
+      "sourceModule": "Numeral",
+      "status": "missing"
+    },
+    {
+      "name": "Sub10",
+      "sourceModule": "Numeral",
+      "status": "missing"
+    },
+    {
+      "name": "Sub100",
+      "sourceModule": "Numeral",
+      "status": "missing"
+    },
+    {
+      "name": "Sub1000",
+      "sourceModule": "Numeral",
+      "status": "missing"
+    },
+    {
+      "name": "Sub1000000",
+      "sourceModule": "Numeral",
+      "status": "missing"
+    },
+    {
+      "name": "Sub1000000000",
+      "sourceModule": "Numeral",
+      "status": "missing"
+    },
+    {
+      "name": "Sub1000000000000",
+      "sourceModule": "Numeral",
+      "status": "missing"
+    },
+    {
+      "name": "Dig",
+      "sourceModule": "Numeral",
+      "status": "missing"
+    },
+    {
+      "name": "QVP",
+      "sourceModule": "Question",
+      "status": "missing"
+    },
+    {
+      "name": "ListS",
+      "sourceModule": "Conjunction",
+      "status": "missing"
+    },
+    {
+      "name": "ListRS",
+      "sourceModule": "Conjunction",
+      "status": "missing"
+    },
+    {
+      "name": "ListAdv",
+      "sourceModule": "Conjunction",
+      "status": "missing"
+    },
+    {
+      "name": "ListAdV",
+      "sourceModule": "Conjunction",
+      "status": "missing"
+    },
+    {
+      "name": "ListIAdv",
+      "sourceModule": "Conjunction",
+      "status": "missing"
+    },
+    {
+      "name": "ListNP",
+      "sourceModule": "Conjunction",
+      "status": "missing"
+    },
+    {
+      "name": "ListAP",
+      "sourceModule": "Conjunction",
+      "status": "missing"
+    },
+    {
+      "name": "ListCN",
+      "sourceModule": "Conjunction",
+      "status": "missing"
+    },
+    {
+      "name": "ListDAP",
+      "sourceModule": "Conjunction",
+      "status": "missing"
+    }
+  ],
+  "modules": [
+    {
+      "name": "Noun",
+      "abstractPath": "src/abstract/Noun.gf",
+      "abstractBlobSha": "413eb3aff199a068f1a19991032cd658ddadaad9",
+      "concreteModule": "NounRus",
+      "concretePath": "src/russian/NounRus.gf",
+      "concreteBlobSha": "0c6802af151623d3ca794f32ac8ed7bc9b12e299",
+      "declarations": [
+        {
+          "kind": "fun",
+          "name": "DetCN",
+          "signature": "Det -> CN -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UsePN",
+          "signature": "PN -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UsePron",
+          "signature": "Pron -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PredetNP",
+          "signature": "Predet -> NP -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PPartNP",
+          "signature": "NP -> V2 -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdvNP",
+          "signature": "NP -> Adv -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ExtAdvNP",
+          "signature": "NP -> Adv -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "RelNP",
+          "signature": "NP -> RS -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "DetNP",
+          "signature": "Det -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "DetQuant",
+          "signature": "Quant -> Num -> Det",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "DetQuantOrd",
+          "signature": "Quant -> Num -> Ord -> Det",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "NumSg",
+          "signature": "Num",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "NumPl",
+          "signature": "Num",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "NumCard",
+          "signature": "Card -> Num",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "NumDigits",
+          "signature": "Digits -> Card",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "NumDecimal",
+          "signature": "Decimal -> Card",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "NumNumeral",
+          "signature": "Numeral -> Card",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdNum",
+          "signature": "AdN -> Card -> Card",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "OrdDigits",
+          "signature": "Digits -> Ord",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "OrdNumeral",
+          "signature": "Numeral -> Ord",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "OrdSuperl",
+          "signature": "A -> Ord",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "OrdNumeralSuperl",
+          "signature": "Numeral -> A -> Ord",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "IndefArt",
+          "signature": "Quant",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "DefArt",
+          "signature": "Quant",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "MassNP",
+          "signature": "CN -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PossPron",
+          "signature": "Pron -> Quant",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UseN",
+          "signature": "N -> CN",
+          "status": "partial",
+          "method": "mkCN"
+        },
+        {
+          "kind": "fun",
+          "name": "ComplN2",
+          "signature": "N2 -> NP -> CN",
+          "status": "partial",
+          "method": "mkComplN2"
+        },
+        {
+          "kind": "fun",
+          "name": "ComplN3",
+          "signature": "N3 -> NP -> N2",
+          "status": "partial",
+          "method": "mkComplN3"
+        },
+        {
+          "kind": "fun",
+          "name": "UseN2",
+          "signature": "N2 -> CN",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "Use2N3",
+          "signature": "N3 -> N2",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "Use3N3",
+          "signature": "N3 -> N2",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdjCN",
+          "signature": "AP -> CN -> CN",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "RelCN",
+          "signature": "CN -> RS -> CN",
+          "status": "partial",
+          "method": "mkRelCN"
+        },
+        {
+          "kind": "fun",
+          "name": "AdvCN",
+          "signature": "CN -> Adv -> CN",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "SentCN",
+          "signature": "CN -> SC -> CN",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ApposCN",
+          "signature": "CN -> NP -> CN",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PossNP",
+          "signature": "CN -> NP -> CN",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PartNP",
+          "signature": "CN -> NP -> CN",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "CountNP",
+          "signature": "Det -> NP -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdjDAP",
+          "signature": "DAP -> AP -> DAP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "DetDAP",
+          "signature": "Det -> DAP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "QuantityNP",
+          "signature": "Decimal -> MU -> NP",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Verb",
+      "abstractPath": "src/abstract/Verb.gf",
+      "abstractBlobSha": "ad5ff424830337dff9f58dcc99addc0ed3cca7c0",
+      "concreteModule": "VerbRus",
+      "concretePath": "src/russian/VerbRus.gf",
+      "concreteBlobSha": "efee287b750bba866aa668d59795654ff4e5e0fd",
+      "declarations": [
+        {
+          "kind": "data",
+          "name": "UseV",
+          "signature": "V -> VP",
+          "status": "partial",
+          "method": "mkVP"
+        },
+        {
+          "kind": "data",
+          "name": "ComplVV",
+          "signature": "VV -> VP -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "ComplVS",
+          "signature": "VS -> S -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "ComplVQ",
+          "signature": "VQ -> QS -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "ComplVA",
+          "signature": "VA -> AP -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "SlashV2a",
+          "signature": "V2 -> VPSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "Slash2V3",
+          "signature": "V3 -> NP -> VPSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "Slash3V3",
+          "signature": "V3 -> NP -> VPSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "SlashV2V",
+          "signature": "V2V -> VP -> VPSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "SlashV2S",
+          "signature": "V2S -> S -> VPSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "SlashV2Q",
+          "signature": "V2Q -> QS -> VPSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "SlashV2A",
+          "signature": "V2A -> AP -> VPSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "ComplSlash",
+          "signature": "VPSlash -> NP -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "SlashVV",
+          "signature": "VV -> VPSlash -> VPSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "SlashV2VNP",
+          "signature": "V2V -> NP -> VPSlash -> VPSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "ReflVP",
+          "signature": "VPSlash -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "UseComp",
+          "signature": "Comp -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "PassV2",
+          "signature": "V2 -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "AdvVP",
+          "signature": "VP -> Adv -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "ExtAdvVP",
+          "signature": "VP -> Adv -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "AdVVP",
+          "signature": "AdV -> VP -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "AdvVPSlash",
+          "signature": "VPSlash -> Adv -> VPSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "AdVVPSlash",
+          "signature": "AdV -> VPSlash -> VPSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "VPSlashPrep",
+          "signature": "VP -> Prep -> VPSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "CompAP",
+          "signature": "AP -> Comp",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "CompNP",
+          "signature": "NP -> Comp",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "CompAdv",
+          "signature": "Adv -> Comp",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "CompCN",
+          "signature": "CN -> Comp",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "UseCopula",
+          "signature": "VP",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Adjective",
+      "abstractPath": "src/abstract/Adjective.gf",
+      "abstractBlobSha": "cd44999f045584b7ddeedef7aa7c9bf1d173fb24",
+      "concreteModule": "AdjectiveRus",
+      "concretePath": "src/russian/AdjectiveRus.gf",
+      "concreteBlobSha": "94485b52749eac01d7bcde64d3ee6948fabbb47d",
+      "declarations": [
+        {
+          "kind": "fun",
+          "name": "PositA",
+          "signature": "A -> AP",
+          "status": "partial",
+          "method": "mkAP"
+        },
+        {
+          "kind": "fun",
+          "name": "ComparA",
+          "signature": "A -> NP -> AP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ComplA2",
+          "signature": "A2 -> NP -> AP",
+          "status": "partial",
+          "method": "mkComplA2"
+        },
+        {
+          "kind": "fun",
+          "name": "ReflA2",
+          "signature": "A2 -> AP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UseA2",
+          "signature": "A2 -> AP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UseComparA",
+          "signature": "A -> AP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "CAdvAP",
+          "signature": "CAdv -> AP -> NP -> AP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdjOrd",
+          "signature": "Ord -> AP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "SentAP",
+          "signature": "AP -> SC -> AP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdAP",
+          "signature": "AdA -> AP -> AP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdvAP",
+          "signature": "AP -> Adv -> AP",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Adverb",
+      "abstractPath": "src/abstract/Adverb.gf",
+      "abstractBlobSha": "118090620ec79fa3b15c26664e2dd1f21ab12b1b",
+      "concreteModule": "AdverbRus",
+      "concretePath": "src/russian/AdverbRus.gf",
+      "concreteBlobSha": "e99c83abe11241f8b0930c55b5f78d2c4bb347ee",
+      "declarations": [
+        {
+          "kind": "fun",
+          "name": "PositAdvAdj",
+          "signature": "A -> Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PrepNP",
+          "signature": "Prep -> NP -> Adv",
+          "status": "partial",
+          "method": "mkPP"
+        },
+        {
+          "kind": "fun",
+          "name": "ComparAdvAdj",
+          "signature": "CAdv -> A -> NP -> Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ComparAdvAdjS",
+          "signature": "CAdv -> A -> S -> Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdAdv",
+          "signature": "AdA -> Adv -> Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PositAdAAdj",
+          "signature": "A -> AdA",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "SubjS",
+          "signature": "Subj -> S -> Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdnCAdv",
+          "signature": "CAdv -> AdN",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Numeral",
+      "abstractPath": "src/abstract/Numeral.gf",
+      "abstractBlobSha": "874de6742f2cf8733922d61bc7bd9530bb879221",
+      "concreteModule": "NumeralRus",
+      "concretePath": "src/russian/NumeralRus.gf",
+      "concreteBlobSha": "24197cf9cacb81d9e09142dc56262ccc0cb22ed8",
+      "declarations": [
+        {
+          "kind": "data",
+          "name": "num",
+          "signature": "Sub1000000 -> Numeral",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "n2",
+          "signature": "Digit",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "n3",
+          "signature": "Digit",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "n4",
+          "signature": "Digit",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "n5",
+          "signature": "Digit",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "n6",
+          "signature": "Digit",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "n7",
+          "signature": "Digit",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "n8",
+          "signature": "Digit",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "n9",
+          "signature": "Digit",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot01",
+          "signature": "Sub10",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot0",
+          "signature": "Digit -> Sub10",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot0as1",
+          "signature": "Sub10 -> Sub100",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot110",
+          "signature": "Sub100",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot111",
+          "signature": "Sub100",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot1to19",
+          "signature": "Digit -> Sub100",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot1",
+          "signature": "Digit -> Sub100",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot1plus",
+          "signature": "Digit -> Sub10 -> Sub100",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot1as2",
+          "signature": "Sub100 -> Sub1000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot21",
+          "signature": "Sub1000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot2",
+          "signature": "Sub10 -> Sub1000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot2plus",
+          "signature": "Sub10 -> Sub100 -> Sub1000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot2as3",
+          "signature": "Sub1000 -> Sub1000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot31",
+          "signature": "Sub1000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot3",
+          "signature": "Sub1000 -> Sub1000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot3plus",
+          "signature": "Sub1000 -> Sub1000 -> Sub1000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot3as4",
+          "signature": "Sub1000000 -> Sub1000000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot3decimal",
+          "signature": "Decimal -> Sub1000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot41",
+          "signature": "Sub1000000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot4",
+          "signature": "Sub1000 -> Sub1000000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot4plus",
+          "signature": "Sub1000 -> Sub1000000 -> Sub1000000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot4as5",
+          "signature": "Sub1000000000 -> Sub1000000000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot4decimal",
+          "signature": "Decimal -> Sub1000000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot51",
+          "signature": "Sub1000000000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot5",
+          "signature": "Sub1000 -> Sub1000000000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot5plus",
+          "signature": "Sub1000 -> Sub1000000000 -> Sub1000000000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "pot5decimal",
+          "signature": "Decimal -> Sub1000000000000",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "IDig",
+          "signature": "Dig -> Digits",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "IIDig",
+          "signature": "Dig -> Digits -> Digits",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "D_0",
+          "signature": "Dig",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "D_1",
+          "signature": "Dig",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "D_2",
+          "signature": "Dig",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "D_3",
+          "signature": "Dig",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "D_4",
+          "signature": "Dig",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "D_5",
+          "signature": "Dig",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "D_6",
+          "signature": "Dig",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "D_7",
+          "signature": "Dig",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "D_8",
+          "signature": "Dig",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "D_9",
+          "signature": "Dig",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "PosDecimal",
+          "signature": "Digits -> Decimal",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "NegDecimal",
+          "signature": "Digits -> Decimal",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "IFrac",
+          "signature": "Decimal -> Dig -> Decimal",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Sentence",
+      "abstractPath": "src/abstract/Sentence.gf",
+      "abstractBlobSha": "d3e135ce0232a22e14c51ec1999b78743d4b11f2",
+      "concreteModule": "SentenceRus",
+      "concretePath": "src/russian/SentenceRus.gf",
+      "concreteBlobSha": "a2d674edd1cf18ccb1994df512c5a88bd419bf3a",
+      "declarations": [
+        {
+          "kind": "data",
+          "name": "PredVP",
+          "signature": "NP -> VP -> Cl",
+          "status": "partial",
+          "method": "mkCl"
+        },
+        {
+          "kind": "data",
+          "name": "PredSCVP",
+          "signature": "SC -> VP -> Cl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "SlashVP",
+          "signature": "NP -> VPSlash -> ClSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "AdvSlash",
+          "signature": "ClSlash -> Adv -> ClSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "SlashPrep",
+          "signature": "Cl -> Prep -> ClSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "SlashVS",
+          "signature": "NP -> VS -> SSlash -> ClSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "ImpVP",
+          "signature": "VP -> Imp",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "AdvImp",
+          "signature": "Adv -> Imp -> Imp",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "EmbedS",
+          "signature": "S -> SC",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "EmbedQS",
+          "signature": "QS -> SC",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "data",
+          "name": "EmbedVP",
+          "signature": "VP -> SC",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UseCl",
+          "signature": "Temp -> Pol -> Cl -> S",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UseQCl",
+          "signature": "Temp -> Pol -> QCl -> QS",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UseRCl",
+          "signature": "Temp -> Pol -> RCl -> RS",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UseSlash",
+          "signature": "Temp -> Pol -> ClSlash -> SSlash",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdvS",
+          "signature": "Adv -> S -> S",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ExtAdvS",
+          "signature": "Adv -> S -> S",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "SSubjS",
+          "signature": "S -> Subj -> S -> S",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "RelS",
+          "signature": "S -> RS -> S",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Question",
+      "abstractPath": "src/abstract/Question.gf",
+      "abstractBlobSha": "3a7c3e64e6c196d63ae19ed63cdc902844863472",
+      "concreteModule": "QuestionRus",
+      "concretePath": "src/russian/QuestionRus.gf",
+      "concreteBlobSha": "207b077609823610171abf1660419a4b8414b827",
+      "declarations": [
+        {
+          "kind": "fun",
+          "name": "QuestCl",
+          "signature": "Cl -> QCl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "QuestVP",
+          "signature": "IP -> VP -> QCl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "QuestSlash",
+          "signature": "IP -> ClSlash -> QCl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "QuestIAdv",
+          "signature": "IAdv -> Cl -> QCl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "QuestIComp",
+          "signature": "IComp -> NP -> QCl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "IdetCN",
+          "signature": "IDet -> CN -> IP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "IdetIP",
+          "signature": "IDet -> IP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdvIP",
+          "signature": "IP -> Adv -> IP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "IdetQuant",
+          "signature": "IQuant -> Num -> IDet",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PrepIP",
+          "signature": "Prep -> IP -> IAdv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdvIAdv",
+          "signature": "IAdv -> Adv -> IAdv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "CompIAdv",
+          "signature": "IAdv -> IComp",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "CompIP",
+          "signature": "IP -> IComp",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ComplSlashIP",
+          "signature": "VPSlash -> IP -> QVP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdvQVP",
+          "signature": "VP -> IAdv -> QVP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AddAdvQVP",
+          "signature": "QVP -> IAdv -> QVP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "QuestQVP",
+          "signature": "IP -> QVP -> QCl",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Relative",
+      "abstractPath": "src/abstract/Relative.gf",
+      "abstractBlobSha": "00289bdf5c27bb8e664fdf29ccd6d0510a2064f5",
+      "concreteModule": "RelativeRus",
+      "concretePath": "src/russian/RelativeRus.gf",
+      "concreteBlobSha": "40d829b996ba417b699504a67047defcee99ecb9",
+      "declarations": [
+        {
+          "kind": "fun",
+          "name": "RelCl",
+          "signature": "Cl -> RCl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "RelVP",
+          "signature": "RP -> VP -> RCl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "RelSlash",
+          "signature": "RP -> ClSlash -> RCl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "IdRP",
+          "signature": "RP",
+          "status": "partial",
+          "method": "mkRP"
+        },
+        {
+          "kind": "fun",
+          "name": "FunRP",
+          "signature": "Prep -> NP -> RP -> RP",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Conjunction",
+      "abstractPath": "src/abstract/Conjunction.gf",
+      "abstractBlobSha": "6206847b073b79458387a872e9a5a1aa3c353d79",
+      "concreteModule": "ConjunctionRus",
+      "concretePath": "src/russian/ConjunctionRus.gf",
+      "concreteBlobSha": "0958ba02e050e0f48a0b7def701f595a80d019a4",
+      "declarations": [
+        {
+          "kind": "fun",
+          "name": "ConjS",
+          "signature": "Conj -> ListS -> S",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ConjRS",
+          "signature": "Conj -> ListRS -> RS",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ConjAP",
+          "signature": "Conj -> ListAP -> AP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ConjNP",
+          "signature": "Conj -> ListNP -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ConjAdv",
+          "signature": "Conj -> ListAdv -> Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ConjAdV",
+          "signature": "Conj -> ListAdV -> AdV",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ConjIAdv",
+          "signature": "Conj -> ListIAdv -> IAdv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ConjCN",
+          "signature": "Conj -> ListCN -> CN",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ConjDet",
+          "signature": "Conj -> ListDAP -> Det",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Phrase",
+      "abstractPath": "src/abstract/Phrase.gf",
+      "abstractBlobSha": "e4983af42ed03869043b8932c072a1a0cd49a014",
+      "concreteModule": "PhraseRus",
+      "concretePath": "src/russian/PhraseRus.gf",
+      "concreteBlobSha": "327f6d4662571c3da3fbc9834af760d77bfab19a",
+      "declarations": [
+        {
+          "kind": "fun",
+          "name": "PhrUtt",
+          "signature": "PConj -> Utt -> Voc -> Phr",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttS",
+          "signature": "S -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttQS",
+          "signature": "QS -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttImpSg",
+          "signature": "Pol -> Imp -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttImpPl",
+          "signature": "Pol -> Imp -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttImpPol",
+          "signature": "Pol -> Imp -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttIP",
+          "signature": "IP -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttIAdv",
+          "signature": "IAdv -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttNP",
+          "signature": "NP -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttAdv",
+          "signature": "Adv -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttVP",
+          "signature": "VP -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttCN",
+          "signature": "CN -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttCard",
+          "signature": "Card -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttAP",
+          "signature": "AP -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UttInterj",
+          "signature": "Interj -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "NoPConj",
+          "signature": "PConj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PConjConj",
+          "signature": "Conj -> PConj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "NoVoc",
+          "signature": "Voc",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "VocNP",
+          "signature": "NP -> Voc",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Text",
+      "abstractPath": "src/abstract/Text.gf",
+      "abstractBlobSha": "72f4b378301ee577bbc530df518bd731dd41265b",
+      "concreteModule": "TextRus",
+      "concretePath": "src/russian/TextRus.gf",
+      "concreteBlobSha": "3be7d3cad4628c209f70576089b77ff195981480",
+      "declarations": [
+        {
+          "kind": "fun",
+          "name": "TEmpty",
+          "signature": "Text",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "TFullStop",
+          "signature": "Phr -> Text -> Text",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "TQuestMark",
+          "signature": "Phr -> Text -> Text",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "TExclMark",
+          "signature": "Phr -> Text -> Text",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Structural",
+      "abstractPath": "src/abstract/Structural.gf",
+      "abstractBlobSha": "8d5e3d6e3c392e3de029d1eefa6faf6715a9c127",
+      "concreteModule": "StructuralRus",
+      "concretePath": "src/russian/StructuralRus.gf",
+      "concreteBlobSha": "807d2d2f737425094d765e82810320605bd12635",
+      "declarations": [
+        {
+          "kind": "fun",
+          "name": "above_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "after_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "all_Predet",
+          "signature": "Predet",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "almost_AdA",
+          "signature": "AdA",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "almost_AdN",
+          "signature": "AdN",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "although_Subj",
+          "signature": "Subj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "always_AdV",
+          "signature": "AdV",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "and_Conj",
+          "signature": "Conj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "because_Subj",
+          "signature": "Subj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "before_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "behind_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "between_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "both7and_DConj",
+          "signature": "Conj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "but_PConj",
+          "signature": "PConj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "by8agent_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "by8means_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "can8know_VV",
+          "signature": "VV",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "can_VV",
+          "signature": "VV",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "during_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "either7or_DConj",
+          "signature": "Conj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "every_Det",
+          "signature": "Det",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "everybody_NP",
+          "signature": "NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "everything_NP",
+          "signature": "NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "everywhere_Adv",
+          "signature": "Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "few_Det",
+          "signature": "Det",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "for_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "from_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "he_Pron",
+          "signature": "Pron",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "here_Adv",
+          "signature": "Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "here7to_Adv",
+          "signature": "Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "here7from_Adv",
+          "signature": "Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "how_IAdv",
+          "signature": "IAdv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "how8many_IDet",
+          "signature": "IDet",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "how8much_IAdv",
+          "signature": "IAdv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "i_Pron",
+          "signature": "Pron",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "if_Subj",
+          "signature": "Subj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "in8front_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "in_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "it_Pron",
+          "signature": "Pron",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "less_CAdv",
+          "signature": "CAdv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "many_Det",
+          "signature": "Det",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "more_CAdv",
+          "signature": "CAdv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "most_Predet",
+          "signature": "Predet",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "much_Det",
+          "signature": "Det",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "must_VV",
+          "signature": "VV",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "no_Utt",
+          "signature": "Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "on_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "only_Predet",
+          "signature": "Predet",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "or_Conj",
+          "signature": "Conj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "otherwise_PConj",
+          "signature": "PConj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "part_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "please_Voc",
+          "signature": "Voc",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "possess_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "quite_Adv",
+          "signature": "AdA",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "she_Pron",
+          "signature": "Pron",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "so_AdA",
+          "signature": "AdA",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "someSg_Det",
+          "signature": "Det",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "somePl_Det",
+          "signature": "Det",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "somebody_NP",
+          "signature": "NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "something_NP",
+          "signature": "NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "somewhere_Adv",
+          "signature": "Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "that_Quant",
+          "signature": "Quant",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "that_Subj",
+          "signature": "Subj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "there_Adv",
+          "signature": "Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "there7to_Adv",
+          "signature": "Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "there7from_Adv",
+          "signature": "Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "therefore_PConj",
+          "signature": "PConj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "they_Pron",
+          "signature": "Pron",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "this_Quant",
+          "signature": "Quant",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "through_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "to_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "too_AdA",
+          "signature": "AdA",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "under_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "very_AdA",
+          "signature": "AdA",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "want_VV",
+          "signature": "VV",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "we_Pron",
+          "signature": "Pron",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "whatPl_IP",
+          "signature": "IP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "whatSg_IP",
+          "signature": "IP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "when_IAdv",
+          "signature": "IAdv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "when_Subj",
+          "signature": "Subj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "where_IAdv",
+          "signature": "IAdv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "which_IQuant",
+          "signature": "IQuant",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "whoPl_IP",
+          "signature": "IP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "whoSg_IP",
+          "signature": "IP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "why_IAdv",
+          "signature": "IAdv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "with_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "without_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "yes_Utt",
+          "signature": "Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "youSg_Pron",
+          "signature": "Pron",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "youPl_Pron",
+          "signature": "Pron",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "youPol_Pron",
+          "signature": "Pron",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "no_Quant",
+          "signature": "Quant",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "not_Predet",
+          "signature": "Predet",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "if_then_Conj",
+          "signature": "Conj",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "at_least_AdN",
+          "signature": "AdN",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "at_most_AdN",
+          "signature": "AdN",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "nobody_NP",
+          "signature": "NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "nothing_NP",
+          "signature": "NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "except_Prep",
+          "signature": "Prep",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "as_CAdv",
+          "signature": "CAdv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "have_V2",
+          "signature": "V2",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "language_title_Utt",
+          "signature": "Utt",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Idiom",
+      "abstractPath": "src/abstract/Idiom.gf",
+      "abstractBlobSha": "85d1086a260739a023d49664eafde3bdb387eb8c",
+      "concreteModule": "IdiomRus",
+      "concretePath": "src/russian/IdiomRus.gf",
+      "concreteBlobSha": "b7b1b97d336fdde297c3731c9eb82e8109d28351",
+      "declarations": [
+        {
+          "kind": "fun",
+          "name": "ImpersCl",
+          "signature": "VP -> Cl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "GenericCl",
+          "signature": "VP -> Cl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "CleftNP",
+          "signature": "NP -> RS -> Cl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "CleftAdv",
+          "signature": "Adv -> S -> Cl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ExistNP",
+          "signature": "NP -> Cl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ExistIP",
+          "signature": "IP -> QCl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ExistNPAdv",
+          "signature": "NP -> Adv -> Cl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ExistIPAdv",
+          "signature": "IP -> Adv -> QCl",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ProgrVP",
+          "signature": "VP -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ImpPl1",
+          "signature": "VP -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ImpP3",
+          "signature": "NP -> VP -> Utt",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "SelfAdvVP",
+          "signature": "VP -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "SelfAdVVP",
+          "signature": "VP -> VP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "SelfNP",
+          "signature": "NP -> NP",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Tense",
+      "abstractPath": "src/abstract/Tense.gf",
+      "abstractBlobSha": "0bd6a31e841146b06eb4a65c6f7723dbb923cdff",
+      "concreteModule": "TenseRus",
+      "concretePath": "src/russian/TenseRus.gf",
+      "concreteBlobSha": "467f8a5a9f5648f027795779fb2d841bd325219d",
+      "declarations": [
+        {
+          "kind": "fun",
+          "name": "TTAnt",
+          "signature": "Tense -> Ant -> Temp",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PPos",
+          "signature": "Pol",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PNeg",
+          "signature": "Pol",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "TPres",
+          "signature": "Tense",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "ASimul",
+          "signature": "Ant",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "TPast",
+          "signature": "Tense",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "TFut",
+          "signature": "Tense",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "TCond",
+          "signature": "Tense",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AAnter",
+          "signature": "Ant",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    },
+    {
+      "name": "Names",
+      "abstractPath": "src/abstract/Names.gf",
+      "abstractBlobSha": "0c469f9b181c78fdae75819e405db871fe5edd49",
+      "concreteModule": "NamesRus",
+      "concretePath": "src/russian/NamesRus.gf",
+      "concreteBlobSha": "29fee8143f94f9bde2d0f2217592566c66342ea6",
+      "declarations": [
+        {
+          "kind": "fun",
+          "name": "GivenName",
+          "signature": "GN -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "MaleSurname",
+          "signature": "SN -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "FemaleSurname",
+          "signature": "SN -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PlSurname",
+          "signature": "SN -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "FullName",
+          "signature": "GN -> SN -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "UseLN",
+          "signature": "LN -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "PlainLN",
+          "signature": "LN -> NP",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "InLN",
+          "signature": "LN -> Adv",
+          "status": "missing",
+          "method": null
+        },
+        {
+          "kind": "fun",
+          "name": "AdjLN",
+          "signature": "AP -> LN -> LN",
+          "status": "missing",
+          "method": null
+        }
+      ]
+    }
+  ],
+  "mechanisms": [
+    {
+      "id": "noun-declension-core-cases",
+      "label": "Склонение существительных в шести основных падежах",
+      "status": "partial",
+      "evidence": "morphology-engine.js; русский слой GF ResRus/ParadigmsRus"
+    },
+    {
+      "id": "noun-minor-cases",
+      "label": "Локатив, партитив и звательный падеж",
+      "status": "missing",
+      "evidence": "ResRus.gf; ParamRus.gf"
+    },
+    {
+      "id": "noun-gender-number-animacy",
+      "label": "Род, число и одушевлённость с влиянием на согласование",
+      "status": "partial",
+      "evidence": "russian-grammar.js; morphology-engine.js"
+    },
+    {
+      "id": "noun-stem-alternations",
+      "label": "Чередования основ и нерегулярные парадигмы существительных",
+      "status": "missing",
+      "evidence": "ParadigmsRus.gf; ResRus.gf"
+    },
+    {
+      "id": "noun-stress-patterns",
+      "label": "Ударение и акцентные типы склонения",
+      "status": "missing",
+      "evidence": "ParamRus.gf; InflectionRus.gf"
+    },
+    {
+      "id": "adjective-agreement",
+      "label": "Согласование прилагательного по роду, числу и падежу",
+      "status": "partial",
+      "evidence": "morphology-engine.js; syntax-generator.js"
+    },
+    {
+      "id": "adjective-long-short",
+      "label": "Полные и краткие формы прилагательных",
+      "status": "missing",
+      "evidence": "ResRus.gf; ParadigmsRus.gf"
+    },
+    {
+      "id": "adjective-comparison",
+      "label": "Сравнительная и превосходная степени с вариантами образования",
+      "status": "missing",
+      "evidence": "ParadigmsRus.gf; AdjectiveRus.gf"
+    },
+    {
+      "id": "verb-conjugation-classes",
+      "label": "Классы спряжения и личные формы глагола",
+      "status": "partial",
+      "evidence": "morphology-engine.js; InflectionRus.gf"
+    },
+    {
+      "id": "verb-stem-alternations",
+      "label": "Чередования основ и орфографические изменения при спряжении",
+      "status": "missing",
+      "evidence": "InflectionRus.gf; ParadigmsRus.gf"
+    },
+    {
+      "id": "verb-stress-patterns",
+      "label": "Ударение в глагольных парадигмах",
+      "status": "missing",
+      "evidence": "ParamRus.gf; InflectionRus.gf"
+    },
+    {
+      "id": "verb-aspect",
+      "label": "Вид глагола и его взаимодействие со временем",
+      "status": "partial",
+      "evidence": "russian-grammar.js; morphology-engine.js"
+    },
+    {
+      "id": "verb-reflexivity",
+      "label": "Возвратные формы и морфологические варианты -ся/-сь",
+      "status": "partial",
+      "evidence": "russian-grammar.js; morphology-engine.js"
+    },
+    {
+      "id": "verb-imperative",
+      "label": "Образование повелительного наклонения по парадигмам",
+      "status": "partial",
+      "evidence": "morphology-engine.js"
+    },
+    {
+      "id": "verb-passive-voice",
+      "label": "Пассивные конструкции и выбор пассивных форм",
+      "status": "missing",
+      "evidence": "VerbRus.gf; ResRus.gf"
+    },
+    {
+      "id": "participle-formation",
+      "label": "Образование действительных и страдательных причастий",
+      "status": "partial",
+      "evidence": "russian-grammar.js (формы пока задаются лексически)"
+    },
+    {
+      "id": "gerund-formation",
+      "label": "Образование деепричастий совершенного и несовершенного вида",
+      "status": "partial",
+      "evidence": "russian-grammar.js (формы пока задаются лексически)"
+    },
+    {
+      "id": "pronoun-declension",
+      "label": "Склонение личных местоимений",
+      "status": "partial",
+      "evidence": "russian-grammar.js"
+    },
+    {
+      "id": "demonstrative-determiners",
+      "label": "Указательные и определительные детерминативы",
+      "status": "partial",
+      "evidence": "russian-grammar.js"
+    },
+    {
+      "id": "numeral-formation",
+      "label": "Количественные числительные, разряды и составные формы",
+      "status": "partial",
+      "evidence": "russian-grammar.js (ограниченный диапазон)"
+    },
+    {
+      "id": "numeral-case-agreement",
+      "label": "Согласование числительных с существительными по падежу, роду и числу",
+      "status": "partial",
+      "evidence": "russian-grammar.js; morphology-engine.js"
+    },
+    {
+      "id": "preposition-government",
+      "label": "Управление падежом и выбор предложного управления",
+      "status": "partial",
+      "evidence": "russian-verb-valency.json; russian-grammar.js"
+    },
+    {
+      "id": "verb-valency-frames",
+      "label": "Модели валентности и типы дополнений глагола",
+      "status": "partial",
+      "evidence": "russian-verb-valency.json; russian-grammar.js"
+    },
+    {
+      "id": "copula-and-zero-copula",
+      "label": "Связка быть и нулевая связка в настоящем времени",
+      "status": "partial",
+      "evidence": "russian-grammar.js; syntax-generator.js"
+    },
+    {
+      "id": "tense-aspect-polarity",
+      "label": "Комбинации времени, вида, полярности и anteriority",
+      "status": "partial",
+      "evidence": "russian-grammar.js; syntax-generator.js"
+    },
+    {
+      "id": "conditional-mood",
+      "label": "Условное наклонение и согласование частей условия",
+      "status": "partial",
+      "evidence": "russian-grammar.js; syntax-generator.js"
+    },
+    {
+      "id": "relative-pronoun-agreement",
+      "label": "Относительные местоимения с согласованием по антецеденту",
+      "status": "partial",
+      "evidence": "russian-grammar.js; syntax-generator.js"
+    },
+    {
+      "id": "subordinate-clause-relations",
+      "label": "Временные, причинные, уступительные, целевые, изъяснительные и сравнительные отношения",
+      "status": "partial",
+      "evidence": "russian-grammar.js"
+    },
+    {
+      "id": "coordination-agreement",
+      "label": "Согласование при координации именных и предикативных групп",
+      "status": "partial",
+      "evidence": "russian-grammar.js"
+    },
+    {
+      "id": "question-constructions",
+      "label": "Общие, специальные и косвенные вопросы",
+      "status": "partial",
+      "evidence": "russian-grammar.js; syntax-generator.js"
+    },
+    {
+      "id": "proper-name-inflection",
+      "label": "Склонение личных имён, фамилий и географических названий",
+      "status": "missing",
+      "evidence": "NamesRus.gf; ParadigmsRus.gf"
+    },
+    {
+      "id": "utterance-and-vocative",
+      "label": "Речевые акты, вокативы и оформление реплик",
+      "status": "missing",
+      "evidence": "PhraseRus.gf"
+    },
+    {
+      "id": "text-and-punctuation",
+      "label": "Сборка многофразового текста и пунктуация",
+      "status": "missing",
+      "evidence": "TextRus.gf"
+    },
+    {
+      "id": "full-syntactic-parser",
+      "label": "Синтаксический разбор дерева из LexicalLattice",
+      "status": "missing",
+      "evidence": "morphology-engine.js (пока только лексическая решётка)"
+    }
+  ],
+  "measurement": {
+    "constructorStatuses": [
+      "implemented",
+      "partial",
+      "missing"
+    ],
+    "mechanismStatuses": [
+      "implemented",
+      "partial",
+      "missing"
+    ],
+    "counting": "Each distinct abstract fun/data constructor is one item; categories and paradigmatic mechanisms are tracked separately. Structural contains closed-class lexical constructors and is included because the assistant needs these grammatical operators.",
+    "counts": {
+      "constructors": 349,
+      "mappedPartial": 10,
+      "missing": 339,
+      "categories": 73,
+      "categoriesPartial": 32,
+      "localCategories": 18,
+      "mechanisms": 34,
+      "mechanismsPartial": 22,
+      "mechanismsMissing": 12
+    }
+  }
+}

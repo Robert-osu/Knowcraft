@@ -112,6 +112,23 @@
     return pieces.join(" ").trim() || null;
   }
 
+  async function realizeAP(ap, agreement = {}) {
+    if (ap?.category !== "AP") return null;
+    const parts = [];
+    for (const member of ap.members) {
+      if (member.category === "AP") {
+        parts.push(await realizeAP(member, agreement));
+      } else if (member.category === "A") {
+        const form = await root.morphologyEngine?.inflect?.(member.lemma, {
+          partOfSpeech: "adjective", case: "nominative",
+          number: agreement.number || "singular", gender: agreement.gender || "masculine"
+        });
+        parts.push(form || null);
+      } else return null;
+    }
+    return ap.conjunction ? coordinate(parts, ap.conjunction) : (parts[0] || null);
+  }
+
   async function realizeStructure(structure, embedded = false) {
     const grammar = root.russianGrammar;
     if (!grammar) return null;
@@ -136,7 +153,9 @@
 
     let predicate = "";
     if (clause.predicate.category === "Comp") {
-      const complement = await grammar.realizeNP(clause.predicate.complement, "nominative");
+      const complement = clause.predicate.complement.category === "AP"
+        ? await realizeAP(clause.predicate.complement, clause.subject?.agreement)
+        : await grammar.realizeNP(clause.predicate.complement, "nominative");
       if (!complement) return null;
       predicate = clause.predicate.copula === "dash" ? "— " + complement : complement;
     } else if (["VP", "ConjVP"].includes(clause.predicate.category)) {
@@ -205,5 +224,5 @@
     return sentence + punctuation;
   }
 
-  root.syntaxGenerator = Object.freeze({ realizeSentence, realizeStructure, realizeVerbPhrase, realizePart });
+  root.syntaxGenerator = Object.freeze({ realizeSentence, realizeStructure, realizeVerbPhrase, realizePart, realizeAP });
 })();

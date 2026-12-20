@@ -190,13 +190,15 @@
     const grammar = root.russianGrammar;
     const objectFrame = relativeClause.kind === "relative-object"
       ? relativeClause.predicate.verb.complements[relativeClause.complementIndex] : null;
-    const pronoun = await root.morphologyEngine?.inflect?.("который", {
-      partOfSpeech: "adjective",
-      case: objectFrame?.case || "nominative",
-      number: antecedentAgreement.number || "singular",
-      gender: antecedentAgreement.gender || "masculine",
-      animate: true
-    });
+    const pronoun = relativeClause.kind === "relative-adverbial"
+      ? relativeClause.adverb
+      : await root.morphologyEngine?.inflect?.("который", {
+        partOfSpeech: "adjective",
+        case: objectFrame?.case || "nominative",
+        number: antecedentAgreement.number || "singular",
+        gender: antecedentAgreement.gender || "masculine",
+        animate: true
+      });
     if (!pronoun) return null;
     const subject = relativeClause.kind === "relative-subject"
       ? pronoun : await grammar.realizeNP(relativeClause.subject, "nominative");
@@ -208,7 +210,7 @@
       : relativeClause.predicate;
     const predicate = await realizeVerbPhrase(predicateStructure, agreement);
     if (!predicate) return null;
-    return [pronoun, subject === pronoun ? "" : subject, predicate].filter(Boolean).join(" ");
+    return [objectFrame?.preposition || "", pronoun, subject === pronoun ? "" : subject, predicate].filter(Boolean).join(" ");
   }
   function inheritClauseFeatures(predicate, clauseFeatures, grammar) {
     if (!clauseFeatures) return predicate;

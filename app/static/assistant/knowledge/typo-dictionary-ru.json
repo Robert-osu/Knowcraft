@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -151,20 +151,23 @@
       "partOfSpeech": "noun",
       "gender": "feminine",
       "nounClass": "feminine-ya",
-      "exceptions": {
-        "эволюции": {
-          "features": {
-            "numbers": [
-              "singular",
-              "plural"
-            ],
-            "cases": [
-              "genitive",
-              "dative",
-              "prepositional",
-              "nominative"
-            ],
-            "ambiguous": true
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "эволюция",
+            "genitive": "эволюции",
+            "dative": "эволюции",
+            "accusative": "эволюцию",
+            "instrumental": "эволюцией",
+            "prepositional": "эволюции"
+          },
+          "plural": {
+            "nominative": "эволюции",
+            "genitive": "эволюций",
+            "dative": "эволюциям",
+            "accusative": "эволюции",
+            "instrumental": "эволюциями",
+            "prepositional": "эволюциях"
           }
         }
       }
@@ -455,48 +458,27 @@
       "reflexive": true,
       "presentStem": "относи",
       "pastStem": "относи",
-      "exceptions": {
-        "отношусь": {
-          "features": {
-            "person": 1,
-            "number": "singular",
-            "tense": "present"
-          }
-        },
-        "относишься": {
-          "features": {
-            "person": 2,
-            "number": "singular",
-            "tense": "present"
-          }
-        },
-        "относится": {
-          "features": {
-            "person": 3,
-            "number": "singular",
-            "tense": "present"
-          }
-        },
-        "относимся": {
-          "features": {
-            "person": 1,
-            "number": "plural",
-            "tense": "present"
-          }
-        },
-        "относитесь": {
-          "features": {
-            "person": 2,
-            "number": "plural",
-            "tense": "present"
-          }
-        },
-        "относятся": {
-          "features": {
-            "person": 3,
-            "number": "plural",
-            "tense": "present"
-          }
+      "paradigm": {
+        "verb": {
+          "present": {
+            "1-singular": "отношусь",
+            "2-singular": "относишься",
+            "3-singular": "относится",
+            "1-plural": "относимся",
+            "2-plural": "относитесь",
+            "3-plural": "относятся"
+          },
+          "past": {
+            "masculine": "относился",
+            "feminine": "относилась",
+            "neuter": "относилось",
+            "plural": "относились"
+          },
+          "imperative": {
+            "singular": "относись",
+            "plural": "относитесь"
+          },
+          "infinitive": "относиться"
         }
       }
     },
@@ -523,75 +505,27 @@
       "verbClass": "e",
       "presentStem": "да",
       "pastStem": "да",
-      "exceptions": {
-        "дам": {
-          "features": {
-            "person": 1,
-            "number": "singular",
-            "tense": "present"
-          }
-        },
-        "дашь": {
-          "features": {
-            "person": 2,
-            "number": "singular",
-            "tense": "present"
-          }
-        },
-        "даст": {
-          "features": {
-            "person": 3,
-            "number": "singular",
-            "tense": "present"
-          }
-        },
-        "дадим": {
-          "features": {
-            "person": 1,
-            "number": "plural",
-            "tense": "present"
-          }
-        },
-        "дадите": {
-          "features": {
-            "person": 2,
-            "number": "plural",
-            "tense": "present"
-          }
-        },
-        "дадут": {
-          "features": {
-            "person": 3,
-            "number": "plural",
-            "tense": "present"
-          }
-        },
-        "дал": {
-          "features": {
-            "gender": "masculine",
-            "number": "singular",
-            "tense": "past"
-          }
-        },
-        "дала": {
-          "features": {
-            "gender": "feminine",
-            "number": "singular",
-            "tense": "past"
-          }
-        },
-        "дало": {
-          "features": {
-            "gender": "neuter",
-            "number": "singular",
-            "tense": "past"
-          }
-        },
-        "дали": {
-          "features": {
-            "number": "plural",
-            "tense": "past"
-          }
+      "paradigm": {
+        "verb": {
+          "present": {
+            "1-singular": "дам",
+            "2-singular": "дашь",
+            "3-singular": "даст",
+            "1-plural": "дадим",
+            "2-plural": "дадите",
+            "3-plural": "дадут"
+          },
+          "past": {
+            "masculine": "дал",
+            "feminine": "дала",
+            "neuter": "дало",
+            "plural": "дали"
+          },
+          "imperative": {
+            "singular": "дай",
+            "plural": "дайте"
+          },
+          "infinitive": "дать"
         }
       }
     },
@@ -602,75 +536,27 @@
       "verbClass": "a",
       "presentStem": "созда",
       "pastStem": "созда",
-      "exceptions": {
-        "создам": {
-          "features": {
-            "person": 1,
-            "number": "singular",
-            "tense": "present"
-          }
-        },
-        "создашь": {
-          "features": {
-            "person": 2,
-            "number": "singular",
-            "tense": "present"
-          }
-        },
-        "создаст": {
-          "features": {
-            "person": 3,
-            "number": "singular",
-            "tense": "present"
-          }
-        },
-        "создадим": {
-          "features": {
-            "person": 1,
-            "number": "plural",
-            "tense": "present"
-          }
-        },
-        "создадите": {
-          "features": {
-            "person": 2,
-            "number": "plural",
-            "tense": "present"
-          }
-        },
-        "создадут": {
-          "features": {
-            "person": 3,
-            "number": "plural",
-            "tense": "present"
-          }
-        },
-        "создал": {
-          "features": {
-            "gender": "masculine",
-            "number": "singular",
-            "tense": "past"
-          }
-        },
-        "создала": {
-          "features": {
-            "gender": "feminine",
-            "number": "singular",
-            "tense": "past"
-          }
-        },
-        "создало": {
-          "features": {
-            "gender": "neuter",
-            "number": "singular",
-            "tense": "past"
-          }
-        },
-        "создали": {
-          "features": {
-            "number": "plural",
-            "tense": "past"
-          }
+      "paradigm": {
+        "verb": {
+          "present": {
+            "1-singular": "создам",
+            "2-singular": "создашь",
+            "3-singular": "создаст",
+            "1-plural": "создадим",
+            "2-plural": "создадите",
+            "3-plural": "создадут"
+          },
+          "past": {
+            "masculine": "создал",
+            "feminine": "создала",
+            "neuter": "создало",
+            "plural": "создали"
+          },
+          "imperative": {
+            "singular": "создай",
+            "plural": "создайте"
+          },
+          "infinitive": "создать"
         }
       }
     },
@@ -682,5 +568,14 @@
       "presentStem": "использ",
       "pastStem": "использова"
     }
-  ]
+  ],
+  "morphologySchema": {
+    "version": 1,
+    "paradigmShape": {
+      "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}",
+      "adjective": "paradigm.adjective.full.{masculine|feminine|neuter|plural}.{case}; optional short, comparative and superlative",
+      "verb": "paradigm.verb.present.{person-number}, past.{masculine|feminine|neuter|plural}, imperative.{singular|plural}, infinitive"
+    },
+    "rule": "Explicit paradigm forms take precedence over productive class rules and exception fallbacks. Only attested lexical forms belong in explicit paradigms."
+  }
 }

@@ -435,7 +435,7 @@ def propagate_dependency_reliability(
         confidence = min((item["confidence"] for item in premises), default=0.0)
         result = {
             "status": status,
-            "confidence": confidence if status == "verified" else min(confidence, 0.0),
+            "confidence": confidence,
             "missing": False,
             "premises": list(derivations[fact_id]),
         }

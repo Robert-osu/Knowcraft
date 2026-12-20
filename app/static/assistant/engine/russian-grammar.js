@@ -616,10 +616,22 @@
     return node("PP", { preposition, phrase });
   }
 
+  function inflectPronounAfterPreposition(np, phrase, grammaticalCase) {
+    const lemma = np?.pronoun?.lemma;
+    const forms = {
+      он: { genitive: "него", accusative: "него", dative: "нему", instrumental: "ним", prepositional: "нём" },
+      она: { genitive: "неё", accusative: "неё", dative: "ней", instrumental: "нею", prepositional: "ней" },
+      оно: { genitive: "него", accusative: "него", dative: "нему", instrumental: "ним", prepositional: "нём" },
+      они: { genitive: "них", accusative: "них", dative: "ним", instrumental: "ними", prepositional: "них" }
+    };
+    return forms[lemma]?.[grammaticalCase] || phrase;
+  }
   async function realizePP(pp) {
     if (pp?.category !== "PP") return null;
-    const phrase = await realizeNP(pp.phrase, pp.preposition.grammaticalCase);
-    return phrase ? pp.preposition.text + " " + phrase : null;
+    const grammaticalCase = pp.preposition.grammaticalCase;
+    const phrase = await realizeNP(pp.phrase, grammaticalCase);
+    const governed = phrase ? inflectPronounAfterPreposition(pp.phrase, phrase, grammaticalCase) : null;
+    return governed ? pp.preposition.text + " " + governed : null;
   }
 
   function mkAdv(text) {
@@ -1229,8 +1241,9 @@
     };
     if (np.countedBy) {
       const base = await realizeNP({ ...np, countedBy: null, grammaticalCase: "genitive", caseExplicit: false }, "genitive");
+      const governed = base ? inflectPronounAfterPreposition(np, base, "genitive") : null;
       const count = await realizeDeterminer(np.countedBy, np.countedBy.agreement || {}, targetCase, false);
-      return finishNP(base && count ? count + " " + np.partitiveMarker + " " + base : null);
+      return finishNP(governed && count ? count + " " + np.partitiveMarker + " " + governed : null);
     }
     if (np.detOnly) {
       return finishNP(await realizeDeterminer(np.detOnly, np.agreement, targetCase, np.animate));

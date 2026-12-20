@@ -323,5 +323,29 @@ class RelationalRuleUnificationTests(unittest.TestCase):
             match_relation_rule(self.rule, self.facts, max_matches=101)
 
 
+    def test_returns_multiple_independent_variable_bindings(self):
+        from app.logic_engine import match_relation_rule
+        facts = [
+            {"id": "a1", "subject_id": "socrates", "predicate": "is_a", "value": "human", "status": "verified", "valid_to": None},
+            {"id": "a2", "subject_id": "plato", "predicate": "is_a", "value": "human", "status": "verified", "valid_to": None},
+        ]
+        rule = {
+            "premises": [
+                {"subject_id": {"var": "person"}, "predicate": "is_a", "value": "human"}
+            ],
+            "conclusion": {
+                "subject_id": {"var": "person"}, "predicate": "is_a", "value": "mortal"
+            },
+        }
+        matches = match_relation_rule(rule, facts)
+        self.assertEqual(
+            [item["bindings"]["person"] for item in matches],
+            ["socrates", "plato"],
+        )
+        self.assertEqual(
+            [item["premise_fact_ids"] for item in matches],
+            [["a1"], ["a2"]],
+        )
+
 if __name__ == "__main__":
     unittest.main()

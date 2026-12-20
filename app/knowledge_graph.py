@@ -289,10 +289,15 @@ def evaluate_formula_expression(expression: dict[str, Any], db: Session) -> dict
         fact = get_fact(fact_id)
         if fact is None:
             return None
+        subject = db.get(GraphNode, fact.subject_id)
         return {
             "fact_id": fact.id,
             "logical_key": fact.logical_key,
-            "subject_id": fact.subject_id,
+            "subject": {
+                "id": fact.subject_id,
+                "name": subject.name if subject else fact.subject_id,
+                "type": subject.node_type if subject else None,
+            },
             "predicate": fact.predicate,
             "value": load_json(fact.value_json),
             "status": fact.status,

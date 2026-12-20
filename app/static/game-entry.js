@@ -60,11 +60,11 @@
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=first-person-1");
-  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=atomic-facts-2");
+  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=question-intent-e5-1");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-9");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
-  versionedScripts.push("/static/assistant/assistant.js?v=unified-fact-generation-8");
+  versionedScripts.push("/static/assistant/assistant.js?v=dialogue-aware-question-intent-1");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-1");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

@@ -61,7 +61,8 @@
       },
       "questionFocus": [
         "recipient",
-        "purpose"
+        "purpose",
+        "activity"
       ]
     },
     "tracks_progress_by": {
@@ -279,6 +280,29 @@
         "measurement_basis",
         "metric",
         "instrument"
+      ]
+    },
+    {
+      "id": "activity",
+      "patterns": [
+        "что ты делаешь",
+        "чем занимаешься",
+        "что умеешь",
+        "что можешь делать",
+        "какова твоя задача",
+        "какие у тебя обязанности"
+      ],
+      "preferredMeanings": [
+        "assistance",
+        "activity",
+        "capability"
+      ],
+      "preferredRoles": [
+        "helper",
+        "agent",
+        "actor",
+        "action",
+        "goal"
       ]
     }
   ]

@@ -532,8 +532,16 @@ def recalculate_derived_facts(db: Session, changed_fact_ids: set[str]) -> list[s
                 rule_value = load_json(rule_fact.value_json, {}) if rule_fact else {}
                 rule_expression = rule_value.get("expression") if isinstance(rule_value, dict) else None
                 premise_ids = load_json(derivation.premise_fact_ids_json, [])
-                if rule_fact is None or rule_fact.status != "verified" or rule_fact.valid_to is not None:
-                    proof_states.append(("unverified", 0.0))
+                if rule_fact is None or rule_fact.valid_to is not None:
+                    proof_states.append(("unknown", 0.0))
+                    continue
+                if rule_fact.status != "verified":
+                    rule_status = (
+                        "disputed" if rule_fact.status == "disputed"
+                        else "unknown" if rule_fact.status == "unknown"
+                        else "unverified"
+                    )
+                    proof_states.append((rule_status, 0.0))
                     continue
                 try:
                     normalized_rule = normalize_formula_expression(rule_expression)
@@ -1117,27 +1125,60 @@ def initialize_knowledge_graph() -> None:
 
 @router.post("/derivations", status_code=201)
 def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
-    """Persist a derived fact together with its proof and reverse dependencies."""
+    """Persist a conclusion only when it follows from a separately verified rule."""
     if db.get(GraphNode, payload.subject_id) is None:
         raise HTTPException(status_code=404, detail="Узел-субъект не найден.")
-    expression = normalize_formula_expression(payload.expression)
-    validate_formula_expression(expression, db)
-    evaluation = evaluate_formula_expression(expression, db)
-    if evaluation["truth"] != "true":
+    rule_fact = db.get(GraphFact, payload.rule_fact_id)
+    if (
+        rule_fact is None or rule_fact.status != "verified"
+        or rule_fact.valid_to is not None or rule_fact.predicate != "logical_rule"
+    ):
         raise HTTPException(
             status_code=409,
-            detail="Нельзя сохранить вывод без полностью подтверждённого доказательства.",
+            detail="Для вывода требуется отдельный подтверждённый факт с predicate=logical_rule.",
         )
-    dependency_ids = _proof_dependency_ids(evaluation["explanation"])
-    watched_fact_ids = _all_fact_reference_ids(expression)
-    if not dependency_ids or not watched_fact_ids:
+    rule_value = load_json(rule_fact.value_json, {})
+    if not isinstance(rule_value, dict) or not isinstance(rule_value.get("expression"), dict):
+        raise HTTPException(status_code=422, detail="Факт правила должен содержать expression.")
+    rule_expression = normalize_formula_expression(rule_value["expression"])
+    conclusion = normalize_formula_expression(payload.expression)
+    validate_formula_expression(rule_expression, db)
+    validate_formula_expression(conclusion, db)
+
+    premise_ids = list(dict.fromkeys(payload.premise_fact_ids))
+    if len(premise_ids) != len(payload.premise_fact_ids):
+        raise HTTPException(status_code=422, detail="Список premise_fact_ids не должен содержать повторы.")
+    premises = [db.get(GraphFact, fact_id) for fact_id in premise_ids]
+    if any(
+        item is None or item.status != "verified" or item.valid_to is not None
+        for item in premises
+    ):
+        raise HTTPException(status_code=409, detail="Все предпосылки вывода должны быть подтверждены.")
+
+    entailment = check_entailment(
+        [rule_expression, *[
+            {"type": "atom", "fact_id": fact_id} for fact_id in premise_ids
+        ]],
+        conclusion,
+        resolve_fact=lambda fact_id: _resolve_verified_fact(db, fact_id),
+    )
+    if entailment["status"] != "entailed":
         raise HTTPException(
-            status_code=422,
-            detail="Для производного факта требуется доказательство, связанное с фактами графа.",
+            status_code=409,
+            detail={
+                "message": "Заключение не следует из подтверждённого правила и указанных предпосылок.",
+                "entailment": entailment,
+            },
         )
-    premises = [db.get(GraphFact, fact_id) for fact_id in dependency_ids]
-    if any(item is None or item.status != "verified" or item.valid_to is not None for item in premises):
-        raise HTTPException(status_code=409, detail="Все использованные предпосылки должны быть подтверждены.")
+
+    dependency_ids = list(dict.fromkeys([rule_fact.id, *premise_ids]))
+    watched_fact_ids = list(dict.fromkeys([
+        *dependency_ids,
+        *_all_fact_reference_ids(rule_expression),
+        *_all_fact_reference_ids(conclusion),
+    ]))
+    if not watched_fact_ids:
+        raise HTTPException(status_code=422, detail="У вывода отсутствуют зависимости от графа знаний.")
     timestamp = now_iso()
     candidates = db.scalars(select(GraphFact).where(
         GraphFact.logical_key == payload.logical_key,
@@ -1148,14 +1189,15 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
         item for item in candidates
         if load_json(item.source_json, {}).get("type") == "logical-derivation"
     ), None)
+    confidence = min([rule_fact.confidence, *[item.confidence for item in premises]])
     if fact is None:
         fact = GraphFact(
             logical_key=payload.logical_key, subject_id=payload.subject_id,
             predicate=payload.predicate, value_json=dump_json(payload.value),
-            status="verified",
-            confidence=min(item.confidence for item in premises),
+            status="verified", confidence=confidence,
             source_json=dump_json({
-                "type": "logical-derivation", "source": payload.source,
+                "type": "logical-derivation", "rule_fact_id": rule_fact.id,
+                "source": payload.source,
             }),
             context_json="{}", recorded_at=timestamp,
         )
@@ -1170,10 +1212,18 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
             detail="Создание такой зависимости образует цикл доказательства.",
         )
 
+    proof = {
+        "status": "entailed",
+        "rule_fact_id": rule_fact.id,
+        "premise_fact_ids": premise_ids,
+        "result": entailment,
+    }
     derivation = GraphDerivation(
         derived_fact_id=fact.id,
-        expression_json=dump_json(expression),
-        proof_json=dump_json(evaluation["explanation"]),
+        expression_json=dump_json(conclusion),
+        rule_fact_id=rule_fact.id,
+        premise_fact_ids_json=dump_json(premise_ids),
+        proof_json=dump_json(proof),
         active=True,
         recorded_at=timestamp,
     )
@@ -1183,9 +1233,9 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
         db.add(GraphDependency(derivation_id=derivation.id, premise_fact_id=premise_id))
     record_revision(db, "fact", fact.logical_key, "derive", {
         "fact_id": fact.id, "derivation_id": derivation.id,
-        "premise_fact_ids": dependency_ids,
+        "rule_fact_id": rule_fact.id, "premise_fact_ids": premise_ids,
         "watched_fact_ids": watched_fact_ids,
-        "expression": expression, "proof": evaluation["explanation"],
+        "conclusion": conclusion, "proof": proof,
         "status": fact.status, "confidence": fact.confidence,
     }, payload.actor)
     recalculate_derived_facts(db, set(watched_fact_ids))
@@ -1194,11 +1244,11 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
     return {
         "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
         "derivation_id": derivation.id,
-        "premise_fact_ids": dependency_ids,
+        "rule_fact_id": rule_fact.id,
+        "premise_fact_ids": premise_ids,
         "watched_fact_ids": watched_fact_ids,
-        "proof": evaluation["explanation"],
+        "proof": proof,
     }
-
 
 @router.get("/derivations/{fact_id}")
 def get_fact_derivations(fact_id: str, db: Session = Depends(get_db)):

@@ -142,7 +142,7 @@
         "masculine-hard":{nominative:l,genitive:l+"а",dative:l+"у",accusative:anim?l+"а":l,instrumental:l+"ом",prepositional:l+"е"},
         "masculine-soft":{nominative:l,genitive:stem+"я",dative:stem+"ю",accusative:anim?stem+"я":l,instrumental:stem+"ем",prepositional:stem+"е"},
         "feminine-a":{nominative:l,genitive:stem+(/[гкхжчшщц]$/u.test(stem)?"и":"ы"),dative:stem+"е",accusative:stem+"у",instrumental:stem+"ой",prepositional:stem+"е"},
-        "feminine-ya":{nominative:l,genitive:stem+"и",dative:stem+"и",accusative:stem+"ю",instrumental:stem+"ей",prepositional:stem+"и"},
+        "feminine-ya":{nominative:l,genitive:stem+"и",dative:stem+(l.endsWith("ья")?"е":"и"),accusative:stem+"ю",instrumental:stem+"ей",prepositional:stem+(l.endsWith("ья")?"е":"и")},
         "feminine-soft":{nominative:l,genitive:stem+"и",dative:stem+"и",accusative:l,instrumental:stem+"ью",prepositional:stem+"и"},
         "neuter-e":{nominative:l,genitive:stem+"я",dative:stem+"ю",accusative:l,instrumental:stem+"ем",prepositional:stem+"е"},
         "neuter-o":{nominative:l,genitive:stem+"а",dative:stem+"у",accusative:l,instrumental:stem+"ом",prepositional:stem+"е"}
@@ -154,9 +154,11 @@
     const stem=l.slice(0,-1), sibilant=/[гкхжчшщц]$/u.test(l), genitiveSibilant=/[жчшщ]$/u.test(l);
     let genitivePlural=l+(genitiveSibilant?"ей":"ов");
     if(entry.nounClass==="masculine-soft"&&l.endsWith("й"))genitivePlural=stem+"ев";
-    if(entry.nounClass==="feminine-ya"&&l.endsWith("ья"))genitivePlural=stem+"ей";
+    if(entry.nounClass==="feminine-ya"&&l.endsWith("ья"))genitivePlural=stem.replace(/ь$/u,"")+"ей";
     if(entry.nounClass==="feminine-ya"&&l.endsWith("ия"))genitivePlural=stem+"й";
     if(entry.nounClass==="neuter-e")genitivePlural=stem+"ей";
+    if(entry.nounClass==="neuter-o"&&l==="окно")genitivePlural="окон";
+    if(entry.nounClass==="neuter-o"&&paradigm?.genitivePlural)genitivePlural=paradigm.genitivePlural;
     const tables={
       "masculine-hard":{nominative:l+(sibilant?"и":"ы"),genitive:genitivePlural,dative:l+"ам",accusative:anim?genitivePlural:l+(sibilant?"и":"ы"),instrumental:l+"ами",prepositional:l+"ах"},
       "masculine-soft":{nominative:stem+"и",genitive:genitivePlural,dative:stem+"ям",accusative:anim?stem+"ей":stem+"и",instrumental:stem+"ями",prepositional:stem+"ях"},

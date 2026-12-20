@@ -1078,6 +1078,9 @@
     addSkillKnowledge,
     findAnswer,
     buildFactAnswer,
+    buildLogicExplanation(proofTree, realizeAtom) {
+      return root.factRealizer?.buildLogicExplanation(proofTree, realizeAtom) || Promise.resolve(null);
+    },
     buildTopicSuggestions,
     inflectWord(lemma, features) {
       return root.morphologyEngine?.inflect(lemma, features) || Promise.resolve(null);

@@ -1,5 +1,5 @@
 {
-  "version": 11,
+  "version": 12,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы и параметры словообразования. Регулярные словоформы генерирует морфологический модуль; exceptions содержит только нерегулярные формы и лексические исключения.",
   "entries": [
@@ -578,20 +578,69 @@
       "verbClass": "ova",
       "presentStem": "использ",
       "pastStem": "использова"
+    },
+    {
+      "lemma": "хотеть",
+      "partOfSpeech": "verb",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "specialClass": "khotet6",
+            "specialStem": "хо"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "бежать",
+      "partOfSpeech": "verb",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "specialClass": "bezhat6",
+            "specialStem": "бе"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "есть",
+      "partOfSpeech": "verb",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "specialClass": "est",
+            "specialStem": "е"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "быть",
+      "partOfSpeech": "verb",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "specialClass": "byt6",
+            "specialStem": "б"
+          }
+        }
+      }
     }
   ],
   "morphologySchema": {
-    "version": 3,
+    "version": 4,
     "paradigmShape": {
       "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}; optional stemAlternations.{singular|plural}.{case}, endingVariants.{singular|plural}.{case}.{unstressed|stressed}, and stressSchema",
       "adjective": "paradigm.adjective.full.{masculine|feminine|neuter|plural}.{case}; optional short, comparative and superlative",
-      "verb": "paradigm.verb.present.{person-number}, past.{masculine|feminine|neuter|plural}, imperative.{singular|plural}, infinitive; optional principalParts.{present1sg,present3sg,conjugation:I|I'|II,pastStem,imperativeStem,past?,imperative?}"
+      "verb": "paradigm.verb.present.{person-number}, past.{masculine|feminine|neuter|plural}, imperative.{singular|plural}, infinitive; optional principalParts.{present1sg,present3sg,conjugation:I|I'|II,pastStem,imperativeStem,past?,imperative?}; optional principalParts.specialClass (khotet6|bezhat6|est|dat6|byt6) and specialStem; opt-in GF special templates"
     },
     "rule": "Explicit paradigm forms take precedence over productive class rules and exception fallbacks. Only attested lexical forms belong in explicit paradigms.",
     "rules": [
       "Noun stemAlternations are explicit per-form stem replacements; endingVariants select suffixes by stressSchema. Stress is not printed as an accent mark.",
       "Only verified GF stress schemas have ending-selection tables; unsupported schemas default to unstressed.",
-      "principalParts require attested present1sg and present3sg forms; conjugation selects GF personal endings; optional pastStem and imperativeStem are only used when explicitly supplied. Explicit paradigm tables retain highest priority."
+      "principalParts require attested present1sg and present3sg forms; conjugation selects GF personal endings; optional pastStem and imperativeStem are only used when explicitly supplied. Explicit paradigm tables retain highest priority.",
+      "GF specialClass is never inferred from spelling; it must be explicitly assigned with an attested specialStem."
     ]
   }
 }

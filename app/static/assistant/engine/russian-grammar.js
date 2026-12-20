@@ -268,7 +268,8 @@
     if (!verb || !["V", "V2", "V3", "VV", "VS", "VA", "V2V", "V2S", "V2A"].includes(verb.category)) return null;
     const frames = verb.category === "V" ? [] : verb.complements;
     if (!Array.isArray(complements) || complements.length !== frames.length) return null;
-    if (complements.some((item, index) => item?.category !== (frames[index].category || "NP"))) return null;
+    if (complements.some((item, index) => item?.category !== (frames[index].category || "NP")
+      && !(item?.category === "IP" && (frames[index].category || "NP") === "NP"))) return null;
     return node("VP", {
       verb,
       complements: Object.freeze(complements.slice()),
@@ -350,11 +351,14 @@
 
   function mkQCl(question, subject, predicate, options = {}) {
     const kind = options.kind || (question ? "wh-subject" : "polar");
-    if (!["polar", "wh-subject", "wh-adverb"].includes(kind) || predicate?.category !== "VP") return null;
+    if (!["polar", "wh-subject", "wh-adverb", "wh-object"].includes(kind) || predicate?.category !== "VP") return null;
     if (kind === "polar" && subject?.category !== "NP") return null;
     if (kind === "wh-subject" && (question?.category !== "IP" || subject !== null)) return null;
     if (kind === "wh-adverb" && (question?.category !== "IAdv" || subject?.category !== "NP")) return null;
-    return node("QCl", { kind, question: question || null, subject: subject || null, predicate });
+    const complementIndex = Number.isInteger(options.complementIndex) ? options.complementIndex : -1;
+    if (kind === "wh-object" && (question?.category !== "IP" || subject?.category !== "NP"
+      || complementIndex < 0 || predicate.complements[complementIndex]?.category !== "IP")) return null;
+    return node("QCl", { kind, question: question || null, subject: subject || null, predicate, complementIndex });
   }
 
   function mkQS(questionClause) {

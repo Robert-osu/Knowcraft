@@ -47,28 +47,36 @@
     const lexicalVerb = vp.verb.category === "V" ? vp.verb : vp.verb.verb;
     if (!lexicalVerb?.lemma) return null;
 
-    const number = agreement.number || "singular";
-    const person = Number(agreement.person || 3);
+    const inherited = grammar.mergeFeatures
+      ? grammar.mergeFeatures(agreement, vp.verb.features, vp.features)
+      : { ...agreement, ...(vp.features || {}) };
+    if (!inherited) return null;
+    const features = grammar.normalizeFeatures
+      ? grammar.normalizeFeatures(inherited)
+      : inherited;
+    if (!features) return null;
+    const number = features.number || "singular";
+    const person = Number(features.person || 3);
     let finiteVerb = null;
     let auxiliary = "";
 
-    if (vp.mood === "infinitive") {
+    if (features.mood === "infinitive") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, { form: "infinitive" });
-    } else if (vp.mood === "imperative") {
+    } else if (features.mood === "imperative") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, {
         form: "imperative", number
       });
-    } else if (vp.mood === "conditional") {
+    } else if (features.mood === "conditional") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, {
         tense: "past", number,
         ...(number === "singular" ? { gender: agreement.gender || "masculine" } : {})
       });
-    } else if (vp.tense === "past") {
+    } else if (features.tense === "past") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, {
         tense: "past", number,
         ...(number === "singular" ? { gender: agreement.gender || "masculine" } : {})
       });
-    } else if (vp.tense === "future") {
+    } else if (features.tense === "future") {
       if (lexicalVerb.aspect === "perfective") {
         finiteVerb = await morphology.inflect(lexicalVerb.lemma, { tense: "present", person, number });
       } else if (lexicalVerb.aspect === "imperfective") {
@@ -79,7 +87,7 @@
         auxiliary = forms[person + "-" + number] || "";
         finiteVerb = await morphology.inflect(lexicalVerb.lemma, { form: "infinitive" });
       }
-    } else if (vp.tense === "present") {
+    } else if (features.tense === "present") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, { tense: "present", person, number });
     }
 
@@ -94,9 +102,9 @@
     }
 
     const verbParts = [];
-    if (vp.polarity === "negative") verbParts.push("не");
+    if (features.polarity === "negative") verbParts.push("не");
     if (auxiliary) verbParts.push(auxiliary);
-    else if (vp.mood === "conditional") verbParts.push(finiteVerb, "бы");
+    else if (features.mood === "conditional") verbParts.push(finiteVerb, "бы");
     else verbParts.push(finiteVerb);
 
     const complementTexts = [];

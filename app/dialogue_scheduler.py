@@ -11,7 +11,7 @@ from sqlalchemy import String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .database import Base, SessionLocal, get_db
-from .knowledge_graph import GraphFact, GraphNode, dump_json, load_json, now_iso, record_revision
+from .knowledge_graph import GraphEvidence, GraphFact, GraphNode, dump_json, load_json, now_iso, record_revision
 from .thought_scheduler import ThoughtScheduler
 
 logger = logging.getLogger(__name__)
@@ -52,6 +52,17 @@ class DialogueClaim(BaseModel):
 class DialogueSubmission(BaseModel):
     claims: list[DialogueClaim] = Field(min_length=1, max_length=32)
     submission_id: str = Field(min_length=1, max_length=100)
+
+
+class DialogueEvidenceSubmission(BaseModel):
+    fact_id: str = Field(min_length=1, max_length=36)
+    stance: Literal["supports", "refutes", "unclear"]
+    evidence_text: str = Field(min_length=1, max_length=3000)
+    source_key: str = Field(min_length=8, max_length=160)
+    source_message_id: str = Field(min_length=1, max_length=120)
+    source_speaker: str = Field(min_length=1, max_length=40)
+    source_origin: str = Field(default="conversation", min_length=1, max_length=80)
+    observed_at: str | None = Field(default=None, max_length=40)
 
 
 class DialogueTurn(Base):
@@ -131,6 +142,75 @@ def claim_status(submission_id: str, db: Session = Depends(get_db)):
     if item is None:
         return {"state": "missing"}
     return {"state": item.state, "processed_at": item.processed_at}
+
+
+@router.post("/dialogue-evidence", status_code=202)
+def enqueue_dialogue_evidence(
+    payload: DialogueEvidenceSubmission,
+    db: Session = Depends(get_db),
+):
+    """Store explicitly linked conversational evidence as pending, never as accepted."""
+    fact = db.get(GraphFact, payload.fact_id)
+    if fact is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Факт не найден.")
+
+    # The source key is a pseudonymous continuity key, not a trust score.
+    # Repeated statements from the same source stay in one independence group.
+    independence_group = "dialogue:" + hashlib.sha256(
+        (payload.source_origin + ":" + payload.source_key).encode("utf-8")
+    ).hexdigest()
+    source = {
+        "type": "dialogue-evidence",
+        "origin": payload.source_origin,
+        "speaker": payload.source_speaker,
+        "source_key_hash": hashlib.sha256(payload.source_key.encode("utf-8")).hexdigest(),
+        "source_message_id": payload.source_message_id,
+    }
+    details = {
+        "evidence_text": payload.evidence_text.strip(),
+        "collection_method": "explicit_semantic_link",
+    }
+
+    # Make retries for the same message/fact/stance idempotent.
+    existing = db.query(GraphEvidence).filter(
+        GraphEvidence.fact_id == payload.fact_id,
+        GraphEvidence.stance == payload.stance,
+        GraphEvidence.independence_group == independence_group,
+    ).all()
+    for item in existing:
+        previous = load_json(item.details_json, {})
+        previous_source = load_json(item.source_json, {})
+        if previous_source.get("source_message_id") == payload.source_message_id:
+            return {
+                "id": item.id, "fact_id": item.fact_id, "stance": item.stance,
+                "assessment_status": item.assessment_status, "duplicate": True,
+            }
+
+    evidence = GraphEvidence(
+        fact_id=payload.fact_id,
+        stance=payload.stance,
+        strength=0.0,
+        independence_group=independence_group,
+        assessment_status="pending",
+        source_json=dump_json(source),
+        details_json=dump_json(details),
+        observed_at=payload.observed_at or now_iso(),
+        recorded_at=now_iso(),
+    )
+    db.add(evidence)
+    db.flush()
+    record_revision(db, "evidence", evidence.id, "dialogue_submit_pending", {
+        "fact_id": payload.fact_id, "stance": payload.stance,
+        "independence_group": independence_group, "source": source,
+        "details": details, "assessment_status": "pending", "strength": 0.0,
+    }, "dialogue_evidence")
+    db.commit()
+    return {
+        "id": evidence.id, "fact_id": evidence.fact_id, "stance": evidence.stance,
+        "strength": evidence.strength, "independence_group": evidence.independence_group,
+        "assessment_status": evidence.assessment_status, "duplicate": False,
+    }
 
 
 def process_one_claim_batch() -> bool:

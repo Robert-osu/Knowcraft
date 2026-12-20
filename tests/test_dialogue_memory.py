@@ -5,6 +5,10 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
 from app.dialogue_scheduler import (
+    DialogueClaim,
+    DialogueSubmission,
+    DialogueInbox,
+    enqueue_claims,
     DialogueTurn,
     DialogueTurnPayload,
     restore_dialogue_memory,
@@ -49,6 +53,39 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
 
         self.assertTrue(duplicate["duplicate"])
         self.assertEqual(self.db.query(DialogueTurn).count(), 1)
+
+
+    def test_semantic_claim_submission_preserves_provenance_in_inbox(self):
+        payload = DialogueSubmission(
+            submission_id="browser-session:semantic:turn-123456",
+            claims=[DialogueClaim(
+                text="Knowcraft создан Majin",
+                kind="claim",
+                subject="Knowcraft",
+                predicate="created_by",
+                value="Majin",
+                semanticClaimId="message-claim:0",
+                speechAct="assertion",
+                subjectConceptId="knowcraft",
+                objectConceptId="majin",
+                sourceMessageId="turn-123456",
+                sourceSpeaker="user",
+                sourceOrigin="conversation",
+                sourceRecordedAt="2026-12-20T12:00:00+00:00",
+                originalText="Knowcraft создан Majin",
+                correctedText="Knowcraft создан Majin",
+            )],
+        )
+
+        result = enqueue_claims(payload, self.db)
+        stored = self.db.get(DialogueInbox, result["id"])
+        stored_payload = __import__("json").loads(stored.payload_json)
+        claim = stored_payload["claims"][0]
+
+        self.assertEqual(claim["sourceMessageId"], "turn-123456")
+        self.assertEqual(claim["originalText"], "Knowcraft создан Majin")
+        self.assertEqual(claim["speechAct"], "assertion")
+        self.assertEqual(claim["subjectConceptId"], "knowcraft")
 
     def test_sessions_are_isolated(self):
         store_dialogue_turn(DialogueTurnPayload(

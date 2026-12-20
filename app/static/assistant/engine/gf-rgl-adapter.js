@@ -2,8 +2,8 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 11;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=11";
+  const VERSION = 12;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=12";
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator
@@ -134,7 +134,9 @@
     ComplSlashIP: "mkComplSlashIP",
     AdvQVP: "mkAdvQVP",
     AddAdvQVP: "mkAddAdvQVP",
-    QuestQVP: "mkQuestQVP"
+    QuestQVP: "mkQuestQVP",
+    ImpVP: "mkImpVP",
+    AdvImp: "mkAdvImp"
   });
 
   const MODULES = Object.freeze({

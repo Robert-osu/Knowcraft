@@ -26,6 +26,7 @@
   }
   function inferNounClass(lemma, gender) {
     const word=norm(lemma);
+    if(/мя$/u.test(word))return gender&&gender!=="neuter"?null:"mya";
     if(/а$/u.test(word))return gender&&gender!=="feminine"?null:"feminine-a";
     if(/я$/u.test(word))return gender&&gender!=="feminine"?null:"feminine-ya";
     if(/[ое]$/u.test(word))return gender&&gender!=="neuter"?null:"neuter-e";
@@ -39,8 +40,9 @@
     if(!["noun","adjective","verb"].includes(entry.partOfSpeech))return{valid:false,reason:"unsupported-part-of-speech"};
     if(entry.partOfSpeech==="noun"){
       if(entry.gender&&!["masculine","feminine","neuter"].includes(entry.gender))return{valid:false,reason:"invalid-gender"};
+      if(entry.nounClass==="mya"&&entry.gender&&entry.gender!=="neuter")return{valid:false,reason:"mya-nouns-must-be-neuter"};
       if(entry.numberRestriction&&!["singular","plural"].includes(entry.numberRestriction))return{valid:false,reason:"invalid-number-restriction"};
-      if(entry.nounClass&&!["masculine-hard","masculine-soft","feminine-a","feminine-ya","feminine-soft","neuter-e"].includes(entry.nounClass))return{valid:false,reason:"invalid-noun-class"};
+      if(entry.nounClass&&!["masculine-hard","masculine-soft","feminine-a","feminine-ya","feminine-soft","neuter-e","mya","indeclinable"].includes(entry.nounClass))return{valid:false,reason:"invalid-noun-class"};
       if(!entry.nounClass&&!entry.paradigm?.noun)return{valid:false,reason:"noun-paradigm-required"};
     }
     if(entry.partOfSpeech==="verb"&&!entry.paradigm?.verb?.principalParts&&!entry.paradigm?.verb?.present&&!entry.paradigm?.verb?.past&&!entry.paradigm?.verb?.infinitive)return{valid:false,reason:"verb-principal-parts-required"};
@@ -118,6 +120,14 @@
     const l=entry.lemma, c=f.case||"nominative", n=f.number||"singular", anim=f.animate??Boolean(entry.animate);
     const paradigm=entry.paradigm?.noun;
     if(entry.numberRestriction==="singular"&&n!=="singular"||entry.numberRestriction==="plural"&&n!=="plural")return null;
+    if(entry.nounClass==="indeclinable")return paradigm?.[n]?.[c]??paradigm?.[c]?.[n]??l;
+    if(entry.nounClass==="mya"){
+      const stem=l.slice(0,-1), pluralStem=stem+"ен";
+      const myaForms=n==="singular"
+        ? {nominative:l,genitive:pluralStem+"и",dative:pluralStem+"и",accusative:l,instrumental:pluralStem+"ем",prepositional:pluralStem+"и"}
+        : {nominative:pluralStem+"а",genitive:stem+(["сем","стрем"].includes(stem)?"ян":"ён"),dative:pluralStem+"ам",accusative:pluralStem+"а",instrumental:pluralStem+"ами",prepositional:pluralStem+"ах"};
+      return paradigm?.[n]?.[c]??paradigm?.[c]?.[n]??myaForms[c]??null;
+    }
     const explicit=paradigm?.[n]?.[c] ?? paradigm?.[c]?.[n];
     if(explicit)return explicit;
     if(!CASES.includes(c)) {

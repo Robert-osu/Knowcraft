@@ -3207,7 +3207,7 @@
       "id": "verb-stem-alternations",
       "label": "Чередования основ и орфографические изменения при спряжении",
       "status": "partial",
-      "evidence": "morphology-engine.js: principalParts (1sg/3sg), GF conjugation I/I'/II endings, explicit past/imperative stems; lexicon annotations remain limited"
+      "evidence": "morphology-engine.js: opt-in GF special templates khotet6, bezhat6, est, dat6, byt6; requires explicit principalParts.specialClass and specialStem metadata"
     },
     {
       "id": "verb-stress-patterns",

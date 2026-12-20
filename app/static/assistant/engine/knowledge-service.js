@@ -442,32 +442,47 @@
     if (!objectNode) return "";
     const nodes = new Map((graph.nodes || []).map(node => [node.id, node]));
     const relations = graphOutgoing(graph, objectNode.id);
-    const phrase = await realizeGraphPhrase(relations, nodes, "object");
-    if (phrase) return phrase;
-
+    const directPhrase = await realizeGraphPhrase(relations, nodes, "object");
+    const purposePrefix = relations
+      .map(relation => relation.type.match(/^(object:purpose(?::\d+)?):(?:phrase_term|head|modifier):?/u)?.[1])
+      .find(Boolean);
+    let purposePhrase = "";
+    if (purposePrefix) {
+      purposePhrase = await realizeGraphPhrase(relations, nodes, purposePrefix);
+    }
+    const purposePreposition = relations.find(relation => /:purpose(?::\d+)?:preposition$/u.test(relation.type));
+    const purposePrepNode = purposePreposition ? nodes.get(purposePreposition.target_node_id) : null;
+    const purposePrefixText = purposePrepNode?.metadata?.lemma || purposePrepNode?.name || "";
+    
     const verbRelation = relations.find(relation => /:action_verb$/u.test(relation.type));
     const verb = verbRelation ? graphPart(verbRelation, nodes) : null;
     const containerRelation = relations.find(relation => /:container$/u.test(relation.type));
     const container = containerRelation ? graphPart(containerRelation, nodes) : null;
     const prepositionRelation = relations.find(relation => /:preposition$/u.test(relation.type));
     const preposition = prepositionRelation ? graphPart(prepositionRelation, nodes) : null;
-    const participantRelations = relations.filter(relation => /:participant:[^:]+$/u.test(relation.type));
+
+    const participantPrefixes = [...new Set(relations
+      .map(relation => relation.type.match(/^(object:participant:\d+):(?:head|modifier|phrase_term)/u)?.[1])
+      .filter(Boolean))].sort();
     const participantPhrases = [];
-    for (const relation of participantRelations) {
-      const role = relation.type.split(":").at(-1);
-      const prefix = relation.type;
-      const participantPhrase = await realizeGraphPhrase(relations, nodes, prefix);
-      if (participantPhrase) participantPhrases.push({ role, phrase: participantPhrase });
+    for (const prefix of participantPrefixes) {
+      const phrase = await realizeGraphPhrase(relations, nodes, prefix);
+      if (phrase) participantPhrases.push(phrase);
+    }
+
+    if (directPhrase) {
+      const phrase = [directPhrase].filter(Boolean);
+      if (purposePhrase) phrase.push([purposePrefixText, purposePhrase].filter(Boolean).join(" "));
+      return phrase.join(" ");
     }
 
     const components = [];
     if (preposition?.lemma) components.push(preposition.lemma);
     if (container?.lemma) components.push(container.lemma);
-    if (objectNode.name && objectNode.name !== objectNode.id) components.push(objectNode.name);
+    if (objectNode.name && objectNode.name !== objectNode.id && !verb) components.push(objectNode.name);
     if (verb?.lemma) components.push(verb.lemma);
-    for (const participant of participantPhrases) {
-      components.push(participant.phrase);
-    }
+    if (purposePhrase) components.push([purposePrefixText, purposePhrase].filter(Boolean).join(" "));
+    components.push(...participantPhrases);
     return components.join(" ").trim() || String(objectNode.name || "");
   }
 

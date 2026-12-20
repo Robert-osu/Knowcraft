@@ -207,7 +207,7 @@ async function run() {
   const subordinate = grammar.mkS(grammar.mkCl(robotNP, helpProjectVP));
   const knowVP = grammar.mkVP(grammar.mkVS("знать"), [subordinate]);
   assert.equal(await syntax.realizeStructure(grammar.mkS(grammar.mkCl(sender, knowVP))),
-    "Я знаю что робот помогает проекту.");
+    "Я знаю, что робот помогает проекту.");
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);
 

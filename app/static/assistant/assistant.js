@@ -785,6 +785,27 @@
         logicalProofTree: result?.knowledgeAnswer?.answerPlan?.proofTree || null
       });
 
+      const conversationalResponse = (!result?.entry && !result?.knowledgeAnswer
+        && result?.knowledgeEvidence?.decision !== "answer")
+        ? root.conversationalResponseGenerator?.generate(question, knowledge, classification.intent)
+        : null;
+      if (conversationalResponse) {
+        updateDiagnostic({
+          stage: "answered",
+          responseDecision: "conversational",
+          responseDecisionReason: "dialogue-response-generated-outside-knowledge-pipeline",
+          responseEpistemicStatus: "not-applicable",
+          answerGenerationMethod: conversationalResponse.generationMethod,
+          answerQuestionType: conversationalResponse.questionType,
+          factProvenance: conversationalResponse.factProvenance || [],
+          knowledgeDecision: "not-used-for-conversational-response",
+          knowledgeConfidence: null
+        });
+        pendingUnverifiedAnswer = null;
+        respond(conversationalResponse.text);
+        return;
+      }
+
       const responsePlan = root.responsePlanner?.plan(result, {
         unverifiedCandidate: buildUnverifiedCandidate(result)
       }) || { decision: "knowledge_gap", reason: "response-planner-unavailable" };

@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=3";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "Det", "Quant", "Predet", "Num", "Card", "Ord", "DAP", "Numeral", "Digits", "Decimal", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "ClSlash", "SSlash", "Imp", "S", "RS", "IP", "IAdv", "IComp", "IDet", "IQuant", "QVP", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "ConjRS", "Utt", "PConj", "Voc", "Phr", "Text", "AP", "AdvCl", "Participle", "Gerund", "AdA", "CAdv", "AdN", "Subj"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "Det", "Quant", "Predet", "Num", "Card", "Ord", "DAP", "Numeral", "Digits", "Decimal", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "ClSlash", "SSlash", "Imp", "S", "RS", "IP", "IAdv", "IComp", "IDet", "IQuant", "QVP", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "ConjRS", "Utt", "PConj", "Voc", "Phr", "Text", "AP", "AdvCl", "Participle", "Gerund", "AdA", "AdN", "CAdv", "Subj", "PConj", "Voc", "Interj"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 
@@ -608,6 +608,30 @@
       agreement,
       animate: phrases.every(item => item.animate)
     });
+  }
+
+
+  const STRUCTURAL_WORDS = Object.freeze({
+    above_Prep:["Prep","над","instrumental"], after_Prep:["Prep","после","genitive"], before_Prep:["Prep","перед","instrumental"], behind_Prep:["Prep","за","instrumental"], between_Prep:["Prep","между","instrumental"], by8agent_Prep:["Prep","с помощью","genitive"], by8means_Prep:["Prep","с помощью","genitive"], during_Prep:["Prep","в течение","genitive"], except_Prep:["Prep","за исключением","genitive"], for_Prep:["Prep","для","genitive"], from_Prep:["Prep","от","genitive"], in8front_Prep:["Prep","перед","instrumental"], in_Prep:["Prep","в","prepositional"], on_Prep:["Prep","на","prepositional"], part_Prep:["Prep","","genitive"], possess_Prep:["Prep","у","genitive"], through_Prep:["Prep","через","accusative"], to_Prep:["Prep","к","dative"], under_Prep:["Prep","под","instrumental"], with_Prep:["Prep","с","instrumental"], without_Prep:["Prep","без","genitive"],
+    everywhere_Adv:["Adv","везде"], here_Adv:["Adv","здесь"], here7to_Adv:["Adv","сюда"], here7from_Adv:["Adv","отсюда"], somewhere_Adv:["Adv","где-нибудь"], there_Adv:["Adv","там"], there7to_Adv:["Adv","туда"], there7from_Adv:["Adv","оттуда"],
+    almost_AdA:["AdA","почти"], quite_AdA:["AdA","довольно"], so_AdA:["AdA","так"], too_AdA:["AdA","слишком"], very_AdA:["AdA","очень"], always_AdV:["AdV","всегда"], almost_AdN:["AdN","почти"], at_least_AdN:["AdN","по меньшей мере"], at_most_AdN:["AdN","самое большее"],
+    although_Subj:["Subj","хотя"], because_Subj:["Subj","потому что"], if_Subj:["Subj","если"], that_Subj:["Subj","что"], when_Subj:["Subj","когда"],
+    how_IAdv:["IAdv","как"], how8much_IAdv:["IAdv","сколько"], when_IAdv:["IAdv","когда"], where_IAdv:["IAdv","где"], why_IAdv:["IAdv","почему"],
+    but_PConj:["PConj","но"], otherwise_PConj:["PConj","иначе"], therefore_PConj:["PConj","следовательно"], please_Voc:["Voc","пожалуйста"], yes_Utt:["Utt","да"], no_Utt:["Utt","нет"], language_title_Utt:["Utt","русский"]
+  });
+  const STRUCTURAL_PRONOUNS = Object.freeze({i_Pron:"я",we_Pron:"мы",youSg_Pron:"ты",youPl_Pron:"вы",youPol_Pron:"вы",he_Pron:"он",she_Pron:"она",it_Pron:"оно",they_Pron:"они"});
+  const STRUCTURAL_IP = Object.freeze({whatSg_IP:["что","singular","neuter"],whatPl_IP:["что","plural","neuter"],whoSg_IP:["кто","singular","masculine"],whoPl_IP:["кто","plural","masculine"]});
+  function mkStructuralWord(name) {
+    if (STRUCTURAL_PRONOUNS[name]) return mkPron(STRUCTURAL_PRONOUNS[name]);
+    if (STRUCTURAL_IP[name]) { const [lemma,number,gender]=STRUCTURAL_IP[name]; return node("IP",{lemma,grammaticalCase:"nominative",agreement:Object.freeze({person:3,number,gender}),animate:lemma==="кто"}); }
+    const entry=STRUCTURAL_WORDS[name]; if(!entry)return null;
+    const [category,text,grammaticalCase]=entry;
+    if(category==="Prep")return text?mkPrep(text,grammaticalCase):node("Prep",{text:"",grammaticalCase});
+    if(category==="Adv")return mkAdv(text);
+    if(category==="AdV")return mkAdV(text);
+    if(["AdA","AdN","Subj","IAdv","PConj","Voc"].includes(category))return node(category,{text});
+    if(category==="Utt")return node("Utt",{sourceCategory:"Interj",value:node("Interj",{text})});
+    return null;
   }
 
   function mkPrep(text, grammaticalCase) {
@@ -1780,7 +1804,7 @@
     loadValencyLexicon,
     getVerb,
     mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
-    mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
+    mkStructuralWord, mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation,
     resolveComparisonRelation, resolveResultRelation,
     mkTense, mkAnteriority, mkTTAnt, mkPolarity, mkImpersCl, mkGenericCl, mkProgrVP,

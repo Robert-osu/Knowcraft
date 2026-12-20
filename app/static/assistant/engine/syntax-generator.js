@@ -7,6 +7,11 @@
     return String(value ?? "").trim().replace(/[.!?]+$/u, "");
   }
 
+  function capitalize(value) {
+    const text = String(value || "");
+    return text ? text[0].toLocaleUpperCase("ru") + text.slice(1) : text;
+  }
+
   async function realizePart(part) {
     if (typeof part === "string") return clean(part);
     if (!part || typeof part !== "object") return "";
@@ -22,6 +27,100 @@
       return clean(await morphology.realizePhrase([part]));
     }
     return "";
+  }
+
+  async function realizeVerbPhrase(vp, agreement = { person: 3, number: "singular", gender: "masculine" }) {
+    const grammar = root.russianGrammar;
+    const morphology = root.morphologyEngine;
+    if (vp?.category !== "VP" || typeof morphology?.inflect !== "function") return null;
+    const lexicalVerb = vp.verb.category === "V" ? vp.verb : vp.verb.verb;
+    if (!lexicalVerb?.lemma) return null;
+
+    const number = agreement.number || "singular";
+    const person = Number(agreement.person || 3);
+    let finiteVerb = null;
+    let auxiliary = "";
+
+    if (vp.mood === "imperative") {
+      finiteVerb = await morphology.inflect(lexicalVerb.lemma, {
+        form: "imperative", number
+      });
+    } else if (vp.tense === "past") {
+      finiteVerb = await morphology.inflect(lexicalVerb.lemma, {
+        tense: "past", number,
+        ...(number === "singular" ? { gender: agreement.gender || "masculine" } : {})
+      });
+    } else if (vp.tense === "future") {
+      if (lexicalVerb.aspect === "perfective") {
+        finiteVerb = await morphology.inflect(lexicalVerb.lemma, { tense: "present", person, number });
+      } else if (lexicalVerb.aspect === "imperfective") {
+        const forms = {
+          "1-singular": "буду", "2-singular": "будешь", "3-singular": "будет",
+          "1-plural": "будем", "2-plural": "будете", "3-plural": "будут"
+        };
+        auxiliary = forms[person + "-" + number] || "";
+        finiteVerb = await morphology.inflect(lexicalVerb.lemma, { form: "infinitive" });
+      }
+    } else if (vp.tense === "present") {
+      finiteVerb = await morphology.inflect(lexicalVerb.lemma, { tense: "present", person, number });
+    }
+
+    if (!finiteVerb) return null;
+    const adverbials = [];
+    for (const adverbial of vp.adverbials) {
+      const text = adverbial?.text || await realizePart(adverbial);
+      if (text) adverbials.push(clean(text));
+    }
+
+    const verbParts = [];
+    if (vp.polarity === "negative") verbParts.push("не");
+    if (auxiliary) verbParts.push(auxiliary);
+    else if (vp.mood === "conditional") verbParts.push(finiteVerb, "бы");
+    else verbParts.push(finiteVerb);
+
+    const complementTexts = [];
+    for (let index = 0; index < vp.complements.length; index += 1) {
+      const frame = vp.verb.complements[index];
+      const complement = vp.complements[index];
+      const text = await grammar.realizeNP(complement, frame.case);
+      if (!text) return null;
+      complementTexts.push([frame.preposition, text].filter(Boolean).join(" "));
+    }
+
+    const pieces = [...adverbials, ...verbParts, ...complementTexts];
+    return pieces.join(" ").trim() || null;
+  }
+
+  async function realizeStructure(structure) {
+    const grammar = root.russianGrammar;
+    if (!grammar) return null;
+    const clause = structure?.category === "S" ? structure.clause
+      : structure?.category === "Cl" ? structure : null;
+    if (!clause) return null;
+
+    const subject = clause.subject
+      ? await grammar.realizeNP(clause.subject, "nominative")
+      : "";
+    if (clause.subject && !subject) return null;
+
+    let predicate = "";
+    if (clause.predicate.category === "Comp") {
+      const complement = await grammar.realizeNP(clause.predicate.complement, "nominative");
+      if (!complement) return null;
+      predicate = clause.predicate.copula === "dash" ? "— " + complement : complement;
+    } else if (clause.predicate.category === "VP") {
+      const agreement = clause.subject?.agreement || { person: 2, number: "singular", gender: "masculine" };
+      predicate = await realizeVerbPhrase(clause.predicate, agreement);
+      if (!predicate) return null;
+    } else {
+      return null;
+    }
+
+    let sentence = [subject, predicate].filter(Boolean).join(" ").trim();
+    if (!sentence) return null;
+    sentence = capitalize(sentence);
+    const punctuation = [".", "?", "!"].includes(clause.punctuation) ? clause.punctuation : ".";
+    return sentence + punctuation;
   }
 
   async function realizeSentence(plan = {}) {
@@ -69,10 +168,10 @@
     let sentence = subject + separator + predicateParts.filter(Boolean).join(" ");
     sentence = clean(sentence);
     if (!sentence) return null;
-    sentence = sentence[0].toLocaleUpperCase("ru") + sentence.slice(1);
-    const punctuation = ["?", "!", "."].includes(plan.punctuation) ? plan.punctuation : ".";
+    sentence = capitalize(sentence);
+    const punctuation = [".", "?", "!"].includes(plan.punctuation) ? plan.punctuation : ".";
     return sentence + punctuation;
   }
 
-  root.syntaxGenerator = Object.freeze({ realizeSentence, realizePart });
+  root.syntaxGenerator = Object.freeze({ realizeSentence, realizeStructure, realizeVerbPhrase, realizePart });
 })();

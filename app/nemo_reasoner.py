@@ -162,16 +162,23 @@ def _render_program(rule: dict[str, Any], facts: list[dict[str, Any]]) -> tuple[
     lines: list[str] = []
 
     for fact in facts:
+        value = fact["value"]
+        object_id = value.get("object_node_id") if isinstance(value, dict) else None
         lines.append(
             "fact("
-            + ",".join(_literal(fact[field]) for field in ("subject_id", "predicate", "value"))
+            + ",".join(_literal(item) for item in (
+                fact["subject_id"], fact["predicate"], value, object_id
+            ))
             + f",{_literal(fact['id'])}) ."
         )
 
     for index, pattern in enumerate(patterns):
         terms = [
-            variables[term["var"]] if _is_variable(term) else _literal(term)
-            for term in (pattern["subject_id"], pattern["predicate"], pattern["value"])
+            "_" if field not in pattern else (
+                variables[pattern[field]["var"]]
+                if _is_variable(pattern[field]) else _literal(pattern[field])
+            )
+            for field in ("subject_id", "predicate", "value", "object_id")
         ]
         fact_id_variable = f"?f{index}"
         fact_id_variables.append(fact_id_variable)

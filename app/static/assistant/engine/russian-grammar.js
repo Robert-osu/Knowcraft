@@ -282,12 +282,15 @@
 
   function mkRCl(subject, predicate, options = {}) {
     const kind = options.kind || "relative-subject";
-    if (!["relative-subject", "relative-object"].includes(kind) || predicate?.category !== "VP") return null;
+    if (!["relative-subject", "relative-object", "relative-adverbial"].includes(kind) || predicate?.category !== "VP") return null;
     if (kind === "relative-subject" && subject !== null) return null;
+    if (kind !== "relative-subject" && subject?.category !== "NP") return null;
     const complementIndex = Number.isInteger(options.complementIndex) ? options.complementIndex : -1;
-    if (kind === "relative-object" && (subject?.category !== "NP" || complementIndex < 0
+    if (kind === "relative-object" && (complementIndex < 0
       || predicate.complements[complementIndex]?.category !== "RP")) return null;
-    return node("RCl", { kind, subject: subject || null, predicate, complementIndex });
+    const adverb = normalize(options.adverb || "");
+    if (kind === "relative-adverbial" && !new Set(["где", "куда", "откуда", "когда"]).has(adverb)) return null;
+    return node("RCl", { kind, subject: subject || null, predicate, complementIndex, adverb: kind === "relative-adverbial" ? adverb : null });
   }
 
   function mkRelCN(noun, relativeClause) {

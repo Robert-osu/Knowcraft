@@ -79,3 +79,5 @@ def initialize_database() -> None:
         seed_topics(db)
 
     knowledge_graph.initialize_knowledge_graph()
+    from .logical_rules import import_curated_logical_rules
+    import_curated_logical_rules()

@@ -142,5 +142,53 @@
     // Claims remain assertions with provenance; recall does not verify them.
     return { claims: Array.isArray(result.claims) ? result.claims : [], hasMore: !!result.has_more };
   }
-  root.dialogueKnowledge = Object.freeze({ recallClaims, submitDialogueClaims, submitSemanticClaims });
+
+  async function submitLogicalProposition(proposition, semanticMessage) {
+    if (!proposition || proposition.kind !== "FACT" || !proposition.atom) return { stored: false, reason: "unsupported-proposition" };
+    const provenance = semanticMessage?.source?.provenance || {};
+    const turnId = String(provenance.turnId || Date.now());
+    const submissionId = sessionId + ":logic:" + turnId;
+    const response = await fetch("/api/assistant/dialogue-claims", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        submission_id: submissionId,
+        claims: [{
+          text: String(semanticMessage?.source?.correctedText || proposition.display).slice(0, MAX_TEXT),
+          kind: "logical-proposition",
+          subject: proposition.atom.subject,
+          predicate: proposition.atom.predicate,
+          value: proposition.atom.value,
+          polarity: proposition.atom.polarity,
+          temporalScope: proposition.atom.temporalScope,
+          sourceTurn: null,
+          references: [],
+          semanticClaimId: "logic:" + turnId,
+          speechAct: "assertion",
+          sourceMessageId: turnId,
+          sourceSpeaker: provenance.speaker || "user",
+          sourceOrigin: provenance.origin || "conversation",
+          sourceRecordedAt: provenance.recordedAt || new Date().toISOString(),
+          originalText: String(semanticMessage?.source?.originalText || proposition.display).slice(0, MAX_TEXT),
+          correctedText: String(semanticMessage?.source?.correctedText || proposition.display).slice(0, MAX_TEXT)
+        }]
+      })
+    });
+    if (!response.ok) throw new Error("Logical proposition submission failed: " + response.status);
+    return { stored: true, submissionId, epistemicStatus: "reported_unverified" };
+  }
+
+  async function queryLogicalProposition(proposition) {
+    if (!proposition?.atom) return { match: null, reason: "unsupported-query" };
+    const result = await recallClaims(proposition.atom.subject, proposition.atom.predicate);
+    const match = result.claims.find(claim => {
+      const value = claim.value && typeof claim.value === "object" ? claim.value.value : claim.value;
+      const polarity = claim.value && typeof claim.value === "object" ? claim.value.polarity : "positive";
+      return String(value || "").toLocaleLowerCase("ru") === proposition.atom.value
+        && (polarity || "positive") === proposition.atom.polarity;
+    }) || null;
+    return { match, claims: result.claims.length, hasMore: result.hasMore };
+  }
+
+  root.dialogueKnowledge = Object.freeze({ recallClaims, submitDialogueClaims, submitSemanticClaims, submitLogicalProposition, queryLogicalProposition });
 })();

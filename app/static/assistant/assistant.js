@@ -557,7 +557,11 @@
       const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || routedQuestion);
       const contextualFollowUp = Boolean(contextualQuestionForRouting) || (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
       let semanticQuestion = classification.correctedText || routedQuestion || question;
-      if (["greeting", "identity", "assistant_role", "small_talk", "thanks"].includes(classification.intent)) {
+      if (classification.intent === "assistant_role") {
+        // Preserve the user's actual question; append the entity name only to
+        // bind retrieval to the assistant's verified fact record.
+        semanticQuestion = String(question || routedQuestion || classification.correctedText || "").trim() + " Комплекс";
+      } else if (classification.intent === "identity") {
         semanticQuestion = "Кто такая Комплекс?";
       } else if (classification.intent === "player_identity") {
         semanticQuestion = "Кто я в Knowcraft?";

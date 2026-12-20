@@ -131,5 +131,16 @@
     return { submitted: submissions.length, submissionId, evidence: evidenceResult };
   }
 
-  root.dialogueKnowledge = Object.freeze({ submitDialogueClaims, submitSemanticClaims });
+  async function recallClaims(subject, predicate = null) {
+    const response = await fetch("/api/assistant/dialogue-recall", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subject, predicate, limit: 20 })
+    });
+    if (!response.ok) throw new Error("Dialogue recall failed: " + response.status);
+    const result = await response.json();
+    // Claims remain assertions with provenance; recall does not verify them.
+    return { claims: Array.isArray(result.claims) ? result.claims : [], hasMore: !!result.has_more };
+  }
+  root.dialogueKnowledge = Object.freeze({ recallClaims, submitDialogueClaims, submitSemanticClaims });
 })();

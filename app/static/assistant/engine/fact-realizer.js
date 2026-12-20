@@ -611,6 +611,23 @@
     };
   }
 
+  function buildUnverifiedCandidate(entry) {
+    if (!entry) return "";
+    const parts = Array.isArray(entry.knowledgeParts) ? entry.knowledgeParts : [];
+    const recorded = parts.filter(part => part?.status === "known" && String(part.text || "").trim());
+    const unknown = parts.filter(part => part?.status === "unknown" && String(part.text || "").trim());
+    const sections = [];
+    if (recorded.length) {
+      sections.push("В найденной записи указано (это пока не подтверждено):\\n"
+        + recorded.map(part => "• " + part.text.trim()).join("\\n"));
+    }
+    if (unknown.length) {
+      sections.push("Что в записи пока не установлено:\\n"
+        + unknown.map(part => "• " + part.text.trim()).join("\\n"));
+    }
+    return sections.join("\\n\\n");
+  }
+
   async function realizePhrase(parts) {
     if (typeof root.morphologyEngine?.realizePhrase !== "function") {
       return (parts || []).map(part => String(part.lemma || "")).filter(Boolean).join(" ");
@@ -624,5 +641,5 @@
     return "По запросу «" + request + "» генератор не нашёл достаточных подтверждённых фактов, чтобы составить ответ.";
   }
 
-  root.factRealizer = Object.freeze({ buildFactAnswer, buildConversationalAnswer, buildLiveWorldAnswer, realizePhrase, buildKnowledgeGapAnswer });
+  root.factRealizer = Object.freeze({ buildFactAnswer, buildConversationalAnswer, buildLiveWorldAnswer, buildUnverifiedCandidate, realizePhrase, buildKnowledgeGapAnswer });
 })();

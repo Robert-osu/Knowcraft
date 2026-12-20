@@ -384,7 +384,7 @@
     return matches;
   }
 
-  async function retrieveGraphCandidates(question, knowledge, options = {}) {
+  async function retrieveGraphCandidates(question, knowledge) {
     if (typeof fetch !== "function") return null;
     try {
       const rawQuestion = String(question || "");
@@ -395,8 +395,7 @@
         method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          query: graphQuery, limit: 60, depth: 2, include_unverified: false,
-          ...(options.asOf ? { as_of: options.asOf } : {})
+          query: graphQuery, limit: 60, depth: 2, include_unverified: false
         })
       });
       if (!response.ok) throw new Error("Knowledge graph query failed: " + response.status);
@@ -899,10 +898,7 @@
             predicate: fact.predicate,
             subjectNodeId: fact.subject.id,
             objectNodeId: fact.object.id,
-            role: assertionRoles[fact.id] || "primary",
-            validFrom: fact.valid_from || null,
-            validTo: fact.valid_to || null,
-            supersedesId: fact.supersedes_id || null
+            role: assertionRoles[fact.id] || "primary"
           })),
           paths: composition.paths
         },
@@ -917,7 +913,6 @@
           questionIntent: questionIntent?.id || null,
           primaryFactIds: selectedFacts.map(fact => fact.id),
           supportingFactIds: composition.supportingFactIds,
-          asOf: graph.as_of || null,
           matchedNodeIds: retrieval.matchedNodeIds || []
         }
       },
@@ -932,7 +927,7 @@
     };
   }
   async function findAnswer(question, knowledge, context = {}) {
-    const graphRetrieval = await retrieveGraphCandidates(question, knowledge, { asOf: context.asOf });
+    const graphRetrieval = await retrieveGraphCandidates(question, knowledge);
     const graphAnswer = await buildGraphCandidateAnswer(question, graphRetrieval, context);
     if (graphAnswer) return graphAnswer;
     const liveAnswer = context.liveWorldRequested

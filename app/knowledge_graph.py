@@ -139,6 +139,23 @@ class GraphQuery(BaseModel):
     limit: int = Field(default=40, ge=1, le=200)
     depth: int = Field(default=1, ge=0, le=2)
     include_unverified: bool = False
+    as_of: str | None = Field(default=None, max_length=40)
+
+
+def parse_graph_timestamp(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def is_valid_at(valid_from: str | None, valid_to: str | None, instant: datetime) -> bool:
+    start = parse_graph_timestamp(valid_from)
+    end = parse_graph_timestamp(valid_to)
+    return (start is None or start <= instant) and (end is None or instant < end)
 
 
 def record_revision(db: Session, entity_type: str, entity_key: str, operation: str,
@@ -672,6 +689,9 @@ def create_relation(payload: RelationCreate, db: Session = Depends(get_db)):
 @router.post("/query")
 def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
     query = payload.query.casefold().strip()
+    as_of = parse_graph_timestamp(payload.as_of) if payload.as_of else datetime.now(timezone.utc)
+    if as_of is None:
+        raise HTTPException(status_code=422, detail="Некорректная дата временного среза графа.")
     terms = [term for term in query.split() if len(term) > 1]
     if not terms:
         return {"query": payload.query, "facts": [], "relations": [], "matched_nodes": []}
@@ -691,9 +711,10 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
         if not frontier:
             break
         relations = db.scalars(select(GraphRelation).where(
-            GraphRelation.valid_to.is_(None),
             GraphRelation.status == "verified" if not payload.include_unverified else GraphRelation.status.in_(ALLOWED_STATUSES),
         )).all()
+        relations = [relation for relation in relations
+                     if is_valid_at(relation.valid_from, relation.valid_to, as_of)]
         next_frontier = set()
         for relation in relations:
             if relation.source_node_id in frontier or relation.target_node_id in frontier:
@@ -703,13 +724,13 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
                     visited.add(other)
                     next_frontier.add(other)
         frontier = next_frontier
-    fact_query = select(GraphFact).where(
-        GraphFact.subject_id.in_(visited),
-        GraphFact.valid_to.is_(None),
-    )
+    fact_query = select(GraphFact).where(GraphFact.subject_id.in_(visited))
     if not payload.include_unverified:
         fact_query = fact_query.where(GraphFact.status == "verified")
-    facts = db.scalars(fact_query.limit(payload.limit)).all()
+    facts = [fact for fact in db.scalars(fact_query).all()
+             if is_valid_at(fact.valid_from, fact.valid_to, as_of)]
+    facts.sort(key=lambda fact: fact.recorded_at, reverse=True)
+    facts = facts[:payload.limit]
     object_ids = {
         str(value.get("object_node_id"))
         for fact in facts
@@ -719,10 +740,12 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
     object_relations = []
     if object_ids:
         object_relations = db.scalars(select(GraphRelation).where(
-            GraphRelation.valid_to.is_(None),
             GraphRelation.status == "verified" if not payload.include_unverified else GraphRelation.status.in_(ALLOWED_STATUSES),
             GraphRelation.source_node_id.in_(object_ids),
-        ).limit(payload.limit * 12)).all()
+        )).all()
+        object_relations = [relation for relation in object_relations
+                            if is_valid_at(relation.valid_from, relation.valid_to, as_of)]
+        object_relations = object_relations[:payload.limit * 12]
     related_ids = set(object_ids)
     for relation in object_relations:
         related_ids.add(relation.source_node_id)
@@ -747,6 +770,7 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
     all_relations = {relation.id: relation for relation in [*traversed_relations, *object_relations]}
     return {
         "query": payload.query,
+        "as_of": as_of.isoformat(),
         "matched_nodes": [{"id": node.id, "name": node.name, "score": round(score, 3)}
                           for score, node in matched_nodes[:payload.limit]],
         "nodes": [serialize_node(node) for node in node_map.values()],

@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=3";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "Det", "Quant", "Predet", "Num", "Card", "Ord", "DAP", "Numeral", "Digits", "Decimal", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "ClSlash", "SSlash", "Imp", "S", "RS", "IP", "IAdv", "IComp", "IDet", "IQuant", "QVP", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "AP", "AdvCl", "Participle", "Gerund", "AdA", "CAdv", "AdN", "Subj"]);
+  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "Det", "Quant", "Predet", "Num", "Card", "Ord", "DAP", "Numeral", "Digits", "Decimal", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "ClSlash", "SSlash", "Imp", "S", "RS", "IP", "IAdv", "IComp", "IDet", "IQuant", "QVP", "RP", "RCl", "QCl", "QS", "ConjVP", "ConjS", "ConjRS", "Utt", "PConj", "Voc", "Phr", "Text", "AP", "AdvCl", "Participle", "Gerund", "AdA", "CAdv", "AdN", "Subj"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
 

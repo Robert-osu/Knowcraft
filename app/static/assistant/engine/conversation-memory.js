@@ -15,22 +15,65 @@
     return clean(value).toLocaleLowerCase("ru").replace(/ё/g, "е")
       .replace(/[^\p{L}\p{N}-]+/gu, " ").trim().replace(/\s+/g, " ");
   }
-  function rememberFact(text, kind, confidence) {
+  function rememberFact(text, kind, confidence, details = {}) {
     const value = clean(text), key = normalize(value);
     if (!key || key.length < 5) return;
     facts.delete(key);
-    facts.set(key, { text: value, kind, confidence, updatedAt: ++sequence });
+    facts.set(key, {
+      text: value, kind, confidence, updatedAt: ++sequence,
+      subject: details.subject || "user",
+      predicate: details.predicate || kind,
+      value: details.value || value,
+      polarity: details.polarity || "positive",
+      temporalScope: details.temporalScope || "unspecified",
+      sourceTurn: details.sourceTurn || null,
+      references: Array.isArray(details.references) ? details.references : []
+    });
     while (facts.size > MAX_FACTS) facts.delete(facts.keys().next().value);
   }
-  function extractUserFacts(text) {
-    const patterns = [
-      { kind: "goal", re: /(?:я хочу|мне нужно|мне надо|планирую|моя цель|хочу научиться)/i },
-      { kind: "preference", re: /(?:мне нравится|мне не нравится|предпочитаю|не хочу|не используй|давай без)/i },
-      { kind: "correction", re: /(?:^нет[, ]|не так|я имел в виду|я имела в виду|исправь|на самом деле)/i },
-      { kind: "fact", re: /(?:я уже|я умею|я не умею|у меня есть|я использую|я работаю с)/i }
+
+  function splitIntoClauses(text) {
+    return clean(text).replace(/([.!?;])\\s+/gu, "$1|")
+      .replace(/\\s+\\b(но|однако|а также)\\b\\s+/giu, "|$1 ")
+      .split("|").map(part => part.replace(/^[.!?;,:\\s]+|[.!?;,:\\s]+$/gu, "").trim())
+      .filter(Boolean);
+  }
+
+  function classifyClause(clause, sourceTurn) {
+    const value = clean(clause);
+    const lower = value.toLocaleLowerCase("ru").replace(/ё/g, "е");
+    const negative = /\\b(?:не|нет|никогда|ни)\\b/iu.test(lower);
+    const details = { sourceTurn, polarity: negative ? "negative" : "positive" };
+    const rules = [
+      { kind: "goal", predicate: "wants", re: /^(?:я хочу|мне нужно|мне надо|планирую|моя цель|хочу научиться)\\s+(.+)/iu },
+      { kind: "preference", predicate: "prefers", re: /^(?:мне нравится|мне не нравится|предпочитаю|не хочу|не используй|давай без)\\s*(.*)$/iu },
+      { kind: "correction", predicate: "corrects", re: /^(?:нет[, ]|не так|я имел в виду|я имела в виду|исправь|на самом деле)\\s*(.*)$/iu },
+      { kind: "fact", predicate: "has_experience", re: /^(?:я уже|я умею|я не умею|у меня есть|я использую|я работаю с)\\s+(.+)/iu },
+      { kind: "identity", predicate: "is", re: /^я\\s+(?:создатель|автор|разработчик|пользователь)\\b(.+)$/iu },
+      { kind: "identity", predicate: "named", re: /^(?:меня зовут|мое имя)\\s+(.+)$/iu },
+      { kind: "relationship", predicate: "named_entity", re: /^я назвал(?:а)?\\s+(.+)$/iu }
     ];
-    const match = patterns.find(item => item.re.test(text));
-    if (match) rememberFact(text, match.kind, match.kind === "correction" ? 1 : 0.82);
+    for (const rule of rules) {
+      const match = value.match(rule.re);
+      if (!match) continue;
+      details.predicate = rule.predicate;
+      details.value = clean(match[1] || value);
+      details.temporalScope = rule.kind === "goal" ? "current_intent"
+        : rule.kind === "preference" ? "preference"
+        : rule.kind === "fact" ? "user_statement" : "unspecified";
+      rememberFact(value, rule.kind, rule.kind === "correction" ? 1 : 0.86, details);
+      return true;
+    }
+    return false;
+  }
+
+  function extractUserFacts(text, sourceTurn) {
+    const clauses = splitIntoClauses(text);
+    let extracted = 0;
+    for (const clause of clauses) {
+      if (classifyClause(clause, sourceTurn)) extracted += 1;
+    }
+    return extracted;
   }
   function addTurn(role, text, metadata = {}) {
     const value = clean(text);
@@ -47,7 +90,7 @@
       lastAssistantAct = { act, text: value, topic: metadata.topic || currentTopic, timestamp: turn.timestamp };
     }
     while (turns.length > MAX_TURNS) turns.shift();
-    if (role === "user") extractUserFacts(value);
+    if (role === "user") extractUserFacts(value, turn.timestamp);
     if (metadata.topic) currentTopic = clean(metadata.topic);
   }
   function getContext(query = "") {

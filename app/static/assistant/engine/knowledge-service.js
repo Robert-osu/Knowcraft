@@ -384,6 +384,69 @@
     return matches;
   }
 
+  async function retrieveFormulaCandidates(question) {
+    if (typeof fetch !== "function") return [];
+    try {
+      const response = await fetch("/api/knowledge-graph/formulas/query", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: String(question || ""), limit: 5 })
+      });
+      if (!response.ok) throw new Error("Logical formula retrieval failed: " + response.status);
+      const payload = await response.json();
+      return Array.isArray(payload.formulas) ? payload.formulas : [];
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Logical formula retrieval unavailable:", error);
+      return [];
+    }
+  }
+
+  async function realizeLogicAtom(node) {
+    if (node?.type !== "atom") return null;
+    const fact = node.evidence || {};
+    if (node.fact_id && !fact.fact_id) return null;
+
+    if (fact.subject && fact.predicate) {
+      const subjectName = String(fact.subject.name || fact.subject.id || "Сущность");
+      const firstPerson = fact.subject.id === "semantic:assistant"
+        || fact.subject.metadata?.perspective === "first_person";
+      let objectText = "";
+      if (fact.object) {
+        objectText = String(fact.object.metadata?.lemma || fact.object.name || fact.object.id || "");
+      } else if (typeof fact.value === "string" || typeof fact.value === "number") {
+        objectText = String(fact.value);
+      } else if (typeof fact.value === "boolean") {
+        objectText = fact.value ? "да" : "нет";
+      } else if (fact.value && typeof fact.value === "object") {
+        objectText = String(fact.value.label || fact.value.name || fact.value.value || "");
+      }
+      if (!objectText) return null;
+      const realized = await realizeRelation(String(fact.predicate), subjectName, objectText, firstPerson);
+      if (!realized?.text) return null;
+      return {
+        text: realized.text,
+        factProvenance: [fact.fact_id || node.fact_id].filter(Boolean)
+      };
+    }
+
+    const claim = node.claim;
+    if (claim && typeof claim === "object") {
+      const textValue = claim.text || claim.label || claim.description;
+      if (typeof textValue === "string" && textValue.trim()) {
+        return { text: textValue.trim(), factProvenance: [] };
+      }
+      const subject = claim.subject?.name || claim.subject || claim.entity;
+      const predicate = claim.predicate || claim.relation;
+      const object = claim.object?.name || claim.object || claim.value;
+      if (subject && predicate && object != null) {
+        const realized = await realizeRelation(String(predicate), String(subject), String(object), false);
+        return realized?.text ? { text: realized.text, factProvenance: [] } : null;
+      }
+    }
+    return null;
+  }
+
   async function retrieveGraphCandidates(question, knowledge) {
     if (typeof fetch !== "function") return null;
     try {
@@ -927,20 +990,35 @@
     };
   }
   async function findAnswer(question, knowledge, context = {}) {
-    if (context.logicProofTree && typeof context.realizeLogicAtom === "function") {
+    let proofTree = context.logicProofTree || null;
+    let proofFormula = null;
+    if (!proofTree) {
+      const formulaCandidates = await retrieveFormulaCandidates(question);
+      proofFormula = formulaCandidates.find(item => item?.evaluation?.explanation) || null;
+      proofTree = proofFormula?.evaluation?.explanation || null;
+    }
+    if (proofTree) {
       const logicalAnswer = await root.factRealizer?.buildLogicExplanation(
-        context.logicProofTree,
-        context.realizeLogicAtom
+        proofTree,
+        context.realizeLogicAtom || realizeLogicAtom
       );
       if (logicalAnswer) {
         return {
           entry: null,
-          knowledgeAnswer: logicalAnswer,
+          knowledgeAnswer: {
+            ...logicalAnswer,
+            answerPlan: {
+              ...logicalAnswer.answerPlan,
+              formulaId: proofFormula?.id || null,
+              logicalKey: proofFormula?.logical_key || null,
+              formulaTruth: proofFormula?.evaluation?.truth || logicalAnswer.answerPlan?.truth
+            }
+          },
           knowledgeEvidence: {
-            decision: logicalAnswer.answerPlan?.truth === "unknown" ? "unknown" : "answer",
-            confidence: logicalAnswer.answerPlan?.truth === "unknown" ? 0 : 1,
+            decision: "answer",
+            confidence: proofFormula?.evaluation?.truth === "unknown" ? 0.35 : 0.95,
             reason: "logical-proof-realized-from-source-facts",
-            level: logicalAnswer.answerPlan?.truth === "unknown" ? "low" : "high"
+            level: proofFormula?.evaluation?.truth === "unknown" ? "low" : "high"
           },
           method: "logic-proof-fact-realization"
         };

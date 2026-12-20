@@ -845,22 +845,39 @@
       }
       if (!realizedChildren.length) return null;
       const separator = node.type === "and" ? " и " : " или ";
-      const childScores = realizedChildren.map(item => item.reliability?.score)
-        .filter(value => typeof value === "number" && Number.isFinite(value));
-      const reliabilityScore = childScores.length === realizedChildren.length
-        ? (node.type === "and" ? Math.min(...childScores) : Math.max(...childScores))
-        : null;
+      const scoredChildren = realizedChildren.filter(item =>
+        typeof item.reliability?.score === "number" && Number.isFinite(item.reliability.score)
+      );
+      const supportedChildren = scoredChildren.filter(item => item.reliability.truth_state === "supported");
+      const refutedChildren = scoredChildren.filter(item => item.reliability.truth_state === "refuted");
+      let reliabilityScore = null;
+      let reliabilityTruth = "unknown";
+      if (node.type === "and") {
+        if (refutedChildren.length) {
+          reliabilityScore = Math.max(...refutedChildren.map(item => item.reliability.score));
+          reliabilityTruth = "refuted";
+        } else if (supportedChildren.length === realizedChildren.length) {
+          reliabilityScore = Math.min(...supportedChildren.map(item => item.reliability.score));
+          reliabilityTruth = "supported";
+        }
+      } else if (supportedChildren.length) {
+        reliabilityScore = Math.max(...supportedChildren.map(item => item.reliability.score));
+        reliabilityTruth = "supported";
+      } else if (refutedChildren.length === realizedChildren.length) {
+        reliabilityScore = Math.min(...refutedChildren.map(item => item.reliability.score));
+        reliabilityTruth = "refuted";
+      }
+      const reliabilityLevel = reliabilityScore === null
+        ? 0 : Math.min(6, Math.max(1, Math.round(reliabilityScore * 6)));
       return {
         type: node.type,
         truth: node.truth || "unknown",
         text: realizedChildren.map(item => item.text).join(separator),
         reliability: reliabilityScore === null ? null : {
           score: reliabilityScore,
-          reliability_level: Math.min(6, Math.max(1, Math.round(reliabilityScore * 6))),
-          reliability_label: ["unknown", "minimal", "low", "moderate", "high", "very_high", "exceptional"][
-            Math.min(6, Math.max(1, Math.round(reliabilityScore * 6)))
-          ],
-          truth_state: node.truth === "true" ? "supported" : node.truth === "false" ? "refuted" : "unknown",
+          reliability_level: reliabilityLevel,
+          reliability_label: ["unknown", "minimal", "low", "moderate", "high", "very_high", "exceptional"][reliabilityLevel],
+          truth_state: reliabilityTruth,
           combination: node.type === "and" ? "and_minimum" : "or_maximum"
         },
         factProvenance: [...new Set(realizedChildren.flatMap(item => item.factProvenance))]

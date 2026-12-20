@@ -248,7 +248,10 @@
   namespace.modelFiles = MODEL_FILES;
 
   window.addEventListener("knowcraft:assistant-message", event => {
-    if (event.detail?.visible === false || typeof event.detail?.text !== "string") return;
-    speak(event.detail.text);
+    if (event.detail?.visible === false) {
+      stopPlayback();
+      return;
+    }
+    if (typeof event.detail?.text === "string") speak(event.detail.text);
   });
 })();

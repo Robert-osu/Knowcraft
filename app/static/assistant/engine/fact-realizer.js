@@ -600,10 +600,22 @@
     const includeBoth = !wantsRock && !wantsCrystal;
     const counts = snapshot.counts || {};
     const morphology = root.morphologyEngine;
-    if (typeof morphology?.realizeCountedNoun !== "function") return null;
+    if (typeof morphology?.realizeCountedNoun !== "function"
+      || ((wantsRock || includeBoth) && !Number.isFinite(counts.rocks))
+      || ((wantsCrystal || includeBoth) && !Number.isFinite(counts.crystals))) {
+      return {
+        text: "Игровой обзор пока не предоставил подтверждённые числовые данные для этого подсчёта.",
+        generated: true,
+        generationMethod: "fact-realizer-live-world",
+        questionType: "live-world-count-unavailable",
+        knownParts: 0,
+        unknownParts: 1,
+        partial: true,
+        factProvenance: ["KnowcraftGameAgent.getVisibleResources"],
+        validation: { status: "runtime-unavailable", reason: "live-world-count-missing" }
+      };
+    }
     const parts = [];
-    if ((wantsRock || includeBoth) && !Number.isFinite(counts.rocks)) return null;
-    if ((wantsCrystal || includeBoth) && !Number.isFinite(counts.crystals)) return null;
     if (wantsRock || includeBoth) {
       const phrase = await morphology.realizeCountedNoun("скала", counts.rocks);
       if (!phrase) return null;

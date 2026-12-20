@@ -77,9 +77,9 @@
         ...(number === "singular" ? { gender: agreement.gender || "masculine" } : {})
       });
     } else if (features.tense === "future") {
-      if (lexicalVerb.aspect === "perfective") {
+      if (features.aspect === "perfective") {
         finiteVerb = await morphology.inflect(lexicalVerb.lemma, { tense: "present", person, number });
-      } else if (lexicalVerb.aspect === "imperfective") {
+      } else if (features.aspect === "imperfective") {
         const forms = {
           "1-singular": "буду", "2-singular": "будешь", "3-singular": "будет",
           "1-plural": "будем", "2-plural": "будете", "3-plural": "будут"

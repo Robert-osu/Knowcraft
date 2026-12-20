@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=structured-facts-2";
   const skillDefinitionsUrl = "/static/worlds/2d/evolution/shared/skills.json";
-  const relationSemanticsUrl = "/static/assistant/knowledge/relation-semantics.json?v=3";
+  const relationSemanticsUrl = "/static/assistant/knowledge/relation-semantics.json?v=4";
   let knowledgePromise = null;
   let skillDefinitionsPromise = null;
   let relationSemanticsPromise = null;
@@ -394,7 +394,10 @@
       const response = await fetch("/api/knowledge-graph/query", {
         method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: graphQuery, limit: 60, depth: 2, include_unverified: false })
+        body: JSON.stringify({
+          query: graphQuery, limit: 60, depth: 2, include_unverified: false,
+          ...(options.asOf ? { as_of: options.asOf } : {})
+        })
       });
       if (!response.ok) throw new Error("Knowledge graph query failed: " + response.status);
       const graph = await response.json();
@@ -668,6 +671,36 @@
     };
   }
 
+  function resolveFactConflicts(facts, registry) {
+    const functional = new Set(registry?.functionalPredicates || []);
+    const groups = new Map();
+    for (const fact of facts) {
+      if (!functional.has(fact.predicate)) continue;
+      const key = fact.subject?.id + "::" + fact.predicate;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(fact);
+    }
+    const conflicts = [];
+    const blockedIds = new Set();
+    for (const [key, items] of groups) {
+      const values = new Set(items.map(item => item.object?.id).filter(Boolean));
+      if (values.size < 2) continue;
+      const [subjectNodeId, predicate] = key.split("::");
+      const conflict = {
+        subjectNodeId,
+        predicate,
+        factIds: items.map(item => item.id),
+        conflictingObjectNodeIds: [...values]
+      };
+      conflicts.push(conflict);
+      for (const item of items) blockedIds.add(item.id);
+    }
+    return {
+      facts: facts.filter(fact => !blockedIds.has(fact.id)),
+      conflicts
+    };
+  }
+
   function buildConnectedFactPaths(primaryFacts, allFacts, registry, intent) {
     const policy = registry?.composition || {};
     const maxDepth = Math.max(0, Math.min(3, Number(policy.maxDepth ?? 2)));
@@ -788,9 +821,39 @@
     }
     if (!selectedFacts.length) return null;
 
+    const conflictResolution = resolveFactConflicts(facts, relationRegistry);
+    const selectedConflictIds = new Set(selectedFacts.map(fact => fact.id));
+    const relevantConflicts = conflictResolution.conflicts.filter(conflict =>
+      conflict.factIds.some(id => selectedConflictIds.has(id))
+    );
+    if (relevantConflicts.length) {
+      return {
+        entry: null,
+        knowledgeAnswer: {
+          text: "В графе знаний найдены противоречащие друг другу подтверждённые сведения. Я не буду выбирать одно из них без дополнительной проверки.",
+          generated: true,
+          generationMethod: "graph-conflict-detection",
+          questionType: questionIntent?.id || "conflicting-evidence",
+          knownParts: 0,
+          unknownParts: 1,
+          partial: true,
+          answerPlan: { conflicts: relevantConflicts },
+          factProvenance: relevantConflicts.flatMap(conflict => conflict.factIds),
+          validation: { status: "conflicted", reason: "multiple-current-values-for-functional-relation" }
+        },
+        knowledgeEvidence: {
+          decision: "unknown",
+          confidence: 0,
+          reason: "conflicting-verified-graph-facts",
+          level: "low"
+        },
+        method: "knowledge-graph-conflict"
+      };
+    }
+
     const composition = buildConnectedFactPaths(
       selectedFacts,
-      facts,
+      conflictResolution.facts,
       relationRegistry,
       questionIntent
     );
@@ -831,7 +894,10 @@
             predicate: fact.predicate,
             subjectNodeId: fact.subject.id,
             objectNodeId: fact.object.id,
-            role: assertionRoles[fact.id] || "primary"
+            role: assertionRoles[fact.id] || "primary",
+            validFrom: fact.valid_from || null,
+            validTo: fact.valid_to || null,
+            supersedesId: fact.supersedes_id || null
           })),
           paths: composition.paths
         },
@@ -846,6 +912,7 @@
           questionIntent: questionIntent?.id || null,
           primaryFactIds: selectedFacts.map(fact => fact.id),
           supportingFactIds: composition.supportingFactIds,
+          asOf: graph.as_of || null,
           matchedNodeIds: retrieval.matchedNodeIds || []
         }
       },

@@ -388,15 +388,10 @@
   }
 
   const SUBORDINATORS = new Set(["когда", "пока", "прежде чем", "после того как", "потому что", "так как", "если", "если бы", "хотя", "несмотря на то что", "чтобы", "для того чтобы"]);
-  function mkAdvCl(conjunction, sentence, options = {}) {
+  function mkAdvCl(conjunction, sentence) {
     const marker = normalize(conjunction);
     if (!SUBORDINATORS.has(marker) || sentence?.category !== "S") return null;
-    return node("AdvCl", {
-      conjunction: marker,
-      sentence,
-      relation: options.relation || "adjunct",
-      position: options.position === "initial" ? "initial" : "final"
-    });
+    return node("AdvCl", { conjunction: marker, sentence });
   }
 
   function mkV(lemma, options = {}) {

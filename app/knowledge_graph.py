@@ -305,7 +305,7 @@ def initialize_knowledge_graph() -> None:
                 predicate = str(atomic_fact.get("predicate") or "").strip()
                 value = atomic_fact.get("object")
                 atomic_id = str(atomic_fact.get("id") or "")
-                if not predicate or not atomic_id or not isinstance(value, (str, int, float, bool)):
+                if not predicate or not atomic_id or not isinstance(value, (str, int, float, bool, dict, list)):
                     continue
                 logical_key = str(entry.get("id", node_id)) + ":atomic:" + atomic_id
                 exists = db.scalar(select(GraphFact.id).where(

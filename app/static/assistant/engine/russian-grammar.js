@@ -1205,7 +1205,11 @@
       let result = value;
       for (const predeterminer of np.predeterminers || []) {
         const form = predeterminer.forms?.[np.agreement.number === "plural" ? "plural" : np.agreement.gender]
-          || predeterminer.forms?.default || predeterminer.lemma;
+          || predeterminer.forms?.default
+          || await root.morphologyEngine?.inflect?.(predeterminer.lemma, {
+            partOfSpeech: "adjective", case: targetCase,
+            number: np.agreement.number || "singular", gender: np.agreement.gender || "masculine"
+          });
         if (!form) return null;
         result = form + " " + result;
       }
@@ -1216,12 +1220,6 @@
         if (!text) return null;
         result += (modifier.extended ? ", " : " ") + text;
       }
-      if (np.countedBy) {
-        const base = result;
-        const count = await realizeDeterminer(np.countedBy, np.countedBy.agreement || {}, targetCase, false);
-        if (!count) return null;
-        result = count + " " + np.partitiveMarker + " " + base;
-      }
       for (const relativeClause of np.relativeClauses || []) {
         const text = await root.syntaxGenerator?.realizeRelativeClause(relativeClause, np.agreement);
         if (!text) return null;
@@ -1229,6 +1227,11 @@
       }
       return result;
     };
+    if (np.countedBy) {
+      const base = await realizeNP({ ...np, countedBy: null, grammaticalCase: "genitive", caseExplicit: false }, "genitive");
+      const count = await realizeDeterminer(np.countedBy, np.countedBy.agreement || {}, targetCase, false);
+      return finishNP(base && count ? count + " " + np.partitiveMarker + " " + base : null);
+    }
     if (np.detOnly) {
       return finishNP(await realizeDeterminer(np.detOnly, np.agreement, targetCase, np.animate));
     }

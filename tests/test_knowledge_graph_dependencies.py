@@ -88,24 +88,36 @@ class DerivedEvidenceTests(unittest.TestCase):
     def test_automatic_relational_inference_persists_a_multi_premise_proof(self):
         first = fact("auto-first", "auto-first")
         first.predicate = "is_a"
-        first.value_json = '"human"'
+        first.value_json = json.dumps({"object_node_id": "assistant-category"})
         second = fact("auto-second", "auto-second")
-        second.predicate = "has_property"
-        second.value_json = '"mortal"'
+        second.subject_id = "assistant-category"
+        second.predicate = "defines_function"
+        second.value_json = json.dumps({"object_node_id": "helping"})
         rule = GraphFact(
             id="auto-rule",
             logical_key="auto-rule",
             subject_id="subject",
             predicate="logical_rule",
             value_json=json.dumps({
-                "rule_id": "automatic-sample",
+                "rule_id": "automatic-category-purpose",
                 "pattern": {
                     "premises": [
-                        {"subject_id": {"var": "x"}, "predicate": "is_a", "value": "human"},
-                        {"subject_id": {"var": "x"}, "predicate": "has_property", "value": "mortal"},
+                        {
+                            "subject_id": {"var": "entity"},
+                            "predicate": "is_a",
+                            "value": {"var": "category_value"},
+                            "object_id": {"var": "category"},
+                        },
+                        {
+                            "subject_id": {"var": "category"},
+                            "predicate": "defines_function",
+                            "value": {"var": "function_value"},
+                        },
                     ],
                     "conclusion": {
-                        "subject_id": {"var": "x"}, "predicate": "is_a", "value": "mortal"
+                        "subject_id": {"var": "entity"},
+                        "predicate": "has_purpose",
+                        "value": {"var": "function_value"},
                     },
                 },
             }),
@@ -122,11 +134,10 @@ class DerivedEvidenceTests(unittest.TestCase):
 
         self.assertEqual(result["new_derivations"], 1)
         derived = self.db.query(GraphFact).filter(
-            GraphFact.predicate == "is_a",
-            GraphFact.id != "auto-first",
+            GraphFact.predicate == "has_purpose",
             GraphFact.source_json.contains("logical-derivation"),
         ).one()
-        self.assertEqual(json.loads(derived.value_json), "mortal")
+        self.assertEqual(json.loads(derived.value_json), {"object_node_id": "helping"})
         proof = self.db.query(GraphDerivation).filter(
             GraphDerivation.derived_fact_id == derived.id
         ).one()

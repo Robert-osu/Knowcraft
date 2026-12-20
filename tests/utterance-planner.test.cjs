@@ -38,7 +38,8 @@ const lexicon = {
   виртуальный: { lemma: "виртуальный", partOfSpeech: "adjective" },
   проект: { lemma: "проект", partOfSpeech: "noun", gender: "masculine", nounClass: "masculine-hard" },
   письмо: { lemma: "письмо", partOfSpeech: "noun", gender: "neuter", nounClass: "neuter-e" },
-  создатель: { lemma: "создатель", partOfSpeech: "noun", gender: "masculine", nounClass: "masculine-hard", animate: true }
+  создатель: { lemma: "создатель", partOfSpeech: "noun", gender: "masculine", nounClass: "masculine-hard", animate: true },
+  система: { lemma: "система", partOfSpeech: "noun", gender: "feminine", nounClass: "feminine-a" }
 };
 const window = {
   KnowcraftAssistant: {
@@ -61,7 +62,9 @@ const window = {
           "робот:instrumental:singular": "роботом",
           "сильный:instrumental:singular": "сильным",
           "который:dative:singular": "которому",
-          "письмо:accusative:singular": "письмо"
+          "письмо:accusative:singular": "письмо",
+          "система:dative:singular": "системе",
+          "система:genitive:singular": "системы"
         };
         if (features.partOfSpeech === "adjective" || features.partOfSpeech === "noun") {
           return forms[lemma + ":" + (features.case || "nominative") + ":" + (features.number || "singular")] || lemma;
@@ -97,7 +100,9 @@ const window = {
             "проект:instrumental:singular": "проектом",
             "проект:prepositional:singular": "проекте",
             "робот:instrumental:singular": "роботом",
-            "письмо:accusative:singular": "письмо"
+            "письмо:accusative:singular": "письмо",
+            "система:dative:singular": "системе",
+            "система:genitive:singular": "системы"
           };
           if (forms[key]) return forms[key];
           if (part.lemma === "виртуальный") return "виртуальный";

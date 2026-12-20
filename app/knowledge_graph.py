@@ -182,13 +182,88 @@ def initialize_knowledge_graph() -> None:
     knowledge_path = PROJECT_ROOT / "app" / "static" / "assistant" / "knowledge" / "knowledge-base.json"
     if not knowledge_path.is_file():
         return
+    ontology_path = PROJECT_ROOT / "app" / "static" / "assistant" / "knowledge" / "game-concepts.json"
     try:
         payload = json.loads(knowledge_path.read_text(encoding="utf-8"))
+        ontology = json.loads(ontology_path.read_text(encoding="utf-8")) if ontology_path.is_file() else {}
     except (OSError, ValueError):
         return
 
     with SessionLocal() as db:
         imported = 0
+        timestamp = now_iso()
+        concepts = [item for item in ontology.get("concepts", []) if isinstance(item, dict) and item.get("id")]
+        for concept in concepts:
+            node_id = str(concept["id"])
+            node = db.get(GraphNode, node_id)
+            if node is None:
+                node = GraphNode(
+                    id=node_id,
+                    node_type=str(concept.get("type") or "concept"),
+                    name=str(concept.get("name") or node_id),
+                    aliases_json=dump_json(concept.get("aliases") or []),
+                    metadata_json=dump_json({
+                        "description": concept.get("description", ""),
+                        "source": concept.get("source"),
+                        "ontology_version": ontology.get("version"),
+                    }),
+                    created_at=timestamp,
+                    updated_at=timestamp,
+                )
+                db.add(node)
+                record_revision(db, "node", node_id, "import", {
+                    "name": node.name, "node_type": node.node_type,
+                    "aliases": concept.get("aliases") or [],
+                })
+            else:
+                node.name = str(concept.get("name") or node.name)
+                node.node_type = str(concept.get("type") or node.node_type)
+                node.aliases_json = dump_json(concept.get("aliases") or [])
+                node.updated_at = timestamp
+
+        db.flush()
+        concept_ids = {str(item["id"]) for item in concepts}
+        for concept in concepts:
+            source_id = str(concept["id"])
+            declared = []
+            if concept.get("parent"):
+                declared.append((str(concept["parent"]), "is_a", "verified"))
+            for relation_type, targets in (concept.get("relations") or {}).items():
+                for target_id in targets if isinstance(targets, list) else [targets]:
+                    if target_id:
+                        declared.append((str(target_id), str(relation_type), "unverified"))
+            for field in ("targets", "target_concepts", "default_targets", "capabilities", "actions"):
+                for target_id in concept.get(field) or []:
+                    declared.append((str(target_id), field, "unverified"))
+            if concept.get("capability"):
+                declared.append((str(concept["capability"]), "uses_capability", "unverified"))
+            for target_id, relation_type, relation_status in declared:
+                if target_id not in concept_ids:
+                    placeholder = db.get(GraphNode, target_id)
+                    if placeholder is None:
+                        db.add(GraphNode(
+                            id=target_id, node_type="concept", name=target_id,
+                            aliases_json="[]", metadata_json="{}",
+                            created_at=timestamp, updated_at=timestamp,
+                        ))
+                logical_key = "ontology:" + relation_type + ":" + source_id + ":" + target_id
+                exists = db.scalar(select(GraphRelation.id).where(
+                    GraphRelation.logical_key == logical_key, GraphRelation.valid_to.is_(None)
+                ))
+                if not exists:
+                    db.add(GraphRelation(
+                        logical_key=logical_key, source_node_id=source_id,
+                        target_node_id=target_id, relation_type=relation_type,
+                        status=relation_status, confidence=1.0 if relation_status == "verified" else 0.0,
+                        source_json=dump_json({"type": "ontology", "file": "game-concepts.json"}),
+                        recorded_at=timestamp, valid_from=timestamp,
+                    ))
+                    record_revision(db, "relation", logical_key, "import", {
+                        "source_node_id": source_id, "target_node_id": target_id,
+                        "relation_type": relation_type, "status": relation_status,
+                    })
+        db.flush()
+
         for entry in payload.get("entries", []):
             if not isinstance(entry, dict):
                 continue
@@ -198,7 +273,6 @@ def initialize_knowledge_graph() -> None:
                 continue
             node_id = str((entry.get("concept_refs") or [None])[0] or ("entry:" + str(entry.get("id", ""))))
             node = db.get(GraphNode, node_id)
-            timestamp = now_iso()
             if node is None:
                 node = GraphNode(
                     id=node_id, node_type="entity", name=name,

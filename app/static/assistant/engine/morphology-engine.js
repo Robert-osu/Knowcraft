@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=28";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=29";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -259,10 +259,12 @@
         else if(["B","C"].includes(stress)||stress==="A"&&(/^вы/u.test(stem)||/щ$/u.test(stem)||/[бвгджзклмнпрстфхцчшщ][бвгджзклмнпрстфхцшщ]$/u.test(stem)))base=stem+"и";
         else base=stem+"ь";
       } else if(pp.imperativeStem) {
-        // Legacy metadata stores the complete singular imperative form.
+        // Legacy metadata stores a complete singular imperative, sometimes
+        // including the reflexive particle. Normalize it to the lexical base.
         base=pp.imperativeStem;
       }
       if(!base)return null;
+      if(reflexive)base=stripReflexiveVerbForm(base);
       const value=base+(number==="plural"?"те":"");
       return value+(reflexive?(number==="plural"||/[и]$/u.test(base)?"сь":"ся"):"");
     }

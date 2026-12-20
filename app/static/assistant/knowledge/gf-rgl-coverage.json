@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 22,
+  "version": 23,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -68,7 +68,7 @@
       "Short adjective forms and productive comparative/superlative formation still require lexical paradigms or dedicated rules.",
       "Minor noun cases are supported by the paradigm schema but are not yet populated in the current lexicon.",
       "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated.",
-      "Verb principalParts support GF I/I'/II present endings and explicitly supplied past/imperative stems; complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
+      "Verb principalParts support GF I/I'/II present endings and explicitly supplied past/imperative stems; legacy imperativeStem is normalized for reflexive verbs. Complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
       "GF past-stem selection for conjugation types 7, 8 and 9 plus consonant-final infinitive stems is implemented. Type 3 Deg alternation is not generated without validated lexical override; complete Zaliznyak index coverage remains incomplete.",
       "GF active-present participles and imperfective gerunds are generated from principal parts; passive-past participles require explicit transitivity and conjugation metadata, while perfective gerunds retain class-specific exceptions. Active-past participles and passive-present participles are not provided by the current GF makeVerb record.",
       "Russian PassV2 and ReflVP constructions are represented in the typed grammar. Reflexive passive forms are generated from finite verb forms; passive agent phrases and the complete GF passive paradigm remain incomplete.",
@@ -126,7 +126,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 22,
       "lexiconEntries": 65,
-      "lexiconVersion": 18,
+      "lexiconVersion": 19,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -134,7 +134,7 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 3,
+      "version": 4,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
@@ -201,6 +201,17 @@
       "limitations": [
         "Zero-ending and fleeting-vowel genitives remain lexically irregular and need explicit forms or stem alternations.",
         "Stress-dependent alternants and the full Zaliznyak declension inventory are not implemented."
+      ]
+    },
+    {
+      "version": 23,
+      "modules": [
+        "Russian morphology / verb paradigms"
+      ],
+      "summary": "Normalized legacy complete imperativeStem values for reflexive verbs before forming singular/plural imperatives. This prevents duplicated -ся/-сь and produces the plural imperative from the lexical imperative base; refreshed the dictionary cache and lexicon version.",
+      "limitations": [
+        "The correction covers imperativeStem entries already present in the Knowcraft lexicon; it does not add missing principal parts or complete all GF conjugation types.",
+        "Perfective/imperfective future selection, all irregular verb classes and stress-dependent paradigms remain incomplete."
       ]
     }
   ]

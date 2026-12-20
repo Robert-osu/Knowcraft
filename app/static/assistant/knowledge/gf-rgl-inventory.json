@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 2,
+  "version": 3,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3460,6 +3460,12 @@
       "label": "Деепричастия совершенного вида GF",
       "status": "partial",
       "evidence": "makeVerbTransgressive ptr: past masculine stem ending л -> replace л with вши, otherwise append ши; explicit null for идти. Type 7 TODO and non-standard past stems remain lexical."
+    },
+    {
+      "id": "passive-reflexive-constructions",
+      "label": "Пассивный залог PassV2 и возвратное дополнение ReflVP",
+      "status": "partial",
+      "evidence": "russian-grammar.js: mkPassV2, mkReflVP; syntax-generator.js: reflexive passive realization. Passive reflexive constructions are represented; complete GF passive paradigms and agent phrases remain incomplete."
     }
   ],
   "measurement": {

@@ -45,6 +45,11 @@
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, {
         form: "imperative", number
       });
+    } else if (vp.mood === "conditional") {
+      finiteVerb = await morphology.inflect(lexicalVerb.lemma, {
+        tense: "past", number,
+        ...(number === "singular" ? { gender: agreement.gender || "masculine" } : {})
+      });
     } else if (vp.tense === "past") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, {
         tense: "past", number,

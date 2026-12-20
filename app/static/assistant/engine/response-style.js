@@ -50,7 +50,7 @@
     if (level >= 40) {
       const sentences = result.match(/[^.!?]+[.!?]+|[^.!?]+$/gu) || [result];
       const limit = level >= 95 ? 1 : level >= 80 ? 2 : level >= 60 ? 3 : 4;
-      if (sentences.length > limit) result = sentences.slice(0, limit).join(" ").trim();
+      if (sentences.length > limit) result = sentences.slice(0, limit).join(" ").replace(/\\s+/gu, " ").trim();
     }
 
     return result || text;

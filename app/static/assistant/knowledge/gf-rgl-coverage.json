@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 7,
+  "version": 8,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -72,7 +72,8 @@
       "Minor noun cases are supported by the paradigm schema but are not yet populated in the current lexicon.",
       "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated.",
       "Verb principalParts support GF I/I'/II present endings and explicitly supplied past/imperative stems; complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
-      "Six GF special verb classes are implemented as explicit templates; other InflectionRus conjugation classes, accent/stress variants and full participle/transgressive generation remain incomplete."
+      "Six GF special verb classes are implemented as explicit templates; other InflectionRus conjugation classes, accent/stress variants and full participle/transgressive generation remain incomplete.",
+      "The regular GF makeVerb present-person paradigm for conjugations I, I' and II and metadata-driven past/imperative realization are integrated. Full Zaliznyak conjugation indices, accent alternations, all irregular classes, passive participles and transgressives remain incomplete."
     ]
   },
   "measurement": {
@@ -113,9 +114,9 @@
       "missing": 4
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 10,
+      "entriesWithExplicitParadigms": 21,
       "lexiconEntries": 64,
-      "lexiconVersion": 13
+      "lexiconVersion": 15
     }
   }
 }

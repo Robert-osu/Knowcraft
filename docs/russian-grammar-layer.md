@@ -202,3 +202,8 @@
 ### Package 37 — coordination and cardinal case agreement
 
 Coordinated CN nodes are realized as inflected NP members in the requested case. Cardinal numerals 1–10 receive explicit case forms, with counted noun and adjective case/number selected for nominative, accusative and oblique contexts. Surface-only NPs are accepted outside nominative only when their source explicitly marks the matching case; an unreachable duplicate branch was removed. Compound numeral oblique forms remain unavailable unless supplied lexically.
+
+
+### Package 38 — coordinated phrase agreement and interrogative adverbs
+
+Coordinated NP animacy now remains animate when at least one conjunct is animate, preserving animate-accusative behavior in mixed groups. Coordinated CNs use plural agreement for «и» and the final conjunct's agreement for «или», defaulting to singular when the final CN has no explicit number; animacy is carried from the members. The existing `mkConjIAdv` constructor now has a realization path that recursively realizes and joins all members.

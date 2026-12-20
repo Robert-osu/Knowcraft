@@ -643,7 +643,7 @@
       members: Object.freeze(phrases.slice()), conjunction,
       grammaticalCase: phrases[0].grammaticalCase,
       agreement,
-      animate: phrases.every(item => item.animate)
+      animate: phrases.some(item => item.animate)
     });
   }
 
@@ -1283,7 +1283,15 @@
   function mkConjAdv(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="Adv")&&["и","или"].includes(conjunction)?node("Adv",{members:Object.freeze(items.slice()),conjunction}):null; }
   function mkConjAdV(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="AdV")&&["и","или"].includes(conjunction)?node("AdV",{members:Object.freeze(items.slice()),conjunction}):null; }
   function mkConjIAdv(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="IAdv")&&["и","или"].includes(conjunction)?node("IAdv",{members:Object.freeze(items.slice()),conjunction}):null; }
-  function mkConjCN(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="CN")&&["и","или"].includes(conjunction)?node("CN",{members:Object.freeze(items.slice()),conjunction,agreement:Object.freeze({person:3,number:conjunction==="или"?"singular":"plural",gender:items.every(x=>x.agreement?.gender==="feminine")?"feminine":"masculine"})}):null; }
+  function mkConjCN(items, conjunction="и") {
+    if (!Array.isArray(items) || items.length < 2 || !items.every(item => item?.category === "CN") || !["и", "или"].includes(conjunction)) return null;
+    const nearest = items[items.length - 1].agreement || {};
+    const agreement = conjunction === "или"
+      ? { ...nearest, person: 3, number: nearest.number || "singular" }
+      : { person: 3, number: "plural", gender: items.every(item => item.agreement?.gender === "feminine") ? "feminine" : "masculine" };
+    return node("CN", { members: Object.freeze(items.slice()), conjunction, agreement: Object.freeze(agreement),
+      animate: items.some(item => item.animate || item.head?.animacy === "animate") });
+  }
   function mkConjDet(items, conjunction="или") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="DAP")&&["и","или"].includes(conjunction)?node("Det",{members:Object.freeze(items.slice()),conjunction}):null; }
   function mkUtt(cat,value,extra={}) { return ["S","QS","Imp","IP","IAdv","NP","Adv","VP","CN","Card","AP","Interj"].includes(cat)&&value?.category===cat?node("Utt",{sourceCategory:cat,value,...extra}):null; }
   function mkUttS(x){return mkUtt("S",x)} function mkUttQS(x){return mkUtt("QS",x)}
@@ -1499,6 +1507,17 @@
 
   async function realizeIAdv(adverb) {
     if (adverb?.category !== "IAdv") return null;
+    if (Array.isArray(adverb.members)) {
+      const parts = [];
+      for (const member of adverb.members) {
+        const part = await realizeIAdv(member);
+        if (!part) return null;
+        parts.push(part);
+      }
+      return parts.length > 1
+        ? parts.slice(0, -1).join(", ") + " " + (adverb.conjunction || "и") + " " + parts[parts.length - 1]
+        : parts[0] || null;
+    }
     let result = adverb.text || "";
     if (adverb.preposition && adverb.phrase) {
       const phrase = await realizeIP(adverb.phrase, adverb.preposition.grammaticalCase);

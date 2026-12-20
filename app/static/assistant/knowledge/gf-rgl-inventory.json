@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 22,
+  "version": 23,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3326,7 +3326,7 @@
       "id": "coordination-agreement",
       "label": "Согласование при координации именных и предикативных групп",
       "status": "partial",
-      "evidence": "russian-grammar.js: координация NP/CN и согласование лица/числа; смешанное родовое согласование и полная координация предикативных групп остаются частичными."
+      "evidence": "russian-grammar.js + syntax-generator.js: согласование лица/числа, реализация координированных NP/CN, учёт одушевлённости хотя бы одного участника, реализация ConjVP/ConjS/ConjRS/Adv и IAdv. Полное смешанное родовое и семантическое согласование остаётся частичным."
     },
     {
       "id": "question-constructions",

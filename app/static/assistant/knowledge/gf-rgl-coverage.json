@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 37,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=22",
+  "version": 38,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=23",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -415,6 +415,17 @@
         "Collective/fractional numerals and lexical exceptions remain incomplete.",
         "Coordination agreement remains partial for mixed-gender predicative agreement and complex collective semantics.",
         "Surface-only NPs require an explicitly matching grammatical case for oblique realization."
+      ]
+    },
+    {
+      "version": 38,
+      "modules": [
+        "Noun coordination / interrogative adverbs / predicate agreement"
+      ],
+      "summary": "Completed the missing IAdv coordination realization path and aligned coordinated NP/CN animacy and disjunctive CN agreement with the nearest conjunct.",
+      "limitations": [
+        "Coordination agreement remains partial for mixed-gender, semantic and collective agreement outside the implemented person/number/animacy rules.",
+        "IAdv coordination supports the existing «и»/«или» constructor forms; punctuation and discourse-sensitive conjunction choice remain basic."
       ]
     }
   ]

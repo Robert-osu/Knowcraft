@@ -3,7 +3,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const handlerInstanceId = "assistant-" + ((root.__assistantInstanceSequence = (root.__assistantInstanceSequence || 0) + 1));
   let handlerInvocation = 0;
-  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-7";
+  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-8";
   const identity = Object.freeze({ name: "Комплекс", projectName: "Knowcraft" });
   root.identity = identity;
   function isContextualFollowUp(value) {
@@ -582,7 +582,7 @@
       const memoryContext = root.conversationMemory?.resolveFollowUp(classification.correctedText || routedQuestion)
         || (conversationalReply?.type === "follow_up" ? root.conversationMemory?.getContext(question) : null);
       const contextualFollowUp = Boolean(contextualQuestionForRouting) || (isContextualFollowUp(classification.correctedText || routedQuestion) && !!root.conversationMemory?.getKnowledgeContext?.()) || !!memoryContext;
-      if (classification.intent !== "gameplay" && classification.intent !== "assistant_role" && !contextualFollowUp) {
+      if (classification.intent !== "gameplay" && classification.intent !== "assistant_role" && classification.intent !== "project_about" && !contextualFollowUp) {
         respond("Не совсем поняла, что ты имеешь в виду. Можешь уточнить вопрос или связать его с механикой игры?");
         return;
       }

@@ -154,6 +154,9 @@
       } else if (frame.category === "S") {
         const clause = await realizeStructure(complement, true);
         text = clause ? ", " + (frame.conjunction || "что") + " " + clause : null;
+      } else if (frame.category === "QS") {
+        const question = await realizeStructure(complement, true);
+        text = question ? ", " + question.replace(/[?]+$/u, "") : null;
       } else if (frame.category === "AP") {
         text = await realizeAP(complement, agreement, frame.case || "nominative");
       } else {

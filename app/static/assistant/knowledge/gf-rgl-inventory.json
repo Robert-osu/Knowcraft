@@ -3243,13 +3243,13 @@
       "id": "participle-formation",
       "label": "Образование действительных и страдательных причастий",
       "status": "partial",
-      "evidence": "russian-grammar.js (формы пока задаются лексически)"
+      "evidence": "GF present active and past passive participle derivation implemented; active past and passive present remain unavailable; passive past needs transitivity/class metadata."
     },
     {
       "id": "gerund-formation",
       "label": "Образование деепричастий совершенного и несовершенного вида",
       "status": "partial",
-      "evidence": "russian-grammar.js (формы пока задаются лексически)"
+      "evidence": "GF imperfective/present and perfective/past transgressive forms are derived by makeVerbTransgressive; class-specific exceptions and aspect metadata are not complete across the lexicon."
     },
     {
       "id": "pronoun-declension",
@@ -3436,6 +3436,30 @@
       "label": "Выбор основы прошедшего времени по классам GF 7, 8 и 9 и согласным основам",
       "status": "implemented",
       "evidence": "morphology-engine.js gfPastStems: explicit GF makeVerbPast branches for conjugation types 7/8/9 and consonant-final infinitive stems; class 3 Deg is deliberately left unsupported pending validated lexical stem data."
+    },
+    {
+      "id": "participle-active-present-gf",
+      "label": "Действительные причастия настоящего времени GF",
+      "status": "implemented",
+      "evidence": "makeVerb: prap = mkPresPartForms (tk 1 prpl3 + щ); implemented via derived adjective lemma and full agreement inflection."
+    },
+    {
+      "id": "participle-passive-past-gf",
+      "label": "Страдательные причастия прошедшего времени GF",
+      "status": "partial",
+      "evidence": "makeVerbPassPastPart full/short stems by conjugation type; implemented for explicitly transitive lexical entries and classes with validated conjugationType or explicit derivative stems. Reflexive/intransitive and accent/index exceptions are not inferred."
+    },
+    {
+      "id": "gerund-present-gf",
+      "label": "Деепричастия несовершенного вида GF",
+      "status": "implemented",
+      "evidence": "makeVerbTransgressive prtr: conjugation type 13 uses infinitive stem + я; otherwise present stem + а after ж/ш/ч/щ, else + я; reflexive -сь retained."
+    },
+    {
+      "id": "gerund-past-gf",
+      "label": "Деепричастия совершенного вида GF",
+      "status": "partial",
+      "evidence": "makeVerbTransgressive ptr: past masculine stem ending л -> replace л with вши, otherwise append ши; explicit null for идти. Type 7 TODO and non-standard past stems remain lexical."
     }
   ],
   "measurement": {

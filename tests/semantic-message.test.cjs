@@ -188,3 +188,25 @@ test("marks interrogative relation candidates as queries, not assertions", () =>
   assert.equal(claims[0].speechAct, "question");
   assert.equal(claims[0].assertion, false);
 });
+
+
+test("attaches source provenance to every extracted claim", () => {
+  const message = semanticMessage.create({
+    source: {
+      originalText: "Knowcraft является проект.",
+      provenance: {
+        origin: "conversation", speaker: "user",
+        turnId: "request-17", recordedAt: "2026-12-20T10:00:00.000Z"
+      }
+    },
+    meaning: { claims: [{ id: "claim-1", status: "candidate", assertion: false }] }
+  });
+
+  assert.deepEqual(JSON.parse(JSON.stringify(message.source.provenance)), {
+    origin: "conversation", speaker: "user",
+    turnId: "request-17", recordedAt: "2026-12-20T10:00:00.000Z"
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(message.meaning.claims[0].provenance)),
+    JSON.parse(JSON.stringify(message.source.provenance)));
+  assert.equal(semanticMessage.validate(message).valid, true);
+});

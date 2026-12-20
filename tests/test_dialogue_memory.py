@@ -1,14 +1,17 @@
 import unittest
+from unittest.mock import patch
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
+from app.knowledge_graph import GraphFact
 from app.dialogue_scheduler import (
     DialogueClaim,
     DialogueSubmission,
     DialogueInbox,
     enqueue_claims,
+    process_one_claim_batch,
     DialogueTurn,
     DialogueTurnPayload,
     restore_dialogue_memory,
@@ -86,6 +89,21 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         self.assertEqual(claim["originalText"], "Knowcraft создан Majin")
         self.assertEqual(claim["speechAct"], "assertion")
         self.assertEqual(claim["subjectConceptId"], "knowcraft")
+
+        with patch("app.dialogue_scheduler.SessionLocal", self.Session):
+            self.assertFalse(process_one_claim_batch())
+        self.db.expire_all()
+        fact = self.db.query(GraphFact).one()
+        source = __import__("json").loads(fact.source_json)
+        context = __import__("json").loads(fact.context_json)
+
+        self.assertEqual(fact.status, "unverified")
+        self.assertEqual(fact.confidence, 0.0)
+        self.assertEqual(source["source_message_id"], "turn-123456")
+        self.assertEqual(source["original_text"], "Knowcraft создан Majin")
+        self.assertEqual(source["corrected_text"], "Knowcraft создан Majin")
+        self.assertEqual(context["speech_act"], "assertion")
+        self.assertEqual(context["semantic_claim_id"], "message-claim:0")
 
     def test_sessions_are_isolated(self):
         store_dialogue_turn(DialogueTurnPayload(

@@ -61,7 +61,7 @@
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=first-person-1");
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=current-graph-facts-1");
-  versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-10");
+  versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-11");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
   versionedScripts.push("/static/assistant/assistant.js?v=persistent-dialogue-memory-1");

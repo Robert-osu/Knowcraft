@@ -562,7 +562,13 @@
         source: {
           originalText: question,
           correctedText: understoodQuestion,
-          corrections: correction.corrections || []
+          corrections: correction.corrections || [],
+          provenance: {
+            origin: "conversation",
+            speaker: "user",
+            turnId: "request-" + currentRequest,
+            recordedAt: new Date().toISOString()
+          }
         },
         meaning: {
           entities: extractedMeaning.entities,

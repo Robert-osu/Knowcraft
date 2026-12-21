@@ -1,5 +1,5 @@
 {
-  "version": 31,
+  "version": 32,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -1396,7 +1396,7 @@
       "partOfSpeech": "adjective",
       "category": "general",
       "comparative": "быстрее",
-      "superlative": "самый быстрый",
+      "superlative": "быстрейший",
       "shortForms": {
         "masculine": "быстр",
         "feminine": "быстра",
@@ -1406,7 +1406,7 @@
       "paradigm": {
         "adjective": {
           "comparative": "быстрее",
-          "superlative": "самый быстрый",
+          "superlative": "быстрейший",
           "short": {
             "masculine": "быстр",
             "feminine": "быстра",
@@ -1421,7 +1421,7 @@
       "partOfSpeech": "adjective",
       "category": "general",
       "comparative": "важнее",
-      "superlative": "самый важный",
+      "superlative": "важнейший",
       "shortForms": {
         "masculine": "важен",
         "feminine": "важна",
@@ -1431,7 +1431,7 @@
       "paradigm": {
         "adjective": {
           "comparative": "важнее",
-          "superlative": "самый важный",
+          "superlative": "важнейший",
           "short": {
             "masculine": "важен",
             "feminine": "важна",
@@ -1446,7 +1446,7 @@
       "partOfSpeech": "adjective",
       "category": "general",
       "comparative": "сложнее",
-      "superlative": "самый сложный",
+      "superlative": "сложнейший",
       "shortForms": {
         "masculine": "сложен",
         "feminine": "сложна",
@@ -1456,7 +1456,7 @@
       "paradigm": {
         "adjective": {
           "comparative": "сложнее",
-          "superlative": "самый сложный",
+          "superlative": "сложнейший",
           "short": {
             "masculine": "сложен",
             "feminine": "сложна",
@@ -1471,7 +1471,7 @@
       "partOfSpeech": "adjective",
       "category": "general",
       "comparative": "проще",
-      "superlative": "самый простой",
+      "superlative": "простейший",
       "shortForms": {
         "masculine": "прост",
         "feminine": "проста",
@@ -1481,7 +1481,7 @@
       "paradigm": {
         "adjective": {
           "comparative": "проще",
-          "superlative": "самый простой",
+          "superlative": "простейший",
           "short": {
             "masculine": "прост",
             "feminine": "проста",
@@ -1496,7 +1496,7 @@
       "partOfSpeech": "adjective",
       "category": "general",
       "comparative": "сильнее",
-      "superlative": "самый сильный",
+      "superlative": "сильнейший",
       "shortForms": {
         "masculine": "силён",
         "feminine": "сильна",
@@ -1506,7 +1506,7 @@
       "paradigm": {
         "adjective": {
           "comparative": "сильнее",
-          "superlative": "самый сильный",
+          "superlative": "сильнейший",
           "short": {
             "masculine": "силён",
             "feminine": "сильна",
@@ -1521,7 +1521,7 @@
       "partOfSpeech": "adjective",
       "category": "general",
       "comparative": "слабее",
-      "superlative": "самый слабый",
+      "superlative": "слабейший",
       "shortForms": {
         "masculine": "слаб",
         "feminine": "слаба",
@@ -1531,7 +1531,7 @@
       "paradigm": {
         "adjective": {
           "comparative": "слабее",
-          "superlative": "самый слабый",
+          "superlative": "слабейший",
           "short": {
             "masculine": "слаб",
             "feminine": "слаба",
@@ -1546,7 +1546,7 @@
       "partOfSpeech": "adjective",
       "category": "general",
       "comparative": "умнее",
-      "superlative": "самый умный",
+      "superlative": "умнейший",
       "shortForms": {
         "masculine": "умён",
         "feminine": "умна",
@@ -1556,7 +1556,7 @@
       "paradigm": {
         "adjective": {
           "comparative": "умнее",
-          "superlative": "самый умный",
+          "superlative": "умнейший",
           "short": {
             "masculine": "умён",
             "feminine": "умна",

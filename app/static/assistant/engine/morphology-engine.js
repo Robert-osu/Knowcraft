@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=39";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=40";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -218,6 +218,17 @@
     return baseForm?applyNounStemAndEndingMetadata(entry,n,c,baseForm):null;
   }
 
+  function adjectiveClass(lemma) {
+    const word=norm(lemma), stem=word.replace(/(?:ый|ий|ой)$/u,"");
+    if(stem===word)return null;
+    if(word.endsWith("ий")){
+      if(/[жшчщ]$/u.test(stem))return "mixed";
+      if(/[кгх]$/u.test(stem))return "hard-i";
+      return "soft";
+    }
+    return "hard";
+  }
+
   function adjective(l,f,entry=null) {
     const c=f.case||"nominative", n=f.number||"singular", g=f.gender||"masculine", anim=Boolean(f.animate);
     const paradigm=entry?.paradigm?.adjective;
@@ -230,27 +241,41 @@
     const explicit=paradigm?.full?.[n==="plural"?"plural":g]?.[c]
       ?? paradigm?.[n==="plural"?"plural":g]?.[c];
     if(explicit)return explicit;
-    if (!CASES.includes(c)) return null;
-    const soft=l.endsWith("ий"), stem=l.replace(/(ый|ий|ой)$/u,"");
-    if (stem===l) return null;
-    if (n==="plural") {
-      const iEnding=soft||/[гкхжчшщ]$/u.test(stem);
-      const t=iEnding?{nominative:"ие",genitive:"их",dative:"им",accusative:anim?"их":"ие",instrumental:"ими",prepositional:"их"}
+    if(!CASES.includes(c))return null;
+    const word=norm(l), cls=adjectiveClass(word), stem=word.replace(/(?:ый|ий|ой)$/u,"");
+    if(!cls)return null;
+    const iOrthography=cls==="hard-i"||cls==="mixed"||/[гкхжшчщц]$/u.test(stem);
+    if(n==="plural"){
+      const ending=iOrthography
+        ?{nominative:"ие",genitive:"их",dative:"им",accusative:anim?"их":"ие",instrumental:"ими",prepositional:"их"}
         :{nominative:"ые",genitive:"ых",dative:"ым",accusative:anim?"ых":"ые",instrumental:"ыми",prepositional:"ых"};
-      return stem+t[c];
+      return stem+ending[c];
     }
-    const sibilant=/[жшчщ]$/u.test(stem);
     const tables={
-      masculine:soft?{nominative:"ий",genitive:"его",dative:"ему",accusative:anim?"его":"ий",instrumental:"им",prepositional:"ем"}
-        :{nominative:l.endsWith("ой")?"ой":"ый",genitive:"ого",dative:"ому",accusative:anim?"ого":(l.endsWith("ой")?"ой":"ый"),instrumental:sibilant?"им":"ым",prepositional:"ом"},
-      neuter:soft?{nominative:"ее",genitive:"его",dative:"ему",accusative:"ее",instrumental:"им",prepositional:"ем"}
-        :{nominative:"ое",genitive:"ого",dative:"ому",accusative:"ое",instrumental:sibilant?"им":"ым",prepositional:"ом"},
-      feminine:soft?{nominative:"яя",genitive:"ей",dative:"ей",accusative:"юю",instrumental:"ей",prepositional:"ей"}
-        :{nominative:"ая",genitive:"ой",dative:"ой",accusative:"ую",instrumental:"ой",prepositional:"ой"}
+      hard:{
+        masculine:{nominative:word.endsWith("ой")?"ой":"ый",genitive:"ого",dative:"ому",accusative:anim?"ого":word.endsWith("ой")?"ой":"ый",instrumental:iOrthography?"им":"ым",prepositional:"ом"},
+        feminine:{nominative:"ая",genitive:"ой",dative:"ой",accusative:"ую",instrumental:"ой",prepositional:"ой"},
+        neuter:{nominative:"ое",genitive:"ого",dative:"ому",accusative:"ое",instrumental:iOrthography?"им":"ым",prepositional:"ом"}
+      },
+      "hard-i":{
+        masculine:{nominative:"ий",genitive:"ого",dative:"ому",accusative:anim?"ого":"ий",instrumental:"им",prepositional:"ом"},
+        feminine:{nominative:"ая",genitive:"ой",dative:"ой",accusative:"ую",instrumental:"ой",prepositional:"ой"},
+        neuter:{nominative:"ое",genitive:"ого",dative:"ому",accusative:"ое",instrumental:"им",prepositional:"ом"}
+      },
+      soft:{
+        masculine:{nominative:"ий",genitive:"его",dative:"ему",accusative:anim?"его":"ий",instrumental:"им",prepositional:"ем"},
+        feminine:{nominative:"яя",genitive:"ей",dative:"ей",accusative:"юю",instrumental:"ей",prepositional:"ей"},
+        neuter:{nominative:"ее",genitive:"его",dative:"ему",accusative:"ее",instrumental:"им",prepositional:"ем"}
+      },
+      mixed:{
+        masculine:{nominative:"ий",genitive:"его",dative:"ему",accusative:anim?"его":"ий",instrumental:"им",prepositional:"ем"},
+        feminine:{nominative:"ая",genitive:"ой",dative:"ой",accusative:"ую",instrumental:"ой",prepositional:"ой"},
+        neuter:{nominative:"ее",genitive:"его",dative:"ему",accusative:"ее",instrumental:"им",prepositional:"ем"}
+      }
     };
-    return tables[g]?.[c] ? stem+tables[g][c] : null;
+    const ending=tables[cls]?.[g]?.[c];
+    return ending?stem+ending:null;
   }
-
     function stripReflexiveVerbForm(value) {
     return String(value||"").toLocaleLowerCase("ru").trim().replace(/(?:ся|сь)$/u,"");
   }
@@ -670,8 +695,11 @@
         for(const grammaticalCase of CASES){
           const genders=number==="plural"?["masculine"]:["masculine","feminine","neuter"];
           for(const gender of genders){
-            const value=adjective(entry.lemma,{case:grammaticalCase,number,gender},entry);
-            if(value)forms.add(value);
+            const animacies=number==="plural"&&grammaticalCase==="accusative"?[false,true]:[false];
+            for(const animate of animacies){
+              const value=adjective(entry.lemma,{case:grammaticalCase,number,gender,animate},entry);
+              if(value)forms.add(value);
+            }
           }
         }
       }
@@ -712,8 +740,11 @@
         for(const number of ["singular","plural"]){
           const genders=number==="plural"?["masculine"]:["masculine","feminine","neuter"];
           for(const gender of genders){
-            const candidate=adjective(entry.lemma,{case:grammaticalCase,number,gender},entry);
-            if(candidate===surface)features.push({case:grammaticalCase,number,gender: number==="plural"?null:gender,partOfSpeech:"adjective"});
+            const animacies=number==="plural"&&grammaticalCase==="accusative"?[false,true]:[false];
+            for(const animate of animacies){
+              const candidate=adjective(entry.lemma,{case:grammaticalCase,number,gender,animate},entry);
+              if(candidate===surface)features.push({case:grammaticalCase,number,gender:number==="plural"?null:gender,partOfSpeech:"adjective",...(number==="plural"&&grammaticalCase==="accusative"?{animate}:{})});
+            }
           }
         }
       }
@@ -817,8 +848,11 @@
           for(const number of ["singular","plural"]){
             const genders=number==="plural"?["masculine"]:["masculine","feminine","neuter"];
             for(const gender of genders){
-              const form=adjective(entry.lemma,{case:grammaticalCase,number,gender},entry);
-              add(form,{partOfSpeech:"adjective",case:grammaticalCase,number,...(number==="singular"?{gender}:{})});
+              const animacies=number==="plural"&&grammaticalCase==="accusative"?[false,true]:[false];
+              for(const animate of animacies){
+                const form=adjective(entry.lemma,{case:grammaticalCase,number,gender,animate},entry);
+                add(form,{partOfSpeech:"adjective",case:grammaticalCase,number,...(number==="singular"?{gender}:{}),...(number==="plural"&&grammaticalCase==="accusative"?{animate}:{})});
+              }
             }
           }
         }

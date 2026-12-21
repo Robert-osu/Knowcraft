@@ -412,6 +412,30 @@
       dialogueFallback = await root.conversationalResponseGenerator?.generateKnowledgeGap?.(
         analysis, dialogueContext, null, communicativeKnowledge
       ) || null;
+      if (dialogueFallback?.argumentation?.researchPlan?.length
+        && root.knowledgeService?.executeAlternativeResearchPlan) {
+        try {
+          dialogueFallback.researchExecution = await root.knowledgeService.executeAlternativeResearchPlan(
+            dialogueFallback.argumentation
+          );
+          if (activeRequestId !== requestId) return;
+          const execution = dialogueFallback.researchExecution;
+          const explicitLinks = (execution.assessments || []).filter(item =>
+            item.supportFactIds.length || item.refutationFactIds.length
+          ).length;
+          if (execution.queryCount) {
+            dialogueFallback.text += explicitLinks
+              ? " По дополнительному поиску проверено " + execution.queryCount
+                + " направлений; для " + explicitLinks
+                + " причинных версий найдены факты с явными ссылками поддержки или опровержения. Это требует отдельной оценки, а не автоматически доказывает вывод."
+              : " Я выполнила дополнительный поиск по " + execution.queryCount
+                + " направлениям. Среди найденных проверенных записей пока нет явных ссылок, которые подтверждали бы или опровергали эти причинные версии.";
+          }
+        } catch (error) {
+          console.warn("[Knowcraft dialogue] Alternative research unavailable:", error);
+          dialogueFallback.researchExecution = { attempted: false, error: String(error?.message || error) };
+        }
+      }
       if (dialogueFallback?.text) {
         realized = {
           text: dialogueFallback.text,
@@ -440,7 +464,8 @@
       knowledgeGapArgumentation: dialogueFallback?.argumentation || null,
       knowledgeGapThesisAssessment: dialogueFallback?.argumentation?.thesis || null,
       knowledgeGapAlternativeExplanations: dialogueFallback?.argumentation?.alternativeExplanations || [],
-      knowledgeGapResearchPlan: dialogueFallback?.argumentation?.researchPlan || []
+      knowledgeGapResearchPlan: dialogueFallback?.argumentation?.researchPlan || [],
+      knowledgeGapResearchExecution: dialogueFallback?.researchExecution || null
     });
     if (realized?.text) {
       respond(realized.text);
@@ -781,6 +806,30 @@
       const conversationalGap = await root.conversationalResponseGenerator?.generateKnowledgeGap?.(
         analysis, dialogueContext, result, knowledge
       ) || null;
+      if (conversationalGap?.argumentation?.researchPlan?.length
+        && root.knowledgeService?.executeAlternativeResearchPlan) {
+        try {
+          conversationalGap.researchExecution = await root.knowledgeService.executeAlternativeResearchPlan(
+            conversationalGap.argumentation
+          );
+          if (!isCurrent()) return;
+          const execution = conversationalGap.researchExecution;
+          const explicitLinks = (execution.assessments || []).filter(item =>
+            item.supportFactIds.length || item.refutationFactIds.length
+          ).length;
+          if (execution.queryCount) {
+            conversationalGap.text += explicitLinks
+              ? " Дополнительный поиск проверил " + execution.queryCount
+                + " направлений и обнаружил явные ссылки поддержки или опровержения для "
+                + explicitLinks + " причинных версий. Это основание для пересмотра сравнения, но не готовый вывод."
+              : " Я проверила " + execution.queryCount
+                + " поисковых направлений. Среди найденных проверенных записей явных ссылок поддержки или опровержения пока нет.";
+          }
+        } catch (error) {
+          console.warn("[Knowcraft knowledge gap] Alternative research unavailable:", error);
+          conversationalGap.researchExecution = { attempted: false, error: String(error?.message || error) };
+        }
+      }
       updateDiagnostic({
         responseDecision: "knowledge_gap",
         responseDecisionReason: responsePlan.reason,
@@ -794,7 +843,8 @@
         knowledgeGapArgumentation: conversationalGap?.argumentation || null,
         knowledgeGapThesisAssessment: conversationalGap?.argumentation?.thesis || null,
         knowledgeGapAlternativeExplanations: conversationalGap?.argumentation?.alternativeExplanations || [],
-        knowledgeGapResearchPlan: conversationalGap?.argumentation?.researchPlan || []
+        knowledgeGapResearchPlan: conversationalGap?.argumentation?.researchPlan || [],
+        knowledgeGapResearchExecution: conversationalGap?.researchExecution || null
       });
       respond(conversationalGap?.text
         || root.factRealizer?.buildKnowledgeGapAnswer(correctedText)

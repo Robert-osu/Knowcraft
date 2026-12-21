@@ -196,8 +196,12 @@
               if (!frame.preposition) return true;
               const prepIndex = np.start - 1;
               const prep = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
+              const expected = (Array.isArray(frame.preposition) ? frame.preposition : [frame.preposition]).filter(Boolean).map(normalize);
+              const allomorph = expected.includes("в") && prep === "во"
+                || expected.includes("с") && prep === "со"
+                || expected.includes("о") && prep === "об";
               return prepIndex > index && (PREPOSITIONS[prep] || []).includes(requiredCase)
-                && prep === normalize(frame.preposition);
+                && (!expected.length || expected.includes(prep) || allomorph);
             })
             .sort((left, right) => left.start - right.start || right.score - left.score);
           for (const selected of choices) {
@@ -441,8 +445,12 @@
         .filter(np => {
           if (!frame.preposition) return true;
           const prepIndex = np.start - 1, prep = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
+          const expected = (Array.isArray(frame.preposition) ? frame.preposition : [frame.preposition]).filter(Boolean).map(normalize);
+          const allomorph = expected.includes("в") && prep === "во"
+            || expected.includes("с") && prep === "со"
+            || expected.includes("о") && prep === "об";
           return (PREPOSITIONS[prep] || []).includes(requiredCase) && prepIndex > verbIndex
-            && prep === normalize(frame.preposition);
+            && (!expected.length || expected.includes(prep) || allomorph);
         })
         .sort((left, right) => {
           const leftAfter = left.start > verbIndex, rightAfter = right.start > verbIndex;

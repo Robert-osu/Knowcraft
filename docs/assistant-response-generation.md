@@ -214,6 +214,12 @@ The previous `factRealizer.realizeConceptComparison()` template implementation h
 Для дерева доказательства учитываются только `relevant_children`, выбранные логическим решателем. Типизированная реализация всего сообщения разрешается только при полном покрытии выбранных подтверждённых атомов и точном совпадении множества provenance ID. Неизвестные операторы, неподдерживаемые отрицания и неполные причинные структуры возвращают управление прежнему генератору логического объяснения. Причинная связь не выводится из простого соседства фактов.
 
 
+### Targeted follow-up for hypothesis verification
+
+A rule-grounded hypothesis may carry an explicit `verification_question` and a list of `verification_requirements`. The answer planner preserves these fields and can append one focused follow-up question to the explanation. If no ready-made question exists, a question is formed only from explicit rule requirements; the assistant does not invent observations or missing conditions.
+
+The response records the verification targets separately from the hypothesis and keeps their source rule. Requirements are phrased as information still needed to assess the hypothesis, not as facts known to be absent. If the rule supplies neither a verification question nor explicit requirements, the assistant does not manufacture a follow-up. User responses remain separate, unverified evidence and do not automatically promote the derived conclusion.
+
 ### Rule-scoped mechanisms, conditions, and competing hypotheses
 
 When a verified logical rule explicitly provides `mechanism` (or `explanation`), `scope`, `conditions`, or `exceptions`, an unverified conclusion may carry those fields into the answer. The assistant reports only supplied rule metadata; it does not invent missing conditions, exceptions, or causal mechanisms. Rule limitations remain visible alongside the rule's premise and rule-fact provenance.

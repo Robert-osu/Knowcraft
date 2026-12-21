@@ -485,6 +485,8 @@
     const tokens = lattice.tokens, first = normalize(tokens[0]?.normalized || tokens[0]?.surface);
     const questionMark = /[?？]\s*$/u.test(lattice.source || "");
     if (!questionMark) return null;
+    const readingIdentity = reading => [reading?.lemma||"",...Object.keys(reading?.features||{}).sort()
+      .map(key=>key+":"+String(reading.features[key]))].join("|");
     const tenseAndPolarity = features => {
       const tense = grammar.mkTense(selectTenseName(features?.tense));
       const anteriority = grammar.mkAnteriority("ASimul");
@@ -563,7 +565,7 @@
                 const tree=question&&tense?grammar.mkUseQCl(tense.temp,tense.polarity,question):null;
                 if(!tree)continue;
                 const ordered=[...consumed].sort((a,b)=>a-b);
-                const key=verbIndex+"|"+subject.start+"|"+ordered.join(",");
+                const key=readingIdentity(reading)+"|"+verbIndex+"|"+subject.start+"|"+ordered.join(",");
                 if(seen.has(key))continue;seen.add(key);
                 const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.has(index));
                 const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
@@ -600,7 +602,7 @@
               if(!tree)continue;
               const consumed=new Set([...vpResult.consumed,...Array.from({length:whPrefixLength},(_,index)=>index)]);
               const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.has(index));
-              const key=verbIndex+"|"+subject.start+"|"+[...consumed].sort((a,b)=>a-b).join(",");
+              const key=readingIdentity(reading)+"|"+verbIndex+"|"+subject.start+"|"+[...consumed].sort((a,b)=>a-b).join(",");
               if(seen.has(key))continue;seen.add(key);
               const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
               results.push({id:"wh-adverb-"+first+"-"+verbIndex+"-"+subject.start+"-"+candidateIndex,
@@ -632,7 +634,7 @@
             if(!tree)continue;
             const consumed=new Set([...vpResult.consumed,0]);
             const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.has(index));
-            const key=verbIndex+"|"+[...consumed].sort((a,b)=>a-b).join(",");
+            const key=readingIdentity(reading)+"|"+verbIndex+"|"+[...consumed].sort((a,b)=>a-b).join(",");
             if(seen.has(key))continue;seen.add(key);
             const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
             results.push({id:"wh-subject-"+first+"-"+verbIndex+"-"+candidateIndex,score:consumed.size/tokens.length,
@@ -651,7 +653,7 @@
       const addResult = async (id, verbIndex, reading, tree, consumed, roles) => {
         if (!tree || results.length >= maxCandidates * 4) return;
         const ordered = [...consumed].sort((a, b) => a - b);
-        const key = (id.startsWith("wh-v3-") ? "v3" : "v2") + "|" + verbIndex + "|" + ordered.join(",");
+        const key = (id.startsWith("wh-v3-") ? "v3" : "v2") + "|" + readingIdentity(arguments[2]) + "|" + verbIndex + "|" + ordered.join(",");
         if (seen.has(key)) return;
         seen.add(key);
         const unconsumed = tokens.map((_, index) => index).filter(index => !consumed.has(index));

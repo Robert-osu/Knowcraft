@@ -509,6 +509,7 @@
     const collect = node => {
       if (!node || typeof node !== "object") return;
       if (node.kind === "relation-proposition" && node.factId) factIds.push(node.factId);
+      if (node.kind === "causal-proposition" && node.relationFactId) factIds.push(node.relationFactId);
       if (node.kind === "negation-proposition") collect(node.child);
       if (Array.isArray(node.children)) node.children.forEach(collect);
       if (node.kind === "causal-proposition") {

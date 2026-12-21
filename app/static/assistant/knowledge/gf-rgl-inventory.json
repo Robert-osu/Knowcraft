@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 98,
+  "version": 99,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3486,8 +3486,8 @@
     {
       "id": "noun-gender-number-animacy",
       "label": "Род, число и одушевлённость с влиянием на согласование",
-      "status": "partial",
-      "evidence": "russian-grammar.js; morphology-engine.js"
+      "status": "implemented",
+      "evidence": "All 46 noun lexemes declare validated gender and explicit animacy; morphology-engine.js uses lexical animacy for singular/plural accusative generation and exposes it in featuresForForm and analyzeWord. Number restrictions are validated and applied before inflection; NP agreement receives the same metadata."
     },
     {
       "id": "noun-stem-alternations",
@@ -4587,6 +4587,17 @@
       "summary": "Unified ambiguous animate/inanimate feature merging for adjective forms and promoted adjective-agreement after all current adjective lexemes had explicit full paradigms and productive declension classes.",
       "limitations": [
         "AP-level composition, short forms and degree formation remain separately partial; promotion applies to adjective inflection/agreement itself."
+      ]
+    },
+    {
+      "version": 114,
+      "modules": [
+        "Russian noun morphology",
+        "Noun agreement and lexical analysis"
+      ],
+      "summary": "All noun entries now carry explicit validated animacy; analysis and feature lookup expose gender/number/case/animacy consistently. Promoted noun-gender-number-animacy.",
+      "limitations": [
+        "Core declension remains partial due incomplete stress schemas, irregular stems and lexical exception coverage."
       ]
     }
   ]

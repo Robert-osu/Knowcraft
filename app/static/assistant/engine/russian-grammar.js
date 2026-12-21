@@ -2007,9 +2007,9 @@ function mkDet(lemma, options = {}) {
   }
 
   function mkIQuant(lemma = "какой", options = {}) {
-    const value = normalize(lemma);
-    if (!["какой", "который", "сколько"].includes(value)) return null;
-    return node("IQuant", { lemma: value, gender: options.gender || "masculine", number: options.number || "singular" });
+    const value=normalize(lemma),gender=options.gender||"masculine",number=options.number||"singular";
+    if(!["какой","который","сколько"].includes(value)||!["masculine","feminine","neuter"].includes(gender)||!["singular","plural"].includes(number))return null;
+    return node("IQuant",{lemma:value,gender,number});
   }
   function mkIDet(quantifier, numeral) {
     if (quantifier?.category !== "IQuant" || numeral?.category !== "Num") return null;
@@ -2121,11 +2121,19 @@ function mkDet(lemma, options = {}) {
         const nounPhrase = mkNP(phrase.cn, { grammaticalCase: nounCase, number: nounNumber, gender: agreement.gender });
         const noun = nounPhrase ? await realizeNP(nounPhrase, nounCase) : null;
         if (!noun) return null;
-        const number = howMany ? "" : numeral?.surface || CARDINALS[numeral?.value]?.[agreement.gender || "masculine"] || numeral?.value;
-        result = [adjective, number && numeral.value !== 1 ? number : "", noun].filter(Boolean).join(" ");
+        const generated=renderRussianCardinal(Number(numeral?.value),agreement.gender||"masculine"),masculineGenerated=renderRussianCardinal(Number(numeral?.value),"masculine");
+        const custom=numeral?.surface&&numeral.surface!==generated&&numeral.surface!==masculineGenerated?numeral.surface:null;
+        const numberForm=howMany?"":numeral?.forms?.[targetCase]||(custom&&/^\d+(?:[.,]\d+)?$/u.test(custom)?custom:custom&&["nominative","accusative"].includes(targetCase)?custom:custom?null:renderRussianCardinalInflected(Number(numeral?.value),agreement.gender||"masculine",targetCase,phrase.animate&&targetCase==="accusative"));
+        if(!howMany&&!numberForm)return null;
+        const number=numberForm&&numeral?.value!==1?numberForm:"";
+        result = [adjective,number,noun].filter(Boolean).join(" ");
       } else {
-        const number = howMany ? "" : numeral?.surface || CARDINALS[numeral?.value]?.[agreement.gender || "masculine"] || numeral?.value;
-        result = [adjective, number && numeral.value !== 1 ? number : ""].filter(Boolean).join(" ");
+        const generated=renderRussianCardinal(Number(numeral?.value),agreement.gender||"masculine"),masculineGenerated=renderRussianCardinal(Number(numeral?.value),"masculine");
+        const custom=numeral?.surface&&numeral.surface!==generated&&numeral.surface!==masculineGenerated?numeral.surface:null;
+        const numberForm=howMany?"":numeral?.forms?.[targetCase]||(custom&&/^\d+(?:[.,]\d+)?$/u.test(custom)?custom:custom&&["nominative","accusative"].includes(targetCase)?custom:custom?null:renderRussianCardinalInflected(Number(numeral?.value),agreement.gender||"masculine",targetCase,phrase.animate&&targetCase==="accusative"));
+        if(!howMany&&!numberForm)return null;
+        const number=numberForm&&numeral?.value!==1?numberForm:"";
+        result = [adjective,number].filter(Boolean).join(" ");
       }
     }
     if (!result) return null;

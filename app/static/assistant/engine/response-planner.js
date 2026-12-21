@@ -23,7 +23,8 @@
     const conflicts = Array.isArray(plan.conflicts) ? plan.conflicts : [];
     const knownParts = Number.isFinite(answer.knownParts) ? answer.knownParts : 0;
     const unknownParts = Number.isFinite(answer.unknownParts) ? answer.unknownParts : 0;
-    const statuses = assertions.map(item => item.epistemicStatus || item.status || "unknown");
+    const defaultAssertionStatus = answer.validation?.status === "verified" ? "verified" : "unknown";
+    const statuses = assertions.map(item => item.epistemicStatus || item.status || defaultAssertionStatus);
     const supported = statuses.some(status => status === "supported");
     const attributed = statuses.some(status => status === "attributed");
     const conflicting = statuses.some(status => status === "conflicting") || conflicts.length > 0;
@@ -60,6 +61,29 @@
         || hasPartialGrounding || hasAttributedGrounding || hasConflictGrounding
         || hasHypothesisGrounding
     };
+  }
+
+  function frameAnswerText(text, epistemic) {
+    const value = String(text || "").trim();
+    if (!value) return "";
+    const status = epistemic.status;
+    if (status === "hypothesis" || epistemic.validHypothesisCount > 0) {
+      return /^(?:возможно|вероятно|предположительно|одна из версий)\\b/iu.test(value)
+        ? value : "Возможно, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
+    }
+    if (status === "conflicting" || epistemic.hasConflictGrounding) {
+      return /^(?:есть противоречивые сведения|свидетельства расходятся)\\b/iu.test(value)
+        ? value : "Есть противоречивые сведения: " + value;
+    }
+    if (epistemic.hasPartialGrounding || epistemic.unknownParts > 0) {
+      return /^(?:известна часть|при этом известно|точно известно)\\b/iu.test(value)
+        ? value : "Известна часть сведений: " + value;
+    }
+    if (status === "supported") {
+      return /^(?:судя по|имеющиеся сведения|несколько свидетельств)\\b/iu.test(value)
+        ? value : "Судя по имеющимся сведениям, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
+    }
+    return value;
   }
 
   function plan(result, options = {}) {
@@ -114,7 +138,7 @@
     if (answerText && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty)) {
       return attachContentPlan({
         decision: "answer",
-        answerText,
+        answerText: frameAnswerText(answerText, epistemic),
         reason: evidence.reason || (epistemic.hasPartialGrounding ? "grounded-partial-answer"
           : epistemic.hasHypothesisGrounding ? "grounded-hypothesis-answer"
             : "knowledge-evidence-accepted-with-uncertainty"),

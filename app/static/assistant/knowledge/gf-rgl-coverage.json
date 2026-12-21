@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 178,
+  "version": 179,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1404,6 +1404,10 @@
     {
       "version": 166,
       "summary": "Added finite copular anteriority realization; affected mechanisms remain partial and overall ratio unchanged."
+    },
+    {
+      "version": 167,
+      "summary": "Completed recognition of all 13 GF noun StressSchema values; lexical stress annotations remain incomplete, so noun-stress-patterns stays partial."
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 70,
+  "version": 71,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1224,7 +1224,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Adverb",
@@ -1300,7 +1300,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Numeral",
@@ -2020,7 +2020,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Relative",
@@ -3425,7 +3425,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     }
   ],
   "mechanisms": [

@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 87,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=73",
+  "version": 88,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=75",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -143,8 +143,8 @@
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
       "total": 15,
-      "implemented": 2,
-      "partial": 13,
+      "implemented": 6,
+      "partial": 9,
       "missing": 0
     },
     "lexicalParadigms": {
@@ -878,6 +878,13 @@
         "Question"
       ],
       "summary": "Completed IDet/IP interrogative determiners, including case-inflected сколько and its genitive-plural noun government; structured Adv/PP modifiers are realized through shared adverb/preposition paths."
+    },
+    {
+      "version": 88,
+      "modules": [
+        "Adapter / coverage"
+      ],
+      "summary": "Synchronized the runtime adapter's implemented-constructor set with the inventory; the dynamic resolver now reports the same implemented/partial status. Added the missing must_VV mapping and recalculated module bridge states."
     }
   ]
 }

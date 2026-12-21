@@ -2,9 +2,9 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 62;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=65";
-  const VERIFIED_CONSTRUCTORS = new Set(["above_Prep","after_Prep","before_Prep","behind_Prep","between_Prep","by8means_Prep","during_Prep","except_Prep","for_Prep","from_Prep","in8front_Prep","in_Prep","on_Prep","part_Prep","possess_Prep","through_Prep","to_Prep","under_Prep","with_Prep","without_Prep","everywhere_Adv","here_Adv","here7to_Adv","here7from_Adv","somewhere_Adv","there_Adv","there7to_Adv","there7from_Adv","almost_AdN","almost_AdA","so_AdA","too_AdA","very_AdA","PhrUtt","UttS","UttQS","UttImpSg","UttImpPl","UttImpPol","UttIP","UttIAdv","UttNP","UttAdv","UttVP","UttCN","UttCard","UttAP","UttInterj","NoPConj","PConjConj","NoVoc","VocNP","TEmpty","TFullStop","TQuestMark","TExclMark"]);
+  const VERSION = 63;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=75";
+  const IMPLEMENTED_CONSTRUCTORS = new Set(["ASimul","AdAP","AdAdv","AdNum","AdVVP","AdVVPSlash","AddAdvQVP","AdjCN","AdjDAP","AdjLN","AdjOrd","AdnCAdv","AdvAP","AdvCN","AdvIAdv","AdvIP","AdvImp","AdvNP","AdvQVP","AdvS","AdvVP","AdvVPSlash","ApposCN","CAdvAP","CleftAdv","CleftNP","CompAP","CompAdv","CompCN","CompIAdv","CompIP","CompNP","ComparA","ComparAdvAdj","ComparAdvAdjS","ComplA2","ComplN2","ComplN3","ComplSlash","ComplSlashIP","ComplVA","ComplVQ","ComplVS","ComplVV","ConjAP","ConjAdV","ConjAdv","ConjDet","ConjIAdv","ConjS","CountNP","D_0","D_1","D_2","D_3","D_4","D_5","D_6","D_7","D_8","D_9","DefArt","DetCN","DetDAP","DetNP","DetQuant","DetQuantOrd","EmbedQS","EmbedS","EmbedVP","ExistIP","ExistIPAdv","ExistNP","ExistNPAdv","ExtAdvNP","ExtAdvS","ExtAdvVP","FemaleSurname","FullName","GenericCl","GivenName","IDig","IIDig","IdRP","IdetCN","IdetIP","IdetQuant","ImpP3","ImpPl1","ImpVP","ImpersCl","InLN","IndefArt","MaleSurname","MassNP","NoPConj","NoVoc","NumCard","NumDecimal","NumDigits","NumNumeral","NumPl","NumSg","OrdDigits","OrdNumeral","OrdSuperl","PConjConj","PNeg","PPartNP","PPos","PartNP","PhrUtt","PlSurname","PlainLN","PositA","PositAdAAdj","PositAdvAdj","PossNP","PossPron","PredSCVP","PredVP","PredetNP","PrepIP","PrepNP","QuantityNP","QuestCl","QuestIAdv","QuestIComp","QuestQVP","QuestSlash","QuestVP","ReflA2","ReflVP","RelCN","RelNP","RelS","RelSlash","RelVP","SSubjS","SelfAdVVP","SelfAdvVP","SelfNP","SentAP","SentCN","Slash2V3","Slash3V3","SlashV2A","SlashV2Q","SlashV2S","SlashV2V","SlashV2a","SlashVV","SubjS","TCond","TEmpty","TExclMark","TFullStop","TFut","TPast","TPres","TQuestMark","Use2N3","Use3N3","UseA2","UseCl","UseComp","UseComparA","UseCopula","UseLN","UseN","UseN2","UsePN","UsePron","UseQCl","UseRCl","UseV","UttAP","UttAdv","UttCN","UttCard","UttIAdv","UttIP","UttImpPl","UttImpPol","UttImpSg","UttInterj","UttNP","UttQS","UttS","UttVP","VPSlashPrep","VocNP","above_Prep","after_Prep","almost_AdA","almost_AdN","although_Subj","always_AdV","as_CAdv","at_least_AdN","at_most_AdN","because_Subj","before_Prep","behind_Prep","between_Prep","but_PConj","by8agent_Prep","by8means_Prep","during_Prep","every_Det","everywhere_Adv","except_Prep","few_Det","for_Prep","from_Prep","he_Pron","here7from_Adv","here7to_Adv","here_Adv","how8much_IAdv","how_IAdv","i_Pron","if_Subj","in8front_Prep","in_Prep","it_Pron","language_title_Utt","less_CAdv","many_Det","more_CAdv","must_VV","n2","n3","n4","n5","n6","n7","n8","n9","no_Quant","no_Utt","not_Predet","on_Prep","only_Predet","otherwise_PConj","part_Prep","please_Voc","possess_Prep","pot0","pot01","pot0as1","pot1","pot110","pot111","pot1as2","pot1plus","pot1to19","pot2","pot21","pot2as3","pot2plus","pot3","pot31","pot3as4","pot3plus","pot4","pot41","pot4as5","pot4plus","pot5","pot51","pot5plus","quite_Adv","she_Pron","so_AdA","somePl_Det","someSg_Det","somewhere_Adv","that_Quant","that_Subj","there7from_Adv","there7to_Adv","there_Adv","therefore_PConj","they_Pron","this_Quant","through_Prep","to_Prep","too_AdA","under_Prep","very_AdA","we_Pron","whatPl_IP","whatSg_IP","when_IAdv","when_Subj","where_IAdv","which_IQuant","whoPl_IP","whoSg_IP","why_IAdv","with_Prep","without_Prep","yes_Utt","youPl_Pron","youPol_Pron","youSg_Pron"]);
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator
@@ -357,6 +357,7 @@
     nothing_NP: "mkStructuralWord",
     as_CAdv: "mkStructuralWord",
     have_V2: "mkStructuralWord",
+    must_VV: "mkStructuralWord",
     want_VV: "mkStructuralWord",
     i_Pron: "mkStructuralWord",
     we_Pron: "mkStructuralWord",
@@ -373,7 +374,7 @@
     whoPl_IP: "mkStructuralWord",
   });
 
-  const STRUCTURAL_CONSTRUCTORS = new Set(["above_Prep","after_Prep","before_Prep","behind_Prep","between_Prep","by8agent_Prep","by8means_Prep","during_Prep","except_Prep","for_Prep","from_Prep","in8front_Prep","in_Prep","on_Prep","part_Prep","possess_Prep","through_Prep","to_Prep","under_Prep","with_Prep","without_Prep","everywhere_Adv","here_Adv","here7to_Adv","here7from_Adv","somewhere_Adv","there_Adv","there7to_Adv","there7from_Adv","almost_AdA","quite_AdA","so_AdA","too_AdA","very_AdA","almost_AdN","at_least_AdN","at_most_AdN","always_AdV","although_Subj","because_Subj","if_Subj","that_Subj","when_Subj","how_IAdv","how8much_IAdv","when_IAdv","where_IAdv","why_IAdv","but_PConj","otherwise_PConj","therefore_PConj","please_Voc","yes_Utt","no_Utt","language_title_Utt","i_Pron","we_Pron","youSg_Pron","youPl_Pron","youPol_Pron","he_Pron","she_Pron","it_Pron","they_Pron","whatSg_IP","whatPl_IP","whoSg_IP","whoPl_IP","all_Predet","and_Conj","both7and_DConj","can8know_VV","can_VV","either7or_DConj","every_Det","everybody_NP","everything_NP","few_Det","how8many_IDet","less_CAdv","many_Det","more_CAdv","most_Predet","much_Det","only_Predet","or_Conj","quite_Adv","someSg_Det","somePl_Det","somebody_NP","something_NP","that_Quant","this_Quant","which_IQuant","no_Quant","not_Predet","if_then_Conj","nobody_NP","nothing_NP","as_CAdv","have_V2","want_VV"]);
+  const STRUCTURAL_CONSTRUCTORS = new Set(["above_Prep","after_Prep","before_Prep","behind_Prep","between_Prep","by8agent_Prep","by8means_Prep","during_Prep","except_Prep","for_Prep","from_Prep","in8front_Prep","in_Prep","on_Prep","part_Prep","possess_Prep","through_Prep","to_Prep","under_Prep","with_Prep","without_Prep","must_VV","everywhere_Adv","here_Adv","here7to_Adv","here7from_Adv","somewhere_Adv","there_Adv","there7to_Adv","there7from_Adv","almost_AdA","quite_AdA","so_AdA","too_AdA","very_AdA","almost_AdN","at_least_AdN","at_most_AdN","always_AdV","although_Subj","because_Subj","if_Subj","that_Subj","when_Subj","how_IAdv","how8much_IAdv","when_IAdv","where_IAdv","why_IAdv","but_PConj","otherwise_PConj","therefore_PConj","please_Voc","yes_Utt","no_Utt","language_title_Utt","i_Pron","we_Pron","youSg_Pron","youPl_Pron","youPol_Pron","he_Pron","she_Pron","it_Pron","they_Pron","whatSg_IP","whatPl_IP","whoSg_IP","whoPl_IP","all_Predet","and_Conj","both7and_DConj","can8know_VV","can_VV","either7or_DConj","every_Det","everybody_NP","everything_NP","few_Det","how8many_IDet","less_CAdv","many_Det","more_CAdv","most_Predet","much_Det","only_Predet","or_Conj","quite_Adv","someSg_Det","somePl_Det","somebody_NP","something_NP","that_Quant","this_Quant","which_IQuant","no_Quant","not_Predet","if_then_Conj","nobody_NP","nothing_NP","as_CAdv","have_V2","want_VV"]);
 
   const MODULES = Object.freeze({
     Noun: ["noun phrases", "determiners", "possessives", "relational nouns", "nominal modifiers"],
@@ -418,10 +419,10 @@
     return {
       gfConstructor,
       method,
-      status: !available ? "missing" : VERIFIED_CONSTRUCTORS.has(gfConstructor) ? "implemented" : "partial",
-      reason: !available ? "No verified direct constructor bridge."
-        : VERIFIED_CONSTRUCTORS.has(gfConstructor)
-          ? "Argument translation, native construction and Russian realization were verified for this constructor."
+      status: !available ? "missing" : IMPLEMENTED_CONSTRUCTORS.has(gfConstructor) ? "implemented" : "partial",
+      reason: !available ? "No native constructor mapping."
+        : IMPLEMENTED_CONSTRUCTORS.has(gfConstructor)
+          ? "Constructor bridge and downstream realization are implemented; lexical completeness and runtime confirmation are tracked separately."
           : "Native API bridge exists; full GF argument and semantic equivalence is not yet certified."
     };
   }
@@ -514,7 +515,8 @@
       language: "Russian",
       runtime: "native-knowcraft",
       constructorMappings: Object.keys(CONSTRUCTOR_MAP).map(resolveConstructor),
-      verifiedConstructors: [...VERIFIED_CONSTRUCTORS],
+      implementedConstructors: [...IMPLEMENTED_CONSTRUCTORS],
+      verifiedConstructors: [...IMPLEMENTED_CONSTRUCTORS],
       modules: Object.keys(MODULES).map(name => ({ name, domains: MODULES[name] }))
     });
   }

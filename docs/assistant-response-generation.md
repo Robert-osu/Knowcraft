@@ -487,3 +487,18 @@ Pairwise comparisons distinguish:
 A shared domain or declared independence group is not itself proof that two records depend on one another. Conversely, different domains do not establish independence. Every pair keeps `independenceEstablished=false`; only explicit shared publication, citation, derivation, or dataset metadata is reported as a documented dependency. Missing lineage metadata remains unknown, never independent.
 
 The graph is bounded to 64 evidence records, 240 nodes, 480 edges, and 120 pair comparisons per research cycle. It is returned as `researchExecution.sourceLineageGraph`, attached to each relevant alternative's evidence review through `lineageRelationships`, and exposed in assistant diagnostics as `knowledgeGapSourceLineageGraph`. It is reconstructed from stored evidence metadata during research and does not mutate evidence, source groups, fact status, or answer provenance. Metadata not recorded in the graph cannot be inferred.
+
+## Открытые проблемы речевого ядра — аудит 2026-12-21
+
+Статический аудит исходников; реальное поведение в браузере не проверялось. Это список задач, а не утверждение, что исправления уже внесены.
+
+- [ ] **Синтаксис:** обычные вопросы и утверждения часто имеют syntax.status=not-built. В generateKnowledgeGap отсутствие реализации разбора может приводить к просьбе переформулировать корректный вопрос. Различать «разбор не реализован» и «вход непонятен»; реализовать разбор обычных конструкций.
+- [ ] **Неоднозначность:** несколько морфологических кандидатов ещё не означают смысловую неоднозначность. Сначала разрешать их контекстом, спрашивать только при реально разных интерпретациях.
+- [ ] **Речь:** generateKnowledgeGap опирается на длинные фиксированные фрагменты. Отделить семантическое содержание от формулировки и расширить реализацию через GF/RGL; сохранить честные оговорки.
+- [ ] **Объём ответа:** ветка cross-entry-verified-fact-chain может переносить в реплику слишком много внутреннего анализа. Выбирать краткое релевантное содержание, подробности выдавать по запросу.
+- [ ] **Эпистемический статус:** verified и mayPresentAsFact не должны означать абсолютную истину. Различать подтверждение в модели, наблюдение, сообщение, внесённое знание и вывод; учитывать происхождение и ограничения проверки.
+- [ ] **Диалог:** контекст темы и прошлых реплик ещё не заменяет общей модели речевых актов. Различать уточнение, возражение, исправление, согласие, гипотезу, смену темы и продолжение.
+- [ ] **Сквозной контракт:** согласовать понимание, выбор содержания и реализацию речи; не смешивать внутреннюю диагностику с репликой. Проверять, что выбранный речевой акт действительно соответствует запросу.
+- [ ] **Проверка поведения:** статический аудит не подтверждает качество живого диалога. После исправлений проверить реальные реплики и регрессии маршрутизации; новых тестовых файлов не требуется.
+
+Приоритет: сначала различение отсутствующего разбора и непонимания, затем контекстная дизамбигуация и речевые акты, затем краткое планирование содержания и реализация. Эпистемические ограничения соблюдать на всех этапах. Единственный вход последующих этапов — исправленный текст. Источники знаний ограничены игровыми данными, диалогом и внесёнными знаниями; ни один канал не получает автоматической истинности.

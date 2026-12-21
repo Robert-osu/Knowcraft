@@ -654,7 +654,6 @@
                 : supports.length ? "explicit-support-found" : "no-explicit-argument-found"
             };
           });
-          const comparedFactIds = new Set(alternatives.map(item => item.factId));
           for (const alternative of alternatives) {
             for (const factId of [alternative.factId, alternative.causeEventFactId, alternative.effectEventFactId]) {
               if (!selectedFactIds.has(factId)) {

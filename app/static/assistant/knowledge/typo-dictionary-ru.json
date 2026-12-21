@@ -1,5 +1,5 @@
 {
-  "version": 90,
+  "version": 91,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -6061,6 +6061,98 @@
             "singular": "располагайся",
             "plural": "располагайтесь"
           }
+        }
+      }
+    },
+    {
+      "lemma": "граничить",
+      "category": "spatial-relation",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "role": "boundary_target",
+            "preposition": "с",
+            "case": "instrumental"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "infinitive": "граничить",
+          "present": {
+            "1-singular": "граничу",
+            "2-singular": "граничишь",
+            "3-singular": "граничит",
+            "1-plural": "граничим",
+            "2-plural": "граничите",
+            "3-plural": "граничат"
+          },
+          "past": {
+            "masculine": "граничил",
+            "feminine": "граничила",
+            "neuter": "граничило",
+            "plural": "граничили"
+          },
+          "imperative": {
+            "singular": "граничь",
+            "plural": "граничьте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "примыкать",
+      "category": "spatial-relation",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "role": "adjacent_target",
+            "preposition": "к",
+            "case": "dative"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "infinitive": "примыкать",
+          "present": {
+            "1-singular": "примыкаю",
+            "2-singular": "примыкаешь",
+            "3-singular": "примыкает",
+            "1-plural": "примыкаем",
+            "2-plural": "примыкаете",
+            "3-plural": "примыкают"
+          },
+          "past": {
+            "masculine": "примыкал",
+            "feminine": "примыкала",
+            "neuter": "примыкало",
+            "plural": "примыкали"
+          },
+          "imperative": {
+            "singular": "примыкай",
+            "plural": "примыкайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "рядом",
+      "category": "spatial-proximity",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "рядом"
+          ]
         }
       }
     }

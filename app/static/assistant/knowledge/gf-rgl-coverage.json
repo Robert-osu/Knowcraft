@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 171,
+  "version": 172,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 132,
-      "partial": 10,
+      "implemented": 133,
+      "partial": 9,
       "missing": 0,
-      "weightedPercent": 96.48
+      "weightedPercent": 96.83
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1376,6 +1376,10 @@
     {
       "version": 160,
       "summary": "Promoted gerund formation after all 35 current verb lexemes had explicit/derived licensing or explicit nulls; mechanism ratio now 132/142."
+    },
+    {
+      "version": 161,
+      "summary": "Promoted sentence-rels after typed sentence antecedents and case-inflected что realization were connected; mechanism ratio now 133/142."
     }
   ]
 }

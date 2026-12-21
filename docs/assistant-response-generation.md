@@ -455,7 +455,7 @@ The plan is bounded to eight distinct questions and eight search suggestions per
 
 ### Executing alternative research and reassessing retrieved evidence
 
-The bounded alternative research plan is now connected to the knowledge-graph query endpoint. It executes at most six targeted queries by default (hard cap eight), requests verified records only, and retains each query's matched nodes and discovered fact/relation IDs. Search results remain research candidates and are not added to the original answer provenance.
+The bounded alternative research plan is now connected to the knowledge-graph query endpoint. It executes at most eight targeted queries by default (hard cap eight), requests verified records only, and retains each query's matched nodes and discovered fact/relation IDs. Search results remain research candidates and are not added to the original answer provenance.
 
 A retrieved record counts as explicit support or refutation only when its structured `supportsFactId(s)` or `refutesFactId(s)` reference points to the exact causal-claim fact ID. Shared terms, related entities, query similarity, and co-occurrence are not treated as argument links. Related records without such references are reported separately.
 

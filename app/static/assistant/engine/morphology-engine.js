@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=69";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=70";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -723,7 +723,7 @@
     const person=Number(f.person||3), personKey=person+"-"+number;
     const lexicalAspect=paradigm?.aspect||paradigm?.principalParts?.aspect||entry.aspect;
     if(tense==="present"&&(entry.lemma==="быть"||paradigm?.principalParts?.specialClass==="byt6"))return person===3&&number==="singular"?"есть":null;
-    if(tense==="present"&&lexicalAspect==="perfective"&&!f._futureForm)return null;
+    if(tense==="present"&&lexicalAspect==="perfective"&&!f._futureForm&&f.form!=="imperative"&&f.mood!=="imperative")return null;
     const l=entry.lemma;
     let explicit=null;
     if(f.form==="infinitive"||tense==="infinitive")explicit=paradigm?.infinitive;

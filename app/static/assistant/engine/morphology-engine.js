@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=48";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=49";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -63,6 +63,8 @@
     }
     if(entry.partOfSpeech==="verb"&&!entry.paradigm?.verb?.principalParts&&!entry.paradigm?.verb?.present&&!entry.paradigm?.verb?.past&&!entry.paradigm?.verb?.infinitive)return{valid:false,reason:"verb-principal-parts-required"};
     if(entry.partOfSpeech==="verb"){
+      if(entry.reflexive!==undefined&&typeof entry.reflexive!=="boolean")return{valid:false,reason:"invalid-verb-reflexivity"};
+      if(/(?:ся|сь)$/u.test(entry.lemma)&&entry.reflexive===false)return{valid:false,reason:"reflexive-lemma-contradiction"};
       const pp=entry.paradigm?.verb?.principalParts||{};
       if(pp.conjugation!==undefined&& !["I","I'","II"].includes(pp.conjugation))return{valid:false,reason:"invalid-verb-conjugation"};
       const validKeys=["1-singular","2-singular","3-singular","1-plural","2-plural","3-plural"];
@@ -821,20 +823,21 @@
       const derivedAdverb=deriveAdverbFromAdjective(entry);
       if(derivedAdverb&&norm(derivedAdverb.lemma)===surface)features.push({partOfSpeech:"adverb",form:"positive",derivation:derivedAdverb.derivation,derivedFrom:entry.lemma});
     } else if(entry.partOfSpeech==="verb"){
+      const reflexive=Boolean(entry.reflexive||/(?:ся|сь)$/u.test(entry.lemma));
       for(const person of [1,2,3])for(const number of ["singular","plural"]){
-        if(norm(verb(entry,{person,number,tense:"present"}))===surface)features.push({person,number,tense:"present"});
+        if(norm(verb(entry,{person,number,tense:"present",reflexive}))===surface)features.push({person,number,tense:"present"});
       }
       for(const gender of ["masculine","feminine","neuter"]){
-        if(norm(verb(entry,{gender,number:"singular",tense:"past"}))===surface)features.push({gender,number:"singular",tense:"past"});
+        if(norm(verb(entry,{gender,number:"singular",tense:"past",reflexive}))===surface)features.push({gender,number:"singular",tense:"past"});
       }
       for(const person of [1,2,3])for(const number of ["singular","plural"]){
-        if(norm(verb(entry,{person,number,tense:"future"}))===surface)features.push({person,number,tense:"future"});
+        if(norm(verb(entry,{person,number,tense:"future",reflexive}))===surface)features.push({person,number,tense:"future"});
       }
-      if(norm(verb(entry,{number:"plural",tense:"past"}))===surface)features.push({number:"plural",tense:"past"});
+      if(norm(verb(entry,{number:"plural",tense:"past",reflexive}))===surface)features.push({number:"plural",tense:"past"});
       for(const number of ["singular","plural"]){
-        if(norm(verb(entry,{number,form:"imperative"}))===surface)features.push({number,form:"imperative"});
+        if(norm(verb(entry,{number,form:"imperative",reflexive}))===surface)features.push({number,form:"imperative"});
       }
-      if(surface===norm(entry.lemma))features.push({form:"infinitive"});
+      if(surface===norm(entry.lemma))features.push({form:"infinitive",reflexive});
       addDerivedVerbForms(entry,(candidate,derivedFeatures)=>{if(norm(candidate)===surface)features.push(derivedFeatures);});
     }
     if(entry.partOfSpeech==="verb"){
@@ -958,23 +961,24 @@
         for(const [gender,value] of Object.entries(short))add(value,{partOfSpeech:"adjective",form:"short",...(gender==="plural"?{number:"plural"}:{number:"singular",gender})});
       }
       if(entry.partOfSpeech==="verb"){
+        const reflexive=Boolean(entry.reflexive||/(?:ся|сь)$/u.test(entry.lemma));
         for(const person of [1,2,3])for(const number of ["singular","plural"]){
-          const form=verb(entry,{person,number,tense:"present"});
+          const form=verb(entry,{person,number,tense:"present",reflexive});
           add(form,{person,number,tense:"present"});
-          const future=verb(entry,{person,number,tense:"future"});
+          const future=verb(entry,{person,number,tense:"future",reflexive});
           if(future&&!/\s/u.test(future))add(future,{person,number,tense:"future"});
         }
         for(const gender of ["masculine","feminine","neuter"]){
-          const form=verb(entry,{gender,number:"singular",tense:"past"});
+          const form=verb(entry,{gender,number:"singular",tense:"past",reflexive});
           add(form,{gender,number:"singular",tense:"past"});
         }
-        const pluralPast=verb(entry,{number:"plural",tense:"past"});
+        const pluralPast=verb(entry,{number:"plural",tense:"past",reflexive});
         add(pluralPast,{number:"plural",tense:"past"});
         for(const number of ["singular","plural"]){
-          const form=verb(entry,{number,form:"imperative"});
+          const form=verb(entry,{number,form:"imperative",reflexive});
           add(form,{number,form:"imperative"});
         }
-        add(entry.lemma,{form:"infinitive"});
+        add(entry.lemma,{form:"infinitive",reflexive});
         addDerivedVerbForms(entry,add);
       }
       for(const [exceptionForm,meta] of Object.entries(entry.exceptions||{})){

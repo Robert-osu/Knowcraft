@@ -1,5 +1,5 @@
 {
-  "version": 82,
+  "version": 83,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -5594,6 +5594,118 @@
             "feminine": "произошла",
             "neuter": "произошло",
             "plural": "произошли"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "пожар",
+      "category": "event",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "пожар",
+            "genitive": "пожара",
+            "dative": "пожару",
+            "accusative": "пожар",
+            "instrumental": "пожаром",
+            "prepositional": "пожаре"
+          },
+          "plural": {
+            "nominative": "пожары",
+            "genitive": "пожаров",
+            "dative": "пожарам",
+            "accusative": "пожары",
+            "instrumental": "пожарами",
+            "prepositional": "пожарах"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "наводнение",
+      "category": "event",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "наводнение",
+            "genitive": "наводнения",
+            "dative": "наводнению",
+            "accusative": "наводнение",
+            "instrumental": "наводнением",
+            "prepositional": "наводнении"
+          },
+          "plural": {
+            "nominative": "наводнения",
+            "genitive": "наводнений",
+            "dative": "наводнениям",
+            "accusative": "наводнения",
+            "instrumental": "наводнениями",
+            "prepositional": "наводнениях"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "землетрясение",
+      "category": "event",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "землетрясение",
+            "genitive": "землетрясения",
+            "dative": "землетрясению",
+            "accusative": "землетрясение",
+            "instrumental": "землетрясением",
+            "prepositional": "землетрясении"
+          },
+          "plural": {
+            "nominative": "землетрясения",
+            "genitive": "землетрясений",
+            "dative": "землетрясениям",
+            "accusative": "землетрясения",
+            "instrumental": "землетрясениями",
+            "prepositional": "землетрясениях"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "авария",
+      "category": "event",
+      "partOfSpeech": "noun",
+      "gender": "feminine",
+      "nounClass": "feminine-ya",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "авария",
+            "genitive": "аварии",
+            "dative": "аварии",
+            "accusative": "аварию",
+            "instrumental": "аварией",
+            "prepositional": "аварии"
+          },
+          "plural": {
+            "nominative": "аварии",
+            "genitive": "аварий",
+            "dative": "авариям",
+            "accusative": "аварии",
+            "instrumental": "авариями",
+            "prepositional": "авариях"
           }
         }
       }

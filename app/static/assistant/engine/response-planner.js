@@ -27,7 +27,7 @@
     const conflicts = Array.isArray(plan.conflicts) ? plan.conflicts : [];
     const knownParts = Number.isFinite(answer.knownParts) ? answer.knownParts : 0;
     const unknownParts = Number.isFinite(answer.unknownParts) ? answer.unknownParts : 0;
-    const defaultAssertionStatus = answer.validation?.status === "verified" ? "verified" : "unknown";
+    const defaultAssertionStatus = answer.validation?.status === "verified" && provenance.length > 0 ? "verified" : "unknown";
     const statuses = assertions.map(item => item.epistemicStatus || item.status || defaultAssertionStatus);
     const supported = statuses.some(status => status === "supported");
     const attributed = statuses.some(status => status === "attributed");
@@ -553,8 +553,8 @@
         reason: evidence.reason || (epistemic.hasPartialGrounding ? "grounded-partial-answer"
           : epistemic.hasHypothesisGrounding ? "grounded-hypothesis-answer"
             : "knowledge-evidence-accepted-with-uncertainty"),
-        epistemicStatus: evidence.decision === "answer" && epistemic.status === "unknown"
-          ? (answer.epistemicStatus || "verified") : epistemic.status,
+        // Retrieval acceptance does not establish truth or verification.
+        epistemicStatus: epistemic.status,
         confidence: Number.isFinite(evidence.confidence) ? evidence.confidence : null,
         provenance: epistemic.provenance,
         requiresUncertaintyFraming: epistemic.requiresUncertaintyFraming,

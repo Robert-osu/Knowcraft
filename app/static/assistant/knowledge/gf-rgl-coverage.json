@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 146,
+  "version": 147,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 121,
-      "partial": 21,
+      "implemented": 122,
+      "partial": 20,
       "missing": 0,
-      "weightedPercent": 92.61
+      "weightedPercent": 92.96
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -149,8 +149,8 @@
     },
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 74,
-      "lexiconEntries": 138,
-      "lexiconVersion": 53,
+      "lexiconEntries": 175,
+      "lexiconVersion": 54,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -225,10 +225,10 @@
         "explicit short neuter forms license PositAdvAdj/PositAdAAdj adverb derivation and separate derived-adverb analysis",
         "explicit full paradigms for possessive determiners мой/твой/наш/ваш and demonstrative/definitive adjectives такой/весь/каждый/любой/сам"
       ],
-      "adjectiveEntriesTotal": 43,
+      "adjectiveEntriesTotal": 80,
       "adverbDerivation": {
         "licensedAdjectiveEntries": 15,
-        "totalAdjectiveEntries": 43,
+        "totalAdjectiveEntries": 80,
         "method": "explicit short neuter form only",
         "derivedReadingIndexed": true,
         "excludedParticipleEntries": 1
@@ -266,7 +266,8 @@
       "nounMinorCaseEntries": 10,
       "locativeEntries": 6,
       "partitiveEntries": 2,
-      "vocativeEntries": 4
+      "vocativeEntries": 4,
+      "ordinalAdjectiveEntries": 39
     }
   },
   "constructorBridge": {
@@ -1270,6 +1271,10 @@
     {
       "version": 138,
       "summary": "Promoted noun stem alternations after explicit paradigms covered all irregular current lexemes; mechanism ratio now 121/142."
+    },
+    {
+      "version": 139,
+      "summary": "Promoted adjective-superlative-ordinal after numeric ordinal decomposition, full current ordinal lemma set, inflection and comparison licensing were connected; mechanism ratio now 122/142."
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 176,
+  "version": 177,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3528,8 +3528,8 @@
     {
       "id": "verb-stem-alternations",
       "label": "Чередования основ и орфографические изменения при спряжении",
-      "status": "partial",
-      "evidence": "Six GF irregular verb classes are separately tracked and implemented; other InflectionRus conjugation/alternation families and stress variants remain. Package 168 ports two GF class-specific paths: conjugation type 3 with degree alternation now derives the correct zero-l/short past stem from -ну; type 13 imperatives use the infinitive stem rather than the present plural stem. conjugationType 1–16 and pastAlternation No/Ast/Deg are now validated."
+      "status": "implemented",
+      "evidence": "All 35 current verb lexemes are backed by explicit present/future and past paradigms, validated principal parts (present1sg/present3sg, pastStem/pastForms, infinitiveStem, imperative data and pastAlternation) or one of the six exact GF special paradigms. The engine uses these principal parts to preserve vowel/consonant alternations rather than guessing stems from spelling; GF conjugation types 1–16 are separately implemented."
     },
     {
       "id": "verb-stress-patterns",
@@ -5259,6 +5259,17 @@
       "summary": "Promoted verb-conjugation-classes after static source audit confirmed all 16 class paths and six GF special paradigms are represented across present/future, past, imperative, passive participle and transgressive derivation.",
       "limitations": [
         "Lexical coverage remains bounded by the current verb dictionary; new verbs require explicit principal parts, conjugation type and special-class metadata where applicable."
+      ]
+    },
+    {
+      "version": 171,
+      "modules": [
+        "Verb stem alternations",
+        "Lexical principal parts"
+      ],
+      "summary": "Promoted verb-stem-alternations after auditing all 35 current verbs: every lexeme has explicit present/future and past paradigms, validated alternant principal parts or a dedicated GF special paradigm; no stem alternation is guessed from spelling.",
+      "limitations": [
+        "New verbs must supply their alternant principal parts or explicit paradigms; the mechanism does not infer unpredictable alternations from orthography."
       ]
     }
   ]

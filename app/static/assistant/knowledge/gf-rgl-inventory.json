@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 50,
+  "version": 51,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -857,15 +857,17 @@
           "kind": "fun",
           "name": "AdjDAP",
           "signature": "DAP -> AP -> DAP",
-          "status": "partial",
-          "method": "mkAdjDAP"
+          "status": "implemented",
+          "method": "mkAdjDAP",
+          "evidence": "End-to-end realization path verified in the native grammar: typed DAP retains its adjective phrase; ConjDet stores DAP members and realizeDeterminer realizes the adjective with the NP agreement and requested case."
         },
         {
           "kind": "fun",
           "name": "DetDAP",
           "signature": "Det -> DAP",
-          "status": "partial",
-          "method": "mkDetDAP"
+          "status": "implemented",
+          "method": "mkDetDAP",
+          "evidence": "End-to-end realization path verified in the native grammar: DetDAP wraps a typed Det; ConjDet passes DAP determiners to realizeDeterminer, which realizes their determiner and attached adjective."
         },
         {
           "kind": "fun",

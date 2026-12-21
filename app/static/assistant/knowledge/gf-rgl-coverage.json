@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 67,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=50",
+  "version": 68,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=53",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 111,
-      "partial": 238,
+      "implemented": 113,
+      "partial": 236,
       "missing": 0,
-      "weightedPercent": 65.9
+      "weightedPercent": 66.19
     },
     "publicCategories": {
       "total": 74,
@@ -144,7 +144,7 @@
     "modules": {
       "total": 15,
       "implemented": 2,
-      "partial": 3,
+      "partial": 13,
       "missing": 0
     },
     "lexicalParadigms": {
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 111,
-    "partial": 238,
+    "implemented": 113,
+    "partial": 236,
     "missing": 0,
-    "weightedPercent": 65.9
+    "weightedPercent": 66.19
   },
   "modules": {
     "total": 15,
@@ -734,6 +734,13 @@
       "limitations": [
         "Passive V2 realization, VA and several V2V/V2S/V2Q/V2A slash families, and V3 slash positions remain partial."
       ]
+    },
+    {
+      "version": 68,
+      "modules": [
+        "Noun"
+      ],
+      "summary": "Completed the determiner-adjective phrase path: AdjDAP and DetDAP now have verified typed construction and downstream realization through coordinated determiners, preserving adjective agreement and case."
     }
   ]
 }

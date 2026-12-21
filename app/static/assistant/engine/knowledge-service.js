@@ -1947,6 +1947,32 @@
         factId: id, status: "referenced", selectedForAnswer: true
       });
     }
+    const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
+    for (const assertion of assertions) {
+      const claimId = "claim:" + assertion.factId;
+      const role = String(assertion.role || "primary");
+      const relationType = role === "supporting" || role === "support"
+        ? "supporting-assertion" : "assertion-role";
+      if (nodeIds.has(claimId)) {
+        addEdge({
+          id: "assertion-role:" + assertion.factId,
+          from: claimId, to: claimId, type: relationType, role
+        });
+      }
+    }
+    const causalFactId = answerPlan.causalRelationFactId;
+    if (causalFactId) {
+      const causalId = "claim:" + causalFactId;
+      for (const assertion of assertions) {
+        if (!["cause", "effect"].includes(assertion.role)) continue;
+        const eventId = "claim:" + assertion.factId;
+        addEdge({
+          id: "causal-proof:" + assertion.factId + ":" + causalFactId,
+          from: eventId, to: causalId,
+          type: assertion.role === "cause" ? "cause-premise" : "effect-premise"
+        });
+      }
+    }
     const hypotheses = Array.isArray(answerPlan.hypotheses) ? answerPlan.hypotheses : [];
     hypotheses.forEach((hypothesis, index) => {
       const id = "hypothesis:" + (hypothesis.derivedFactId || index);

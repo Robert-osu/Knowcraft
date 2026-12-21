@@ -749,10 +749,10 @@
     const understoodQuestion = String(correction.text ?? receivedText).trim();
     if (!understoodQuestion) return;
 
-    // Stop the legacy processing chain here. The corrected utterance is the
-    // only payload handed to the next stage; no classifier, memory routing,
-    // semantic extraction, command routing, retrieval, or response generation
-    // is invoked until those stages are rebuilt in order.
+    // The corrected utterance is the only handoff to the rebuilt pipeline.
+    // SemanticCore analyzes it and emits knowcraft:assistant-semantic-analysis;
+    // the listener below routes questions through knowledge retrieval and
+    // response planning. Keep this return to prevent a parallel legacy route.
     updateDiagnostic({
       stage: "corrected",
       question: understoodQuestion,
@@ -771,11 +771,10 @@
     return;
 
     // УСТАРЕВШАЯ LEGACY-ЦЕПОЧКА (недостижимый код).
-    // Этот участок находится после return в обработчике corrected-message.
-    // Не удалять/не подключать обратно по частям: здесь старый маршрут
-    // SemanticMessage -> intent-classifier -> command-router/memory/response.
-    // Новая обработка должна продолжаться отдельными последовательными
-    // этапами от события knowcraft:assistant-corrected-message через semantic-core.
+    // Не удалять исходники и не подключать старый маршрут обратно.
+    // Рабочая последовательность: corrected-message -> semantic-core ->
+    // semantic-analysis -> knowledge-service -> response-planner -> realization.
+    // Старые classifier/router/memory branches не должны интерпретировать запрос параллельно.
     if (!root.semanticMessage?.create) {
       throw new Error("SemanticMessage module is not loaded.");
     }

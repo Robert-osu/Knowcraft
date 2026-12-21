@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 162,
+  "version": 163,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 127,
-      "partial": 15,
+      "implemented": 128,
+      "partial": 14,
       "missing": 0,
-      "weightedPercent": 94.72
+      "weightedPercent": 95.07
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1339,6 +1339,10 @@
     {
       "version": 152,
       "summary": "Promoted PassV2 reflexive passive voice after adding instrumental agent phrases and confirming finite/analytic form handling; mechanism ratio now 127/142."
+    },
+    {
+      "version": 153,
+      "summary": "Promoted passive-reflexive-constructions after PassV2 and ReflVP coverage; mechanism ratio now 128/142."
     }
   ]
 }

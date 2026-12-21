@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 249,
+  "version": 250,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=137",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1828,6 +1828,10 @@
     {
       "version": 209,
       "summary": "Package 230 adds general noun form variants and год/года analysis; weighted mechanism coverage unchanged at 140/142 (99.30%)."
+    },
+    {
+      "version": 210,
+      "summary": "Package 231 exposes variant and minor-case stress metadata through createNounEntry; mechanism coverage remains 140/142."
     }
   ]
 }

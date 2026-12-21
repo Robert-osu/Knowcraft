@@ -71,6 +71,8 @@
       };
       if(!validStressMap(nounParadigm?.stemAlternations,"stem")||!validStressMap(nounParadigm?.endingVariants,"ending"))return{valid:false,reason:"invalid-noun-stress-variants"};
       if(nounParadigm){
+        const minorStress=nounParadigm.minorStress;
+        if(minorStress!==undefined&&(!minorStress||typeof minorStress!=="object"||Array.isArray(minorStress)||Object.entries(minorStress).some(([grammaticalCase,forms])=>!MINOR_CASES.includes(grammaticalCase)||!forms||typeof forms!=="object"||Array.isArray(forms)||Object.entries(forms).some(([number,position])=>!["singular","plural"].includes(number)||!["stem","ending"].includes(position)))))return{valid:false,reason:"invalid-noun-minor-stress"};
         const minor=nounParadigm.minor;
         if(minor!==undefined&&(!minor||typeof minor!=="object"||Array.isArray(minor)||Object.entries(minor).some(([grammaticalCase,value])=>!MINOR_CASES.includes(grammaticalCase)||!(typeof value==="string"&&value.trim())&&(!value||typeof value!=="object"||Array.isArray(value)||Object.entries(value).some(([number,form])=>!["singular","plural"].includes(number)||typeof form!=="string"||!form.trim())))))return{valid:false,reason:"invalid-noun-minor-cases"};
         const alternations=nounParadigm.stemAlternations;

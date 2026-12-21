@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 93,
+  "version": 94,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3601,7 +3601,7 @@
       "id": "preposition-government",
       "label": "Управление падежом и выбор предложного управления",
       "status": "partial",
-      "evidence": "russian-verb-valency.json; russian-grammar.js"
+      "evidence": "russian-grammar.js: explicit government map covers core monovalent and alternating prepositions; mkPrep infers only unambiguous cases and rejects a case outside the lexical government set. Ambiguous в/на/с/за/под/по require an explicit semantic case; realization applies со/ко/во/изо/подо/надо/ото/передо/безо and о/об/обо allomorphy. The full GF preposition lexicon and discourse-conditioned variants remain partial."
     },
     {
       "id": "verb-valency-frames",
@@ -4538,6 +4538,17 @@
       "summary": "Added pronoun support to the morphology API, including separate after-preposition forms; added eight personal pronoun paradigms and eight full closed-class adjective paradigms for possessives/demonstratives.",
       "limitations": [
         "This closes personal-pronoun inflection and possessive-quantifier realization, not every demonstrative, interrogative or indefinite determiner in the full GF lexicon."
+      ]
+    },
+    {
+      "version": 110,
+      "modules": [
+        "Russian preposition government",
+        "Prepositional allomorphy"
+      ],
+      "summary": "Added a typed core preposition-government table, safe case inference for unambiguous prepositions, rejection of incompatible explicit cases, and expanded context-sensitive allomorphy including о/об/обо.",
+      "limitations": [
+        "Ambiguous prepositions still require semantic case selection; rare lexical prepositions and broader contextual allomorphy remain incomplete."
       ]
     }
   ]

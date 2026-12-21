@@ -163,11 +163,16 @@
 
     const operators = nodes.filter(node => node.type === "logical-operator");
     if (operators.length) {
-      const proofEdges = edges.filter(edge => edge.type === "proof-premise");
+      const proofEdges = edges.filter(edge =>
+        edge.type === "proof-premise" || edge.type === "cause-premise"
+        || edge.type === "effect-premise"
+      );
       const reachableClaims = new Set();
       for (const edge of proofEdges) {
         const from = nodeById.get(edge.from);
         if (from?.type === "claim") reachableClaims.add(from.factId);
+        const to = nodeById.get(edge.to);
+        if (to?.type === "claim" && to.factId) reachableClaims.add(to.factId);
       }
       for (const factId of answerIds) {
         if (!reachableClaims.has(factId)) {

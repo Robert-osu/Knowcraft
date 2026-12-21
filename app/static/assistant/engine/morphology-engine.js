@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=59";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=60";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -51,6 +51,15 @@
 
       const nounParadigm=entry.paradigm?.noun;
       if(nounParadigm!==undefined&&(!nounParadigm||typeof nounParadigm!=="object"||Array.isArray(nounParadigm)))return{valid:false,reason:"invalid-noun-paradigm"};
+      const stressSchema=nounParadigm?.stressSchema??entry.stressSchema;
+      if(stressSchema!==undefined&&!Object.prototype.hasOwnProperty.call(NOUN_STRESS_FORMS,stressSchema))return{valid:false,reason:"invalid-noun-stress-schema"};
+      const validStressMap=(map,kind)=>map===undefined||!!map&&typeof map==="object"&&!Array.isArray(map)
+        &&Object.entries(map).every(([number,forms])=>["singular","plural"].includes(number)&&!!forms&&typeof forms==="object"&&!Array.isArray(forms)
+          &&Object.entries(forms).every(([grammaticalCase,value])=>CASES.includes(grammaticalCase)
+            &&(kind==="stem"?typeof value==="string"&&value.trim():!!value&&typeof value==="object"&&!Array.isArray(value)
+              &&Object.keys(value).every(key=>["stressed","unstressed"].includes(key))
+              &&Object.values(value).every(form=>typeof form==="string"&&form.trim())));
+      if(!validStressMap(nounParadigm?.stemAlternations,"stem")||!validStressMap(nounParadigm?.endingVariants,"ending"))return{valid:false,reason:"invalid-noun-stress-variants"};
       if(nounParadigm){
         const minor=nounParadigm.minor;
         if(minor!==undefined&&(!minor||typeof minor!=="object"||Array.isArray(minor)||Object.entries(minor).some(([grammaticalCase,value])=>!MINOR_CASES.includes(grammaticalCase)||!(typeof value==="string"&&value.trim())&&(!value||typeof value!=="object"||Array.isArray(value)||Object.entries(value).some(([number,form])=>!["singular","plural"].includes(number)||typeof form!=="string"||!form.trim())))))return{valid:false,reason:"invalid-noun-minor-cases"};
@@ -807,13 +816,17 @@
   function featuresForForm(word,entry) {
     const surface=norm(word), features=[];
     if(entry.partOfSpeech==="noun"&&(entry.nounClass||entry.paradigm?.noun)){
+      const stressSchema=entry.paradigm?.noun?.stressSchema??entry.stressSchema;
+      const stressFeatures=(grammaticalCase,number)=>stressSchema?{
+        stressSchema,stressPosition:nounStressIsEndingStressed(stressSchema,number,grammaticalCase)?"ending":"stem"
+      }:{};
       for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
         if(noun(entry,{case:grammaticalCase,number})===surface)
-          features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase],animate:Boolean(entry.animate)});
+          features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase],animate:Boolean(entry.animate),...stressFeatures(grammaticalCase,number)});
       }
       for(const grammaticalCase of MINOR_CASES)for(const number of ["singular","plural"]){
         if(noun(entry,{case:grammaticalCase,number})===surface)
-          features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase],animate:Boolean(entry.animate)});
+          features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase],animate:Boolean(entry.animate),...stressFeatures(grammaticalCase,number)});
       }
     } else if(entry.partOfSpeech==="pronoun"){
       for(const [grammaticalCase,value] of Object.entries(entry.paradigm?.pronoun||{}))if(grammaticalCase!=="afterPreposition"&&norm(value)===surface)features.push({partOfSpeech:"pronoun",case:grammaticalCase,person:entry.person,number:entry.number,gender:entry.gender});

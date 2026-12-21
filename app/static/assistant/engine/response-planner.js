@@ -15,8 +15,11 @@
     const answer = result?.knowledgeAnswer || {};
     const answerText = String(answer.text || "").trim();
     const unverifiedEntry = result?.entry?.verification?.status !== "verified" && Boolean(result?.entry);
+    const contentPlanRequiresUncertainty = options.communicativePlan?.contextPolicy?.requiresUncertaintyFraming === true
+      && options.communicativePlan?.content?.epistemicStatus === "unverified";
     const unverifiedAnswer = answer.unverified === true
-      || answer.epistemicStatus === "unverified-dialogue-claim";
+      || answer.epistemicStatus === "unverified-dialogue-claim"
+      || contentPlanRequiresUncertainty;
     const candidateText = unverifiedAnswer
       ? answerText
       : String(options.unverifiedCandidate || "").trim();

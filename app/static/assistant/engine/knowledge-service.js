@@ -1545,12 +1545,33 @@
     );
     if (!selectedFacts.length) {
       if (groundedHypotheses.length) {
-        const selectedHypotheses = groundedHypotheses.slice(0, 2);
+        const groups = new Map();
+        for (const item of groundedHypotheses) {
+          const key = String(item.subjectNodeId) + ":" + String(item.predicate);
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(item);
+        }
+        const candidates = [...groups.values()].sort((left, right) => right.length - left.length)[0] || [];
+        const selectedHypotheses = candidates.slice(0, 3);
+        const competingAlternatives = selectedHypotheses.length > 1
+          && new Set(selectedHypotheses.map(item => item.objectNodeId)).size > 1;
         const basisFactIds = [...new Set(selectedHypotheses.flatMap(item => item.basisFactIds))];
+        const hypothesisText = (competingAlternatives
+          ? "Есть несколько альтернативных гипотез; имеющихся оснований недостаточно, чтобы выбрать одну: "
+          : "Возможное объяснение, которое пока не подтверждено отдельно: ")
+          + selectedHypotheses.map(item => {
+            const details = [
+              item.mechanism ? "Механизм по правилу: " + item.mechanism : "",
+              item.scope ? "Область применимости: " + item.scope : "",
+              item.conditions?.length ? "Условия: " + item.conditions.join("; ") : "",
+              item.exceptions?.length ? "Исключения: " + item.exceptions.join("; ") : ""
+            ].filter(Boolean);
+            return item.text + (details.length ? " " + details.join(". ") + "." : "");
+          }).join(" ");
         return {
           entry: null,
           knowledgeAnswer: {
-            text: selectedHypotheses.map(item => item.text).join(" "),
+            text: hypothesisText,
             generated: true,
             generationMethod: "verified-rule-grounded-hypothesis",
             questionType: questionIntent?.id || "hypothesis",
@@ -1560,7 +1581,18 @@
             epistemicStatus: "hypothesis",
             answerPlan: {
               type: "grounded-hypotheses",
-              hypotheses: selectedHypotheses,
+              hypotheses: selectedHypotheses.map(item => ({
+                text: item.text,
+                inferenceType: item.inferenceType,
+                basisFactIds: item.basisFactIds,
+                limitations: item.limitations,
+                mechanism: item.mechanism || null,
+                scope: item.scope || null,
+                conditions: item.conditions || [],
+                exceptions: item.exceptions || [],
+                alternativeGroup: competingAlternatives
+                  ? String(item.subjectNodeId) + ":" + String(item.predicate) : null
+              })),
               assertions: [],
               deferredRealization: false
             },

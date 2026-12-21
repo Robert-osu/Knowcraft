@@ -351,7 +351,7 @@
     } catch (error) {
       console.warn("[Knowcraft communicative response] Knowledge grounding unavailable:", error);
     }
-    const plan = root.utterancePlanner?.buildCommunicativePlan?.(
+    const plan = await root.communicativeContentPlanner?.plan?.(
       analysis, dialogueContext, communicativeKnowledge
     );
     const realized = plan

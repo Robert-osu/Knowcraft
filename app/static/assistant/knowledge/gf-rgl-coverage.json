@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 236,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=126",
+  "version": 237,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=127",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1639,6 +1639,16 @@
       "limitations": [
         "Antecedent ambiguity remains heuristic; chain length, recursion and alternatives are bounded."
       ]
+    },
+    {
+      "version": 218,
+      "modules": [
+        "Russian syntax / relative object gaps"
+      ],
+      "summary": "Corrected relative-object segment slicing in both adverb-led and pronoun-led mixed chains: the relative pronoun token is included so lexical analysis can produce the relativePronoun NP gap, with offsets based on the actual slice origin.",
+      "limitations": [
+        "This corrects the object-gap token path; full parser behavior still requires runtime validation, and the mechanism remains partial."
+      ]
     }
   ],
   "auditCorrections": [
@@ -1665,6 +1675,10 @@
     {
       "version": 196,
       "summary": "Recorded package 217 pronoun-led mixed relative chains; full-syntactic-parser remains partial and mechanism coverage remains 140/142 (99.30% weighted)."
+    },
+    {
+      "version": 197,
+      "summary": "Package 218 repairs the marker-exclusion defect in mixed object-relative segments; full-syntactic-parser remains partial and mechanism coverage remains 140/142 (99.30% weighted)."
     }
   ]
 }

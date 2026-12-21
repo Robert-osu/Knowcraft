@@ -1242,7 +1242,8 @@
             if(relativeTree)relativeClause=grammar.mkRCl(null,relativeTree.clause.predicate,{kind:"relative-subject"});
             relativeKind="subject";
           }else{
-            const result=await parse(relativeLattice,{...options,_clauseDepth:(Number(options._clauseDepth)||0)+1});
+            const objectRelativeLattice=sliceLattice(lattice,segment.markerIndex,segment.segmentEnd);
+            const result=await parse(objectRelativeLattice,{...options,_clauseDepth:(Number(options._clauseDepth)||0)+1});
             relativeParse=(result.parses||[]).filter(candidate=>{
               const tree=candidate.tree,vp=tree?.clause?.predicate;
               return tree?.category==="S"&&vp?.category==="VP"&&tree.clause?.subject?.category==="NP"
@@ -1321,13 +1322,13 @@
               if(!next)break;
               enriched=next;attached++;score+=info.relativeParse.score||0;
               consumed.push(info.segment.commaBefore,info.segment.markerIndex,
-                ...(info.relativeParse.consumedTokenIndexes||[]).map(index=>index+info.segment.segmentStart));
+                ...(info.relativeParse.consumedTokenIndexes||[]).map(index=>index+(info.relativeKind==="object"?info.segment.markerIndex:info.segment.segmentStart)));
               const role=info.relativeKind==="adverbial"?"relative-adverbial":info.relativeKind==="subject"?"relative-subject":"relative-object";
               roles.push({role,tokenStart:info.segment.markerIndex,tokenEnd:info.segment.markerIndex,
                 lemma:info.relativeKind==="adverbial"?info.marker:"который"},
                 ...(info.relativeKind==="subject"?info.relativeParse.roles||[]:(info.relativeParse.roles||[]))
                   .filter(item=>info.relativeKind!=="subject"||item.role!=="subject")
-                  .map(item=>({...item,tokenStart:item.tokenStart+info.segment.segmentStart,tokenEnd:item.tokenEnd+info.segment.segmentStart})));
+                  .map(item=>({...item,tokenStart:item.tokenStart+(info.relativeKind==="object"?info.segment.markerIndex:info.segment.segmentStart),tokenEnd:item.tokenEnd+(info.relativeKind==="object"?info.segment.markerIndex:info.segment.segmentStart)})));
             }
             if(attached!==relativeInfos.length)continue;
             let tree;
@@ -1415,7 +1416,8 @@
               if(relativeTree)relativeClause=grammar.mkRCl(null,relativeTree.clause.predicate,{kind:"relative-subject"});
               relativeKind="subject";
             }else{
-              const result=await parse(relativeLattice,{...options,_clauseDepth:(Number(options._clauseDepth)||0)+1});
+              const objectRelativeLattice=sliceLattice(lattice,segment.pronounIndex,segment.segmentEnd);
+              const result=await parse(objectRelativeLattice,{...options,_clauseDepth:(Number(options._clauseDepth)||0)+1});
               relativeParse=(result?.parses||[]).filter(candidate=>{
                 const tree=candidate.tree,vp=tree?.clause?.predicate;
                 return tree?.category==="S"&&vp?.category==="VP"&&tree.clause?.subject?.category==="NP"
@@ -1492,12 +1494,12 @@
             if(!next)break;
             enriched=next;attached++;score+=info.relativeParse.score||0;
             consumed.push(info.segment.commaBefore,info.segment.pronounIndex,
-              ...(info.relativeParse.consumedTokenIndexes||[]).map(index=>index+info.segment.segmentStart));
+              ...(info.relativeParse.consumedTokenIndexes||[]).map(index=>index+(info.relativeKind==="object"?info.segment.pronounIndex:info.segment.segmentStart)));
             const role=info.relativeKind==="adverbial"?"relative-adverbial":info.relativeKind==="subject"?"relative-subject":"relative-object";
             roles.push({role,tokenStart:info.segment.pronounIndex,tokenEnd:info.segment.pronounIndex,
               lemma:info.relativeKind==="adverbial"?info.marker:"который"},
               ...(info.relativeKind==="subject"?(info.relativeParse.roles||[]).filter(item=>item.role!=="subject"):(info.relativeParse.roles||[]))
-                .map(item=>({...item,tokenStart:item.tokenStart+info.segment.segmentStart,tokenEnd:item.tokenEnd+info.segment.segmentStart})));
+                .map(item=>({...item,tokenStart:item.tokenStart+(info.relativeKind==="object"?info.segment.pronounIndex:info.segment.segmentStart),tokenEnd:item.tokenEnd+(info.relativeKind==="object"?info.segment.pronounIndex:info.segment.segmentStart)})));
           }
           if(attached!==relativeInfos.length)continue;
           let tree;

@@ -867,7 +867,7 @@
             questions: [...new Set(questions)].slice(0, 8),
             searchQueries: [...new Set(candidates.flatMap(item => [
               item.causeEventLabel, item.effectEventLabel
-            ]).filter(Boolean).map(value => String(value) + " описание события проверенный факт")))].slice(0, 8),
+            ]).filter(Boolean).map(value => String(value) + " описание события проверенный факт"))].slice(0, 8),
             note: "Причинная версия не включается в сравнение альтернатив, пока не выполнен контракт доказательства событий."
           });
         }

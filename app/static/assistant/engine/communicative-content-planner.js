@@ -320,7 +320,8 @@
       subjectNodeId: item.subjectNodeId || null,
       objectNodeId: item.objectNodeId || null,
       role: item.role || "primary",
-      epistemicStatus: item.epistemicStatus || item.status || "verified",
+      // Missing assertion status is unknown, never implicitly verified.
+      epistemicStatus: item.epistemicStatus || item.status || "unknown",
       source: item.source || null
     }))]) {
       if (!claim.factId) continue;

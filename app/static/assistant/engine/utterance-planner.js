@@ -373,7 +373,7 @@
       }
 
       if (item.key === "properties.passable") {
-        const entry = await morphology.getLexicalEntry?.("пройти", "verb");
+        const entry = await morphology.getLexicalEntry?.("идти", "verb");
         const verb = entry && grammar.mkV(entry.lemma, entry);
         const action = verb && grammar.mkVP(verb, []);
         const modal = action && grammar.mkModalVP(value ? "можно" : "нельзя", action);

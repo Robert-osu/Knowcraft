@@ -25,7 +25,6 @@
   }
   const handlerInstanceId = "assistant-" + ((root.__assistantInstanceSequence = (root.__assistantInstanceSequence || 0) + 1));
   let handlerInvocation = 0;
-  const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=ontology-8";
   const identity = Object.freeze({ name: "Комплекс", projectName: "Knowcraft" });
   root.identity = identity;
   function isContextualFollowUp(value) {
@@ -78,6 +77,7 @@
   }
 
   const diagnosticHistory = [];
+  const diagnosticWarnings = [];
   let latestDiagnostic = {};
   let diagnosticStartedAt = 0;
   const diagnosticTimings = {};
@@ -143,6 +143,13 @@
     return failure;
   };
 
+  root.reportDiagnosticWarning = function reportDiagnosticWarning(error, context = {}) {
+    const warning = describeProcessingFailure(error, context);
+    diagnosticWarnings.push({ ...warning, severity: "degraded" });
+    if (diagnosticWarnings.length > 20) diagnosticWarnings.shift();
+    return warning;
+  };
+
   function recordDiagnosticTurn(role, text) {
     const value = String(text || "").trim();
     if (!value) return;
@@ -175,6 +182,9 @@
       "",
       "Состояние модулей:",
       JSON.stringify(moduleStatus, null, 2),
+      "",
+      "Нефатальные ошибки и деградации:",
+      JSON.stringify(diagnosticWarnings, null, 2),
       "",
       "Среда:",
       JSON.stringify(environment, null, 2),

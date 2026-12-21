@@ -102,6 +102,7 @@
       activeController = null;
       releaseAudio();
       console.error("[Knowcraft TTS] Не удалось озвучить ответ:", error);
+      window.KnowcraftAssistant?.reportDiagnosticWarning?.(error, { stage: "tts-playback" });
       dispatch("end", { error: String(error?.message || error) });
     }
   }

@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const ONTOLOGY_URL = "/static/assistant/knowledge/game-concepts.json";
+  const ONTOLOGY_URL = "/static/assistant/knowledge/game-concepts.json?v=1";
   let ontologyPromise = null;
 
   const RELATION_SEMANTICS_URL = "/static/assistant/knowledge/relation-semantics.json?v=5";
@@ -24,6 +24,7 @@
         .catch(error => {
           relationSemanticsPromise = null;
           console.warn("[Knowcraft assistant] Relation semantics unavailable:", error);
+          root.reportDiagnosticWarning?.(error, { stage: "relation-semantics-load" });
           return null;
         });
     }
@@ -46,6 +47,7 @@
         .catch(error => {
           ontologyPromise = null;
           console.warn("[Knowcraft assistant] Game ontology unavailable:", error);
+          root.reportDiagnosticWarning?.(error, { stage: "game-ontology-load" });
           return null;
         });
     }

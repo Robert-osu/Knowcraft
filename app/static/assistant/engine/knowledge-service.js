@@ -10,6 +10,10 @@
   let relationSemanticsPromise = null;
   let logicalRulesPromise = null;
 
+  function reportDegraded(error, stage) {
+    root.reportDiagnosticWarning?.(error, { stage });
+  }
+
   function loadRelationSemantics() {
     if (!relationSemanticsPromise) {
       relationSemanticsPromise = fetch(relationSemanticsUrl, { credentials: "same-origin" })
@@ -657,6 +661,7 @@
       return Array.isArray(payload.formulas) ? payload.formulas : [];
     } catch (error) {
       console.warn("[Knowcraft assistant] Logical formula retrieval unavailable:", error);
+      reportDegraded(error, "logical-formula-retrieval");
       return [];
     }
   }
@@ -772,6 +777,7 @@
       rules = await loadVerifiedLogicalRules();
     } catch (error) {
       console.warn("[Knowcraft assistant] Verified logical rules unavailable:", error);
+      reportDegraded(error, "verified-logical-rules-load");
       return [];
     }
     const currentFacts = graph.facts.filter(fact => fact.status === "verified");
@@ -842,6 +848,7 @@
           }
         } catch (error) {
           console.warn("[Knowcraft assistant] Relational rule application failed:", error);
+      reportDegraded(error, "relational-rule-application");
         }
         continue;
       }
@@ -908,6 +915,7 @@
       } catch (error) {
         appliedRuleAttempts.delete(attemptKey);
         console.warn("[Knowcraft assistant] Rule application failed:", error);
+      reportDegraded(error, "logical-rule-application");
       }
     }
     if (derived.length) graph.facts.push(...derived);
@@ -933,6 +941,7 @@
       return { graph, matchedNodeIds: (graph.matched_nodes || []).map(node => node.id) };
     } catch (error) {
       console.warn("[Knowcraft assistant] Knowledge graph retrieval unavailable.", error);
+      reportDegraded(error, "knowledge-graph-retrieval");
       return null;
     }
   }
@@ -1103,6 +1112,7 @@
       }
     } catch (error) {
       console.warn("[Knowcraft assistant] Semantic question intent unavailable:", error);
+      reportDegraded(error, "semantic-question-intent");
     }
 
     // Exact phrase matching is a degraded fallback, not the primary classifier.
@@ -1161,6 +1171,7 @@
       registry = await loadRelationSemantics();
     } catch (error) {
       console.warn("[Knowcraft assistant] Relation semantics unavailable:", error);
+      reportDegraded(error, "relation-semantics-use");
       return null;
     }
     const definition = registry?.relations?.[predicate];
@@ -1596,6 +1607,7 @@
         }
       } catch (error) {
         console.warn("[Knowcraft assistant] Question logic resolution unavailable:", error);
+      reportDegraded(error, "question-logic-resolution");
       }
     }
     const graphAnswer = await buildGraphCandidateAnswer(question, graphRetrieval, context);
@@ -1680,6 +1692,7 @@
         result = await root.searchKnowledgeSemantically(question, knowledge);
       } catch (error) {
         console.warn("[Knowcraft assistant] Semantic search unavailable.", error);
+      reportDegraded(error, "semantic-search");
       }
     }
     if (!result) {
@@ -1740,6 +1753,7 @@
         }
       } catch (error) {
         console.warn("[Knowcraft assistant] Dialogue claim recall unavailable:", error);
+      reportDegraded(error, "dialogue-claim-recall");
       }
     }
     if (!result) return null;

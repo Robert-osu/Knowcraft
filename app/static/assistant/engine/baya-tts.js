@@ -255,6 +255,7 @@
           errorStack: error?.stack,
           stage: synthesisStage
         });
+        window.KnowcraftAssistant?.reportDiagnosticWarning?.(error, { stage: "baya-tts-" + synthesisStage });
         dispatchSpeechEvent("end", { error: String(error?.message || error), stage: synthesisStage });
       }
     }

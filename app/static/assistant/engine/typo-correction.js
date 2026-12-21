@@ -168,6 +168,7 @@
           }
         } catch (error) {
           console.warn("[Knowcraft assistant] Project typo dictionary unavailable:", error);
+          root.reportDiagnosticWarning?.(error, { stage: "project-typo-dictionary-load" });
         }
 
         const frequencies = new Map();
@@ -952,6 +953,7 @@
         semanticVectors = await root.embedAssistantTexts(semanticTexts, "query: ");
       } catch (error) {
         console.warn("[Knowcraft assistant] Phrase semantic scoring unavailable:", error);
+        root.reportDiagnosticWarning?.(error, { stage: "typo-semantic-scoring" });
       }
     }
 
@@ -1095,6 +1097,7 @@
       };
     } catch (error) {
       console.warn("[Knowcraft assistant] Typo correction unavailable.", error);
+      root.reportDiagnosticWarning?.(error, { stage: "typo-correction" });
       return { text: original, corrections: [] };
     }
   };

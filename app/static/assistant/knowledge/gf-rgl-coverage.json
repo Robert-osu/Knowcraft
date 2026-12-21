@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 224,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=114",
+  "version": 225,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=115",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1571,6 +1571,10 @@
     {
       "version": 205,
       "summary": "Added bounded parsing of explicit-punctuation polar yes/no questions with finite subject–predicate structure and limited negation propagation; elliptical and intonation-only forms remain incomplete."
+    },
+    {
+      "version": 206,
+      "summary": "Subject-relative parsing now chooses the best complete compatible main and child-clause candidates using score/coverage ranking; full ambiguity preservation for subject-relative chains remains outstanding."
     }
   ],
   "auditCorrections": [

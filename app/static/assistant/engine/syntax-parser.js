@@ -17,7 +17,7 @@
     "с": ["genitive", "instrumental"], "со": ["genitive", "instrumental"],
     "из": ["genitive"], "изо": ["genitive"], "от": ["genitive"], "до": ["genitive"],
     "у": ["genitive"], "для": ["genitive"], "без": ["genitive"], "около": ["genitive"],
-    "о": ["prepositional"], "об": ["prepositional"], "обо": ["prepositional"],
+    "о": ["prepositional"], "об": ["prepositional"], "обо": ["accusative", "prepositional"], "за": ["accusative", "instrumental"],
     "при": ["prepositional"], "по": ["dative", "prepositional"], "над": ["instrumental"],
     "под": ["instrumental", "accusative"], "перед": ["instrumental"], "между": ["instrumental"]
   });

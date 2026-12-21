@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 64,
+  "version": 65,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3096,57 +3096,65 @@
           "kind": "fun",
           "name": "ImpersCl",
           "signature": "VP -> Cl",
-          "status": "partial",
-          "method": "mkImpersCl"
+          "status": "implemented",
+          "method": "mkImpersCl",
+          "evidence": "Impersonal Cl carries third-person singular neuter agreement; realizeStructure realizes the predicate with that agreement and validates gerund control."
         },
         {
           "kind": "fun",
           "name": "GenericCl",
           "signature": "VP -> Cl",
-          "status": "partial",
-          "method": "mkGenericCl"
+          "status": "implemented",
+          "method": "mkGenericCl",
+          "evidence": "Generic Cl carries second-person singular agreement; realizeStructure realizes the predicate in that form and validates gerund control."
         },
         {
           "kind": "fun",
           "name": "CleftNP",
           "signature": "NP -> RS -> Cl",
-          "status": "partial",
-          "method": "mkCleftNP"
+          "status": "implemented",
+          "method": "mkCleftNP",
+          "evidence": "CleftNP retains NP and RS; realizeStructure emits 'это' plus the NP and a relative clause inflected by the antecedent agreement."
         },
         {
           "kind": "fun",
           "name": "CleftAdv",
           "signature": "Adv -> S -> Cl",
-          "status": "partial",
-          "method": "mkCleftAdv"
+          "status": "implemented",
+          "method": "mkCleftAdv",
+          "evidence": "CleftAdv retains Adv/PP and S; realizeStructure realizes the adverbial and embedded sentence in the cleft construction."
         },
         {
           "kind": "fun",
           "name": "ExistNP",
           "signature": "NP -> Cl",
-          "status": "partial",
-          "method": "mkExistNP"
+          "status": "implemented",
+          "method": "mkExistNP",
+          "evidence": "ExistNP uses nominative/genitive selection and a shared existential copula realization for positive/negative, present/past/future and conditional forms."
         },
         {
           "kind": "fun",
           "name": "ExistIP",
           "signature": "IP -> QCl",
-          "status": "partial",
-          "method": "mkExistIP"
+          "status": "implemented",
+          "method": "mkExistIP",
+          "evidence": "ExistIP now realizes existential questions with case-sensitive interrogative forms and tense/polarity-sensitive copula."
         },
         {
           "kind": "fun",
           "name": "ExistNPAdv",
           "signature": "NP -> Adv -> Cl",
-          "status": "partial",
-          "method": "mkExistNPAdv"
+          "status": "implemented",
+          "method": "mkExistNPAdv",
+          "evidence": "ExistNPAdv now realizes adverbial-first existential order, genitive under negation and the correct finite existential copula."
         },
         {
           "kind": "fun",
           "name": "ExistIPAdv",
           "signature": "IP -> Adv -> QCl",
-          "status": "partial",
-          "method": "mkExistIPAdv"
+          "status": "implemented",
+          "method": "mkExistIPAdv",
+          "evidence": "ExistIPAdv now preserves the same case, tense and polarity behavior while adding the locative/adverbial phrase."
         },
         {
           "kind": "fun",
@@ -3159,36 +3167,41 @@
           "kind": "fun",
           "name": "ImpPl1",
           "signature": "VP -> Utt",
-          "status": "partial",
-          "method": "mkImpPl1"
+          "status": "implemented",
+          "method": "mkImpPl1",
+          "evidence": "ImpPl1 is consumed by realizeUtt and realized as 'давайте' plus the infinitive predicate."
         },
         {
           "kind": "fun",
           "name": "ImpP3",
           "signature": "NP -> VP -> Utt",
-          "status": "partial",
-          "method": "mkImpP3"
+          "status": "implemented",
+          "method": "mkImpP3",
+          "evidence": "ImpP3 is consumed by realizeUtt and realized as 'пусть' plus the subject and its agreement-inflected predicate."
         },
         {
           "kind": "fun",
           "name": "SelfAdvVP",
           "signature": "VP -> VP",
-          "status": "partial",
-          "method": "mkSelfAdvVP"
+          "status": "implemented",
+          "method": "mkSelfAdvVP",
+          "evidence": "SelfAdvVP sets postverbal self-emphasis; realizeVerbPhrase emits the agreement/case-inflected 'сам' after the predicate."
         },
         {
           "kind": "fun",
           "name": "SelfAdVVP",
           "signature": "VP -> VP",
-          "status": "partial",
-          "method": "mkSelfAdVVP"
+          "status": "implemented",
+          "method": "mkSelfAdVVP",
+          "evidence": "SelfAdVVP sets preverbal self-emphasis; realizeVerbPhrase emits the agreement/case-inflected 'сам' before the predicate."
         },
         {
           "kind": "fun",
           "name": "SelfNP",
           "signature": "NP -> NP",
-          "status": "partial",
-          "method": "mkSelfNP"
+          "status": "implemented",
+          "method": "mkSelfNP",
+          "evidence": "SelfNP marks the NP for emphasis; realizeNP prepends the agreement-, case- and animacy-sensitive form of 'сам'."
         }
       ],
       "nativeStatus": "partial",

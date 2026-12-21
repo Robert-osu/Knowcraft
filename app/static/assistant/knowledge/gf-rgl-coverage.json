@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 81,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=66",
+  "version": 82,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=68",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 224,
-      "partial": 125,
+      "implemented": 237,
+      "partial": 112,
       "missing": 0,
-      "weightedPercent": 82.09
+      "weightedPercent": 83.95
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 224,
-    "partial": 125,
+    "implemented": 237,
+    "partial": 112,
     "missing": 0,
-    "weightedPercent": 82.09
+    "weightedPercent": 83.95
   },
   "modules": {
     "total": 15,
@@ -835,6 +835,13 @@
         "Structural"
       ],
       "summary": "Completed common pronoun, interrogative, preposition, adverbial, particle, demonstrative, predeterminer, comparative and modal structural words. Fixed the CAdv comparison field, fixed-only predeterminers, vocative text output and full demonstrative declension of тот."
+    },
+    {
+      "version": 82,
+      "modules": [
+        "Idiom"
+      ],
+      "summary": "Completed impersonal/generic clauses, clefts, imperative idioms and self-emphasis. Rebuilt existential NP/IP and adverbial forms to handle Russian word order, negative genitive, past/future and conditional copulas."
     }
   ]
 }

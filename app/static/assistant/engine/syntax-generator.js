@@ -635,6 +635,23 @@
   }
   async function realizeText(t){if(t?.category!=="Text")return null;if(t.kind==="empty")return "";const p=await realizePhr(t.phrase,true),rest=await realizeText(t.rest);if(p==null||rest==null)return null;const mark=t.kind==="question"?"?":t.kind==="exclamation"?"!":".";return capitalize(p.replace(/[.!?]+$/u,""))+mark+(rest?" "+rest:"");}
 
+  async function realizeExistentialCopula(features = {}, agreement = {}) {
+    const tense = features.tense || "present";
+    const mood = features.mood || "indicative";
+    const negative = features.polarity === "negative";
+    if (tense === "present") return negative ? "нет" : "есть";
+    const number = agreement.number || "singular";
+    const person = Number(agreement.person || 3);
+    const verbFeatures = tense === "future"
+      ? { tense: "future", person, number }
+      : { tense: "past", number, ...(number !== "plural" ? { gender: agreement.gender || "neuter" } : {}) };
+    let form = await root.morphologyEngine?.inflect?.("быть", verbFeatures);
+    if (!form) return null;
+    if (negative) form = "не " + form;
+    if (mood === "conditional") form += " бы";
+    return form;
+  }
+
   async function realizeStructure(structure, embedded = false) {
     const grammar = root.russianGrammar;
     if (!grammar) return null;
@@ -676,13 +693,16 @@
       const question = structure.category === "QS" ? structure.clause : structure;
       if (question?.category !== "QCl") return null;
       if (question.kind === "existential-wh" || question.kind === "existential-wh-adverbial") {
-        const interrogative = await grammar.realizeIP(question.question, "nominative");
+        const negative = question.features?.polarity === "negative";
+        const interrogative = await grammar.realizeIP(question.question, negative ? "genitive" : "nominative");
         if (!interrogative) return null;
         const adverb = question.adverb
           ? question.adverb.category === "PP" ? await grammar.realizePP(question.adverb) : await realizeAdverb(question.adverb)
           : "";
         if (question.adverb && !adverb) return null;
-        const text = [interrogative, adverb, "есть"].filter(Boolean).join(" ");
+        const copula = await realizeExistentialCopula(question.features, question.question.agreement || {});
+        if (!copula) return null;
+        const text = [interrogative, adverb, copula].filter(Boolean).join(" ");
         return embedded ? text : capitalize(text) + "?";
       }
       if (question.kind === "wh-complement") {
@@ -762,18 +782,16 @@
       const noun = await grammar.realizeNP(clause.subject, grammaticalCase);
       if (!noun) return null;
       const agreement = clause.subject.agreement || { number: "singular", gender: "masculine" };
-      const tense = clause.features?.tense || "present";
-      let copula = negative ? "нет" : tense === "present" ? "есть"
-        : await root.morphologyEngine?.inflect?.("быть", tense === "future"
-          ? { tense: "future", person: 3, number: agreement.number || "singular" }
-          : { tense: "past", number: agreement.number || "singular", ...(agreement.number !== "plural" ? { gender: agreement.gender || "masculine" } : {}) });
+      const copula = await realizeExistentialCopula(clause.features, agreement);
       const text = copula ? copula + " " + noun : null;
       return text ? (embedded ? text : capitalize(text) + (clause.punctuation || ".")) : null;
     }
     if (clause.idiom === "existential-adverbial") {
-      const noun = await grammar.realizeNP(clause.subject, "nominative");
+      const negative = clause.features?.polarity === "negative";
+      const noun = await grammar.realizeNP(clause.subject, negative ? "genitive" : "nominative");
       const adverb = clause.adverb.category === "PP" ? await grammar.realizePP(clause.adverb) : await realizeAdverb(clause.adverb);
-      const text = noun && adverb ? noun + " " + adverb : null;
+      const copula = await realizeExistentialCopula(clause.features, clause.subject.agreement || {});
+      const text = noun && adverb && copula ? [adverb, copula, noun].join(" ") : null;
       return text ? (embedded ? text : capitalize(text) + (clause.punctuation || ".")) : null;
     }
     if (clause.idiom === "impersonal" || clause.idiom === "generic") {

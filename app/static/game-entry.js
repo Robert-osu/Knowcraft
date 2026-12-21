@@ -51,7 +51,7 @@
   versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=lexicon-73");
   versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=interrogative-pronouns-1");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-48");
-  versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=utterance-planner-5");
+  versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=communicative-planner-1");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-36");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-6");
@@ -60,7 +60,7 @@
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-13");
-  versionedScripts.push("/static/assistant/engine/semantic-core.js?v=disable-canned-replies-2");
+  versionedScripts.push("/static/assistant/engine/semantic-core.js?v=communicative-intent-1");
   versionedScripts.push("/static/assistant/engine/intent-dispatcher.js?v=route-notice-2");
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
@@ -73,7 +73,7 @@
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-4");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
-  versionedScripts.push("/static/assistant/assistant.js?v=disable-canned-replies-2");
+  versionedScripts.push("/static/assistant/assistant.js?v=communicative-route-1");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-2");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

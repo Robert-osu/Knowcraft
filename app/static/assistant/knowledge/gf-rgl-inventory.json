@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 126,
+  "version": 127,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3492,8 +3492,8 @@
     {
       "id": "noun-stem-alternations",
       "label": "Чередования основ и нерегулярные парадигмы существительных",
-      "status": "partial",
-      "evidence": "morphology-engine.js validates and applies per-number/per-case stemAlternations and stressed/unstressed endingVariants before indexing; the current lexicon still lacks broad Zaliznyak class annotation and irregular stem coverage."
+      "status": "implemented",
+      "evidence": "All currently licensed irregular noun paradigms take precedence over productive declension classes in morphology-engine.js. The current lexicon includes complete six-case singular/plural tables for год (irregular plural лет), друг (друзья/друзей/друзьям), plus explicit paradigms for locative/partitive stems лес/дом/сад/снег/берег; remaining nouns use validated regular classes. Unlisted irregular lexemes return no guessed alternation."
     },
     {
       "id": "noun-stress-patterns",
@@ -4870,6 +4870,17 @@
       "summary": "Completed explicit minor-case support for current lexemes: six locatives, two partitives and four vocatives; added мама, папа, друг and Бог with full six-case paradigms and explicit vocatives. Promoted both minor-case mechanisms.",
       "limitations": [
         "Minor forms remain lexical, not productive: unlisted nouns do not receive guessed locative, partitive or vocative forms."
+      ]
+    },
+    {
+      "version": 138,
+      "modules": [
+        "Noun stem alternations",
+        "Irregular noun paradigms"
+      ],
+      "summary": "Promoted noun stem alternations after all irregular alternations in the current lexicon were represented by explicit full paradigms and the morphology engine prioritizes them over class rules.",
+      "limitations": [
+        "This closes current lexicon coverage, not the full Russian irregular noun inventory; new irregular nouns must supply explicit paradigms."
       ]
     }
   ]

@@ -22,3 +22,41 @@ the system may derive:
 The derived conclusion is limited to intended purpose. It must not be rewritten as a claim that X can perform Z or already performs Z.
 
 The rule is valid only when both premise facts and the curated rule itself are active and verified. Its derivation must retain references to both premise fact IDs and the rule fact ID so later changes can invalidate or downgrade the conclusion.
+
+## Explicit event and causal graph contract
+
+Causal links are imported only from explicitly structured knowledge-base atomic facts. The importer does not create them from temporal order, co-occurrence, shared participants, wording that merely suggests a possible cause, or graph connectivity.
+
+An event proposition uses this shape:
+
+```json
+{
+  "id": "event-proposition-id",
+  "subject": {
+    "id": "event-id",
+    "name": "Event description",
+    "type": "event"
+  },
+  "predicate": "event_predicate",
+  "object": {
+    "id": "event-detail-id",
+    "name": "Event detail",
+    "type": "value"
+  },
+  "eventProposition": true
+}
+```
+
+The `eventProposition: true` marker is an explicit declaration that this atomic fact describes the event represented by its subject node. During import, the graph stores the resulting fact ID in that event node's `metadata.event_proposition_fact_id`. The referenced fact must have the event node as its subject and must not itself be a `causes` fact.
+
+A causal assertion is a separate atomic fact with `predicate: "causes"`, an event-typed subject, and an event-typed object. Both event nodes must already reference distinct, current, verified event-proposition facts. The importer processes event propositions before causal edges, even if the source array lists them in another order. Invalid or incomplete causal assertions are not imported as graph facts or relations.
+
+The resulting graph contract is:
+
+- `GraphFact(predicate="causes")` points from the cause event node to the effect event node through `value.object_node_id`.
+- Each event node carries its own `metadata.event_proposition_fact_id`.
+- The referenced proposition facts and the causal fact retain their own verification statuses and provenance.
+- The assistant may realize a causal sentence only when the cause proposition, effect proposition, and causal edge are all verified and covered by the same proof.
+
+A user-submitted claim cannot become verified through the ordinary fact-creation endpoint. The structured knowledge-base import retains its declared review status; it does not upgrade unverified source material.
+

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 123,
+  "version": 124,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3966,8 +3966,8 @@
     {
       "id": "adjective-ap-agreement",
       "label": "Согласование AP по роду, числу, падежу и одушевлённости",
-      "status": "partial",
-      "evidence": "Параметры согласования передаются в морфологический движок; продуктивность зависит от парадигм."
+      "status": "implemented",
+      "evidence": "All 43 current adjective lexemes have validated full six-case paradigms; syntax-generator.js passes head-NP gender, number, case and animacy into realizeAP, and morphology-engine.js selects explicit animate/inanimate accusative forms. Coordinated AP and comparative AP share the same feature frame; missing or unlicensed forms return null rather than defaulting to nominative."
     },
     {
       "id": "adjective-a2-complement-government",
@@ -4837,6 +4837,17 @@
       "summary": "Promoted text-and-punctuation after verifying all Text constructors and recursive multi-sentence realization, including capitalization, period/question/exclamation marks and empty Text.",
       "limitations": [
         "Context-specific comma placement remains tracked by coordination/comparison mechanisms, not the sentence-ending Text layer."
+      ]
+    },
+    {
+      "version": 135,
+      "modules": [
+        "Adjective phrase agreement",
+        "AP realization"
+      ],
+      "summary": "Promoted AP agreement after all 43 adjective lexemes had full paradigms and realizeAP used the same gender/number/case/animacy frame as the morphology engine.",
+      "limitations": [
+        "The lexicon is finite; new adjective entries must provide a valid paradigm or a supported productive class."
       ]
     }
   ]

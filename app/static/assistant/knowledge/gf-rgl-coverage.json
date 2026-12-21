@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 222,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=112",
+  "version": 223,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=113",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1563,6 +1563,10 @@
     {
       "version": 203,
       "summary": "Relative clause segmentation now identifies the comma attached to a supported relative marker rather than blindly using the first comma; nested and comma-less boundaries remain incomplete."
+    },
+    {
+      "version": 204,
+      "summary": "Subject-relative antecedent resolution now includes NP phrases inside main-VP PP adverbials; selection remains first-match and aggregate mechanism coverage is unchanged."
     }
   ],
   "auditCorrections": [

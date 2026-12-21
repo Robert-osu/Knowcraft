@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 175,
+  "version": 176,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1392,6 +1392,10 @@
     {
       "version": 163,
       "summary": "Promoted SlashVS after nested wh/relative gap insertion was implemented; mechanism ratio now 134/142."
+    },
+    {
+      "version": 164,
+      "summary": "Added aspect-licensed anteriority realization for perfective lexical VPs; affected tense/aspect mechanisms remain partial and overall completion ratio unchanged."
     }
   ]
 }

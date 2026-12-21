@@ -327,7 +327,7 @@
     const discourse = imperativeSyntax
       ? { speechAct: "Directive", status: "resolved", source: "imperative-transitive-construction" }
       : isStandaloneGreeting
-        ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection" }
+        ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection", responseAct: "reciprocal-greeting" }
         : isQuestion
           ? {
               speechAct: "Question",

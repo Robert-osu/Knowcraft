@@ -205,10 +205,10 @@
         method: "modal-action-request"
       };
     }
-    // Classify information-seeking language before attempting command parsing.
+    // Classify information-seeking language from the corrected utterance.
     const informationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|какими|какое|кто|чем|кем|куда|откуда|можно ли|можешь ли|можешь|сможешь ли|сможешь|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)(?=$|\s)/u.test(text);
-    // Recognize exact commands before correction so coordinates, saved names,
-    // and resource terms are never rewritten unnecessarily.
+    // Parse executable commands only from the untouched input. The corrected
+    // utterance is for understanding and must not create command authorization.
     const rawMovement = commandRouter.parseMovementCommand(originalValue);
     if (rawMovement) return { intent: "command", mode: "action", command: rawMovement, score: 1, margin: 1, method: "command" };
 
@@ -290,8 +290,8 @@
       };
     }
 
-    // Corrected wording is for understanding, not authorization. Movement and
-    // saved-location commands must match the untouched original message above.
+    // Corrected wording is used for semantic understanding; executable command
+    // forms have already been checked against the untouched original message.
 
     // Never execute a command inferred only from typo-corrected text. The
     // original message has already had all exact command forms checked above.

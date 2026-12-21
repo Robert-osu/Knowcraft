@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 152,
+  "version": 153,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3558,8 +3558,8 @@
     {
       "id": "verb-passive-voice",
       "label": "Пассивные конструкции и выбор пассивных форм",
-      "status": "partial",
-      "evidence": "VerbRus.gf PassV2 and ResRus.gf passivate: mkPassV2 builds Russian reflexive passive VP forms. Complete participial passive paradigms and agent phrases remain incomplete. Package 151: mkPassV2 accepts a typed optional agent NP; syntax-generator realizes it in instrumental case after the reflexive passive predicate (e.g. строится рабочими). Invalid non-NP agents are rejected."
+      "status": "implemented",
+      "evidence": "mkPassV2 accepts validated non-reflexive transitive V2 and realizes Russian reflexive passive forms across present/past/future, polarity and conditional features; syntax-generator selects -ся/-сь from the final phoneme of the finite/analytic verb form. Optional agent NP is realized in instrumental case. Participial passive morphology is tracked separately under participle-passive-past-gf."
     },
     {
       "id": "participle-formation",
@@ -5026,6 +5026,18 @@
       "summary": "Extended reflexive PassV2 with an optional typed agent NP and realized the agent in instrumental case after the passive predicate.",
       "limitations": [
         "This agent realization covers reflexive PassV2 only; passive participle voice and broader agent phrase placement remain partial."
+      ]
+    },
+    {
+      "version": 152,
+      "modules": [
+        "PassV2",
+        "Reflexive passive voice",
+        "Instrumental agent"
+      ],
+      "summary": "Promoted verb-passive-voice after PassV2 covered finite/analytic tense forms, polarity, conditional marker, phonological -ся/-сь selection and optional instrumental agent NP.",
+      "limitations": [
+        "Passive participle paradigms remain separately partial under participle-passive-past-gf; passive-reflexive-constructions also tracks ReflVP separately."
       ]
     }
   ]

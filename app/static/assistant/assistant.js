@@ -1,27 +1,36 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  // Load the GF-to-Knowcraft boundary once. The adapter resolves the grammar
-  // API lazily, so script order does not create a second grammar implementation.
+  // Wait until the Russian grammar API is actually registered before asking
+  // the adapter to inspect coverage. assistant.js may be loaded before the
+  // game's ordered script bundle, so script onload alone is not sufficient.
   if (!root.gfRglAdapterReady) {
-    root.gfRglAdapterReady = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "/static/assistant/engine/gf-rgl-adapter.js?v=154";
-      script.onload = async () => {
-        const adapter = root.gfRglAdapter || null;
-        if (adapter?.loadCoverage) {
-          try {
-            root.gfRglCoverage = await adapter.loadCoverage();
-            console.info("[Knowcraft assistant] GF RGL coverage inventory loaded.", root.gfRglCoverage.counts);
-          } catch (error) {
-            console.warn("[Knowcraft assistant] GF RGL coverage inventory unavailable:", error);
-          }
-        }
-        resolve(adapter);
-      };
-      script.onerror = () => reject(new Error("GF RGL adapter failed to load."));
-      document.head.appendChild(script);
-    });
+    root.gfRglAdapterReady = (async () => {
+      if (!root.russianGrammar) {
+        await new Promise(resolve => {
+          window.addEventListener("knowcraft:russian-grammar-ready", resolve, { once: true });
+        });
+      }
+      if (!root.russianGrammar) {
+        throw new Error("Knowcraft Russian grammar API did not become available.");
+      }
+      if (!root.gfRglAdapter) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "/static/assistant/engine/gf-rgl-adapter.js?v=155";
+          script.onload = resolve;
+          script.onerror = () => reject(new Error("GF RGL adapter failed to load."));
+          document.head.appendChild(script);
+        });
+      }
+      const adapter = root.gfRglAdapter || null;
+      if (!adapter?.loadCoverage) {
+        throw new Error("GF RGL adapter API is unavailable.");
+      }
+      root.gfRglCoverage = await adapter.loadCoverage();
+      console.info("[Knowcraft assistant] GF RGL coverage inventory loaded.", root.gfRglCoverage.counts);
+      return adapter;
+    })();
   }
   const handlerInstanceId = "assistant-" + ((root.__assistantInstanceSequence = (root.__assistantInstanceSequence || 0) + 1));
   let handlerInvocation = 0;

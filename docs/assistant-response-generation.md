@@ -110,3 +110,8 @@ A correction candidate is acceptable only when the edit is supported by concrete
 Dictionary additions must not be approximate placeholders. Before adding a lexeme, verify its part of speech, lemma, inflectional paradigm, aspect, valency and complement case/preposition where applicable, irregular stems, and generated surface forms against reliable linguistic evidence. Do not infer a full paradigm from one or two observed forms or from spelling alone. A partial entry must be explicitly marked/treated as partial and must not cause unsupported forms to be accepted as known. Validate the entry through the existing morphology validation/API and check its actual analyses; do not claim lexical coverage merely because the lemma was inserted.
 
 The corrected text remains the single input to semantic analysis and action planning. The original text must not become a parallel intent source or bypass the corrector; preservation is enforced by conservative correction decisions, not by running a second interpretation path.
+
+
+### Audit note: `кушать` / `скушать` / `рыбка`
+
+The existing entries for `кушать` and `скушать` currently provide only aspect and imperative forms; they do not contain a complete, explicitly verified verb paradigm (including principal parts and past forms). The `рыбка` entry relies on a productive noun class rather than a full explicit paradigm. These entries must therefore be treated as incomplete pending linguistic validation, not as a precedent for adding approximate entries. In particular, a surface form such as `скушал` must not be accepted merely because a generic stem heuristic can produce it. Verify the form and the complete paradigm before marking the lexeme as supported.

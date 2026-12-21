@@ -3,6 +3,13 @@
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
 
+  function attachContentPlan(value, options) {
+    if (!value) return value;
+    return options.communicativePlan
+      ? { ...value, communicativePlan: options.communicativePlan }
+      : value;
+  }
+
   function plan(result, options = {}) {
     const evidence = result?.knowledgeEvidence || {};
     const answer = result?.knowledgeAnswer || {};
@@ -15,32 +22,32 @@
       : String(options.unverifiedCandidate || "").trim();
 
     if ((unverifiedEntry || unverifiedAnswer) && candidateText) {
-      return {
+      return attachContentPlan({
         decision: "request_unverified_consent",
         answerText: candidateText,
         topic: result?.entry?.topic || "Knowcraft",
         reason: unverifiedAnswer ? "unverified-knowledge-needs-user-consent" : "unverified-entry-needs-user-consent",
         epistemicStatus: "unverified"
-      };
+      }, options);
     }
 
     if (evidence.decision === "answer" && answerText) {
-      return {
+      return attachContentPlan({
         decision: "answer",
         answerText,
         reason: evidence.reason || "knowledge-evidence-accepted",
         epistemicStatus: answer.epistemicStatus || "supported",
         confidence: Number.isFinite(evidence.confidence) ? evidence.confidence : null,
         provenance: Array.isArray(answer.factProvenance) ? answer.factProvenance : []
-      };
+      }, options);
     }
 
-    return {
+    return attachContentPlan({
       decision: "knowledge_gap",
       answerText: "",
       reason: evidence.reason || (result ? "insufficient-knowledge-evidence" : "no-knowledge-result"),
       epistemicStatus: "unknown"
-    };
+    }, options);
   }
 
   root.responsePlanner = Object.freeze({ plan });

@@ -303,12 +303,24 @@
     }
 
     const syntax = analysis?.syntax || {};
+    lines.push("", "Синтаксическая структура: " + String(syntax.status || "unknown"));
+    if (syntax.status === "built") {
+      lines.push(
+        "GF-конструкция: " + String(syntax.category || "—"),
+        "Тип разбора: " + String(syntax.scope || "—"),
+        "Глагол: " + String(syntax.predicate?.lemma || "—")
+          + "; наклонение: " + String(syntax.predicate?.mood || "—"),
+        "Объект: " + String(syntax.object?.lemma || "—")
+          + "; падеж: " + String(syntax.object?.grammaticalCase || "—")
+      );
+    } else {
+      lines.push(String(syntax.reason || "Целостное дерево предложения пока не построено."));
+    }
     lines.push(
       "",
-      "Синтаксическая структура: " + String(syntax.status || "unknown"),
-      String(syntax.reason || "Целостное дерево предложения пока не построено."),
-      "",
-      "Это промежуточный результат: сейчас построены морфологические варианты и отдельные GF-узлы, но не дерево всего предложения."
+      syntax.status === "built"
+        ? "Для этой конструкции построен GF-узел высказывания; общий синтаксический разбор произвольных предложений ещё не подключён."
+        : "Это промежуточный результат: сейчас построены морфологические варианты и отдельные GF-узлы, но не дерево всего предложения."
     );
     return lines.join("\n");
   }

@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "language": "ru",
   "default": {
     "meaning": "unspecified_relation",
@@ -521,6 +521,32 @@
         ],
         "causePreposition": "из-за",
         "causeCase": "genitive"
+      },
+      {
+        "pattern": "привел|привела|привело|привели",
+        "subject": "left",
+        "object": "right",
+        "construction": "lexically-typed-event-resultative-k-dative",
+        "requiresEventCategory": "event",
+        "objectPreposition": "к",
+        "objectCase": "dative"
+      },
+      {
+        "pattern": "произошел|произошла|произошло|произошли",
+        "subject": "right",
+        "object": "left",
+        "construction": "lexically-typed-event-cause-preposition-genitive",
+        "requiresEventCategory": "event",
+        "causePreposition": "из-за",
+        "causeCase": "genitive"
+      },
+      {
+        "pattern": "вызываю|вызываешь|вызывает|вызываем|вызываете|вызывают",
+        "subject": "left",
+        "object": "right",
+        "construction": "lexically-typed-event-active-causative",
+        "requiresEventCategory": "event",
+        "objectCase": "accusative"
       }
     ]
   }

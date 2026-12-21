@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 183,
+  "version": 184,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1424,6 +1424,10 @@
     {
       "version": 169,
       "correction": "Restored х and ч to the generic two-consonant imperative cluster check."
+    },
+    {
+      "version": 169,
+      "correction": "Expanded imperativeStress validation to all five GF VerbSS labels."
     }
   ]
 }

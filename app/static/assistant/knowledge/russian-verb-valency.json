@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.russian-verb-valency",
-  "version": 6,
+  "version": 7,
   "language": "ru",
   "source": {
     "model": "Grammatical Framework Resource Grammar Library",
@@ -369,6 +369,28 @@
       "complements": [
         {
           "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "вызывать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "effect_event",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "вызвать",
+      "category": "V2",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "effect_event",
           "case": "accusative"
         }
       ]

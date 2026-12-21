@@ -185,9 +185,23 @@
         || step.stage === "evidence-facets" && step.discoveredFactIds);
       const hypothesisCount = steps.reduce((count, step) =>
         count + (Array.isArray(step.researchQuestions) ? step.researchQuestions.length : 0), 0);
-      parts.push("проведено последовательных поисковых этапов: " + completed.length
+      const priorities = (evidenceQuality.research.directionPriorities || [])
+        .slice().sort((a, b) => b.priority - a.priority);
+      const firstPriority = priorities[0];
+      parts.push("проведено поисковых этапов: " + completed.length
         + "; сформулировано проверочных направлений: " + hypothesisCount
         + "; найдено новых фактов: " + Number(evidenceQuality.research.addedFactCount || 0));
+      if (firstPriority) {
+        const directionLabel = firstPriority.stage === "alternative-explanations"
+          ? "альтернативные объяснения и контрсвидетельства"
+          : "причинный и контекстный анализ";
+        parts.push("первым выбрано направление «" + directionLabel
+          + "» по приоритету поисковой проверки, а не по оценке истинности");
+      }
+      const stopStep = steps.find(step => step.stage === "research-stop");
+      if (stopStep) {
+        parts.push("поиск остановлен досрочно: следующий этап не дал бы нового направления по текущим результатам");
+      }
       if (steps.some(step => step.status === "failed")) {
         parts.push("часть поисковых этапов завершилась ошибкой");
       }

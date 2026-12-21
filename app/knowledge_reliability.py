@@ -39,6 +39,114 @@ def _parse_time(value: Any, field: str) -> datetime | None:
     return parsed.astimezone(timezone.utc)
 
 
+def assess_evidence_quality(
+    evidence: dict[str, Any],
+    *,
+    assessed_at: str | None = None,
+) -> dict[str, Any]:
+    """Describe evidence quality dimensions without inventing a trust score.
+
+    Source identity, directness, method, reproducibility and temporal currency
+    are reported independently. Missing or unreviewed metadata stays unknown.
+    """
+    if not isinstance(evidence, dict):
+        evidence = {}
+    source = evidence.get("source") if isinstance(evidence.get("source"), dict) else {}
+    details = evidence.get("details") if isinstance(evidence.get("details"), dict) else {}
+    now = _parse_time(assessed_at, "assessed_at") or datetime.now(timezone.utc)
+
+    source_type = source.get("type")
+    origin = source.get("origin")
+    trace_reference = any(
+        isinstance(source.get(key), str) and source.get(key).strip()
+        for key in ("source_message_id", "source_id", "url", "document_ref", "archive_ref")
+    )
+    identified = any(
+        isinstance(source.get(key), str) and source.get(key).strip()
+        for key in ("name", "publisher", "author", "speaker", "origin", "type")
+    )
+    provenance = {
+        "status": "traceable" if identified and trace_reference
+                  else "identified_untraceable" if identified
+                  else "incomplete",
+        "source_type": source_type if isinstance(source_type, str) else None,
+        "origin": origin if isinstance(origin, str) else None,
+        "trace_reference_present": trace_reference,
+        "note": "Идентификация и прослеживаемость источника; это не оценка его честности или компетентности.",
+    }
+
+    directness_value = details.get("directness", source.get("directness"))
+    directness_labels = {
+        "direct_observation": "direct",
+        "measurement": "direct",
+        "experiment": "direct",
+        "firsthand_report": "firsthand_report",
+        "secondhand_report": "secondhand_report",
+        "inference": "inference",
+        "hearsay": "hearsay",
+    }
+    directness = {
+        "status": directness_labels.get(directness_value, "unknown"),
+        "declared_type": directness_value if isinstance(directness_value, str) else None,
+    }
+
+    method_value = details.get("method", source.get("method"))
+    method_status = "specified" if isinstance(method_value, str) and method_value.strip() else "unknown"
+    reproducibility_value = details.get("reproducibility", source.get("reproducibility"))
+    reproducibility_status = (
+        "described" if isinstance(reproducibility_value, str) and reproducibility_value.strip()
+        else "unknown"
+    )
+    method = {
+        "status": method_status,
+        "description": method_value if method_status == "specified" else None,
+        "reproducibility": reproducibility_status,
+        "reproducibility_description": (
+            reproducibility_value if reproducibility_status == "described" else None
+        ),
+    }
+
+    observed = _parse_time(evidence.get("observed_at"), "observed_at")
+    review_after = _parse_time(evidence.get("review_after"), "review_after")
+    valid_from = _parse_time(evidence.get("valid_from"), "valid_from")
+    valid_to = _parse_time(evidence.get("valid_to"), "valid_to")
+    if valid_from and now < valid_from:
+        temporal_status = "not_yet_valid"
+    elif valid_to and now >= valid_to:
+        temporal_status = "expired"
+    elif review_after and now >= review_after:
+        temporal_status = "review_due"
+    elif observed:
+        temporal_status = "dated_no_explicit_expiry"
+    else:
+        temporal_status = "undated"
+    temporal = {
+        "status": temporal_status,
+        "observed_at": observed.isoformat() if observed else None,
+        "valid_from": valid_from.isoformat() if valid_from else None,
+        "valid_to": valid_to.isoformat() if valid_to else None,
+        "review_after": review_after.isoformat() if review_after else None,
+        "age_days": max(0, (now - observed).days) if observed else None,
+    }
+
+    return {
+        "provenance": provenance,
+        "directness": directness,
+        "method": method,
+        "temporal_currency": temporal,
+        "overall": "insufficient_metadata" if (
+            provenance["status"] == "incomplete"
+            or directness["status"] == "unknown"
+            or method["status"] == "unknown"
+        ) else "profiled_not_validated",
+        "limitations": [
+            "Эти характеристики описывают заявленные свойства свидетельства, но не подтверждают их истинность.",
+            "Имя источника, тип публикации и заявленный метод сами по себе не повышают надёжность.",
+            "Отсутствующие сведения остаются неизвестными; общий числовой балл не вычисляется.",
+        ],
+    }
+
+
 def assess_evidence(
     evidence: list[dict[str, Any]],
     *,

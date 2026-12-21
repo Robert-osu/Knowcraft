@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 152,
+  "version": 153,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 125,
-      "partial": 17,
+      "implemented": 126,
+      "partial": 16,
       "missing": 0,
-      "weightedPercent": 94.01
+      "weightedPercent": 94.37
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1299,6 +1299,10 @@
     {
       "version": 142,
       "correction": "Reconciled mechanism completion with gf-rgl-inventory.json status counts: 125/142=88.03%; weighted (125+17×0.5)/142=94.01%. Earlier manual count 127/142 was overstated by two."
+    },
+    {
+      "version": 144,
+      "summary": "Promoted utterance-and-vocative after completing the Phr→Voc case path; mechanism ratio now 126/142."
     }
   ]
 }

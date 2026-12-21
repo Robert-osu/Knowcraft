@@ -1,5 +1,5 @@
 {
-  "version": 89,
+  "version": 90,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -6026,6 +6026,40 @@
           "imperative": {
             "singular": "находись",
             "plural": "находитесь"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "располагаться",
+      "category": "spatial-location",
+      "partOfSpeech": "verb",
+      "reflexive": true,
+      "valency": {
+        "category": "V",
+        "complements": []
+      },
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "infinitive": "располагаться",
+          "present": {
+            "1-singular": "располагаюсь",
+            "2-singular": "располагаешься",
+            "3-singular": "располагается",
+            "1-plural": "располагаемся",
+            "2-plural": "располагаетесь",
+            "3-plural": "располагаются"
+          },
+          "past": {
+            "masculine": "располагался",
+            "feminine": "располагалась",
+            "neuter": "располагалось",
+            "plural": "располагались"
+          },
+          "imperative": {
+            "singular": "располагайся",
+            "plural": "располагайтесь"
           }
         }
       }

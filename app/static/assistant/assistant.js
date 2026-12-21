@@ -928,11 +928,12 @@
   }
 
   async function offerNextVerificationPrompt(answerResult) {
-    if (isTrainingModeEnabled() || responseCollector || pendingVerificationPrompt) return;
     const answer = answerResult?.knowledgeAnswer || {};
     const hypothesisFacts = (answer.answerPlan?.hypotheses || [])
       .map(item => item?.derivedFactId)
       .filter(value => typeof value === "string" && value);
+    if ((isTrainingModeEnabled() && !hypothesisFacts.length)
+      || responseCollector || pendingVerificationPrompt) return;
     verifiedAnswerTurnCount += 1;
     // Keep corroboration conversational: at most one prompt per four substantive answers.
     const hasCurrentHypothesisPrompt = hypothesisFacts.length > 0;
@@ -957,8 +958,10 @@
           stage: "question-asked"
         }
       });
-      respond("Кстати, хочу сверить один вывод: " + prompt.question
-        + " Можешь ответить из своего опыта или сказать «пропустить».");
+      if (!String(answer.text || "").includes(prompt.question)) {
+        respond("Кстати, хочу сверить один вывод: " + prompt.question
+          + " Можешь ответить из своего опыта или сказать «пропустить».");
+      }
     } catch (error) {
       console.warn("[Knowcraft assistant] Verification dialogue is unavailable:", error);
     }

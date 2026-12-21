@@ -112,7 +112,8 @@
       code = "NETWORK_REQUEST_FAILED";
       summary = "Не удалось получить данные из сети или локального сервера.";
       userInstruction = "Проверь соединение и доступность Knowcraft, затем повтори запрос. Если повторится, отправь отчёт.";
-    } else if (/Unexpected token|JSON.*(?:parse|valid)|not valid JSON|Unexpected end of JSON/i.test(message)) {
+    } else if (error?.name === "SyntaxError"
+      || /Unexpected token|JSON.*(?:parse|valid)|not valid JSON|Unexpected end of JSON/i.test(message)) {
       code = "DATA_FORMAT_INVALID";
       summary = "Один из загруженных файлов данных имеет неверный формат.";
       userInstruction = "Обнови страницу без кэша. Если ошибка останется, отправь отчёт — в нём будет указан этап и исходная ошибка.";

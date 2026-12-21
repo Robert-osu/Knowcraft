@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 209,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=99",
+  "version": 210,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=100",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1511,6 +1511,10 @@
     {
       "version": 190,
       "summary": "Prepositional-wh extraction now recognizes the same modeled Russian preposition allomorphs as ordinary NP complement matching; aggregate mechanism coverage is unchanged."
+    },
+    {
+      "version": 191,
+      "summary": "Slash extraction now applies the same modeled preposition allomorph equivalence as parser-side valency matching, removing a parser/constructor mismatch; aggregate mechanism coverage is unchanged."
     }
   ],
   "auditCorrections": [

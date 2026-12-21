@@ -5121,6 +5121,12 @@
             "пока"
           ]
         }
+      },
+      "communicative": {
+        "register": "informal",
+        "responseActs": [
+          "reciprocal-farewell"
+        ]
       }
     },
     {
@@ -6152,6 +6158,108 @@
         "adverb": {
           "forms": [
             "рядом"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "спасибо",
+      "category": "gratitude",
+      "partOfSpeech": "interjection",
+      "paradigm": {
+        "interjection": {
+          "forms": [
+            "спасибо"
+          ]
+        }
+      },
+      "communicative": {
+        "register": "neutral",
+        "responseActs": [
+          "express-gratitude"
+        ]
+      }
+    },
+    {
+      "lemma": "пожалуйста",
+      "category": "courtesy",
+      "partOfSpeech": "interjection",
+      "paradigm": {
+        "interjection": {
+          "forms": [
+            "пожалуйста"
+          ]
+        }
+      },
+      "communicative": {
+        "register": "neutral",
+        "responseActs": [
+          "gratitude-response"
+        ]
+      }
+    },
+    {
+      "lemma": "хорошо",
+      "category": "acknowledgement",
+      "partOfSpeech": "interjection",
+      "paradigm": {
+        "interjection": {
+          "forms": [
+            "хорошо"
+          ]
+        }
+      },
+      "communicative": {
+        "register": "neutral",
+        "responseActs": [
+          "acknowledgement-response",
+          "agreement-response",
+          "topic-change-response",
+          "continuation-response"
+        ]
+      }
+    },
+    {
+      "lemma": "понятно",
+      "category": "acknowledgement",
+      "partOfSpeech": "interjection",
+      "paradigm": {
+        "interjection": {
+          "forms": [
+            "понятно"
+          ]
+        }
+      },
+      "communicative": {
+        "register": "neutral",
+        "responseActs": [
+          "acknowledgement-response",
+          "objection-response",
+          "correction-response",
+          "clarification-response"
+        ]
+      }
+    },
+    {
+      "lemma": "да",
+      "category": "affirmation",
+      "partOfSpeech": "interjection",
+      "paradigm": {
+        "interjection": {
+          "forms": [
+            "да"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "нет",
+      "category": "negation",
+      "partOfSpeech": "interjection",
+      "paradigm": {
+        "interjection": {
+          "forms": [
+            "нет"
           ]
         }
       }

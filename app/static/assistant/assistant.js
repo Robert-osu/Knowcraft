@@ -423,22 +423,18 @@
   }
 
   async function handleSingleQuestion(event) {
-    const originalText = String(event.detail?.text ?? "");
-    const question = originalText.trim();
-    if (!question) return;
+    const receivedText = String(event.detail?.text ?? "").trim();
+    if (!receivedText) return;
 
     const receivedAt = new Date().toISOString();
     const semanticTurnId = globalThis.crypto?.randomUUID?.()
       || ("turn-" + Date.now() + "-" + (++handlerInvocation));
-    currentTurnAllowsResponse = !isTrainingModeEnabled()
-      || isDirectQuestion(question) || isOperationalCommand(question);
-
     await root.conversationMemory?.ready;
     diagnosticStartedAt = monotonicNow();
     for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
     latestDiagnostic = {
       receivedAt: new Date().toISOString(),
-      question: originalText,
+      question: null,
       stage: "received",
       correctedText: null,
       corrections: [],
@@ -456,17 +452,18 @@
       : ++requestId;
     updateDiagnostic({ requestId: currentRequest });
 
-    // Text correction is the first processing stage for every incoming message.
-    // Exact commands below are still checked against the untouched original text.
-
+    // Correction creates the sole canonical input for every downstream stage.
     const correctionStartedAt = monotonicNow();
     const correction = typeof root.correctAssistantText === "function"
-      ? await root.correctAssistantText(question)
-      : { text: question, corrections: [] };
+      ? await root.correctAssistantText(receivedText)
+      : { text: receivedText, corrections: [] };
     recordStageTiming("textCorrection", correctionStartedAt);
     if (currentRequest !== requestId) return;
-    const understoodQuestion = String(correction.text ?? question).trim();
+    const understoodQuestion = String(correction.text ?? receivedText).trim();
     if (!understoodQuestion) return;
+    currentTurnAllowsResponse = !isTrainingModeEnabled()
+      || isDirectQuestion(understoodQuestion) || isOperationalCommand(understoodQuestion);
+    updateDiagnostic({ question: understoodQuestion });
     if (!event.detail?.compoundPart) {
       root.conversationMemory?.addTurn("user", understoodQuestion);
       recordDiagnosticTurn("user", understoodQuestion);
@@ -498,7 +495,7 @@
     });
 
     // Exact emergency stop has priority over dialogue routing after correction.
-    if (isStopCommand(question)) {
+    if (isStopCommand(understoodQuestion)) {
       const gameAgent = window.KnowcraftGameAgent;
       if (typeof gameAgent?.cancel !== "function") {
         respond("Команда остановки пока недоступна: игровой контроллер ещё не готов.");
@@ -569,7 +566,6 @@
       // Classify only the user's corrected utterance. Dialogue context is
       // carried separately and is never converted into replacement wording.
       let classification = await root.classifyIntent(understoodQuestion, {
-        originalText: question,
         correction
       });
       const contextualFollowUp = Boolean(memoryContext || (isContextualFollowUp(understoodQuestion) && root.conversationMemory?.getKnowledgeContext?.()));

@@ -184,18 +184,16 @@
   }
 
   root.classifyIntent = async function classifyIntent(value, options = {}) {
-    // Contract: value is the canonical, corrected utterance. The untouched
-    // original is supplied separately and is used only for command authorization.
-    const text = normalizeText(value);
-    const originalValue = String(options.originalText ?? value);
+    // The corrected utterance is the sole input for intent and action routing.
+    const correctedValue = String(value ?? "").trim();
+    const text = normalizeText(correctedValue);
     if (isMemoryRecallRequest(text)) {
       return { intent: "memory_recall", mode: "conversation", score: 1, margin: 1, method: "explicit-memory-recall" };
     }
-    // Action detection must use the untouched input: typo correction may help
-    // understand a request, but must never grant permission to execute it.
-    const ontologyRequest = await commandRouter.resolveOntologyMiningRequest(originalValue);
+    // All command parsers consume the same corrected utterance.
+    const ontologyRequest = await commandRouter.resolveOntologyMiningRequest(correctedValue);
     if (ontologyRequest) return ontologyRequest;
-    const ambiguousAction = commandRouter.parseAmbiguousActionRequest(originalValue);
+    const ambiguousAction = commandRouter.parseAmbiguousActionRequest(correctedValue);
     if (ambiguousAction) {
       return {
         intent: "ambiguous_action",
@@ -207,15 +205,13 @@
     }
     // Classify information-seeking language from the corrected utterance.
     const informationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|какими|какое|кто|чем|кем|куда|откуда|можно ли|можешь ли|можешь|сможешь ли|сможешь|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)(?=$|\s)/u.test(text);
-    // Parse executable commands only from the untouched input. The corrected
-    // utterance is for understanding and must not create command authorization.
-    const rawMovement = commandRouter.parseMovementCommand(originalValue);
-    if (rawMovement) return { intent: "command", mode: "action", command: rawMovement, score: 1, margin: 1, method: "command" };
+    const movement = commandRouter.parseMovementCommand(correctedValue);
+    if (movement) return { intent: "command", mode: "action", command: movement, score: 1, margin: 1, method: "command" };
 
-    const rawSaveLocation = commandRouter.parseSaveLocationCommand(originalValue);
-    if (rawSaveLocation) return { intent: "command", mode: "action", command: rawSaveLocation, score: 1, margin: 1, method: "command" };
+    const saveLocation = commandRouter.parseSaveLocationCommand(correctedValue);
+    if (saveLocation) return { intent: "command", mode: "action", command: saveLocation, score: 1, margin: 1, method: "command" };
 
-    const professionCommand = informationRequest ? null : await commandRouter.resolveProfessionAction(originalValue);
+    const professionCommand = informationRequest ? null : await commandRouter.resolveProfessionAction(correctedValue);
     if (professionCommand) {
       return {
         intent: "command",
@@ -227,12 +223,12 @@
       };
     }
 
-    const rawGameCommand = informationRequest ? null : commandRouter.parseGameCommand(originalValue);
-    if (rawGameCommand) {
+    const gameCommand = informationRequest ? null : commandRouter.parseGameCommand(correctedValue);
+    if (gameCommand) {
       return {
         intent: "command",
         mode: "action",
-        command: rawGameCommand,
+        command: gameCommand,
         score: 1,
         margin: 1,
         method: "command"
@@ -291,7 +287,7 @@
     }
 
     // Corrected wording is used for semantic understanding; executable command
-    // forms have already been checked against the untouched original message.
+    // 
 
     // Never execute a command inferred only from typo-corrected text. The
     // original message has already had all exact command forms checked above.

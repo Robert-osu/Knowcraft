@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 51,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=36",
+  "version": 52,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=37",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -94,7 +94,8 @@
       "The Structural must_VV modal now has a typed bridge and agreement-sensitive short adjective realization; all mood/aspect combinations remain partial.",
       "Minor noun cases, short/comparative adjective forms, proper-name inflection and phrase/text construction are recognized as partial because they require explicit lexical data or retain incomplete prosody; full syntactic parsing and verb stress realization remain missing.",
       "A bounded local syntax parser now consumes LexicalLattice and returns typed parses; free word order, subordinate clauses, broad coordination, ellipsis and full lexical coverage remain partial.",
-      "The local parser now supports basic postverbal nominative subjects and gender alternatives for first/second-person past forms; long-distance free word order remains partial."
+      "The local parser now supports basic postverbal nominative subjects and gender alternatives for first/second-person past forms; long-distance free word order remains partial.",
+      "Syntax parsing now preserves lexical verb aspect/voice and avoids assigning arbitrary gender to я/ты outside past-tense agreement."
     ]
   },
   "measurement": {
@@ -576,6 +577,17 @@
       "summary": "Improved parser candidate selection: first/second-person pronouns now retain masculine/feminine past-agreement alternatives, and subject detection can select a nominative phrase on either side of the finite verb. Object valency frames are matched outside the selected subject span, with canonical postverbal order preferred.",
       "limitations": [
         "This is bounded reordering support, not a complete free-word-order parser; long-distance dependencies, multiple nominative arguments, topicalization and discontinuous phrases remain unresolved."
+      ]
+    },
+    {
+      "version": 52,
+      "modules": [
+        "Syntax parser / lexical aspect and pronoun agreement"
+      ],
+      "summary": "The parser now carries lexical aspect/voice from the morphology lexicon into valency-derived verb nodes. First- and second-person pronouns keep gender unspecified in present/future clauses and resolve gender from past-tense agreement.",
+      "limitations": [
+        "Aspect is only as complete as the lexical entries; unknown aspect remains unknown rather than inferred from endings.",
+        "The parser still has bounded clause patterns and incomplete closed-class and subordinate-clause coverage."
       ]
     }
   ]

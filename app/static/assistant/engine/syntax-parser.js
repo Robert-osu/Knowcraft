@@ -120,12 +120,19 @@
   }
 
   async function buildVerb(lemma, grammar, morphology, fallbackFeatures = {}) {
+    const lexicalEntry = await morphology.getLexicalEntry(lemma);
     const valency = await grammar.getVerb(lemma);
-    if (valency) return valency;
-    const entry = await morphology.getLexicalEntry(lemma);
+    if (valency) {
+      const base = valency.category === "V" ? valency : valency.verb;
+      const aspect = lexicalEntry?.aspect || fallbackFeatures.aspect || base?.aspect || "unknown";
+      const voice = lexicalEntry?.voice || fallbackFeatures.voice || base?.voice || "active";
+      const verb = base ? { ...base, aspect, voice,
+        features: { ...(base.features || {}), aspect, voice } } : base;
+      return valency.category === "V" ? verb : { ...valency, verb };
+    }
     return grammar.mkV(lemma, {
-      aspect: entry?.aspect || fallbackFeatures.aspect || "unknown",
-      voice: entry?.voice || "active"
+      aspect: lexicalEntry?.aspect || fallbackFeatures.aspect || "unknown",
+      voice: lexicalEntry?.voice || fallbackFeatures.voice || "active"
     });
   }
 
@@ -251,7 +258,12 @@
           if (built) { subject = candidate; vpResult = built; break; }
         }
         if (!subject || !vpResult) continue;
-        const clause = grammar.mkCl(subject.tree, vpResult.tree, { punctuation: /[?？]\s*$/u.test(lattice.source) ? "?" : "." });
+        const subjectTree = reading.features?.tense !== "past"
+          && ["я", "ты"].includes(subject.tree.pronoun?.lemma)
+          ? { ...subject.tree, agreement: { ...subject.tree.agreement, gender: null },
+              features: { ...subject.tree.features, gender: null }, animate: true }
+          : subject.tree;
+        const clause = grammar.mkCl(subjectTree, vpResult.tree, { punctuation: /[?？]\s*$/u.test(lattice.source) ? "?" : "." });
         if (!clause) continue;
         const tense = grammar.mkTense(selectTenseName(reading.features?.tense));
         const anteriority = grammar.mkAnteriority("ASimul");

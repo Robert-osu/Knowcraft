@@ -2,8 +2,8 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 32;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=36";
+  const VERSION = 33;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=37";
   const VERIFIED_CONSTRUCTORS = new Set(["above_Prep","after_Prep","before_Prep","behind_Prep","between_Prep","by8means_Prep","during_Prep","except_Prep","for_Prep","from_Prep","in8front_Prep","in_Prep","on_Prep","part_Prep","possess_Prep","through_Prep","to_Prep","under_Prep","with_Prep","without_Prep","everywhere_Adv","here_Adv","here7to_Adv","here7from_Adv","somewhere_Adv","there_Adv","there7to_Adv","there7from_Adv","almost_AdN","almost_AdA","so_AdA","too_AdA","very_AdA","PhrUtt","UttS","UttQS","UttImpSg","UttImpPl","UttImpPol","UttIP","UttIAdv","UttNP","UttAdv","UttVP","UttCN","UttCard","UttAP","UttInterj","NoPConj","PConjConj","NoVoc","VocNP","TEmpty","TFullStop","TQuestMark","TExclMark"]);
 
   // Only mappings whose input/output shape is compatible are callable here.

@@ -214,6 +214,12 @@ The previous `factRealizer.realizeConceptComparison()` template implementation h
 Для дерева доказательства учитываются только `relevant_children`, выбранные логическим решателем. Типизированная реализация всего сообщения разрешается только при полном покрытии выбранных подтверждённых атомов и точном совпадении множества provenance ID. Неизвестные операторы, неподдерживаемые отрицания и неполные причинные структуры возвращают управление прежнему генератору логического объяснения. Причинная связь не выводится из простого соседства фактов.
 
 
+### Human replies to hypothesis verification questions
+
+Rule-derived verification prompts carry a bounded list of explicit requirements in their existing rationale metadata. The assistant matches corrected user replies against those requirements using conservative lexical overlap and nearby negation markers. Each requirement is stored as `reported_consistent`, `reported_conflict`, or `unknown`, together with the matched terms. The assessment is a record of what the respondent said, not a determination that the condition is objectively true or false. It does not change the derived fact's status or promote the conclusion.
+
+This lightweight matcher handles only surface-form overlap and simple local negation. It does not resolve synonyms, complex syntax, numerical ranges, or domain-specific meaning. A missing lexical match remains unknown; it is never treated as evidence of absence. All raw replies and per-requirement assessments remain separate, unverified human evidence in the graph.
+
 ### Targeted follow-up for hypothesis verification
 
 A rule-grounded hypothesis may carry an explicit `verification_question` and a list of `verification_requirements`. The answer planner preserves these fields and can append one focused follow-up question to the explanation. If no ready-made question exists, a question is formed only from explicit rule requirements; the assistant does not invent observations or missing conditions.

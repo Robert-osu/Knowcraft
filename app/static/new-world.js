@@ -593,7 +593,7 @@
   });
 
   const worldLoop = window.KnowcraftTileWorld?.WorldLoop?.create({
-    isPaused: () => modalPaused,
+    isPaused: () => modalPaused && miningState.mode === "off",
     isActive,
     hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
       miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 || miningEffects.length > 0,
@@ -954,6 +954,8 @@
       trailParticles.length = 0;
       scanRipples.length = 0;
       miningEffects.length = 0;
+      // Clear the already-painted damage/effect frame as well as its backing state.
+      resize();
       if (miningState.mode === "off") stopMovementLoop();
       else startMovementLoop();
       performanceMonitor.stop();

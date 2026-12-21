@@ -449,7 +449,7 @@
     };
   }
 
-  function buildLexicalEventPhrase(head, tokens, grammaticalCase) {
+  async function buildLexicalEventPhrase(head, tokens, grammaticalCase) {
     const noun = head?.candidates?.find(candidate => candidate.partOfSpeech === "noun" && candidate.lexicalCategory === "event"
       && ((candidate.features?.cases || []).includes(grammaticalCase) || candidate.features?.case === grammaticalCase));
     if (!noun) return null;
@@ -467,7 +467,19 @@
       if (matching.length !== 1) return null;
       modifiers.unshift({ token, candidate: matching[0] });
     }
-    const canonical = [...modifiers.map(item => item.candidate.lemma), noun.lemma].join(" ");
+    const canonicalModifiers = [];
+    for (const item of modifiers) {
+      const form = await root.morphologyEngine.inflect(item.candidate.lemma, {
+        partOfSpeech: "adjective",
+        case: "nominative",
+        number: nounNumber,
+        gender: nounGender || "masculine",
+        animate: false
+      });
+      if (!form) return null;
+      canonicalModifiers.push(form);
+    }
+    const canonical = [...canonicalModifiers, noun.lemma].join(" ");
     return {
       canonical: canonical.charAt(0).toLocaleUpperCase("ru") + canonical.slice(1),
       sourceSpan: { start: modifiers[0]?.token.span.start ?? head.span.start, end: head.span.end },
@@ -477,7 +489,7 @@
     };
   }
 
-  function detectExplicitCausalClaim(tokens, text) {
+  async function detectExplicitCausalClaim(tokens, text) {
     const source = String(text || ""), normalized = source.toLocaleLowerCase("ru").replace(/ё/g,"е");
     if (!source.trim() || /[?？]/u.test(source) || /(?:^|\s)(?:не|ни)(?:\s|$)/u.test(normalized) || /[,;:]/u.test(source)) return null;
     const verbs=tokens.flatMap(token=>token.candidates.filter(c=>c.partOfSpeech==="verb"&&["present","past","future"].includes(c.features?.tense)&&c.features?.form!=="imperative").map(candidate=>({token,candidate})));
@@ -501,7 +513,7 @@
       &&hasCase(first,"nominative")&&hasCase(second,"dative")){
       const prep=tokens.find(t=>t.index===second.index-1);
       if(surface(prep)==="к"&&clean(tokens.filter(t=>t.index>=first.index&&t.index<predicateToken.index))&&clean(tokens.filter(t=>t.index>=second.index))){
-        const causePhrase=marked?null:buildLexicalEventPhrase(first,tokens,"nominative"),effectPhrase=marked?null:buildLexicalEventPhrase(second,tokens,"dative");
+        const causePhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative"),effectPhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"dative");
         if(marked||(causePhrase&&effectPhrase))return claim(marked?"explicit-event-event-resultative-k-dative":"lexically-typed-event-resultative-k-dative",first,second,first.span.start,predicateToken.span.start,second.span.start,source.length,causePhrase,effectPhrase);
       }
     }
@@ -509,14 +521,14 @@
       &&hasCase(first,"nominative")&&hasCase(second,"genitive")){
       const prep=tokens.find(t=>t.index===second.index-1);
       if(surface(prep)==="из-за"&&clean(tokens.filter(t=>t.index>=second.index))&&clean(tokens.filter(t=>t.index>=first.index&&t.index<predicateToken.index))){
-        const effectPhrase=marked?null:buildLexicalEventPhrase(first,tokens,"nominative"),causePhrase=marked?null:buildLexicalEventPhrase(second,tokens,"genitive");
+        const effectPhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative"),causePhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"genitive");
         if(marked||(causePhrase&&effectPhrase))return claim(marked?"explicit-event-event-cause-preposition-genitive":"lexically-typed-event-cause-preposition-genitive",second,first,second.span.start,source.length,first.span.start,predicateToken.span.start,causePhrase,effectPhrase);
       }
     }
     if(["вызывать","вызвать"].includes(predicate.lemma)&&["present","past","future"].includes(predicate.features?.tense)
       &&first.index<predicateToken.index&&predicateToken.index<second.index&&hasCase(first,"nominative")&&hasCase(second,"accusative")
       &&clean(tokens.filter(t=>t.index>=first.index&&t.index<predicateToken.index))&&clean(tokens.filter(t=>t.index>=second.index))){
-      const causePhrase=marked?null:buildLexicalEventPhrase(first,tokens,"nominative"),effectPhrase=marked?null:buildLexicalEventPhrase(second,tokens,"accusative");
+      const causePhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative"),effectPhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"accusative");
       if(marked||(causePhrase&&effectPhrase))return claim(marked?"explicit-event-event-active-causative":"lexically-typed-event-active-causative",first,second,first.span.start,predicateToken.span.start,second.span.start,source.length,causePhrase,effectPhrase);
     }
     return null;
@@ -563,7 +575,7 @@
       });
     }
 
-    const causalClaim = detectExplicitCausalClaim(tokens, text);
+    const causalClaim = await detectExplicitCausalClaim(tokens, text);
     const stopDirective = detectStandaloneStopDirective(tokens);
     const isStandaloneGreeting = !stopDirective && tokens.length === 1
       && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection");

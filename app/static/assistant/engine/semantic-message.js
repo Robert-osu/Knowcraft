@@ -30,6 +30,8 @@
     const meaning = objectOrEmpty(input.meaning);
     const context = objectOrEmpty(input.context);
     const resolution = objectOrEmpty(context.resolution);
+    const outcomes = objectOrEmpty(input.outcomes);
+    const communication = objectOrEmpty(outcomes.communication);
     const confidence = interpretation.confidence;
     const provenance = {
       origin: nullableText(source.provenance?.origin) || "conversation",
@@ -72,6 +74,14 @@
         unresolved: clone(arrayOrEmpty(meaning.unresolved))
       },
       references: clone(arrayOrEmpty(input.references)),
+      outcomes: {
+        actions: clone(arrayOrEmpty(outcomes.actions)),
+        communication: {
+          act: nullableText(communication.act),
+          status: ["none", "planned", "completed", "rejected"].includes(communication.status)
+            ? communication.status : "none"
+        }
+      },
       context: {
         topic: nullableText(context.topic),
         relatedTurns: clone(arrayOrEmpty(context.relatedTurns)),
@@ -146,6 +156,17 @@
       }
     }
     if (!Array.isArray(message.references)) errors.push("references must be an array");
+    if (!message.outcomes || typeof message.outcomes !== "object" || Array.isArray(message.outcomes)) {
+      errors.push("outcomes must be an object");
+    } else {
+      if (!Array.isArray(message.outcomes.actions)) errors.push("outcomes.actions must be an array");
+      if (!message.outcomes.communication || typeof message.outcomes.communication !== "object"
+        || Array.isArray(message.outcomes.communication)) {
+        errors.push("outcomes.communication must be an object");
+      } else if (!["none", "planned", "completed", "rejected"].includes(message.outcomes.communication.status)) {
+        errors.push("outcomes.communication.status is invalid");
+      }
+    }
     if (!message.context || typeof message.context !== "object") {
       errors.push("context must be an object");
     } else {

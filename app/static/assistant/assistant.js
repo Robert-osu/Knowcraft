@@ -819,10 +819,7 @@
       "не", "нет", "без", "отсутствие", "отсутствия",
       "отсутствует", "отсутствуют", "отсутствовал", "отсутствовала"
     ]);
-    const responseNegationIndexes = responseTokens
-      .map((token, index) => negationTerms.has(token) ? index : -1)
-      .filter(index => index >= 0);
-    const assessment = {};
+        const assessment = {};
     for (const requirement of requirements) {
       const requirementTokens = [...new Set(tokenize(requirement)
         .filter(token => token.length >= 3 && !negationTerms.has(token)))];

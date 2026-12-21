@@ -79,3 +79,9 @@ This is a connected question-to-knowledge-to-response route, not a claim that al
 ## Attributed dialogue claims
 
 Unverified claims recalled from dialogue history now follow a deferred disclosure path when the semantic question handler requests content-first processing. Retrieval preserves the original source text, source record ID/type, and recorded timestamp as an attributed content plan; it does not prebuild a user-facing answer. The response planner requests explicit consent before realization. After consent, the knowledge service checks that the source record, text, type, and provenance still match, then applies uncertainty framing. Consent permits disclosure only and never changes the claim's epistemic status to verified. If source validation or realization fails, the assistant returns a knowledge gap instead of disclosing altered content.
+
+## Ontology-backed concept comparisons
+
+Concept comparison retrieval now produces a deferred typed content plan rather than prebuilt answer prose. The plan identifies the two matched entities, paired shared/different property values, unknown property coverage, and the exact two verified graph-fact IDs supporting each comparison assertion. The response planner only authorizes realization when paired fact provenance is present and the communicative plan marks the comparison as verified. Immediately before realization, the knowledge service revalidates each fact ID against the current registry, including entity ownership, property key, verification status, and exact value. A mismatch fails closed.
+
+Surface realization is isolated behind `factRealizer.realizeConceptComparison()`. At this stage it reuses the existing narrow Russian property wording for the three supported world properties; it is not yet a general GF/RGL realization of arbitrary ontology comparisons. Expanding the property inventory and replacing these narrow lexical realizations with grammar-backed constructions remain follow-up work.

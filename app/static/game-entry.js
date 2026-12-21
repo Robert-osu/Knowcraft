@@ -68,7 +68,7 @@
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=concept-comparison-removed-1");
   versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=legacy-disabled-3");
   versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
-  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=epistemic-answers-6");
+  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=epistemic-answers-7");
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=epistemic-response-4");
   versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-2");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");

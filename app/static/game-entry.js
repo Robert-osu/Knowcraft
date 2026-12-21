@@ -69,12 +69,12 @@
   versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=legacy-disabled-3");
   versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=gf-comparison-1");
-  versionedScripts.push("/static/assistant/engine/response-planner.js?v=content-first-4");
+  versionedScripts.push("/static/assistant/engine/response-planner.js?v=action-outcome-1");
   versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-2");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-5");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
-  versionedScripts.push("/static/assistant/assistant.js?v=gf-bootstrap-fix-3");
+  versionedScripts.push("/static/assistant/assistant.js?v=compound-actions-1");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-2");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

@@ -108,7 +108,7 @@
     };
   }
 
-  function buildIntentContract(tokens, syntax, discourse) {
+  async function buildIntentContract(tokens, syntax, discourse) {
     const unknownTokens = tokens.filter(token => token.unknown);
     const ambiguousTokens = tokens.filter(token => token.ambiguous);
     const reasons = [];
@@ -138,6 +138,52 @@
           reasons
         }
       };
+    }
+
+    if (!syntax) {
+      const imperativeCandidates = tokens.flatMap(token => token.candidates
+        .filter(candidate => candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative")
+        .map(candidate => ({ token, candidate })));
+      if (imperativeCandidates.length === 1) {
+        const { token, candidate } = imperativeCandidates[0];
+        const lexicalVerb = await root.morphologyEngine.getLexicalEntry(candidate.lemma, "verb");
+        const complements = Array.isArray(lexicalVerb?.valency?.complements)
+          ? lexicalVerb.valency.complements
+          : [];
+        if (lexicalVerb?.valency?.category && complements.length) {
+          const requiredArguments = complements.map((item, index) => ({
+            role: item.role || (index === 0 ? "object" : "argument-" + (index + 1)),
+            grammaticalCase: item.case || null,
+            required: true
+          }));
+          return {
+            schema: "knowcraft.intent",
+            version: 1,
+            id: "directive:" + candidate.lemma,
+            status: "incomplete",
+            action: candidate.lemma,
+            predicate: {
+              lemma: candidate.lemma,
+              partOfSpeech: "verb",
+              mood: "imperative",
+              surface: token.surface,
+              sourceSpan: { ...token.span }
+            },
+            arguments: [],
+            requiredArguments,
+            missingArguments: requiredArguments.map(item => ({ ...item })),
+            grammar: {
+              status: "partial",
+              category: null,
+              construction: "imperative.awaiting-complements"
+            },
+            certainty: {
+              level: unknownTokens.length ? "low" : ambiguousTokens.length ? "medium" : "high",
+              reasons: [...reasons, "required-arguments-missing"]
+            }
+          };
+        }
+      }
     }
 
     if (syntax?.status === "built" && syntax.predicate?.lemma) {
@@ -236,7 +282,7 @@
       : isStandaloneGreeting
         ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection" }
         : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." };
-    const intent = buildIntentContract(tokens, imperativeSyntax, discourse);
+    const intent = await buildIntentContract(tokens, imperativeSyntax, discourse);
 
     const result = {
       schema: "knowcraft.semantic-analysis",

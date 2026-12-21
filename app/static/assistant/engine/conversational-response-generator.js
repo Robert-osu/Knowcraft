@@ -106,5 +106,71 @@
   }
 
 
-  root.conversationalResponseGenerator = Object.freeze({ generate });
+
+  function generateKnowledgeGap(analysis, dialogueContext = {}, result = null) {
+    const correctedText = String(analysis?.source?.text || "").trim();
+    if (!correctedText) return null;
+    const tokens = Array.isArray(analysis?.lexical?.tokens) ? analysis.lexical.tokens : [];
+    const unknownWords = [...new Set(tokens.filter(token => token?.unknown)
+      .map(token => String(token.surface || "").trim()).filter(Boolean))].slice(0, 3);
+    const ambiguousWords = [...new Set(tokens.filter(token => !token?.unknown
+      && Array.isArray(token.candidates) && token.candidates.length > 1)
+      .map(token => String(token.surface || "").trim()).filter(Boolean))].slice(0, 2);
+    const syntax = analysis?.syntax || {};
+    const topic = String(dialogueContext.topic || "").trim();
+    const meaningfulTopic = topic && !/^(knowcraft|общая тема|unknown)$/iu.test(topic) ? topic : "";
+    const recent = Array.isArray(dialogueContext.recent) ? dialogueContext.recent : [];
+    const previousAssistant = [...recent].reverse().find(turn =>
+      turn?.role === "assistant" && String(turn.text || "").trim());
+
+    if (unknownWords.length) {
+      const terms = unknownWords.map(word => "«" + word + "»").join(", ");
+      return {
+        text: "Я хочу правильно тебя понять, но пока не распознаю "
+          + (unknownWords.length === 1 ? "слово " : "слова ") + terms
+          + ". Что ты имеешь в виду под " + (unknownWords.length === 1 ? "этим словом" : "этими словами")
+          + " в данном контексте?",
+        strategy: "unknown-lexical-item", focus: unknownWords
+      };
+    }
+    if (ambiguousWords.length) {
+      const terms = ambiguousWords.map(word => "«" + word + "»").join(", ");
+      return {
+        text: "Я вижу, что " + terms + " можно разобрать по-разному. Какое значение ты вкладываешь "
+          + (ambiguousWords.length === 1 ? "в это слово" : "в эти слова") + " здесь?",
+        strategy: "ambiguous-lexical-item", focus: ambiguousWords
+      };
+    }
+    if (syntax.status && !["complete", "supported", "success"].includes(String(syntax.status).toLowerCase())) {
+      const recognized = [syntax.predicate?.lemma, syntax.subject?.lemma, syntax.object?.lemma]
+        .filter(Boolean).slice(0, 2);
+      return {
+        text: recognized.length
+          ? "Я распознала в сообщении " + recognized.map(value => "«" + value + "»").join(" и ")
+            + ", но пока не могу надёжно связать эти части в единый смысл. Можешь переформулировать мысль?"
+          : "Я пока не могу надёжно разобрать, как связаны части твоего сообщения. Можешь выразить ту же мысль немного иначе?",
+        strategy: "incomplete-semantic-structure", focus: recognized
+      };
+    }
+    if (meaningfulTopic && recent.length > 1 && previousAssistant) {
+      return {
+        text: "Я пока не могу дать обоснованный ответ. Мы говорим о теме «" + meaningfulTopic
+          + "» — ты хочешь уточнить какой-то её аспект или задать вопрос в другом направлении?",
+        strategy: "contextual-topic-clarification", focus: [meaningfulTopic]
+      };
+    }
+    const questionType = String(result?.knowledgeAnswer?.questionType || "");
+    if (/why|causal|reason/i.test(questionType)) {
+      return {
+        text: "Я пока не могу установить причину по имеющимся сведениям. Ты спрашиваешь о непосредственной причине или хочешь разобрать возможные объяснения?",
+        strategy: "causal-scope-clarification", focus: ["causal-explanation"]
+      };
+    }
+    return {
+      text: "Я понимаю, о чём ты спрашиваешь, но у меня пока недостаточно оснований для точного ответа. Какую сторону вопроса лучше разобрать сначала: смысл, принцип работы или практический пример?",
+      strategy: "insufficient-grounding-follow-up", focus: []
+    };
+  }
+
+  root.conversationalResponseGenerator = Object.freeze({ generate, generateKnowledgeGap });
 })();

@@ -214,6 +214,12 @@ The previous `factRealizer.realizeConceptComparison()` template implementation h
 Для дерева доказательства учитываются только `relevant_children`, выбранные логическим решателем. Типизированная реализация всего сообщения разрешается только при полном покрытии выбранных подтверждённых атомов и точном совпадении множества provenance ID. Неизвестные операторы, неподдерживаемые отрицания и неполные причинные структуры возвращают управление прежнему генератору логического объяснения. Причинная связь не выводится из простого соседства фактов.
 
 
+### Rule-scoped mechanisms, conditions, and competing hypotheses
+
+When a verified logical rule explicitly provides `mechanism` (or `explanation`), `scope`, `conditions`, or `exceptions`, an unverified conclusion may carry those fields into the answer. The assistant reports only supplied rule metadata; it does not invent missing conditions, exceptions, or causal mechanisms. Rule limitations remain visible alongside the rule's premise and rule-fact provenance.
+
+If distinct hypotheses share the same subject and predicate but have different conclusion objects, the response planner can present up to three as alternatives and explicitly state that the available evidence does not select a winner. Different derivations of the same conclusion are not treated as competing explanations. None of these hypotheses becomes a verified graph assertion, and this path does not infer a concrete causal edge from correlation, temporal order, or graph proximity.
+
 ## Устойчивость автономной добычи при модальных окнах и сворачивании вкладки
 
 Игровой цикл не приостанавливается модальным окном, пока автономная добыча находится в состоянии, отличном от `off`. Это позволяет переходам подготовки/остановки и интервалам ударов завершаться, даже если пользователь открыл диалог поверх мира. При очистке визуальных эффектов на паузе выполняется полный redraw, чтобы ранее нарисованный урон не оставался на canvas.

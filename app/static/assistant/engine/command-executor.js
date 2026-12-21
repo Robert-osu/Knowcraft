@@ -18,11 +18,12 @@
     }
 
     async function cancel(gameAgent) {
-      clearActiveTask();
       if (typeof gameAgent?.cancel !== "function") {
         throw new Error("Команда остановки пока недоступна: игровой контроллер ещё не готов.");
       }
-      return gameAgent.cancel();
+      const result = await gameAgent.cancel();
+      clearActiveTask();
+      return result;
     }
 
     async function waitForCompoundTask(gameAgent, task, currentRequest, isCurrentRequest) {

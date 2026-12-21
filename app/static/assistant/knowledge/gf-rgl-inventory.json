@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 57,
+  "version": 58,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1138,8 +1138,9 @@
           "kind": "fun",
           "name": "PositA",
           "signature": "A -> AP",
-          "status": "partial",
-          "method": "mkAP"
+          "status": "implemented",
+          "method": "mkAP",
+          "evidence": "mkAP creates a typed AP from A; realizeAP inflects A with requested case, gender, number and animacy, using lexical overrides or the productive adjective paradigm."
         },
         {
           "kind": "fun",
@@ -1152,22 +1153,25 @@
           "kind": "fun",
           "name": "ComplA2",
           "signature": "A2 -> NP -> AP",
-          "status": "partial",
-          "method": "mkComplA2"
+          "status": "implemented",
+          "method": "mkComplA2",
+          "evidence": "mkComplA2 stores the A2 governed complement frame and NP; realizeAP realizes the adjective and then realizes the NP with the frame's case and preposition."
         },
         {
           "kind": "fun",
           "name": "ReflA2",
           "signature": "A2 -> AP",
-          "status": "partial",
-          "method": "mkReflA2"
+          "status": "implemented",
+          "method": "mkReflA2",
+          "evidence": "mkReflA2 preserves the A2 frame; realizeAP realizes the reflexive pronoun 'себя' in the governed case and includes the frame preposition."
         },
         {
           "kind": "fun",
           "name": "UseA2",
           "signature": "A2 -> AP",
-          "status": "partial",
-          "method": "mkUseA2"
+          "status": "implemented",
+          "method": "mkUseA2",
+          "evidence": "mkUseA2 creates the same typed AP path for A2 without an overt complement; realizeAP handles A2 members through adjective morphology."
         },
         {
           "kind": "fun",
@@ -1180,36 +1184,41 @@
           "kind": "fun",
           "name": "CAdvAP",
           "signature": "CAdv -> AP -> NP -> AP",
-          "status": "partial",
-          "method": "mkCAdvAP"
+          "status": "implemented",
+          "method": "mkCAdvAP",
+          "evidence": "mkCAdvAP retains the comparative marker, AP and comparison NP; realizeAP emits the marker, inflected AP and the comparison phrase in the RGL comma-delimited position."
         },
         {
           "kind": "fun",
           "name": "AdjOrd",
           "signature": "Ord -> AP",
-          "status": "partial",
-          "method": "mkAdjOrd"
+          "status": "implemented",
+          "method": "mkAdjOrd",
+          "evidence": "mkAdjOrd wraps Ord in AP; realizeAP handles ordinal members, including the newly aligned long-superlative realization."
         },
         {
           "kind": "fun",
           "name": "SentAP",
           "signature": "AP -> SC -> AP",
-          "status": "partial",
-          "method": "mkSentAP"
+          "status": "implemented",
+          "method": "mkSentAP",
+          "evidence": "mkSentAP retains SC; realizeAP realizes embedded S/QS/VP complements through realizeEmbeddedComplement."
         },
         {
           "kind": "fun",
           "name": "AdAP",
           "signature": "AdA -> AP -> AP",
-          "status": "partial",
-          "method": "mkAdAP"
+          "status": "implemented",
+          "method": "mkAdAP",
+          "evidence": "mkAdAP stores the AdA modifier; realizeAP realizes its lexical/explicit short neuter form and places it before the adjective phrase."
         },
         {
           "kind": "fun",
           "name": "AdvAP",
           "signature": "AP -> Adv -> AP",
-          "status": "partial",
-          "method": "mkAdvAP"
+          "status": "implemented",
+          "method": "mkAdvAP",
+          "evidence": "mkAdvAP stores an Adv/PP postmodifier; realizeAP realizes it through realizeAdverb/realizePP and appends it after the adjective phrase."
         }
       ],
       "nativeStatus": "partial",

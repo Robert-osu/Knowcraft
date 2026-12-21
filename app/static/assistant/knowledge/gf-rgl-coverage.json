@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 74,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=59",
+  "version": 75,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=60",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 125,
-      "partial": 224,
+      "implemented": 134,
+      "partial": 215,
       "missing": 0,
-      "weightedPercent": 67.91
+      "weightedPercent": 69.2
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 125,
-    "partial": 224,
+    "implemented": 134,
+    "partial": 215,
     "missing": 0,
-    "weightedPercent": 67.91
+    "weightedPercent": 69.2
   },
   "modules": {
     "total": 15,
@@ -786,6 +786,13 @@
         "Russian morphology / ordinal phrases"
       ],
       "summary": "Implemented RGL long superlative as agreement-inflected самый + positive adjective. Corrected OrdNumeralSuperl to preserve its ordinal numeral separately; realization requires explicit ordinal forms and returns unknown rather than emitting a cardinal numeral as an ordinal."
+    },
+    {
+      "version": 75,
+      "modules": [
+        "Adjective"
+      ],
+      "summary": "Completed the positive AP, governed/reflexive adjective complements, comparative-adverbial AP, ordinal AP, sentential AP, degree modifier and post-adverb AP realization paths. Lexically unavailable comparative forms remain partial."
     }
   ]
 }

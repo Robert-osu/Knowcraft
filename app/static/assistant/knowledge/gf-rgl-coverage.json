@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 203,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=93",
+  "version": 204,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=94",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1487,6 +1487,10 @@
     {
       "version": 184,
       "summary": "Relative-clause attachment now searches bounded main-clause alternatives for a compatible antecedent and computes completion from the selected parse candidates. Heuristic antecedent selection and multiple-relative limitations remain; full-syntactic-parser stays partial."
+    },
+    {
+      "version": 185,
+      "summary": "Wh alternative deduplication now distinguishes lexical/morphological readings with identical token coverage; this is an ambiguity-retention improvement only and does not change aggregate mechanism coverage."
     }
   ],
   "auditCorrections": [

@@ -34,6 +34,20 @@
       }, options);
     }
 
+    const deferredVerifiedContent = answer.answerPlan?.deferredRealization === true
+      && options.communicativePlan?.grounding?.status === "verified"
+      && options.communicativePlan?.contextPolicy?.mayPresentAsFact === true;
+
+    if (evidence.decision === "answer" && deferredVerifiedContent && !answerText) {
+      return attachContentPlan({
+        decision: "realize",
+        answerText: "",
+        reason: "verified-content-plan-ready-for-surface-realization",
+        epistemicStatus: "verified",
+        provenance: options.communicativePlan.grounding.factIds || []
+      }, options);
+    }
+
     if (evidence.decision === "answer" && answerText) {
       return attachContentPlan({
         decision: "answer",

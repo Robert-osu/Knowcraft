@@ -588,41 +588,43 @@
             || right.score - left.score);
         const subjectLimit = Math.max(1, Math.min(24, Number(options.maxSubjectCandidates) || 12));
         for (const subject of subjects.slice(0, subjectLimit)) {
-          const vpResult = await parseVerbFrame(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options);
-          if (!vpResult) continue;
-          const subjectTree = reading.features?.tense !== "past"
-            && ["я", "ты"].includes(subject.tree.pronoun?.lemma)
-            ? { ...subject.tree, agreement: { ...subject.tree.agreement, gender: null },
-                features: { ...subject.tree.features, gender: null }, animate: true }
-            : subject.tree;
-          const clause = grammar.mkCl(subjectTree, vpResult.tree, { punctuation: /[?？]\s*$/u.test(lattice.source) ? "?" : "." });
-          if (!clause) continue;
-          const tense = grammar.mkTense(selectTenseName(reading.features?.tense));
-          const anteriority = grammar.mkAnteriority("ASimul");
-          const temp = tense && anteriority && grammar.mkTTAnt(tense, anteriority);
-          const polarity = grammar.mkPolarity("PPos");
-          let tree = temp && polarity ? grammar.mkUseCl(temp, polarity, clause) : null;
-          if (!tree) continue;
-          if (/[?？]\s*$/u.test(lattice.source)) {
-            const question = grammar.mkQuestCl(clause);
-            tree = question && temp && polarity ? grammar.mkUseQCl(temp, polarity, question) : null;
+          const vpResults = await parseVerbFrames(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options);
+          for (let complementIndex = 0; complementIndex < vpResults.length; complementIndex++) {
+            const vpResult = vpResults[complementIndex];
+            const subjectTree = reading.features?.tense !== "past"
+              && ["я", "ты"].includes(subject.tree.pronoun?.lemma)
+              ? { ...subject.tree, agreement: { ...subject.tree.agreement, gender: null },
+                  features: { ...subject.tree.features, gender: null }, animate: true }
+              : subject.tree;
+            const clause = grammar.mkCl(subjectTree, vpResult.tree, { punctuation: /[?？]\s*$/u.test(lattice.source) ? "?" : "." });
+            if (!clause) continue;
+            const tense = grammar.mkTense(selectTenseName(reading.features?.tense));
+            const anteriority = grammar.mkAnteriority("ASimul");
+            const temp = tense && anteriority && grammar.mkTTAnt(tense, anteriority);
+            const polarity = grammar.mkPolarity("PPos");
+            let tree = temp && polarity ? grammar.mkUseCl(temp, polarity, clause) : null;
             if (!tree) continue;
+            if (/[?？]\s*$/u.test(lattice.source)) {
+              const question = grammar.mkQuestCl(clause);
+              tree = question && temp && polarity ? grammar.mkUseQCl(temp, polarity, question) : null;
+              if (!tree) continue;
+            }
+            const consumed = new Set(vpResult.consumed);
+            const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
+            const coverage = consumed.size / tokens.length;
+            const score = Math.round((coverage * 0.75 + Math.min(1, subject.agreement / 2.3) * 0.25) * 1000) / 1000;
+            parses.push({
+              id: "parse-" + verbIndex + "-" + reading.lemma + "-" + subject.start + "-" + subject.end + "-c" + complementIndex,
+              score, tree, surface: surface || null,
+              roles: [
+                { role: "subject", tokenStart: subject.start, tokenEnd: subject.end, lemma: subject.tree.cn?.head?.lemma || subject.tree.pronoun?.lemma || null },
+                { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex, lemma: reading.lemma },
+                ...[...vpResult.consumed].filter(index => index !== verbIndex).map(index => ({ role: "complement-or-adverbial", tokenStart: index, tokenEnd: index }))
+              ],
+              consumedTokenIndexes: [...consumed].sort((x, y) => x - y),
+              unconsumedTokenIndexes: tokens.map((_, index) => index).filter(index => !consumed.has(index))
+            });
           }
-          const consumed = new Set(vpResult.consumed);
-          const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
-          const coverage = consumed.size / tokens.length;
-          const score = Math.round((coverage * 0.75 + Math.min(1, subject.agreement / 2.3) * 0.25) * 1000) / 1000;
-          parses.push({
-            id: "parse-" + verbIndex + "-" + reading.lemma + "-" + subject.start + "-" + subject.end,
-            score, tree, surface: surface || null,
-            roles: [
-              { role: "subject", tokenStart: subject.start, tokenEnd: subject.end, lemma: subject.tree.cn?.head?.lemma || subject.tree.pronoun?.lemma || null },
-              { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex, lemma: reading.lemma },
-              ...[...vpResult.consumed].filter(index => index !== verbIndex).map(index => ({ role: "complement-or-adverbial", tokenStart: index, tokenEnd: index }))
-            ],
-            consumedTokenIndexes: [...consumed].sort((x, y) => x - y),
-            unconsumedTokenIndexes: tokens.map((_, index) => index).filter(index => !consumed.has(index))
-          });
         }
       }
     }

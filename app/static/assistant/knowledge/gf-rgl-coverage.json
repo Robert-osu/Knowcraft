@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 50,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=35",
+  "version": 51,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=36",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -93,7 +93,8 @@
       "The runtime category registry now includes all declared public and module-local categories used by transferred constructors; category presence is not equivalent to full GF linearization.",
       "The Structural must_VV modal now has a typed bridge and agreement-sensitive short adjective realization; all mood/aspect combinations remain partial.",
       "Minor noun cases, short/comparative adjective forms, proper-name inflection and phrase/text construction are recognized as partial because they require explicit lexical data or retain incomplete prosody; full syntactic parsing and verb stress realization remain missing.",
-      "A bounded local syntax parser now consumes LexicalLattice and returns typed parses; free word order, subordinate clauses, broad coordination, ellipsis and full lexical coverage remain partial."
+      "A bounded local syntax parser now consumes LexicalLattice and returns typed parses; free word order, subordinate clauses, broad coordination, ellipsis and full lexical coverage remain partial.",
+      "The local parser now supports basic postverbal nominative subjects and gender alternatives for first/second-person past forms; long-distance free word order remains partial."
     ]
   },
   "measurement": {
@@ -565,6 +566,16 @@
       "limitations": [
         "The parser currently covers bounded subject–finite-verb clauses with noun/pronoun subjects and known lexical valency; free word order, subordinate clauses, coordination, ellipsis, passive/participle attachment and broad closed-class coverage remain incomplete.",
         "A parse is marked partial when any token remains unattached; unsupported or ambiguous sentences are not forced into a confident tree."
+      ]
+    },
+    {
+      "version": 51,
+      "modules": [
+        "Syntax parser / agreement and word-order alternatives"
+      ],
+      "summary": "Improved parser candidate selection: first/second-person pronouns now retain masculine/feminine past-agreement alternatives, and subject detection can select a nominative phrase on either side of the finite verb. Object valency frames are matched outside the selected subject span, with canonical postverbal order preferred.",
+      "limitations": [
+        "This is bounded reordering support, not a complete free-word-order parser; long-distance dependencies, multiple nominative arguments, topicalization and discontinuous phrases remain unresolved."
       ]
     }
   ]

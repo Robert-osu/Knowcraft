@@ -95,14 +95,17 @@
       const pronoun = PRONOUN_FORMS[surface];
       if (pronoun) {
         const base = grammar.mkPron(pronoun[0]);
+        const genders = ["я", "ты"].includes(pronoun[0]) ? ["masculine", "feminine"] : [null];
         for (const grammaticalCase of pronoun[1]) {
-          const phrase = base && grammar.mkNP(base, { grammaticalCase });
-          if (phrase) result.push({
-            category: "NP", start: headIndex, end: headIndex, headIndex,
-            grammaticalCase, number: phrase.agreement?.number || "singular",
-            gender: phrase.agreement?.gender || "masculine",
-            animate: true, tree: phrase, score: 2.4
-          });
+          for (const gender of genders) {
+            const phrase = base && grammar.mkNP(base, { grammaticalCase, ...(gender ? { gender } : {}) });
+            if (phrase) result.push({
+              category: "NP", start: headIndex, end: headIndex, headIndex,
+              grammaticalCase, number: phrase.agreement?.number || "singular",
+              gender: gender || phrase.agreement?.gender || "masculine",
+              animate: true, tree: phrase, score: gender ? 2.3 : 2.4
+            });
+          }
         }
       }
     }
@@ -146,11 +149,12 @@
     return null;
   }
 
-  async function parseVerbFrame(reading, verbIndex, tokens, candidateSets, nps, grammar, morphology) {
+  async function parseVerbFrame(reading, verbIndex, tokens, candidateSets, nps, subject, grammar, morphology) {
     const verb = await buildVerb(reading.lemma, grammar, morphology, reading.features);
     if (!verb) return null;
     const complements = [];
     const consumed = new Set([verbIndex]);
+    for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
     const frames = verb.complements || [];
     for (const frame of frames) {
       if (frame.category === "VP") {
@@ -165,8 +169,14 @@
       }
       if (frame.category && frame.category !== "NP") return null;
       const requiredCase = frame.case || "accusative";
-      const choices = nps.filter(np => np.start > verbIndex && np.grammaticalCase === requiredCase)
-        .sort((left, right) => left.start - right.start || right.score - left.score);
+      const choices = nps.filter(np => np.grammaticalCase === requiredCase
+        && (np.end < subject.start || np.start > subject.end))
+        .sort((left, right) => {
+          const leftAfter = left.start > verbIndex, rightAfter = right.start > verbIndex;
+          if (leftAfter !== rightAfter) return leftAfter ? -1 : 1;
+          const leftDistance = Math.abs(left.start - verbIndex), rightDistance = Math.abs(right.start - verbIndex);
+          return leftDistance - rightDistance || right.score - left.score;
+        });
       const selected = choices.find(np => {
         if (!frame.preposition) return true;
         const prepIndex = np.start - 1;
@@ -227,14 +237,20 @@
     for (let verbIndex = 0; verbIndex < tokens.length; verbIndex++) {
       for (const reading of candidateSets[verbIndex]) {
         if (!finiteVerbReading(reading)) continue;
-        const vpResult = await parseVerbFrame(reading, verbIndex, tokens, candidateSets, nps, grammar, morphology);
-        if (!vpResult) continue;
-        const subjects = nps.filter(np => np.end < verbIndex && np.grammaticalCase === "nominative")
-          .map(np => ({ ...np, agreement: agreementScore(np, reading.features) }))
+        const subjects = nps.filter(np => np.grammaticalCase === "nominative"
+          && (np.end < verbIndex || np.start > verbIndex))
+          .map(np => ({ ...np, agreement: agreementScore(np, reading.features),
+            positionScore: np.end < verbIndex ? 0.15 : 0 }))
           .filter(np => np.agreement > -1)
-          .sort((left, right) => right.agreement - left.agreement || right.end - left.end || right.score - left.score);
-        const subject = subjects[0];
-        if (!subject) continue;
+          .sort((left, right) => right.agreement + right.positionScore - left.agreement - left.positionScore
+            || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex)
+            || right.score - left.score);
+        let subject = null, vpResult = null;
+        for (const candidate of subjects.slice(0, 4)) {
+          const built = await parseVerbFrame(reading, verbIndex, tokens, candidateSets, nps, candidate, grammar, morphology);
+          if (built) { subject = candidate; vpResult = built; break; }
+        }
+        if (!subject || !vpResult) continue;
         const clause = grammar.mkCl(subject.tree, vpResult.tree, { punctuation: /[?？]\s*$/u.test(lattice.source) ? "?" : "." });
         if (!clause) continue;
         const tense = grammar.mkTense(selectTenseName(reading.features?.tense));
@@ -249,7 +265,6 @@
           if (!tree) continue;
         }
         const consumed = new Set(vpResult.consumed);
-        for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
         const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
         const coverage = consumed.size / tokens.length;
         const score = Math.round((coverage * 0.75 + Math.min(1, subject.agreement / 2.3) * 0.25) * 1000) / 1000;

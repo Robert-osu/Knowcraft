@@ -3194,6 +3194,123 @@
     return response.json();
   }
 
+  async function executeAlternativeResearchPlan(argumentation, options = {}) {
+    const planGroups = Array.isArray(argumentation?.researchPlan) ? argumentation.researchPlan : [];
+    if (!planGroups.length || typeof fetch !== "function") {
+      return { attempted: false, reason: "no-alternative-research-plan", steps: [], discoveredFactIds: [] };
+    }
+    const steps = [];
+    const discoveredFacts = new Map();
+    const maxQueries = Math.min(8, Math.max(1, Number(options.maxQueries) || 6));
+    const queryGraph = async query => {
+      const response = await fetch("/api/knowledge-graph/query", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, limit: 40, depth: 2, include_unverified: false })
+      });
+      if (!response.ok) throw new Error("Alternative research query failed: " + response.status);
+      return response.json();
+    };
+    const extractReferences = (fact, fields) => [...new Set(fields.flatMap(field => {
+      const value = fact?.[field] ?? fact?.source?.[field] ?? fact?.context?.[field];
+      return Array.isArray(value) ? value : value ? [value] : [];
+    }).map(String))];
+    const alternatives = (argumentation.alternativeExplanations || []).flatMap(group =>
+      (group.alternatives || []).map(item => ({ ...item, effectEventId: group.effectEventId }))
+    );
+    for (const group of planGroups) {
+      const queries = [...new Set((group.searchQueries || []).map(value => String(value || "").trim()).filter(Boolean))]
+        .slice(0, maxQueries - steps.length);
+      for (const query of queries) {
+        if (steps.length >= maxQueries) break;
+        const step = { scope: group.scope, effectEventId: group.effectEventId || null, query, status: "pending" };
+        try {
+          const incoming = await queryGraph(query);
+          const verifiedFacts = (incoming.facts || []).filter(fact =>
+            fact?.id && fact.status === "verified"
+          );
+          for (const fact of verifiedFacts) discoveredFacts.set(fact.id, fact);
+          step.status = "completed";
+          step.matchedNodeIds = (incoming.matched_nodes || []).map(node => node.id).filter(Boolean);
+          step.discoveredFactIds = verifiedFacts.map(fact => fact.id);
+          step.discoveredRelationIds = (incoming.relations || [])
+            .filter(item => item?.id && item.status === "verified").map(item => item.id);
+          step.note = "В результаты включены только verified-записи; само совпадение поискового запроса не считается поддержкой или опровержением.";
+        } catch (error) {
+          step.status = "failed";
+          step.reason = String(error?.message || "query-failed");
+        }
+        steps.push(step);
+      }
+    }
+    const evidenceFields = {
+      support: ["supportsFactId", "supports_fact_id", "supportsFactIds", "supports_fact_ids"],
+      refutation: ["refutesFactId", "refutes_fact_id", "refutesFactIds", "refutes_fact_ids"]
+    };
+    const assessments = [];
+    for (const alternative of alternatives) {
+      const support = [], refutation = [], related = [];
+      for (const fact of discoveredFacts.values()) {
+        if (fact.id === alternative.factId) continue;
+        const supports = extractReferences(fact, evidenceFields.support);
+        const refutes = extractReferences(fact, evidenceFields.refutation);
+        if (supports.includes(String(alternative.factId))) support.push(fact.id);
+        if (refutes.includes(String(alternative.factId))) refutation.push(fact.id);
+        const searchText = [fact.subject?.name, fact.object?.name, fact.predicate]
+          .filter(Boolean).join(" ").toLocaleLowerCase("ru");
+        if (searchText && (searchText.includes(String(alternative.causeLabel || "").toLocaleLowerCase("ru"))
+          || searchText.includes(String(alternative.effectLabel || "").toLocaleLowerCase("ru")))) related.push(fact.id);
+      }
+      const status = support.length && refutation.length ? "supported-and-challenged"
+        : support.length ? "explicit-support-found"
+          : refutation.length ? "explicitly-challenged"
+            : related.length ? "related-records-found-no-explicit-argument"
+              : "no-explicit-argument-found-in-retrieved-results";
+      assessments.push({
+        alternativeFactId: alternative.factId,
+        status,
+        supportFactIds: support,
+        refutationFactIds: refutation,
+        relatedFactIds: related,
+        searchedFactCount: discoveredFacts.size,
+        note: "Поддержка и опровержение засчитываются только при явной ссылке найденного факта на ID причинного утверждения. Тематическая близость не является аргументом."
+      });
+    }
+    const result = {
+      attempted: true,
+      queryCount: steps.length,
+      steps,
+      discoveredFactIds: [...discoveredFacts.keys()],
+      assessments,
+      provenanceUnchanged: true,
+      conclusionPromoted: false
+    };
+    argumentation.researchExecution = result;
+    for (const assessment of assessments) {
+      const alternative = alternatives.find(item => item.factId === assessment.alternativeFactId);
+      if (alternative) {
+        alternative.researchAssessment = assessment;
+        alternative.researchStatus = assessment.status;
+      }
+    }
+    for (const group of argumentation.alternativeExplanations || []) {
+      const groupAssessments = assessments.filter(item =>
+        (group.alternatives || []).some(alternative => alternative.factId === item.alternativeFactId)
+      );
+      group.researchComparison = {
+        searchedFactCount: discoveredFacts.size,
+        explicitSupportCount: groupAssessments.filter(item => item.supportFactIds.length).length,
+        explicitRefutationCount: groupAssessments.filter(item => item.refutationFactIds.length).length,
+        relatedOnlyCount: groupAssessments.filter(item => item.status === "related-records-found-no-explicit-argument").length,
+        outcome: groupAssessments.some(item => item.supportFactIds.length || item.refutationFactIds.length)
+          ? "reassessed-with-explicit-retrieved-links"
+          : "no-explicit-argument-found-in-retrieved-results",
+        note: "Повторная оценка ограничена найденными verified-записями и явными ссылками; отсутствие ссылки в результатах не доказывает отсутствие свидетельств в целом."
+      };
+    }
+    return result;
+  }
+
   root.knowledgeService = Object.freeze({
     recordExplicitCausalClaim,
     loadKnowledge,
@@ -3207,6 +3324,7 @@
     loadFactEvidenceQuality,
     assessAnswerEvidenceQuality,
     researchArgumentationGaps,
+    executeAlternativeResearchPlan,
     async saveArgumentationRevision(threadId, question, snapshot) {
       const response = await fetch("/api/knowledge-graph/argumentation/revisions", {
         method: "POST", credentials: "same-origin",

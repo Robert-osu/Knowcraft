@@ -38,7 +38,7 @@
   }
   function validateLexicalEntry(entry) {
     if(!entry||typeof entry!=="object"||!norm(entry.lemma))return{valid:false,reason:"lemma-required"};
-    if(!["noun","adjective","verb"].includes(entry.partOfSpeech))return{valid:false,reason:"unsupported-part-of-speech"};
+    if(!["noun","adjective","verb","pronoun"].includes(entry.partOfSpeech))return{valid:false,reason:"unsupported-part-of-speech"};
     if(entry.partOfSpeech==="noun"){
       if(entry.gender&&!["masculine","feminine","neuter"].includes(entry.gender))return{valid:false,reason:"invalid-gender"};
       if(entry.nounClass==="mya"&&entry.gender&&entry.gender!=="neuter")return{valid:false,reason:"mya-nouns-must-be-neuter"};
@@ -100,6 +100,15 @@
     }
     const verbAspect=entry.paradigm?.verb?.aspect||entry.paradigm?.verb?.principalParts?.aspect||entry.aspect;
     if(entry.partOfSpeech==="verb"&&verbAspect!==undefined&&!["imperfective","perfective"].includes(verbAspect))return{valid:false,reason:"invalid-verb-aspect"};
+    if(entry.partOfSpeech==="pronoun"){
+      const pronoun=entry.paradigm?.pronoun;
+      if(!pronoun||typeof pronoun!=="object"||Array.isArray(pronoun))return{valid:false,reason:"pronoun-paradigm-required"};
+      const forms=Object.fromEntries(Object.entries(pronoun).filter(([key])=>key!=="afterPreposition"));
+      if(!forms.nominative||Object.entries(forms).some(([grammaticalCase,value])=>!CASES.includes(grammaticalCase)||typeof value!=="string"||!value.trim()))return{valid:false,reason:"invalid-pronoun-forms"};
+      const after=pronoun.afterPreposition;
+      if(after!==undefined&&(!after||typeof after!=="object"||Array.isArray(after)||Object.entries(after).some(([grammaticalCase,value])=>!CASES.includes(grammaticalCase)||typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-pronoun-prepositional-forms"};
+      if(![1,2,3].includes(Number(entry.person))||!["singular","plural"].includes(entry.number)||entry.gender!=null&&!["masculine","feminine","neuter"].includes(entry.gender))return{valid:false,reason:"invalid-pronoun-features"};
+    }
     if(entry.partOfSpeech==="adjective"){
       const adjective=entry.paradigm?.adjective||{};
       for(const field of ["comparative","superlative"]){
@@ -121,6 +130,10 @@
     if(forms||minor)entry.paradigm={noun:{...(forms||{}),...(minor?{minor}:{})}};
     if(options.stressSchema||options.stemAlternations||options.endingVariants)entry.paradigm={...(entry.paradigm||{}),noun:{...(entry.paradigm?.noun||{}),...(options.stressSchema?{stressSchema:options.stressSchema}:{}),...(options.stemAlternations?{stemAlternations:options.stemAlternations}:{}),...(options.endingVariants?{endingVariants:options.endingVariants}:{})}};
     if(options.numberRestriction)entry.numberRestriction=options.numberRestriction;
+    return validateLexicalEntry(entry).valid?entry:null;
+  }
+  function createPronounEntry(lemma,options={}) {
+    const entry={lemma:norm(lemma),partOfSpeech:"pronoun",person:Number(options.person),number:options.number||"singular",gender:options.gender||null,category:"personal-pronoun",paradigm:{pronoun:{...(options.forms||{}),...(options.afterPreposition?{afterPreposition:{...options.afterPreposition}}:{})}}};
     return validateLexicalEntry(entry).valid?entry:null;
   }
   function createAdjectiveEntry(lemma,options={}) {
@@ -717,6 +730,9 @@
       for(const grammaticalCase of MINOR_CASES)for(const number of ["singular","plural"]){
         const value=noun(entry,{case:grammaticalCase,number});if(value)forms.add(value);
       }
+    } else if(entry.partOfSpeech==="pronoun"){
+      for(const value of Object.values(entry.paradigm.pronoun))if(typeof value==="string")forms.add(norm(value));
+      for(const value of Object.values(entry.paradigm.pronoun.afterPreposition||{}))if(typeof value==="string")forms.add(norm(value));
     } else if(entry.partOfSpeech==="adjective"){
       for(const number of ["singular","plural"]){
         for(const grammaticalCase of CASES){
@@ -762,6 +778,9 @@
         if(noun(entry,{case:grammaticalCase,number})===surface)
           features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
       }
+    } else if(entry.partOfSpeech==="pronoun"){
+      for(const [grammaticalCase,value] of Object.entries(entry.paradigm?.pronoun||{}))if(grammaticalCase!=="afterPreposition"&&norm(value)===surface)features.push({partOfSpeech:"pronoun",case:grammaticalCase,person:entry.person,number:entry.number,gender:entry.gender});
+      for(const [grammaticalCase,value] of Object.entries(entry.paradigm?.pronoun?.afterPreposition||{}))if(norm(value)===surface)features.push({partOfSpeech:"pronoun",case:grammaticalCase,person:entry.person,number:entry.number,gender:entry.gender,afterPreposition:true});
     } else if(entry.partOfSpeech==="adjective"){
       for(const grammaticalCase of CASES){
         for(const number of ["singular","plural"]){
@@ -828,6 +847,10 @@
 
   function form(entry,features={}) {
     if(entry.partOfSpeech==="noun") return noun(entry,features);
+    if(entry.partOfSpeech==="pronoun"){
+      const p=entry.paradigm?.pronoun||{},c=features.case||"nominative";
+      return (features.afterPreposition?p.afterPreposition?.[c]:null)||p[c]||(c==="nominative"?entry.lemma:null);
+    }
     if(entry.partOfSpeech==="verb"){
       if(features.form==="participle"&&["active-present","active-past","passive-present","passive-past"].includes(features.participleForm))
         return inflectDerivedVerbForm(entry,features.participleForm,features);
@@ -885,6 +908,10 @@
           const form=noun(entry,{case:grammaticalCase,number});
           add(form,{gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
         }
+      }
+      if(entry.partOfSpeech==="pronoun"){
+        for(const [grammaticalCase,value] of Object.entries(entry.paradigm?.pronoun||{}))if(grammaticalCase!=="afterPreposition")add(value,{partOfSpeech:"pronoun",case:grammaticalCase,person:entry.person,number:entry.number,gender:entry.gender});
+        for(const [grammaticalCase,value] of Object.entries(entry.paradigm?.pronoun?.afterPreposition||{}))add(value,{partOfSpeech:"pronoun",case:grammaticalCase,person:entry.person,number:entry.number,gender:entry.gender,afterPreposition:true});
       }
       if(entry.partOfSpeech==="adjective"){
         for(const grammaticalCase of CASES){
@@ -1104,5 +1131,5 @@
       status:syntax?.status==="parsed"?"parsed":syntax?"syntax-"+syntax.status:"lexical-analysis-only"
     };
   }
-  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,parseVerbStressSchema,getVerbStressSchema:async lemma=>entryVerbStressSchema(getEntry(await lexicon(),lemma)),analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,createNounEntry,createAdjectiveEntry,createVerbEntry,validateLexicalEntry,registerLexicalEntry,unregisterLexicalEntry,deriveVerbMorphology:async lemma=>deriveVerbMorphology(getEntry(await lexicon(),lemma)),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=getEntry(await lexicon(),lemma);return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async lemma=>getEntry(await lexicon(),lemma),deriveAdverbFromAdjective:async lemma=>deriveAdverbFromAdjective(getEntry(await lexicon(),lemma))});
+  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,parseVerbStressSchema,getVerbStressSchema:async lemma=>entryVerbStressSchema(getEntry(await lexicon(),lemma)),analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,createNounEntry,createPronounEntry,createAdjectiveEntry,createVerbEntry,validateLexicalEntry,registerLexicalEntry,unregisterLexicalEntry,deriveVerbMorphology:async lemma=>deriveVerbMorphology(getEntry(await lexicon(),lemma)),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=getEntry(await lexicon(),lemma);return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async lemma=>getEntry(await lexicon(),lemma),deriveAdverbFromAdjective:async lemma=>deriveAdverbFromAdjective(getEntry(await lexicon(),lemma))});
 })();

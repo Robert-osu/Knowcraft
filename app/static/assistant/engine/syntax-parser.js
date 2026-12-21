@@ -635,7 +635,7 @@
       const addResult = async (id, verbIndex, reading, tree, consumed, roles) => {
         if (!tree || results.length >= maxCandidates * 4) return;
         const ordered = [...consumed].sort((a, b) => a - b);
-        const key = id.split("-")[0] + "|" + verbIndex + "|" + ordered.join(",");
+        const key = (id.startsWith("wh-v3-") ? "v3" : "v2") + "|" + verbIndex + "|" + ordered.join(",");
         if (seen.has(key)) return;
         seen.add(key);
         const unconsumed = tokens.map((_, index) => index).filter(index => !consumed.has(index));

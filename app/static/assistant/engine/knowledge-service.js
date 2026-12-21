@@ -1928,12 +1928,35 @@
     return { ...result, knowledgeEvidence: finalEvidence, knowledgeAnswer: answer };
   }
 
-  async function realizePlannedAnswer(result, question, knowledge) {
+  async function realizePlannedAnswer(result, question, knowledge, communicativePlan = null) {
     const answer = result?.knowledgeAnswer || {};
     const plan = answer.answerPlan || {};
     if (plan.deferredRealization !== true) return null;
 
     if (plan.type === "logical-proof") {
+      if (communicativePlan?.content?.propositions?.length
+        && communicativePlan.grounding?.status === "verified"
+        && communicativePlan.contextPolicy?.mayPresentAsFact === true) {
+        const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
+        const expectedFactIds = new Set(Array.isArray(answer.factProvenance) ? answer.factProvenance : []);
+        const realizedFactIds = Array.isArray(realized?.validation?.factIds)
+          ? realized.validation.factIds : [];
+        if (realized?.text && realizedFactIds.length
+          && realizedFactIds.every(id => expectedFactIds.has(id))) {
+          return {
+            ...realized,
+            generationMethod: "post-plan-gf-rgl-verified-proposition-realization",
+            questionType: answer.questionType || "logical-proof",
+            factProvenance: [...new Set(realizedFactIds)],
+            answerPlan: { ...plan, deferredRealization: false },
+            validation: {
+              status: "verified",
+              reason: "typed-propositions-realized-from-verified-proof-facts",
+              checkedAssertions: realizedFactIds.length
+            }
+          };
+        }
+      }
       const realized = await root.responseRealizer?.realizeLogicalProof(
         plan.proofTree,
         realizeLogicAtom,

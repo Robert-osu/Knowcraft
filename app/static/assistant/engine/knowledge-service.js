@@ -2074,6 +2074,101 @@
     };
   }
 
+
+  async function researchArgumentationGaps(argumentationMap, gapAnalysis, research, question) {
+    if (argumentationMap?.schema !== "knowcraft.argumentation-map"
+      || !Array.isArray(gapAnalysis?.gaps) || !gapAnalysis.gaps.length || typeof fetch !== "function") {
+      return { attempted: false, reason: "no-actionable-argumentation-gaps", steps: [] };
+    }
+    const previousRevisions = Array.isArray(argumentationMap.revisionHistory) ? argumentationMap.revisionHistory : [];
+    const snapshot = {
+      revision: Number(argumentationMap.revision || 1),
+      answerFactIds: [...(argumentationMap.answerFactIds || [])],
+      gapSummary: { count: gapAnalysis.gaps.length, kinds: [...new Set(gapAnalysis.gaps.map(gap => gap.kind))] },
+      nodes: (argumentationMap.nodes || []).slice(0, 160).map(node => ({ ...node })),
+      edges: (argumentationMap.edges || []).slice(0, 320).map(edge => ({ ...edge }))
+    };
+    const nodeById = new Map((argumentationMap.nodes || []).map(node => [node.id, node]));
+    const groups = [
+      { stage: "proof-premise-recovery",
+        kinds: ["answer-claim-missing-from-map","answer-claim-outside-proof-tree","logical-operator-without-premises","hypothesis-insufficient-premises","hypothesis-premise-not-verified","dangling-map-edge"],
+        terms: ["проверенные предпосылки","логические основания","источники фактов","правила вывода"] },
+      { stage: "causal-chain-recovery",
+        kinds: ["causal-chain-incomplete","causal-link-node-missing"],
+        terms: ["явная причинная связь","событие причина следствие","подтверждающие источники"] },
+      { stage: "claim-verification-recovery",
+        kinds: ["answer-claim-not-marked-verified"],
+        terms: ["статус проверки факта","подтверждение или опровержение","источники метод дата"] }
+    ].map(group => ({ ...group, gaps: gapAnalysis.gaps.filter(gap => group.kinds.includes(gap.kind)) }))
+      .filter(group => group.gaps.length);
+    const steps = [], addedFactIds = new Set(), addedRelationIds = new Set();
+    const queryGraph = async query => {
+      const response = await fetch("/api/knowledge-graph/query", {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, limit: 40, depth: 2, include_unverified: false })
+      });
+      if (!response.ok) throw new Error("Targeted argumentation query failed: " + response.status);
+      return response.json();
+    };
+    const mergeUnique = (target, incoming) => {
+      const byId = new Map((target || []).filter(item => item?.id).map(item => [item.id, item]));
+      for (const item of incoming || []) if (item?.id && !byId.has(item.id)) byId.set(item.id, item);
+      return [...byId.values()];
+    };
+    for (const group of groups.slice(0, 2)) {
+      const targetNodes = [...new Set(group.gaps.flatMap(gap => gap.nodeIds || []))]
+        .map(id => nodeById.get(id)).filter(Boolean);
+      const labels = [...new Set(targetNodes.map(node => String(node.label || "").trim())
+        .filter(label => label && !/^Утверждение |^Основание /u.test(label)))].slice(0, 4);
+      const query = [...new Set([...(labels.length ? labels : [String(question || "").trim()]), ...group.terms])]
+        .filter(Boolean).join(" ").slice(0, 950);
+      const step = { stage: group.stage, triggeredByGapIds: group.gaps.map(gap => gap.id),
+        targetNodeIds: [...new Set(group.gaps.flatMap(gap => gap.nodeIds || []))], query, status: "pending" };
+      if (!query.trim()) { step.status = "skipped"; step.reason = "no-grounded-query-terms"; steps.push(step); continue; }
+      try {
+        const incoming = await queryGraph(query);
+        const verifiedFacts = (incoming.facts || []).filter(fact => fact?.id && fact.status === "verified");
+        const verifiedGraph = { ...incoming, facts: verifiedFacts,
+          relations: (incoming.relations || []).filter(item => item?.id && item.status === "verified") };
+        const candidateMap = buildArgumentationMap({ factProvenance: [], answerPlan: {} },
+          { graph: verifiedGraph, research: { steps: [] } });
+        const beforeNodes = new Set((argumentationMap.nodes || []).map(node => node.id));
+        const beforeEdges = new Set((argumentationMap.edges || []).map(edge => edge.id));
+        argumentationMap.nodes = mergeUnique(argumentationMap.nodes, candidateMap.nodes).slice(0, 160);
+        argumentationMap.edges = mergeUnique(argumentationMap.edges, candidateMap.edges)
+          .filter(edge => argumentationMap.nodes.some(node => node.id === edge.from)
+            && argumentationMap.nodes.some(node => node.id === edge.to)).slice(0, 320);
+        const facts = verifiedFacts.map(fact => fact.id);
+        const relations = verifiedGraph.relations.map(relation => relation.id);
+        facts.forEach(id => addedFactIds.add(id)); relations.forEach(id => addedRelationIds.add(id));
+        step.status = "completed"; step.discoveredFactIds = facts; step.discoveredRelationIds = relations;
+        step.addedNodeIds = argumentationMap.nodes.filter(node => !beforeNodes.has(node.id)).map(node => node.id);
+        step.addedEdgeIds = argumentationMap.edges.filter(edge => !beforeEdges.has(edge.id)).map(edge => edge.id);
+        step.marginalGain = facts.length + relations.length + step.addedNodeIds.length + step.addedEdgeIds.length;
+        step.matchedNodeIds = (incoming.matched_nodes || []).map(node => node.id).filter(Boolean);
+        step.note = "Добавлены только записи со статусом verified. Это исследовательские кандидаты, не включённые автоматически в provenance ответа.";
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Gap-directed research failed:", group.stage, error);
+        step.status = "failed"; step.reason = String(error?.message || "query-failed");
+      }
+      steps.push(step);
+    }
+    argumentationMap.revisionHistory = [...previousRevisions, snapshot].slice(-4);
+    const changed = steps.some(step => step.status === "completed" && step.marginalGain > 0);
+    argumentationMap.revision = snapshot.revision + (changed ? 1 : 0);
+    argumentationMap.researchHistory = [...(argumentationMap.researchHistory || []), ...steps].slice(-12);
+    const result = { attempted: true,
+      queryCount: steps.filter(step => ["completed","failed"].includes(step.status)).length,
+      steps, addedFactIds: [...addedFactIds], addedRelationIds: [...addedRelationIds],
+      answerFactIdsUnchanged: true, conclusionsRewritten: false };
+    if (research && typeof research === "object") {
+      research.gapDirected = result; research.steps = [...(research.steps || []), ...steps];
+      research.finalFactIds = [...new Set([...(research.finalFactIds || []), ...addedFactIds])];
+      research.finalRelationIds = [...new Set([...(research.finalRelationIds || []), ...addedRelationIds])];
+    }
+    return result;
+  }
+
   async function buildGraphCandidateAnswer(question, retrieval, context = {}) {
     const graph = retrieval?.graph;
     if (!graph?.facts?.length) return null;
@@ -3076,6 +3171,7 @@
     loadVerificationEvidenceSummary,
     loadFactEvidenceQuality,
     assessAnswerEvidenceQuality,
+    researchArgumentationGaps,
     searchDialogueClaims,
     loadSkillDefinitions,
     loadPlayerSkills,

@@ -2343,9 +2343,9 @@ function mkDet(lemma, options = {}) {
     return node("S",{...first,subordinateClause:Object.freeze({sentence:second,subordinator:subordinator.text})});
   }
 
-  function mkRelS(sentence, relativeSentence) {
-    if (sentence?.category !== "S" || relativeSentence?.category !== "RS") return null;
-    return node("S", { ...sentence, relativeSentence });
+  function mkRelS(sentence,relativeSentence) {
+    if(sentence?.category!=="S"||relativeSentence?.category!=="RS")return null;
+    return node("S",{...sentence,relativeSentence:Object.freeze({...relativeSentence,antecedentType:"sentence"})});
   }
 
   function mkSlashVP(subject, slash) {

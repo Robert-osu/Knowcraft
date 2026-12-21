@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 103,
+  "version": 104,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -150,7 +150,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 35,
       "lexiconEntries": 96,
-      "lexiconVersion": 33,
+      "lexiconVersion": 34,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -158,7 +158,7 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 16,
+      "version": 17,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
@@ -209,7 +209,10 @@
         "full adjective inflection by case, gender, number and animacy",
         "degree and short forms included in lexical form indexing",
         "productive full adjective inflection across hard, hard-i, soft and mixed classes",
-        "animate/inanimate accusative plural forms are generated and indexed separately"
+        "animate/inanimate accusative plural forms are generated and indexed separately",
+        "explicit full adjective case paradigms for all 21 adjective lexemes",
+        "separate explicit accusative plural forms for animate and inanimate agreement",
+        "validated lexical full-form keys for animacy-specific accusative variants"
       ],
       "adjectiveEntriesTotal": 21
     }
@@ -1029,6 +1032,18 @@
       "limitations": [
         "Irregular stem alternations, possessive adjectives and exceptions outside the four productive classes still require explicit lexical full forms.",
         "Short forms and comparative/superlative derivation remain lexically licensed; the package does not claim complete adjective morphology."
+      ]
+    },
+    {
+      "version": 103,
+      "modules": [
+        "Russian adjective morphology",
+        "Russian adjective lexical paradigms"
+      ],
+      "summary": "Added explicit full case paradigms for the 20 regular and irregular adjective lexemes, including stem-sensitive feminine and plural forms; extended full-form schema for distinct animate/inanimate accusative plural forms and corrected третий.",
+      "limitations": [
+        "Explicit adjective forms cover the current lexical inventory, not every Russian adjective; new lemmas still rely on the productive class rules or explicit overrides.",
+        "Comparative and short forms remain separately licensed lexical data."
       ]
     }
   ]

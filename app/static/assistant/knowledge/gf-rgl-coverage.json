@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 221,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=111",
+  "version": 222,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=112",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1559,6 +1559,10 @@
     {
       "version": 202,
       "summary": "Relative-adverbial parsing now preserves bounded main/relative clause alternatives and multiple antecedent candidates, prioritizing typed lexical heads; antecedent typing remains heuristic and aggregate mechanism coverage is unchanged."
+    },
+    {
+      "version": 203,
+      "summary": "Relative clause segmentation now identifies the comma attached to a supported relative marker rather than blindly using the first comma; nested and comma-less boundaries remain incomplete."
     }
   ],
   "auditCorrections": [

@@ -468,7 +468,7 @@
     );
     const finiteVerbCandidates = tokens.flatMap(token => token.candidates
       .filter(candidate => candidate.partOfSpeech === "verb"
-        && ["past", "future"].includes(candidate.features?.tense)
+        && ["present", "past", "future"].includes(candidate.features?.tense)
         && candidate.features?.form !== "imperative")
       .map(candidate => ({ token, candidate })));
     if (finiteVerbCandidates.length !== 1) return null;

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 220,
+  "version": 221,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5779,6 +5779,19 @@
       "summary": "Infinitive VP AP complement discovery now supports pre-infinitive adjective positions after the latest blocked outer-clause boundary, while retaining post-infinitive candidates. Subject, blocked/consumed-token and unconsumed-NP overlap guards prevent stealing tokens from already assigned constituents.",
       "limitations": [
         "This is bounded AP position support only; it does not infer the infinitive's controlled subject or fully inflect the adjective for its agreement and case. full-syntactic-parser remains partial."
+      ]
+    },
+    {
+      "version": 211,
+      "modules": [
+        "Syntax coverage audit",
+        "Polar questions",
+        "Relative clauses",
+        "Word order"
+      ],
+      "summary": "Reconciled the parser's aggregate known-limitations statement with packages 201–210: bounded explicit-punctuation polar questions, marker-aware relative clause boundaries, bounded relative-object/adverbial alternatives, and pre-verbal finite/infinitive PP/AP complement paths are now listed as implemented subsets.",
+      "limitations": [
+        "This is a coverage/documentation reconciliation, not a new mechanism implementation; full-syntactic-parser remains partial and aggregate weighted coverage does not change."
       ]
     }
   ]

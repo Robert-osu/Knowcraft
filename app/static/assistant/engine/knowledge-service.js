@@ -1738,7 +1738,8 @@
     if (proofTree) {
       if (context.deferRealization === true) {
         const factIds = collectProofFactIds(proofTree);
-        if (factIds.length) {
+        const proofTruth = proofFormula?.evaluation?.truth || proofTree.truth || "unknown";
+        if (factIds.length && proofTruth !== "unknown") {
           return {
             entry: null,
             knowledgeAnswer: {
@@ -1760,8 +1761,7 @@
               }
             },
             knowledgeEvidence: {
-              decision: (proofFormula?.evaluation?.truth || proofTree.truth) === "true"
-                || (proofFormula?.evaluation?.truth || proofTree.truth) === "false" ? "answer" : "unknown",
+              decision: "answer",
               confidence: null,
               reason: "logical-proof-preserved-for-content-first-realization",
               level: "unknown"
@@ -1774,7 +1774,7 @@
           proofTree,
           context.realizeLogicAtom || realizeLogicAtom
         );
-        if (logicalAnswer) {
+        if (logicalAnswer && logicalAnswer.answerPlan?.truth !== "unknown") {
           return {
             entry: null,
             knowledgeAnswer: {
@@ -1815,7 +1815,7 @@
         if (context.deferRealization === true) {
           const provenance = collectProofFactIds(questionProof);
           const grounded = provenance.length > 0 && provenance.every(id => usedFacts.has(id));
-          if (grounded) {
+          if (grounded && questionProof.truth !== "unknown") {
             return {
               entry: null,
               knowledgeAnswer: {
@@ -1840,7 +1840,7 @@
           }
         } else {
           const proofAnswer = await root.responseRealizer?.realizeLogicalProof(questionProof, realizeLogicAtom);
-          if (proofAnswer) {
+          if (proofAnswer && proofAnswer.answerPlan?.truth !== "unknown") {
             const provenance = proofAnswer.factProvenance || [];
             const grounded = provenance.length > 0 && provenance.every(id => usedFacts.has(id));
             if (grounded) {

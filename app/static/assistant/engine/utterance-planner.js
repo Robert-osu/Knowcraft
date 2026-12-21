@@ -439,6 +439,29 @@
   }
 
   async function realizeProposition(proposition, plan = null) {
+    if (proposition?.kind === "relation-proposition") {
+      if (!proposition.predicate || !proposition.subject || !proposition.object) return null;
+      const text = await realizeRelation({
+        predicate: proposition.predicate,
+        subject: proposition.subject,
+        object: proposition.object,
+        polarity: proposition.polarity || "positive",
+        punctuation: "."
+      });
+      if (!text) return null;
+      return {
+        text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + ".",
+        generated: true,
+        generationMethod: "gf-rgl-typed-relation-proposition",
+        communicativePlan: plan,
+        validation: {
+          status: "typed-syntax-realized",
+          propositionKind: proposition.kind,
+          predicate: proposition.predicate,
+          factId: proposition.factId || null
+        }
+      };
+    }
     if (proposition?.kind !== "verbal-proposition") return null;
     const grammar = root.russianGrammar;
     const syntax = root.syntaxGenerator;
@@ -500,7 +523,26 @@
 
   async function realizeCommunicativePlan(plan) {
     if (plan?.schema !== "knowcraft.communicative-content-plan") return null;
-    if (plan.content?.proposition?.kind === "verbal-proposition") return realizeProposition(plan.content.proposition, plan);
+    if (plan.content?.proposition?.kind) return realizeProposition(plan.content.proposition, plan);
+    if (Array.isArray(plan.content?.propositions) && plan.content.propositions.length) {
+      const realized = [];
+      for (const proposition of plan.content.propositions) {
+        const item = await realizeProposition(proposition, plan);
+        if (!item?.text) return null;
+        realized.push(item.text);
+      }
+      return {
+        text: realized.join(" "),
+        generated: true,
+        generationMethod: "gf-rgl-typed-proposition-set",
+        communicativePlan: plan,
+        validation: {
+          status: "typed-syntax-realized",
+          propositionCount: realized.length,
+          factIds: plan.content.propositions.map(item => item.factId).filter(Boolean)
+        }
+      };
+    }
     if (plan.content?.category !== "interjection") return null;
 
     const morphology = root.morphologyEngine;

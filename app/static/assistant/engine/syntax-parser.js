@@ -630,73 +630,93 @@
       return finishWhParses(results,"wh-subject-partial");
     }
     if (wh.role === "object") {
-      for (let verbIndex = 1; verbIndex < tokens.length; verbIndex++) {
+      const results = [], seen = new Set();
+      const maxCandidates = Math.max(1, Math.min(24, Number(options.maxParses) || 8));
+      const addResult = async (id, verbIndex, reading, tree, consumed, roles) => {
+        if (!tree || results.length >= maxCandidates * 4) return;
+        const ordered = [...consumed].sort((a, b) => a - b);
+        const key = id.split("-")[0] + "|" + verbIndex + "|" + ordered.join(",");
+        if (seen.has(key)) return;
+        seen.add(key);
+        const unconsumed = tokens.map((_, index) => index).filter(index => !consumed.has(index));
+        const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
+        results.push({ id, score: consumed.size / tokens.length, tree, surface: surface || null,
+          roles, consumedTokenIndexes: ordered, unconsumedTokenIndexes: unconsumed });
+      };
+
+      for (let verbIndex = 1; verbIndex < tokens.length && results.length < maxCandidates * 4; verbIndex++) {
         for (const reading of candidateSets[verbIndex]) {
           if (!finiteVerbReading(reading)) continue;
           const verb = await buildVerb(reading.lemma, grammar, morphology, reading.features);
-          if(verb?.category==="V3"){
-            const frames=verb.complements||[];
-            const gapIndex=frames.findIndex(frame=>frame.case===wh.grammaticalCase&&!frame.preposition);
-            if(gapIndex>=0&&frames.length===2){
-              const otherIndex=gapIndex===0?1:0,otherFrame=frames[otherIndex];
-              if(!otherFrame.preposition){
-                const subjects=nps.filter(np=>np.grammaticalCase==="nominative")
-                  .map(np=>({...np,agreement:agreementScore(np,reading.features)}))
-                  .filter(np=>np.agreement>-1)
-                  .sort((left,right)=>right.agreement-left.agreement||Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex));
-                for(const subject of subjects.slice(0,4)){
-                  const otherNps=nps.filter(np=>np.grammaticalCase===otherFrame.case&&!overlaps(np,subject.start,subject.end))
-                    .sort((left,right)=>Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex)||right.score-left.score);
-                  for(const other of otherNps.slice(0,4)){
-                    const slash=gapIndex===0?grammar.mkSlash3V3(verb,other.tree):grammar.mkSlash2V3(verb,other.tree);
-                    const clauseSlash=slash&&grammar.mkSlashVP(subject.tree,slash);
-                    const question=clauseSlash&&grammar.mkQuestSlash(ip,clauseSlash);
-                    const tense=tenseAndPolarity(reading.features);
-                    const tree=question&&tense?grammar.mkUseQCl(tense.temp,tense.polarity,question):null;
-                    if(!tree)continue;
-                    const consumed=new Set([0,verbIndex]);
-                    for(let index=subject.start;index<=subject.end;index++)consumed.add(index);
-                    for(let index=other.start;index<=other.end;index++)consumed.add(index);
-                    const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.has(index));
-                    const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
-                    return{type:"SyntaxParse",version:1,status:unconsumed.length?"partial":"parsed",
-                      parses:[{id:"wh-v3-"+first,score:consumed.size/tokens.length,tree,surface:surface||null,
-                        roles:[{role:"wh-object",tokenStart:0,tokenEnd:0},{role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex},
-                          {role:"subject",tokenStart:subject.start,tokenEnd:subject.end},{role:"explicit-complement",tokenStart:other.start,tokenEnd:other.end}],
-                        consumedTokenIndexes:[...consumed].sort((a,b)=>a-b),unconsumedTokenIndexes:unconsumed}],
-                      diagnostics:unconsumed.length?["wh-v3-partial"]:[],latticeVersion:lattice.version};
+          if (verb?.category === "V3") {
+            const frames = verb.complements || [];
+            const gapIndex = frames.findIndex(frame => frame.case === wh.grammaticalCase && !frame.preposition);
+            if (gapIndex >= 0 && frames.length === 2) {
+              const otherFrame = frames[gapIndex === 0 ? 1 : 0];
+              if (!otherFrame.preposition) {
+                const subjects = nps.filter(np => np.grammaticalCase === "nominative")
+                  .map(np => ({ ...np, agreement: agreementScore(np, reading.features) }))
+                  .filter(np => np.agreement > -1)
+                  .sort((left, right) => right.agreement - left.agreement
+                    || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex));
+                for (const subject of subjects.slice(0, 4)) {
+                  const otherNps = nps.filter(np => np.grammaticalCase === otherFrame.case
+                    && !overlaps(np, subject.start, subject.end))
+                    .sort((left, right) => Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex)
+                      || right.score - left.score);
+                  for (const other of otherNps.slice(0, 4)) {
+                    const slash = gapIndex === 0
+                      ? grammar.mkSlash3V3(verb, other.tree) : grammar.mkSlash2V3(verb, other.tree);
+                    const clauseSlash = slash && grammar.mkSlashVP(subject.tree, slash);
+                    const question = clauseSlash && grammar.mkQuestSlash(ip, clauseSlash);
+                    const tense = tenseAndPolarity(reading.features);
+                    const tree = question && tense
+                      ? grammar.mkUseQCl(tense.temp, tense.polarity, question) : null;
+                    const consumed = new Set([0, verbIndex]);
+                    for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
+                    for (let index = other.start; index <= other.end; index++) consumed.add(index);
+                    await addResult("wh-v3-" + first + "-" + verbIndex + "-" + subject.start + "-" + other.start,
+                      verbIndex, reading, tree, consumed, [
+                        { role: "wh-object", tokenStart: 0, tokenEnd: 0 },
+                        { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex },
+                        { role: "subject", tokenStart: subject.start, tokenEnd: subject.end },
+                        { role: "explicit-complement", tokenStart: other.start, tokenEnd: other.end }
+                      ]);
+                    if (results.length >= maxCandidates * 4) break;
                   }
+                  if (results.length >= maxCandidates * 4) break;
                 }
               }
             }
           }
+
           if (verb?.category !== "V2") continue;
           const slash = grammar.mkSlashV2a(verb);
           if (!slash) continue;
           const subjects = nps.filter(np => np.grammaticalCase === "nominative")
             .map(np => ({ ...np, agreement: agreementScore(np, reading.features) }))
             .filter(np => np.agreement > -1)
-            .sort((left, right) => right.agreement - left.agreement || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex));
+            .sort((left, right) => right.agreement - left.agreement
+              || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex));
           for (const subject of subjects.slice(0, 4)) {
             const clauseSlash = grammar.mkSlashVP(subject.tree, slash);
             const question = clauseSlash && grammar.mkQuestSlash(ip, clauseSlash);
             const tense = tenseAndPolarity(reading.features);
             const tree = question && tense ? grammar.mkUseQCl(tense.temp, tense.polarity, question) : null;
-            if (!tree) continue;
             const consumed = new Set([0, verbIndex]);
             for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
-            const unconsumed = tokens.map((_, index) => index).filter(index => !consumed.has(index));
-            const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
-            return { type: "SyntaxParse", version: 1, status: unconsumed.length ? "partial" : "parsed",
-              parses: [{ id: "wh-object-" + first, score: consumed.size / tokens.length, tree, surface: surface || null,
-                roles: [{ role: "wh-object", tokenStart: 0, tokenEnd: 0 },
-                  { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex },
-                  { role: "subject", tokenStart: subject.start, tokenEnd: subject.end }],
-                consumedTokenIndexes: [...consumed].sort((a,b)=>a-b), unconsumedTokenIndexes: unconsumed }],
-              diagnostics: unconsumed.length ? ["wh-object-partial"] : [], latticeVersion: lattice.version };
+            await addResult("wh-object-" + first + "-" + verbIndex + "-" + subject.start,
+              verbIndex, reading, tree, consumed, [
+                { role: "wh-object", tokenStart: 0, tokenEnd: 0 },
+                { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex },
+                { role: "subject", tokenStart: subject.start, tokenEnd: subject.end }
+              ]);
+            if (results.length >= maxCandidates * 4) break;
           }
+          if (results.length >= maxCandidates * 4) break;
         }
       }
+      return finishWhParses(results, "wh-object-partial");
     }
     return null;
   }

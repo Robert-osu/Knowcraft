@@ -941,16 +941,27 @@ def ensure_semantic_node(db: Session, node_id: str, node_type: str, name: str,
         })
     else:
         current_metadata = load_json(node.metadata_json, {})
-        if current_metadata.get("knowledge_graph_import") and (
-            node.name != (name or node_id)[:300] or node.node_type != node_type
-        ):
-            previous_state = {"name": node.name, "node_type": node.node_type}
-            node.name = (name or node_id)[:300]
-            node.node_type = node_type
-            node.updated_at = timestamp
-            record_revision(db, "node", node_id, "update", {
-                "previous": previous_state, "name": node.name, "node_type": node.node_type,
-            })
+        if current_metadata.get("knowledge_graph_import"):
+            next_name = (name or node_id)[:300]
+            next_metadata = {**current_metadata, **metadata}
+            changed = (
+                node.name != next_name
+                or node.node_type != node_type
+                or current_metadata != next_metadata
+            )
+            if changed:
+                previous_state = {
+                    "name": node.name, "node_type": node.node_type,
+                    "metadata": current_metadata,
+                }
+                node.name = next_name
+                node.node_type = node_type
+                node.metadata_json = dump_json(next_metadata)
+                node.updated_at = timestamp
+                record_revision(db, "node", node_id, "update", {
+                    "previous": previous_state, "name": node.name,
+                    "node_type": node_type, "metadata": next_metadata,
+                })
     return node
 
 
@@ -1090,6 +1101,42 @@ def import_semantic_terms(db: Session, parent_id: str, value: Any, relation_pref
         import_semantic_terms(db, parent_id, entity, f"{relation_prefix}:participant:{index}",
                               provenance, status, timestamp)
 
+def set_event_proposition_reference(db: Session, event_node: GraphNode,
+                                    fact: GraphFact, timestamp: str) -> None:
+    """Attach an explicitly designated proposition fact to its event node."""
+    if event_node.node_type != "event" or fact.subject_id != event_node.id:
+        return
+    if fact.predicate == "causes":
+        return
+    metadata = load_json(event_node.metadata_json, {})
+    if metadata.get("event_proposition_fact_id") == fact.id:
+        return
+    previous = dict(metadata)
+    metadata["event_proposition_fact_id"] = fact.id
+    event_node.metadata_json = dump_json(metadata)
+    event_node.updated_at = timestamp
+    record_revision(db, "node", event_node.id, "link_event_proposition", {
+        "previous_metadata": previous,
+        "event_proposition_fact_id": fact.id,
+    })
+
+
+def verified_event_proposition(db: Session, event_node: GraphNode) -> GraphFact | None:
+    if event_node.node_type != "event":
+        return None
+    metadata = load_json(event_node.metadata_json, {})
+    fact_id = metadata.get("event_proposition_fact_id")
+    if not isinstance(fact_id, str) or not fact_id:
+        return None
+    fact = db.get(GraphFact, fact_id)
+    if (
+        fact is None or fact.status != "verified" or fact.valid_to is not None
+        or fact.subject_id != event_node.id or fact.predicate == "causes"
+    ):
+        return None
+    return fact
+
+
 def initialize_knowledge_graph() -> None:
     """Import existing assistant knowledge once, without overwriting graph edits."""
     from .database import SessionLocal
@@ -1228,9 +1275,14 @@ def initialize_knowledge_graph() -> None:
             if status not in ALLOWED_STATUSES:
                 status = "unverified"
             properties = dict(facts.get("properties") or {})
-            for atomic_fact in entry.get("atomicFacts") or []:
-                if not isinstance(atomic_fact, dict):
-                    continue
+            atomic_facts = [
+                item for item in (entry.get("atomicFacts") or [])
+                if isinstance(item, dict)
+            ]
+            # Event descriptions must be imported before explicit causal edges,
+            # regardless of their order in the source entry.
+            atomic_facts.sort(key=lambda item: item.get("eventProposition") is not True)
+            for atomic_fact in atomic_facts:
                 predicate = str(atomic_fact.get("predicate") or "").strip()
                 value = atomic_fact.get("object")
                 atomic_id = str(atomic_fact.get("id") or "")
@@ -1264,6 +1316,25 @@ def initialize_knowledge_graph() -> None:
                      "atomic_fact_id": atomic_id, "semantic_id": str(object_key)},
                     timestamp,
                 )
+                is_event_proposition = atomic_fact.get("eventProposition") is True
+                if is_event_proposition and (
+                    subject_node.node_type != "event" or predicate == "causes"
+                ):
+                    continue
+                if predicate == "causes":
+                    if (
+                        subject_node.node_type != "event"
+                        or object_node.node_type != "event"
+                        or is_event_proposition
+                    ):
+                        continue
+                    cause_fact = verified_event_proposition(db, subject_node)
+                    effect_fact = verified_event_proposition(db, object_node)
+                    if (
+                        cause_fact is None or effect_fact is None
+                        or cause_fact.id == effect_fact.id
+                    ):
+                        continue
                 provenance = {"type": "knowledge-base", "entry_id": entry.get("id"),
                               "atomic_fact_id": atomic_id}
                 ensure_semantic_relation(
@@ -1283,6 +1354,8 @@ def initialize_knowledge_graph() -> None:
                     and load_json(existing.value_json) == {"object_node_id": object_node_id}
                     and existing.status == status
                 ):
+                    if is_event_proposition:
+                        set_event_proposition_reference(db, subject_node, existing, timestamp)
                     continue
                 operation = "update" if existing else "import"
                 if existing:
@@ -1298,12 +1371,16 @@ def initialize_knowledge_graph() -> None:
                     existing.valid_to = None
                     existing.supersedes_id = None
                 else:
-                    db.add(GraphFact(
+                    imported_fact = GraphFact(
                         logical_key=logical_key, subject_id=subject_node_id, predicate=predicate,
                         value_json=dump_json({"object_node_id": object_node_id}), status=status,
                         confidence=1.0 if status == "verified" else 0.0,
                         source_json=dump_json(provenance), context_json="{}", recorded_at=timestamp,
-                    ))
+                    )
+                    db.add(imported_fact)
+                    db.flush()
+                if is_event_proposition:
+                    set_event_proposition_reference(db, subject_node, existing or imported_fact, timestamp)
                 record_revision(db, "fact", logical_key, operation, {
                     "subject_id": subject_node_id, "predicate": predicate,
                     "value": {"object_node_id": object_node_id}, "status": status,

@@ -1,5 +1,5 @@
 {
-  "version": 54,
+  "version": 55,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -777,7 +777,10 @@
             "present3sg": "разберётся",
             "conjugation": "I'",
             "pastStem": "разобра",
-            "imperativeStem": "разберись"
+            "imperativeStem": "разберись",
+            "derivatives": {
+              "gerundPerfective": "разобравшись"
+            }
           },
           "imperative": {
             "singular": "разберись",
@@ -802,7 +805,10 @@
             "present3sg": "освоится",
             "conjugation": "II",
             "pastStem": "освои",
-            "imperativeStem": "освойся"
+            "imperativeStem": "освойся",
+            "derivatives": {
+              "gerundPerfective": "освоившись"
+            }
           },
           "imperative": {
             "singular": "освойся",

@@ -1,5 +1,5 @@
 {
-  "version": 63,
+  "version": 64,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -439,7 +439,12 @@
       "partOfSpeech": "noun",
       "gender": "feminine",
       "nounClass": "feminine-a",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "шаг",
@@ -484,7 +489,12 @@
       "partOfSpeech": "noun",
       "gender": "feminine",
       "nounClass": "feminine-a",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "факт",
@@ -492,7 +502,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-hard",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "выполнение",
@@ -1813,7 +1828,12 @@
       "category": "general",
       "gender": "feminine",
       "nounClass": "feminine-a",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "студент",

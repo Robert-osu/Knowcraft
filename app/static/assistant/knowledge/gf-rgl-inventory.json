@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 232,
+  "version": 233,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5868,6 +5868,16 @@
       "summary": "Annotated rock (скала) with D and студент, сканирование with A using dictionary stress tables.",
       "limitations": [
         "Stress annotation remains incomplete; homographs require separate lexical entries."
+      ]
+    },
+    {
+      "version": 223,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Added fixed stem stress A for книга, практика, механика, факт using dictionary declension tables.",
+      "limitations": [
+        "Lexical stress annotation remains incomplete."
       ]
     }
   ]

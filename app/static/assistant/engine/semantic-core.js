@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 9
+  const VERSION = 10
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -449,7 +449,7 @@
     };
   }
 
-  async function buildLexicalEventPhrase(head, tokens, grammaticalCase, endIndex = tokens.length) {
+  async function buildLexicalEventPhrase(head, tokens, grammaticalCase, endIndex = tokens.length, sourceText = "") {
     const noun = head?.candidates?.find(candidate => candidate.partOfSpeech === "noun"
       && candidate.lexicalCategory === "event"
       && ((candidate.features?.cases || []).includes(grammaticalCase) || candidate.features?.case === grammaticalCase));
@@ -493,10 +493,42 @@
     const locationAttachments = [];
     const locationTree = [];
     let attachmentCursor = head.index + 1;
+    let previousLocationAttachment = null;
     const surface = token => String(token?.surface || token?.normalized || "")
       .toLocaleLowerCase("ru").replace(/ё/g, "е");
 
     while (attachmentCursor < endIndex) {
+      const relativeToken = tokens.find(item => item.index === attachmentCursor);
+      const relativePronoun = relativeToken?.candidates?.filter(candidate =>
+        candidate.partOfSpeech === "adjective" && candidate.lemma === "который"
+        && (candidate.features?.cases || [candidate.features?.case]).includes("nominative"));
+      if (relativeToken && relativePronoun?.length) {
+        if (!previousLocationAttachment || relativePronoun.length !== 1) return null;
+        const antecedent = previousLocationAttachment.location;
+        const pronounFeatures = relativePronoun[0].features || {};
+        const between = String(sourceText).slice(antecedent.sourceSpan.end, relativeToken.span.start);
+        if (!/^\\s*,\\s*$/u.test(between)
+          || (pronounFeatures.number || "singular") !== (antecedent.number || "singular")
+          || (antecedent.gender && pronounFeatures.gender && antecedent.gender !== pronounFeatures.gender)) return null;
+        const relativeVerbToken = tokens.find(item => item.index === attachmentCursor + 1);
+        const relativeVerbs = relativeVerbToken?.candidates?.filter(candidate =>
+          candidate.partOfSpeech === "verb" && candidate.lemma === "находиться"
+          && ["present", "past"].includes(candidate.features?.tense));
+        if (!relativeVerbToken || relativeVerbs?.length !== 1) return null;
+        const verbFeatures = relativeVerbs[0].features || {};
+        if ((verbFeatures.number || "singular") !== (antecedent.number || "singular")
+          || (verbFeatures.tense === "past" && antecedent.gender && verbFeatures.gender
+            && antecedent.gender !== verbFeatures.gender)) return null;
+        previousLocationAttachment.relativeClause = {
+          type: "locative-relative-clause",
+          pronoun: { lemma: "который", surface: relativeToken.surface, sourceSpan: { ...relativeToken.span } },
+          predicate: { lemma: "находиться", surface: relativeVerbToken.surface, sourceSpan: { ...relativeVerbToken.span } },
+          antecedent: { lemma: antecedent.lemma, sourceSpan: { ...antecedent.sourceSpan } },
+          attachmentBasis: "relative-pronoun-agreement-and-explicit-locative-predicate"
+        };
+        attachmentCursor += 2;
+        continue;
+      }
       const prepToken = tokens.find(item => item.index === attachmentCursor);
       const preposition = surface(prepToken);
       const rule = preposition === "в"
@@ -570,7 +602,9 @@
         location: {
           lemma: locationNoun.lemma,
           surface: locationHead.surface,
-          sourceSpan: { ...locationHead.span }
+          sourceSpan: { ...locationHead.span },
+          number: locationNumber,
+          gender: locationGender
         },
         parentLocation: parentAttachment
           ? { lemma: parentAttachment.location.lemma, sourceSpan: { ...parentAttachment.location.sourceSpan } }
@@ -581,6 +615,7 @@
       if (parentAttachment) parentAttachment.children.push(attachment);
       else locationTree.push(attachment);
       locationAttachments.push(attachment);
+      previousLocationAttachment = attachment;
       attachmentCursor = phraseCursor + 1;
     }
     if (attachmentCursor !== endIndex) return null;
@@ -622,7 +657,7 @@
       &&hasCase(first,"nominative")&&hasCase(second,"dative")){
       const prep=tokens.find(t=>t.index===second.index-1);
       if(surface(prep)==="к"&&clean(tokens.filter(t=>t.index>=first.index&&t.index<predicateToken.index))&&clean(tokens.filter(t=>t.index>=second.index))){
-        const causePhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative",predicateToken.index),effectPhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"dative",tokens.length);
+        const causePhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative",predicateToken.index,source),effectPhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"dative",tokens.length,source);
         if(marked||(causePhrase&&effectPhrase))return claim(marked?"explicit-event-event-resultative-k-dative":"lexically-typed-event-resultative-k-dative",first,second,first.span.start,predicateToken.span.start,second.span.start,source.length,causePhrase,effectPhrase);
       }
     }
@@ -630,14 +665,14 @@
       &&hasCase(first,"nominative")&&hasCase(second,"genitive")){
       const prep=tokens.find(t=>t.index===second.index-1);
       if(surface(prep)==="из-за"&&clean(tokens.filter(t=>t.index>=second.index))&&clean(tokens.filter(t=>t.index>=first.index&&t.index<predicateToken.index))){
-        const effectPhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative",predicateToken.index),causePhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"genitive",tokens.length);
+        const effectPhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative",predicateToken.index,source),causePhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"genitive",tokens.length,source);
         if(marked||(causePhrase&&effectPhrase))return claim(marked?"explicit-event-event-cause-preposition-genitive":"lexically-typed-event-cause-preposition-genitive",second,first,second.span.start,source.length,first.span.start,predicateToken.span.start,causePhrase,effectPhrase);
       }
     }
     if(["вызывать","вызвать"].includes(predicate.lemma)&&["present","past","future"].includes(predicate.features?.tense)
       &&first.index<predicateToken.index&&predicateToken.index<second.index&&hasCase(first,"nominative")&&hasCase(second,"accusative")
       &&clean(tokens.filter(t=>t.index>=first.index&&t.index<predicateToken.index))&&clean(tokens.filter(t=>t.index>=second.index))){
-      const causePhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative",predicateToken.index),effectPhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"accusative",tokens.length);
+      const causePhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative",predicateToken.index),effectPhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"accusative",tokens.length,source);
       if(marked||(causePhrase&&effectPhrase))return claim(marked?"explicit-event-event-active-causative":"lexically-typed-event-active-causative",first,second,first.span.start,predicateToken.span.start,second.span.start,source.length,causePhrase,effectPhrase);
     }
     return null;

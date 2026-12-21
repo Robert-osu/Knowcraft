@@ -338,7 +338,7 @@
 
   function buildArgumentationThreadId(topic) {
     const normalized = String(topic || "").normalize("NFKC").toLocaleLowerCase()
-      .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().slice(0, 1000);
+      .replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 1000);
     let first = 2166136261;
     let second = 0x9e3779b9;
     for (const character of normalized) {

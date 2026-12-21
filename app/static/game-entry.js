@@ -72,7 +72,7 @@
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=thinking-ack-1");
   versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-2");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");
-  versionedScripts.push("/static/assistant/engine/command-executor.js?v=stop-command-1");
+  versionedScripts.push("/static/assistant/engine/command-executor.js?v=repeat-mining-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
   versionedScripts.push("/static/assistant/assistant.js?v=thinking-ack-1");
   versionedScripts.push("/static/new-world.js?v=mining-chat-continuity-1");

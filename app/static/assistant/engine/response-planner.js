@@ -76,5 +76,36 @@
     }, options);
   }
 
-  root.responsePlanner = Object.freeze({ plan });
+  function planActionOutcome(intent, execution = {}) {
+    if (execution.accepted !== true) {
+      return {
+        decision: "action_not_accepted",
+        act: "report-action-failure",
+        action: intent?.action || null,
+        text: ""
+      };
+    }
+    if (intent?.action === "mine") {
+      const types = intent.execution?.args?.types || [];
+      const target = types.length === 1
+        ? (types[0] === "crystal" ? "кристалл" : "скалу")
+        : "ближайший подходящий ресурс";
+      return {
+        decision: "acknowledge_action",
+        act: "acknowledge-command",
+        action: "mine",
+        taskId: execution.task?.taskId ?? null,
+        text: "Приняла. Ищу " + target + " и начинаю добычу."
+      };
+    }
+    return {
+      decision: "acknowledge_action",
+      act: "acknowledge-command",
+      action: intent?.action || null,
+      taskId: execution.task?.taskId ?? null,
+      text: "Приняла команду и передала её игровому исполнителю."
+    };
+  }
+
+  root.responsePlanner = Object.freeze({ plan, planActionOutcome });
 })();

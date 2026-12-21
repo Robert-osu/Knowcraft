@@ -51,6 +51,27 @@ The `eventProposition: true` marker is an explicit declaration that this atomic 
 
 A causal assertion is a separate atomic fact with `predicate: "causes"`, an event-typed subject, and an event-typed object. Both event nodes must already reference distinct, current, verified event-proposition facts. The importer processes event propositions before causal edges, even if the source array lists them in another order. Invalid or incomplete causal assertions are not imported as graph facts or relations.
 
+Its source representation is deliberately explicit:
+
+```json
+{
+  "id": "causal-edge-id",
+  "subject": {
+    "id": "cause-event-id",
+    "name": "Cause event",
+    "type": "event"
+  },
+  "predicate": "causes",
+  "object": {
+    "id": "effect-event-id",
+    "name": "Effect event",
+    "type": "event"
+  }
+}
+```
+
+The enclosing knowledge entry's verification status is retained for this causal fact. Marking the source entry unverified does not create a verified causal edge, even when both event descriptions are verified.
+
 The resulting graph contract is:
 
 - `GraphFact(predicate="causes")` points from the cause event node to the effect event node through `value.object_node_id`.

@@ -69,19 +69,19 @@
     if (!value) return "";
     const status = epistemic.status;
     if (status === "hypothesis" || epistemic.validHypothesisCount > 0) {
-      return /^(?:возможно|вероятно|предположительно|одна из версий)\\b/iu.test(value)
+      return /^(?:возможно|вероятно|предположительно|одна из версий)\b/iu.test(value)
         ? value : "Возможно, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
     }
     if (status === "conflicting" || epistemic.hasConflictGrounding) {
-      return /^(?:есть противоречивые сведения|свидетельства расходятся)\\b/iu.test(value)
+      return /^(?:есть противоречивые сведения|свидетельства расходятся)\b/iu.test(value)
         ? value : "Есть противоречивые сведения: " + value;
     }
     if (epistemic.hasPartialGrounding || epistemic.unknownParts > 0) {
-      return /^(?:известна часть|при этом известно|точно известно)\\b/iu.test(value)
+      return /^(?:известна часть|при этом известно|точно известно)\b/iu.test(value)
         ? value : "Известна часть сведений: " + value;
     }
     if (status === "supported") {
-      return /^(?:судя по|имеющиеся сведения|несколько свидетельств)\\b/iu.test(value)
+      return /^(?:судя по|имеющиеся сведения|несколько свидетельств)\b/iu.test(value)
         ? value : "Судя по имеющимся сведениям, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
     }
     return value;

@@ -507,7 +507,7 @@
         const antecedent = previousLocationAttachment.location;
         const pronounFeatures = relativePronoun[0].features || {};
         const between = String(sourceText).slice(antecedent.sourceSpan.end, relativeToken.span.start);
-        if (!/^\\s*,\\s*$/u.test(between)
+        if (!/^\s*,\s*$/u.test(between)
           || (pronounFeatures.number || "singular") !== (antecedent.number || "singular")
           || (antecedent.gender && pronounFeatures.gender && antecedent.gender !== pronounFeatures.gender)) return null;
         const relativeVerbToken = tokens.find(item => item.index === attachmentCursor + 1);

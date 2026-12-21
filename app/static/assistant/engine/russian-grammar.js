@@ -1704,13 +1704,13 @@
   function mkIdetCN(determiner, commonNoun) {
     if (determiner?.category !== "IDet" || commonNoun?.category !== "CN") return null;
     return node("IP", { lemma: determiner.quantifier.lemma, interrogativeDeterminer: determiner, cn: commonNoun,
-      grammaticalCase: "nominative", agreement: Object.freeze({ person: 3, number: determiner.numeral.value === 1 ? "singular" : "plural", gender: commonNoun.head.gender || "masculine" }),
+      grammaticalCase: "nominative", agreement: Object.freeze({ person: 3, number: determiner.numeral.number || (determiner.numeral.value === 1 ? "singular" : "plural"), gender: commonNoun.head.gender || "masculine" }),
       animate: commonNoun.head.animacy === "animate" });
   }
   function mkIdetIP(determiner) {
     if (determiner?.category !== "IDet") return null;
     return node("IP", { lemma: determiner.quantifier.lemma, interrogativeDeterminer: determiner,
-      grammaticalCase: "nominative", agreement: Object.freeze({ person: 3, number: determiner.numeral.value === 1 ? "singular" : "plural", gender: determiner.quantifier.gender || "masculine" }), animate: false });
+      grammaticalCase: "nominative", agreement: Object.freeze({ person: 3, number: determiner.numeral.number || (determiner.numeral.value === 1 ? "singular" : "plural"), gender: determiner.quantifier.gender || "masculine" }), animate: false });
   }
   function mkAdvIP(interrogative, adverb) {
     if (interrogative?.category !== "IP" || !["Adv", "PP"].includes(adverb?.category)) return null;

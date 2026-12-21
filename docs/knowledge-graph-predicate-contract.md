@@ -81,3 +81,22 @@ The resulting graph contract is:
 
 A user-submitted claim cannot become verified through the ordinary fact-creation endpoint. The structured knowledge-base import retains its declared review status; it does not upgrade unverified source material.
 
+## Capturing explicit causal assertions from conversation
+
+The semantic layer currently accepts one deliberately narrow construction:
+
+```
+Событие пожара вызывает событие наводнения.
+```
+
+Both event mentions must be explicitly introduced by the noun `событие`; the predicate must be a finite active form of `вызывать` or `вызвать`. Questions, negated statements, infinitives, imperatives, and incomplete event pairs are not persisted by this path. The event phrases are taken from the corrected utterance, not reconstructed from the original uncorrected input.
+
+The assistant sends the recognized structure to `POST /api/knowledge-graph/causal-claims`. That endpoint writes, in one transaction:
+
+- two event nodes;
+- one `is_a` proposition fact for each event, linked through `metadata.event_proposition_fact_id`;
+- one `causes` fact and one matching graph relation;
+- source provenance containing the corrected utterance and conversation turn ID.
+
+All facts and relations created from a conversational assertion are forced to `unverified` with zero confidence. The user message is evidence that the claim was made, not evidence that the causal relationship is true. This ingestion path does not promote claims, infer missing event descriptions, or make them eligible for verified causal answers.
+

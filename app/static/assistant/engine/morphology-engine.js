@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=54";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=55";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -118,6 +118,7 @@
     if(entry.partOfSpeech==="adjective"){
       const adjective=entry.paradigm?.adjective||{};
       const comparisonClass=adjective.comparisonClass??entry.comparisonClass;
+      if(entry.adjectiveClass!==undefined&&!["hard","hard-i","soft","mixed"].includes(entry.adjectiveClass))return{valid:false,reason:"invalid-adjective-class"};
       if(comparisonClass!==undefined&&comparisonClass!=="regular-ee")return{valid:false,reason:"invalid-adjective-comparison-class"};
       if(adjective.adverbDerivable!==undefined&&typeof adjective.adverbDerivable!=="boolean")return{valid:false,reason:"invalid-adjective-adverb-derivation"};
       for(const field of ["comparative","superlative"]){

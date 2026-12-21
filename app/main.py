@@ -13,6 +13,7 @@ import uuid
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field, field_validator
 
@@ -408,17 +409,26 @@ def get_game_skill_progress(skill_id: str, db: Session = Depends(get_db)):
 
 @app.post("/api/game/skills/{skill_id}/award")
 def award_game_skill_experience(skill_id: str, db: Session = Depends(get_db)):
-    """Award one XP for a confirmed hit on a mineable rock."""
+    """Atomically award one XP and preserve any overflow across level-ups."""
+    statement = sqlite_insert(SkillProgress).values(
+        skill_id=skill_id,
+        level=1,
+        current_xp=1,
+    ).on_conflict_do_update(
+        index_elements=[SkillProgress.skill_id],
+        set_={"current_xp": SkillProgress.current_xp + 1},
+    )
+    db.execute(statement)
+    db.flush()
+
+    # The upsert acquires SQLite's write lock before the value is read, so
+    # concurrent awards are serialized instead of overwriting one another.
+    db.expire_all()
     skill = db.get(SkillProgress, skill_id)
-    if skill is None:
-        skill = SkillProgress(skill_id=skill_id, level=1, current_xp=1)
-        db.add(skill)
-    else:
-        skill.current_xp += 1
-    required_xp = _skill_experience_required(skill.level)
-    if skill.current_xp >= required_xp:
+    while skill.current_xp >= _skill_experience_required(skill.level):
+        skill.current_xp -= _skill_experience_required(skill.level)
         skill.level += 1
-        skill.current_xp = 0
+
     db.commit()
     db.refresh(skill)
     return _skill_progress_response(skill.skill_id, skill.level, skill.current_xp)

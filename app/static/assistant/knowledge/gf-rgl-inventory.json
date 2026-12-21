@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 113,
+  "version": 114,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3582,8 +3582,8 @@
     {
       "id": "demonstrative-determiners",
       "label": "Указательные и определительные детерминативы",
-      "status": "partial",
-      "evidence": "Explicit full paradigms added for такой, весь, каждый, любой and сам; этот/тот retain dedicated complete tables. Remaining closed-class determiners and interrogative overlaps are tracked separately."
+      "status": "implemented",
+      "evidence": "All current demonstrative/definitive quantifier lexemes have full agreement paradigms: этот, тот, такой, весь, каждый, любой, сам, самый, plus possessive determiners мой/твой/наш/ваш. STRUCTURAL_WORDS this_Quant/that_Quant route to эти lexical entries; every_Det and all_Predet use the same validated inflection path."
     },
     {
       "id": "numeral-formation",
@@ -4729,6 +4729,16 @@
     {
       "version": 124,
       "correction": "QA correction: сколько now governs genitive plural in nominative/accusative but agrees with oblique case in dative/instrumental/prepositional; IDet with NumSg/NumPl and no numeric value no longer attempts to inflect NaN."
+    },
+    {
+      "version": 125,
+      "modules": [
+        "Demonstrative and definitive determiners"
+      ],
+      "summary": "Added full six-case adjective paradigms for этот and тот, completing the current demonstrative/definitive determiner set alongside такой, весь, каждый, любой and сам. Promoted demonstrative-determiners.",
+      "limitations": [
+        "The broader Quant inventory (indefinite, negative and collective quantifiers) remains partial and is tracked separately."
+      ]
     }
   ]
 }

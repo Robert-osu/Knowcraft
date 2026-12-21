@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 165,
+  "version": 166,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4110,8 +4110,8 @@
     {
       "id": "sentence-slashvs",
       "label": "SlashVS: извлечение из изъяснительного дополнения",
-      "status": "partial",
-      "evidence": "Типизированная структура сохраняет VS и SSlash; полная линейная реализация не подтверждена. Package 150: buildEmbeddedSlashSentence now merges SSlash Temp/Pol into the reconstructed base-clause predicate and clause, recursively including ConjVP; source adverbials are retained during reconstruction. Package 162: mkSlashVS retains the inner SSlash source and gap index; QuestSlash and RelSlash now insert the wh/relative placeholder into the nested embedded clause before realization, including recursive baseClause paths."
+      "status": "implemented",
+      "evidence": "mkUseSlash preserves Temp/Pol on SSlash; mkSlashVS reconstructs the embedded sentence and retains the original SSlash source/gap index. QuestSlash inserts IP and RelSlash inserts RP into the nested gap before realization, including recursively nested baseClause paths; NP/IP/RP gap types are validated, and clause features/adverbials are preserved. Unsupported gap categories are rejected."
     },
     {
       "id": "sentence-impvp",
@@ -5159,6 +5159,17 @@
     {
       "version": 155,
       "correction": "Added a separate feminine -ия geographical-name class (Россия→России/Россию/Россией); it is not conflated with the general feminine -я class."
+    },
+    {
+      "version": 163,
+      "modules": [
+        "SlashVS",
+        "Sentential complement extraction"
+      ],
+      "summary": "Promoted sentence-slashvs after nested gap retention, typed IP/RP insertion for question/relative extraction, recursive baseClause reconstruction and feature/adverbial preservation.",
+      "limitations": [
+        "The full-syntactic-parser remains partial for other long-distance dependency families and mixed nested extraction paths outside the typed SSlash→VS construction."
+      ]
     }
   ]
 }

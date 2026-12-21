@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 128,
+  "version": 129,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3505,7 +3505,7 @@
       "id": "adjective-agreement",
       "label": "Согласование прилагательного по роду, числу и падежу",
       "status": "implemented",
-      "evidence": "morphology-engine.js: four productive declension classes plus explicit full paradigms for all 38 adjective lexemes; agreement covers gender, number, six cases and distinct animate/inanimate accusative forms. Generation, featuresForForm and analyzeWord share the same agreement path; syncretic accusative readings now preserve both animacy values instead of overwriting one."
+      "evidence": "The current 80 adjective lexemes comprise 43 explicit full paradigms and 37 validated class-based ordinal adjectives; morphology-engine.js supports hard/hard-i/soft/mixed classes, six cases, gender/number and animate/inanimate accusative. Generation, featuresForForm and analyzeWord share the same agreement path."
     },
     {
       "id": "adjective-long-short",
@@ -3685,7 +3685,7 @@
       "id": "adjective-form-analysis",
       "label": "Генерация и морфологический анализ полных форм прилагательных",
       "status": "implemented",
-      "evidence": "morphology-engine.js: generateForms, analyzeWord and featuresForForm index full adjective paradigms and preserve animate/inanimate accusative features in singular and plural; possessive stem alternations are explicit lexical forms."
+      "evidence": "morphology-engine.js generateForms, featuresForForm and analyzeWord index all 43 explicit adjective paradigms plus 37 class-generated ordinal adjective paradigms; accusative animacy readings are preserved for both singular and plural."
     },
     {
       "id": "syncretic-morphology-analysis",
@@ -3967,7 +3967,7 @@
       "id": "adjective-ap-agreement",
       "label": "Согласование AP по роду, числу, падежу и одушевлённости",
       "status": "implemented",
-      "evidence": "All 43 current adjective lexemes have validated full six-case paradigms; syntax-generator.js passes head-NP gender, number, case and animacy into realizeAP, and morphology-engine.js selects explicit animate/inanimate accusative forms. Coordinated AP and comparative AP share the same feature frame; missing or unlicensed forms return null rather than defaulting to nominative."
+      "evidence": "All 80 current adjective lexemes have either explicit full paradigms (43) or validated productive classes (37 ordinal forms); syntax-generator.js passes head-NP gender, number, case and animacy into realizeAP, which selects explicit animate/inanimate accusative forms or the licensed productive class."
     },
     {
       "id": "adjective-a2-complement-government",
@@ -4893,6 +4893,10 @@
       "limitations": [
         "Ordinal values whose compound scale group is outside the supported multiplier table return no form rather than an invented compound."
       ]
+    },
+    {
+      "version": 139,
+      "correction": "Updated adjective coverage evidence after adding 37 class-based ordinal adjective entries: total 80 adjectives = 43 explicit full paradigms + 37 validated productive hard-class ordinals."
     }
   ]
 }

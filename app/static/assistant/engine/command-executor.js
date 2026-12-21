@@ -125,7 +125,9 @@
         clearActiveTask();
         const details = result.result || {};
         if (result.action === "mine" && details.mined) {
-          respondForTask(taskRequestId, "Готово! Ресурс добыт.");
+          respondForTask(taskRequestId, "Готово! Ресурс добыт.", {
+            act: "action-completion", topic: "gameplay"
+          });
         } else if ((result.action === "move_to" || result.action === "go_to_location") && details.reached) {
           const movement = details.movement || details;
           const location = details.location;
@@ -163,7 +165,9 @@
         });
         respondForTask(taskRequestId, diagnostic
           ? diagnostic.summary + " " + diagnostic.userInstruction + " Код: " + diagnostic.code + "."
-          : "Не удалось выполнить команду. Проверь, что цель доступна, и повтори действие.");
+          : "Не удалось выполнить команду. Проверь, что цель доступна, и повтори действие.", {
+            act: "action-failure", topic: "gameplay"
+          });
       }
     }
 

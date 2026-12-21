@@ -73,9 +73,25 @@
       direct: "непосредственное наблюдение или измерение",
       firsthand_report: "свидетельства из первых рук",
       secondhand_report: "пересказ из вторых рук",
-      inference: "выводы",
+      inference: "выводы, а не непосредственные наблюдения",
       hearsay: "непроверенные пересказы"
     };
+    const sourceTypeLabels = {
+      expert_assessment: "экспертная оценка",
+      expert_report: "экспертное заключение",
+      scientific_publication: "научная публикация",
+      official_document: "официальный документ",
+      primary_document: "первичный документ",
+      news_report: "сообщение СМИ",
+      unverified_hypothesis: "неподтверждённое предположение",
+      hypothesis: "гипотеза, не являющаяся установленным фактом"
+    };
+    const sourceTypeDescriptions = Object.entries(summary.sourceTypes || {})
+      .filter(([key, count]) => sourceTypeLabels[key] && count > 0)
+      .map(([key, count]) => count + ": " + sourceTypeLabels[key]);
+    if (sourceTypeDescriptions.length) {
+      parts.push("по заявленному типу источника: " + sourceTypeDescriptions.join(", "));
+    }
     const directness = Object.entries(summary.directness || {})
       .filter(([key, count]) => directnessLabels[key] && count > 0)
       .map(([key, count]) => count + ": " + directnessLabels[key]);

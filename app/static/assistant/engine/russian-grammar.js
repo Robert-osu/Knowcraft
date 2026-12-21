@@ -2361,36 +2361,46 @@ function mkDet(lemma, options = {}) {
     const slash = mkVPSlashPrep(clause.predicate, preposition);
     return slash ? node("ClSlash", { subject: clause.subject, slash, features: clause.features, slashKind: "prepositional" }) : null;
   }
-  function buildEmbeddedSlashSentence(sentenceSlash) {
-    const source = sentenceSlash?.source;
-    if (source?.category !== "ClSlash") return null;
+  function buildEmbeddedSlashSentence(sentenceSlash,gapFill=null) {
+    const source=sentenceSlash?.source;
+    if(source?.category!=="ClSlash")return null;
     if(source.baseClause?.category==="Cl"){
-      const base=source.baseClause,predicate=base.predicate;
-      const features=sentenceSlash.features||{};
-      const adverbials=[...(predicate?.adverbials||[]),...(source.adverbials||[])];
+      const base=source.baseClause,predicate=base.predicate,features=sentenceSlash.features||{};
       let nextPredicate=predicate;
-      if(["VP","ConjVP"].includes(predicate?.category))nextPredicate=applyClauseFeatures(predicate,features);
+      if(source.embeddedSentenceSlash){
+        const embedded=buildEmbeddedSlashSentence(source.embeddedSentenceSlash,gapFill);
+        if(!embedded||predicate?.category!=="VP")return null;
+        const index=Number.isInteger(source.embeddedComplementIndex)?source.embeddedComplementIndex:0;
+        const complements=(predicate.complements||[]).slice();
+        if(index<0||index>=complements.length)return null;
+        complements[index]=embedded;
+        nextPredicate={...predicate,complements:Object.freeze(complements)};
+      }
+      if(["VP","ConjVP"].includes(nextPredicate?.category))nextPredicate=applyClauseFeatures(nextPredicate,features);
       if(["VP","ConjVP"].includes(predicate?.category)&&!nextPredicate)return null;
-      if(nextPredicate?.category==="VP"||nextPredicate?.category==="ConjVP")nextPredicate=applyClauseAdverbials(nextPredicate,source.adverbials||[]);
+      if(["VP","ConjVP"].includes(nextPredicate?.category))nextPredicate=applyClauseAdverbials(nextPredicate,source.adverbials||[]);
       const clauseFeatures=mergeFeatures(base.features||{},features);
       if(!clauseFeatures)return null;
       return node("S",{clause:{...base,predicate:nextPredicate,features:clauseFeatures},features:clauseFeatures});
     }
-    const slash = source.slash;
-    if (!source.subject || !slash?.verb) return null;
-    const frames = slash.verb.complements || [];
-    const gapIndex = Number.isInteger(slash.gapIndex) ? slash.gapIndex : 0;
-    if (gapIndex < 0 || gapIndex >= frames.length) return null;
-    const complements = Array.from({ length: frames.length }, (_, index) => slash.complements?.[index] || null);
-    complements[gapIndex] = null;
-    const features = sentenceSlash.features || slash.features || {};
-    const predicate = node("VP", {
-      verb: slash.verb, complements: Object.freeze(complements),
-      adverbials:Object.freeze([...(slash.adverbials||[]),...(source.adverbials||[])]),
-      features
+    const slash=source.slash;
+    if(!source.subject||!slash?.verb)return null;
+    const frames=slash.verb.complements||[];
+    const gapIndex=Number.isInteger(slash.gapIndex)?slash.gapIndex:0;
+    if(gapIndex<0||gapIndex>=frames.length)return null;
+    const complements=Array.from({length:frames.length},(_,index)=>slash.complements?.[index]||null);
+    if(gapFill){
+      const expected=slash.gap?.category||"NP";
+      if(expected==="NP"?!["NP","IP","RP"].includes(gapFill.category):gapFill.category!==expected)return null;
+      complements[gapIndex]=gapFill;
+    }else complements[gapIndex]=null;
+    const features=sentenceSlash.features||slash.features||{};
+    const predicate=node("VP",{
+      verb:slash.verb,complements:Object.freeze(complements),
+      adverbials:Object.freeze([...(slash.adverbials||[]),...(source.adverbials||[])]),features
     });
-    const clause = node("Cl", { subject: source.subject, predicate, features });
-    return node("S", { clause, features });
+    const clause=node("Cl",{subject:source.subject,predicate,features});
+    return node("S",{clause,features});
   }
   function mkSlashVS(subject, verb, sentenceSlash) {
     if (subject?.category !== "NP" || verb?.category !== "VS" || sentenceSlash?.category !== "SSlash") return null;
@@ -2400,10 +2410,10 @@ function mkDet(lemma, options = {}) {
     if (!predicate) return null;
     const innerGap = sentenceSlash.source?.gap || sentenceSlash.source?.slash?.gap || {};
     const baseClause = node("Cl", { subject, predicate });
-    return node("ClSlash", {
+    return node("ClSlash",{
       baseClause,
-      gap: Object.freeze({ category: innerGap.category || "NP", case: innerGap.case || "accusative", preposition: innerGap.preposition || null }),
-      slashKind: "sentence-complement"
+      gap:Object.freeze({category:innerGap.category||"NP",case:innerGap.case||"accusative",preposition:innerGap.preposition||null}),
+      slashKind:"sentence-complement",embeddedSentenceSlash:sentenceSlash,embeddedComplementIndex:0
     });
   }
 
@@ -2421,10 +2431,18 @@ function mkDet(lemma, options = {}) {
   }
   function mkQuestSlash(interrogative, clauseSlash) {
     if (interrogative?.category !== "IP" || clauseSlash?.category !== "ClSlash") return null;
-    if (clauseSlash.baseClause) {
-      const gap = clauseSlash.gap || {};
-      const question = node("IP", { ...interrogative, grammaticalCase: gap.case || "accusative" });
-      return node("QCl", { kind: "wh-object", question, subject: clauseSlash.baseClause.subject, predicate: clauseSlash.baseClause.predicate, complementIndex: -1, preposition: gap.preposition || null });
+    if(clauseSlash.baseClause){
+      const gap=clauseSlash.gap||{},question=node("IP",{...interrogative,grammaticalCase:gap.case||"accusative"});
+      let predicate=clauseSlash.baseClause.predicate;
+      if(clauseSlash.embeddedSentenceSlash){
+        const embedded=buildEmbeddedSlashSentence(clauseSlash.embeddedSentenceSlash,question);
+        if(!embedded||predicate?.category!=="VP")return null;
+        const complements=(predicate.complements||[]).slice(),index=clauseSlash.embeddedComplementIndex??0;
+        if(index<0||index>=complements.length)return null;
+        complements[index]=embedded;predicate={...predicate,complements:Object.freeze(complements)};
+      }
+      if(clauseSlash.adverbials?.length)predicate=applyClauseAdverbials(predicate,clauseSlash.adverbials);
+      return node("QCl",{kind:"wh-object",question,subject:clauseSlash.baseClause.subject,predicate,complementIndex:-1,preposition:gap.preposition||null});
     }
     if (!clauseSlash.subject || !clauseSlash.slash) return null;
     const slash = clauseSlash.slash;
@@ -2447,9 +2465,18 @@ function mkDet(lemma, options = {}) {
   }
   function mkRelSlash(relativePronoun, clauseSlash) {
     if (relativePronoun?.category !== "RP" || clauseSlash?.category !== "ClSlash") return null;
-    if (clauseSlash.baseClause) {
-      const gap = clauseSlash.gap || {};
-      return node("RCl", { kind: "relative-object", subject: clauseSlash.baseClause.subject, predicate: clauseSlash.baseClause.predicate, complementIndex: -1, relativePronoun, relativeCase: gap.case || "accusative", preposition: gap.preposition || null });
+    if(clauseSlash.baseClause){
+      const gap=clauseSlash.gap||{},placeholder=node("RP",{...relativePronoun,grammaticalCase:gap.case||"accusative"});
+      let predicate=clauseSlash.baseClause.predicate;
+      if(clauseSlash.embeddedSentenceSlash){
+        const embedded=buildEmbeddedSlashSentence(clauseSlash.embeddedSentenceSlash,placeholder);
+        if(!embedded||predicate?.category!=="VP")return null;
+        const complements=(predicate.complements||[]).slice(),index=clauseSlash.embeddedComplementIndex??0;
+        if(index<0||index>=complements.length)return null;
+        complements[index]=embedded;predicate={...predicate,complements:Object.freeze(complements)};
+      }
+      if(clauseSlash.adverbials?.length)predicate=applyClauseAdverbials(predicate,clauseSlash.adverbials);
+      return node("RCl",{kind:"relative-object",subject:clauseSlash.baseClause.subject,predicate,complementIndex:-1,relativePronoun:placeholder,relativeCase:gap.case||"accusative",preposition:gap.preposition||null});
     }
     if (!clauseSlash.subject || !clauseSlash.slash) return null;
     const slash = clauseSlash.slash;

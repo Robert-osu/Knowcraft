@@ -2334,7 +2334,7 @@ def build_human_evidence_summary(db: Session, target_fact_id: str) -> dict[str, 
 
     graph_conflict = (
         classify_graph_conflict(accepted_graph, "reviewed_")
-        or classify_graph_conflict(pending_graph, "potential_")
+        or classify_graph_conflict(accepted_graph + pending_graph, "potential_")
         or "none"
     )
     substantive_stances = [item for item in stance_reports

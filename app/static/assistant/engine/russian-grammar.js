@@ -1859,8 +1859,10 @@
     if (questionClause?.category !== "QCl") return null;
     const features = sentenceFeatures(temp, polarity);
     if (!features) return null;
-    const predicate = { ...questionClause.predicate, features: mergeFeatures(questionClause.predicate.features, features) };
-    if (!predicate.features) return null;
+    const predicate = questionClause.predicate
+      ? { ...questionClause.predicate, features: mergeFeatures(questionClause.predicate.features || {}, features) }
+      : null;
+    if (questionClause.predicate && !predicate.features) return null;
     return node("QS", { clause: { ...questionClause, predicate, features } });
   }
 

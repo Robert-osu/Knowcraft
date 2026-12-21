@@ -380,3 +380,12 @@ When the answer planner returns `knowledge_gap`, the assistant no longer default
 The selected strategy and its focus terms are exposed in diagnostics as `knowledgeGapStrategy` and `knowledgeGapFocus`. This path does not create facts, promote unverified claims, or pretend that adjacent information answers the original question. Existing grounded partial answers, hypotheses, and evidence-qualified answers remain handled by the normal response planner and do not enter this fallback.
 
 The strategy set is intentionally bounded and conservative. It is an initial conversational layer, not an open-ended language generator; unsupported cases retain the generic fallback. The input is always `analysis.source.text`, the corrected semantic text, never the raw user message.
+
+
+### Continuing the conversation with adjacent verified knowledge
+
+The knowledge-gap response generator also receives the already-loaded knowledge base. When the direct answer is unavailable and the corrected semantic analysis contains recognizable terms, it searches only entries explicitly marked `verified`. It compares normalized semantic token candidates with those entries' question examples, search text, names, and topic labels; a current dialogue topic can provide an additional match. Generic question words are excluded and at most two adjacent entries are selected.
+
+The assistant can then say that it cannot answer the exact question yet, while offering a nearby subject for which it does have verified material. The offer names the available topic and may provide one example question from that entry. It does not present the adjacent material as an answer to the original question, and it does not treat an example question as a fact. The selected entry IDs are exposed as the strategy focus for diagnostics.
+
+This remains a conservative bridge rather than free-form conversation: if no sufficiently relevant verified entry is found, the existing clarification strategy is used. Unverified dialogue claims and unverified graph relations are not eligible for these suggestions.

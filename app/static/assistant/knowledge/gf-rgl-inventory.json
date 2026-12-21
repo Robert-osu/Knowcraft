@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 84,
+  "version": 85,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4440,6 +4440,10 @@
         "Russian adjective morphology"
       ],
       "summary": "Added validated comparative/superlative and short-form metadata for 12 common adjectives; all forms are included in generation and analysis. Productive derivation remains partial."
+    },
+    {
+      "version": 101,
+      "correction": "Superlative entries use synthetic single-word forms for lexical analysis."
     }
   ]
 }

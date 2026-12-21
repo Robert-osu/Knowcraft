@@ -461,13 +461,28 @@
     if (currentRequest !== requestId) return;
     const understoodQuestion = String(correction.text ?? receivedText).trim();
     if (!understoodQuestion) return;
-    currentTurnAllowsResponse = !isTrainingModeEnabled()
-      || isDirectQuestion(understoodQuestion) || isOperationalCommand(understoodQuestion);
-    updateDiagnostic({ question: understoodQuestion });
-    if (!event.detail?.compoundPart) {
-      root.conversationMemory?.addTurn("user", understoodQuestion);
-      recordDiagnosticTurn("user", understoodQuestion);
-    }
+
+    // Stop the legacy processing chain here. The corrected utterance is the
+    // only payload handed to the next stage; no classifier, memory routing,
+    // semantic extraction, command routing, retrieval, or response generation
+    // is invoked until those stages are rebuilt in order.
+    updateDiagnostic({
+      stage: "corrected",
+      question: understoodQuestion,
+      correctedText: understoodQuestion,
+      corrections: correction.corrections || [],
+      handoff: "knowcraft:assistant-corrected-message"
+    });
+    window.dispatchEvent(new CustomEvent("knowcraft:assistant-corrected-message", {
+      detail: {
+        text: understoodQuestion,
+        corrections: correction.corrections || [],
+        requestId: currentRequest,
+        receivedAt
+      }
+    }));
+    return;
+
     if (!root.semanticMessage?.create) {
       throw new Error("SemanticMessage module is not loaded.");
     }

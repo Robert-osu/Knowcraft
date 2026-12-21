@@ -11,11 +11,13 @@
       ? options.onInterrupted : () => {};
     let activeTaskId = null;
     let activeTaskAction = null;
+    let activeTaskTypes = null;
     let activeRequestId = null;
 
     function clearActiveTask() {
       activeTaskId = null;
       activeTaskAction = null;
+      activeTaskTypes = null;
       activeRequestId = null;
     }
 
@@ -77,10 +79,22 @@
 
         if (command.action === "mine") {
           const runtimeStatus = gameAgent.getStatus?.() || {};
-          const miningAlreadyActive = (activeTaskId != null && activeTaskAction === "mine")
-            || runtimeStatus.activeTask?.action === "mine";
+          const requestedTypes = [...new Set(command.args?.types || [])].sort();
+          const sameTrackedMining = activeTaskId != null && activeTaskAction === "mine"
+            && JSON.stringify(requestedTypes) === JSON.stringify(activeTaskTypes || []);
+          const miningAlreadyActive = sameTrackedMining
+            || (activeTaskId == null && runtimeStatus.activeTask?.action === "mine");
           if (miningAlreadyActive) {
-            respond("Я уже добываю ресурс. Продолжаю выполнение задачи.");
+            const responsePlan = context.planResponse?.({
+              accepted: true,
+              alreadyActive: true,
+              task: { taskId: activeTaskId || runtimeStatus.activeTask?.id || null },
+              command
+            });
+            respond(responsePlan?.text || "Я уже выполняю эту задачу. Продолжаю.", {
+              act: responsePlan?.act || "action-status",
+              topic: "gameplay"
+            });
             return;
           }
           if (typeof gameAgent.submitTask !== "function") {
@@ -99,6 +113,7 @@
           const task = gameAgent.submitTask("mine", { types });
           activeTaskId = task.taskId;
           activeTaskAction = "mine";
+          activeTaskTypes = [...new Set(types)].sort();
           activeRequestId = currentRequest;
           // Acknowledge only after the bridge accepted the task and returned its task id.
           const responsePlan = context.planResponse?.({

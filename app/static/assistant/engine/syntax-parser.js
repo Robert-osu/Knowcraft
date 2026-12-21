@@ -51,8 +51,9 @@
     return true;
   }
 
-  async function nounPhrases(tokens, candidateSets, grammar, morphology) {
+  async function nounPhrases(tokens, candidateSets, grammar, morphology, options = {}) {
     const result = [];
+    const maxModifierVariants = Math.max(1, Math.min(24, Number(options.maxNounPhraseCandidates) || 12));
     for (let headIndex = 0; headIndex < tokens.length; headIndex++) {
       for (const reading of candidateSets[headIndex]) {
         if (reading.partOfSpeech !== "noun") continue;
@@ -61,33 +62,44 @@
         const animate = Boolean(entry?.animate);
         for (const grammaticalCase of possibleCases(reading)) {
           for (const number of possibleNumbers(reading)) {
-            const modifiers = [];
-            let start = headIndex;
+            let modifierPaths = [{ modifiers: [], start: headIndex }];
             for (let index = headIndex - 1; index >= 0; index--) {
-              const adjective = candidateSets[index].find(item => item.partOfSpeech === "adjective"
+              const adjectiveReadings = candidateSets[index].filter(item => item.partOfSpeech === "adjective"
                 && matchesAgreement(item, grammaticalCase, number, gender));
-              if (!adjective) break;
-              const adjectiveEntry = await morphology.getLexicalEntry(adjective.lemma);
-              modifiers.unshift(grammar.mkA(adjective.lemma, {
-                forms: adjectiveEntry?.paradigm?.adjective?.full,
-                shortForms: adjectiveEntry?.paradigm?.adjective?.short || adjectiveEntry?.shortForms,
-                comparative: adjectiveEntry?.comparative,
-                superlative: adjectiveEntry?.superlative
-              }));
-              start = index;
+              if (!adjectiveReadings.length) break;
+              const nextPaths = [];
+              for (const path of modifierPaths) {
+                for (const adjective of adjectiveReadings) {
+                  const adjectiveEntry = await morphology.getLexicalEntry(adjective.lemma);
+                  const modifier = grammar.mkA(adjective.lemma, {
+                    forms: adjectiveEntry?.paradigm?.adjective?.full,
+                    shortForms: adjectiveEntry?.paradigm?.adjective?.short || adjectiveEntry?.shortForms,
+                    comparative: adjectiveEntry?.comparative,
+                    superlative: adjectiveEntry?.superlative
+                  });
+                  if (!modifier) continue;
+                  nextPaths.push({ modifiers: [modifier, ...path.modifiers], start: index });
+                  if (nextPaths.length >= maxModifierVariants) break;
+                }
+                if (nextPaths.length >= maxModifierVariants) break;
+              }
+              modifierPaths = nextPaths;
+              if (!modifierPaths.length) break;
             }
             const head = grammar.mkN(reading.lemma, {
               gender, animate, nounClass: entry?.nounClass
             });
-            const cn = head && grammar.mkCN(head, modifiers);
-            const phrase = cn && grammar.mkNP(cn, {
-              grammaticalCase, number, gender, animate
-            });
-            if (phrase) result.push({
-              category: "NP", start, end: headIndex, headIndex,
-              grammaticalCase, number, gender, animate, tree: phrase,
-              score: 2 + modifiers.length * 0.2
-            });
+            for (const path of modifierPaths) {
+              const cn = head && grammar.mkCN(head, path.modifiers);
+              const phrase = cn && grammar.mkNP(cn, {
+                grammaticalCase, number, gender, animate
+              });
+              if (phrase) result.push({
+                category: "NP", start: path.start, end: headIndex, headIndex,
+                grammaticalCase, number, gender, animate, tree: phrase,
+                score: 2 + path.modifiers.length * 0.2
+              });
+            }
           }
         }
       }
@@ -799,7 +811,7 @@
     const tokens = lattice.tokens;
     if (!tokens.length) return { type: "SyntaxParse", version: 1, status: "unparsed", parses: [], diagnostics: ["empty-token-sequence"] };
     const candidateSets = tokens.map(tokenCandidates);
-    const nps=await nounPhrases(tokens,candidateSets,grammar,morphology);
+    const nps=await nounPhrases(tokens,candidateSets,grammar,morphology,options);
     if(options.syntheticSubject?.tree?.category==="NP")nps.push(options.syntheticSubject);
     const whParse=await parseWhQuestion(lattice,candidateSets,nps,grammar,morphology,options);
     if (whParse) return whParse;

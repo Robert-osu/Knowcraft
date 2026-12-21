@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 235,
+  "version": 236,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5898,6 +5898,16 @@
       "summary": "Added noun stress schemas B for игрок, C for игра and A for развитие, действие, выполнение, обучение.",
       "limitations": [
         "Mechanism remains partial; stress annotations do not produce accented output."
+      ]
+    },
+    {
+      "version": 226,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Extended noun stress annotations for 18 lexical entries; inventory B for инвентарь, A for remaining entries.",
+      "limitations": [
+        "Лес and год remain unannotated pending mobile-stress and variant analysis. No mechanism promotion."
       ]
     }
   ]

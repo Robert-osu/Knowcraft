@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 40,
+  "version": 41,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3356,7 +3356,7 @@
       "id": "full-syntactic-parser",
       "label": "Синтаксический разбор дерева из LexicalLattice",
       "status": "partial",
-      "evidence": "syntax-parser.js: parses simple clauses, coordinated/adverbial subordinate clauses, selected finite VS complements and infinitival VV complements with nested NP valency frames."
+      "evidence": "syntax-parser.js: parses simple clauses, coordination, adverbial subordination, selected VS/VV complements and wh-questions; PP-wh, relative clauses and nested long-distance dependencies remain partial."
     },
     {
       "id": "shared-explicit-paradigm-tables",

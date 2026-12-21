@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 56,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=40",
+  "version": 57,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=41",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -98,7 +98,8 @@
       "Syntax parsing now preserves lexical verb aspect/voice and avoids assigning arbitrary gender to я/ты outside past-tense agreement.",
       "The parser now composes basic coordinated and adverbial subordinate clauses; complement clauses, relative clauses, nested subordination and punctuation-sensitive segmentation remain partial.",
       "Subordinate-first clause segmentation now uses comma/token spans and correctly offsets syntactic roles; nested clauses and punctuation-free ambiguous boundaries remain partial.",
-      "The parser now supports selected VS finite-clause and VV infinitive complements using explicit valency data; full verb valency coverage and control/raising semantics remain partial."
+      "The parser now supports selected VS finite-clause and VV infinitive complements using explicit valency data; full verb valency coverage and control/raising semantics remain partial.",
+      "The syntax parser now handles basic wh-subject, wh-object and wh-adverb questions; prepositional wh expressions, V3 gaps and embedded wh clauses remain partial."
     ]
   },
   "measurement": {
@@ -635,6 +636,18 @@
       ],
       "summary": "Aligned the assistant's dynamically loaded GF/RGL adapter URL with adapter VERSION 36 and synchronized the valency dictionary's internal version with its cache URL. This prevents the browser from retaining an older adapter or valency table after the parser package update.",
       "limitations": []
+    },
+    {
+      "version": 57,
+      "modules": [
+        "Question / wh-question parser",
+        "Syntax parser / interrogative clause construction"
+      ],
+      "summary": "Added wh-subject questions (кто...), wh-object questions (что/кого/кому...), and wh-adverb questions (где/когда/почему/как...) using IP/IAdv, QuestVP/QuestSlash/QuestIAdv and tense/polarity wrappers.",
+      "limitations": [
+        "Wh-object parsing currently supports V2 gaps only; prepositional wh phrases, V3 gap positions, relative clauses and embedded wh questions remain partial.",
+        "The parser currently accepts one initial wh-expression and does not resolve all lexical/discourse ambiguities."
+      ]
     }
   ]
 }

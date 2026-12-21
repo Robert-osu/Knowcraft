@@ -419,3 +419,17 @@ When the generator finds a short cross-entry continuation, it now also builds a 
 The structure records each contributing entry's verification status, declared source count, and whether a review reference exists; these are metadata indicators, not an independent source-quality score. Its limitations explicitly state that a verified knowledge-base entry does not itself prove source independence or answer the user's original question. The response names the available argument links and says when explicit support/refutation is absent, rather than presenting a connected fact chain as a proof.
 
 Explicit `causes` records are listed separately from shared-concept edges. They count as a verified causal chain only when the configured proof contract's event-proposition fact IDs are present among verified facts and their subjects match the corresponding event nodes. Otherwise the structure records that a causal relation exists but its event proof is incomplete. The object and summary are exposed in `knowledgeGapArgumentation`; this is a bounded dialogue context map, not a replacement for the full persistent argumentation map used by knowledge-answer planning.
+
+
+### Query-grounded thesis candidates and argument assessment
+
+The dialogue argument structure can now identify a bounded thesis candidate among the selected verified claims. A candidate must match at least one meaningful term from the corrected question against the realized fact content and must have at least one explicit argument link: support, refutation, or same-proposition contradiction. Shared-concept context links and mere co-occurrence cannot nominate a thesis. The selected node receives the `candidate-thesis` role; explicit supporting premises, counterarguments, and contradictory claims receive separate roles.
+
+The assessment is categorical rather than a numeric confidence score:
+- `explicit-support-found`: explicit support links were found, with no selected explicit refutation or contradiction;
+- `contested`: both explicit support and explicit counterevidence were found;
+- `explicitly-challenged`: explicit refutation or same-proposition contradiction was found without selected support;
+- `no-explicit-support-found`: a candidate has an argument link but no explicit support link;
+- `no-grounded-thesis-candidate`: no selected claim meets the relevance and explicit-link requirements.
+
+The assessment lists exact fact IDs and matched query terms. It does not treat the absence of retrieved counterevidence as proof that no counterevidence exists, does not infer source independence from entry status, and does not turn a candidate into the answer to the original question. The user-facing response states these limits. Diagnostics expose the full structure as `knowledgeGapArgumentation` and the candidate assessment separately as `knowledgeGapThesisAssessment`.

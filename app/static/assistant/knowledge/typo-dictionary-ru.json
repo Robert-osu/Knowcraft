@@ -1,8 +1,69 @@
 {
-  "version": 71,
+  "version": 72,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
+    {
+      "lemma": "кушать",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "case": "accusative"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "infinitive": "кушать",
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "кушай",
+            "plural": "кушайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "скушать",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "case": "accusative"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "infinitive": "скушать",
+          "aspect": "perfective",
+          "imperative": {
+            "singular": "скушай",
+            "plural": "скушайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "рыбка",
+      "category": "food",
+      "partOfSpeech": "noun",
+      "gender": "feminine",
+      "nounClass": "feminine-a",
+      "animate": true,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
+    },
     {
       "lemma": "посмотреть",
       "category": "action",

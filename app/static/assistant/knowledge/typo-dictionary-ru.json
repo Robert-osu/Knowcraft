@@ -1,5 +1,5 @@
 {
-  "version": 65,
+  "version": 66,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -441,7 +441,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-hard",
-      "animate": true
+      "animate": true,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "B"
+        }
+      }
     },
     {
       "lemma": "механика",
@@ -475,7 +480,12 @@
       "partOfSpeech": "noun",
       "gender": "feminine",
       "nounClass": "feminine-a",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "C"
+        }
+      }
     },
     {
       "lemma": "обучение",
@@ -483,7 +493,12 @@
       "partOfSpeech": "noun",
       "gender": "neuter",
       "nounClass": "neuter-e",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "развитие",
@@ -491,7 +506,12 @@
       "partOfSpeech": "noun",
       "gender": "neuter",
       "nounClass": "neuter-e",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "практика",
@@ -525,7 +545,12 @@
       "partOfSpeech": "noun",
       "gender": "neuter",
       "nounClass": "neuter-e",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "действие",
@@ -533,7 +558,12 @@
       "partOfSpeech": "noun",
       "gender": "neuter",
       "nounClass": "neuter-e",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "поддержание",

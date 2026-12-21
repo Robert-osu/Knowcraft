@@ -1,5 +1,5 @@
 {
-  "version": 88,
+  "version": 89,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -5992,6 +5992,40 @@
               "instrumental": "небольшими",
               "prepositional": "небольших"
             }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "находиться",
+      "category": "spatial-location",
+      "partOfSpeech": "verb",
+      "reflexive": true,
+      "valency": {
+        "category": "V",
+        "complements": []
+      },
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "infinitive": "находиться",
+          "present": {
+            "1-singular": "нахожусь",
+            "2-singular": "находишься",
+            "3-singular": "находится",
+            "1-plural": "находимся",
+            "2-plural": "находитесь",
+            "3-plural": "находятся"
+          },
+          "past": {
+            "masculine": "находился",
+            "feminine": "находилась",
+            "neuter": "находилось",
+            "plural": "находились"
+          },
+          "imperative": {
+            "singular": "находись",
+            "plural": "находитесь"
           }
         }
       }

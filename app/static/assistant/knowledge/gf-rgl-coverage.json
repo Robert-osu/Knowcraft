@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 163,
+  "version": 164,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1343,6 +1343,10 @@
     {
       "version": 153,
       "summary": "Promoted passive-reflexive-constructions after PassV2 and ReflVP coverage; mechanism ratio now 128/142."
+    },
+    {
+      "version": 154,
+      "summary": "Corrected masculine -ич/-ыч name and patronymic instrumental forms; proper-name mechanism remains partial, overall ratio unchanged."
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "version": 73,
+  "version": 74,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -111,6 +111,12 @@
             "привет"
           ]
         }
+      },
+      "communicative": {
+        "register": "informal",
+        "responseActs": [
+          "reciprocal-greeting"
+        ]
       }
     },
     {
@@ -4953,6 +4959,42 @@
             "singular": "вернись",
             "plural": "вернитесь"
           }
+        }
+      }
+    },
+    {
+      "lemma": "здравствуй",
+      "category": "greeting",
+      "partOfSpeech": "interjection",
+      "communicative": {
+        "register": "informal",
+        "responseActs": [
+          "reciprocal-greeting"
+        ]
+      },
+      "paradigm": {
+        "interjection": {
+          "forms": [
+            "здравствуй"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "здравствуйте",
+      "category": "greeting",
+      "partOfSpeech": "interjection",
+      "communicative": {
+        "register": "polite",
+        "responseActs": [
+          "reciprocal-greeting"
+        ]
+      },
+      "paradigm": {
+        "interjection": {
+          "forms": [
+            "здравствуйте"
+          ]
         }
       }
     }

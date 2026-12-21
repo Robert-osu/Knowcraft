@@ -2214,6 +2214,21 @@ function mkDet(lemma, options = {}) {
     });
   }
 
+  function applyClauseFeatures(predicate, features) {
+    if(!predicate)return null;
+    if(predicate.category==="VP"){
+      const merged=mergeFeatures(predicate.features||{},features);
+      return merged?{...predicate,features:merged}:null;
+    }
+    if(predicate.category==="ConjVP"){
+      const members=(predicate.members||[]).map(member=>applyClauseFeatures(member,features));
+      if(!members.length||members.some(member=>!member))return null;
+      const wrapperFeatures=mergeFeatures(predicate.features||{},features);
+      return {...predicate,members:Object.freeze(members),...(wrapperFeatures?{features:wrapperFeatures}:{})};
+    }
+    return predicate;
+  }
+
   function mkImpVP(predicate, options = {}) {
     if (predicate?.category !== "VP") return null;
     const features = mergeFeatures(predicate.features, { mood: "imperative", polarity: options.polarity || "positive" });
@@ -2230,14 +2245,14 @@ function mkDet(lemma, options = {}) {
   }
 
   function mkUseCl(temp, polarity, clause) {
-    if (clause?.category !== "Cl") return null;
-    const features = sentenceFeatures(temp, polarity);
-    if (!features) return null;
-    const predicate = clause.predicate?.category === "VP"
-      ? { ...clause.predicate, features: mergeFeatures(clause.predicate.features, features) }
-      : clause.predicate;
-    if (clause.predicate?.category === "VP" && !predicate.features) return null;
-    return node("S", { clause: { ...clause, predicate, features: mergeFeatures(clause.features, features) } });
+    if(clause?.category!=="Cl")return null;
+    const features=sentenceFeatures(temp,polarity);
+    if(!features)return null;
+    const predicate=applyClauseFeatures(clause.predicate,features);
+    if(["VP","ConjVP"].includes(clause.predicate?.category)&&!predicate)return null;
+    const clauseFeatures=mergeFeatures(clause.features||{},features);
+    if(!clauseFeatures)return null;
+    return node("S",{clause:{...clause,predicate,features:clauseFeatures}});
   }
 
   function mkUseQCl(temp, polarity, questionClause) {
@@ -2246,15 +2261,13 @@ function mkDet(lemma, options = {}) {
     if(!features)return null;
     let predicate=questionClause.predicate||null;
     if(predicate?.category==="QVP"){
-      const inner=predicate.predicate;
-      if(inner?.category!=="VP")return null;
-      const merged=mergeFeatures(inner.features||{},features);
-      if(!merged)return null;
-      predicate={...predicate,features:mergeFeatures(predicate.features||{},features),predicate:{...inner,features:merged}};
-    }else if(predicate){
-      const merged=mergeFeatures(predicate.features||{},features);
-      if(!merged)return null;
-      predicate={...predicate,features:merged};
+      const inner=applyClauseFeatures(predicate.predicate,features);
+      if(!inner)return null;
+      const wrapperFeatures=mergeFeatures(predicate.features||{},features);
+      predicate={...predicate,...(wrapperFeatures?{features:wrapperFeatures}:{}),predicate:inner};
+    }else if(predicate?.category==="VP"||predicate?.category==="ConjVP"){
+      predicate=applyClauseFeatures(predicate,features);
+      if(!predicate)return null;
     }
     return node("QS",{clause:{...questionClause,predicate,features}});
   }
@@ -2400,25 +2413,22 @@ function mkDet(lemma, options = {}) {
     return node("RP", { prefix: nounPhrase, preposition, relativePronoun });
   }
   function mkUseRCl(temp, polarity, relativeClause) {
-    if (relativeClause?.category !== "RCl") return null;
-    const features = sentenceFeatures(temp, polarity);
-    if (!features) return null;
-    let normalized = relativeClause;
-    if (relativeClause.kind === "relative-clause" && relativeClause.sourceClause?.category === "Cl") {
-      const source = relativeClause.sourceClause;
-      const predicate = source.predicate?.category === "VP"
-        ? { ...source.predicate, features: mergeFeatures(source.predicate.features, features) }
-        : source.predicate;
-      if (source.predicate?.category === "VP" && !predicate.features) return null;
-      normalized = { ...relativeClause, sourceClause: { ...source, predicate, features: mergeFeatures(source.features, features) } };
-    } else {
-      const predicate = relativeClause.predicate?.category === "VP"
-        ? { ...relativeClause.predicate, features: mergeFeatures(relativeClause.predicate.features, features) }
-        : relativeClause.predicate;
-      if (relativeClause.predicate?.category === "VP" && !predicate.features) return null;
-      normalized = { ...relativeClause, predicate };
+    if(relativeClause?.category!=="RCl")return null;
+    const features=sentenceFeatures(temp,polarity);
+    if(!features)return null;
+    let normalized=relativeClause;
+    if(relativeClause.kind==="relative-clause"&&relativeClause.sourceClause?.category==="Cl"){
+      const source=relativeClause.sourceClause,predicate=applyClauseFeatures(source.predicate,features);
+      if(["VP","ConjVP"].includes(source.predicate?.category)&&!predicate)return null;
+      const sourceFeatures=mergeFeatures(source.features||{},features);
+      if(!sourceFeatures)return null;
+      normalized={...relativeClause,sourceClause:{...source,predicate,features:sourceFeatures}};
+    }else{
+      const predicate=applyClauseFeatures(relativeClause.predicate,features);
+      if(["VP","ConjVP"].includes(relativeClause.predicate?.category)&&!predicate)return null;
+      normalized={...relativeClause,predicate};
     }
-    return node("RS", { relativeClause: normalized, features });
+    return node("RS",{relativeClause:normalized,features});
   }
 
   function mkUseSlash(temp, polarity, clauseSlash) {

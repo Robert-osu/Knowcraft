@@ -443,6 +443,13 @@
     recordStageTiming("knowledgeSearchTotal", searchStartedAt);
     if (!isCurrent()) return;
 
+    const answerFactIds = result?.knowledgeAnswer?.factProvenance || [];
+    if (answerFactIds.length && root.knowledgeService?.assessAnswerEvidenceQuality) {
+      result.knowledgeAnswer.evidenceQuality = await root.knowledgeService
+        .assessAnswerEvidenceQuality(answerFactIds);
+      if (!isCurrent()) return;
+    }
+
     const communicativePlan = root.communicativeContentPlanner?.planKnowledgeResponse?.(
       analysis, dialogueContext, result
     ) || null;
@@ -503,7 +510,8 @@
       answerValidation: answer.validation || null,
       knownParts: answer.knownParts ?? 0,
       unknownParts: answer.unknownParts ?? 0,
-      partialKnowledgeAnswer: Boolean(answer.partial)
+      partialKnowledgeAnswer: Boolean(answer.partial),
+      evidenceQuality: answer.evidenceQuality || null
     });
 
     if (responsePlan.decision === "request_unverified_consent") {

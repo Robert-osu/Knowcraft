@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 176,
+  "version": 177,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1396,6 +1396,10 @@
     {
       "version": 164,
       "summary": "Added aspect-licensed anteriority realization for perfective lexical VPs; affected tense/aspect mechanisms remain partial and overall completion ratio unchanged."
+    },
+    {
+      "version": 165,
+      "summary": "Added anteriority and impersonal negative agreement to existential copula realization; mechanism statuses remain partial, completion ratio unchanged."
     }
   ]
 }

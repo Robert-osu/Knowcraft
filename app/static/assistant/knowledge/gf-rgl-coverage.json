@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 82,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=68",
+  "version": 83,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=69",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 237,
-      "partial": 112,
+      "implemented": 244,
+      "partial": 105,
       "missing": 0,
-      "weightedPercent": 83.95
+      "weightedPercent": 84.96
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 237,
-    "partial": 112,
+    "implemented": 244,
+    "partial": 105,
     "missing": 0,
-    "weightedPercent": 83.95
+    "weightedPercent": 84.96
   },
   "modules": {
     "total": 15,
@@ -842,6 +842,13 @@
         "Idiom"
       ],
       "summary": "Completed impersonal/generic clauses, clefts, imperative idioms and self-emphasis. Rebuilt existential NP/IP and adverbial forms to handle Russian word order, negative genitive, past/future and conditional copulas."
+    },
+    {
+      "version": 83,
+      "modules": [
+        "Tense"
+      ],
+      "summary": "Completed direct tense, conditional mood, simultaneity and polarity bridges. TTAnt/AAnter remains partial because Russian anteriority needs aspect-sensitive temporal realization, not just a feature label."
     }
   ]
 }

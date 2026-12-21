@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 65,
+  "version": 66,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3226,50 +3226,57 @@
           "kind": "fun",
           "name": "PPos",
           "signature": "Pol",
-          "status": "partial",
-          "method": "mkPolarity"
+          "status": "implemented",
+          "method": "mkPolarity",
+          "evidence": "PPos maps to positive polarity and is consumed by clause/question feature propagation."
         },
         {
           "kind": "fun",
           "name": "PNeg",
           "signature": "Pol",
-          "status": "partial",
-          "method": "mkPolarity"
+          "status": "implemented",
+          "method": "mkPolarity",
+          "evidence": "PNeg maps to negative polarity and is consumed by clause/question feature propagation and negative predicate/existential realization."
         },
         {
           "kind": "fun",
           "name": "TPres",
           "signature": "Tense",
-          "status": "partial",
-          "method": "mkTense"
+          "status": "implemented",
+          "method": "mkTense",
+          "evidence": "TPres maps to a typed Tense with present tense; TTAnt/UseCl propagate it to VP features and finite verb realization."
         },
         {
           "kind": "fun",
           "name": "ASimul",
           "signature": "Ant",
-          "status": "partial",
-          "method": "mkAnteriority"
+          "status": "implemented",
+          "method": "mkAnteriority",
+          "evidence": "ASimul maps to simultaneous anteriority in Temp; the current finite realization preserves the selected matrix tense without introducing an unsupported anterior shift."
         },
         {
           "kind": "fun",
           "name": "TPast",
           "signature": "Tense",
-          "status": "partial",
-          "method": "mkTense"
+          "status": "implemented",
+          "method": "mkTense",
+          "evidence": "TPast maps to a typed Tense with past tense; finite realization selects gender/number agreement."
         },
         {
           "kind": "fun",
           "name": "TFut",
           "signature": "Tense",
-          "status": "partial",
-          "method": "mkTense"
+          "status": "implemented",
+          "method": "mkTense",
+          "evidence": "TFut maps to a typed Tense with future tense; finite realization selects person/number forms of быть or the lexical perfective form."
         },
         {
           "kind": "fun",
           "name": "TCond",
           "signature": "Tense",
-          "status": "partial",
-          "method": "mkTense"
+          "status": "implemented",
+          "method": "mkTense",
+          "evidence": "TCond maps to conditional mood with past reference tense; finite VP realization appends the conditional particle 'бы' through the mood feature."
         },
         {
           "kind": "fun",

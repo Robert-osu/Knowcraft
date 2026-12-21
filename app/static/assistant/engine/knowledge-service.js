@@ -232,6 +232,15 @@
     return response.json();
   }
 
+  async function loadVerificationEvidenceSummary(factId) {
+    const response = await fetch(
+      "/api/knowledge-graph/verification/facts/" + encodeURIComponent(factId) + "/evidence-summary",
+      { credentials: "same-origin" }
+    );
+    if (!response.ok) throw new Error("Не удалось загрузить сводку свидетельств проверки.");
+    return response.json();
+  }
+
   async function loadVerificationPrompt(promptId) {
     const response = await fetch(
       "/api/knowledge-graph/verification/prompts/" + encodeURIComponent(promptId),
@@ -2525,6 +2534,7 @@
     submitVerificationResponse,
     skipVerificationPrompt,
     loadVerificationPrompt,
+    loadVerificationEvidenceSummary,
     searchDialogueClaims,
     loadSkillDefinitions,
     loadPlayerSkills,

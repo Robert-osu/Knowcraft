@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 17;
+  const VERSION = 18;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -1177,9 +1177,11 @@
         }] : [],
         communication: discourse.speechAct === "Directive"
           ? { act: "acknowledge-command", status: "planned" }
-          : markerAct && discourse.source === "contextual-discourse-marker"
-            ? { act: "respond-to-" + markerAct.toLowerCase(), status: "planned" }
-            : { act: null, status: "none" }
+          : standaloneSpeechAct
+            ? { act: discourse.responseAct || "respond-to-" + standaloneSpeechAct.toLowerCase(), status: "planned" }
+            : markerAct && discourse.source === "contextual-discourse-marker"
+              ? { act: "respond-to-" + markerAct.toLowerCase(), status: "planned" }
+              : { act: null, status: "none" }
       }
     }) : null;
 

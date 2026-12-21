@@ -95,7 +95,7 @@
         act: "acknowledge-command",
         action: "mine",
         taskId: execution.task?.taskId ?? null,
-        text: "Приняла. Ищу " + target + " и начинаю добычу."
+        text: "Приняла. Ищу " + target + " для добычи."
       };
     }
     return {

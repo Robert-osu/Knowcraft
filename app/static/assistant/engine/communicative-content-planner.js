@@ -1,6 +1,5 @@
-// TODO(audit 2026-12-21): Согласовать речевой акт с пониманием запроса и контекстом
-// диалога (уточнение, возражение, исправление, согласие, гипотеза, смена темы, продолжение).
-// verified/mayPresentAsFact не означают абсолютную истинность; учитывать источник и статус.
+// TODO(audit 2026-12-21): Расширять прагматическую модель beyond lexical markers;
+// verified/mayPresentAsFact не означают абсолютную истинность.
 
 (() => {
   "use strict";
@@ -16,7 +15,65 @@
   }
 
   async function plan(analysis, context = {}, knowledge = null) {
-    if (analysis?.discourse?.speechAct !== "Greeting") return null;
+    const speechAct = analysis?.discourse?.speechAct;
+    const responseActs = {
+      Gratitude: "gratitude-response",
+      Farewell: "reciprocal-farewell",
+      Agreement: "agreement-response",
+      Acknowledgement: "acknowledgement-response",
+      Objection: "objection-response",
+      Correction: "correction-response",
+      Clarification: "clarification-response",
+      TopicChange: "topic-change-response",
+      Continuation: "continuation-response"
+    };
+    if (speechAct !== "Greeting") {
+      const responseAct = responseActs[speechAct];
+      if (!responseAct) return null;
+      const tokens = analysis?.lexical?.tokens || [];
+      const incoming = tokens.flatMap(token => token.candidates || [])
+        .find(candidate => candidate.partOfSpeech === "interjection") || null;
+      const morphology = root.morphologyEngine;
+      if (typeof morphology?.getLexicalEntries !== "function") return null;
+      const incomingLexical = incoming
+        ? await morphology.getLexicalEntry(incoming.lemma, "interjection") : null;
+      const register = incomingLexical?.communicative?.register || "neutral";
+      let candidates = await morphology.getLexicalEntries({
+        partOfSpeech: "interjection", responseAct, register
+      });
+      if (!candidates.length) {
+        candidates = await morphology.getLexicalEntries({
+          partOfSpeech: "interjection", responseAct
+        });
+      }
+      if (!candidates.length) return null;
+      const selected = candidates.slice().sort((left, right) =>
+        left.lemma.localeCompare(right.lemma, "ru"))[0];
+      const surface = selected.paradigm?.interjection?.forms?.[0] || selected.lemma;
+      return {
+        schema: "knowcraft.communicative-content-plan",
+        version: 1,
+        communicativeGoal: "maintain-dialogue-coherence",
+        responseAct,
+        sourceSpeechAct: speechAct,
+        context: {
+          hasDialogueHistory: Boolean(context?.lastAssistant
+            || context?.recent?.some(turn => turn.role === "assistant")),
+          topic: context?.topic || null,
+          previousAssistantAct: context?.lastAssistant?.act || null
+        },
+        content: {
+          kind: "lexical-discourse-act",
+          category: "interjection",
+          lemma: selected.lemma,
+          surface,
+          register: selected.communicative?.register || register,
+          source: "communicative-lexicon",
+          independentOfInput: !incoming || selected.lemma !== incoming.lemma
+        },
+        grounding: { status: "not-required", evidence: [] }
+      };
+    }
     const tokens = analysis?.lexical?.tokens || [];
     if (tokens.length !== 1) return null;
     const incoming = tokens[0].candidates?.find(candidate =>

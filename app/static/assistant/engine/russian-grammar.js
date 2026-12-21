@@ -636,7 +636,7 @@ function mkDet(lemma, options = {}) {
   function inferLocationNameForms(text,declensionClass) {
     const value=String(text||""),stem=value;
     if(declensionClass==="indeclinable")return Object.fromEntries(["nominative","genitive","dative","accusative","instrumental","prepositional"].map(c=>[c,value]));
-    if(declensionClass==="masculine-hard")return{name:value, nominative:value,genitive:stem+"а",dative:stem+"у",accusative:stem,instrumental:stem+"ом",prepositional:stem+"е"};
+    if(declensionClass==="masculine-hard")return{nominative:value,genitive:stem+"а",dative:stem+"у",accusative:stem,instrumental:stem+"ом",prepositional:stem+"е"};
     if(declensionClass==="masculine-soft"){
       const base=value.replace(/[йь]$/u,"");
       return{nominative:value,genitive:base+"я",dative:base+"ю",accusative:base+"я",instrumental:base+"ем",prepositional:base+"е"};

@@ -787,7 +787,8 @@
     retrieval.hypotheses = Array.isArray(retrieval.hypotheses) ? retrieval.hypotheses : [];
     async function retainUnverifiedRuleHypothesis(result, rule, premiseIds, ruleFactId) {
       const fact = result?.fact;
-      if (fact?.status !== "unverified" || !fact.id) return;
+      const independentPremiseIds = [...new Set(premiseIds || [])];
+      if (fact?.status !== "unverified" || !fact.id || independentPremiseIds.length < 2) return;
       const value = fact.value && typeof fact.value === "object" ? fact.value : {};
       const subjectId = fact.subject_id || fact.subject?.id;
       const objectId = value.object_node_id || fact.object?.id;
@@ -803,7 +804,7 @@
         subjectNode.id === "semantic:assistant" || subjectNode.metadata?.perspective === "first_person"
       );
       if (!realized?.text) return;
-      const basisFactIds = [...new Set([...premiseIds, ruleFactId])];
+      const basisFactIds = [...new Set([...independentPremiseIds, ruleFactId])];
       if (!basisFactIds.length || !basisFactIds.every(id => currentIds.has(id) || id === ruleFactId)) return;
       retrieval.hypotheses.push({
         text: realized.text,

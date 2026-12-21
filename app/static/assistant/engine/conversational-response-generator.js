@@ -471,6 +471,74 @@
             inferentialForce: "none"
           });
         }
+        const selectedFactById = new Map(selected.map(item => [item.fact.id, item]));
+        const queryRelevantFacts = selected.map(item => {
+          const factTerms = new Set([
+            item.fact.subject?.name,
+            item.fact.subject?.label,
+            item.fact.object?.name,
+            item.fact.object?.label,
+            item.fact.predicate,
+            item.text
+          ].filter(Boolean).flatMap(value =>
+            normalize(value).split(/[^а-яa-z0-9]+/giu).filter(Boolean)
+          ));
+          const matchedTerms = [...contentTokens].filter(term => factTerms.has(term));
+          return { item, matchedTerms };
+        }).filter(item => item.matchedTerms.length > 0);
+        const candidateTheses = queryRelevantFacts.map(({ item, matchedTerms }) => {
+          const supports = explicitEvidenceLinks.filter(link =>
+            link.toFactId === item.fact.id && link.stance === "support"
+          );
+          const refutations = explicitEvidenceLinks.filter(link =>
+            link.toFactId === item.fact.id && link.stance === "refutation"
+          );
+          const contradictions = competingValues.filter(link =>
+            link.status === "explicit-polarity-conflict"
+            && [link.leftFactId, link.rightFactId].includes(item.fact.id)
+          );
+          const competing = competingValues.filter(link =>
+            link.status === "competing-functional-values"
+            && [link.leftFactId, link.rightFactId].includes(item.fact.id)
+          );
+          return {
+            item,
+            matchedTerms,
+            supports,
+            refutations,
+            contradictions,
+            competing,
+            relevance: matchedTerms.length,
+            argumentLinkCount: supports.length + refutations.length + contradictions.length
+          };
+        }).filter(candidate => candidate.argumentLinkCount > 0)
+          .sort((left, right) => right.argumentLinkCount - left.argumentLinkCount
+            || right.relevance - left.relevance
+            || String(left.item.fact.id).localeCompare(String(right.item.fact.id)));
+        const thesisCandidate = candidateTheses[0] || null;
+        const thesisAssessment = thesisCandidate ? {
+          factId: thesisCandidate.item.fact.id,
+          label: thesisCandidate.item.text,
+          status: thesisCandidate.refutations.length || thesisCandidate.contradictions.length
+            ? thesisCandidate.supports.length ? "contested" : "explicitly-challenged"
+            : thesisCandidate.supports.length ? "explicit-support-found"
+              : "no-explicit-support-found",
+          supportFactIds: thesisCandidate.supports.map(link => link.fromFactId),
+          refutationFactIds: thesisCandidate.refutations.map(link => link.fromFactId),
+          contradictionFactIds: thesisCandidate.contradictions.map(link =>
+            link.leftFactId === thesisCandidate.item.fact.id ? link.rightFactId : link.leftFactId
+          ),
+          competingValueFactIds: thesisCandidate.competing.map(link =>
+            link.leftFactId === thesisCandidate.item.fact.id ? link.rightFactId : link.leftFactId
+          ),
+          queryMatchedTerms: thesisCandidate.matchedTerms,
+          limitations: [
+            "Кандидат выбран по совпадению с терминами вопроса и явным связям в ограниченной выборке.",
+            "Отсутствие найденного возражения не означает отсутствия контрсвидетельств.",
+            "Статус verified и явная ссылка не доказывают независимость источников.",
+            "Это тезис-кандидат для обсуждения, а не автоматически подтверждённый ответ на вопрос."
+          ]
+        } : null;
         const explicitCausalClaims = selected.filter(item =>
           item.fact.predicate === "causes"
           && relationDefinitions.causes?.meaning === "causal_relation"
@@ -504,8 +572,9 @@
         const argumentation = {
           schema: "knowcraft.dialogue-argument-structure",
           version: 1,
-          scope: "verified-adjacent-context-not-answer-proof",
-          thesis: null,
+          scope: thesisAssessment ? "topic-thesis-argument-assessment-not-final-answer"
+            : "verified-adjacent-context-not-answer-proof",
+          thesis: thesisAssessment,
           nodes: argumentNodes,
           edges: argumentEdges,
           explicitCausalClaims,
@@ -516,7 +585,9 @@
             reviewReferencePresent: Boolean(entry.verification?.review)
           })),
           limitations: [
-            "Структура описывает связи между известными утверждениями, но не формирует тезис в ответ на исходный вопрос.",
+            thesisAssessment
+              ? "Тезис является кандидатом для обсуждения и не считается автоматически ответом на исходный вопрос."
+              : "Структура описывает связи между известными утверждениями, но не формирует тезис в ответ на исходный вопрос.",
             "Общее понятие не означает логического следования.",
             "Поддержка и опровержение учитываются только по явным ссылкам между фактами.",
             "Статус verified записи базы не заменяет независимую оценку качества её источников."
@@ -529,7 +600,8 @@
             competingValueCount: argumentEdges.filter(edge => edge.type === "competing-values").length,
             causalCount: verifiedCausalCount,
             incompleteCausalCount,
-            contextLinkCount: argumentEdges.filter(edge => edge.type === "shared-concept-context").length
+            contextLinkCount: argumentEdges.filter(edge => edge.type === "shared-concept-context").length,
+            thesisAssessmentStatus: thesisAssessment?.status || "no-grounded-thesis-candidate"
           }
         };
         const linkedFacts = selected.map(item => item.text + ".");
@@ -557,12 +629,22 @@
         if (argumentation.summary.competingValueCount) argumentSummary.push(
           "есть " + argumentation.summary.competingValueCount + " пары конкурирующих значений"
         );
+        const thesisText = thesisAssessment
+          ? " Для обсуждения выделен тезис-кандидат: «" + thesisAssessment.label + "». "
+            + (thesisAssessment.status === "contested"
+              ? "У него есть как явные основания, так и возражения."
+              : thesisAssessment.status === "explicitly-challenged"
+                ? "Найдены явные возражения, поэтому принимать его без дополнительной проверки нельзя."
+                : thesisAssessment.status === "explicit-support-found"
+                  ? "Найдены явные ссылки на поддержку, но этого недостаточно для вывода об истинности."
+                  : "Явных подтверждающих связей не обнаружено.")
+          : "";
         const argumentText = argumentSummary.length
           ? " В структуре оснований: " + argumentSummary.join("; ") + "."
           : " Явных связей поддержки или опровержения между этими фактами не найдено.";
         return {
           text: "Точного ответа на твой вопрос у меня пока нет. Но есть несколько подтверждённых сведений, связанных с близкой темой. "
-            + linkedFacts.join(" ") + (linkText ? " " + linkText : "") + causalText + argumentText
+            + linkedFacts.join(" ") + (linkText ? " " + linkText : "") + causalText + thesisText + argumentText
             + " Это карта известных сведений, а не доказательство ответа на исходный вопрос. Можем продолжить и разобрать, каких оснований не хватает.",
           strategy: "cross-entry-verified-fact-chain",
           focus: [...usedEntryIds],

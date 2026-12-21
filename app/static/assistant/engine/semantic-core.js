@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 4;
+  const VERSION = 5
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -450,132 +450,42 @@
   }
 
   function detectExplicitCausalClaim(tokens, text) {
-    const source = String(text || "");
-    const normalized = source.toLocaleLowerCase("ru").replace(/ё/g, "е");
-    if (!source.trim() || /[?？]/u.test(source) || /(?:^|\s)(?:не|ни)(?:\s|$)/u.test(normalized)
-      || /[,;:]/u.test(source)) return null;
-
-    const eventMarkers = tokens.filter(token => token.candidates.some(candidate =>
-      candidate.partOfSpeech === "noun" && candidate.lemma === "событие"
-    ));
-    if (eventMarkers.length !== 2 || eventMarkers[0].index !== 0) return null;
-
-    const hasCase = (token, grammaticalCase) => token.candidates.some(candidate =>
-      candidate.partOfSpeech === "noun"
-      && candidate.lemma === "событие"
-      && ((candidate.features?.cases || []).includes(grammaticalCase)
-        || candidate.features?.case === grammaticalCase)
-    );
-    const finiteVerbCandidates = tokens.flatMap(token => token.candidates
-      .filter(candidate => candidate.partOfSpeech === "verb"
-        && ["present", "past", "future"].includes(candidate.features?.tense)
-        && candidate.features?.form !== "imperative")
-      .map(candidate => ({ token, candidate })));
-    if (finiteVerbCandidates.length !== 1) return null;
-
-    const { token: predicateToken, candidate: predicate } = finiteVerbCandidates[0];
-    const eventMarker = eventMarkers[0], secondEventMarker = eventMarkers[1];
-    const normalizedSurface = token => String(token.normalized || token.surface || "")
-      .toLocaleLowerCase("ru").replace(/ё/g, "е");
-    const phraseHasUnsupportedSyntax = items => items.some(item =>
-      item.candidates.some(candidate =>
-        candidate.partOfSpeech === "verb"
-          || candidate.partOfSpeech === "conjunction"
-          || candidate.partOfSpeech === "pronoun"
-            && ["я", "ты", "он", "она", "оно", "мы", "вы", "они"].includes(candidate.lemma)
-      ) || /^[,;:!?？]$/u.test(item.surface)
-    );
-    const cleanPhrase = (startToken, endToken) => {
-      const items = tokens.filter(item => item.index > startToken.index
-        && (endToken ? item.index < endToken.index : true));
-      return items.length && !phraseHasUnsupportedSyntax(items) ? items : null;
+    const source = String(text || ""), normalized = source.toLocaleLowerCase("ru").replace(/ё/g,"е");
+    if (!source.trim() || /[?？]/u.test(source) || /(?:^|\s)(?:не|ни)(?:\s|$)/u.test(normalized) || /[,;:]/u.test(source)) return null;
+    const verbs=tokens.flatMap(token=>token.candidates.filter(c=>c.partOfSpeech==="verb"&&["present","past","future"].includes(c.features?.tense)&&c.features?.form!=="imperative").map(candidate=>({token,candidate})));
+    if(verbs.length!==1)return null;
+    const {token:predicateToken,candidate:predicate}=verbs[0];
+    const markers=tokens.filter(t=>t.candidates.some(c=>c.partOfSpeech==="noun"&&c.lemma==="событие"));
+    const marked=markers.length===2&&markers[0].index===0;
+    const heads=marked?markers:tokens.filter(t=>t.candidates.some(c=>c.partOfSpeech==="noun"&&c.lexicalCategory==="event"));
+    if(heads.length!==2)return null;
+    const hasCase=(t,cas)=>t.candidates.some(c=>c.partOfSpeech==="noun"&&(!marked||c.lemma==="событие")&&((c.features?.cases||[]).includes(cas)||c.features?.case===cas));
+    const surface=t=>String(t?.normalized||t?.surface||"").toLocaleLowerCase("ru").replace(/ё/g,"е");
+    const clean=items=>items.length&&items.every(t=>!t.candidates.some(c=>c.partOfSpeech==="verb"||c.partOfSpeech==="conjunction"||(c.partOfSpeech==="pronoun"&&["я","ты","он","она","оно","мы","вы","они"].includes(c.lemma)))&&!/^[,;:!?？]$/u.test(t.surface));
+    const claim=(construction,cause,effect,causeStart,causeEnd,effectStart,effectEnd)=>{
+      const canon=x=>x.trim().replace(/[.!…]+\s*$/u,"").replace(/^[сС]обыти(?:е|я|ю)(?=\s|$)/u,"Событие");
+      const causeEvent=canon(source.slice(causeStart,causeEnd)),effectEvent=canon(source.slice(effectStart,effectEnd));
+      if(causeEvent.length<2||effectEvent.length<2||causeEvent.length>300||effectEvent.length>300)return null;
+      return {predicate:"causes",construction,causeEvent,effectEvent,sourceText:source,verification:"unverified",predicateLemma:predicate.lemma,sourceSpans:{cause:{start:causeStart,end:causeEnd},predicate:{...predicateToken.span},effect:{start:effectStart,end:effectEnd}}};
     };
-    const buildClaim = ({ construction, causeStart, causeEnd, effectStart, effectEnd }) => {
-      const canonicalizeEventLabel = value => value
-        .replace(/^[сС]обыти(?:е|я|ю)(?=\s|$)/u, "Событие");
-      const causeEvent = canonicalizeEventLabel(source.slice(causeStart.span.start, causeEnd.span.start).trim()
-        .replace(/[.!…]+\s*$/u, ""));
-      const effectEvent = canonicalizeEventLabel(source.slice(effectStart.span.start, effectEnd).trim()
-        .replace(/[.!…]+\s*$/u, ""));
-      if (causeEvent.length < 4 || effectEvent.length < 4
-        || causeEvent.length > 300 || effectEvent.length > 300) return null;
-      return {
-        predicate: "causes",
-        construction,
-        causeEvent,
-        effectEvent,
-        sourceText: source,
-        verification: "unverified",
-        predicateLemma: predicate.lemma,
-        sourceSpans: {
-          cause: { start: causeStart.span.start, end: causeEnd.span.start },
-          predicate: { ...predicateToken.span },
-          effect: { start: effectStart.span.start, end: effectEnd }
-        }
-      };
-    };
-
-    // "Событие X привело к событию Y": nominative cause + dative effect.
-    if (predicate.lemma === "привести"
-      && predicate.features?.tense === "past"
-      && eventMarker.index < predicateToken.index
-      && predicateToken.index < secondEventMarker.index
-      && hasCase(eventMarker, "nominative")
-      && hasCase(secondEventMarker, "dative")) {
-      const prep = tokens.find(token => token.index === secondEventMarker.index - 1);
-      const causePhrase = cleanPhrase(eventMarker, predicateToken);
-      const effectPhrase = cleanPhrase(secondEventMarker, null);
-      if (normalizedSurface(prep || {}) === "к" && causePhrase && effectPhrase) {
-        return buildClaim({
-          construction: "explicit-event-event-resultative-k-dative",
-          causeStart: eventMarker,
-          causeEnd: predicateToken,
-          effectStart: secondEventMarker,
-          effectEnd: source.length
-        });
-      }
+    const [first,second]=heads;
+    if(predicate.lemma==="привести"&&predicate.features?.tense==="past"&&first.index<predicateToken.index&&predicateToken.index<second.index
+      &&hasCase(first,"nominative")&&hasCase(second,"dative")){
+      const prep=tokens.find(t=>t.index===second.index-1);
+      if(surface(prep)==="к"&&clean(tokens.filter(t=>t.index>=first.index&&t.index<predicateToken.index))&&clean(tokens.filter(t=>t.index>=second.index)))
+        return claim(marked?"explicit-event-event-resultative-k-dative":"lexically-typed-event-resultative-k-dative",first,second,first.span.start,predicateToken.span.start,second.span.start,source.length);
     }
-
-    // "Событие Y произошло из-за события X": nominative effect + genitive cause.
-    if (predicate.lemma === "произойти"
-      && predicate.features?.tense === "past"
-      && eventMarker.index < predicateToken.index
-      && predicateToken.index < secondEventMarker.index
-      && hasCase(eventMarker, "nominative")
-      && hasCase(secondEventMarker, "genitive")) {
-      const causalPreposition = tokens.find(token => token.index === secondEventMarker.index - 1);
-      const causePhrase = cleanPhrase(causalPreposition || secondEventMarker, null);
-      const effectPhrase = cleanPhrase(eventMarker, predicateToken);
-      if (normalizedSurface(causalPreposition || {}) === "из-за"
-        && causePhrase && effectPhrase) {
-        return buildClaim({
-          construction: "explicit-event-event-cause-preposition-genitive",
-          causeStart: secondEventMarker,
-          causeEnd: { span: { start: source.length, end: source.length } },
-          effectStart: eventMarker,
-          effectEnd: predicateToken.span.start
-        });
-      }
+    if(predicate.lemma==="произойти"&&predicate.features?.tense==="past"&&first.index<predicateToken.index&&predicateToken.index<second.index
+      &&hasCase(first,"nominative")&&hasCase(second,"genitive")){
+      const prep=tokens.find(t=>t.index===second.index-1);
+      if(surface(prep)==="из-за"&&clean(tokens.filter(t=>t.index>=second.index))&&clean(tokens.filter(t=>t.index>=first.index&&t.index<predicateToken.index)))
+        return claim(marked?"explicit-event-event-cause-preposition-genitive":"lexically-typed-event-cause-preposition-genitive",second,first,second.span.start,source.length,first.span.start,predicateToken.span.start);
     }
-
-    // The original active causative pattern remains supported.
-    const activeCausative = ["вызывать", "вызвать"].includes(predicate.lemma)
-      && ["present", "past", "future"].includes(predicate.features?.tense)
-      && eventMarker.index < predicateToken.index
-      && predicateToken.index < secondEventMarker.index
-      && hasCase(eventMarker, "nominative")
-      && hasCase(secondEventMarker, "accusative");
-    if (!activeCausative) return null;
-    const causePhrase = cleanPhrase(eventMarker, predicateToken);
-    const effectPhrase = cleanPhrase(secondEventMarker, null);
-    if (!causePhrase || !effectPhrase) return null;
-    return buildClaim({
-      construction: "explicit-event-event-active-causative",
-      causeStart: eventMarker,
-      causeEnd: predicateToken,
-      effectStart: secondEventMarker,
-      effectEnd: source.length
-    });
+    if(["вызывать","вызвать"].includes(predicate.lemma)&&["present","past","future"].includes(predicate.features?.tense)
+      &&first.index<predicateToken.index&&predicateToken.index<second.index&&hasCase(first,"nominative")&&hasCase(second,"accusative")
+      &&clean(tokens.filter(t=>t.index>=first.index&&t.index<predicateToken.index))&&clean(tokens.filter(t=>t.index>=second.index)))
+      return claim(marked?"explicit-event-event-active-causative":"lexically-typed-event-active-causative",first,second,first.span.start,predicateToken.span.start,second.span.start,source.length);
+    return null;
   }
 
   async function analyze(correctedText, options = {}) {
@@ -599,6 +509,7 @@
         candidates.push({
           lemma: reading.lemma,
           partOfSpeech: reading.partOfSpeech,
+          lexicalCategory: lexical?.category || null,
           features: { ...reading.features },
           communicative: lexical?.communicative ? { ...lexical.communicative } : null,
           gf: grammarNode

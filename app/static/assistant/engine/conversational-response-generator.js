@@ -111,6 +111,15 @@
     const correctedText = String(analysis?.source?.text || "").trim();
     if (!correctedText) return null;
     const tokens = Array.isArray(analysis?.lexical?.tokens) ? analysis.lexical.tokens : [];
+    const normalizedQuestion = correctedText.toLocaleLowerCase("ru").replace(/ё/g, "е")
+      .replace(/[^а-яa-z0-9 ]/giu, " ").replace(/\\s+/gu, " ").trim();
+    if (/^(?:как дела|как ты|как жизнь|как поживаешь|ты тут|ты здесь|что делаешь(?: сейчас)?|чем занимаешься(?: сейчас)?)$/u.test(normalizedQuestion)) {
+      return {
+        text: "Я на связи и готова продолжить разговор. А у тебя как? Что сейчас обсудим?",
+        strategy: "phatic-conversation",
+        focus: []
+      };
+    }
     const unknownWords = [...new Set(tokens.filter(token => token?.unknown)
       .map(token => String(token.surface || "").trim()).filter(Boolean))].slice(0, 3);
     const ambiguousWords = [...new Set(tokens.filter(token => !token?.unknown

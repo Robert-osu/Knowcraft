@@ -322,6 +322,65 @@
           grammar.mkIP(prepositionalWh[1], { grammaticalCase: prepositionalWh[2] }))
       : WH_ADVERBS.has(first) ? grammar.mkIAdv(first) : null;
     const whPrefixLength = prepositionalWh ? 2 : 1;
+    if(prepositionalWh){
+      const [prepText,whLemma,whCase]=prepositionalWh;
+      const interrogative=grammar.mkIP(whLemma,{grammaticalCase:whCase});
+      const prep=grammar.mkPrep(prepText,whCase);
+      const placeholderLemma=whLemma==="кто"?"человек":"вещь";
+      const placeholderCN=grammar.mkCN(grammar.mkN(placeholderLemma));
+      const placeholderNP=placeholderCN&&grammar.mkNP(placeholderCN,{grammaticalCase:whCase,number:"singular",animate:whLemma==="кто"});
+      if(interrogative&&prep&&placeholderNP){
+        for(let verbIndex=whPrefixLength;verbIndex<tokens.length;verbIndex++){
+          for(const reading of candidateSets[verbIndex]){
+            if(!finiteVerbReading(reading))continue;
+            const verb=await buildVerb(reading.lemma,grammar,morphology,reading.features);
+            const frames=verb?.complements||[];
+            const gapIndex=frames.findIndex(frame=>(frame.category||"NP")==="NP"&&frame.preposition===prepText&&frame.case===whCase);
+            if(gapIndex<0)continue;
+            const subjects=nps.filter(np=>np.grammaticalCase==="nominative")
+              .map(np=>({...np,agreement:agreementScore(np,reading.features)}))
+              .filter(np=>np.agreement>-1)
+              .sort((left,right)=>right.agreement-left.agreement||Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex));
+            for(const subject of subjects.slice(0,4)){
+              const complements=[],consumed=new Set([0,1,verbIndex]);
+              let valid=true;
+              for(let frameIndex=0;frameIndex<frames.length;frameIndex++){
+                const frame=frames[frameIndex];
+                if(frameIndex===gapIndex){complements.push(placeholderNP);continue;}
+                const choices=nps.filter(np=>np.grammaticalCase===frame.case&&!overlaps(np,subject.start,subject.end)
+                  &&!Array.from({length:whPrefixLength},(_,i)=>i).some(index=>overlaps(np,index,index)))
+                  .filter(np=>!frame.preposition||normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface)===normalize(frame.preposition))
+                  .sort((left,right)=>Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex)||right.score-left.score);
+                const selected=choices[0];
+                if(!selected){valid=false;break;}
+                complements.push(selected.tree);
+                for(let index=selected.start;index<=selected.end;index++)consumed.add(index);
+                if(frame.preposition)consumed.add(selected.start-1);
+              }
+              if(!valid)continue;
+              for(let index=subject.start;index<=subject.end;index++)consumed.add(index);
+              const features={tense:reading.features?.tense||"present",mood:"indicative",polarity:"positive",...(reading.features?.aspect?{aspect:reading.features.aspect}:{})};
+              const vp=grammar.mkVP(verb,complements,{features});
+              const slash=vp&&grammar.mkVPSlashPrep(vp,prep);
+              const clauseSlash=slash&&grammar.mkSlashVP(subject.tree,slash);
+              const question=clauseSlash&&grammar.mkQuestSlash(interrogative,clauseSlash);
+              const tense=tenseAndPolarity(reading.features);
+              const tree=question&&tense?grammar.mkUseQCl(tense.temp,tense.polarity,question):null;
+              if(!tree)continue;
+              const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.has(index));
+              const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
+              return{type:"SyntaxParse",version:1,status:unconsumed.length?"partial":"parsed",
+                parses:[{id:"pp-wh-"+first,score:consumed.size/tokens.length,tree,surface:surface||null,
+                  roles:[{role:"wh-prepositional-object",tokenStart:0,tokenEnd:whPrefixLength-1},
+                    {role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex},
+                    {role:"subject",tokenStart:subject.start,tokenEnd:subject.end}],
+                  consumedTokenIndexes:[...consumed].sort((a,b)=>a-b),unconsumedTokenIndexes:unconsumed}],
+                diagnostics:unconsumed.length?["pp-wh-partial"]:[],latticeVersion:lattice.version};
+            }
+          }
+        }
+      }
+    }
     if (interrogativeAdverb) {
       const interrogative = interrogativeAdverb;
       if (!interrogative) return null;

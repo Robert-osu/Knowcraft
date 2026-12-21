@@ -972,7 +972,7 @@
           const syntheticSubject=syntheticTree?{
             category:"NP",start:-1,end:-1,grammaticalCase:"nominative",
             number:relativeForm.number,gender:relativeForm.gender||target.np.agreement?.gender||"masculine",
-            animate:true,tree:{...syntheticTree,syntheticRelativeSubject:true},score:3
+            animate:Boolean(target.np.animate),tree:{...syntheticTree,syntheticRelativeSubject:true},score:3
           }:null;
           if(!syntheticSubject)break;
           const relativeLattice=sliceLattice(lattice,segment.segmentStart,segment.segmentEnd);

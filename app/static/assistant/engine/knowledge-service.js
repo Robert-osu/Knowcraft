@@ -1253,23 +1253,51 @@
         }
       }
 
-      // Two bounded research rounds. Each round formulates a different check
-      // from newly matched concepts and retains its own query/evidence trail.
-      const exploredNodeIds = new Set(research.focusNodeIds);
+      // Prioritize research directions from the evidence already present.
+      // This is a search heuristic, not a truth or reliability score.
+      const evidenceSignals = (graph.facts || []).reduce((signals, fact) => {
+        const source = fact.source || {};
+        const context = fact.context || {};
+        const stance = String(source.stance || source.evidence_stance
+          || context.stance || context.evidence_stance || "").toLowerCase();
+        if (["refutes", "refute", "against", "contradicts"].includes(stance)) signals.refutations += 1;
+        if (["supports", "support", "for", "confirms"].includes(stance)) signals.supports += 1;
+        if (String(fact.predicate || "").toLowerCase() === "causes") signals.causalFacts += 1;
+        return signals;
+      }, { supports: 0, refutations: 0, causalFacts: 0 });
       const researchDirections = [
-        { stage: "alternative-explanations", terms: ["альтернативные объяснения", "возможные опровержения", "контрсвидетельства"] },
-        { stage: "causal-and-context-check", terms: ["причины и условия", "связанные последствия", "контекст и ограничения"] }
-      ];
+        {
+          stage: "alternative-explanations",
+          terms: ["альтернативные объяснения", "возможные опровержения", "контрсвидетельства"],
+          priority: (evidenceSignals.refutations === 0 ? 3 : 0)
+            + (evidenceSignals.supports > evidenceSignals.refutations ? 1 : 0),
+          priorityReason: evidenceSignals.refutations === 0
+            ? "no-explicit-refuting-evidence-in-current-result"
+            : "compare-alternative-explanations"
+        },
+        {
+          stage: "causal-and-context-check",
+          terms: ["причины и условия", "связанные последствия", "контекст и ограничения"],
+          priority: evidenceSignals.causalFacts === 0 ? 2 : 0,
+          priorityReason: evidenceSignals.causalFacts === 0
+            ? "no-explicit-causal-facts-in-current-result"
+            : "expand-causal-context"
+        }
+      ].sort((left, right) => right.priority - left.priority);
+      research.directionPriorities = researchDirections.map(item => ({
+        stage: item.stage, priority: item.priority, reason: item.priorityReason
+      }));
+      const exploredNodeIds = new Set(research.focusNodeIds);
       for (const direction of researchDirections) {
-        const candidates = (graph.matched_nodes || [])
-          .filter(node => node.id && !exploredNodeIds.has(node.id)
-            && String(node.name || "").trim())
-          .slice(0, 2);
-        const seeds = candidates.length ? candidates : (graph.matched_nodes || [])
-          .filter(node => node.id && String(node.name || "").trim())
+        const seeds = (graph.matched_nodes || [])
+          .filter(node => node.id && String(node.name || "").trim()
+            && !exploredNodeIds.has(node.id))
           .slice(0, 2);
         if (!seeds.length) {
-          research.steps.push({ stage: direction.stage, status: "skipped", reason: "no-research-seeds" });
+          research.steps.push({
+            stage: direction.stage, status: "skipped",
+            reason: "no-unexplored-research-seeds", priority: direction.priority
+          });
           continue;
         }
         const query = [...new Set(seeds.map(node => String(node.name).trim())
@@ -1279,17 +1307,25 @@
           research.queryCount += 1;
           const knownFactIds = new Set((graph.facts || []).map(item => item.id));
           const knownRelationIds = new Set((graph.relations || []).map(item => item.id));
+          const knownNodeIds = new Set((graph.matched_nodes || []).map(item => item.id));
           mergeGraph(graph, incoming);
           const discoveredFactIds = (graph.facts || []).map(item => item.id)
             .filter(id => !knownFactIds.has(id));
           const discoveredRelationIds = (graph.relations || []).map(item => item.id)
             .filter(id => !knownRelationIds.has(id));
+          const newlyMatchedNodeIds = (incoming.matched_nodes || [])
+            .map(node => node.id).filter(id => id && !knownNodeIds.has(id));
+          const marginalGain = discoveredFactIds.length
+            + discoveredRelationIds.length + newlyMatchedNodeIds.length;
           research.addedFactCount += discoveredFactIds.length;
           research.addedRelationCount += discoveredRelationIds.length;
           for (const node of seeds) exploredNodeIds.add(node.id);
+          for (const id of newlyMatchedNodeIds) exploredNodeIds.add(id);
           research.steps.push({
             stage: direction.stage,
             status: "completed",
+            priority: direction.priority,
+            priorityReason: direction.priorityReason,
             query,
             researchQuestions: seeds.map(node => ({
               focusNodeId: node.id,
@@ -1302,18 +1338,33 @@
                 statement: direction.stage === "alternative-explanations"
                   ? "В графе знаний могут существовать альтернативные объяснения или контрсвидетельства."
                   : "В графе знаний могут существовать дополнительные причинные связи или контекстные ограничения.",
-                status: discoveredFactIds.length ? "evidence_retrieved_for_review" : "no_evidence_found_in_accessible_graph",
-                factIds: discoveredFactIds
+                status: discoveredFactIds.length || discoveredRelationIds.length
+                  ? "evidence_retrieved_for_review" : "no_evidence_found_in_accessible_graph",
+                factIds: discoveredFactIds,
+                relationIds: discoveredRelationIds
               }
             })),
             seedNodeIds: seeds.map(node => node.id),
             matchedNodeIds: (incoming.matched_nodes || []).map(node => node.id).filter(Boolean),
+            newlyMatchedNodeIds,
             discoveredFactIds,
-            discoveredRelationIds
+            discoveredRelationIds,
+            marginalGain
           });
+          if (marginalGain === 0) {
+            research.stoppedEarly = true;
+            research.stopReason = "no-new-facts-relations-or-concepts";
+            research.steps.push({
+              stage: "research-stop",
+              status: "stopped",
+              reason: research.stopReason,
+              nextStage: researchDirections[researchDirections.indexOf(direction) + 1]?.stage || null
+            });
+            break;
+          }
         } catch (error) {
           console.warn("[Knowcraft assistant] Iterative evidence research unavailable:", direction.stage, error);
-          research.steps.push({ stage: direction.stage, status: "failed" });
+          research.steps.push({ stage: direction.stage, status: "failed", priority: direction.priority });
         }
       }
       research.finalFactIds = (graph.facts || []).map(fact => fact.id).filter(Boolean);

@@ -90,19 +90,8 @@
         assistantAnimationElapsed = 0;
         assistantAnimationEnabled = false;
         assistantMessageCharacters = [];
-        assistantDialogText.classList.add("is-thinking");
-        assistantDialogText.replaceChildren(document.createTextNode("Думаю"));
-        const dots = document.createElement("span");
-        dots.className = "knowcraft-assistant-thinking-dots";
-        dots.setAttribute("aria-hidden", "true");
-        for (let index = 0; index < 3; index += 1) {
-          const dot = document.createElement("span");
-          dot.textContent = "·";
-          dot.style.animationDelay = (index * 180) + "ms";
-          dots.append(dot);
-        }
-        assistantDialogText.append(dots);
-        setAssistantDialogVisible(true);
+        // Keep the assistant's processing state internal: do not open the
+        // speech bubble or show a "thinking" label above the character.
         renderAssistantFrame(assistantFrameCount - 1);
         return;
       }

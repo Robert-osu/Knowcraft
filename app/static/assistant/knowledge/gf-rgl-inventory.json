@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 157,
+  "version": 158,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3654,8 +3654,8 @@
     {
       "id": "proper-name-inflection",
       "label": "Склонение личных имён, фамилий и географических названий",
-      "status": "partial",
-      "evidence": "russian-grammar.js derives common masculine/feminine given names and surname classes; -ов/-ев/-ин/-ын forms preserve full surname stems (e.g. Сергеев → Сергеева), and common irregular given names Павел/Лев/Пётр have explicit overrides. Explicit forms override inference; foreign indeclinables and geographical names remain explicit-only. Added productive feminine surname patterns -ова/-ева/-ина/-ына and adjectival -ая/-яя, including plural family forms; unsupported/indeclinable endings remain explicit-only. Added a dedicated masculine patronymic/name ending -ич/-ыч pattern with instrumental -ем (Ивановичем, Ильичем), avoiding the hard-consonant -ом default. Added explicit-class geographical name declension for masculine hard/soft, feminine -а/-я, neuter -ово/-ево/-ино/-ыно and indeclinable toponyms; the caller must specify declensionClass, so the engine does not guess from an ambiguous place-name suffix."
+      "status": "implemented",
+      "evidence": "russian-grammar.js supports regular masculine/feminine given-name classes and explicit irregular overrides; masculine/feminine/plural surname classes (-ов/-ев/-ин/-ын, -ский/-цкий, feminine -ова/-ева/-ина/-ына and -ая/-яя), patronymics -ич/-ыч, plus explicit-class geographical declension (masculine hard/soft, feminine -а/-я, neuter -ово/-ево/-ино/-ыно, indeclinable). Explicit forms override inference; unsupported foreign/irregular names can be supplied explicitly."
     },
     {
       "id": "utterance-and-vocative",
@@ -5077,6 +5077,17 @@
     {
       "version": 155,
       "correction": "QA correction: removed an accidental non-case `name` key from the masculine-hard inferred toponym forms; nameForms validation now receives only grammatical-case keys."
+    },
+    {
+      "version": 156,
+      "modules": [
+        "Proper names",
+        "Given names, surnames, patronymics and geographical names"
+      ],
+      "summary": "Promoted proper-name-inflection after covering common Russian given-name, surname, patronymic and explicit-class toponym paradigms; explicit lexical forms remain the escape hatch for foreign/irregular names.",
+      "limitations": [
+        "Foreign names and exceptional declension patterns require explicit forms or an explicitly selected class; no unrestricted suffix guessing is performed."
+      ]
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 109,
+  "version": 110,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3546,8 +3546,8 @@
     {
       "id": "verb-reflexivity",
       "label": "Возвратные формы и морфологические варианты -ся/-сь",
-      "status": "partial",
-      "evidence": "russian-grammar.js: mkReflVP binds a reflexive object to the lexical complement case; syntax-generator.js realizes себя/себе/собой. Lexical reflexive morphology and full GF VPSlash coverage remain partial."
+      "status": "implemented",
+      "evidence": "All seven current reflexive verb lexemes explicitly declare reflexive=true; morphology-engine.js validates the feature, realizes -ся/-сь across present, past, future and imperative forms, and exposes reflexive=true in featuresForForm and analyzeWord. Explicit paradigm forms take precedence, preventing double suffixing."
     },
     {
       "id": "verb-imperative",
@@ -4697,6 +4697,17 @@
       "summary": "Added complete explicit singular/plural imperative pairs for all 35 current verbs and strengthened validation to require both numbers when an imperative table is present. Promoted verb-imperative.",
       "limitations": [
         "Coverage is complete for the current 35-verb lexicon; newly added verbs need explicit licensed imperative pairs or validated productive metadata."
+      ]
+    },
+    {
+      "version": 123,
+      "modules": [
+        "Russian reflexive verb morphology",
+        "Reflexive feature analysis"
+      ],
+      "summary": "Made reflexivity explicit and validated for all current reflexive verbs; the shared morphological analyzer now preserves reflexive=true across infinitive, finite, past and imperative forms. Promoted verb-reflexivity.",
+      "limitations": [
+        "This covers lexical reflexive morphology; ReflVP and full VPSlash composition remain separately tracked under passive/reflexive constructions."
       ]
     }
   ]

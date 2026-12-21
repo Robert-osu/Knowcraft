@@ -19,9 +19,7 @@
     // Disabled compatibility API: canned conversational replies are not allowed.
     // Ordinary messages are handled by semantic-core -> knowledge-service ->
     // response-planner -> utterance/syntax realization.
-    return null;
-
-    if (false) {
+    const legacyGenerator = () => {
     const q = normalize(question).replace(/[^а-яa-z0-9 ]/giu, " ").replace(/\s+/gu, " ").trim();
     let text = "";
     let questionType = "";
@@ -103,7 +101,8 @@
         ? "recent-dialogue-context"
         : "dialogue-intent-and-verified-topic-index" }
     };
-    }
+    };
+    return null;
   }
 
 

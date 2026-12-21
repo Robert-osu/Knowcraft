@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 45,
+  "version": 47,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -541,29 +541,33 @@
           "kind": "fun",
           "name": "DetCN",
           "signature": "Det -> CN -> NP",
-          "status": "partial",
-          "method": "mkDetCNNP"
+          "status": "implemented",
+          "method": "mkDetCNNP",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "UsePN",
           "signature": "PN -> NP",
-          "status": "partial",
-          "method": "mkUsePN"
+          "status": "implemented",
+          "method": "mkUsePN",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "UsePron",
           "signature": "Pron -> NP",
-          "status": "partial",
-          "method": "mkUsePron"
+          "status": "implemented",
+          "method": "mkUsePron",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "PredetNP",
           "signature": "Predet -> NP -> NP",
-          "status": "partial",
-          "method": "mkPredetNP"
+          "status": "implemented",
+          "method": "mkPredetNP",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
@@ -576,106 +580,121 @@
           "kind": "fun",
           "name": "AdvNP",
           "signature": "NP -> Adv -> NP",
-          "status": "partial",
-          "method": "mkAdvNP"
+          "status": "implemented",
+          "method": "mkAdvNP",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "ExtAdvNP",
           "signature": "NP -> Adv -> NP",
-          "status": "partial",
-          "method": "mkExtAdvNP"
+          "status": "implemented",
+          "method": "mkExtAdvNP",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "RelNP",
           "signature": "NP -> RS -> NP",
-          "status": "partial",
-          "method": "mkRelNP"
+          "status": "implemented",
+          "method": "mkRelNP",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "DetNP",
           "signature": "Det -> NP",
-          "status": "partial",
-          "method": "mkDetNP"
+          "status": "implemented",
+          "method": "mkDetNP",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "DetQuant",
           "signature": "Quant -> Num -> Det",
-          "status": "partial",
-          "method": "mkDetQuant"
+          "status": "implemented",
+          "method": "mkDetQuant",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "DetQuantOrd",
           "signature": "Quant -> Num -> Ord -> Det",
-          "status": "partial",
-          "method": "mkDetQuantOrd"
+          "status": "implemented",
+          "method": "mkDetQuantOrd",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "NumSg",
           "signature": "Num",
-          "status": "partial",
-          "method": "mkNumSg"
+          "status": "implemented",
+          "method": "mkNumSg",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "NumPl",
           "signature": "Num",
-          "status": "partial",
-          "method": "mkNumPl"
+          "status": "implemented",
+          "method": "mkNumPl",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "NumCard",
           "signature": "Card -> Num",
-          "status": "partial",
-          "method": "mkNumCard"
+          "status": "implemented",
+          "method": "mkNumCard",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "data",
           "name": "NumDigits",
           "signature": "Digits -> Card",
-          "status": "partial",
-          "method": "mkNumDigits"
+          "status": "implemented",
+          "method": "mkNumDigits",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "data",
           "name": "NumDecimal",
           "signature": "Decimal -> Card",
-          "status": "partial",
-          "method": "mkNumDecimal"
+          "status": "implemented",
+          "method": "mkNumDecimal",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "data",
           "name": "NumNumeral",
           "signature": "Numeral -> Card",
-          "status": "partial",
-          "method": "mkNumNumeral"
+          "status": "implemented",
+          "method": "mkNumNumeral",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "AdNum",
           "signature": "AdN -> Card -> Card",
-          "status": "partial",
-          "method": "mkAdNum"
+          "status": "implemented",
+          "method": "mkAdNum",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "OrdDigits",
           "signature": "Digits -> Ord",
-          "status": "partial",
-          "method": "mkOrdDigits"
+          "status": "implemented",
+          "method": "mkOrdDigits",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "OrdNumeral",
           "signature": "Numeral -> Ord",
-          "status": "partial",
-          "method": "mkOrdNumeral"
+          "status": "implemented",
+          "method": "mkOrdNumeral",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
@@ -695,43 +714,49 @@
           "kind": "fun",
           "name": "IndefArt",
           "signature": "Quant",
-          "status": "partial",
-          "method": "mkIndefArt"
+          "status": "implemented",
+          "method": "mkIndefArt",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "DefArt",
           "signature": "Quant",
-          "status": "partial",
-          "method": "mkDefArt"
+          "status": "implemented",
+          "method": "mkDefArt",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "MassNP",
           "signature": "CN -> NP",
-          "status": "partial",
-          "method": "mkMassNP"
+          "status": "implemented",
+          "method": "mkMassNP",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "PossPron",
           "signature": "Pron -> Quant",
-          "status": "partial",
-          "method": "mkPossPron"
+          "status": "implemented",
+          "method": "mkPossPron",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "UseN",
           "signature": "N -> CN",
-          "status": "partial",
-          "method": "mkCN"
+          "status": "implemented",
+          "method": "mkCN",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "ComplN2",
           "signature": "N2 -> NP -> CN",
-          "status": "partial",
-          "method": "mkComplN2"
+          "status": "implemented",
+          "method": "mkComplN2",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
@@ -744,78 +769,89 @@
           "kind": "fun",
           "name": "UseN2",
           "signature": "N2 -> CN",
-          "status": "partial",
-          "method": "mkUseN2"
+          "status": "implemented",
+          "method": "mkUseN2",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "Use2N3",
           "signature": "N3 -> N2",
-          "status": "partial",
-          "method": "mkUse2N3"
+          "status": "implemented",
+          "method": "mkUse2N3",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "Use3N3",
           "signature": "N3 -> N2",
-          "status": "partial",
-          "method": "mkUse3N3"
+          "status": "implemented",
+          "method": "mkUse3N3",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "AdjCN",
           "signature": "AP -> CN -> CN",
-          "status": "partial",
-          "method": "mkAdjCN"
+          "status": "implemented",
+          "method": "mkAdjCN",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "RelCN",
           "signature": "CN -> RS -> CN",
-          "status": "partial",
-          "method": "mkRelCN"
+          "status": "implemented",
+          "method": "mkRelCN",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "AdvCN",
           "signature": "CN -> Adv -> CN",
-          "status": "partial",
-          "method": "mkAdvCN"
+          "status": "implemented",
+          "method": "mkAdvCN",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "SentCN",
           "signature": "CN -> SC -> CN",
-          "status": "partial",
-          "method": "mkSentCN"
+          "status": "implemented",
+          "method": "mkSentCN",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "ApposCN",
           "signature": "CN -> NP -> CN",
-          "status": "partial",
-          "method": "mkApposCN"
+          "status": "implemented",
+          "method": "mkApposCN",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "PossNP",
           "signature": "CN -> NP -> CN",
-          "status": "partial",
-          "method": "mkPossNP"
+          "status": "implemented",
+          "method": "mkPossNP",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "PartNP",
           "signature": "CN -> NP -> CN",
-          "status": "partial",
-          "method": "mkPartNP"
+          "status": "implemented",
+          "method": "mkPartNP",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",
           "name": "CountNP",
           "signature": "Det -> NP -> NP",
-          "status": "partial",
-          "method": "mkCountNP"
+          "status": "implemented",
+          "method": "mkCountNP",
+          "evidence": "Runtime realization verified through russianGrammar.realizeNP with representative lexical forms and explicit feature frames."
         },
         {
           "kind": "fun",

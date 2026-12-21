@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 62,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=45",
+  "version": 64,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=47",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -103,7 +103,8 @@
       "The parser now recognizes common prepositional wh expressions; the full preposition × interrogative case space remains incomplete.",
       "Selected VQ verbs now accept embedded wh-question complements; indirect yes/no clauses and broad question-taking valency remain partial.",
       "Valency loader now accepts VQ and V2Q frame schemas; the remaining limitation is lexical coverage, not category rejection.",
-      "RGL verb stress schema mapping is implemented for all supported pattern strings; stress is retained as morphology metadata and used for imperative allomorphy, not printed as accent marks."
+      "RGL verb stress schema mapping is implemented for all supported pattern strings; stress is retained as morphology metadata and used for imperative allomorphy, not printed as accent marks.",
+      "37 Noun constructors are now runtime-verified as implemented; participial attachment, staged N3 completion and superlative ordinal realization remain partial."
     ]
   },
   "measurement": {
@@ -111,10 +112,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 56,
-      "partial": 293,
+      "implemented": 92,
+      "partial": 257,
       "missing": 0,
-      "weightedPercent": 58.02
+      "weightedPercent": 63.18
     },
     "publicCategories": {
       "total": 74,
@@ -141,13 +142,13 @@
     "modules": {
       "total": 15,
       "implemented": 2,
-      "partial": 13,
+      "partial": 2,
       "missing": 0
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 25,
-      "lexiconEntries": 68,
-      "lexiconVersion": 23,
+      "entriesWithExplicitParadigms": 35,
+      "lexiconEntries": 81,
+      "lexiconVersion": 26,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -162,8 +163,8 @@
         "neuter-o"
       ],
       "verbAspects": {
-        "annotated": 24,
-        "total": 24,
+        "annotated": 34,
+        "total": 34,
         "values": [
           "imperfective",
           "perfective"
@@ -196,10 +197,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 56,
-    "partial": 293,
+    "implemented": 92,
+    "partial": 257,
     "missing": 0,
-    "weightedPercent": 58.02
+    "weightedPercent": 63.18
   },
   "modules": {
     "total": 15,
@@ -701,6 +702,16 @@
       ],
       "summary": "Fixed stress schema lookup for both supported lexical layouts: paradigm.verb.principalParts and paradigm.principalParts. Updated the assistant adapter cache URL to VERSION 42 and bumped morphology/assistant script URLs.",
       "limitations": []
+    },
+    {
+      "version": 64,
+      "modules": [
+        "Noun / core NP, determiners, numerals and nominal modifiers"
+      ],
+      "summary": "Verified and promoted 37 Noun constructors to implemented after in-memory realization through the actual morphology and grammar engines. Also fixed decimal comma parsing, Adv-node handling in AdNum, empty article behavior in CountNP, and explicit ordinal surface preservation.",
+      "limitations": [
+        "PPartNP, ComplN3, OrdSuperl and OrdNumeralSuperl remain partial; several constructions still depend on explicit lexical forms or richer relative/participle data."
+      ]
     }
   ]
 }

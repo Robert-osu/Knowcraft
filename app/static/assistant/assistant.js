@@ -914,6 +914,7 @@
       const stanceConflict = ["cross_source_conflict", "single_source_inconsistency"]
         .includes(evidenceSummary.stance_summary?.status)
         ? evidenceSummary.stance_summary.status : null;
+      const graphEvidenceConflict = evidenceSummary.graph_evidence_summary?.conflict_status || "none";
       updateDiagnostic({
         humanVerification: {
           promptId: prompt.id,
@@ -929,6 +930,8 @@
           singleSourceInconsistencies,
           stanceSummary: evidenceSummary.stance_summary || null,
           stanceConflict,
+          graphEvidenceSummary: evidenceSummary.graph_evidence_summary || null,
+          graphEvidenceConflict,
           history: evidenceSummary.history,
           conclusionPromoted: false
         }
@@ -945,6 +948,12 @@
           : "")
         + (stanceConflict === "single_source_inconsistency"
           ? "В ответах одного источника есть противоположные оценки самого вывода. "
+          : "")
+        + (graphEvidenceConflict.startsWith("reviewed_")
+          ? "В графе есть противоречащие свидетельства, прошедшие проверку. "
+          : "")
+        + (graphEvidenceConflict.startsWith("potential_")
+          ? "В графе есть потенциально противоречащие свидетельства, часть из них ещё ожидает проверки. "
           : "")
         + (crossSourceConflicts.length
           ? "Между заявленными источниками расходятся сведения по требованиям: "

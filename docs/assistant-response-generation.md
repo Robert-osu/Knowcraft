@@ -205,3 +205,18 @@ The previous `factRealizer.realizeConceptComparison()` template implementation h
 Игровой цикл не приостанавливается модальным окном, пока автономная добыча находится в состоянии, отличном от `off`. Это позволяет переходам подготовки/остановки и интервалам ударов завершаться, даже если пользователь открыл диалог поверх мира. При очистке визуальных эффектов на паузе выполняется полный redraw, чтобы ранее нарисованный урон не оставался на canvas.
 
 Тайм-аут ожидания уничтожения ресурса измеряется активным временем кадров симуляции, с тем же верхним ограничением delta, что и мировой цикл. Время, проведённое вкладкой в фоне или при остановленном RAF, не расходует лимит добычи, поскольку сама симуляция в этот период не выполняет удары.
+
+
+## Explicit causal graph proofs
+
+Causal realization is available only when the knowledge graph contains a verified `causes` fact whose subject and object are event nodes. Each event node must explicitly identify its own verified proposition fact through `metadata.event_proposition_fact_id`.
+
+The referenced event proposition facts must:
+- be present in the same graph retrieval and have status `verified`;
+- have the corresponding event node as their subject;
+- point to a known object node;
+- use a predicate with a configured typed syntax in `relation-semantics.json`.
+
+The causal edge itself is retained as a separate proof dependency. The generated `causal-proposition` contains the cause and effect propositions, while its `relationFactId` preserves the explicit causal-link fact. Proposition coverage and realized provenance include all three fact IDs (cause, effect, causal link). The edge predicate `causes` is a semantic relation and is not realized as an ordinary standalone sentence.
+
+No causal relation is inferred from temporal order, co-occurrence, shared entities, or general graph connectivity. If the explicit edge or either event proposition is missing, unverified, or incompatible with typed syntax, this causal path returns no answer and the ordinary answer path remains available.

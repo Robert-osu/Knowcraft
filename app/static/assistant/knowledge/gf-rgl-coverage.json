@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 207,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=97",
+  "version": 208,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=98",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1503,6 +1503,10 @@
     {
       "version": 188,
       "summary": "Infinitive VP parsing now supports bounded AP complements and preserves adjective lexical readings; the mechanism remains partial and aggregate coverage is unchanged."
+    },
+    {
+      "version": 189,
+      "summary": "Finite and infinitive NP frame matching now accepts modeled Russian preposition allomorphs во/со/об for licensed в/с/о frames; aggregate mechanism coverage is unchanged."
     }
   ],
   "auditCorrections": [

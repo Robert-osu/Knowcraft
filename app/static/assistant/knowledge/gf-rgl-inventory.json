@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 34,
+  "version": 35,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3355,8 +3355,8 @@
     {
       "id": "full-syntactic-parser",
       "label": "Синтаксический разбор дерева из LexicalLattice",
-      "status": "missing",
-      "evidence": "morphology-engine.js (пока только лексическая решётка)"
+      "status": "partial",
+      "evidence": "syntax-parser.js: parses LexicalLattice into typed NP/VP/Cl/S/QS structures using morphological features and valency frames; bounded to supported lexical frames."
     },
     {
       "id": "shared-explicit-paradigm-tables",
@@ -4028,8 +4028,8 @@
       "localCategories": 18,
       "mechanisms": 142,
       "mechanismsImplemented": 77,
-      "mechanismsPartial": 63,
-      "mechanismsMissing": 2,
+      "mechanismsPartial": 64,
+      "mechanismsMissing": 1,
       "categoryMissing": 0,
       "modulesPartial": 13,
       "modulesMissing": 0,

@@ -1,0 +1,282 @@
+(() => {
+  "use strict";
+  const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
+  const CASES = ["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"];
+  const PRONOUN_FORMS = Object.freeze({
+    "я": ["я", ["nominative"]], "меня": ["я", ["genitive", "accusative"]], "мне": ["я", ["dative", "prepositional"]], "мной": ["я", ["instrumental"]],
+    "ты": ["ты", ["nominative"]], "тебя": ["ты", ["genitive", "accusative"]], "тебе": ["ты", ["dative", "prepositional"]], "тобой": ["ты", ["instrumental"]],
+    "он": ["он", ["nominative"]], "его": ["он", ["genitive", "accusative"]], "ему": ["он", ["dative"]], "им": ["он", ["instrumental"]], "нем": ["он", ["prepositional"]],
+    "она": ["она", ["nominative"]], "ее": ["она", ["genitive", "accusative"]], "ей": ["она", ["dative", "instrumental", "prepositional"]],
+    "оно": ["оно", ["nominative"]], "мы": ["мы", ["nominative"]], "нас": ["мы", ["genitive", "accusative"]], "нам": ["мы", ["dative"]], "нами": ["мы", ["instrumental"]],
+    "вы": ["вы", ["nominative"]], "вас": ["вы", ["genitive", "accusative"]], "вам": ["вы", ["dative"]], "вами": ["вы", ["instrumental"]],
+    "они": ["они", ["nominative"]], "их": ["они", ["genitive", "accusative"]], "им": ["они", ["dative"]], "ими": ["они", ["instrumental"]]
+  });
+  const PREPOSITIONS = Object.freeze({
+    "в": ["accusative", "prepositional"], "во": ["accusative", "prepositional"],
+    "на": ["accusative", "prepositional"], "к": ["dative"], "ко": ["dative"],
+    "с": ["genitive", "instrumental"], "со": ["genitive", "instrumental"],
+    "из": ["genitive"], "изо": ["genitive"], "от": ["genitive"], "до": ["genitive"],
+    "у": ["genitive"], "для": ["genitive"], "без": ["genitive"], "около": ["genitive"],
+    "о": ["prepositional"], "об": ["prepositional"], "обо": ["prepositional"],
+    "при": ["prepositional"], "по": ["dative", "prepositional"], "над": ["instrumental"],
+    "под": ["instrumental", "accusative"], "перед": ["instrumental"], "между": ["instrumental"]
+  });
+  const ADVERBS = new Set(["сегодня", "вчера", "завтра", "здесь", "там", "туда", "оттуда", "сейчас", "теперь", "потом", "быстро", "медленно", "хорошо", "плохо", "вместе", "дома", "снова", "уже", "еще", "очень", "почти", "часто", "редко", "всегда", "никогда", "тоже", "также"]);
+  const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
+
+  function tokenCandidates(token) {
+    const values = Array.isArray(token?.candidates) ? token.candidates.slice() : [];
+    const surface = normalize(token?.normalized || token?.surface);
+    const pronoun = PRONOUN_FORMS[surface];
+    if (pronoun) values.push({ id: "closed:" + surface, lemma: pronoun[0], partOfSpeech: "pronoun", features: { cases: pronoun[1] } });
+    if (PREPOSITIONS[surface]) values.push({ id: "closed:" + surface, lemma: surface, partOfSpeech: "preposition", features: { cases: PREPOSITIONS[surface] } });
+    if (ADVERBS.has(surface)) values.push({ id: "closed:" + surface, lemma: surface, partOfSpeech: "adverb", features: {} });
+    return values;
+  }
+
+  function possibleCases(reading) {
+    const features = reading?.features || {};
+    const values = Array.isArray(features.cases) ? features.cases : features.case ? [features.case] : ["nominative"];
+    return values.filter(value => CASES.includes(value));
+  }
+  function possibleNumbers(reading) {
+    const features = reading?.features || {};
+    return Array.isArray(features.numbers) ? features.numbers : [features.number || "singular"];
+  }
+  function matchesAgreement(adjective, grammaticalCase, number, gender) {
+    const f = adjective.features || {};
+    if (f.case && f.case !== grammaticalCase) return false;
+    if (f.number && f.number !== number) return false;
+    if (f.gender && number !== "plural" && f.gender !== gender) return false;
+    return true;
+  }
+
+  async function nounPhrases(tokens, candidateSets, grammar, morphology) {
+    const result = [];
+    for (let headIndex = 0; headIndex < tokens.length; headIndex++) {
+      for (const reading of candidateSets[headIndex]) {
+        if (reading.partOfSpeech !== "noun") continue;
+        const entry = await morphology.getLexicalEntry(reading.lemma);
+        const gender = reading.features?.gender || entry?.gender || "masculine";
+        const animate = Boolean(entry?.animate);
+        for (const grammaticalCase of possibleCases(reading)) {
+          for (const number of possibleNumbers(reading)) {
+            const modifiers = [];
+            let start = headIndex;
+            for (let index = headIndex - 1; index >= 0; index--) {
+              const adjective = candidateSets[index].find(item => item.partOfSpeech === "adjective"
+                && matchesAgreement(item, grammaticalCase, number, gender));
+              if (!adjective) break;
+              const adjectiveEntry = await morphology.getLexicalEntry(adjective.lemma);
+              modifiers.unshift(grammar.mkA(adjective.lemma, {
+                forms: adjectiveEntry?.paradigm?.adjective?.full,
+                shortForms: adjectiveEntry?.paradigm?.adjective?.short || adjectiveEntry?.shortForms,
+                comparative: adjectiveEntry?.comparative,
+                superlative: adjectiveEntry?.superlative
+              }));
+              start = index;
+            }
+            const head = grammar.mkN(reading.lemma, {
+              gender, animate, nounClass: entry?.nounClass
+            });
+            const cn = head && grammar.mkCN(head, modifiers);
+            const phrase = cn && grammar.mkNP(cn, {
+              grammaticalCase, number, gender, animate
+            });
+            if (phrase) result.push({
+              category: "NP", start, end: headIndex, headIndex,
+              grammaticalCase, number, gender, animate, tree: phrase,
+              score: 2 + modifiers.length * 0.2
+            });
+          }
+        }
+      }
+      const surface = normalize(tokens[headIndex]?.normalized || tokens[headIndex]?.surface);
+      const pronoun = PRONOUN_FORMS[surface];
+      if (pronoun) {
+        const base = grammar.mkPron(pronoun[0]);
+        for (const grammaticalCase of pronoun[1]) {
+          const phrase = base && grammar.mkNP(base, { grammaticalCase });
+          if (phrase) result.push({
+            category: "NP", start: headIndex, end: headIndex, headIndex,
+            grammaticalCase, number: phrase.agreement?.number || "singular",
+            gender: phrase.agreement?.gender || "masculine",
+            animate: true, tree: phrase, score: 2.4
+          });
+        }
+      }
+    }
+    return result;
+  }
+
+  function finiteVerbReading(reading) {
+    const f = reading?.features || {};
+    return reading?.partOfSpeech === "verb"
+      && f.form !== "infinitive" && f.form !== "participle" && f.form !== "gerund"
+      && ["present", "past", "future"].includes(f.tense);
+  }
+
+  async function buildVerb(lemma, grammar, morphology, fallbackFeatures = {}) {
+    const valency = await grammar.getVerb(lemma);
+    if (valency) return valency;
+    const entry = await morphology.getLexicalEntry(lemma);
+    return grammar.mkV(lemma, {
+      aspect: entry?.aspect || fallbackFeatures.aspect || "unknown",
+      voice: entry?.voice || "active"
+    });
+  }
+
+  function agreementScore(subject, features) {
+    const f = features || {}, a = subject.tree.agreement || {};
+    if (f.number && a.number && f.number !== a.number) return -100;
+    if (f.person && a.person && Number(f.person) !== Number(a.person)) return -100;
+    if (f.tense === "past" && f.gender && a.gender && f.gender !== a.gender) return -100;
+    return (f.number && a.number ? 1 : 0) + (f.person && a.person ? 0.8 : 0)
+      + (f.gender && a.gender && f.tense === "past" ? 0.5 : 0);
+  }
+
+  async function buildInfinitiveVP(readings, grammar, morphology) {
+    for (const reading of readings) {
+      if (reading.partOfSpeech !== "verb" || reading.features?.form !== "infinitive") continue;
+      const verb = await buildVerb(reading.lemma, grammar, morphology, reading.features);
+      if (!verb || verb.category !== "V") continue;
+      const phrase = grammar.mkVP(verb, [], { features: { mood: "infinitive" } });
+      if (phrase) return phrase;
+    }
+    return null;
+  }
+
+  async function parseVerbFrame(reading, verbIndex, tokens, candidateSets, nps, grammar, morphology) {
+    const verb = await buildVerb(reading.lemma, grammar, morphology, reading.features);
+    if (!verb) return null;
+    const complements = [];
+    const consumed = new Set([verbIndex]);
+    const frames = verb.complements || [];
+    for (const frame of frames) {
+      if (frame.category === "VP") {
+        let nested = null, nestedIndex = -1;
+        for (let index = verbIndex + 1; index < tokens.length; index++) {
+          nested = await buildInfinitiveVP(candidateSets[index], grammar, morphology);
+          if (nested) { nestedIndex = index; break; }
+        }
+        if (!nested) return null;
+        complements.push(nested); consumed.add(nestedIndex);
+        continue;
+      }
+      if (frame.category && frame.category !== "NP") return null;
+      const requiredCase = frame.case || "accusative";
+      const choices = nps.filter(np => np.start > verbIndex && np.grammaticalCase === requiredCase)
+        .sort((left, right) => left.start - right.start || right.score - left.score);
+      const selected = choices.find(np => {
+        if (!frame.preposition) return true;
+        const prepIndex = np.start - 1;
+        const prep = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
+        return (PREPOSITIONS[prep] || []).includes(requiredCase) && prepIndex > verbIndex;
+      });
+      if (!selected) return null;
+      complements.push(selected.tree);
+      for (let index = selected.start; index <= selected.end; index++) consumed.add(index);
+      if (frame.preposition) consumed.add(selected.start - 1);
+    }
+    const adverbials = [];
+    for (let index = 0; index < tokens.length; index++) {
+      if (consumed.has(index)) continue;
+      const readingAdverb = candidateSets[index].find(item => item.partOfSpeech === "adverb");
+      if (readingAdverb) {
+        const adverb = grammar.mkAdv(readingAdverb.lemma);
+        if (adverb) { adverbials.push(adverb); consumed.add(index); }
+      } else {
+        const surface = normalize(tokens[index]?.normalized || tokens[index]?.surface);
+        if (PREPOSITIONS[surface]) {
+          const possibleNP = nps.find(np => np.start === index + 1 && (PREPOSITIONS[surface] || []).includes(np.grammaticalCase));
+          if (possibleNP) {
+            const prep = grammar.mkPrep(surface, possibleNP.grammaticalCase);
+            const pp = prep && grammar.mkPP(prep, possibleNP.tree);
+            if (pp) { adverbials.push(pp); consumed.add(index); for (let j=possibleNP.start;j<=possibleNP.end;j++)consumed.add(j); }
+          }
+        }
+      }
+    }
+    const features = {
+      tense: reading.features?.tense || "present",
+      mood: "indicative",
+      polarity: "positive",
+      ...(reading.features?.aspect ? { aspect: reading.features.aspect } : {})
+    };
+    const phrase = grammar.mkVP(verb, complements, { features, adverbials });
+    return phrase ? { tree: phrase, consumed, verb, features } : null;
+  }
+
+  function selectTenseName(tense) {
+    return tense === "past" ? "TPast" : tense === "future" ? "TFut" : tense === "conditional" ? "TCond" : "TPres";
+  }
+
+  async function parse(lattice, options = {}) {
+    if (lattice?.type !== "LexicalLattice" || !Array.isArray(lattice.tokens)) {
+      return { type: "SyntaxParse", version: 1, status: "unparsed", parses: [], diagnostics: ["invalid-lexical-lattice"] };
+    }
+    const grammar = root.russianGrammar, morphology = root.morphologyEngine;
+    if (!grammar || !morphology) {
+      return { type: "SyntaxParse", version: 1, status: "unparsed", parses: [], diagnostics: ["grammar-engine-unavailable"] };
+    }
+    const tokens = lattice.tokens;
+    if (!tokens.length) return { type: "SyntaxParse", version: 1, status: "unparsed", parses: [], diagnostics: ["empty-token-sequence"] };
+    const candidateSets = tokens.map(tokenCandidates);
+    const nps = await nounPhrases(tokens, candidateSets, grammar, morphology);
+    const parses = [];
+    for (let verbIndex = 0; verbIndex < tokens.length; verbIndex++) {
+      for (const reading of candidateSets[verbIndex]) {
+        if (!finiteVerbReading(reading)) continue;
+        const vpResult = await parseVerbFrame(reading, verbIndex, tokens, candidateSets, nps, grammar, morphology);
+        if (!vpResult) continue;
+        const subjects = nps.filter(np => np.end < verbIndex && np.grammaticalCase === "nominative")
+          .map(np => ({ ...np, agreement: agreementScore(np, reading.features) }))
+          .filter(np => np.agreement > -1)
+          .sort((left, right) => right.agreement - left.agreement || right.end - left.end || right.score - left.score);
+        const subject = subjects[0];
+        if (!subject) continue;
+        const clause = grammar.mkCl(subject.tree, vpResult.tree, { punctuation: /[?？]\s*$/u.test(lattice.source) ? "?" : "." });
+        if (!clause) continue;
+        const tense = grammar.mkTense(selectTenseName(reading.features?.tense));
+        const anteriority = grammar.mkAnteriority("ASimul");
+        const temp = tense && anteriority && grammar.mkTTAnt(tense, anteriority);
+        const polarity = grammar.mkPolarity("PPos");
+        let tree = temp && polarity ? grammar.mkUseCl(temp, polarity, clause) : null;
+        if (!tree) continue;
+        if (/[?？]\s*$/u.test(lattice.source)) {
+          const question = grammar.mkQuestCl(clause);
+          tree = question && temp && polarity ? grammar.mkUseQCl(temp, polarity, question) : null;
+          if (!tree) continue;
+        }
+        const consumed = new Set(vpResult.consumed);
+        for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
+        const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
+        const coverage = consumed.size / tokens.length;
+        const score = Math.round((coverage * 0.75 + Math.min(1, subject.agreement / 2.3) * 0.25) * 1000) / 1000;
+        parses.push({
+          id: "parse-" + verbIndex + "-" + reading.lemma,
+          score, tree, surface: surface || null,
+          roles: [
+            { role: "subject", tokenStart: subject.start, tokenEnd: subject.end, lemma: subject.tree.cn?.head?.lemma || subject.tree.pronoun?.lemma || null },
+            { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex, lemma: reading.lemma },
+            ...[...vpResult.consumed].filter(index => index !== verbIndex).map(index => ({ role: "complement-or-adverbial", tokenStart: index, tokenEnd: index }))
+          ],
+          consumedTokenIndexes: [...consumed].sort((x, y) => x - y),
+          unconsumedTokenIndexes: tokens.map((_, index) => index).filter(index => !consumed.has(index))
+        });
+      }
+    }
+    parses.sort((left, right) => right.score - left.score);
+    const best = parses.slice(0, Math.max(1, Math.min(5, Number(options.maxParses) || 3)));
+    const chosen = best[0];
+    const status = !chosen ? "unparsed" : chosen.unconsumedTokenIndexes.length ? "partial" : "parsed";
+    return {
+      type: "SyntaxParse", version: 1, status,
+      parses: best,
+      diagnostics: chosen ? (status === "parsed" ? [] : ["some-tokens-unattached"]) : ["no-supported-subject-predicate-frame"],
+      latticeVersion: lattice.version
+    };
+  }
+
+  root.syntaxParser = Object.freeze({ parse });
+})();

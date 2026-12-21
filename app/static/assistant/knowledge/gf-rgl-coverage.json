@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 49,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=34",
+  "version": 50,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=35",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -92,7 +92,8 @@
       "Russian Idiom constructors now include clefts, existential clauses, let-imperatives and emphatic сам; negative existential and prosodic variants remain partial.",
       "The runtime category registry now includes all declared public and module-local categories used by transferred constructors; category presence is not equivalent to full GF linearization.",
       "The Structural must_VV modal now has a typed bridge and agreement-sensitive short adjective realization; all mood/aspect combinations remain partial.",
-      "Minor noun cases, short/comparative adjective forms, proper-name inflection and phrase/text construction are recognized as partial because they require explicit lexical data or retain incomplete prosody; full syntactic parsing and verb stress realization remain missing."
+      "Minor noun cases, short/comparative adjective forms, proper-name inflection and phrase/text construction are recognized as partial because they require explicit lexical data or retain incomplete prosody; full syntactic parsing and verb stress realization remain missing.",
+      "A bounded local syntax parser now consumes LexicalLattice and returns typed parses; free word order, subordinate clauses, broad coordination, ellipsis and full lexical coverage remain partial."
     ]
   },
   "measurement": {
@@ -120,11 +121,11 @@
       "weightedPercent": 50
     },
     "russianMechanisms": {
-      "total": 142,
       "implemented": 77,
-      "partial": 63,
-      "missing": 2,
-      "weightedPercent": 76.41
+      "partial": 64,
+      "missing": 1,
+      "total": 142,
+      "weightedPercent": 76.76
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -553,6 +554,17 @@
         "Minor cases and adjective forms depend on explicit lexical data; no complete productive GF paradigms are claimed.",
         "Proper-name declension still requires supplied forms; vocative inflection and complete text prosody remain partial.",
         "Full syntactic parsing and verb stress-pattern realization remain missing."
+      ]
+    },
+    {
+      "version": 50,
+      "modules": [
+        "Syntax parser / LexicalLattice to typed syntax AST"
+      ],
+      "summary": "Added a local parser consuming LexicalLattice and producing ranked typed parses with NP agreement, verb valency frames, simple prepositional/adverbial attachment, tense/polarity wrappers and question punctuation. morphologyEngine.analyzeSentence now distinguishes parsed, syntax-partial and syntax-unparsed states.",
+      "limitations": [
+        "The parser currently covers bounded subject–finite-verb clauses with noun/pronoun subjects and known lexical valency; free word order, subordinate clauses, coordination, ellipsis, passive/participle attachment and broad closed-class coverage remain incomplete.",
+        "A parse is marked partial when any token remains unattached; unsupported or ambiguous sentences are not forced into a confident tree."
       ]
     }
   ]

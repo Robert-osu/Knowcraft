@@ -291,22 +291,55 @@
         for (let j = i + 1; j < factRecords.length; j++) {
           const left = factRecords[i], right = factRecords[j];
           if (left.fact.subject.id !== right.fact.subject.id
-            || left.fact.predicate !== right.fact.predicate
-            || left.fact.object.id === right.fact.object.id) continue;
-          const explicitOpposition = left.fact.polarity && right.fact.polarity
+            || left.fact.predicate !== right.fact.predicate) continue;
+          const sameProposition = left.fact.object.id === right.fact.object.id;
+          const explicitOpposition = sameProposition && left.fact.polarity && right.fact.polarity
             && left.fact.polarity !== right.fact.polarity;
+          if (!explicitOpposition && sameProposition) continue;
+          if (!explicitOpposition && !functionalPredicates.has(left.fact.predicate)) {
+            competingValues.push({
+              leftFactId: left.fact.id,
+              rightFactId: right.fact.id,
+              subjectId: left.fact.subject.id,
+              predicate: left.fact.predicate,
+              values: [left.fact.object.id, right.fact.object.id],
+              status: "different-values-not-classified-as-conflict"
+            });
+            continue;
+          }
           competingValues.push({
             leftFactId: left.fact.id,
             rightFactId: right.fact.id,
             subjectId: left.fact.subject.id,
             predicate: left.fact.predicate,
             values: [left.fact.object.id, right.fact.object.id],
-            status: explicitOpposition ? "explicit-polarity-conflict"
-              : functionalPredicates.has(left.fact.predicate) ? "competing-functional-values"
-                : "different-values-not-classified-as-conflict"
+            status: explicitOpposition ? "explicit-polarity-conflict" : "competing-functional-values"
           });
         }
       }
+      const factIds = new Set(factRecords.map(record => record.fact.id));
+      const explicitEvidenceLinks = factRecords.flatMap(record => {
+        const fact = record.fact;
+        const links = [];
+        const collectTargets = (singular, plural, stance) => {
+          const targets = [
+            ...(fact[singular] ? [fact[singular]] : []),
+            ...(Array.isArray(fact[plural]) ? fact[plural] : [])
+          ];
+          for (const targetFactId of targets) {
+            if (typeof targetFactId !== "string" || !factIds.has(targetFactId)) continue;
+            links.push({
+              fromFactId: fact.id,
+              toFactId: targetFactId,
+              stance,
+              status: "explicit-knowledge-link"
+            });
+          }
+        };
+        collectTargets("supportsFactId", "supportsFactIds", "support");
+        collectTargets("refutesFactId", "refutesFactIds", "refutation");
+        return links;
+      });
       const getConceptLabel = (fact, conceptId) => {
         for (const side of ["subject", "object"]) {
           const concept = fact?.[side];
@@ -410,7 +443,8 @@
           relationAnalysis: {
             competingValues,
             conflictCount: competingValues.filter(item => item.status === "explicit-polarity-conflict").length,
-            functionalValueDisagreements: competingValues.filter(item => item.status === "competing-functional-values")
+            functionalValueDisagreements: competingValues.filter(item => item.status === "competing-functional-values"),
+            explicitEvidenceLinks
           },
           epistemicStatus: "verified-adjacent-context"
         };

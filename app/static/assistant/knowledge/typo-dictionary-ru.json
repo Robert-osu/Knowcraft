@@ -1,5 +1,5 @@
 {
-  "version": 83,
+  "version": 84,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -5707,6 +5707,96 @@
             "instrumental": "авариями",
             "prepositional": "авариях"
           }
+        }
+      }
+    },
+    {
+      "lemma": "лесной",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "лесной",
+              "genitive": "лесного",
+              "dative": "лесному",
+              "accusative": "лесной",
+              "instrumental": "лесным",
+              "prepositional": "лесном"
+            },
+            "feminine": {
+              "nominative": "лесная",
+              "genitive": "лесной",
+              "dative": "лесной",
+              "accusative": "лесную",
+              "instrumental": "лесной",
+              "prepositional": "лесной"
+            },
+            "neuter": {
+              "nominative": "лесное",
+              "genitive": "лесного",
+              "dative": "лесному",
+              "accusative": "лесное",
+              "instrumental": "лесным",
+              "prepositional": "лесном"
+            },
+            "plural": {
+              "nominative": "лесные",
+              "genitive": "лесных",
+              "dative": "лесным",
+              "accusativeInanimate": "лесные",
+              "accusativeAnimate": "лесных",
+              "instrumental": "лесными",
+              "prepositional": "лесных"
+            }
+          },
+          "adverbDerivable": true
+        }
+      }
+    },
+    {
+      "lemma": "масштабный",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "масштабный",
+              "genitive": "масштабного",
+              "dative": "масштабному",
+              "accusative": "масштабный",
+              "instrumental": "масштабным",
+              "prepositional": "масштабном"
+            },
+            "feminine": {
+              "nominative": "масштабная",
+              "genitive": "масштабной",
+              "dative": "масштабной",
+              "accusative": "масштабную",
+              "instrumental": "масштабной",
+              "prepositional": "масштабной"
+            },
+            "neuter": {
+              "nominative": "масштабное",
+              "genitive": "масштабного",
+              "dative": "масштабному",
+              "accusative": "масштабное",
+              "instrumental": "масштабным",
+              "prepositional": "масштабном"
+            },
+            "plural": {
+              "nominative": "масштабные",
+              "genitive": "масштабных",
+              "dative": "масштабным",
+              "accusativeInanimate": "масштабные",
+              "accusativeAnimate": "масштабных",
+              "instrumental": "масштабными",
+              "prepositional": "масштабных"
+            }
+          },
+          "adverbDerivable": true
         }
       }
     }

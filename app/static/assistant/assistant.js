@@ -496,14 +496,21 @@
     if (responsePlan.decision === "request_unverified_consent") {
       const topic = responsePlan.topic || result?.entry?.topic || "Knowcraft";
       pendingUnverifiedAnswer = {
-        entryId: result?.entry?.id || null,
+        entryId: result?.entry?.id || result?.dialogueClaim?.id || null,
         topic,
-        answer: responsePlan.answerText
+        answer: responsePlan.answerText,
+        deferredResult: responsePlan.deferredRealization ? result : null,
+        question: correctedText,
+        knowledge: responsePlan.deferredRealization ? knowledge : null
       };
+      const isDialogueClaim = responsePlan.deferredRealization
+        && result?.dialogueClaim?.id;
       const subject = topic === "gameplay" ? "игровых механик Knowcraft" : "темы «" + topic + "»";
-      const prompt = "Я нашла сведения по теме " + subject
-        + ", но они пока не подтверждены независимой проверкой. "
-        + "Хочешь, я расскажу, что удалось найти, с явной пометкой о неопределённости?";
+      const prompt = isDialogueClaim
+        ? "В истории разговоров найдено утверждение, которое пока не подтверждено независимо. Рассказать его, сохранив указание на источник и неопределённость?"
+        : "Я нашла сведения по теме " + subject
+          + ", но они пока не подтверждены независимой проверкой. "
+          + "Хочешь, я расскажу, что удалось найти, с явной пометкой о неопределённости?";
       updateDiagnostic({
         stage: "awaiting-confirmation",
         knowledgeDecision: "awaiting-user-confirmation",
@@ -676,7 +683,7 @@
     return root.factRealizer?.buildUnverifiedCandidate?.(result?.entry) || "";
   }
 
-  function handlePendingUnverifiedReply(question) {
+  async function handlePendingUnverifiedReply(question) {
     if (!pendingUnverifiedAnswer) return false;
     const normalized = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
       .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
@@ -689,15 +696,37 @@
     const pending = pendingUnverifiedAnswer;
     pendingUnverifiedAnswer = null;
     if (yes) {
-      // The uncertainty was already disclosed in the consent prompt.
-      // After explicit approval, provide the requested content without repeating it.
-      const answer = pending.answer;
+      // Consent authorizes disclosure, not verification. Deferred source claims
+      // are framed only now and retain their original dialogue provenance.
+      let answer = pending.answer || "";
+      if (pending.deferredResult) {
+        const realized = await root.knowledgeService?.realizePlannedAnswer?.(
+          pending.deferredResult, pending.question, pending.knowledge
+        );
+        answer = String(realized?.text || "").trim();
+        if (!answer) {
+          updateDiagnostic({
+            stage: "knowledge-gap",
+            knowledgeDecision: "unverified-disclosure-realization-failed",
+            knowledgeEvidenceReason: "dialogue-claim-provenance-or-realization-invalid"
+          });
+          respond(root.factRealizer?.buildKnowledgeGapAnswer(pending.question)
+            || "Не удалось безопасно восстановить это утверждение из истории.");
+          return true;
+        }
+      }
+      if (!answer) {
+        respond(root.factRealizer?.buildKnowledgeGapAnswer(pending.question)
+          || "Не удалось восстановить сохранённое утверждение.");
+        return true;
+      }
       updateDiagnostic({
         stage: "answered",
         knowledgeDecision: "unverified-user-approved",
         knowledgeEvidenceReason: "user-consented-to-unverified-disclosure",
         pendingUnverifiedEntryId: pending.entryId,
-        answer
+        answer,
+        responseEpistemicStatus: "unverified"
       });
       respond(answer, { topic: pending.topic });
       return true;
@@ -916,7 +945,7 @@
     if (await handlePendingVerificationReply(understoodQuestion)) return;
 
     // Consent applies only to the immediately preceding unverified result.
-    if (handlePendingUnverifiedReply(understoodQuestion)) return;
+    if (await handlePendingUnverifiedReply(understoodQuestion)) return;
 
 
     const contextStartedAt = monotonicNow();

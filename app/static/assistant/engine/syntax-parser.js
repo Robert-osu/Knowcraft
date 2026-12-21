@@ -216,110 +216,115 @@
     return null;
   }
 
-  async function parseVerbFrame(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options = {}) {
+  async function parseVerbFrames(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options = {}) {
     const verb = await buildVerb(reading.lemma, grammar, morphology, reading.features);
-    if (!verb) return null;
-    const complements = [], consumed = new Set([verbIndex]);
-    if (subject) for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
-    for(const frame of verb.complements||[]){
-      if(frame.category==="PP"){
-        const requiredCase=frame.case||"prepositional";
-        const choices=nps.filter(np=>np.grammaticalCase===requiredCase
-          &&(!subject||!overlaps(np,subject.start,subject.end))
-          &&![...consumed].some(tokenIndex=>overlaps(np,tokenIndex,tokenIndex)));
-        const selected=choices.find(np=>{
-          const prep=normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface);
-          const expected=normalize(frame.preposition||"");
-          const allowed=PREPOSITIONS[prep]||[];
-          const allomorph=expected==="в"&&prep==="во"||expected==="с"&&prep==="со"||expected==="о"&&prep==="об";
-          return np.start>verbIndex&&allowed.includes(requiredCase)&&(!expected||prep===expected||allomorph);
-        });
-        if(!selected)return null;
-        const prepText=String(tokens[selected.start-1]?.surface||tokens[selected.start-1]?.normalized||frame.preposition||"");
-        const prep=grammar.mkPrep(prepText,requiredCase),pp=prep&&grammar.mkPP(prep,selected.tree);
-        if(!pp)return null;
-        complements.push(pp);consumed.add(selected.start-1);
-        for(let index=selected.start;index<=selected.end;index++)consumed.add(index);
-        continue;
-      }
-      if (frame.category === "VP") {
-        let nested = null;
-        for (let index = verbIndex + 1; index < tokens.length; index++) {
-          nested = await buildInfinitiveVP(candidateSets[index], index, tokens, candidateSets, nps, subject, consumed, grammar, morphology, lattice, options);
-          if (nested) break;
+    if (!verb) return [];
+    const initialConsumed = new Set([verbIndex]);
+    if (subject) for (let index = subject.start; index <= subject.end; index++) initialConsumed.add(index);
+    const maxCandidates = Math.max(1, Math.min(24, Number(options.maxComplementCandidates) || 8));
+    const results = [];
+    const frames = verb.complements || [];
+
+    async function expand(frameIndex, complements, consumed) {
+      if (results.length >= maxCandidates) return;
+      if (frameIndex >= frames.length) {
+        const branchConsumed = new Set(consumed), adverbials = [];
+        for (let index = 0; index < tokens.length; index++) {
+          if (branchConsumed.has(index)) continue;
+          const readingAdverb = candidateSets[index].find(item => item.partOfSpeech === "adverb");
+          if (readingAdverb) {
+            const adverb = grammar.mkAdv(readingAdverb.lemma);
+            if (adverb) { adverbials.push(adverb); branchConsumed.add(index); }
+          } else {
+            const surface = normalize(tokens[index]?.normalized || tokens[index]?.surface);
+            if (PREPOSITIONS[surface]) {
+              const possibleNP = nps.find(np => np.start === index + 1 && (PREPOSITIONS[surface] || []).includes(np.grammaticalCase)
+                && ![...branchConsumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex)));
+              if (possibleNP) {
+                const prep = grammar.mkPrep(surface, possibleNP.grammaticalCase), pp = prep && grammar.mkPP(prep, possibleNP.tree);
+                if (pp) { adverbials.push(pp); branchConsumed.add(index); for (let j = possibleNP.start; j <= possibleNP.end; j++) branchConsumed.add(j); }
+              }
+            }
+          }
         }
-        if (!nested) return null;
-        complements.push(nested.tree);
-        for (const index of nested.consumed) consumed.add(index);
-        continue;
+        const features = { tense: reading.features?.tense || "present", mood: "indicative", polarity: "positive",
+          ...(reading.features?.aspect ? { aspect: reading.features.aspect } : {}) };
+        const phrase = grammar.mkVP(verb, complements, { features, adverbials });
+        if (phrase) results.push({ tree: phrase, consumed: branchConsumed, verb, features });
+        return;
+      }
+
+      const frame = frames[frameIndex];
+      if (frame.category === "VP") {
+        for (let index = verbIndex + 1; index < tokens.length; index++) {
+          const nested = await buildInfinitiveVP(candidateSets[index], index, tokens, candidateSets, nps, subject, consumed, grammar, morphology, lattice, options);
+          if (!nested) continue;
+          const nextConsumed = new Set(consumed);
+          for (const tokenIndex of nested.consumed) nextConsumed.add(tokenIndex);
+          await expand(frameIndex + 1, [...complements, nested.tree], nextConsumed);
+          if (results.length >= maxCandidates) break;
+        }
+        return;
       }
       if (frame.category === "S" || frame.category === "QS") {
         const marker = frame.conjunction ? normalize(frame.conjunction) : (frame.category === "S" ? "что" : null);
         const markerIndex = marker ? tokens.findIndex((token, index) => index > verbIndex && normalize(token.normalized || token.surface) === marker) : verbIndex;
-        if (marker && markerIndex < 0) return null;
+        if (marker && markerIndex < 0) return;
         const subordinateStart = marker ? markerIndex + 1 : verbIndex + 1;
         const subordinate = sliceLattice(lattice, subordinateStart, tokens.length);
         if (frame.category === "QS") subordinate.source += "?";
         const result = await parse(subordinate, options), tree = result.parses?.[0]?.tree;
-        if (!tree || tree.category !== frame.category) return null;
-        complements.push(tree);
-        if (marker) consumed.add(markerIndex);
-        for (let index = subordinateStart; index < tokens.length; index++) consumed.add(index);
-        continue;
+        if (!tree || tree.category !== frame.category) return;
+        const nextConsumed = new Set(consumed);
+        if (marker) nextConsumed.add(markerIndex);
+        for (let index = subordinateStart; index < tokens.length; index++) nextConsumed.add(index);
+        await expand(frameIndex + 1, [...complements, tree], nextConsumed);
+        return;
       }
       if (frame.category === "AP") {
-        const adjectiveIndex = tokens.findIndex((token, index) => index > verbIndex && candidateSets[index].some(item => item.partOfSpeech === "adjective"));
-        if (adjectiveIndex < 0) return null;
-        const adjective = candidateSets[adjectiveIndex].find(item => item.partOfSpeech === "adjective");
-        const ap = grammar.mkAP(grammar.mkA(adjective.lemma));
-        if (!ap) return null;
-        complements.push(ap); consumed.add(adjectiveIndex);
-        continue;
+        const adjectiveIndexes = tokens.map((_, index) => index).filter(index => index > verbIndex
+          && candidateSets[index].some(item => item.partOfSpeech === "adjective") && !consumed.has(index));
+        for (const adjectiveIndex of adjectiveIndexes) {
+          const adjective = candidateSets[adjectiveIndex].find(item => item.partOfSpeech === "adjective");
+          const ap = grammar.mkAP(grammar.mkA(adjective.lemma));
+          if (!ap) continue;
+          const nextConsumed = new Set(consumed); nextConsumed.add(adjectiveIndex);
+          await expand(frameIndex + 1, [...complements, ap], nextConsumed);
+          if (results.length >= maxCandidates) break;
+        }
+        return;
       }
-      if (frame.category && frame.category !== "NP") return null;
+      if (frame.category && frame.category !== "NP") return;
       const requiredCase = frame.case || "accusative";
       const choices = nps.filter(np => np.grammaticalCase === requiredCase
         && (!subject || !overlaps(np, subject.start, subject.end))
         && ![...consumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex)))
+        .filter(np => {
+          if (!frame.preposition) return true;
+          const prepIndex = np.start - 1, prep = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
+          return (PREPOSITIONS[prep] || []).includes(requiredCase) && prepIndex > verbIndex
+            && prep === normalize(frame.preposition);
+        })
         .sort((left, right) => {
           const leftAfter = left.start > verbIndex, rightAfter = right.start > verbIndex;
           if (leftAfter !== rightAfter) return leftAfter ? -1 : 1;
-          const leftDistance = Math.abs(left.start - verbIndex), rightDistance = Math.abs(right.start - verbIndex);
-          return leftDistance - rightDistance || right.score - left.score;
+          return Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex) || right.score - left.score;
         });
-      const selected = choices.find(np => {
-        if (!frame.preposition) return true;
-        const prepIndex = np.start - 1, prep = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
-        return (PREPOSITIONS[prep] || []).includes(requiredCase) && prepIndex > verbIndex;
-      });
-      if (!selected) return null;
-      complements.push(selected.tree);
-      for (let index = selected.start; index <= selected.end; index++) consumed.add(index);
-      if (frame.preposition) consumed.add(selected.start - 1);
-    }
-    const adverbials = [];
-    for (let index = 0; index < tokens.length; index++) {
-      if (consumed.has(index)) continue;
-      const readingAdverb = candidateSets[index].find(item => item.partOfSpeech === "adverb");
-      if (readingAdverb) {
-        const adverb = grammar.mkAdv(readingAdverb.lemma);
-        if (adverb) { adverbials.push(adverb); consumed.add(index); }
-      } else {
-        const surface = normalize(tokens[index]?.normalized || tokens[index]?.surface);
-        if (PREPOSITIONS[surface]) {
-          const possibleNP = nps.find(np => np.start === index + 1 && (PREPOSITIONS[surface] || []).includes(np.grammaticalCase)
-            && ![...consumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex)));
-          if (possibleNP) {
-            const prep = grammar.mkPrep(surface, possibleNP.grammaticalCase), pp = prep && grammar.mkPP(prep, possibleNP.tree);
-            if (pp) { adverbials.push(pp); consumed.add(index); for (let j=possibleNP.start;j<=possibleNP.end;j++)consumed.add(j); }
-          }
-        }
+      for (const selected of choices) {
+        const nextConsumed = new Set(consumed);
+        for (let index = selected.start; index <= selected.end; index++) nextConsumed.add(index);
+        if (frame.preposition) nextConsumed.add(selected.start - 1);
+        await expand(frameIndex + 1, [...complements, selected.tree], nextConsumed);
+        if (results.length >= maxCandidates) break;
       }
     }
-    const features = { tense: reading.features?.tense || "present", mood: "indicative", polarity: "positive",
-      ...(reading.features?.aspect ? { aspect: reading.features.aspect } : {}) };
-    const phrase = grammar.mkVP(verb, complements, { features, adverbials });
-    return phrase ? { tree: phrase, consumed, verb, features } : null;
+
+    await expand(0, [], initialConsumed);
+    return results.sort((left, right) => right.consumed.size - left.consumed.size);
+  }
+
+  async function parseVerbFrame(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options = {}) {
+    return (await parseVerbFrames(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options))[0] || null;
   }
 
   function selectTenseName(tense) {

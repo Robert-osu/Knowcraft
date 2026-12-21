@@ -46,9 +46,9 @@ This document records the architectural constraint; it does not claim that the c
 
 ## Communicative response route
 
-Resolved standalone greetings now receive the semantic action `generate_communicative_response`, not `retrieve_knowledge`. The semantic-analysis event handler sends that action to `utterancePlanner.buildCommunicativePlan()` and `realizeCommunicativePlan()`, then through the existing syntax generator. The first supported construction uses the recognized interjection as a typed GF/RGL utterance and realizes a reciprocal greeting without a canned response string.
+Resolved standalone greetings now receive the semantic action `generate_communicative_response`, not `retrieve_knowledge`. The semantic-analysis event handler sends that action to `utterancePlanner.buildCommunicativePlan()` and `realizeCommunicativePlan()`, then through the existing syntax generator. The greeting route separates lexical input from response content. The semantic analysis identifies the incoming greeting; the communicative planner selects a response-eligible interjection from the morphology lexicon using communicative-role and register metadata; GF/RGL then realizes that selected lexical item as a typed utterance. The planner prefers a lexeme distinct from the input and only falls back to the same lexeme when the lexicon contains no alternative for that register.
 
-This is an initial vertical slice, not yet an open-ended dialogue generator: it currently supports the standalone interjection construction and uses lexical reciprocity. Broader response-content selection must be driven by dialogue context and graph-backed communicative knowledge, while surface wording remains the responsibility of grammar realization. Unsupported communicative acts must remain explicit coverage gaps rather than falling back to fixed phrases.
+This remains a narrow vertical slice, not an open-ended dialogue generator. It demonstrates an explicit content-selection stage and keeps wording out of the orchestration layer. Broader response-content selection still requires graph-backed communicative knowledge and richer dialogue-state reasoning. Unsupported communicative acts remain explicit coverage gaps rather than falling back to fixed phrases.
 
 ## Connected knowledge-answer route
 

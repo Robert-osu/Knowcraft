@@ -417,8 +417,13 @@
         hypotheses: hasHypotheses ? answerPlan.hypotheses.map(item => ({
           inferenceType: item.inferenceType || null,
           basisFactIds: Array.isArray(item.basisFactIds) ? item.basisFactIds : [],
-          limitations: Array.isArray(item.limitations) ? item.limitations : []
+          limitations: Array.isArray(item.limitations) ? item.limitations : [],
+          verificationQuestion: item.verificationQuestion || null,
+          verificationRequirements: Array.isArray(item.verificationRequirements)
+            ? item.verificationRequirements : [],
+          alternativeGroup: item.alternativeGroup || null
         })) : [],
+        verification: answerPlan.verification || null,
         conflicts: hasConflicts ? answerPlan.conflicts : [],
         sourceRecordId: dialogueClaim?.id || null,
         recordedAt: dialogueClaim?.recorded_at || answerPlan.recordedAt || null

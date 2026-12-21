@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 162,
+  "version": 163,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4170,8 +4170,8 @@
     {
       "id": "sentence-rels",
       "label": "RelS: относительное предложение к S",
-      "status": "partial",
-      "evidence": "RS присоединяется к предложению; естественность конструкции зависит от типа относительной клаузы."
+      "status": "implemented",
+      "evidence": "mkRelS explicitly marks a sentence antecedent; syntax-generator realizes sentential relative pronouns with the invariant/case-inflected Russian что paradigm (что/чего/чему/что/чем/чём), while entity relatives continue to inflect который by antecedent gender/number/case. Relative-subject, relative-object and relative-adverbial forms share the same typed RCl realization path."
     },
     {
       "id": "question-questcl",
@@ -5132,6 +5132,17 @@
       "summary": "Completed gerund licensing for the current 35-verb lexicon: explicit forms, validated stem derivation, or explicit null. Corrected the aspect mismatch that had indexed давая under perfective дать; added иметь→имея/имев and explicit exclusions for defective мочь/жечь.",
       "limitations": [
         "This closes current lexicon coverage; new verbs still need a licensed derivative or a supported productive stem class. Stylistically restricted forms remain explicitly licensed only where appropriate."
+      ]
+    },
+    {
+      "version": 161,
+      "modules": [
+        "RelS",
+        "Sentential relative clauses"
+      ],
+      "summary": "Completed RelS antecedent handling: relative clauses attached to a sentence now receive antecedentType=sentence and use the Russian что paradigm, including case forms for object/prepositional gaps; entity antecedents retain который agreement.",
+      "limitations": [
+        "Long-distance extraction and parser coverage remain separately partial under full-syntactic-parser; this completes RelS surface realization for supported RCl shapes."
       ]
     }
   ]

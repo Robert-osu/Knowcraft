@@ -1,5 +1,5 @@
 {
-  "version": 53,
+  "version": 54,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -4068,6 +4068,228 @@
           }
         }
       }
+    },
+    {
+      "lemma": "второй",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "четвёртый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "пятый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "шестой",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "седьмой",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "восьмой",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "девятый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "десятый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "одиннадцатый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "двенадцатый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "тринадцатый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "четырнадцатый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "пятнадцатый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "шестнадцатый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "семнадцатый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "восемнадцатый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "девятнадцатый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "двадцатый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "тридцатый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "сороковой",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "пятидесятый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "шестидесятый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "семидесятый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "восьмидесятый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "девяностый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "сотый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "двухсотый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "трёхсотый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "четырёхсотый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "пятисотый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "шестисотый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "семисотый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "восьмисотый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "девятисотый",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "тысячный",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "миллионный",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "миллиардный",
+      "partOfSpeech": "adjective",
+      "category": "ordinal",
+      "adjectiveClass": "hard"
     }
   ],
   "morphologySchema": {

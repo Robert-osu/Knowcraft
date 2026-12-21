@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 109,
+  "version": 110,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -150,7 +150,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 49,
       "lexiconEntries": 110,
-      "lexiconVersion": 39,
+      "lexiconVersion": 40,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -197,7 +197,10 @@
         "explicit active-past and passive-present participle lemma overrides",
         "validated person/number present and future tables",
         "validated gender/number past and singular/plural imperative tables",
-        "explicit simple-future paradigms for perfective verbs"
+        "explicit simple-future paradigms for perfective verbs",
+        "derived participle accusative forms indexed separately by animacy",
+        "derived participle and gerund features exposed through featuresForForm",
+        "explicit active-past, passive-past full/short and perfective gerund overrides for six verbs"
       ],
       "adjectiveEntriesWithExplicitDegreeForms": 15,
       "adjectiveDegreeParadigmVersion": 1,
@@ -233,7 +236,8 @@
         "validated explicit singular Loc/Ptv/Voc overrides",
         "per-number/per-case stem alternations",
         "stressed/unstressed ending variants for supported stress schemas"
-      ]
+      ],
+      "explicitVerbDerivativeEntries": 6
     }
   },
   "constructorBridge": {
@@ -1093,6 +1097,10 @@
     {
       "version": 107,
       "summary": "Added explicit perfective simple-future forms and feature analysis for three irregular lexical verbs; mechanism completion unchanged."
+    },
+    {
+      "version": 108,
+      "summary": "Extended derived-form indexing and added six exact verb derivative paradigms; mechanism statuses unchanged."
     }
   ]
 }

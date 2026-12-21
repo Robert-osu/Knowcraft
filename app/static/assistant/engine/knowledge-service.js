@@ -2159,7 +2159,35 @@
     return null;
   }
 
+  async function recordExplicitCausalClaim(claim, context = {}) {
+    if (!claim || claim.predicate !== "causes"
+      || claim.construction !== "explicit-event-event-active-causative") return null;
+    const causeEvent = String(claim.causeEvent || "").trim();
+    const effectEvent = String(claim.effectEvent || "").trim();
+    const correctedText = String(context.correctedText || claim.sourceText || "").trim();
+    if (!causeEvent || !effectEvent || !correctedText) {
+      throw new TypeError("Explicit causal claim is missing event phrases or corrected source text.");
+    }
+    const response = await fetch("/api/knowledge-graph/causal-claims", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cause_event: causeEvent,
+        effect_event: effectEvent,
+        corrected_text: correctedText,
+        turn_id: context.turnId == null ? null : String(context.turnId)
+      })
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.detail || "Не удалось сохранить причинное утверждение в граф знаний.");
+    }
+    return response.json();
+  }
+
   root.knowledgeService = Object.freeze({
+    recordExplicitCausalClaim,
     loadKnowledge,
     loadVerifiedLogicalRules,
     matchRelationalRule,

@@ -1470,7 +1470,19 @@
     context.requestId,
     {
       compoundPart: false,
-      isCurrentRequest: context.isCurrentRequest
+      isCurrentRequest: context.isCurrentRequest,
+      planResponse: outcome => {
+        const plan = root.responsePlanner?.planActionOutcome?.(intent, outcome) || null;
+        if (plan && context.semanticMessage?.outcomes) {
+          const actionOutcome = context.semanticMessage.outcomes.actions?.find(item => item.id === intent.id);
+          if (actionOutcome) actionOutcome.status = "accepted";
+          context.semanticMessage.outcomes.communication = {
+            act: plan.act || "acknowledge-command",
+            status: "completed"
+          };
+        }
+        return plan;
+      }
     }
   ), { label: "добыча ближайшего ресурса", minimumCertainty: "high" });
 

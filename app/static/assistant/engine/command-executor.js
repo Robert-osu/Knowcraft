@@ -102,7 +102,12 @@
         respond("Я распознала команду, но пока не умею выполнять это действие.");
       } catch (error) {
         console.error("[Knowcraft assistant] Game command failed:", error);
-        respond("Не получилось запустить действие: " + (error?.message || "неизвестная ошибка"));
+        const failure = root.reportDiagnosticFailure?.(error, {
+          stage: "command-execution", action: command.action
+        });
+        respond(failure
+          ? failure.summary + " " + failure.userInstruction + " Код: " + failure.code + "."
+          : "Не получилось запустить действие. Проверь, что игровой мир загружен, и повтори команду.");
       }
     }
 
@@ -149,7 +154,12 @@
       if (failure?.taskId === activeTaskId) {
         const taskRequestId = activeRequestId;
         clearActiveTask();
-        respondForTask(taskRequestId, "Не удалось выполнить команду: " + failure.message);
+        const diagnostic = root.reportDiagnosticFailure?.(new Error(failure.message || "Task failed"), {
+          stage: "command-task", action: result?.action || null
+        });
+        respondForTask(taskRequestId, diagnostic
+          ? diagnostic.summary + " " + diagnostic.userInstruction + " Код: " + diagnostic.code + "."
+          : "Не удалось выполнить команду. Проверь, что цель доступна, и повтори действие.");
       }
     }
 

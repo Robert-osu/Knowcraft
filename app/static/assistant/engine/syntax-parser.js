@@ -1731,5 +1731,98 @@
     return parseSingle(lattice, options);
   }
 
-  root.syntaxParser = Object.freeze({ parse });
+  const SYNTAX_DIAGNOSTICS = Object.freeze({
+    "invalid-lexical-lattice": {
+      summary: "Лексическая последовательность повреждена или имеет неподдерживаемую структуру.",
+      instruction: "Проверь входные токены и результат лексического анализатора."
+    },
+    "grammar-engine-unavailable": {
+      summary: "Грамматическое ядро не загружено.",
+      instruction: "Проверь загрузку russian-grammar.js и порядок подключения скриптов."
+    },
+    "empty-token-sequence": {
+      summary: "Парсер получил пустую последовательность токенов.",
+      instruction: "Проверь, что исходная строка не пуста и токенизатор вернул токены."
+    },
+    "some-tokens-unattached": {
+      summary: "Часть слов не вошла в синтаксическую структуру.",
+      instruction: "Смотри unconsumedTokenIndexes: это слова, которые парсер пока не смог связать."
+    },
+    "no-supported-subject-predicate-frame": {
+      summary: "Не найден поддерживаемый каркас подлежащего и сказуемого.",
+      instruction: "Проверь распознавание главного глагола, подлежащего и границы предложения."
+    },
+    "discourse-prefix-partial": {
+      summary: "Разобрана только часть дискурсивной последовательности.",
+      instruction: "Проверь непоглощённые токены и разделение соседних высказываний."
+    },
+    "relative-clause-partial": {
+      summary: "Относительная конструкция разобрана не полностью.",
+      instruction: "Проверь антецедент, союзное слово и границы придаточной части."
+    },
+    "relative-clause-unresolved": {
+      summary: "Не удалось связать относительную часть с главным предложением.",
+      instruction: "Проверь поиск антецедента и совместимость грамматических признаков."
+    },
+    "relative-mixed-chain-partial": {
+      summary: "В цепочке относительных конструкций разобрана только часть звеньев.",
+      instruction: "Проверь первое непоглощённое звено и тип его относительной связи."
+    },
+    "relative-pronoun-led-mixed-chain-partial": {
+      summary: "Цепочка с местоимением «который» разобрана частично.",
+      instruction: "Проверь согласование местоимения с антецедентом и роли внутри придаточных."
+    },
+    "subordinate-clause-partial": {
+      summary: "Придаточная или главная часть предложения разобрана не полностью.",
+      instruction: "Проверь границы частей, союз и наличие грамматической основы в каждой части."
+    },
+    "coordination-partial": {
+      summary: "Однородные или сочинённые части разобраны не полностью.",
+      instruction: "Проверь части по обе стороны союза и непоглощённые токены."
+    },
+    "pp-wh-partial": {
+      summary: "Предложная вопросительная конструкция разобрана частично.",
+      instruction: "Проверь предлог, падеж вопросительного слова и оставшиеся токены."
+    },
+    "wh-question-partial": {
+      summary: "Вопросительная конструкция разобрана частично.",
+      instruction: "Проверь вопросительное слово и структуру сказуемого."
+    },
+    "polar-question-partial": {
+      summary: "Общий вопрос разобран частично.",
+      instruction: "Проверь наличие грамматической основы и вопросительной частицы."
+    },
+    "wh-subject-partial": {
+      summary: "Вопросительное подлежащее распознано не полностью.",
+      instruction: "Проверь согласование вопросительного слова со сказуемым."
+    },
+    "wh-object-partial": {
+      summary: "Вопросительное дополнение распознано не полностью.",
+      instruction: "Проверь управление глагола, падеж и границы дополнения."
+    }
+  });
+
+  function describeDiagnostics(result, tokens = []) {
+    const codes = Array.isArray(result?.diagnostics) ? result.diagnostics : [];
+    const indexes = [...new Set((result?.parses || []).flatMap(parseResult =>
+      parseResult.unconsumedTokenIndexes || []
+    ))].sort((left, right) => left - right);
+    const tokenValues = Array.isArray(tokens)
+      ? indexes.map(index => ({ index, token: tokens[index] ?? null }))
+      : [];
+    return {
+      status: result?.status || "unknown",
+      messages: codes.map(code => ({
+        code,
+        ...(SYNTAX_DIAGNOSTICS[code] || {
+          summary: "Для этого диагностического кода пока нет описания.",
+          instruction: "Сохрани код и исходное предложение, затем передай их разработчику."
+        })
+      })),
+      unconsumedTokenIndexes: indexes,
+      unconsumedTokens: tokenValues
+    };
+  }
+
+  root.syntaxParser = Object.freeze({ parse, describeDiagnostics });
 })();

@@ -102,7 +102,45 @@
     latestDiagnostic = { ...latestDiagnostic, ...values };
   }
 
+  function describeProcessingFailure(error, context = {}) {
+    const message = String(error?.message || error || "Unknown error").slice(0, 500);
+    const stage = String(context.stage || latestDiagnostic.stage || "assistant-processing");
+    let code = "ASSISTANT_PROCESSING_FAILED";
+    let summary = "Не удалось завершить обработку запроса.";
+    let userInstruction = "Повтори запрос один раз. Если ошибка повторится, отправь диагностический отчёт.";
+    if (/Failed to fetch|NetworkError|Network request failed|Load failed|fetch failed/i.test(message)) {
+      code = "NETWORK_REQUEST_FAILED";
+      summary = "Не удалось получить данные из сети или локального сервера.";
+      userInstruction = "Проверь соединение и доступность Knowcraft, затем повтори запрос. Если повторится, отправь отчёт.";
+    } else if (/Unexpected token|JSON.*(?:parse|valid)|not valid JSON|Unexpected end of JSON/i.test(message)) {
+      code = "DATA_FORMAT_INVALID";
+      summary = "Один из загруженных файлов данных имеет неверный формат.";
+      userInstruction = "Обнови страницу без кэша. Если ошибка останется, отправь отчёт — в нём будет указан этап и исходная ошибка.";
+    } else if (/not loaded|is not a function|Cannot read properties of undefined|undefined.*(?:method|function)/i.test(message)) {
+      code = "MODULE_OR_API_UNAVAILABLE";
+      summary = "Не загрузился необходимый модуль или его API.";
+      userInstruction = "Обнови страницу без кэша. Если ошибка повторится, отправь отчёт — он покажет, какой модуль отсутствует.";
+    } else if (stage === "knowledgeBaseLoad") {
+      code = "KNOWLEDGE_BASE_LOAD_FAILED";
+      summary = "Не удалось загрузить базу знаний Комплекс.";
+      userInstruction = "Проверь доступность Knowcraft и обнови страницу. Если база знаний снова не загрузится, отправь отчёт.";
+    }
+    return {
+      code,
+      stage,
+      action: context.action || null,
+      summary,
+      userInstruction,
+      technicalDetails: message,
+      occurredAt: new Date().toISOString()
+    };
+  }
 
+  root.reportDiagnosticFailure = function reportDiagnosticFailure(error, context = {}) {
+    const failure = describeProcessingFailure(error, context);
+    updateDiagnostic({ stage: "error", failedAtStage: failure.stage, failure });
+    return failure;
+  };
 
   function recordDiagnosticTurn(role, text) {
     const value = String(text || "").trim();
@@ -112,12 +150,33 @@
   }
 
   root.getDiagnosticReport = function getDiagnosticReport() {
+    const moduleNames = [
+      "semanticMessage", "knowledgeService", "syntaxParser", "syntaxGenerator",
+      "morphologyEngine", "gfRglAdapter", "commandExecutor"
+    ];
+    const moduleStatus = Object.fromEntries(moduleNames.map(name => [
+      name, Boolean(root[name] || (name === "gfRglAdapter" && root.gfRglAdapterReady))
+    ]));
+    const environment = {
+      online: typeof navigator !== "undefined" ? navigator.onLine : null,
+      page: typeof location !== "undefined" ? location.pathname : null,
+      userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null
+    };
     return [
-      "Knowcraft / Комплекс — диагностический контекст",
+      "Knowcraft / Комплекс — диагностический отчёт",
+      "Инструкция: отправь этот текст целиком вместе с точной фразой, на которой возникла проблема.",
+      "Для нового отчёта воспроизведи ошибку один раз и снова выполни KnowcraftAssistant.getDiagnosticReport() в консоли браузера.",
+      "",
       "Последние реплики:",
       ...(diagnosticHistory.length
         ? diagnosticHistory.map(turn => (turn.role === "user" ? "Пользователь: " : "Комплекс: ") + turn.text)
         : ["(реплик пока нет)"]),
+      "",
+      "Состояние модулей:",
+      JSON.stringify(moduleStatus, null, 2),
+      "",
+      "Среда:",
+      JSON.stringify(environment, null, 2),
       "",
       "Последний запрос и обработка:",
       JSON.stringify(latestDiagnostic, null, 2)
@@ -854,12 +913,12 @@
       await offerNextVerificationPrompt(result);
     } catch (error) {
       console.error("[Knowcraft assistant]", error);
-      updateDiagnostic({
-        stage: "error",
-        error: String(error?.message || error).slice(0, 500)
-      });
+      const failure = root.reportDiagnosticFailure?.(error, {
+        stage: latestDiagnostic.stage || "assistant-processing"
+      }) || describeProcessingFailure(error);
+      updateDiagnostic({ error: failure.technicalDetails });
       if (currentRequest === requestId) {
-        respond("Сейчас не получилось обработать твой вопрос. Попробуй ещё раз.");
+        respond(failure.summary + " " + failure.userInstruction + " Код: " + failure.code + ".");
       }
     }
   }
@@ -936,7 +995,9 @@
     handleQuestion(event)
       .catch(error => {
         console.error("[Knowcraft assistant] Unhandled dialogue error:", error);
-        respond("Сейчас не получилось обработать твой вопрос. Попробуй ещё раз.");
+        const failure = root.reportDiagnosticFailure?.(error, { stage: "dialogue-dispatch" })
+          || describeProcessingFailure(error, { stage: "dialogue-dispatch" });
+        respond(failure.summary + " " + failure.userInstruction + " Код: " + failure.code + ".");
       })
       .finally(() => {
         // The thinking indicator belongs to the whole incoming turn, not to

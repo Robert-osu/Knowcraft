@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 14;
+  const VERSION = 15;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -1031,6 +1031,40 @@
     const followUp = root.conversationMemory?.resolveFollowUp?.(text) || null;
     const reference = followUp?.resolvedReference || null;
     const unresolvedReferences = followUp?.unresolvedReferences || [];
+    // A contextual ellipsis becomes an explicit semantic argument only when
+    // dialogue memory returned one traceable referent. Ambiguous references
+    // remain unresolved and are never silently selected.
+    const contextualIntent = reference && intent.action === "retrieve_knowledge"
+      ? {
+          ...intent,
+          id: "knowledge-query:contextual",
+          arguments: [
+            ...(Array.isArray(intent.arguments) ? intent.arguments : []),
+            {
+              role: "about",
+              value: reference.entity,
+              resolution: {
+                method: reference.source || "dialogue-memory",
+                sourceTurn: reference.sourceTurn || null
+              }
+            }
+          ],
+          context: {
+            ...(intent.context || {}),
+            referenceResolved: true,
+            topic: followUp?.topic || context.topic || null
+          }
+        }
+      : unresolvedReferences.length && intent.action === "retrieve_knowledge"
+        ? {
+            ...intent,
+            context: {
+              ...(intent.context || {}),
+              referenceResolved: false,
+              unresolvedReferences
+            }
+          }
+        : intent;
     const relatedTurns = previousAssistant ? [{
       role: "assistant", timestamp: previousAssistant.timestamp || null,
       topic: previousAssistant.topic || context.topic || null
@@ -1048,9 +1082,9 @@
         }
       },
       interpretation: {
-        intent: causalClaim ? "record_knowledge_claim" : intent.action || null,
+        intent: causalClaim ? "record_knowledge_claim" : contextualIntent.action || null,
         speechAct: discourse.speechAct || null,
-        mode: intent.execution ? "action" : discourse.speechAct ? "conversation" : "unknown",
+        mode: contextualIntent.execution ? "action" : discourse.speechAct ? "conversation" : "unknown",
         method: "semantic-core"
       },
       meaning: causalClaim ? {
@@ -1093,10 +1127,10 @@
       },
       references: reference ? [reference] : [],
       outcomes: {
-        actions: intent.execution ? [{
-          id: intent.id,
-          intent,
-          execution: intent.execution,
+        actions: contextualIntent.execution ? [{
+          id: contextualIntent.id,
+          contextualIntent,
+          execution: contextualIntent.execution,
           status: "planned"
         }] : [],
         communication: discourse.speechAct === "Directive"
@@ -1145,7 +1179,7 @@
         ]
       } : imperativeSyntax || parsedStructure,
       discourse,
-      intent,
+      intent: contextualIntent,
       // Parser coverage and lexical alternatives are diagnostics, not user errors.
       semanticAmbiguities: [],
       resolution,

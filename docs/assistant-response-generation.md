@@ -43,3 +43,21 @@ The next implementation work belongs in the response-generation layer, integrati
 - `assistant.js` — orchestration and delivery only.
 
 This document records the architectural constraint; it does not claim that the complete pipeline is already implemented.
+
+## Connected knowledge-answer route
+
+The question path is now wired in this order:
+
+1. `assistant.js` runs typo correction and emits only the corrected text.
+2. `semantic-core.js` analyzes that text and marks interrogative messages as `Question` / `knowledge-query` when an interrogative word or question mark is present.
+3. The semantic-analysis event handler loads the existing knowledge base and dynamic skill knowledge, then calls `knowledgeService.findAnswer` with the unchanged corrected text.
+4. `knowledge-service.js` retrieves graph/knowledge candidates, applies verification and conflict checks, and uses the existing graph fact composition and proof realization paths.
+5. `response-planner.js` decides whether supported knowledge can be disclosed, whether an unverified claim needs consent, or whether the result is a knowledge gap.
+6. Fact realization uses the existing `fact-realizer.js`, `utterance-planner.js`, `russian-grammar.js`, `syntax-generator.js`, and `response-realizer.js` paths where their supported constructions apply.
+7. `assistant.js` delivers the selected generated text and records provenance/diagnostics.
+
+The game startup check now requires the modules used by this route, and the script URLs are versioned to invalidate stale browser caches.
+
+## Current coverage limits
+
+This is a connected question-to-knowledge-to-response route, not a claim that all Russian questions are fully parsed or all answers are generated through one universal GF/RGL construction. The semantic core currently recognizes interrogative speech acts using interrogative lexical cues or question punctuation; richer sentence-level parsing and argument extraction remain incremental work. Some older knowledge-entry fact realizers still assemble parts of their output directly and should be migrated toward structured utterance plans. The greeting compatibility handler also remains transitional and is not part of factual knowledge answering.

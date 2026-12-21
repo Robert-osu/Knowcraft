@@ -461,7 +461,7 @@
       if (!token) break;
       if (token.unknown || token.candidates.some(candidate => candidate.partOfSpeech === "adverb")) {
         const adverb = token.candidates.find(candidate => candidate.partOfSpeech === "adverb" && candidate.lemma === "очень");
-        if (!adverb || modifiers.length || intensifiers.length) return null;
+        if (!adverb || !modifiers.length || intensifiers.length) return null;
         intensifiers.unshift({ token, candidate: adverb });
         cursor--;
         continue;
@@ -490,11 +490,13 @@
     let endOffset = head.span.end;
     const prep = tokens.find(item => item.index === head.index + 1);
     if (String(prep?.surface || prep?.normalized || "").toLocaleLowerCase("ru") === "в") {
-      const locationHead = tokens.find(item => item.index === head.index + 2);
+      const locationHead = tokens.find(item => item.index > head.index + 1 && item.candidates.some(candidate =>
+        candidate.partOfSpeech === "noun" && candidate.lexicalCategory === "location"
+        && ((candidate.features?.cases || []).includes("prepositional") || candidate.features?.case === "prepositional")));
       const locationNoun = locationHead?.candidates?.find(candidate => candidate.partOfSpeech === "noun"
         && candidate.lexicalCategory === "location"
         && ((candidate.features?.cases || []).includes("prepositional") || candidate.features?.case === "prepositional"));
-      if (!locationNoun) return null;
+      if (!locationHead || !locationNoun || locationHead.index <= head.index + 2) return null;
       const locationModifiers = [];
       for (let index = locationHead.index - 1; index > head.index + 1; index--) {
         const token = tokens.find(item => item.index === index);

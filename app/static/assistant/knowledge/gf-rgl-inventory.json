@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 47,
+  "version": 48,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -871,8 +871,9 @@
           "kind": "fun",
           "name": "QuantityNP",
           "signature": "Decimal -> MU -> NP",
-          "status": "partial",
-          "method": "mkQuantityNP"
+          "status": "implemented",
+          "method": "mkQuantityNP",
+          "evidence": "Runtime realization verified through mkQuantityNP and realizeNP with decimal-comma input (3,14 кг)."
         }
       ],
       "nativeStatus": "partial",

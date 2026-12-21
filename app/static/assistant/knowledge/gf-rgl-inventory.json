@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 91,
+  "version": 92,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3565,13 +3565,13 @@
       "id": "participle-formation",
       "label": "Образование действительных и страдательных причастий",
       "status": "partial",
-      "evidence": "morphology-engine.js: active-present generation and passive-past formation remain the bounded productive paths; active-past and passive-present now accept validated exact lexical lemmas, inflect through the shared adjective agreement model, and participate in lexical analysis. Productive derivation across all classes and complete transitivity/valency coverage remain partial."
+      "evidence": "morphology-engine.js: exact lexical active-past/passive-present/passive-past overrides, productive active-present path, shared adjective agreement, animate/inanimate accusative generation and analysis, and derived-form feature indexing. Added six explicit perfective verb derivative sets; full productive class and valency coverage remains partial."
     },
     {
       "id": "gerund-formation",
       "label": "Образование деепричастий совершенного и несовершенного вида",
       "status": "partial",
-      "evidence": "GF imperfective/present and perfective/past transgressive forms are derived by makeVerbTransgressive; class-specific exceptions and aspect metadata are not complete across the lexicon."
+      "evidence": "GF transgressive derivation remains available from present/past stems; exact perfective gerunds are explicitly licensed for дать, сказать, спросить, прийти, создать, добыть and сделать. Reflexive and class-specific exceptions remain incomplete."
     },
     {
       "id": "pronoun-declension",
@@ -3769,7 +3769,7 @@
       "id": "participle-passive-past-gf",
       "label": "Страдательные причастия прошедшего времени GF",
       "status": "partial",
-      "evidence": "makeVerbPassPastPart full/short stems by conjugation type; implemented for explicitly transitive lexical entries and classes with validated conjugationType or explicit derivative stems. Reflexive/intransitive and accent/index exceptions are not inferred."
+      "evidence": "Validated exact full/short passive-past forms and shared agreement/animacy indexing; added licensed paradigms for сказать, спросить, создать, добыть and сделать. Productive class coverage and exceptions remain partial."
     },
     {
       "id": "gerund-present-gf",
@@ -3781,7 +3781,7 @@
       "id": "gerund-past-gf",
       "label": "Деепричастия совершенного вида GF",
       "status": "partial",
-      "evidence": "makeVerbTransgressive ptr: past masculine stem ending л -> replace л with вши, otherwise append ши; explicit null for идти. Type 7 TODO and non-standard past stems remain lexical."
+      "evidence": "Past transgressive forms use the GF -вши/-ши selection and may be overridden by exact lexical data; explicit perfective gerunds added for six verbs. Type-7 and other exceptional past stems remain incomplete."
     },
     {
       "id": "passive-reflexive-constructions",
@@ -4514,6 +4514,18 @@
       "summary": "Added validated person/number future and imperative tables, explicit simple-future paradigms for сказать, спросить and прийти, and future-form feature analysis. No mechanism status changed.",
       "limitations": [
         "The package closes specific lexical gaps but does not establish complete productive coverage of all Russian conjugation and stem-alternation classes."
+      ]
+    },
+    {
+      "version": 108,
+      "modules": [
+        "Russian participle morphology",
+        "Russian gerund morphology",
+        "Derived verb form analysis"
+      ],
+      "summary": "Derived participle indexing now covers animate and inanimate accusative forms and featuresForForm; added explicit active-past, passive-past, short passive and perfective gerund forms for six verbs.",
+      "limitations": [
+        "Finite lexical overrides do not complete all productive participle/gerund classes; passive derivation still requires explicit validated class/valency evidence."
       ]
     }
   ]

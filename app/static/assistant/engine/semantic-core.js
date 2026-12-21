@@ -452,7 +452,7 @@
   function detectExplicitCausalClaim(tokens, text) {
     const source = String(text || "");
     const normalized = source.toLocaleLowerCase("ru").replace(/ё/g, "е");
-    if (!source.trim() || /[?？]/u.test(source) || /(?:^|\\s)(?:не|ни)(?:\\s|$)/u.test(normalized)
+    if (!source.trim() || /[?？]/u.test(source) || /(?:^|\s)(?:не|ни)(?:\s|$)/u.test(normalized)
       || /[,;:]/u.test(source)) return null;
 
     const eventMarkers = tokens.filter(token => token.candidates.some(candidate =>
@@ -492,9 +492,9 @@
     };
     const buildClaim = ({ construction, causeStart, causeEnd, effectStart, effectEnd }) => {
       const causeEvent = source.slice(causeStart.span.start, causeEnd.span.start).trim()
-        .replace(/[.!…]+\\s*$/u, "");
+        .replace(/[.!…]+\s*$/u, "");
       const effectEvent = source.slice(effectStart.span.start, effectEnd).trim()
-        .replace(/[.!…]+\\s*$/u, "");
+        .replace(/[.!…]+\s*$/u, "");
       if (causeEvent.length < 4 || effectEvent.length < 4
         || causeEvent.length > 300 || effectEvent.length > 300) return null;
       return {

@@ -1,29 +1,27 @@
 {
   "id": "square-robot-stage-1",
-  "title": "Выберите направление эволюции",
-  "description": "Ваш робот обладает уникальным потенциалом. Кем он станет?",
+  "title": "Первая эволюция квадратного робота",
+  "description": "Слегка усовершенствуйте исходный корпус: улучшите энергетический глаз или добавьте компактный модуль стабилизации луча.",
   "options": [
     {
-      "id": "square-titan",
-      "name": "Титан",
-      "description": "Тяжёлая машина с упором на максимальную прочность, мощность и устойчивость.",
-      "image": "/static/worlds/2d/ui/Armored%20Mech%20Core%20in%20Holographic%20Frame-Photoroom(1).png",
-      "image_alt": "Тяжёлая бронированная форма робота — Титан",
-      "status": "ДОСТУПНА",
+      "id": "square-reinforced-eye",
+      "name": "Усиленный глаз",
+      "description": "Небольшое улучшение энергетического глаза повышает мощность луча и помогает быстрее разрушать породу.",
+      "image": null,
+      "image_alt": "Квадратный робот с немного усовершенствованным ярким голубым энергетическим глазом",
+      "status": "КОНЦЕПЦИЯ",
       "available": true,
-      "target_evolution_id": "square-titan",
-      "image_scale": 1,
-      "image_offset_y": -8
+      "target_evolution_id": "square-reinforced-eye"
     },
     {
-      "id": "unknown-square-evolution",
-      "name": "Неизвестная форма",
-      "description": "Этот путь пока скрыт. Его облик и способности ещё предстоит открыть.",
+      "id": "square-beam-stabilizer",
+      "name": "Стабилизатор",
+      "description": "Компактный модуль рядом с глазом стабилизирует луч и помогает снизить расход энергии при добыче.",
       "image": null,
-      "image_alt": "",
-      "status": "НЕИЗВЕСТНО",
+      "image_alt": "Квадратный робот с небольшим компактным модулем стабилизации рядом с голубым энергетическим глазом",
+      "status": "КОНЦЕПЦИЯ",
       "available": true,
-      "target_evolution_id": null
+      "target_evolution_id": "square-beam-stabilizer"
     }
   ],
   "selection_limit": 1,

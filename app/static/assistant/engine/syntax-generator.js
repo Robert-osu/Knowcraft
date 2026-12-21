@@ -415,9 +415,9 @@
     if (ap.comparisonNP) {
       const phrase = await grammar?.realizeNP?.(ap.comparisonNP, ap.comparisonCase || "genitive");
       if (!phrase) return null;
-      realized += ap.comparative
-        ? ", " + ap.comparative.preposition + " " + phrase
-        : " " + phrase;
+      realized+=ap.comparative
+        ?(ap.comparative.punctuation===false?" ":", ")+ap.comparative.preposition+" "+phrase
+        :" "+phrase;
     }
     if (ap.postAdverb) {
       const adverb = ap.postAdverb.category === "PP"
@@ -479,9 +479,8 @@
       if (adverb.comparisonNP) comparison = await grammar?.realizeNP?.(adverb.comparisonNP, "nominative");
       else if (adverb.comparisonSentence) comparison = await realizeStructure(adverb.comparisonSentence, true);
       if (!comparison) return null;
-      return adverb.comparisonNP
-        ? [adverb.comparative.text, adjective, ",", adverb.comparative.preposition, comparison].filter(Boolean).join(" ").replace(" ,", ",")
-        : [adverb.comparative.text, adjective, adverb.comparative.preposition, comparison].filter(Boolean).join(" ");
+      const separator=adverb.comparative.punctuation===false?" ":", ";
+      return [adverb.comparative.text,adjective].filter(Boolean).join(" ")+separator+[adverb.comparative.preposition,comparison].filter(Boolean).join(" ");
     }
     if (adverb?.category === "AdN" && adverb.comparative) {
       return [adverb.comparative.text, adverb.comparative.preposition].filter(Boolean).join(" ");

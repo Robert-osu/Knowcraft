@@ -3277,7 +3277,7 @@
       });
     }
     const normalizeSource = value => String(value || "").trim().toLocaleLowerCase("ru")
-      .replace(/^https?:\/\//u, "").replace(/^www\./u, "").replace(/\/$/u, "");
+      .replace(/^https?:\/\//u, "").split(/[/?#]/u, 1)[0].replace(/^www\./u, "");
     const crossSourceContradictions = [];
     const retrievedFactList = [...discoveredFacts.values()];
     for (let index = 0; index < retrievedFactList.length; index++) {

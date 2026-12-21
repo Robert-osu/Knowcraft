@@ -857,3 +857,7 @@ Coordinated NP animacy now remains animate when at least one conjunct is animate
 - featuresForForm и analyzeWord теперь возвращают reflexive=true для всех соответствующих словоформ.
 - Механизм verb-reflexivity переведён в implemented: 102/142 (71,83%), взвешенное покрытие — 85,92%.
 - ReflVP и более сложные VPSlash-конструкции остаются отдельным механизмом.
+
+#### QA correction к пакету 123
+
+В текущем словаре четыре возвратных глагола, а не семь. Исправлен счётчик и явно задан reflexive=true/false для всех 35 глаголов; статус механизма и общий процент не меняются.

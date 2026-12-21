@@ -423,6 +423,17 @@
           const explicitLinks = (execution.assessments || []).filter(item =>
             item.supportFactIds.length || item.refutationFactIds.length
           ).length;
+          const sourceReviews = execution.sourceReviews || [];
+          const sourceConflicts = sourceReviews.filter(item =>
+            item.conflict?.status !== "no-reviewed-cross-stance-conflict-found"
+            && item.acceptedEvidenceRecordCount > 0
+          ).length;
+          const methodGaps = sourceReviews.reduce((sum, item) =>
+            sum + Number(item.methodQuality?.missingMethodCount || 0)
+              + Number(item.methodQuality?.missingReproducibilityCount || 0), 0);
+          const distinctOrigins = sourceReviews.filter(item =>
+            item.sourceIndependence?.status === "multiple-declared-origins-independence-unverified"
+          ).length;
           if (execution.queryCount) {
             dialogueFallback.text += explicitLinks
               ? " По дополнительному поиску проверено " + execution.queryCount
@@ -430,6 +441,13 @@
                 + " причинных версий найдены факты с явными ссылками поддержки или опровержения. Это требует отдельной оценки, а не автоматически доказывает вывод."
               : " Я выполнила дополнительный поиск по " + execution.queryCount
                 + " направлениям. Среди найденных проверенных записей пока нет явных ссылок, которые подтверждали бы или опровергали эти причинные версии.";
+            if (sourceConflicts || methodGaps || distinctOrigins) {
+              dialogueFallback.text += " При проверке источников обнаружено: "
+                + sourceConflicts + " версий с разнонаправленными принятыми свидетельствами, "
+                + methodGaps + " пробелов в описании метода или воспроизводимости и "
+                + distinctOrigins + " случаев с разными заявленными происхождениями. "
+                + "Независимость источников пока не доказана.";
+            }
           }
         } catch (error) {
           console.warn("[Knowcraft dialogue] Alternative research unavailable:", error);
@@ -465,7 +483,8 @@
       knowledgeGapThesisAssessment: dialogueFallback?.argumentation?.thesis || null,
       knowledgeGapAlternativeExplanations: dialogueFallback?.argumentation?.alternativeExplanations || [],
       knowledgeGapResearchPlan: dialogueFallback?.argumentation?.researchPlan || [],
-      knowledgeGapResearchExecution: dialogueFallback?.researchExecution || null
+      knowledgeGapResearchExecution: dialogueFallback?.researchExecution || null,
+      knowledgeGapSourceReviews: dialogueFallback?.researchExecution?.sourceReviews || []
     });
     if (realized?.text) {
       respond(realized.text);
@@ -817,6 +836,17 @@
           const explicitLinks = (execution.assessments || []).filter(item =>
             item.supportFactIds.length || item.refutationFactIds.length
           ).length;
+          const sourceReviews = execution.sourceReviews || [];
+          const sourceConflicts = sourceReviews.filter(item =>
+            item.conflict?.status !== "no-reviewed-cross-stance-conflict-found"
+            && item.acceptedEvidenceRecordCount > 0
+          ).length;
+          const methodGaps = sourceReviews.reduce((sum, item) =>
+            sum + Number(item.methodQuality?.missingMethodCount || 0)
+              + Number(item.methodQuality?.missingReproducibilityCount || 0), 0);
+          const distinctOrigins = sourceReviews.filter(item =>
+            item.sourceIndependence?.status === "multiple-declared-origins-independence-unverified"
+          ).length;
           if (execution.queryCount) {
             conversationalGap.text += explicitLinks
               ? " Дополнительный поиск проверил " + execution.queryCount
@@ -824,6 +854,13 @@
                 + explicitLinks + " причинных версий. Это основание для пересмотра сравнения, но не готовый вывод."
               : " Я проверила " + execution.queryCount
                 + " поисковых направлений. Среди найденных проверенных записей явных ссылок поддержки или опровержения пока нет.";
+            if (sourceConflicts || methodGaps || distinctOrigins) {
+              conversationalGap.text += " Проверка качества также выявила: "
+                + sourceConflicts + " версий с разнонаправленными принятыми свидетельствами, "
+                + methodGaps + " пробелов в описании метода или воспроизводимости и "
+                + distinctOrigins + " случаев с разными заявленными происхождениями. "
+                + "Это ещё не подтверждает независимость источников.";
+            }
           }
         } catch (error) {
           console.warn("[Knowcraft knowledge gap] Alternative research unavailable:", error);
@@ -844,7 +881,8 @@
         knowledgeGapThesisAssessment: conversationalGap?.argumentation?.thesis || null,
         knowledgeGapAlternativeExplanations: conversationalGap?.argumentation?.alternativeExplanations || [],
         knowledgeGapResearchPlan: conversationalGap?.argumentation?.researchPlan || [],
-        knowledgeGapResearchExecution: conversationalGap?.researchExecution || null
+        knowledgeGapResearchExecution: conversationalGap?.researchExecution || null,
+        knowledgeGapSourceReviews: conversationalGap?.researchExecution?.sourceReviews || []
       });
       respond(conversationalGap?.text
         || root.factRealizer?.buildKnowledgeGapAnswer(correctedText)

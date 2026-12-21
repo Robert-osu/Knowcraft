@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "language": "ru",
   "default": {
     "meaning": "unspecified_relation",
@@ -485,6 +485,18 @@
         "pattern": "помогает",
         "subject": "left",
         "object": "right"
+      }
+    ],
+    "causes": [
+      {
+        "pattern": "вызывать|вызвать",
+        "subject": "left",
+        "object": "right",
+        "construction": "explicit-event-event-active-causative",
+        "requiresEventMarkers": [
+          "событие",
+          "событие"
+        ]
       }
     ]
   }

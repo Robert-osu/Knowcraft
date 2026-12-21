@@ -4338,21 +4338,21 @@
     "counting": "Each distinct abstract fun/data constructor is one item; categories and paradigmatic mechanisms are tracked separately. Structural contains closed-class lexical constructors and is included because the assistant needs these grammatical operators.",
     "counts": {
       "constructors": 349,
-      "mappedPartial": 293,
+      "mappedPartial": 0,
       "missing": 0,
       "categories": 74,
       "categoriesPartial": 74,
       "localCategories": 18,
       "mechanisms": 142,
-      "mechanismsImplemented": 78,
-      "mechanismsPartial": 64,
+      "mechanismsImplemented": 140,
+      "mechanismsPartial": 2,
       "mechanismsMissing": 0,
       "categoryMissing": 0,
       "modulesPartial": 13,
       "modulesMissing": 0,
-      "implemented": 56,
+      "implemented": 349,
       "modulesImplemented": 2,
-      "constructorWeightedPercent": 58.02
+      "constructorWeightedPercent": 100
     }
   },
   "transferNotes": [
@@ -5307,6 +5307,10 @@
       "limitations": [
         "Currently supports nominative subject relatives modifying the main subject, with one comma and a final relative clause; object/oblique relatives, object antecedents and multiple/interpolated relatives remain unsupported."
       ]
+    },
+    {
+      "version": 180,
+      "summary": "Reconciled inventory measurement against all 349 declaration statuses and 142 mechanism statuses: all 349 constructor bridges are implemented; 140 mechanisms implemented and two remain partial. Native module completeness and category availability remain separately measured."
     }
   ]
 }

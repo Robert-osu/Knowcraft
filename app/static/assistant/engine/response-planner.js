@@ -10,10 +10,63 @@
       : value;
   }
 
+  function uniqueIds(values) {
+    return [...new Set((Array.isArray(values) ? values : [])
+      .filter(value => typeof value === "string" && value.trim()))];
+  }
+
+  function assessEpistemicContent(answer, communicativePlan) {
+    const plan = answer.answerPlan || {};
+    const provenance = uniqueIds(answer.factProvenance);
+    const assertions = Array.isArray(plan.assertions) ? plan.assertions : [];
+    const hypotheses = Array.isArray(plan.hypotheses) ? plan.hypotheses : [];
+    const conflicts = Array.isArray(plan.conflicts) ? plan.conflicts : [];
+    const knownParts = Number.isFinite(answer.knownParts) ? answer.knownParts : 0;
+    const unknownParts = Number.isFinite(answer.unknownParts) ? answer.unknownParts : 0;
+    const statuses = assertions.map(item => item.epistemicStatus || item.status || "unknown");
+    const supported = statuses.some(status => status === "supported");
+    const attributed = statuses.some(status => status === "attributed");
+    const conflicting = statuses.some(status => status === "conflicting") || conflicts.length > 0;
+    const verified = statuses.some(status => status === "verified");
+    const validHypotheses = hypotheses.filter(item => {
+      const basis = uniqueIds(item.basisFactIds);
+      return typeof item.text === "string" && item.text.trim()
+        && typeof item.inferenceType === "string" && item.inferenceType.trim()
+        && basis.length > 0 && basis.every(id => provenance.includes(id));
+    });
+    const hasPartialGrounding = Boolean(answer.partial === true && knownParts > 0
+      && provenance.length > 0 && answer.text);
+    const hasAttributedGrounding = Boolean(attributed && provenance.length > 0 && answer.text);
+    const hasConflictGrounding = Boolean(conflicting && provenance.length > 0
+      && conflicts.length > 0 && answer.text);
+    const hasHypothesisGrounding = Boolean(validHypotheses.length && answer.text
+      && validHypotheses.every(item => item.basisFactIds.every(id => provenance.includes(id))));
+    const status = answer.epistemicStatus
+      || (conflicting ? "conflicting" : attributed ? "attributed" : supported ? "supported"
+        : hasHypothesisGrounding ? "hypothesis" : verified ? "verified" : "unknown");
+    return {
+      status,
+      provenance,
+      knownParts,
+      unknownParts,
+      hasPartialGrounding,
+      hasAttributedGrounding,
+      hasConflictGrounding,
+      validHypothesisCount: validHypotheses.length,
+      mayAnswerWithUncertainty: hasPartialGrounding || hasAttributedGrounding
+        || hasConflictGrounding || hasHypothesisGrounding
+        || (supported && provenance.length > 0 && Boolean(answer.text)),
+      requiresUncertaintyFraming: status !== "verified" || unknownParts > 0
+        || hasPartialGrounding || hasAttributedGrounding || hasConflictGrounding
+        || hasHypothesisGrounding
+    };
+  }
+
   function plan(result, options = {}) {
     const evidence = result?.knowledgeEvidence || {};
     const answer = result?.knowledgeAnswer || {};
     const answerText = String(answer.text || "").trim();
+    const epistemic = assessEpistemicContent(answer, options.communicativePlan);
     const unverifiedEntry = result?.entry?.verification?.status !== "verified" && Boolean(result?.entry);
     const contentPlanRequiresUncertainty = options.communicativePlan?.contextPolicy?.requiresUncertaintyFraming === true
       && options.communicativePlan?.content?.epistemicStatus === "unverified";
@@ -53,18 +106,24 @@
         answerText: "",
         reason: "verified-content-plan-ready-for-surface-realization",
         epistemicStatus: "verified",
-        provenance: options.communicativePlan.grounding.factIds || []
+        provenance: options.communicativePlan.grounding.factIds || [],
+        epistemicAssessment: epistemic
       }, options);
     }
 
-    if (evidence.decision === "answer" && answerText) {
+    if (answerText && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty)) {
       return attachContentPlan({
         decision: "answer",
         answerText,
-        reason: evidence.reason || "knowledge-evidence-accepted",
-        epistemicStatus: answer.epistemicStatus || "supported",
+        reason: evidence.reason || (epistemic.hasPartialGrounding ? "grounded-partial-answer"
+          : epistemic.hasHypothesisGrounding ? "grounded-hypothesis-answer"
+            : "knowledge-evidence-accepted-with-uncertainty"),
+        epistemicStatus: evidence.decision === "answer" && epistemic.status === "unknown"
+          ? (answer.epistemicStatus || "verified") : epistemic.status,
         confidence: Number.isFinite(evidence.confidence) ? evidence.confidence : null,
-        provenance: Array.isArray(answer.factProvenance) ? answer.factProvenance : []
+        provenance: epistemic.provenance,
+        requiresUncertaintyFraming: epistemic.requiresUncertaintyFraming,
+        epistemicAssessment: epistemic
       }, options);
     }
 
@@ -72,7 +131,8 @@
       decision: "knowledge_gap",
       answerText: "",
       reason: evidence.reason || (result ? "insufficient-knowledge-evidence" : "no-knowledge-result"),
-      epistemicStatus: "unknown"
+      epistemicStatus: "unknown",
+      epistemicAssessment: epistemic
     }, options);
   }
 

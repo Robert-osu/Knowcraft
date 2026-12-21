@@ -15,7 +15,12 @@
   // through utterance-planner.js + syntax-generator.js (GF/RGL).
   // See docs/assistant-response-generation.md. Existing branches remain only until
   // that pipeline is implemented; they are not the target architecture.
-  function generate(question, knowledge, intent, dialogueContext = null) {
+  function generate(_question, _knowledge, _intent, _dialogueContext = null) {
+    // Disabled compatibility API: canned conversational replies are not allowed.
+    // Ordinary messages are handled by semantic-core -> knowledge-service ->
+    // response-planner -> utterance/syntax realization.
+    return null;
+
     const q = normalize(question).replace(/[^а-яa-z0-9 ]/giu, " ").replace(/\s+/gu, " ").trim();
     let text = "";
     let questionType = "";

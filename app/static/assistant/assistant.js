@@ -902,13 +902,18 @@
         .filter(([, item]) => item.status === "reported_conflict").map(([name]) => name);
       const unknown = Object.entries(requirementAssessment)
         .filter(([, item]) => item.status === "unknown").map(([name]) => name);
-      const evidenceSummary = result.evidence_summary
-        || await root.knowledgeService.loadVerificationEvidenceSummary(prompt.target_fact_id);
+      const evidenceSummary = result.evidence_summary || {
+        requirements: {}, history: [], evidence_count: 1,
+        distinct_declared_source_groups: 1, independence_status: "unverified"
+      };
       const aggregateRequirements = Object.entries(evidenceSummary.requirements || {});
       const crossSourceConflicts = aggregateRequirements
         .filter(([, item]) => item.status === "cross_source_conflict").map(([name]) => name);
       const singleSourceInconsistencies = aggregateRequirements
         .filter(([, item]) => item.status === "single_source_inconsistency").map(([name]) => name);
+      const stanceConflict = ["cross_source_conflict", "single_source_inconsistency"]
+        .includes(evidenceSummary.stance_summary?.status)
+        ? evidenceSummary.stance_summary.status : null;
       updateDiagnostic({
         humanVerification: {
           promptId: prompt.id,
@@ -922,6 +927,8 @@
           independenceStatus: evidenceSummary.independence_status,
           crossSourceConflicts,
           singleSourceInconsistencies,
+          stanceSummary: evidenceSummary.stance_summary || null,
+          stanceConflict,
           history: evidenceSummary.history,
           conclusionPromoted: false
         }
@@ -933,6 +940,12 @@
       ].filter(Boolean).join(" ");
       respond("Спасибо. Я сохранила ответ как отдельное неподтверждённое свидетельство. "
         + (summary ? summary + " " : "")
+        + (stanceConflict === "cross_source_conflict"
+          ? "Между заявленными источниками есть противоположные оценки самого вывода. "
+          : "")
+        + (stanceConflict === "single_source_inconsistency"
+          ? "В ответах одного источника есть противоположные оценки самого вывода. "
+          : "")
         + (crossSourceConflicts.length
           ? "Между заявленными источниками расходятся сведения по требованиям: "
             + crossSourceConflicts.join("; ") + ". "

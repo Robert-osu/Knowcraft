@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=40";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=41";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -85,7 +85,7 @@
       const short=adjective.short??entry.shortForms;
       if(short!==undefined&&(!short||typeof short!=="object"||Array.isArray(short)||Object.entries(short).some(([key,value])=>!["masculine","feminine","neuter","plural"].includes(key)||typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-adjective-short-forms"};
       const full=adjective.full;
-      if(full!==undefined&&(!full||typeof full!=="object"||Array.isArray(full)||Object.entries(full).some(([gender,forms])=>!["masculine","feminine","neuter","plural"].includes(gender)||!forms||typeof forms!=="object"||Array.isArray(forms)||Object.entries(forms).some(([grammaticalCase,value])=>!CASES.includes(grammaticalCase)||typeof value!=="string"||!value.trim()))))return{valid:false,reason:"invalid-adjective-full-forms"};
+      if(full!==undefined&&(!full||typeof full!=="object"||Array.isArray(full)||Object.entries(full).some(([gender,forms])=>!["masculine","feminine","neuter","plural"].includes(gender)||!forms||typeof forms!=="object"||Array.isArray(forms)||Object.entries(forms).some(([grammaticalCase,value])=>!(CASES.includes(grammaticalCase)||["accusativeAnimate","accusativeInanimate"].includes(grammaticalCase))||typeof value!=="string"||!value.trim()))))return{valid:false,reason:"invalid-adjective-full-forms"};
     }
     if(entry.partOfSpeech==="adjective"&&!/(?:ый|ий|ой)$/u.test(norm(entry.lemma))&&!entry.paradigm?.adjective?.full&&!entry.paradigm?.adjective?.comparative)return{valid:false,reason:"adjective-paradigm-required"};
     return{valid:true};
@@ -238,8 +238,10 @@
       const short=paradigm?.short||entry?.shortForms;
       return short?.[n==="plural"?"plural":g]||null;
     }
-    const explicit=paradigm?.full?.[n==="plural"?"plural":g]?.[c]
-      ?? paradigm?.[n==="plural"?"plural":g]?.[c];
+    const fullForms=paradigm?.full?.[n==="plural"?"plural":g];
+    const explicit=n==="plural"&&c==="accusative"
+      ?fullForms?.[anim?"accusativeAnimate":"accusativeInanimate"]??fullForms?.accusative
+      :fullForms?.[c]??paradigm?.[n==="plural"?"plural":g]?.[c];
     if(explicit)return explicit;
     if(!CASES.includes(c))return null;
     const word=norm(l), cls=adjectiveClass(word), stem=word.replace(/(?:ый|ий|ой)$/u,"");

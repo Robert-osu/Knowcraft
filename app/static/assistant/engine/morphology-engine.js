@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=60";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=68";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();

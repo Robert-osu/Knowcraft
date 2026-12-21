@@ -72,6 +72,14 @@ The question path is now wired in this order:
 
 The game startup check now requires the modules used by this route, and the script URLs are versioned to invalidate stale browser caches.
 
+## Epistemic response planning
+
+The response planner evaluates epistemic status per assertion rather than treating an incomplete answer as wholly unusable. Supported statuses are `verified`, `supported`, `attributed`, `hypothesis`, `conflicting`, and `unknown`. The status is never promoted merely because an answer is fluent or because a user supplied a claim.
+
+A partial answer may be delivered only when it contains at least one known part, explicit fact provenance, and a non-empty realized text. Attributed claims retain their source attribution and remain unverified; the existing consent gate for disclosure of recalled dialogue claims remains in force. Conflicting claims require explicit conflict records and provenance. Hypotheses require a non-empty inference type and one or more basis fact IDs, all of which must be present in the answer provenance. An unsupported hypothesis is discarded by the response decision and cannot authorize an answer.
+
+The epistemic assessment is attached to the response plan with known/unknown part counts, provenance, hypothesis count, and an uncertainty-framing requirement. This layer does not invent explanations or infer causal relations. It authorizes cautious delivery only when an upstream knowledge/inference component has already supplied a grounded partial assertion or a fully specified hypothesis. If no grounded content exists, the response remains a knowledge gap rather than fabricated speculation.
+
 ## Current coverage limits
 
 This is a connected question-to-knowledge-to-response route, not a claim that all Russian questions are fully parsed or all answers are generated through one universal GF/RGL construction. The semantic core currently recognizes interrogative speech acts using interrogative lexical cues or question punctuation; richer sentence-level parsing and argument extraction remain incremental work. The response path now defers surface realization until after structured content planning for the supported graph-proof, verified-entry/count, and live-world routes. The existing fact realizer still performs some specialized internal wording work when invoked after planning; migrating those implementations into typed utterance plans remains future work. Unverified dialogue-claim framing remains a specialized deferred path; ontology comparisons now defer wording and use typed GF/RGL realization after paired-fact validation. The greeting route is now separated from factual knowledge answering and uses a structured GF/RGL realization path; its current lexical-reciprocity coverage remains intentionally narrow.

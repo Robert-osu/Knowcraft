@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 160,
+  "version": 161,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1331,6 +1331,10 @@
     {
       "version": 150,
       "correction": "SlashVS source adverbials are distributed recursively to every nested VP member during reconstruction."
+    },
+    {
+      "version": 151,
+      "summary": "Added optional instrumental agent phrases to reflexive PassV2; passive voice mechanisms remain partial and overall completion ratio unchanged."
     }
   ]
 }

@@ -3421,6 +3421,10 @@
         alternative.researchStatus = assessment.status;
       }
     }
+    for (const review of sourceReviews) {
+      const alternative = alternatives.find(item => item.factId === review.alternativeFactId);
+      if (alternative) alternative.sourceReview = review;
+    }
     for (const group of argumentation.alternativeExplanations || []) {
       const groupAssessments = assessments.filter(item =>
         (group.alternatives || []).some(alternative => alternative.factId === item.alternativeFactId)
@@ -3430,6 +3434,19 @@
         explicitSupportCount: groupAssessments.filter(item => item.supportFactIds.length).length,
         explicitRefutationCount: groupAssessments.filter(item => item.refutationFactIds.length).length,
         relatedOnlyCount: groupAssessments.filter(item => item.status === "related-records-found-no-explicit-argument").length,
+        sourceConflictCount: sourceReviews.filter(item =>
+          (group.alternatives || []).some(alternative => alternative.factId === item.alternativeFactId)
+          && item.conflict?.status !== "no-reviewed-cross-stance-conflict-found"
+          && item.acceptedEvidenceRecordCount > 0
+        ).length,
+        methodMetadataGapCount: sourceReviews.filter(item =>
+          (group.alternatives || []).some(alternative => alternative.factId === item.alternativeFactId)
+          && (item.methodQuality?.missingMethodCount || item.methodQuality?.missingReproducibilityCount)
+        ).length,
+        independenceUnverifiedCount: sourceReviews.filter(item =>
+          (group.alternatives || []).some(alternative => alternative.factId === item.alternativeFactId)
+          && item.sourceIndependence?.independenceEstablished === false
+        ).length,
         outcome: groupAssessments.some(item => item.supportFactIds.length || item.refutationFactIds.length)
           ? "reassessed-with-explicit-retrieved-links"
           : "no-explicit-argument-found-in-retrieved-results",

@@ -517,13 +517,29 @@
           ? "Связь между утверждениями здесь структурная: " + primaryLink.interpretation
             + " («" + primaryLink.sharedConcept + "»); это само по себе не доказывает причинность или логическое следование."
           : "";
-        const causalText = links.some(link => link.explicitCausal)
-          ? " Среди подтверждённых утверждений также присутствует явно обозначенное причинное отношение; оно не выводится только из общей сущности."
+        const causalText = argumentation.explicitCausalClaims.length
+          ? " В найденных сведениях есть явно записанное причинное утверждение, но оно не выводится из общей сущности."
           : "";
+        const argumentSummary = [];
+        if (argumentation.summary.supportCount) argumentSummary.push(
+          "есть " + argumentation.summary.supportCount + " явная связь поддержки"
+        );
+        if (argumentation.summary.refutationCount) argumentSummary.push(
+          "есть " + argumentation.summary.refutationCount + " явная связь опровержения"
+        );
+        if (argumentation.summary.contradictionCount) argumentSummary.push(
+          "обнаружено " + argumentation.summary.contradictionCount + " явное противоречие"
+        );
+        if (argumentation.summary.competingValueCount) argumentSummary.push(
+          "есть " + argumentation.summary.competingValueCount + " пары конкурирующих значений"
+        );
+        const argumentText = argumentSummary.length
+          ? " В структуре оснований: " + argumentSummary.join("; ") + "."
+          : " Явных связей поддержки или опровержения между этими фактами не найдено.";
         return {
           text: "Точного ответа на твой вопрос у меня пока нет. Но есть несколько подтверждённых сведений, связанных с близкой темой. "
-            + linkedFacts.join(" ") + (linkText ? " " + linkText : "") + causalText
-            + " Можем продолжить и разобрать эту связь подробнее.",
+            + linkedFacts.join(" ") + (linkText ? " " + linkText : "") + causalText + argumentText
+            + " Это карта известных сведений, а не доказательство ответа на исходный вопрос. Можем продолжить и разобрать, каких оснований не хватает.",
           strategy: "cross-entry-verified-fact-chain",
           focus: [...usedEntryIds],
           sourceEntryIds: [...usedEntryIds],

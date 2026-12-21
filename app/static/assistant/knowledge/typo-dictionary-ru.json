@@ -1,5 +1,5 @@
 {
-  "version": 74,
+  "version": 75,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -4995,6 +4995,74 @@
           "forms": [
             "здравствуйте"
           ]
+        }
+      }
+    },
+    {
+      "lemma": "можно",
+      "category": "modal",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "можно"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "нельзя",
+      "category": "modal",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "нельзя"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "отдельный",
+      "category": "property",
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "отдельный",
+              "genitive": "отдельного",
+              "dative": "отдельному",
+              "accusative": "отдельный",
+              "instrumental": "отдельным",
+              "prepositional": "отдельном"
+            },
+            "feminine": {
+              "nominative": "отдельная",
+              "genitive": "отдельной",
+              "dative": "отдельной",
+              "accusative": "отдельную",
+              "instrumental": "отдельной",
+              "prepositional": "отдельной"
+            },
+            "neuter": {
+              "nominative": "отдельное",
+              "genitive": "отдельного",
+              "dative": "отдельному",
+              "accusative": "отдельное",
+              "instrumental": "отдельным",
+              "prepositional": "отдельном"
+            },
+            "plural": {
+              "nominative": "отдельные",
+              "genitive": "отдельных",
+              "dative": "отдельным",
+              "accusativeInanimate": "отдельные",
+              "accusativeAnimate": "отдельных",
+              "instrumental": "отдельными",
+              "prepositional": "отдельных"
+            }
+          }
         }
       }
     }

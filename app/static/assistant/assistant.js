@@ -929,15 +929,15 @@
 
   async function offerNextVerificationPrompt(answerResult) {
     if (isTrainingModeEnabled() || responseCollector || pendingVerificationPrompt) return;
+    const answer = answerResult?.knowledgeAnswer || {};
+    const hypothesisFacts = (answer.answerPlan?.hypotheses || [])
+      .map(item => item?.derivedFactId)
+      .filter(value => typeof value === "string" && value);
     verifiedAnswerTurnCount += 1;
     // Keep corroboration conversational: at most one prompt per four substantive answers.
     const hasCurrentHypothesisPrompt = hypothesisFacts.length > 0;
     if (!hasCurrentHypothesisPrompt
       && verifiedAnswerTurnCount - lastVerificationPromptTurn < 4) return;
-    const answer = answerResult?.knowledgeAnswer || {};
-    const hypothesisFacts = (answer.answerPlan?.hypotheses || [])
-      .map(item => item?.derivedFactId)
-      .filter(value => typeof value === "string" && value);
     const relevantFactIds = [...new Set([
       ...(Array.isArray(answer.factProvenance) ? answer.factProvenance : []),
       ...(Array.isArray(answer.answerPlan?.factProvenance) ? answer.answerPlan.factProvenance : []),

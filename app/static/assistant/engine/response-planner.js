@@ -86,10 +86,19 @@
       };
     }
     if (intent?.action === "mine") {
-      const types = intent.execution?.args?.types || [];
+      const types = execution.command?.args?.types || intent.execution?.args?.types || [];
       const target = types.length === 1
         ? (types[0] === "crystal" ? "кристалл" : "скалу")
         : "ближайший подходящий ресурс";
+      if (execution.alreadyActive === true) {
+        return {
+          decision: "report_existing_action",
+          act: "report-action-status",
+          action: "mine",
+          taskId: execution.task?.taskId ?? null,
+          text: "Я уже добываю " + target + ". Продолжаю выполнение задачи."
+        };
+      }
       return {
         decision: "acknowledge_action",
         act: "acknowledge-command",

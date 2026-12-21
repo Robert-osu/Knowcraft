@@ -69,7 +69,7 @@
   versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=legacy-disabled-3");
   versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=gf-comparison-1");
-  versionedScripts.push("/static/assistant/engine/response-planner.js?v=action-outcome-2");
+  versionedScripts.push("/static/assistant/engine/response-planner.js?v=action-outcome-3");
   versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-2");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-6");

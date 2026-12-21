@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 82,
+  "version": 83,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3565,7 +3565,7 @@
       "id": "participle-formation",
       "label": "Образование действительных и страдательных причастий",
       "status": "partial",
-      "evidence": "GF present active and past passive participle derivation implemented; active past and passive present remain unavailable; passive past needs transitivity/class metadata."
+      "evidence": "morphology-engine.js: active-present generation and passive-past formation remain the bounded productive paths; active-past and passive-present now accept validated exact lexical lemmas, inflect through the shared adjective agreement model, and participate in lexical analysis. Productive derivation across all classes and complete transitivity/valency coverage remain partial."
     },
     {
       "id": "gerund-formation",
@@ -4426,6 +4426,13 @@
         "Passive agent phrases and complete GF participial passive paradigms remain incomplete.",
         "The passive remains the Russian reflexive-passive strategy; no unsupported short passive forms or lexical alternations are guessed."
       ]
+    },
+    {
+      "version": 100,
+      "modules": [
+        "Russian morphology / participle paradigms"
+      ],
+      "summary": "Added exact active-past and passive-present lemma support, shared adjective agreement, and lexical-analysis indexing; productive derivation remains partial."
     }
   ]
 }

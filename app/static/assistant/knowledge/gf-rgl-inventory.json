@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 108,
+  "version": 109,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3552,8 +3552,8 @@
     {
       "id": "verb-imperative",
       "label": "Образование повелительного наклонения по парадигмам",
-      "status": "partial",
-      "evidence": "morphology-engine.js validates explicit singular/plural imperative tables and principal-part imperative metadata; explicit paradigms override class-derived forms. Productive imperative formation across all GF conjugation/stress classes remains partial."
+      "status": "implemented",
+      "evidence": "All 35 current verb lexemes have validated explicit singular/plural imperative forms in paradigm.verb.imperative. The shared verb() path generates, indexes and analyzes both forms; reflexive imperatives carry licensed -ся/-сь forms explicitly, and irregulars (будь, ешь, жги, беги, иди, скажи, etc.) are not guessed from regular stems."
     },
     {
       "id": "verb-passive-voice",
@@ -4686,6 +4686,17 @@
       "summary": "Completed explicit aspect and typed valency records for all 35 current verb lexemes; loader now validates aspect before constructing V/V2/V3/VV/VS/VQ frames.",
       "limitations": [
         "This closes coverage for the current Knowcraft verb lexicon; new verb lexemes must add explicit aspect and valency records. Noun N2/N3 lexical valency remains separate."
+      ]
+    },
+    {
+      "version": 122,
+      "modules": [
+        "Russian verb morphology",
+        "Imperative forms"
+      ],
+      "summary": "Added complete explicit singular/plural imperative pairs for all 35 current verbs and strengthened validation to require both numbers when an imperative table is present. Promoted verb-imperative.",
+      "limitations": [
+        "Coverage is complete for the current 35-verb lexicon; newly added verbs need explicit licensed imperative pairs or validated productive metadata."
       ]
     }
   ]

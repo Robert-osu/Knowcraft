@@ -744,6 +744,37 @@
             }
             if(results.length>=maxParses*4)break;
           }
+          if(!subjects.length&&results.length<maxParses*4){
+            const features=reading.features||{},person=Number(features.person||3),number=features.number||"singular";
+            const gender=features.gender||"masculine";
+            const pronounLemma=number==="plural"?(person===1?"мы":person===2?"вы":"они")
+              :person===1?"я":person===2?"ты":gender==="feminine"?"она":gender==="neuter"?"оно":"он";
+            const pronoun=grammar.mkPron(pronounLemma);
+            const subjectTree=pronoun&&grammar.mkNP(pronoun,{grammaticalCase:"nominative"});
+            const vpResults=subjectTree?await parseVerbFrames(reading,verbIndex,lattice,tokens,candidateSets,nps,null,grammar,morphology,options):[];
+            for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
+              const vpResult=vpResults[candidateIndex],clause=grammar.mkCl(subjectTree,vpResult.tree);
+              const question=clause&&grammar.mkQuestCl(clause),tense=tenseAndPolarity(reading.features);
+              const negative=reading.features?.polarity==="negative"||[...vpResult.consumed].some(index=>words[index]==="не");
+              const polarity=grammar.mkPolarity(negative?"PNeg":"PPos");
+              const tree=question&&tense&&polarity?grammar.mkUseQCl(tense.temp,polarity,question):null;
+              if(!tree)continue;
+              const ordered=[...vpResult.consumed].sort((a,b)=>a-b);
+              const key=readingIdentity(reading)+"|polar-implicit|"+verbIndex+"|"+pronounLemma+"|"+ordered.join(",");
+              if(seen.has(key))continue;seen.add(key);
+              const unconsumed=tokens.map((_,index)=>index).filter(index=>!vpResult.consumed.has(index));
+              const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
+              results.push({
+                id:"polar-question-implicit-"+verbIndex+"-"+pronounLemma+"-"+candidateIndex,
+                score:vpResult.consumed.size/tokens.length,tree,surface:surface||null,
+                roles:[{role:"implicit-subject",tokenStart:-1,tokenEnd:-1,lemma:pronounLemma},
+                  {role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex},
+                  ...[...vpResult.consumed].filter(index=>index!==verbIndex).map(index=>({role:"complement-or-adverbial",tokenStart:index,tokenEnd:index}))],
+                consumedTokenIndexes:ordered,unconsumedTokenIndexes:unconsumed
+              });
+              if(results.length>=maxParses*4)break;
+            }
+          }
           if(results.length>=maxParses*4)break;
         }
       }

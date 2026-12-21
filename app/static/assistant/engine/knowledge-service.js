@@ -1596,8 +1596,9 @@
             return item.text + (details.length ? " " + details.join(". ") + "." : "");
           }).join(" ")
           + (verificationPlan.followUpQuestions.length
-            ? " Для проверки нужно уточнить: " + verificationPlan.missingInformation.join("; ")
-              + (verificationPlan.missingInformation.length ? ". " : " ")
+            ? (verificationPlan.missingInformation.length
+              ? " Для проверки нужно уточнить: " + verificationPlan.missingInformation.join("; ") + ". "
+              : " Для проверки этой гипотезы ответь, пожалуйста: ")
               + verificationPlan.followUpQuestions[0]
             : "");
         return {
@@ -1845,9 +1846,10 @@
           return item.text + (details.length ? " " + details.join(". ") + "." : "");
         }).join(" ")
         + (verificationPlan.followUpQuestions.length
-          ? " Для проверки нужно уточнить: " + verificationPlan.missingInformation.join("; ")
-            + (verificationPlan.missingInformation.length ? ". " : " ")
-            + verificationPlan.followUpQuestions[0]
+          ? (verificationPlan.missingInformation.length
+          ? " Для проверки нужно уточнить: " + verificationPlan.missingInformation.join("; ") + ". "
+          : " Для проверки этой гипотезы ответь, пожалуйста: ")
+          + verificationPlan.followUpQuestions[0]
           : "")
       : "";
     const answerText = [verifiedAnswerText, hypothesisText].filter(Boolean).join(" ");

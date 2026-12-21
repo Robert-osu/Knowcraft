@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 173,
+  "version": 174,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1384,6 +1384,10 @@
     {
       "version": 162,
       "summary": "Added nested SSlash gap insertion for VS question and relative extraction; parser and SlashVS mechanisms remain partial, overall completion ratio unchanged."
+    },
+    {
+      "version": 155,
+      "correction": "Added feminine -ия toponym declension separately from feminine -я."
     }
   ]
 }

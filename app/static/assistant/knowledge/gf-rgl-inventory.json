@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 241,
+  "version": 242,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5960,6 +5960,17 @@
       "summary": "Expose noun form variants and minor-case stress metadata through the lexical entry constructor.",
       "limitations": [
         "Lexical stress output still requires explicit syllable-level accent data."
+      ]
+    },
+    {
+      "version": 232,
+      "modules": [
+        "Russian syntax / interrogative clauses",
+        "Discourse particles"
+      ],
+      "summary": "Wh-question dispatch now recognizes fronted interrogatives after leading discourse particles а, ну, вот and тогда (including an optional following comma). It parses the clause body recursively, then restores the particle/punctuation token span and role in every retained alternative.",
+      "limitations": [
+        "This is a bounded clause-initial particle inventory; arbitrary discourse-marker sequences, parentheticals and particle scope are not modeled. Full syntactic parsing remains partial."
       ]
     }
   ]

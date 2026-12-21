@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 250,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=137",
+  "version": 251,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=242",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1832,6 +1832,10 @@
     {
       "version": 210,
       "summary": "Package 231 exposes variant and minor-case stress metadata through createNounEntry; mechanism coverage remains 140/142."
+    },
+    {
+      "version": 211,
+      "summary": "Package 232 adds discourse-particle-prefixed wh-question dispatch while preserving source token offsets and alternatives. This extends a supported subset of full-syntactic-parser; the mechanism remains partial and weighted aggregate coverage stays 140/142 (99.30%)."
     }
   ]
 }

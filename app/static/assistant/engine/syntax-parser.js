@@ -1024,6 +1024,40 @@
     const tokens = lattice.tokens;
     const words=tokens.map(token=>normalize(token.normalized||token.surface));
     const grammar=root.russianGrammar;
+    // Russian discourse particles may precede a fronted wh-phrase ("А где робот?").
+    // Parse the interrogative clause without the particle, then restore its source span.
+    if(/[?？]\\s*$/u.test(lattice.source||"")){
+      const discourseParticles=new Set(["а","ну","вот","тогда"]);
+      let prefixLength=0;
+      while(prefixLength<tokens.length&&discourseParticles.has(words[prefixLength])){
+        prefixLength++;
+        if(words[prefixLength]===",")prefixLength++;
+      }
+      const nextWord=words[prefixLength];
+      const nextPair=nextWord+" "+words[prefixLength+1];
+      const startsWh=Boolean(WH_PRONOUNS[nextWord]||WH_ADVERBS.has(nextWord)||PREPOSITIONAL_WH[nextPair]);
+      if(prefixLength>0&&startsWh&&prefixLength<tokens.length){
+        const tail= sliceLattice(lattice,prefixLength,tokens.length);
+        const parsed=await parse(tail,nestedOptions);
+        if(parsed?.parses?.length){
+          const parses=parsed.parses.map(item=>{
+            const consumed=[...new Set([...(item.consumedTokenIndexes||[]).map(index=>index+prefixLength),
+              ...Array.from({length:prefixLength},(_,index)=>index)])].sort((a,b)=>a-b);
+            const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.includes(index));
+            return {...item,
+              id:"discourse-prefixed-"+item.id,
+              roles:[...(prefixLength?[{role:"discourse-particle",tokenStart:0,tokenEnd:prefixLength-1}]:[]),
+                ...(item.roles||[]).map(role=>({...role,tokenStart:role.tokenStart<0?role.tokenStart:role.tokenStart+prefixLength,
+                  tokenEnd:role.tokenEnd<0?role.tokenEnd:role.tokenEnd+prefixLength}))],
+              consumedTokenIndexes:consumed,unconsumedTokenIndexes:unconsumed};
+          });
+          const complete=parses.some(item=>!item.unconsumedTokenIndexes.length);
+          return {type:"SyntaxParse",version:1,status:complete?"parsed":"partial",parses,
+            diagnostics:complete?[]:[...(parsed.diagnostics||[]),"discourse-prefix-partial"],
+            latticeVersion:lattice.version};
+        }
+      }
+    }
     const commaIndex=tokens.findIndex(token=>String(token.surface||token.normalized||"").trim()===",");
     const relativeMarkerWords=new Set([
       "который","которая","которое","которые","которого","которой","которому","которую","которым","которых","котором","которыми","которою",

@@ -1,5 +1,5 @@
 {
-  "version": 33,
+  "version": 34,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -399,32 +399,266 @@
     {
       "lemma": "основной",
       "category": "assistant-generation",
-      "partOfSpeech": "adjective"
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "основной",
+              "genitive": "основного",
+              "dative": "основному",
+              "accusative": "основной",
+              "instrumental": "основным",
+              "prepositional": "основном"
+            },
+            "feminine": {
+              "nominative": "основная",
+              "genitive": "основной",
+              "dative": "основной",
+              "accusative": "основную",
+              "instrumental": "основной",
+              "prepositional": "основной"
+            },
+            "neuter": {
+              "nominative": "основное",
+              "genitive": "основного",
+              "dative": "основному",
+              "accusative": "основное",
+              "instrumental": "основным",
+              "prepositional": "основном"
+            },
+            "plural": {
+              "nominative": "основные",
+              "genitive": "основных",
+              "dative": "основным",
+              "accusativeInanimate": "основные",
+              "accusativeAnimate": "основных",
+              "instrumental": "основными",
+              "prepositional": "основных"
+            }
+          }
+        }
+      }
     },
     {
       "lemma": "игровой",
       "category": "assistant-generation",
-      "partOfSpeech": "adjective"
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "игровой",
+              "genitive": "игрового",
+              "dative": "игровому",
+              "accusative": "игровой",
+              "instrumental": "игровым",
+              "prepositional": "игровом"
+            },
+            "feminine": {
+              "nominative": "игровая",
+              "genitive": "игровой",
+              "dative": "игровой",
+              "accusative": "игровую",
+              "instrumental": "игровой",
+              "prepositional": "игровой"
+            },
+            "neuter": {
+              "nominative": "игровое",
+              "genitive": "игрового",
+              "dative": "игровому",
+              "accusative": "игровое",
+              "instrumental": "игровым",
+              "prepositional": "игровом"
+            },
+            "plural": {
+              "nominative": "игровые",
+              "genitive": "игровых",
+              "dative": "игровым",
+              "accusativeInanimate": "игровые",
+              "accusativeAnimate": "игровых",
+              "instrumental": "игровыми",
+              "prepositional": "игровых"
+            }
+          }
+        }
+      }
     },
     {
       "lemma": "виртуальный",
       "category": "assistant-generation",
-      "partOfSpeech": "adjective"
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "виртуальный",
+              "genitive": "виртуального",
+              "dative": "виртуальному",
+              "accusative": "виртуальный",
+              "instrumental": "виртуальным",
+              "prepositional": "виртуальном"
+            },
+            "feminine": {
+              "nominative": "виртуальная",
+              "genitive": "виртуальной",
+              "dative": "виртуальной",
+              "accusative": "виртуальную",
+              "instrumental": "виртуальной",
+              "prepositional": "виртуальной"
+            },
+            "neuter": {
+              "nominative": "виртуальное",
+              "genitive": "виртуального",
+              "dative": "виртуальному",
+              "accusative": "виртуальное",
+              "instrumental": "виртуальным",
+              "prepositional": "виртуальном"
+            },
+            "plural": {
+              "nominative": "виртуальные",
+              "genitive": "виртуальных",
+              "dative": "виртуальным",
+              "accusativeInanimate": "виртуальные",
+              "accusativeAnimate": "виртуальных",
+              "instrumental": "виртуальными",
+              "prepositional": "виртуальных"
+            }
+          }
+        }
+      }
     },
     {
       "lemma": "персональный",
       "category": "assistant-generation",
-      "partOfSpeech": "adjective"
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "персональный",
+              "genitive": "персонального",
+              "dative": "персональному",
+              "accusative": "персональный",
+              "instrumental": "персональным",
+              "prepositional": "персональном"
+            },
+            "feminine": {
+              "nominative": "персональная",
+              "genitive": "персональной",
+              "dative": "персональной",
+              "accusative": "персональную",
+              "instrumental": "персональной",
+              "prepositional": "персональной"
+            },
+            "neuter": {
+              "nominative": "персональное",
+              "genitive": "персонального",
+              "dative": "персональному",
+              "accusative": "персональное",
+              "instrumental": "персональным",
+              "prepositional": "персональном"
+            },
+            "plural": {
+              "nominative": "персональные",
+              "genitive": "персональных",
+              "dative": "персональным",
+              "accusativeInanimate": "персональные",
+              "accusativeAnimate": "персональных",
+              "instrumental": "персональными",
+              "prepositional": "персональных"
+            }
+          }
+        }
+      }
     },
     {
       "lemma": "учебный",
       "category": "assistant-generation",
-      "partOfSpeech": "adjective"
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "учебный",
+              "genitive": "учебного",
+              "dative": "учебному",
+              "accusative": "учебный",
+              "instrumental": "учебным",
+              "prepositional": "учебном"
+            },
+            "feminine": {
+              "nominative": "учебная",
+              "genitive": "учебной",
+              "dative": "учебной",
+              "accusative": "учебную",
+              "instrumental": "учебной",
+              "prepositional": "учебной"
+            },
+            "neuter": {
+              "nominative": "учебное",
+              "genitive": "учебного",
+              "dative": "учебному",
+              "accusative": "учебное",
+              "instrumental": "учебным",
+              "prepositional": "учебном"
+            },
+            "plural": {
+              "nominative": "учебные",
+              "genitive": "учебных",
+              "dative": "учебным",
+              "accusativeInanimate": "учебные",
+              "accusativeAnimate": "учебных",
+              "instrumental": "учебными",
+              "prepositional": "учебных"
+            }
+          }
+        }
+      }
     },
     {
       "lemma": "первый",
       "category": "assistant-generation",
-      "partOfSpeech": "adjective"
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "первый",
+              "genitive": "первого",
+              "dative": "первому",
+              "accusative": "первый",
+              "instrumental": "первым",
+              "prepositional": "первом"
+            },
+            "feminine": {
+              "nominative": "первая",
+              "genitive": "первой",
+              "dative": "первой",
+              "accusative": "первую",
+              "instrumental": "первой",
+              "prepositional": "первой"
+            },
+            "neuter": {
+              "nominative": "первое",
+              "genitive": "первого",
+              "dative": "первому",
+              "accusative": "первое",
+              "instrumental": "первым",
+              "prepositional": "первом"
+            },
+            "plural": {
+              "nominative": "первые",
+              "genitive": "первых",
+              "dative": "первым",
+              "accusativeInanimate": "первые",
+              "accusativeAnimate": "первых",
+              "instrumental": "первыми",
+              "prepositional": "первых"
+            }
+          }
+        }
+      }
     },
     {
       "lemma": "помогать",
@@ -519,12 +753,90 @@
     {
       "lemma": "выполненный",
       "category": "assistant-generation",
-      "partOfSpeech": "adjective"
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "выполненный",
+              "genitive": "выполненного",
+              "dative": "выполненному",
+              "accusative": "выполненный",
+              "instrumental": "выполненным",
+              "prepositional": "выполненном"
+            },
+            "feminine": {
+              "nominative": "выполненная",
+              "genitive": "выполненной",
+              "dative": "выполненной",
+              "accusative": "выполненную",
+              "instrumental": "выполненной",
+              "prepositional": "выполненной"
+            },
+            "neuter": {
+              "nominative": "выполненное",
+              "genitive": "выполненного",
+              "dative": "выполненному",
+              "accusative": "выполненное",
+              "instrumental": "выполненным",
+              "prepositional": "выполненном"
+            },
+            "plural": {
+              "nominative": "выполненные",
+              "genitive": "выполненных",
+              "dative": "выполненным",
+              "accusativeInanimate": "выполненные",
+              "accusativeAnimate": "выполненных",
+              "instrumental": "выполненными",
+              "prepositional": "выполненных"
+            }
+          }
+        }
+      }
     },
     {
       "lemma": "новый",
       "category": "assistant-generation",
-      "partOfSpeech": "adjective"
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "новый",
+              "genitive": "нового",
+              "dative": "новому",
+              "accusative": "новый",
+              "instrumental": "новым",
+              "prepositional": "новом"
+            },
+            "feminine": {
+              "nominative": "новая",
+              "genitive": "новой",
+              "dative": "новой",
+              "accusative": "новую",
+              "instrumental": "новой",
+              "prepositional": "новой"
+            },
+            "neuter": {
+              "nominative": "новое",
+              "genitive": "нового",
+              "dative": "новому",
+              "accusative": "новое",
+              "instrumental": "новым",
+              "prepositional": "новом"
+            },
+            "plural": {
+              "nominative": "новые",
+              "genitive": "новых",
+              "dative": "новым",
+              "accusativeInanimate": "новые",
+              "accusativeAnimate": "новых",
+              "instrumental": "новыми",
+              "prepositional": "новых"
+            }
+          }
+        }
+      }
     },
     {
       "lemma": "относиться",
@@ -1260,7 +1572,9 @@
               "dative": "третьим",
               "accusative": "третьих",
               "instrumental": "третьими",
-              "prepositional": "третьих"
+              "prepositional": "третьих",
+              "accusativeInanimate": "третьи",
+              "accusativeAnimate": "третьих"
             }
           }
         }
@@ -1287,6 +1601,41 @@
             "feminine": "велика",
             "neuter": "велико",
             "plural": "велики"
+          },
+          "full": {
+            "masculine": {
+              "nominative": "большой",
+              "genitive": "большого",
+              "dative": "большому",
+              "accusative": "большой",
+              "instrumental": "большим",
+              "prepositional": "большом"
+            },
+            "feminine": {
+              "nominative": "большая",
+              "genitive": "большой",
+              "dative": "большой",
+              "accusative": "большую",
+              "instrumental": "большой",
+              "prepositional": "большой"
+            },
+            "neuter": {
+              "nominative": "большое",
+              "genitive": "большого",
+              "dative": "большому",
+              "accusative": "большое",
+              "instrumental": "большим",
+              "prepositional": "большом"
+            },
+            "plural": {
+              "nominative": "большие",
+              "genitive": "больших",
+              "dative": "большим",
+              "accusativeInanimate": "большие",
+              "accusativeAnimate": "больших",
+              "instrumental": "большими",
+              "prepositional": "больших"
+            }
           }
         }
       }
@@ -1312,6 +1661,41 @@
             "feminine": "мала",
             "neuter": "мало",
             "plural": "малы"
+          },
+          "full": {
+            "masculine": {
+              "nominative": "маленький",
+              "genitive": "маленького",
+              "dative": "маленькому",
+              "accusative": "маленький",
+              "instrumental": "маленьким",
+              "prepositional": "маленьком"
+            },
+            "feminine": {
+              "nominative": "маленькая",
+              "genitive": "маленькой",
+              "dative": "маленькой",
+              "accusative": "маленькую",
+              "instrumental": "маленькой",
+              "prepositional": "маленькой"
+            },
+            "neuter": {
+              "nominative": "маленькое",
+              "genitive": "маленького",
+              "dative": "маленькому",
+              "accusative": "маленькое",
+              "instrumental": "маленьким",
+              "prepositional": "маленьком"
+            },
+            "plural": {
+              "nominative": "маленькие",
+              "genitive": "маленьких",
+              "dative": "маленьким",
+              "accusativeInanimate": "маленькие",
+              "accusativeAnimate": "маленьких",
+              "instrumental": "маленькими",
+              "prepositional": "маленьких"
+            }
           }
         }
       }
@@ -1337,6 +1721,41 @@
             "feminine": "хороша",
             "neuter": "хорошо",
             "plural": "хороши"
+          },
+          "full": {
+            "masculine": {
+              "nominative": "хороший",
+              "genitive": "хорошего",
+              "dative": "хорошему",
+              "accusative": "хороший",
+              "instrumental": "хорошим",
+              "prepositional": "хорошем"
+            },
+            "feminine": {
+              "nominative": "хорошая",
+              "genitive": "хорошей",
+              "dative": "хорошей",
+              "accusative": "хорошую",
+              "instrumental": "хорошей",
+              "prepositional": "хорошей"
+            },
+            "neuter": {
+              "nominative": "хорошее",
+              "genitive": "хорошего",
+              "dative": "хорошему",
+              "accusative": "хорошее",
+              "instrumental": "хорошим",
+              "prepositional": "хорошем"
+            },
+            "plural": {
+              "nominative": "хорошие",
+              "genitive": "хороших",
+              "dative": "хорошим",
+              "accusativeInanimate": "хорошие",
+              "accusativeAnimate": "хороших",
+              "instrumental": "хорошими",
+              "prepositional": "хороших"
+            }
           }
         }
       }
@@ -1362,6 +1781,41 @@
             "feminine": "плоха",
             "neuter": "плохо",
             "plural": "плохи"
+          },
+          "full": {
+            "masculine": {
+              "nominative": "плохой",
+              "genitive": "плохого",
+              "dative": "плохому",
+              "accusative": "плохой",
+              "instrumental": "плохим",
+              "prepositional": "плохом"
+            },
+            "feminine": {
+              "nominative": "плохая",
+              "genitive": "плохой",
+              "dative": "плохой",
+              "accusative": "плохую",
+              "instrumental": "плохой",
+              "prepositional": "плохой"
+            },
+            "neuter": {
+              "nominative": "плохое",
+              "genitive": "плохого",
+              "dative": "плохому",
+              "accusative": "плохое",
+              "instrumental": "плохим",
+              "prepositional": "плохом"
+            },
+            "plural": {
+              "nominative": "плохие",
+              "genitive": "плохих",
+              "dative": "плохим",
+              "accusativeInanimate": "плохие",
+              "accusativeAnimate": "плохих",
+              "instrumental": "плохими",
+              "prepositional": "плохих"
+            }
           }
         }
       }
@@ -1387,6 +1841,41 @@
             "feminine": "высока",
             "neuter": "высоко",
             "plural": "высоки"
+          },
+          "full": {
+            "masculine": {
+              "nominative": "высокий",
+              "genitive": "высокого",
+              "dative": "высокому",
+              "accusative": "высокий",
+              "instrumental": "высоким",
+              "prepositional": "высоком"
+            },
+            "feminine": {
+              "nominative": "высокая",
+              "genitive": "высокой",
+              "dative": "высокой",
+              "accusative": "высокую",
+              "instrumental": "высокой",
+              "prepositional": "высокой"
+            },
+            "neuter": {
+              "nominative": "высокое",
+              "genitive": "высокого",
+              "dative": "высокому",
+              "accusative": "высокое",
+              "instrumental": "высоким",
+              "prepositional": "высоком"
+            },
+            "plural": {
+              "nominative": "высокие",
+              "genitive": "высоких",
+              "dative": "высоким",
+              "accusativeInanimate": "высокие",
+              "accusativeAnimate": "высоких",
+              "instrumental": "высокими",
+              "prepositional": "высоких"
+            }
           }
         }
       }
@@ -1412,6 +1901,41 @@
             "feminine": "быстра",
             "neuter": "быстро",
             "plural": "быстры"
+          },
+          "full": {
+            "masculine": {
+              "nominative": "быстрый",
+              "genitive": "быстрого",
+              "dative": "быстрому",
+              "accusative": "быстрый",
+              "instrumental": "быстрым",
+              "prepositional": "быстром"
+            },
+            "feminine": {
+              "nominative": "быстрая",
+              "genitive": "быстрой",
+              "dative": "быстрой",
+              "accusative": "быструю",
+              "instrumental": "быстрой",
+              "prepositional": "быстрой"
+            },
+            "neuter": {
+              "nominative": "быстрое",
+              "genitive": "быстрого",
+              "dative": "быстрому",
+              "accusative": "быстрое",
+              "instrumental": "быстрым",
+              "prepositional": "быстром"
+            },
+            "plural": {
+              "nominative": "быстрые",
+              "genitive": "быстрых",
+              "dative": "быстрым",
+              "accusativeInanimate": "быстрые",
+              "accusativeAnimate": "быстрых",
+              "instrumental": "быстрыми",
+              "prepositional": "быстрых"
+            }
           }
         }
       }
@@ -1437,6 +1961,41 @@
             "feminine": "важна",
             "neuter": "важно",
             "plural": "важны"
+          },
+          "full": {
+            "masculine": {
+              "nominative": "важный",
+              "genitive": "важного",
+              "dative": "важному",
+              "accusative": "важный",
+              "instrumental": "важным",
+              "prepositional": "важном"
+            },
+            "feminine": {
+              "nominative": "важная",
+              "genitive": "важной",
+              "dative": "важной",
+              "accusative": "важную",
+              "instrumental": "важной",
+              "prepositional": "важной"
+            },
+            "neuter": {
+              "nominative": "важное",
+              "genitive": "важного",
+              "dative": "важному",
+              "accusative": "важное",
+              "instrumental": "важным",
+              "prepositional": "важном"
+            },
+            "plural": {
+              "nominative": "важные",
+              "genitive": "важных",
+              "dative": "важным",
+              "accusativeInanimate": "важные",
+              "accusativeAnimate": "важных",
+              "instrumental": "важными",
+              "prepositional": "важных"
+            }
           }
         }
       }
@@ -1462,6 +2021,41 @@
             "feminine": "сложна",
             "neuter": "сложно",
             "plural": "сложны"
+          },
+          "full": {
+            "masculine": {
+              "nominative": "сложный",
+              "genitive": "сложного",
+              "dative": "сложному",
+              "accusative": "сложный",
+              "instrumental": "сложным",
+              "prepositional": "сложном"
+            },
+            "feminine": {
+              "nominative": "сложная",
+              "genitive": "сложной",
+              "dative": "сложной",
+              "accusative": "сложную",
+              "instrumental": "сложной",
+              "prepositional": "сложной"
+            },
+            "neuter": {
+              "nominative": "сложное",
+              "genitive": "сложного",
+              "dative": "сложному",
+              "accusative": "сложное",
+              "instrumental": "сложным",
+              "prepositional": "сложном"
+            },
+            "plural": {
+              "nominative": "сложные",
+              "genitive": "сложных",
+              "dative": "сложным",
+              "accusativeInanimate": "сложные",
+              "accusativeAnimate": "сложных",
+              "instrumental": "сложными",
+              "prepositional": "сложных"
+            }
           }
         }
       }
@@ -1487,6 +2081,41 @@
             "feminine": "проста",
             "neuter": "просто",
             "plural": "просты"
+          },
+          "full": {
+            "masculine": {
+              "nominative": "простой",
+              "genitive": "простого",
+              "dative": "простому",
+              "accusative": "простой",
+              "instrumental": "простым",
+              "prepositional": "простом"
+            },
+            "feminine": {
+              "nominative": "простая",
+              "genitive": "простой",
+              "dative": "простой",
+              "accusative": "простую",
+              "instrumental": "простой",
+              "prepositional": "простой"
+            },
+            "neuter": {
+              "nominative": "простое",
+              "genitive": "простого",
+              "dative": "простому",
+              "accusative": "простое",
+              "instrumental": "простым",
+              "prepositional": "простом"
+            },
+            "plural": {
+              "nominative": "простые",
+              "genitive": "простых",
+              "dative": "простым",
+              "accusativeInanimate": "простые",
+              "accusativeAnimate": "простых",
+              "instrumental": "простыми",
+              "prepositional": "простых"
+            }
           }
         }
       }
@@ -1512,6 +2141,41 @@
             "feminine": "сильна",
             "neuter": "сильно",
             "plural": "сильны"
+          },
+          "full": {
+            "masculine": {
+              "nominative": "сильный",
+              "genitive": "сильного",
+              "dative": "сильному",
+              "accusative": "сильный",
+              "instrumental": "сильным",
+              "prepositional": "сильном"
+            },
+            "feminine": {
+              "nominative": "сильная",
+              "genitive": "сильной",
+              "dative": "сильной",
+              "accusative": "сильную",
+              "instrumental": "сильной",
+              "prepositional": "сильной"
+            },
+            "neuter": {
+              "nominative": "сильное",
+              "genitive": "сильного",
+              "dative": "сильному",
+              "accusative": "сильное",
+              "instrumental": "сильным",
+              "prepositional": "сильном"
+            },
+            "plural": {
+              "nominative": "сильные",
+              "genitive": "сильных",
+              "dative": "сильным",
+              "accusativeInanimate": "сильные",
+              "accusativeAnimate": "сильных",
+              "instrumental": "сильными",
+              "prepositional": "сильных"
+            }
           }
         }
       }
@@ -1537,6 +2201,41 @@
             "feminine": "слаба",
             "neuter": "слабо",
             "plural": "слабы"
+          },
+          "full": {
+            "masculine": {
+              "nominative": "слабый",
+              "genitive": "слабого",
+              "dative": "слабому",
+              "accusative": "слабый",
+              "instrumental": "слабым",
+              "prepositional": "слабом"
+            },
+            "feminine": {
+              "nominative": "слабая",
+              "genitive": "слабой",
+              "dative": "слабой",
+              "accusative": "слабую",
+              "instrumental": "слабой",
+              "prepositional": "слабой"
+            },
+            "neuter": {
+              "nominative": "слабое",
+              "genitive": "слабого",
+              "dative": "слабому",
+              "accusative": "слабое",
+              "instrumental": "слабым",
+              "prepositional": "слабом"
+            },
+            "plural": {
+              "nominative": "слабые",
+              "genitive": "слабых",
+              "dative": "слабым",
+              "accusativeInanimate": "слабые",
+              "accusativeAnimate": "слабых",
+              "instrumental": "слабыми",
+              "prepositional": "слабых"
+            }
           }
         }
       }
@@ -1562,6 +2261,41 @@
             "feminine": "умна",
             "neuter": "умно",
             "plural": "умны"
+          },
+          "full": {
+            "masculine": {
+              "nominative": "умный",
+              "genitive": "умного",
+              "dative": "умному",
+              "accusative": "умный",
+              "instrumental": "умным",
+              "prepositional": "умном"
+            },
+            "feminine": {
+              "nominative": "умная",
+              "genitive": "умной",
+              "dative": "умной",
+              "accusative": "умную",
+              "instrumental": "умной",
+              "prepositional": "умной"
+            },
+            "neuter": {
+              "nominative": "умное",
+              "genitive": "умного",
+              "dative": "умному",
+              "accusative": "умное",
+              "instrumental": "умным",
+              "prepositional": "умном"
+            },
+            "plural": {
+              "nominative": "умные",
+              "genitive": "умных",
+              "dative": "умным",
+              "accusativeInanimate": "умные",
+              "accusativeAnimate": "умных",
+              "instrumental": "умными",
+              "prepositional": "умных"
+            }
           }
         }
       }

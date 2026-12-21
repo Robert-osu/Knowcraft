@@ -314,3 +314,12 @@ The active research pass is now a bounded sequence rather than a single broad ex
 Each research question carries a candidate hypothesis describing what might be present in the accessible graph. The hypothesis is a search proposition, not a factual assertion. Its status is limited to `evidence_retrieved_for_review` or `no_evidence_found_in_accessible_graph`; an empty result never marks the hypothesis false. The assistant retains the ordered research steps and final graph fact/relation IDs in diagnostics so the search path can be inspected. The process is capped at two iterative rounds to bound latency and avoid unbounded query expansion.
 
 Only verified graph records are retrieved. Newly discovered records are not automatically treated as answer evidence: the answer builder still selects facts, and evidence-quality assessment still uses the exact fact IDs included in answer provenance. Search history is preserved separately from evidence provenance, and no candidate hypothesis or newly found record can promote an unverified conclusion.
+
+
+### Adaptive research prioritization and stopping
+
+The two iterative directions are ordered using explicit signals in the current verified graph result. Alternative explanations receive higher priority when no explicitly marked refuting evidence is present; causal/context research receives priority when no fact with predicate `causes` is present. These are retrieval priorities only, not evidence-strength or truth scores. When stance metadata is absent, the system does not infer support/refutation from wording.
+
+After each query, marginal yield is measured as the count of newly discovered fact IDs, relation IDs, and matched concept IDs. A zero-yield step stops the remaining sequence and records the stop reason. Failed queries are recorded as failures and are not counted as evidence of absence. The planner exposes the selected search priority and early-stop outcome while retaining the complete ordered step history.
+
+The stop rule is deliberately conservative and local: it means only that the just-completed query added no new records or matched concepts to the accessible graph. It does not establish that the topic is exhausted, that a hypothesis is false, or that further external research would be unproductive. No weighted composite score is produced, and the priority heuristic never changes fact status, confidence, or epistemic framing.

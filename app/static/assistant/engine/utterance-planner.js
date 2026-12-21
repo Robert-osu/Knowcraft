@@ -333,6 +333,111 @@
     };
   }
 
+  async function realizeComparisonProperty(item, entities, both) {
+    const grammar = root.russianGrammar;
+    const morphology = root.morphologyEngine;
+    if (!grammar || !morphology || !item?.key || typeof item.value !== "boolean" && item.leftValue == null) return null;
+    const concepts = both ? [entities.left, entities.right] : [entities.current];
+    const realizeEntityNP = async (concept, grammaticalCase) => realizeConcept({
+      id: concept.id, name: concept.name, number: "singular"
+    }, grammaticalCase);
+    const combine = phrases => phrases.length === 1 ? phrases[0] : grammar.mkConjNP(phrases, "и");
+    const makeSentence = async (value, targetConcepts = concepts) => {
+      const nounCase = item.key === "properties.occupiesCell" ? "nominative" : "accusative";
+      const phrases = [];
+      for (const concept of targetConcepts) {
+        const phrase = await realizeEntityNP(concept, nounCase);
+        if (!phrase) return null;
+        phrases.push(phrase);
+      }
+      const entityPhrase = combine(phrases);
+      if (!entityPhrase) return null;
+
+      if (item.key === "properties.occupiesCell") {
+        const cell = await realizeConcept({
+          name: "клетка", number: targetConcepts.length > 1 ? "plural" : "singular"
+        }, "accusative");
+        const verb = await grammar.getVerb("занимать");
+        if (!cell || !verb) return null;
+        const vp = grammar.mkVP(verb, [cell], { polarity: value ? "positive" : "negative" });
+        const clause = vp && grammar.mkCl(entityPhrase, vp);
+        return clause ? grammar.mkS(clause) : null;
+      }
+
+      if (item.key === "properties.minable") {
+        const verb = await grammar.getVerb("добывать");
+        const action = verb && grammar.mkVP(verb, [entityPhrase]);
+        const modal = action && grammar.mkModalVP(value ? "можно" : "нельзя", action);
+        const clause = modal && grammar.mkImpersCl(modal);
+        return clause ? grammar.mkS(clause) : null;
+      }
+
+      if (item.key === "properties.passable") {
+        const entry = await morphology.getLexicalEntry?.("пройти", "verb");
+        const verb = entry && grammar.mkV(entry.lemma, entry);
+        const action = verb && grammar.mkVP(verb, []);
+        const modal = action && grammar.mkModalVP(value ? "можно" : "нельзя", action);
+        const clause = modal && grammar.mkImpersCl(modal);
+        const sentence = clause && grammar.mkS(clause);
+        const preposition = grammar.mkPrep("через", "accusative");
+        const phrase = preposition && grammar.mkPrepNP(preposition, entityPhrase);
+        return sentence && phrase ? grammar.mkAdvS(phrase, sentence, { position: "initial" }) : null;
+      }
+      return null;
+    };
+
+    if (both) return makeSentence(item.value);
+    return makeSentence(item.value, [entities.current]);
+  }
+
+  async function realizeConceptComparison(plan) {
+    if (plan?.type !== "concept-comparison" || !plan.entities?.left?.name || !plan.entities?.right?.name) return null;
+    const grammar = root.russianGrammar;
+    const syntax = root.syntaxGenerator;
+    if (!grammar || !syntax) return null;
+    const entities = plan.entities;
+    const realizeGroup = async (items, both) => {
+      const structures = [];
+      for (const item of items || []) {
+        if (both) {
+          const structure = await realizeComparisonProperty(item, entities, true);
+          if (!structure) return null;
+          structures.push(structure);
+        } else {
+          const left = await realizeComparisonProperty({
+            ...item, value: item.leftValue
+          }, { left: entities.left, right: entities.right, current: entities.left }, false);
+          const right = await realizeComparisonProperty({
+            ...item, value: item.rightValue
+          }, { left: entities.left, right: entities.right, current: entities.right }, false);
+          if (!left || !right) return null;
+          structures.push(left, right);
+        }
+      }
+      if (!structures.length) return "";
+      const combined = structures.length === 1 ? structures[0] : grammar.mkConjS(structures, "и");
+      return combined ? syntax.realizeStructure(combined) : null;
+    };
+
+    const shared = await realizeGroup(plan.shared || [], true);
+    if (shared == null) return null;
+    const differences = await realizeGroup(plan.different || [], false);
+    if (differences == null) return null;
+    const parts = [];
+    if (shared) parts.push("Общее: " + shared.replace(/[.!?]+$/u, "") + ".");
+    if (differences) parts.push("Различия: " + differences.replace(/[.!?]+$/u, "") + ".");
+    if (!differences) parts.push("Подтверждённых различий по известным свойствам пока нет.");
+    if ((plan.unknown || []).length) parts.push("По некоторым другим свойствам данных недостаточно для сравнения.");
+    if (!shared && !differences) return null;
+    return {
+      text: entities.left.name + " и " + entities.right.name + ". " + parts.join(" "),
+      knownParts: (plan.shared || []).length + (plan.different || []).length,
+      unknownParts: (plan.unknown || []).length ? 1 : 0,
+      partial: (plan.unknown || []).length > 0,
+      realization: "gf-rgl-typed-concept-comparison"
+    };
+  }
+
   async function realizeCommunicativePlan(plan) {
     if (plan?.schema !== "knowcraft.communicative-content-plan"
       || plan.content?.category !== "interjection") return null;
@@ -367,6 +472,7 @@
     realizeRelation,
     realizeMeaning,
     realizeConcept,
-    realizeCommunicativePlan
+    realizeCommunicativePlan,
+    realizeConceptComparison
   });
 })();

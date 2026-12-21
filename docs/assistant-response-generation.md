@@ -99,3 +99,14 @@ Comparison realization still uses the existing grounded comparison path. The new
 constructor is not yet connected to that path; migration of shared and differing
 properties and the corresponding provenance-preserving integration remain pending.
 No new test files were added.
+
+
+## Lexical correction and dictionary-entry policy
+
+The correction layer must make the smallest evidence-based orthographic change and must preserve the user's intended lexical meaning. It must never perform rough, broad, frequency-driven, or merely sound-alike substitutions when the original token is a valid or plausible word in context. In particular, `скушай рыбку` must not be rewritten as `слушай рыбку`: a rare or less frequent but contextually valid verb must be protected from autocorrection.
+
+A correction candidate is acceptable only when the edit is supported by concrete spelling evidence and the surrounding context does not admit a competing valid reading with a different meaning. Context may resolve a genuine typo; it must not be used to overwrite a valid rare word just because another word is more common. If evidence is insufficient or competing interpretations remain, preserve the user's text unchanged and leave the uncertainty for semantic analysis or clarification. Never invent an unknown word's meaning.
+
+Dictionary additions must not be approximate placeholders. Before adding a lexeme, verify its part of speech, lemma, inflectional paradigm, aspect, valency and complement case/preposition where applicable, irregular stems, and generated surface forms against reliable linguistic evidence. Do not infer a full paradigm from one or two observed forms or from spelling alone. A partial entry must be explicitly marked/treated as partial and must not cause unsupported forms to be accepted as known. Validate the entry through the existing morphology validation/API and check its actual analyses; do not claim lexical coverage merely because the lemma was inserted.
+
+The corrected text remains the single input to semantic analysis and action planning. The original text must not become a parallel intent source or bypass the corrector; preservation is enforced by conservative correction decisions, not by running a second interpretation path.

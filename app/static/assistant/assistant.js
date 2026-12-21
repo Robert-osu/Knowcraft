@@ -304,7 +304,7 @@
       "",
       "Это промежуточный результат: сейчас построены морфологические варианты и отдельные GF-узлы, но не дерево всего предложения."
     );
-    return lines.join("\\n");
+    return lines.join("\n");
   }
 
   window.addEventListener("knowcraft:assistant-semantic-analysis", event => {

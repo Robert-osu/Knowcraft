@@ -1291,6 +1291,21 @@
             stage: direction.stage,
             status: "completed",
             query,
+            researchQuestions: seeds.map(node => ({
+              focusNodeId: node.id,
+              focusConcept: String(node.name || ""),
+              question: direction.stage === "alternative-explanations"
+                ? "Какие альтернативные объяснения или контрсвидетельства связаны с этим понятием?"
+                : "Какие причины, условия, последствия и ограничения связаны с этим понятием?",
+              candidateHypothesis: {
+                type: direction.stage,
+                statement: direction.stage === "alternative-explanations"
+                  ? "В графе знаний могут существовать альтернативные объяснения или контрсвидетельства."
+                  : "В графе знаний могут существовать дополнительные причинные связи или контекстные ограничения.",
+                status: discoveredFactIds.length ? "evidence_retrieved_for_review" : "no_evidence_found_in_accessible_graph",
+                factIds: discoveredFactIds
+              }
+            })),
             seedNodeIds: seeds.map(node => node.id),
             matchedNodeIds: (incoming.matched_nodes || []).map(node => node.id).filter(Boolean),
             discoveredFactIds,

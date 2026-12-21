@@ -119,6 +119,50 @@
       : "";
   }
 
+  function describeArgumentation(evidenceQuality) {
+    if (!evidenceQuality) return "";
+    const parts = [];
+    const comparisons = Array.isArray(evidenceQuality.comparisons)
+      ? evidenceQuality.comparisons : [];
+    for (const item of comparisons) {
+      const support = item.support || {};
+      const refutation = item.refutation || {};
+      if (support.independentGroups || refutation.independentGroups) {
+        parts.push("по одному из оснований учтено независимых групп: "
+          + (support.independentGroups || 0) + " в поддержку и "
+          + (refutation.independentGroups || 0) + " против; "
+          + "оценённая сила: " + (support.assessedStrength || 0)
+          + " против " + (refutation.assessedStrength || 0));
+      }
+      if (item.reviewDue || item.freshness === "stale") {
+        parts.push("для одного из оснований требуется пересмотр актуальности");
+      }
+    }
+    const weaknessLabels = {
+      no_accepted_support: "нет принятых подтверждающих свидетельств",
+      review_or_freshness_due: "наступил срок пересмотра свидетельств",
+      expired_evidence: "есть свидетельства с истёкшим сроком действия",
+      evidence_not_yet_valid: "часть свидетельств ещё не вступила в силу",
+      assessment_unavailable: "оценка свидетельств недоступна"
+    };
+    const weaknesses = [...new Set((evidenceQuality.weaknesses || [])
+      .map(item => weaknessLabels[item.kind]).filter(Boolean))];
+    if (weaknesses.length) parts.push("слабые места: " + weaknesses.join(", "));
+    const missingLabels = {
+      no_accepted_counterevidence_found: "в доступной базе не найдено принятых контрсвидетельств",
+      pending_evidence_requires_review: "есть свидетельства, ожидающие проверки",
+      directness_not_documented: "не описана прямота наблюдения",
+      collection_method_not_documented: "не описан метод получения данных",
+      source_traceability_incomplete: "неполная прослеживаемость источника"
+    };
+    const missing = [...new Set((evidenceQuality.missingInformation || [])
+      .map(item => missingLabels[item.kind]).filter(Boolean))];
+    if (missing.length) parts.push("чего не хватает: " + missing.join(", "));
+    if (!parts.length) return "";
+    return " Проверка аргументации: " + parts.join("; ")
+      + ". Это анализ доступной базы свидетельств, а не доказательство полноты поиска.";
+  }
+
   function frameAnswerText(text, epistemic, evidenceQuality) {
     const value = String(text || "").trim();
     if (!value) return "";
@@ -137,7 +181,7 @@
       && !/^(?:судя по|имеющиеся сведения|несколько свидетельств)\\b/iu.test(value)) {
       framed = "Судя по имеющимся сведениям, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
     }
-    return framed + describeEvidenceQuality(evidenceQuality);
+    return framed + describeEvidenceQuality(evidenceQuality) + describeArgumentation(evidenceQuality);
   }
 
   function plan(result, options = {}) {

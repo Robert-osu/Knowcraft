@@ -432,8 +432,12 @@
     recordStageTiming("knowledgeSearchTotal", searchStartedAt);
     if (!isCurrent()) return;
 
+    const communicativePlan = root.communicativeContentPlanner?.planKnowledgeResponse?.(
+      analysis, dialogueContext, result
+    ) || null;
     const responsePlan = root.responsePlanner?.plan(result, {
-      unverifiedCandidate: buildUnverifiedCandidate(result)
+      unverifiedCandidate: buildUnverifiedCandidate(result),
+      communicativePlan
     }) || {
       decision: "knowledge_gap",
       reason: "response-planner-unavailable",
@@ -448,6 +452,7 @@
       knowledgeDecision: result?.knowledgeEvidence?.decision || "unknown",
       knowledgeEvidenceReason: result?.knowledgeEvidence?.reason || "no-evidence",
       knowledgeConfidence: result?.knowledgeEvidence?.confidence ?? null,
+      communicativePlan,
       responseDecision: responsePlan.decision,
       responseDecisionReason: responsePlan.reason,
       responseEpistemicStatus: responsePlan.epistemicStatus,

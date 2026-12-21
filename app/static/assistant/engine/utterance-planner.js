@@ -575,10 +575,10 @@
         ? [proposition.object]
         : [];
     // The current typed realizer supports zero, one or two nominal complements.
-    // Verbal/clausal complements and prepositional frames stay unsupported
-    // until their corresponding typed phrase builders are available.
+    // The syntax generator attaches a valency frame's preposition to its NP;
+    // verbal/clausal complements still require dedicated typed phrase builders.
     if (suppliedComplements.length !== frames.length || frames.length > 2
-      || frames.some(frame => (frame.category && frame.category !== "NP") || frame.preposition)) return null;
+      || frames.some(frame => frame.category && frame.category !== "NP")) return null;
 
     const subjectAgreement = proposition.subject.agreement || {};
     const subject = await realizeConcept(

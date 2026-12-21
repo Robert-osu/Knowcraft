@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 71,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=56",
+  "version": 72,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=57",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 122,
-      "partial": 227,
+      "implemented": 123,
+      "partial": 226,
       "missing": 0,
-      "weightedPercent": 67.48
+      "weightedPercent": 67.62
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 122,
-    "partial": 227,
+    "implemented": 123,
+    "partial": 226,
     "missing": 0,
-    "weightedPercent": 67.48
+    "weightedPercent": 67.62
   },
   "modules": {
     "total": 15,
@@ -762,6 +762,14 @@
         "Verb"
       ],
       "summary": "Fixed prepositional VPSlash extraction: matching now uses the lexical frame's governed case and accepts implicit NP case; ComplSlash preserves tense, mood and polarity when rebuilding the VP."
+    },
+    {
+      "version": 72,
+      "modules": [
+        "Noun",
+        "Russian morphology / participles"
+      ],
+      "summary": "Aligned PPartNP with Russian RGL: it now realizes a short past passive participle without a comma, using source-verb short-form morphology and agreement."
     }
   ]
 }

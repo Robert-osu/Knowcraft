@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 54,
+  "version": 55,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -573,8 +573,9 @@
           "kind": "fun",
           "name": "PPartNP",
           "signature": "NP -> V2 -> NP",
-          "status": "partial",
-          "method": "mkPPartNP"
+          "status": "implemented",
+          "method": "mkPPartNP",
+          "evidence": "Matches Russian RGL PPartNP: attaches a short past passive participle without comma punctuation. realizeParticiple requests the source verb's explicit/derived short participle form with gender/number agreement and falls back to a lexical short adjective paradigm only when supplied."
         },
         {
           "kind": "fun",

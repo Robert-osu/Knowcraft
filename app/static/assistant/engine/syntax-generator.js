@@ -486,7 +486,14 @@
     const features={case:grammaticalCase,number:agreement.number||"singular",gender:agreement.gender||"masculine",animate:agreement.animacy==="animate"};
     const morphology=root.morphologyEngine;
     let base=null;
-    if(participle.lemma){
+    if(participle.short){
+      if(participle.sourceVerb&&typeof morphology?.inflectDerivedVerbForm==="function"){
+        base=await morphology.inflectDerivedVerbForm(participle.sourceVerb,participle.form,{...features,form:"short",short:true});
+      }
+      if(!base&&participle.lemma&&typeof morphology?.inflect==="function"){
+        base=await morphology.inflect(participle.lemma,{partOfSpeech:"adjective",...features,form:"short",short:true});
+      }
+    }else if(participle.lemma){
       if(typeof morphology?.inflect!=="function")return null;
       base=await morphology.inflect(participle.lemma,{partOfSpeech:"adjective",...features});
     }else{

@@ -610,10 +610,9 @@
   function mkPPartNP(nounPhrase, transitiveVerb, options = {}) {
     const sourceVerb = transitiveVerb?.category === "VP" ? transitiveVerb.verb : transitiveVerb;
     if (nounPhrase?.category !== "NP" || sourceVerb?.category !== "V2") return null;
-    const participle = mkParticiple(transitiveVerb, { ...options, form: "passive-past" });
+    const participle = mkParticiple(transitiveVerb, { ...options, form: "passive-past", short: true, extended: false });
     if (!participle) return null;
-    const attached = Object.freeze({ ...participle, extended: true });
-    return node("NP", { ...nounPhrase, postModifiers: Object.freeze([...(nounPhrase.postModifiers || []), attached]) });
+    return node("NP", { ...nounPhrase, postModifiers: Object.freeze([...(nounPhrase.postModifiers || []), participle]) });
   }
   function mkRelNP(nounPhrase, relativeClause) {
     if (nounPhrase?.category !== "NP" || !["RCl", "RS"].includes(relativeClause?.category)) return null;
@@ -701,6 +700,7 @@
       dependents: Object.freeze(dependents.slice()),
       adverbials: Object.freeze(adverbials.slice()),
       extended: Boolean(extended),
+      short: Boolean(options.short),
       features: normalizeFeatures({ voice: form.startsWith("active") ? "active" : "passive" })
     });
   }

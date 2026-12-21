@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 234,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=124",
+  "version": 235,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=125",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1618,6 +1618,17 @@
         "Chains are currently limited to relative-adverbial segments; mixed relative-subject/object/adverbial chains remain partial.",
         "Antecedent selection remains heuristic and the parser retains bounded alternatives."
       ]
+    },
+    {
+      "version": 216,
+      "modules": [
+        "Russian syntax / relative clauses"
+      ],
+      "summary": "Extended relative-adverbial-led chains to support mixed relative-adverbial, relative-subject and relative-object segments, preserving per-clause TAM/polarity and checking pronominal antecedent agreement.",
+      "limitations": [
+        "Mixed-chain support currently requires an adverbial relative marker as the first segment.",
+        "Pronoun-led mixed chains, free relatives and full antecedent ambiguity remain partial."
+      ]
     }
   ],
   "auditCorrections": [
@@ -1636,6 +1647,10 @@
     {
       "version": 194,
       "summary": "Recorded package 215 relative-adverbial chain support; full-syntactic-parser remains partial and mechanism coverage remains 140/142 (99.30% weighted)."
+    },
+    {
+      "version": 195,
+      "summary": "Recorded package 216 mixed relative-clause chains; full-syntactic-parser remains partial and mechanism coverage remains 140 implemented and 2 partial (99.30% weighted)."
     }
   ]
 }

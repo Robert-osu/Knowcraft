@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 87,
+  "version": 88,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3505,7 +3505,7 @@
       "id": "adjective-agreement",
       "label": "Согласование прилагательного по роду, числу и падежу",
       "status": "partial",
-      "evidence": "morphology-engine.js: productive hard, hard-i, soft and mixed classes plus explicit full paradigms for all 21 adjective lexemes; animacy-specific plural accusatives are independently validated, generated and analyzed. Unlisted lexical items and possessive classes remain incomplete."
+      "evidence": "morphology-engine.js: productive hard, hard-i, soft and mixed classes; explicit full paradigms include 29 adjectives, including possessive -ин/-ов/-ий stem alternations. Singular and plural accusative forms distinguish animate/inanimate agreement."
     },
     {
       "id": "adjective-long-short",
@@ -3685,7 +3685,7 @@
       "id": "adjective-form-analysis",
       "label": "Генерация и морфологический анализ полных форм прилагательных",
       "status": "implemented",
-      "evidence": "morphology-engine.js: generateForms, analyzeWord and featuresForForm index all explicit full adjective forms, including distinct animate/inanimate accusative plural variants; class-based fallback remains available."
+      "evidence": "morphology-engine.js: generateForms, analyzeWord and featuresForForm index full adjective paradigms and preserve animate/inanimate accusative features in singular and plural; possessive stem alternations are explicit lexical forms."
     },
     {
       "id": "syncretic-morphology-analysis",
@@ -4467,6 +4467,19 @@
       "limitations": [
         "Lexical coverage does not establish universal adjective agreement; unlisted and possessive adjective classes remain partial.",
         "No mechanism status was promoted solely on the basis of finite lexicon coverage."
+      ]
+    },
+    {
+      "version": 104,
+      "modules": [
+        "Russian adjective morphology",
+        "Russian adjective lexical paradigms",
+        "Russian adjective form analysis"
+      ],
+      "summary": "Added eight possessive adjective lexemes and generalized animacy-specific accusative generation/indexing to singular and plural.",
+      "limitations": [
+        "Possessive adjective coverage remains lexical rather than a productive rule for all possessive stems.",
+        "The overall adjective agreement mechanism remains partial; no implementation status changed."
       ]
     }
   ]

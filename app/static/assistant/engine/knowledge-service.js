@@ -2075,7 +2075,7 @@
   }
 
 
-  async function researchArgumentationGaps(argumentationMap, gapAnalysis, research, question, answerSnapshot = null) {
+  async function researchArgumentationGaps(argumentationMap, gapAnalysis, research, question, answerSnapshot = null, priorHistory = []) {
     if (argumentationMap?.schema !== "knowcraft.argumentation-map"
       || !Array.isArray(gapAnalysis?.gaps) || !gapAnalysis.gaps.length || typeof fetch !== "function") {
       return { attempted: false, reason: "no-actionable-argumentation-gaps", steps: [] };
@@ -2085,6 +2085,8 @@
       revision: Number(argumentationMap.revision || 1),
       answerFactIds: [...(argumentationMap.answerFactIds || [])],
       gapSummary: { count: gapAnalysis.gaps.length, kinds: [...new Set(gapAnalysis.gaps.map(gap => gap.kind))] },
+      gapAnalysis,
+      priorRevisionNumber: priorHistory.length ? priorHistory[priorHistory.length - 1].revision_number : null,
       conclusion: {
         text: String(answerSnapshot?.text || ""),
         factProvenance: [...(answerSnapshot?.factProvenance || [])],
@@ -2094,7 +2096,15 @@
       nodes: (argumentationMap.nodes || []).slice(0, 160).map(node => ({ ...node })),
       edges: (argumentationMap.edges || []).slice(0, 320).map(edge => ({ ...edge }))
     };
-    const nodeById = new Map((argumentationMap.nodes || []).map(node => [node.id, node]));
+    const historicalSnapshot = priorHistory.length ? priorHistory[priorHistory.length - 1]?.snapshot : null;
+    const historicalMap = historicalSnapshot?.argumentationMap || null;
+    const nodeById = new Map([
+      ...(historicalMap?.nodes || []).map(node => [node.id, node]),
+      ...(argumentationMap.nodes || []).map(node => [node.id, node])
+    ]);
+    const historicalGaps = historicalSnapshot?.gapAnalysis?.gaps || [];
+    const mergedGaps = [...new Map([...historicalGaps, ...gapAnalysis.gaps]
+      .map(gap => [String(gap.kind) + ":" + String(gap.id || gap.requiredToResolve || ""), gap])).values()];
     const groups = [
       { stage: "proof-premise-recovery",
         kinds: ["answer-claim-missing-from-map","answer-claim-outside-proof-tree","logical-operator-without-premises","hypothesis-insufficient-premises","hypothesis-premise-not-verified","dangling-map-edge"],
@@ -2105,7 +2115,7 @@
       { stage: "claim-verification-recovery",
         kinds: ["answer-claim-not-marked-verified"],
         terms: ["статус проверки факта","подтверждение или опровержение","источники метод дата"] }
-    ].map(group => ({ ...group, gaps: gapAnalysis.gaps.filter(gap => group.kinds.includes(gap.kind)) }))
+    ].map(group => ({ ...group, gaps: mergedGaps.filter(gap => group.kinds.includes(gap.kind)) }))
       .filter(group => group.gaps.length);
     const steps = [], addedFactIds = new Set(), addedRelationIds = new Set();
     const queryGraph = async query => {
@@ -3182,6 +3192,31 @@
     loadFactEvidenceQuality,
     assessAnswerEvidenceQuality,
     researchArgumentationGaps,
+    async saveArgumentationRevision(threadId, question, snapshot) {
+      const response = await fetch("/api/knowledge-graph/argumentation/revisions", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ thread_id: threadId, question, snapshot })
+      });
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        throw new Error(detail.detail || "Не удалось сохранить историю аргументации.");
+      }
+      return response.json();
+    },
+    async loadArgumentationHistory(threadId, limit = 12) {
+      if (!/^[a-f0-9]{16,64}$/.test(String(threadId || ""))) return [];
+      const response = await fetch("/api/knowledge-graph/argumentation/history/"
+        + encodeURIComponent(threadId) + "?limit=" + encodeURIComponent(limit), {
+        credentials: "same-origin"
+      });
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        throw new Error(detail.detail || "Не удалось загрузить историю аргументации.");
+      }
+      const payload = await response.json();
+      return Array.isArray(payload.revisions) ? payload.revisions : [];
+    },
     searchDialogueClaims,
     loadSkillDefinitions,
     loadPlayerSkills,

@@ -67,6 +67,8 @@
       if(/(?:ся|сь)$/u.test(entry.lemma)&&entry.reflexive===false)return{valid:false,reason:"reflexive-lemma-contradiction"};
       const pp=entry.paradigm?.verb?.principalParts||{};
       if(pp.conjugation!==undefined&& !["I","I'","II"].includes(pp.conjugation))return{valid:false,reason:"invalid-verb-conjugation"};
+      if(pp.conjugationType!==undefined&&(!Number.isInteger(Number(pp.conjugationType))||Number(pp.conjugationType)<1||Number(pp.conjugationType)>16))return{valid:false,reason:"invalid-verb-conjugation-type"};
+      if(pp.pastAlternation!==undefined&&!["No","Ast","Deg"].includes(pp.pastAlternation))return{valid:false,reason:"invalid-verb-past-alternation"};
       const validKeys=["1-singular","2-singular","3-singular","1-plural","2-plural","3-plural"];
       for(const field of ["presentForms","presentStems"]){
         const values=pp[field];
@@ -362,9 +364,10 @@
       }
     } else if(conjugationType===9&&/[её]$/u.test(infinitiveStem)){
       masculineStem=infinitiveStem.slice(0,-1);commonStem=masculineStem;
-    } else if(conjugationType===3&&pp.pastAlternation==="Deg"){
-      return null;
-    } else if(/[бвгджзйклмнпрстфхцчшщ]$/u.test(infinitiveStem)){
+    } else if(conjugationType===3&&pp.pastAlternation==="Deg"&&infinitiveStem.endsWith("ну")){
+      const stem=infinitiveStem.slice(0,-2);
+      masculineStem=stem;commonStem=stem;
+    } else if(/[бвгджзйклмнпрстфхцшщ]$/u.test(infinitiveStem)){
       masculineStem=infinitiveStem;commonStem=infinitiveStem;
     } else {
       masculineStem=infinitiveStem+"л";commonStem=infinitiveStem;
@@ -396,6 +399,8 @@
         else if(/[аеёиоуыэюя]$/u.test(stem))base=stem+"й";
         else if(["B","C"].includes(stress)||stress==="A"&&(/^вы/u.test(stem)||/щ$/u.test(stem)||/[бвгджзклмнпрстфхцчшщ][бвгджзклмнпрстфхцшщ]$/u.test(stem)))base=stem+"и";
         else base=stem+"ь";
+      } else if(Number(pp.conjugationType)===13){
+        base=pp.infinitiveStem||String(entry.lemma||"").toLocaleLowerCase("ru").replace(/(?:ся|сь)$/u,"").replace(/(?:ть|ти|чь)$/u,"");
       } else if(pp.imperativeStem) {
         // Legacy metadata stores a complete singular imperative, sometimes
         // including the reflexive particle. Normalize it to the lexical base.

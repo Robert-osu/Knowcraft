@@ -898,11 +898,8 @@
         receivedAt
       }
     }));
-    return;
-
-    // Preserve the former route for reference without leaving executable code
-    // after the corrected-message handoff.
-    if (false) {
+    // Preserve the former route in a dormant closure; it is never invoked.
+    const disabledLegacyRoute = async () => {
     // УСТАРЕВШАЯ LEGACY-ЦЕПОЧКА (недостижимый код).
     // Не удалять исходники и не подключать старый маршрут обратно.
     // Рабочая последовательность: corrected-message -> semantic-core ->
@@ -1427,7 +1424,8 @@
         respond(failure.summary + " " + failure.userInstruction + " Код: " + failure.code + ".");
       }
     }
-    }
+    };
+    return;
   }
 
   function respondOutsideCollector(text, options = {}) {

@@ -1,0 +1,327 @@
+{
+  "schema": "knowcraft.russian-noun-valency",
+  "version": 1,
+  "language": "ru",
+  "entries": [
+    {
+      "lemma": "интерес",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "topic",
+          "preposition": "к",
+          "case": "dative"
+        }
+      ]
+    },
+    {
+      "lemma": "помощь",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "recipient",
+          "case": "dative"
+        }
+      ]
+    },
+    {
+      "lemma": "поддержание",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "object",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "развитие",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "object",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "выполнение",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "object",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "способность",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "target",
+          "preposition": "к",
+          "case": "dative"
+        }
+      ]
+    },
+    {
+      "lemma": "прочность",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "qualityOf",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "мощность",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "qualityOf",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "грузоподъёмность",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "qualityOf",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "опыт",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "domain",
+          "preposition": "в",
+          "case": "prepositional"
+        }
+      ]
+    },
+    {
+      "lemma": "проект",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "subject",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "действие",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "agentOrCause",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "обучение",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "trainee",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "инструмент",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "purpose",
+          "preposition": "для",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "создатель",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "creation",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "помощник",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "principal",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "игрок",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "teamOrGame",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "механика",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "system",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "шаг",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "goal",
+          "preposition": "к",
+          "case": "dative"
+        }
+      ]
+    },
+    {
+      "lemma": "игра",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "game",
+          "preposition": "в",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "факт",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "content",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "ресурс",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "ownerOrSystem",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "сканирование",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "object",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "перемещение",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "movedEntity",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "эволюция",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "sourceOrEntity",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "сканер",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "target",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "инвентарь",
+      "category": "N2",
+      "complements": [
+        {
+          "role": "owner",
+          "case": "genitive"
+        }
+      ]
+    },
+    {
+      "lemma": "письмо",
+      "category": "N3",
+      "complements": [
+        {
+          "role": "sender",
+          "preposition": "от",
+          "case": "genitive"
+        },
+        {
+          "role": "recipient",
+          "case": "dative"
+        }
+      ]
+    },
+    {
+      "lemma": "передача",
+      "category": "N3",
+      "complements": [
+        {
+          "role": "theme",
+          "case": "genitive"
+        },
+        {
+          "role": "recipient",
+          "case": "dative"
+        }
+      ]
+    },
+    {
+      "lemma": "обмен",
+      "category": "N3",
+      "complements": [
+        {
+          "role": "exchangedItem",
+          "case": "genitive"
+        },
+        {
+          "role": "counterpart",
+          "preposition": "на",
+          "case": "accusative"
+        }
+      ]
+    }
+  ]
+}

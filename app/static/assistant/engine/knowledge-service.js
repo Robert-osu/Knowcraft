@@ -3288,7 +3288,7 @@
       }
     }));
     const normalizeSource = value => String(value || "").trim().toLocaleLowerCase("ru")
-      .replace(/^https?:\\/\\//u, "").replace(/^www\\./u, "").replace(/\\/$/u, "");
+      .replace(/^https?:\/\//u, "").replace(/^www\./u, "").replace(/\/$/u, "");
     const evidenceQualityByFact = new Map(evidenceProfiles.map(item => [item.factId, item]));
     const sourceReviews = assessments.map(assessment => {
       const linkedIds = [...new Set([...assessment.supportFactIds, ...assessment.refutationFactIds])];

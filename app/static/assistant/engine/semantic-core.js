@@ -452,7 +452,7 @@
   function detectExplicitCausalClaim(tokens, text) {
     const source = String(text || "");
     const normalized = source.toLocaleLowerCase("ru").replace(/ё/g, "е");
-    if (!source.trim() || /[?？]/u.test(source) || /(?:^|\\s)(?:не|ни)(?:\\s|$)/u.test(normalized)
+    if (!source.trim() || /[?？]/u.test(source) || /(?:^|\s)(?:не|ни)(?:\s|$)/u.test(normalized)
       || /[,;:]/u.test(source)) return null;
 
     const eventMarkers = tokens.filter(token => token.candidates.some(candidate =>
@@ -467,6 +467,14 @@
     if (eventMarkers.length !== 2 || causalVerbs.length !== 1) return null;
 
     const [causeMarker, effectMarker] = eventMarkers;
+    const causeMarkerReading = causeMarker.candidates.find(candidate =>
+      candidate.partOfSpeech === "noun" && candidate.lemma === "событие"
+    );
+    const effectMarkerReading = effectMarker.candidates.find(candidate =>
+      candidate.partOfSpeech === "noun" && candidate.lemma === "событие"
+    );
+    if (!(causeMarkerReading?.features?.cases || []).includes("nominative")
+      || !(effectMarkerReading?.features?.cases || []).includes("accusative")) return null;
     const { token: predicateToken, candidate: predicate } = causalVerbs[0];
     if (!(causeMarker.index < predicateToken.index && predicateToken.index < effectMarker.index)) return null;
     if (causeMarker.index !== 0) return null;
@@ -478,14 +486,16 @@
     if (!causeTokens.length || !effectTokens.length) return null;
     const phraseHasUnsupportedSyntax = items => items.some(item =>
       item.candidates.some(candidate =>
-        candidate.partOfSpeech === "verb" || candidate.partOfSpeech === "pronoun"
-          && ["я", "ты", "он", "она", "оно", "мы", "вы", "они"].includes(candidate.lemma)
+        candidate.partOfSpeech === "verb"
+          || candidate.partOfSpeech === "conjunction"
+          || candidate.partOfSpeech === "pronoun"
+            && ["я", "ты", "он", "она", "оно", "мы", "вы", "они"].includes(candidate.lemma)
       ) || /^[,;:!?？]$/u.test(item.surface)
     );
     if (phraseHasUnsupportedSyntax(causeTokens) || phraseHasUnsupportedSyntax(effectTokens)) return null;
 
     const causeEvent = source.slice(causeMarker.span.start, predicateToken.span.start).trim();
-    const effectEvent = source.slice(effectMarker.span.start).replace(/[.!…]+\\s*$/u, "").trim();
+    const effectEvent = source.slice(effectMarker.span.start).replace(/[.!…]+\s*$/u, "").trim();
     if (causeEvent.length < 4 || effectEvent.length < 4 || causeEvent.length > 300 || effectEvent.length > 300) return null;
 
     return {

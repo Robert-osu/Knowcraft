@@ -1296,7 +1296,7 @@
           const rs=relativeClause&&temp&&polarity?grammar.mkUseRCl(temp,polarity,relativeClause):null;
           if(!rs)break;
           const relativeInfo={segment:relativeSegment,relativeParse,relativeTree,rs};
-          // Keep each segment's best complete analysis; the antecedent cross-product is expanded below.
+          // Keep each segment's highest-scoring attachable analysis; antecedent alternatives are expanded below.
           relativeInfos.push({...relativeInfo,relativeNP});
         }
         if(!relativeInfos.length)continue;

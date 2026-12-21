@@ -85,3 +85,17 @@ Unverified claims recalled from dialogue history now follow a deferred disclosur
 Concept comparison retrieval now produces a deferred typed content plan rather than prebuilt answer prose. The plan identifies the two matched entities, paired shared/different property values, unknown property coverage, and the exact two verified graph-fact IDs supporting each comparison assertion. The response planner only authorizes realization when paired fact provenance is present and the communicative plan marks the comparison as verified. Immediately before realization, the knowledge service revalidates each fact ID against the current registry, including entity ownership, property key, verification status, and exact value. A mismatch fails closed.
 
 Surface realization is isolated behind `factRealizer.realizeConceptComparison()`. At this stage it reuses the existing narrow Russian property wording for the three supported world properties; it is not yet a general GF/RGL realization of arbitrary ontology comparisons. Expanding the property inventory and replacing these narrow lexical realizations with grammar-backed constructions remain follow-up work.
+
+### Impersonal possibility and prohibition (incremental)
+
+The grammar layer now exposes `mkModalVP` for the impersonal modal predicates
+`можно` and `нельзя` with a positive infinitival VP complement. This is separate
+from personal ability (`мочь`) and obligation (`должен`). The syntax generator
+supports present indicative only; unsupported tense, mood, or polarity is rejected
+rather than silently changing the meaning. The modal itself carries prohibition;
+negating the embedded action is not equivalent and is not supported here.
+
+Comparison realization still uses the existing grounded comparison path. The new
+constructor is not yet connected to that path; migration of shared and differing
+properties and the corresponding provenance-preserving integration remain pending.
+No new test files were added.

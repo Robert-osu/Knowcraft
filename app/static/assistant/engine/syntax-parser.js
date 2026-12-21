@@ -255,6 +255,20 @@
           return;
         }
 
+        if (frame.category === "AP") {
+          for (let adjectiveIndex = index + 1; adjectiveIndex < tokens.length; adjectiveIndex++) {
+            if (blocked.has(adjectiveIndex) || consumed.has(adjectiveIndex)) continue;
+            for (const adjective of candidateSets[adjectiveIndex].filter(item => item.partOfSpeech === "adjective")) {
+              const ap = grammar.mkAP(grammar.mkA(adjective.lemma));
+              if (!ap) continue;
+              const nextConsumed = new Set(consumed); nextConsumed.add(adjectiveIndex);
+              await expand(frameIndex + 1, [...complements, ap], nextConsumed);
+              if (results.length >= maxCandidates) return;
+            }
+          }
+          return;
+        }
+
         if (frame.category === "S" || frame.category === "QS") {
           const marker = frame.conjunction ? normalize(frame.conjunction) : (frame.category === "S" ? "что" : null);
           const markerIndexes = marker

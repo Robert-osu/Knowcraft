@@ -555,6 +555,8 @@ function mkDet(lemma, options = {}) {
         put(stem+(soft?"и":"ы"),stem+"е",stem+"у",stem+ending,stem+"е");
       }else if(lower.endsWith("я")){
         const stem=value.slice(0,-1);put(stem+"и",stem+"е",stem+"ю",stem+"ёй",stem+"е");
+      }else if(/(?:ич|ыч)$/u.test(lower)){
+        put(value+"а",value+"у",value+"а",value+"ем",value+"е");
       }else if(/[бвгджзйклмнпрстфхцчшщ]$/iu.test(lower)){
         put(value+"а",value+"у",value+"а",value+"ом",value+"е");
       }

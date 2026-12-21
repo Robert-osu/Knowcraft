@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 190,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=87",
+  "version": 191,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=88",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -91,7 +91,7 @@
       "Structural conjunction words produce typed Conj/DConj nodes; full correlative distribution remains incomplete.",
       "Names constructors use typed GN/SN/LN nodes. Declension covers common Russian names and selected surname/toponym patterns; foreign and irregular names require explicit forms.",
       "Idiom constructors include selected cleft, existential, let-imperative and emphatic constructions. Negative existential and prosodic variants remain partial.",
-      "The syntax parser consumes LexicalLattice and returns typed parses for a bounded subset: simple clauses, selected complements, wh questions, coordination, adverbial subordination and selected relative clauses. Free word order, broad lexical coverage, ellipsis, nested clause composition and punctuation-sensitive ambiguity remain incomplete.",
+      "The syntax parser consumes LexicalLattice and returns typed parses for a bounded subset: simple clauses, selected complements, wh questions, coordination, adverbial subordination and selected relative clauses. Finite-clause parsing now retains multiple viable subject analyses through a bounded candidate search (default 12, maximum 24), but complement selection and several question/coordination/subordination/relative branches remain greedy or first-result. Free word order, broad lexical coverage, ellipsis, nested mixed-category composition and punctuation-sensitive ambiguity remain incomplete.",
       "Full-syntactic-parser and noun-stress-patterns are the two remaining partial mechanisms in the 142-item mechanism inventory. They represent different gaps: parser coverage versus lexical stress annotation."
     ]
   },
@@ -1440,6 +1440,10 @@
     {
       "version": 190,
       "summary": "Reconciled stale limitations against inventory v180 and measured runtime coverage. Constructor bridges: 349/349 implemented; public categories: 74/74 partial; local categories: 18/18 partial; native modules: 2 implemented and 13 partial; Russian mechanisms: 140 implemented and 2 partial (noun-stress-patterns, full-syntactic-parser)."
+    },
+    {
+      "version": 191,
+      "summary": "Recorded bounded subject-alternative search in full-syntactic-parser. The parser now keeps viable subject candidates for ranking instead of terminating at the first successful subject. This is an internal parser-quality improvement only; the mechanism remains partial and overall mechanism coverage stays 140/142 (99.30% weighted)."
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 130,
+  "version": 131,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4308,8 +4308,8 @@
     {
       "id": "relative-funrp",
       "label": "FunRP: составное относительное местоимение",
-      "status": "partial",
-      "evidence": "Сохраняются NP, Prep и RP; сложные падежные/согласовательные варианты ограничены."
+      "status": "implemented",
+      "evidence": "mkFunRP preserves the antecedent NP, typed Prep and RP; realizeRelativeClause derives the relative pronoun case from Prep, inflects который with antecedent gender/number/animacy, realizes the antecedent NP in context, and emits the preposition + inflected pronoun. The full который paradigm and validated preposition government now cover all current cases."
     },
     {
       "id": "relative-use-rcl",
@@ -4907,6 +4907,17 @@
       "summary": "Added exact perfective gerund forms for the two remaining reflexive perfective verbs; all nine current perfective verbs now have explicit gerundPerfective values or explicit null where no licensed form exists. Promoted gerund-past-gf.",
       "limitations": [
         "New perfective verbs require a licensed explicit form or a supported productive stem class; no form is inferred for идти."
+      ]
+    },
+    {
+      "version": 141,
+      "modules": [
+        "Relative pronouns",
+        "FunRP composition"
+      ],
+      "summary": "Promoted FunRP after complete который inflection, typed preposition government and antecedent agreement were connected in relative-clause realization.",
+      "limitations": [
+        "Relative clause extraction and long-distance gaps remain separately tracked under sentence-rels/full-syntactic-parser."
       ]
     }
   ]

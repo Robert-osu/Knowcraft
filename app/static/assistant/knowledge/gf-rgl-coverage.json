@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 88,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=75",
+  "version": 89,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=76",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 307,
-      "partial": 42,
+      "implemented": 317,
+      "partial": 32,
       "missing": 0,
-      "weightedPercent": 93.98
+      "weightedPercent": 95.42
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 307,
-    "partial": 42,
+    "implemented": 317,
+    "partial": 32,
     "missing": 0,
-    "weightedPercent": 93.98
+    "weightedPercent": 95.42
   },
   "modules": {
     "total": 15,
@@ -885,6 +885,14 @@
         "Adapter / coverage"
       ],
       "summary": "Synchronized the runtime adapter's implemented-constructor set with the inventory; the dynamic resolver now reports the same implemented/partial status. Added the missing must_VV mapping and recalculated module bridge states."
+    },
+    {
+      "version": 89,
+      "modules": [
+        "Structural",
+        "Noun / NP"
+      ],
+      "summary": "Added case paradigms for indefinite/negative pronouns, correct ни + preposition composition, full inflection of весь, and completed the structural conjunction/сколько bridges."
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 71,
+  "version": 72,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -2366,8 +2366,9 @@
           "kind": "fun",
           "name": "all_Predet",
           "signature": "Predet",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Added a full case/gender/number/animacy paradigm for весь; realizeNP selects nested forms, including animate/inanimate accusative."
         },
         {
           "kind": "fun",
@@ -2405,8 +2406,9 @@
           "kind": "fun",
           "name": "and_Conj",
           "signature": "Conj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural Conj node is translated by the adapter to the native conjunction text consumed by all coordination constructors."
         },
         {
           "kind": "fun",
@@ -2512,15 +2514,17 @@
           "kind": "fun",
           "name": "everybody_NP",
           "signature": "NP",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Added explicit case forms for все and animacy-aware accusative; realizeNP consumes lexicalForms and PP realization handles the resulting case."
         },
         {
           "kind": "fun",
           "name": "everything_NP",
           "signature": "NP",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Added explicit case forms for всё; realizeNP consumes the lexical paradigm instead of limiting the NP to nominative."
         },
         {
           "kind": "fun",
@@ -2594,8 +2598,9 @@
           "kind": "fun",
           "name": "how8many_IDet",
           "signature": "IDet",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The dedicated сколько realization path now supplies case forms and genitive-plural noun government for the structural IDet."
         },
         {
           "kind": "fun",
@@ -2719,8 +2724,9 @@
           "kind": "fun",
           "name": "or_Conj",
           "signature": "Conj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural Conj node is translated by the adapter to the native disjunctive conjunction text consumed by all coordination constructors."
         },
         {
           "kind": "fun",
@@ -2797,15 +2803,17 @@
           "kind": "fun",
           "name": "somebody_NP",
           "signature": "NP",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Added explicit case forms for кто-то; oblique forms are realized through the NP lexical paradigm and compose with prepositions."
         },
         {
           "kind": "fun",
           "name": "something_NP",
           "signature": "NP",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Added explicit case forms for что-то; oblique forms are realized through the NP lexical paradigm and compose with prepositions."
         },
         {
           "kind": "fun",
@@ -3093,15 +3101,17 @@
           "kind": "fun",
           "name": "nobody_NP",
           "signature": "NP",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Added explicit forms for никто; prepositional composition inserts ни before the preposition and uses the oblique stem (ни о ком, ни с кем)."
         },
         {
           "kind": "fun",
           "name": "nothing_NP",
           "signature": "NP",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Added explicit forms for ничто; prepositional composition inserts ни before the preposition and uses the oblique stem (ни о чём, ни с чем)."
         },
         {
           "kind": "fun",

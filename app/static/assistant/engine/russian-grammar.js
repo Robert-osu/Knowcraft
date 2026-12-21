@@ -846,10 +846,32 @@
     }
     if(["AdA","AdN","Subj","IAdv","PConj","Voc"].includes(category))return node(category,{text});
     if(category==="Utt")return node("Utt",{sourceCategory:"Interj",value:node("Interj",{text})});
-    if(category==="Predet")return name==="only_Predet"||name==="not_Predet" ? node("Predet",{lemma:text,fixed:true}) : mkPredet(text);
+    if(category==="Predet"){
+      if(name==="only_Predet"||name==="not_Predet")return node("Predet",{lemma:text,fixed:true});
+      if(name==="all_Predet")return node("Predet",{lemma:text,forms:{
+        singular:{
+          masculine:{nominative:"весь",genitive:"всего",dative:"всему",accusative:{animate:"всего",inanimate:"весь"},instrumental:"всем",prepositional:"всём"},
+          feminine:{nominative:"вся",genitive:"всей",dative:"всей",accusative:"всю",instrumental:"всей",prepositional:"всей"},
+          neuter:{nominative:"всё",genitive:"всего",dative:"всему",accusative:"всё",instrumental:"всем",prepositional:"всём"}
+        },
+        plural:{all:{nominative:"все",genitive:"всех",dative:"всем",accusative:{animate:"всех",inanimate:"все"},instrumental:"всеми",prepositional:"всех"}}
+      }});
+      return mkPredet(text);
+    }
     if(category==="Det")return mkDet(name==="somePl_Det"?"некоторый":name==="few_Det"?"немногий":name==="many_Det"?"многий":text,{number:name==="somePl_Det"?"plural":null});
     if(category==="Quant")return mkQuant(text);
-    if(category==="NP"){const features={everybody_NP:{number:"plural",gender:"masculine",animate:true},everything_NP:{number:"singular",gender:"neuter",animate:false},somebody_NP:{number:"singular",gender:"masculine",animate:true},something_NP:{number:"singular",gender:"neuter",animate:false},nobody_NP:{number:"singular",gender:"masculine",animate:true},nothing_NP:{number:"singular",gender:"neuter",animate:false}}[name]||{number:"singular",gender:"masculine",animate:false};return node("NP",{text,grammaticalCase:"nominative",caseExplicit:false,agreement:Object.freeze({person:3,...features}),animate:features.animate});}
+    if(category==="NP"){
+      const features={everybody_NP:{number:"plural",gender:"masculine",animate:true},everything_NP:{number:"singular",gender:"neuter",animate:false},somebody_NP:{number:"singular",gender:"masculine",animate:true},something_NP:{number:"singular",gender:"neuter",animate:false},nobody_NP:{number:"singular",gender:"masculine",animate:true},nothing_NP:{number:"singular",gender:"neuter",animate:false}}[name]||{number:"singular",gender:"masculine",animate:false};
+      const forms={
+        everybody_NP:{nominative:"все",genitive:"всех",dative:"всем",accusative:"всех",instrumental:"всеми",prepositional:"всех"},
+        everything_NP:{nominative:"всё",genitive:"всего",dative:"всему",accusative:"всё",instrumental:"всем",prepositional:"всём"},
+        somebody_NP:{nominative:"кто-то",genitive:"кого-то",dative:"кому-то",accusative:"кого-то",instrumental:"кем-то",prepositional:"ком-то"},
+        something_NP:{nominative:"что-то",genitive:"чего-то",dative:"чему-то",accusative:"что-то",instrumental:"чем-то",prepositional:"чём-то"},
+        nobody_NP:{nominative:"никто",genitive:"кого",dative:"кому",accusative:"кого",instrumental:"кем",prepositional:"ком"},
+        nothing_NP:{nominative:"ничто",genitive:"чего",dative:"чему",accusative:"ничто",instrumental:"чем",prepositional:"чём"}
+      }[name];
+      return node("NP",{text,lexicalForms:Object.freeze(forms),negativePolarity:name==="nobody_NP"||name==="nothing_NP",grammaticalCase:"nominative",caseExplicit:false,agreement:Object.freeze({person:3,...features}),animate:features.animate});
+    }
     if(category==="CAdv")return node("CAdv",{text,preposition:name==="as_CAdv"?"как и":"чем"});
     if(category==="Conj"){const pair=text.split("…");return node("Conj",{text:pair[0],second:pair[1]||null,agreement:pair[0]==="и"?"plural":"singular"});}
     if(category==="DConj")return node("DConj",{first:text.split("…")[0],second:text.split("…")[1],distributive:true});
@@ -909,7 +931,7 @@
     const governed = phrase ? inflectPronounAfterPreposition(pp.phrase, phrase, grammaticalCase) : null;
     if (!governed) return null;
     const preposition = selectPrepositionForm(pp.preposition.text, governed);
-    return [preposition, governed].filter(Boolean).join(" ");
+    return [pp.phrase?.negativePolarity ? "ни" : "", preposition, governed].filter(Boolean).join(" ");
   }
 
   function mkAdv(text) {
@@ -2113,8 +2135,15 @@
         result = self + " " + result;
       }
       for (const predeterminer of np.predeterminers || []) {
+        const number = np.agreement.number || "singular";
+        const gender = number === "plural" ? "all" : np.agreement.gender || "masculine";
+        const suppliedForm = predeterminer.forms?.[number]?.[gender]?.[targetCase]
+          || predeterminer.forms?.[gender]?.[targetCase]
+          || predeterminer.forms?.[number === "plural" ? "plural" : np.agreement.gender]?.[targetCase];
         const form = predeterminer.fixed ? predeterminer.lemma
-          : predeterminer.forms?.[np.agreement.number === "plural" ? "plural" : np.agreement.gender]
+          : suppliedForm && typeof suppliedForm === "object"
+            ? suppliedForm[np.animate ? "animate" : "inanimate"]
+            : suppliedForm
           || predeterminer.forms?.default
           || await root.morphologyEngine?.inflect?.(predeterminer.lemma, {
             partOfSpeech: "adjective", case: targetCase,
@@ -2157,6 +2186,7 @@
       }
       return finishNP(base);
     }
+    if (np.lexicalForms) return finishNP(np.lexicalForms[targetCase] || null);
     if (typeof np.text === "string" && np.text.trim()) return finishNP(targetCase === "nominative" || (np.caseExplicit && np.grammaticalCase === targetCase) ? np.text.trim() : null);
     if (np.quantity) {
       const value = np.quantity.surface || String(np.quantity.value ?? "");

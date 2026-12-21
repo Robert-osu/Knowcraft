@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 104,
+  "version": 105,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3882,8 +3882,8 @@
     {
       "id": "noun-det-cn-composition",
       "label": "DetCN: сборка детерминатива и CN",
-      "status": "partial",
-      "evidence": "mkDetCN передаёт согласование детерминатива и числовую структуру в CN."
+      "status": "implemented",
+      "evidence": "mkDetCN composes a validated Det with CN, transfers determiner/numeral structure and agreement, and realizeNP realizes determiner + inflected modifiers/head through shared morphology. Numeral CN uses the shared cardinal case inflector."
     },
     {
       "id": "noun-pronoun-as-np",
@@ -3900,8 +3900,8 @@
     {
       "id": "noun-predeterminer-composition",
       "label": "PredetNP: предетерминатор перед NP",
-      "status": "partial",
-      "evidence": "Порядок и согласование сохранены; покрытие лексем зависит от таблиц и морфологии."
+      "status": "implemented",
+      "evidence": "mkPredetNP stores ordered predeterminers; realizeNP realizes each before the NP using explicit forms or shared adjective inflection with case, number, gender and animacy."
     },
     {
       "id": "noun-determiner-quantifier-composition",
@@ -3918,8 +3918,8 @@
     {
       "id": "noun-mass-np-construction",
       "label": "MassNP: безартиклевая именная группа",
-      "status": "partial",
-      "evidence": "Есть структурный переход CN → NP; массовые существительные требуют корректной лексической классификации."
+      "status": "implemented",
+      "evidence": "MassNP maps CN to an articleless NP with singular agreement; Russian realization has no article insertion and delegates case/number realization to the common NP path."
     },
     {
       "id": "noun-adverbial-np-modification",
@@ -3936,26 +3936,26 @@
     {
       "id": "noun-nominal-apposition",
       "label": "ApposCN: приложение к CN",
-      "status": "partial",
-      "evidence": "NP-приложение сохраняется в структуре CN и реализуется после головы."
+      "status": "implemented",
+      "evidence": "ApposCN preserves an ordered apposition list; realizeNP realizes each appositive NP in the host case and appends it after the head phrase."
     },
     {
       "id": "noun-possessive-genitive-attachment",
       "label": "PossNP: родительный падеж обладателя",
-      "status": "partial",
-      "evidence": "Обладатель добавляется как именная валентность с genitive."
+      "status": "implemented",
+      "evidence": "PossNP stores possessor as a genitive relational complement; realizeNP inflects the possessor NP in genitive and attaches it after the head."
     },
     {
       "id": "noun-partitive-attachment",
       "label": "PartNP: партитивная именная конструкция",
-      "status": "partial",
-      "evidence": "Партитивная семантика сохраняется; русская линейная реализация использует genitive."
+      "status": "implemented",
+      "evidence": "PartNP stores the whole as a genitive relational complement with semanticCase=partitive; realizeNP applies genitive case and preserves the partitive relation."
     },
     {
       "id": "noun-countnp-partitive",
       "label": "CountNP: количественная группа из + genitive",
-      "status": "partial",
-      "evidence": "Реализуется количественный детерминатив с управляемым родительным падежом."
+      "status": "implemented",
+      "evidence": "CountNP stores the counted determiner and explicit из marker; realizeNP realizes the counted phrase and the governed genitive NP through the shared case pipeline."
     },
     {
       "id": "noun-preposition-pronoun-allomorphy",
@@ -4646,6 +4646,19 @@
       "summary": "Unified ConjVP with the shared validated coordination-conjunction model, including correlative conjunctions; documented exact person/gender/animacy agreement semantics for coordinated NP/CN.",
       "limitations": [
         "Mixed animate/inanimate coordinated groups retain conjunct-level realization; the group-level animate flag is true only when all conjuncts are animate."
+      ]
+    },
+    {
+      "version": 119,
+      "modules": [
+        "Noun phrase composition",
+        "Determiners and predeterminers",
+        "Possessive/partitive attachment",
+        "Apposition"
+      ],
+      "summary": "Completed status accounting for seven NP/CN composition mechanisms after tracing constructors through their shared realizeNP implementation and the new cardinal inflection path.",
+      "limitations": [
+        "This promotes the structural constructions only; lexical mass-noun classification, broader Quant inventory and N2/N3 valency lexicons remain partial."
       ]
     }
   ]

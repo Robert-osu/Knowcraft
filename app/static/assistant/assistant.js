@@ -841,6 +841,9 @@
             item.supportFactIds.length || item.refutationFactIds.length
           ).length;
           const sourceReviews = execution.sourceReviews || [];
+          const explicitContradictions = (execution.retrievedPolarityContradictions || []).length;
+          const documentedDependencyPairs = (execution.sourceLineageGraph?.comparisons || [])
+            .filter(item => item.relationship === "documented-dependency").length;
           const sourceConflicts = sourceReviews.filter(item =>
             item.conflict?.status !== "no-reviewed-cross-stance-conflict-found"
             && item.acceptedEvidenceRecordCount > 0
@@ -858,13 +861,17 @@
                 + explicitLinks + " причинных версий. Это основание для пересмотра сравнения, но не готовый вывод."
               : " Я проверила " + execution.queryCount
                 + " поисковых направлений. Среди найденных проверенных записей явных ссылок поддержки или опровержения пока нет.";
-            if (sourceConflicts || methodGaps || distinctOrigins || explicitContradictions) {
+            if (sourceConflicts || methodGaps || distinctOrigins || explicitContradictions || documentedDependencyPairs) {
               conversationalGap.text += " Проверка качества также выявила: "
                 + explicitContradictions + " пар утверждений с противоположной полярностью, "
                 + sourceConflicts + " версий с разнонаправленными принятыми свидетельствами, "
                 + methodGaps + " пробелов в описании метода или воспроизводимости и "
                 + distinctOrigins + " случаев с разными заявленными происхождениями. "
                 + "Это ещё не подтверждает независимость источников.";
+              if (documentedDependencyPairs) {
+                conversationalGap.text += " В графе происхождения найдено "
+                  + documentedDependencyPairs + " пар свидетельств с явной общей зависимостью.";
+              }
             }
           }
         } catch (error) {

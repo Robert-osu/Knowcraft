@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 236,
+  "version": 237,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5908,6 +5908,16 @@
       "summary": "Extended noun stress annotations for 18 lexical entries; inventory B for инвентарь, A for remaining entries.",
       "limitations": [
         "Лес and год remain unannotated pending mobile-stress and variant analysis. No mechanism promotion."
+      ]
+    },
+    {
+      "version": 227,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Added mobile stress C for лес; retained explicit locative and partitive.",
+      "limitations": [
+        "Год has competing plural paradigms and suppletive лет; stress annotation remains unresolved."
       ]
     }
   ]

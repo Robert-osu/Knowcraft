@@ -812,7 +812,9 @@
         : question.kind === "wh-adverb" ? await grammar.realizeIAdv(question.question) : null;
       const subject = question.kind === "wh-subject"
         ? questionWord
-        : await grammar.realizeNP(question.subject, "nominative");
+        : question.kind === "polar" && question.implicitSubject
+          ? ""
+          : await grammar.realizeNP(question.subject, "nominative");
       if (!subject || (question.kind !== "polar" && !questionWord)) return null;
       const agreement = question.kind === "wh-subject"
         ? question.question.agreement

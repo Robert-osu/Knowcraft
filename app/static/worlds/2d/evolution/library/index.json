@@ -798,5 +798,122 @@
     "Ранее обсуждавшаяся развилка «переработка на месте или сканер» как единая концепция этапа 6 снята. Вместо неё в библиотеку добавлена самостоятельная пара логистики ресурсов: Мобильный переработчик (обработка на месте) и Система сохранения сырья (перевозка без предварительной обработки). Сканирование остаётся отложенным направлением и в эту пару не входит.",
     "Добавлена эволюция «Приоритетный распределитель»: игрок вручную задаёт доли доступной мощности для энергопотребляющих систем. Общая сумма распределения ограничена доступной мощностью; характеристика запаса энергии и скорость восстановления не изменяются.",
     "Добавлена эволюция «Система полного энергопотребления» как противоположность концепции аварийного энергетического резерва: весь доступный запас энергии остаётся доступен обычным системам, но робот не сохраняет неприкосновенный аварийный запас. Числовые эффекты и баланс риска истощения требуют отдельной настройки."
-  ]
+  ],
+  "pairing": {
+    "description": "Связи карточек по принципу парных альтернатив. Пара не задаёт порядок открытия и не является обязательной развилкой графа. Тип pair_type описывает характер различия.",
+    "pairs": [
+      {
+        "id": "mining-output-vs-efficiency",
+        "card_ids": [
+          "mining-beam-power",
+          "mining-energy-efficiency"
+        ],
+        "pair_type": "tradeoff",
+        "distinction": "Мощность добывающего луча или экономичность его энергоподачи."
+      },
+      {
+        "id": "movement-vs-work-stability",
+        "card_ids": [
+          "mobility-drives",
+          "work-stabilization"
+        ],
+        "pair_type": "alternative_focus",
+        "distinction": "Скорость перемещения или устойчивость и точность работы."
+      },
+      {
+        "id": "mechanic-vs-builder",
+        "card_ids": [
+          "mechanic-specialization",
+          "builder-specialization"
+        ],
+        "pair_type": "specialization",
+        "distinction": "Профессиональный уклон в ремонт или строительство."
+      },
+      {
+        "id": "environment-vs-radiation-protection",
+        "card_ids": [
+          "aggressive-environment-sealing",
+          "radiation-shielding"
+        ],
+        "pair_type": "threat_specialization",
+        "distinction": "Защита от физических и химических условий среды или от ионизирующего излучения."
+      },
+      {
+        "id": "cargo-balance-vs-unloading",
+        "card_ids": [
+          "cargo-load-distribution",
+          "cargo-quick-unloading"
+        ],
+        "pair_type": "logistics_focus",
+        "distinction": "Устойчивость и распределение тяжёлого груза или скорость освобождения грузового отсека."
+      },
+      {
+        "id": "maneuvering-vs-motion-stability",
+        "card_ids": [
+          "mobility-maneuvering-drives",
+          "mobility-motion-stabilization"
+        ],
+        "pair_type": "tradeoff",
+        "distinction": "Быстрая смена направления и манёвренность или устойчивость движения на сложном рельефе."
+      },
+      {
+        "id": "frequent-mining-vs-burst-mining",
+        "card_ids": [
+          "mining-thermal-regulator",
+          "mining-overdrive-circuit"
+        ],
+        "pair_type": "tradeoff",
+        "distinction": "Частые умеренные импульсы или редкие мощные импульсы."
+      },
+      {
+        "id": "energy-capacity-vs-regeneration",
+        "card_ids": [
+          "energy-capacity-storage",
+          "energy-regeneration-converter"
+        ],
+        "pair_type": "alternative_focus",
+        "distinction": "Больший максимальный запас энергии или более быстрое восстановление."
+      },
+      {
+        "id": "precision-vs-mass-mining",
+        "card_ids": [
+          "precision-resource-extractor",
+          "industrial-resource-breaker"
+        ],
+        "pair_type": "tradeoff",
+        "distinction": "Сохранность хрупких ресурсов или скорость массовой добычи."
+      },
+      {
+        "id": "mining-startup-vs-shutdown",
+        "card_ids": [
+          "mining-tactical-computing",
+          "mining-reactive-controller"
+        ],
+        "pair_type": "cycle_specialization",
+        "distinction": "Сокращение задержки подготовки к запуску или завершения работы инструмента."
+      },
+      {
+        "id": "on-site-processing-vs-raw-preservation",
+        "card_ids": [
+          "on-site-resource-processor",
+          "raw-resource-preservation"
+        ],
+        "pair_type": "tradeoff",
+        "distinction": "Предварительная переработка на месте или сохранение сырья в исходном состоянии."
+      }
+    ],
+    "unpaired_card_ids": [
+      "hull-durability",
+      "cargo-capacity-expansion",
+      "priority-energy-distributor",
+      "full-energy-consumption"
+    ],
+    "notes": [
+      "Парность обозначает тематически связанные альтернативы, но не означает, что карточки всегда взаимоисключающие или должны открываться на одном этапе.",
+      "Усиление корпуса и расширение грузоподъёмности пока не имеют содержательных противоположностей.",
+      "Приоритетный распределитель и Система полного энергопотребления не являются парой: первая карточка задаёт ручное распределение мощности между системами, вторая снимает ограничение на расходование запаса энергии.",
+      "Концепция Аварийного энергетического резерва упоминается в заметках, но отдельной карточки с таким ID в текущем массиве cards нет. Её нужно создать отдельно, прежде чем связывать с Системой полного энергопотребления.",
+      "Новые карточки следует добавлять в библиотеку вместе с парной альтернативой либо явно помечать как ожидающие пару."
+    ]
+  }
 }

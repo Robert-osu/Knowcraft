@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 105,
+  "version": 106,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3655,7 +3655,7 @@
       "id": "proper-name-inflection",
       "label": "Склонение личных имён, фамилий и географических названий",
       "status": "partial",
-      "evidence": "NamesRus.gf; ParadigmsRus.gf"
+      "evidence": "russian-grammar.js now derives common masculine/feminine given-name paradigms (-ий/-й/-ь/-а/-я; -ия/-я/-а/-ь) and surname paradigms (-ов/-ев/-ин/-ын, adjectival -ский/-цкий/-ой/-ый/-ий). Explicit forms override inference. Foreign indeclinables, irregular names and geographical names still require explicit forms."
     },
     {
       "id": "utterance-and-vocative",
@@ -3894,8 +3894,8 @@
     {
       "id": "noun-proper-name-explicit-case",
       "label": "UsePN: падежные формы имён",
-      "status": "partial",
-      "evidence": "Косвенные формы используются только при явном наличии в лексической записи."
+      "status": "implemented",
+      "evidence": "nameForms validates explicit six-case name tables and always fixes nominative; mkPN/GN/SN/LN and mkFullName preserve explicit forms, and realizeNP uses only the requested explicit case, returning null instead of guessing when absent."
     },
     {
       "id": "noun-predeterminer-composition",
@@ -4659,6 +4659,18 @@
       "summary": "Completed status accounting for seven NP/CN composition mechanisms after tracing constructors through their shared realizeNP implementation and the new cardinal inflection path.",
       "limitations": [
         "This promotes the structural constructions only; lexical mass-noun classification, broader Quant inventory and N2/N3 valency lexicons remain partial."
+      ]
+    },
+    {
+      "version": 120,
+      "modules": [
+        "Proper names",
+        "Given names",
+        "Surname paradigms"
+      ],
+      "summary": "Added conservative productive inflection for common given-name and surname classes; explicit forms override inferred forms. Validated explicit six-case name forms and promoted explicit-case UsePN.",
+      "limitations": [
+        "Irregular names, indeclinable foreign surnames and geographical names remain explicit-only; generic PN does not infer a paradigm without a declared type."
       ]
     }
   ]

@@ -1432,7 +1432,21 @@ function mkDet(lemma, options = {}) {
     return node(category, { verb: base, complements: Object.freeze(complements.map(item => Object.freeze({ ...item }))) });
   }
 
-  function mkComplVV(verb, vp) {
+  // Impersonal possibility is distinct from personal ability (can_VV).
+  // Negation belongs to the modal, not to the embedded action.
+  function mkModalVP(modal, complement, options = {}) {
+    if (!["можно", "нельзя"].includes(modal) || complement?.category !== "VP") return null;
+    if (complement.features?.polarity === "negative") return null;
+    return node("VP", {
+      impersonalModal: modal,
+      complements: Object.freeze([complement]),
+      adverbials: Object.freeze([]),
+      postModifiers: Object.freeze([]),
+      features: Object.freeze({ tense: "present", mood: "indicative", polarity: "positive", ...options.features })
+    });
+  }
+
+
     const phrase = mkVP(verb, [vp]);
     return phrase && verb?.modalLemma ? node("VP", { ...phrase, modalLemma: verb.modalLemma }) : phrase;
   }
@@ -2840,7 +2854,7 @@ function mkDet(lemma, options = {}) {
     getVerb,
     getRelationalNoun,
     mkN, mkA, mkA2, mkPron, mkACard, mkPN, mkGN, mkSN, mkLN, mkGivenName, mkMaleSurname, mkFemaleSurname, mkPlSurname, mkFullName, mkUseLN, mkPlainLN, mkInLN, mkAdjLN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumeralConstructor, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
-    mkStructuralWord, mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkUseCopula, mkVP, mkCoordinationBase, mkCoordinationCons, mkConjVP, mkConjS, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjNP, mkConjCN, mkConjDet, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
+    mkStructuralWord, mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkModalVP, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkUseCopula, mkVP, mkCoordinationBase, mkCoordinationCons, mkConjVP, mkConjS, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjNP, mkConjCN, mkConjDet, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
     validateGerundControl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation, interpretAdverbialClause,
     resolveComparisonRelation, resolveResultRelation,

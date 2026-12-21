@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 118,
+  "version": 119,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3870,14 +3870,14 @@
     {
       "id": "noun-relational-n2-frame",
       "label": "N2: управление именным дополнением",
-      "status": "partial",
-      "evidence": "mkN2/mkComplN2 сохраняют падеж и предлог валентности; полная лексическая база N2 ещё не заполнена."
+      "status": "implemented",
+      "evidence": "russian-noun-valency.json supplies 27 validated N2 frames for current relational nouns; loadNounValencyLexicon validates category, complement count, preposition and case, and getRelationalNoun resolves the noun's morphology metadata before constructing typed N2. mkUseN2/mkComplN2 realize the implicit and filled complement paths."
     },
     {
       "id": "noun-relational-n3-staged-frame",
       "label": "N3: последовательное заполнение двух валентностей",
-      "status": "partial",
-      "evidence": "Сохранена GF-цепочка N3 → N2 → CN; линейное качество зависит от лексических рамок."
+      "status": "implemented",
+      "evidence": "russian-noun-valency.json supplies three current N3 frames (письмо, передача, обмен); getRelationalNoun creates typed N3, mkUse2N3/mkUse3N3 preserve each single-complement view, and mkComplN3 fills the first complement while returning the second as N2 for staged completion."
     },
     {
       "id": "noun-det-cn-composition",
@@ -4782,6 +4782,17 @@
       "summary": "Promoted question-constructions after yes/no, wh-subject/object, V3 gaps, lexical PP-wh gaps, interrogative adverbs and selected embedded VQ/QS questions were connected through the typed grammar and parser.",
       "limitations": [
         "Full parser coverage remains partial for long-distance dependencies and unsupported lexical question frames."
+      ]
+    },
+    {
+      "version": 130,
+      "modules": [
+        "Noun valency N2",
+        "Noun valency N3"
+      ],
+      "summary": "Added a dedicated typed Russian noun-valency lexicon with 27 N2 and 3 N3 entries, a validating loader, and getRelationalNoun API that binds frames to morphology lexemes. Added передача and обмен noun lexemes for N3 frames.",
+      "limitations": [
+        "The new lexicon covers current Knowcraft relational nouns; adding further relational nouns requires an explicit N2/N3 frame. No automatic case/preposition guessing is used."
       ]
     }
   ]

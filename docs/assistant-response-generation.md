@@ -433,3 +433,12 @@ The assessment is categorical rather than a numeric confidence score:
 - `no-grounded-thesis-candidate`: no selected claim meets the relevance and explicit-link requirements.
 
 The assessment lists exact fact IDs and matched query terms. It does not treat the absence of retrieved counterevidence as proof that no counterevidence exists, does not infer source independence from entry status, and does not turn a candidate into the answer to the original question. The user-facing response states these limits. Diagnostics expose the full structure as `knowledgeGapArgumentation` and the candidate assessment separately as `knowledgeGapThesisAssessment`.
+
+
+### Comparing explicitly recorded alternative explanations
+
+The bounded dialogue argument structure now groups verified causal claims that refer to the same effect event but identify different cause events. A candidate enters this comparison only when the `causes` relation is declared causal and its proof contract can be satisfied with verified event-proposition facts whose subjects match the cause/effect event nodes. The causal claim and both event premises must also be successfully realized before inclusion.
+
+For each recorded alternative, the structure retains its causal fact ID, cause/effect event IDs, event-premise fact IDs, and explicit support/refutation/contradiction references. The alternatives are represented as alternatives in the knowledge base, not as mutually exclusive explanations: multiple causes may coexist. Their comparison reports whether explicit support, explicit challenge, both, or neither were found. It does not rank explanations by a fabricated score or select a winner from missing evidence.
+
+The comparison is bounded to four alternatives per effect event and to the verified records currently available in the retrieved knowledge base. Its outcome distinguishes insufficient comparative evidence, mixed explicit evidence, and some explicit support without an exclusive winner. The user-facing response states the limits; diagnostics expose the full structure under `knowledgeGapArgumentation.alternativeExplanations` and the separate `knowledgeGapAlternativeExplanations` field. No causal alternative is inferred from temporal order, shared entities, or co-occurrence.

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 134,
+  "version": 135,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1215,6 +1215,10 @@
     {
       "version": 126,
       "summary": "Promoted preposition government after every StructuralRus preposition received an explicit correct case strategy and shared validation/allomorphy; mechanism ratio now 107/142."
+    },
+    {
+      "version": 127,
+      "summary": "Added V3 wh-object gap parsing for both complement positions; question-constructions remains partial due required PP-wh gaps."
     }
   ]
 }

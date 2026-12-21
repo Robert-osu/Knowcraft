@@ -1467,6 +1467,10 @@
     {
       "version": 180,
       "summary": "Infinitive VP and finite VP parsing now propagate bounded alternatives for NP/PP, nested VP and S/QS complements rather than retaining only the first compatible infinitive or subordinate parse; full-syntactic-parser remains partial and aggregate coverage is unchanged."
+    },
+    {
+      "version": 180,
+      "summary": "Wh-adverb and wh-subject parsing now retain bounded verb-frame alternatives; full-syntactic-parser remains partial, mechanism ratio unchanged."
     }
   ],
   "auditCorrections": [

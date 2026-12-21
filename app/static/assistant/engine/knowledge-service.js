@@ -241,6 +241,63 @@
     return response.json();
   }
 
+  async function assessAnswerEvidenceQuality(factIds) {
+    const ids = [...new Set((Array.isArray(factIds) ? factIds : [])
+      .filter(value => typeof value === "string" && value.trim()))];
+    if (!ids.length) return null;
+    const profiles = await Promise.all(ids.map(async factId => {
+      try {
+        return { factId, ...(await loadFactEvidenceQuality(factId)) };
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Evidence quality unavailable for fact:", factId, error);
+        return { factId, quality: null, records: [] };
+      }
+    }));
+    const records = profiles.flatMap(item => item.records.map(record => ({
+      ...record, factId: item.factId
+    })));
+    const eligible = records.filter(item =>
+      item.assessmentStatus === "accepted" || item.assessmentStatus === "pending"
+    );
+    const accepted = eligible.filter(item => item.assessmentStatus === "accepted");
+    const countBy = (items, selector) => items.reduce((result, item) => {
+      const value = selector(item);
+      if (typeof value === "string" && value && value !== "unknown") {
+        result[value] = (result[value] || 0) + 1;
+      }
+      return result;
+    }, {});
+    const directness = countBy(accepted, item => item.profile?.directness?.status);
+    const sourceTypes = countBy(accepted, item => item.profile?.provenance?.source_type);
+    const methodSpecified = accepted.filter(item =>
+      item.profile?.method?.status === "specified"
+    ).length;
+    const methodUnknown = accepted.filter(item =>
+      item.profile?.method?.status !== "specified"
+    ).length;
+    const sourceContextKnown = accepted.filter(item =>
+      item.profile?.source_credibility_context
+      && Object.entries(item.profile.source_credibility_context)
+        .some(([key, value]) => key !== "note" && value !== "unknown")
+    ).length;
+    return {
+      factIds: ids,
+      evidenceRecordCount: records.length,
+      acceptedCount: accepted.length,
+      pendingCount: eligible.length - accepted.length,
+      rejectedCount: records.filter(item => item.assessmentStatus === "rejected").length,
+      directness,
+      sourceTypes,
+      methodSpecified,
+      methodUnknown,
+      sourceContextKnown,
+      incompleteProfileCount: accepted.filter(item =>
+        item.profile?.overall !== "profiled_not_validated"
+      ).length,
+      note: "Профили описывают метаданные свидетельств; они не доказывают истинность и не заменяют оценку факта."
+    };
+  }
+
   async function loadFactEvidenceQuality(factId) {
     if (!factId) return null;
     const response = await fetch(
@@ -2557,6 +2614,7 @@
     loadVerificationPrompt,
     loadVerificationEvidenceSummary,
     loadFactEvidenceQuality,
+    assessAnswerEvidenceQuality,
     searchDialogueClaims,
     loadSkillDefinitions,
     loadPlayerSkills,

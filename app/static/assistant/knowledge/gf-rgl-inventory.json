@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 171,
+  "version": 172,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5226,6 +5226,10 @@
       "limitations": [
         "Other class-specific GF alternations and the full 16-class lexical coverage remain partial; no automatic class assignment by spelling is introduced."
       ]
+    },
+    {
+      "version": 168,
+      "correction": "QA correction: restored ч to the consonant-final infinitive stem set in gfPastStems; type-3 Deg branch remains separately handled."
     }
   ]
 }

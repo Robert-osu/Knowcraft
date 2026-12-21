@@ -317,7 +317,7 @@
   }
   function mkOrd(kind, value, surface = null) {
     if (!["digits", "numeral", "superlative", "numeral-superlative"].includes(kind) || value == null) return null;
-    return node("Ord", { kind, value: value?.lemma || value?.value || value, surface: surface || value?.surface || value?.text || null });
+    return node("Ord", { kind, value: value?.lemma || value?.value || value, surface: surface || (typeof value === "string" ? value : value?.surface || value?.text || null) });
   }
   function mkOrdDigits(value) { return mkOrd("digits", value); }
   function mkOrdNumeral(value) { return mkOrd("numeral", value); }

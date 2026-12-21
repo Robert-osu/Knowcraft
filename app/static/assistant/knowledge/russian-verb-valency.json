@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.russian-verb-valency",
-  "version": 7,
+  "version": 8,
   "language": "ru",
   "source": {
     "model": "Grammatical Framework Resource Grammar Library",
@@ -394,6 +394,24 @@
           "case": "accusative"
         }
       ]
+    },
+    {
+      "lemma": "привести",
+      "category": "V2",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "effect_event",
+          "preposition": "к",
+          "case": "dative"
+        }
+      ]
+    },
+    {
+      "lemma": "произойти",
+      "category": "V",
+      "aspect": "perfective",
+      "complements": []
     }
   ]
 }

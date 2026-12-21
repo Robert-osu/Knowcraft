@@ -286,6 +286,7 @@ class VerificationPromptCreate(BaseModel):
 class VerificationResponseCreate(BaseModel):
     response_text: str = Field(min_length=1, max_length=3000)
     stance: str = Field(default="unclear", pattern="^(supports|refutes|unclear)$")
+    requirement_assessment: dict[str, Any] = Field(default_factory=dict)
     respondent_key: str | None = Field(default=None, max_length=160)
 
 
@@ -2179,11 +2180,31 @@ def record_verification_response(
         ))
         if duplicate:
             raise HTTPException(status_code=409, detail="Ответ этого участника уже учтён.")
+    assessment = payload.requirement_assessment
+    if len(assessment) > 20:
+        raise HTTPException(status_code=422, detail="Слишком много оценок требований.")
+    normalized_assessment: dict[str, Any] = {}
+    for key, item in assessment.items():
+        if not isinstance(key, str) or len(key) > 300 or not isinstance(item, dict):
+            raise HTTPException(status_code=422, detail="Некорректная оценка требования.")
+        status = item.get("status")
+        if status not in {"reported_present", "reported_absent", "unknown"}:
+            raise HTTPException(status_code=422, detail="Недопустимый статус требования.")
+        normalized_assessment[key] = {
+            "status": status,
+            "matched_terms": [
+                str(term)[:100] for term in item.get("matched_terms", [])[:12]
+                if isinstance(term, str)
+            ] if isinstance(item.get("matched_terms", []), list) else [],
+        }
     evidence = GraphHumanEvidence(
         prompt_id=prompt.id, target_fact_id=prompt.target_fact_id,
         response_text=payload.response_text.strip(), stance=payload.stance,
         respondent_key=payload.respondent_key,
-        source_json=dump_json({"type": "human-dialogue", "prompt_id": prompt.id}),
+        source_json=dump_json({
+            "type": "human-dialogue", "prompt_id": prompt.id,
+            "requirement_assessment": normalized_assessment,
+        }),
         status="unverified", recorded_at=now_iso(),
     )
     db.add(evidence)
@@ -2193,6 +2214,7 @@ def record_verification_response(
     record_revision(db, "verification_evidence", evidence.id, "received", {
         "prompt_id": prompt.id, "target_fact_id": prompt.target_fact_id,
         "stance": payload.stance, "status": "unverified",
+        "requirement_assessment": normalized_assessment,
         "respondent_key_present": bool(payload.respondent_key),
     }, "human_dialogue")
     record_revision(db, "verification_prompt", prompt.id, "answered", {

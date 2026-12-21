@@ -12,7 +12,7 @@
       "status": "КОНЦЕПЦИЯ",
       "available": true,
       "target_evolution_id": "round-focus-lens",
-      "shared_direction_id": "mining_power"
+      "shared_direction_id": "power"
     },
     {
       "id": "round-energy-reservoir",
@@ -23,7 +23,7 @@
       "status": "КОНЦЕПЦИЯ",
       "available": true,
       "target_evolution_id": "round-energy-reservoir",
-      "shared_direction_id": "mining_efficiency"
+      "shared_direction_id": "efficiency"
     }
   ],
   "selection_limit": 1,

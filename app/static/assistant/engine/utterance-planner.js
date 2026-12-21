@@ -374,7 +374,7 @@
 
       if (item.key === "properties.passable") {
         const entry = await morphology.getLexicalEntry?.("идти", "verb");
-        const verb = entry && grammar.mkV(entry.lemma, entry);
+        const verb = entry && grammar.mkV(entry.lemma, { ...entry, aspect: entry.paradigm?.verb?.aspect || entry.aspect });
         const action = verb && grammar.mkVP(verb, []);
         const preposition = grammar.mkPrep("через", "accusative");
         const phrase = preposition && grammar.mkPrepNP(preposition, entityPhrase);

@@ -1,5 +1,5 @@
 {
-  "version": 78,
+  "version": 79,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -271,7 +271,13 @@
           "crystal",
           "rock"
         ]
-      }
+      },
+      "semanticFrames": [
+        {
+          "eventType": "resource-extraction",
+          "patientType": "natural-resource"
+        }
+      ]
     },
     {
       "lemma": "сканировать",
@@ -1684,7 +1690,13 @@
           "crystal",
           "rock"
         ]
-      }
+      },
+      "semanticFrames": [
+        {
+          "eventType": "resource-extraction",
+          "patientType": "natural-resource"
+        }
+      ]
     },
     {
       "lemma": "писать",
@@ -5198,6 +5210,84 @@
           "imperative": {
             "singular": "копай",
             "plural": "копайте"
+          }
+        }
+      },
+      "semanticFrames": [
+        {
+          "eventType": "excavation",
+          "patientType": "solid-material"
+        }
+      ]
+    },
+    {
+      "lemma": "покопать",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "semanticFrames": [
+        {
+          "eventType": "excavation",
+          "patientType": "solid-material"
+        }
+      ],
+      "paradigm": {
+        "verb": {
+          "infinitive": "покопать",
+          "aspect": "perfective",
+          "present": {
+            "1-singular": "покопаю",
+            "2-singular": "покопаешь",
+            "3-singular": "покопает",
+            "1-plural": "покопаем",
+            "2-plural": "покопаете",
+            "3-plural": "покопают"
+          },
+          "past": {
+            "masculine": "покопал",
+            "feminine": "покопала",
+            "neuter": "покопало",
+            "plural": "покопали"
+          },
+          "imperative": {
+            "singular": "покопай",
+            "plural": "покопайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "выкопать",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "semanticFrames": [
+        {
+          "eventType": "excavation",
+          "patientType": "solid-material"
+        }
+      ],
+      "paradigm": {
+        "verb": {
+          "infinitive": "выкопать",
+          "aspect": "perfective",
+          "present": {
+            "1-singular": "выкопаю",
+            "2-singular": "выкопаешь",
+            "3-singular": "выкопает",
+            "1-plural": "выкопаем",
+            "2-plural": "выкопаете",
+            "3-plural": "выкопают"
+          },
+          "past": {
+            "masculine": "выкопал",
+            "feminine": "выкопала",
+            "neuter": "выкопало",
+            "plural": "выкопали"
+          },
+          "imperative": {
+            "singular": "выкопай",
+            "plural": "выкопайте"
           }
         }
       }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 102,
+  "version": 103,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -65,7 +65,7 @@
       "app/static/assistant/knowledge/typo-dictionary-ru.json"
     ],
     "knownLimitations": [
-      "Short adjective forms and productive comparative/superlative formation still require lexical paradigms or dedicated rules.",
+      "Short adjective forms and productive comparative/superlative formation still require lexical paradigms or dedicated rules; productive full-form inflection distinguishes hard, hard-i, soft and mixed adjective classes, while lexical stem exceptions remain explicit.",
       "Minor noun cases are supported by the paradigm schema but are not yet populated in the current lexicon.",
       "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated.",
       "Verb principalParts support GF I/I'/II present endings and explicit past/imperative stems. Future tense now selects analytic быть + infinitive for imperfectives and synthetic personal forms for perfectives; perfective forms are not exposed as present tense. Complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
@@ -150,7 +150,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 35,
       "lexiconEntries": 96,
-      "lexiconVersion": 32,
+      "lexiconVersion": 33,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -158,7 +158,7 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 15,
+      "version": 16,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
@@ -207,7 +207,9 @@
         "explicit comparative and superlative forms",
         "lexically licensed short forms by gender and number",
         "full adjective inflection by case, gender, number and animacy",
-        "degree and short forms included in lexical form indexing"
+        "degree and short forms included in lexical form indexing",
+        "productive full adjective inflection across hard, hard-i, soft and mixed classes",
+        "animate/inanimate accusative plural forms are generated and indexed separately"
       ],
       "adjectiveEntriesTotal": 21
     }
@@ -1016,6 +1018,18 @@
     {
       "version": 101,
       "correction": "Analytic superlative strings were replaced with synthetic lexical forms so each degree form is a single analyzable word; no change to mechanism-level completion claims."
+    },
+    {
+      "version": 102,
+      "modules": [
+        "Russian adjective morphology",
+        "Russian adjective form analysis"
+      ],
+      "summary": "Added productive hard, hard-i, soft and mixed adjective declension classes, including orthographic -г/-к/-х and sibilant patterns; generated and indexed animate/inanimate accusative plural forms separately.",
+      "limitations": [
+        "Irregular stem alternations, possessive adjectives and exceptions outside the four productive classes still require explicit lexical full forms.",
+        "Short forms and comparative/superlative derivation remain lexically licensed; the package does not claim complete adjective morphology."
+      ]
     }
   ]
 }

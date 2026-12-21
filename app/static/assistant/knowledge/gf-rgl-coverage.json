@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 179,
+  "version": 180,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1408,6 +1408,10 @@
     {
       "version": 167,
       "summary": "Completed recognition of all 13 GF noun StressSchema values; lexical stress annotations remain incomplete, so noun-stress-patterns stays partial."
+    },
+    {
+      "version": 168,
+      "summary": "Added GF type-3 Deg past stem and type-13 imperative rules plus metadata validation; verb mechanisms remain partial, overall ratio unchanged."
     }
   ]
 }

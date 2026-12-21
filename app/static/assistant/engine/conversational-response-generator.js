@@ -810,9 +810,14 @@
           ? "Связь между утверждениями здесь структурная: " + primaryLink.interpretation
             + " («" + primaryLink.sharedConcept + "»); это само по себе не доказывает причинность или логическое следование."
           : "";
+        const causalCountPhrase = verifiedCausalCount === 1
+          ? "одна явно записанная причинная связь"
+          : verifiedCausalCount > 1 && verifiedCausalCount < 5
+            ? verifiedCausalCount + " явно записанные причинные связи"
+            : verifiedCausalCount + " явно записанных причинных связей";
         const causalText = verifiedCausalCount
-          ? " В найденных сведениях есть " + verifiedCausalCount
-            + " явно записанная причинная связь с проверенными фактами событий."
+          ? " В найденных сведениях есть " + causalCountPhrase
+            + " с проверенными фактами событий."
           : incompleteCausalCount
             ? " Найдено причинное отношение, но подтверждающие факты самих событий неполны."
             : "";
@@ -865,8 +870,8 @@
             }).join("") + argumentText
             + " Это карта известных сведений, а не доказательство ответа на исходный вопрос. Можем продолжить и разобрать, каких оснований не хватает.",
           strategy: "cross-entry-verified-fact-chain",
-          focus: [...usedEntryIds],
-          sourceEntryIds: [...usedEntryIds],
+          focus: [...selectedEntries.keys()],
+          sourceEntryIds: [...selectedEntries.keys()],
           sourceFactIds: [...new Set([...selected.map(item => item.fact.id),
             ...alternativeExplanations.flatMap(group => group.alternatives.flatMap(item => [
               item.factId, item.causeEventFactId, item.effectEventFactId,

@@ -48,7 +48,7 @@
   ];
 
   versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
-  versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=lexicon-91");
+  versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=lexicon-92");
   versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=causal-valency-2");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-49");
   versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=complex-clauses-3");

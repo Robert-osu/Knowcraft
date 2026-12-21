@@ -275,7 +275,7 @@
   }
 
   const intentDispatcher = root.intentDispatcher.create({
-    onClarification(intent) {
+    onClarification(intent, context) {
       const missing = Array.isArray(intent.missingArguments) ? intent.missingArguments : [];
       const labels = missing.map(argument => {
         const role = argument.role === "object" ? "объект действия"
@@ -291,20 +291,27 @@
       const question = labels.length
         ? "Уточни, пожалуйста, " + labels.join(" и ") + subject + "."
         : "Уточни, пожалуйста, что именно нужно сделать.";
-      respond(question, { act: "question", topic: "intent-clarification" });
+      if (context.isCurrentRequest?.(context.requestId) !== false) {
+        respond(question, { act: "question", topic: "intent-clarification" });
+      }
       return { requested: labels };
     },
-    onUnresolved() {
-      respond("Пока не удалось определить намерение по исправленному сообщению. Скажи, пожалуйста, иначе.");
+    onUnresolved(_intent, context) {
+      if (context.isCurrentRequest?.(context.requestId) !== false) {
+        respond("Пока не удалось определить намерение по исправленному сообщению. Скажи, пожалуйста, иначе.");
+      }
       return { reason: "intent-unresolved" };
     },
-    onUnsupported(intent) {
-      respond("Я распознала действие «" + String(intent.predicate?.lemma || intent.action)
-        + "», но исполнитель для него пока не подключён.");
+    onUnsupported(intent, context) {
+      if (context.isCurrentRequest?.(context.requestId) !== false) {
+        respond("Я распознала действие «" + String(intent.predicate?.lemma || intent.action)
+          + "», но исполнитель для него пока не подключён.");
+      }
       return { action: intent.action };
     }
   });
-  intentDispatcher.register("respond_with_greeting", () => {
+  intentDispatcher.register("respond_with_greeting", (_intent, context) => {
+    if (context.isCurrentRequest?.(context.requestId) === false) return { skipped: true };
     respond("Привет! Чем могу помочь?", { act: "greeting", topic: "greeting" });
     return { response: "greeting" };
   }, { minimumCertainty: "medium" });
@@ -344,6 +351,7 @@
     try {
       const dispatch = await intentDispatcher.dispatch(analysis.intent, {
         requestId: detail.requestId ?? requestId,
+        isCurrentRequest: value => value === requestId,
         analysis
       });
       if (detail.requestId != null && detail.requestId !== requestId) return;

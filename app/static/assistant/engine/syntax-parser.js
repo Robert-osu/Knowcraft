@@ -221,7 +221,27 @@
     if (!verb) return null;
     const complements = [], consumed = new Set([verbIndex]);
     if (subject) for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
-    for (const frame of verb.complements || []) {
+    for(const frame of verb.complements||[]){
+      if(frame.category==="PP"){
+        const requiredCase=frame.case||"prepositional";
+        const choices=nps.filter(np=>np.grammaticalCase===requiredCase
+          &&(!subject||!overlaps(np,subject.start,subject.end))
+          &&![...consumed].some(tokenIndex=>overlaps(np,tokenIndex,tokenIndex)));
+        const selected=choices.find(np=>{
+          const prep=normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface);
+          const expected=normalize(frame.preposition||"");
+          const allowed=PREPOSITIONS[prep]||[];
+          const allomorph=expected==="в"&&prep==="во"||expected==="с"&&prep==="со"||expected==="о"&&prep==="об";
+          return np.start>verbIndex&&allowed.includes(requiredCase)&&(!expected||prep===expected||allomorph);
+        });
+        if(!selected)return null;
+        const prepText=String(tokens[selected.start-1]?.surface||tokens[selected.start-1]?.normalized||frame.preposition||"");
+        const prep=grammar.mkPrep(prepText,requiredCase),pp=prep&&grammar.mkPP(prep,selected.tree);
+        if(!pp)return null;
+        complements.push(pp);consumed.add(selected.start-1);
+        for(let index=selected.start;index<=selected.end;index++)consumed.add(index);
+        continue;
+      }
       if (frame.category === "VP") {
         let nested = null;
         for (let index = verbIndex + 1; index < tokens.length; index++) {
@@ -725,8 +745,9 @@
       const relativeLattice=sliceLattice(lattice,commaIndex+1,tokens.length),relativeResult=await parseSingle(relativeLattice,options);
       const relativeParse=relativeResult.parses?.[0],relativeTree=relativeParse?.tree,relativeVP=relativeTree?.clause?.predicate;
       if(mainTree?.category==="S"&&relativeTree?.category==="S"&&relativeVP?.category==="VP"&&relativeTree.clause?.subject?.category==="NP"){
-        const relativeIndex=(relativeVP.complements||[]).findIndex(item=>item?.relativePronoun);
-        const relativeNP=relativeIndex>=0?relativeVP.complements[relativeIndex]:null;
+        const relativeIndex=(relativeVP.complements||[]).findIndex(item=>item?.relativePronoun||(item?.category==="PP"&&item.phrase?.relativePronoun));
+        const relativeGap=relativeIndex>=0?relativeVP.complements[relativeIndex]:null;
+        const relativeNP=relativeGap?.relativePronoun?relativeGap:relativeGap?.category==="PP"?relativeGap.phrase:null;
         const relativeAgreement=relativeNP?.agreement||{};
         let target=null;
         const matches=np=>np?.category==="NP"&&(np.agreement?.number||"singular")===relativeAgreement.number
@@ -741,9 +762,11 @@
         if(!target&&matches(mainTree.clause.subject))target={kind:"subject",index:-1,np:mainTree.clause.subject};
         if(target&&relativeIndex>=0){
           const complements=(relativeVP.complements||[]).slice();
-          complements[relativeIndex]=grammar.mkRP();
+          if(relativeGap?.category==="PP")complements[relativeIndex]={...relativeGap,phrase:grammar.mkRP()};
+          else complements[relativeIndex]=grammar.mkRP();
           const predicate={...relativeVP,complements:Object.freeze(complements)};
-          const rcl=grammar.mkRCl(relativeTree.clause.subject,predicate,{kind:"relative-object",complementIndex:relativeIndex});
+          const relativePreposition=relativeGap?.category==="PP"?relativeGap.preposition?.text||null:null;
+          const rcl=grammar.mkRCl(relativeTree.clause.subject,predicate,{kind:"relative-object",complementIndex:relativeIndex,preposition:relativePreposition});
           const features=relativeTree.features||{};
           const tenseName=features.mood==="conditional"?"TCond":features.tense==="past"?"TPast":features.tense==="future"?"TFut":"TPres";
           const temp=grammar.mkTTAnt(grammar.mkTense(tenseName),grammar.mkAnteriority(features.anteriority==="anterior"?"AAnter":"ASimul"));

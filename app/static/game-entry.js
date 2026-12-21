@@ -48,7 +48,7 @@
   ];
 
   versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
-  versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=interjection-lexicon-1");
+  versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=imperative-transitive-1");
   versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=interjection-lexicon-1");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-48");
   versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=utterance-planner-5");
@@ -60,7 +60,7 @@
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-13");
-  versionedScripts.push("/static/assistant/engine/semantic-core.js?v=interjection-lexicon-1");
+  versionedScripts.push("/static/assistant/engine/semantic-core.js?v=imperative-transitive-1");
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=assistant-help-realization-3");

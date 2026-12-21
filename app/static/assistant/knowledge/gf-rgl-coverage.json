@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 129,
+  "version": 130,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -150,7 +150,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 66,
       "lexiconEntries": 128,
-      "lexiconVersion": 48,
+      "lexiconVersion": 49,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -258,7 +258,8 @@
       ],
       "valencyEntries": 35,
       "verbEntriesWithImperativePairs": 35,
-      "reflexiveVerbEntries": 4
+      "reflexiveVerbEntries": 4,
+      "verbEntriesWithReflexivityMetadata": 35
     }
   },
   "constructorBridge": {
@@ -1194,6 +1195,10 @@
     {
       "version": 123,
       "summary": "Promoted reflexive verb morphology after all seven current reflexive verbs had validated metadata and analysis preserved reflexivity across forms; mechanism ratio now 102/142."
+    },
+    {
+      "version": 123,
+      "correction": "Corrected reflexive lexeme count to four; all 35 verbs now have explicit reflexive metadata. Mechanism completion ratio unchanged."
     }
   ]
 }

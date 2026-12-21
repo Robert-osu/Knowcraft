@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 123,
+  "version": 125,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 97,
-      "partial": 45,
+      "implemented": 98,
+      "partial": 44,
       "missing": 0,
-      "weightedPercent": 84.15
+      "weightedPercent": 84.51
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -250,7 +250,12 @@
       "nounEntriesWithExplicitAnimacy": 46,
       "adjectiveEntriesWithShortForms": 16,
       "adjectiveEntriesWithComparisonForms": 15,
-      "regularEeComparativeEntries": 3
+      "regularEeComparativeEntries": 3,
+      "properNameInflectionPatterns": [
+        "common masculine/feminine given names",
+        "-ов/-ев/-ин/-ын surnames",
+        "adjectival -ский/-цкий/-ой/-ый/-ий surnames"
+      ]
     }
   },
   "constructorBridge": {
@@ -1166,6 +1171,10 @@
     {
       "version": 119,
       "summary": "Promoted seven fully wired noun phrase composition mechanisms after source-to-realizer audit; mechanism ratio now 97/142."
+    },
+    {
+      "version": 120,
+      "summary": "Promoted explicit proper-name case tables after validation and conservative productive given-name/surname patterns; mechanism ratio now 98/142."
     }
   ]
 }

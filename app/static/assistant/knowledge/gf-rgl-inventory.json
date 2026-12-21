@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 125,
+  "version": 126,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3481,7 +3481,7 @@
       "id": "noun-minor-cases",
       "label": "Локатив, партитив и звательный падеж",
       "status": "implemented",
-      "evidence": "morphology-engine.js follows Russian ResRus.noMinorCases exactly: singular Loc/Ptv/Voc default to Pre/Gen/Nom; plural Loc/Ptv/Voc default to Pre/Gen/Nom. Explicit singular overrides are supported and validated in paradigm.noun.minor; all forms participate in generation and lexical analysis."
+      "evidence": "morphology-engine.js supports locative, partitive and vocative through explicit paradigm.noun.minor tables; generateForms, featuresForForm and analyzeWord share the same minor-case path. Current lexicon has six licensed locatives, two partitives and four vocatives; missing forms return null rather than using ordinary prepositional/genitive forms."
     },
     {
       "id": "noun-gender-number-animacy",
@@ -3696,8 +3696,8 @@
     {
       "id": "minor-noun-case-paradigms",
       "label": "Поддержка локатива, партитива и вокатива в явных парадигмах",
-      "status": "partial",
-      "evidence": "morphology-engine.js validates and realizes explicit Loc/Ptv/Voc overrides; six noun entries (лес, дом, год, сад, снег, берег) have complete noun POS metadata, full six-case paradigms and licensed singular locative/partitive variants. Other irregular entries remain incomplete."
+      "status": "implemented",
+      "evidence": "Ten current noun lexemes carry explicit minor-case entries: locative (лес, дом, год, сад, снег, берег), partitive (лес, снег), vocative (мама, папа, друг, Бог). Validation requires valid case/number keys and non-empty forms; generation and analysis index them."
     },
     {
       "id": "verb-class-khotet6",
@@ -4859,6 +4859,17 @@
       "summary": "Promoted core noun declension and gender/number/animacy after all 48 current noun lexemes had validated class, gender and animacy metadata; six core cases are generated and analyzed through the same path.",
       "limitations": [
         "Irregular stem alternations, stress classes and minor locative/partitive/vocative forms remain separately partial."
+      ]
+    },
+    {
+      "version": 137,
+      "modules": [
+        "Minor noun cases",
+        "Locative/partitive/vocative paradigms"
+      ],
+      "summary": "Completed explicit minor-case support for current lexemes: six locatives, two partitives and four vocatives; added мама, папа, друг and Бог with full six-case paradigms and explicit vocatives. Promoted both minor-case mechanisms.",
+      "limitations": [
+        "Minor forms remain lexical, not productive: unlisted nouns do not receive guessed locative, partitive or vocative forms."
       ]
     }
   ]

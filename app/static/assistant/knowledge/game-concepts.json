@@ -218,6 +218,21 @@
       "default_targets": [
         "stone-cliff",
         "crystal-cluster"
+      ],
+      "semanticFrame": {
+        "eventTypes": [
+          "excavation",
+          "resource-extraction"
+        ],
+        "patientTypes": [
+          "solid-material",
+          "natural-resource"
+        ],
+        "outcome": "resource-acquired"
+      },
+      "resource_types": [
+        "crystal",
+        "rock"
       ]
     },
     {

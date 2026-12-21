@@ -347,12 +347,14 @@
           const adjective = await morphology?.inflect?.(String(member.value), { partOfSpeech: "adjective", ...features });
           form = most && adjective ? most + " " + adjective : null;
         } else if (!form && member.kind === "numeral-superlative") {
+          const parts = member.numeral?.ordinalParts;
           const forms = member.numeral?.ordinalForms;
-          const ordinal = forms?.[features.number === "plural" ? "plural" : features.gender]?.[grammaticalCase]
-            || forms?.[grammaticalCase] || null;
-          const most = await morphology?.inflect?.("самый", { partOfSpeech: "adjective", ...features });
-          const adjective = await morphology?.inflect?.(String(member.value), { partOfSpeech: "adjective", ...features });
-          form = ordinal && most && adjective ? [ordinal, most, adjective].join(" ") : null;
+          const ordinal = parts?.lemma
+            ? await morphology?.inflect?.(parts.lemma, { partOfSpeech:"adjective", ...features })
+            : forms?.[features.number === "plural" ? "plural" : features.gender]?.[grammaticalCase] || forms?.[grammaticalCase] || null;
+          const most = await morphology?.inflect?.("самый", { partOfSpeech:"adjective", ...features });
+          const adjective = await morphology?.inflect?.(String(member.value), { partOfSpeech:"adjective", ...features });
+          form = ordinal && most && adjective ? [parts?.prefix, ordinal, most, adjective].filter(Boolean).join(" ") : null;
         } else if (!form) {
           form = await morphology?.inflect?.(String(member.value), {
             partOfSpeech: "adjective", ...features, degree: "superlative"

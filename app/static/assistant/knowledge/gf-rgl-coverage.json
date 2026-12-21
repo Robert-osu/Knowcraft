@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 96,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=83",
+  "version": 97,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=84",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 345,
-      "partial": 4,
+      "implemented": 346,
+      "partial": 3,
       "missing": 0,
-      "weightedPercent": 99.43
+      "weightedPercent": 99.57
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 345,
-    "partial": 4,
+    "implemented": 346,
+    "partial": 3,
     "missing": 0,
-    "weightedPercent": 99.43
+    "weightedPercent": 99.57
   },
   "modules": {
     "total": 15,
@@ -950,6 +950,15 @@
         "Numeral"
       ],
       "summary": "Completed Decimal and fractional digit token constructors and decimal-scale coercions; corrected thousand/million/billion scale forms to the Russian RGL genitive singular."
+    },
+    {
+      "version": 97,
+      "modules": [
+        "Noun",
+        "Numeral",
+        "Morphology / Adjective"
+      ],
+      "summary": "Completed OrdNumeralSuperl with compositional ordinal numeral prefixes and inflected ordinal adjective forms; added the irregular third ordinal paradigm. Unsupported numeric ordinal compositions return unknown."
     }
   ]
 }

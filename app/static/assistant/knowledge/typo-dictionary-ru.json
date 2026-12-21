@@ -1,5 +1,5 @@
 {
-  "version": 28,
+  "version": 29,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -1211,6 +1211,48 @@
       "gender": "neuter",
       "nounClass": "neuter-o",
       "category": "collective"
+    },
+    {
+      "lemma": "третий",
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "третий",
+              "genitive": "третьего",
+              "dative": "третьему",
+              "accusative": "третий",
+              "instrumental": "третьим",
+              "prepositional": "третьем"
+            },
+            "feminine": {
+              "nominative": "третья",
+              "genitive": "третьей",
+              "dative": "третьей",
+              "accusative": "третью",
+              "instrumental": "третьей",
+              "prepositional": "третьей"
+            },
+            "neuter": {
+              "nominative": "третье",
+              "genitive": "третьего",
+              "dative": "третьему",
+              "accusative": "третье",
+              "instrumental": "третьим",
+              "prepositional": "третьем"
+            },
+            "plural": {
+              "nominative": "третьи",
+              "genitive": "третьих",
+              "dative": "третьим",
+              "accusative": "третьих",
+              "instrumental": "третьими",
+              "prepositional": "третьих"
+            }
+          }
+        }
+      }
     }
   ],
   "morphologySchema": {

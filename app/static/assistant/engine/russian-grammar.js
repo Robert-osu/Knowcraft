@@ -207,6 +207,47 @@
   }
   function numeralAgreement(value){const n=Math.abs(Number(value))%100,last=n%10;return n>=11&&n<=14?"plural":last===1?"singular":"plural";}
   function mkNum(value) { const number=Number(value);return Number.isSafeInteger(number)&&number>=0&&number<=999999999999?node("Num",{value:number,number:numeralAgreement(number),surface:renderRussianCardinal(number)}):null; }
+  const ORDINAL_LEMMAS = Object.freeze({
+    1:"первый",2:"второй",3:"третий",4:"четвёртый",5:"пятый",6:"шестой",7:"седьмой",8:"восьмой",9:"девятый",10:"десятый",
+    11:"одиннадцатый",12:"двенадцатый",13:"тринадцатый",14:"четырнадцатый",15:"пятнадцатый",16:"шестнадцатый",17:"семнадцатый",18:"восемнадцатый",19:"девятнадцатый",
+    20:"двадцатый",30:"тридцатый",40:"сороковой",50:"пятидесятый",60:"шестидесятый",70:"семидесятый",80:"восьмидесятый",90:"девяностый",
+    100:"сотый",200:"двухсотый",300:"трёхсотый",400:"четырёхсотый",500:"пятисотый",600:"шестисотый",700:"семисотый",800:"восьмисотый",900:"девятисотый",
+    1000:"тысячный",1000000:"миллионный",1000000000:"миллиардный"
+  });
+  const ORDINAL_SCALE_MULTIPLIERS = Object.freeze({2:"двух",3:"трёх",4:"четырёх",5:"пяти",6:"шести",7:"семи",8:"восьми",9:"девяти",10:"десяти",11:"одиннадцати",12:"двенадцати",13:"тринадцати",14:"четырнадцати",15:"пятнадцати",16:"шестнадцати",17:"семнадцати",18:"восемнадцати",19:"девятнадцати",20:"двадцати"});
+  function ordinalScaleNoun(group, scale) {
+    const lastTwo=group%100,last=group%10;
+    const form=last===1&&lastTwo!==11?"one":last>=2&&last<=4&&!(lastTwo>=12&&lastTwo<=14)?"few":"many";
+    const forms=scale===1000?{one:"тысяча",few:"тысячи",many:"тысяч"}:scale===1000000?{one:"миллион",few:"миллиона",many:"миллионов"}:{one:"миллиард",few:"миллиарда",many:"миллиардов"};
+    return forms[form];
+  }
+  function renderRussianOrdinalParts(value) {
+    const n=Number(value);
+    if(!Number.isSafeInteger(n)||n<1||n>999999999999)return null;
+    if(ORDINAL_LEMMAS[n])return{prefix:"",lemma:ORDINAL_LEMMAS[n]};
+    for(const scale of [1000000000,1000000,1000]){
+      if(n<scale)continue;
+      const group=Math.floor(n/scale),remainder=n%scale;
+      if(remainder===0){
+        const scaleLemma=ORDINAL_LEMMAS[scale];
+        if(group===1)return{prefix:"",lemma:scaleLemma};
+        const multiplier=ORDINAL_SCALE_MULTIPLIERS[group];
+        return multiplier?{prefix:"",lemma:multiplier+scaleLemma}:null;
+      }
+      const scalePhrase=group===1
+        ? ordinalScaleNoun(group,scale)
+        : renderRussianCardinal(group,scale===1000?"feminine":"masculine")+" "+ordinalScaleNoun(group,scale);
+      const tail=renderRussianOrdinalParts(remainder);
+      return tail?{prefix:[scalePhrase,tail.prefix].filter(Boolean).join(" "),lemma:tail.lemma}:null;
+    }
+    const remainder=n%100;
+    if(remainder===0)return null;
+    const prefixValue=n-remainder;
+    const tail=renderRussianOrdinalParts(remainder);
+    const prefix=prefixValue?renderRussianCardinal(prefixValue):"";
+    return tail?{prefix:[prefix,tail.prefix].filter(Boolean).join(" "),lemma:tail.lemma}:null;
+  }
+
   function mkNumeralConstructor(name,...args){
     const val=x=>x&&typeof x==="object"?x.value??x.number??null:Number.isFinite(Number(x))?Number(x):null;
     const wrap=(category,value,extra={})=>value==null?null:node(category,{value,...extra,surface:extra.surface||(["Sub10","Sub100","Sub1000","Sub1000000","Sub1000000000","Sub1000000000000","Numeral"].includes(category)?renderRussianCardinal(value):String(value))});
@@ -233,7 +274,7 @@
       const decimalSurface=String(args[0]?.surface??a)+" "+scale;
       return wrap(name==="pot3decimal"?"Sub1000000":name==="pot4decimal"?"Sub1000000000":"Sub1000000000000",a*factor,{decimal:true,surface:decimalSurface});
     }
-    if(name==="num")return wrap("Numeral",a,{surface:args[0]?.decimal?args[0]?.surface:renderRussianCardinal(a)});
+    if(name==="num")return wrap("Numeral",a,{surface:args[0]?.decimal?args[0]?.surface:renderRussianCardinal(a),ordinalParts:args[0]?.decimal?null:renderRussianOrdinalParts(a)});
     return null;
   }
 
@@ -331,14 +372,14 @@
   function mkOrdNumeral(value) { return mkOrd("numeral", value); }
   function mkOrdSuperl(adjective) { return adjective?.category === "A" ? mkOrd("superlative", adjective) : null; }
   function mkOrdNumeralSuperl(numeral, adjective) {
-    if (numeral?.category !== "Numeral" || adjective?.category !== "A") return null;
+    if (numeral?.category !== "Numeral" || adjective?.category !== "A" || !numeral.ordinalParts) return null;
     return node("Ord", {
       kind: "numeral-superlative",
       value: adjective.lemma,
       numeral: Object.freeze({
         value: numeral.value,
         surface: numeral.surface || numeral.text || null,
-        ordinalForms: numeral.ordinalForms || null
+        ordinalParts: numeral.ordinalParts
       })
     });
   }
@@ -524,17 +565,15 @@
           if (!most || !adjective) return null;
           pieces.push(most, adjective);
         } else if (ordinal.kind === "numeral-superlative" && ordinal.value) {
+          const parts = ordinal.numeral?.ordinalParts;
           const forms = ordinal.numeral?.ordinalForms;
-          const ordinalForm = forms?.[number === "plural" ? "plural" : gender]?.[grammaticalCase]
-            || forms?.[grammaticalCase] || null;
-          const most = await root.morphologyEngine?.inflect?.("самый", {
-            partOfSpeech: "adjective", case: grammaticalCase, number, gender, animate
-          });
-          const adjective = await root.morphologyEngine?.inflect?.(String(ordinal.value), {
-            partOfSpeech: "adjective", case: grammaticalCase, number, gender, animate
-          });
+          const ordinalForm = parts?.lemma
+            ? await root.morphologyEngine?.inflect?.(parts.lemma, { partOfSpeech:"adjective", case:grammaticalCase, number, gender, animate })
+            : forms?.[number === "plural" ? "plural" : gender]?.[grammaticalCase] || forms?.[grammaticalCase] || null;
+          const most = await root.morphologyEngine?.inflect?.("самый", { partOfSpeech:"adjective", case:grammaticalCase, number, gender, animate });
+          const adjective = await root.morphologyEngine?.inflect?.(String(ordinal.value), { partOfSpeech:"adjective", case:grammaticalCase, number, gender, animate });
           if (!ordinalForm || !most || !adjective) return null;
-          pieces.push(ordinalForm, most, adjective);
+          pieces.push(...[parts?.prefix, ordinalForm, most, adjective].filter(Boolean));
         } else return null;
       }
       return pieces.join(" ");

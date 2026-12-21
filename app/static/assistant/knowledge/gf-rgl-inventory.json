@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 79,
+  "version": 80,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -709,8 +709,9 @@
           "kind": "fun",
           "name": "OrdNumeralSuperl",
           "signature": "Numeral -> A -> Ord",
-          "status": "partial",
-          "method": "mkOrdNumeralSuperl"
+          "status": "implemented",
+          "method": "mkOrdNumeralSuperl",
+          "evidence": "Numeral constructors now carry ordinalParts (prefix + ordinal adjective lemma) for supported integer ranges; OrdNumeralSuperl realizes the ordinal adjective by case/gender/number, then adds the agreement-inflected long superlative and adjective. Unsupported ordinal numeric patterns return unknown rather than a cardinal fallback."
         },
         {
           "kind": "fun",

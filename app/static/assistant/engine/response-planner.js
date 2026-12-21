@@ -42,9 +42,10 @@
       && conflicts.length > 0 && answer.text);
     const hasHypothesisGrounding = Boolean(validHypotheses.length && answer.text
       && validHypotheses.every(item => item.basisFactIds.every(id => provenance.includes(id))));
-    const status = answer.epistemicStatus
-      || (conflicting ? "conflicting" : attributed ? "attributed" : supported ? "supported"
-        : hasHypothesisGrounding ? "hypothesis" : verified ? "verified" : "unknown");
+    const status = conflicting ? "conflicting"
+      : hasHypothesisGrounding ? "hypothesis"
+        : attributed ? "attributed" : supported ? "supported"
+          : answer.epistemicStatus || (verified ? "verified" : "unknown");
     return {
       status,
       provenance,

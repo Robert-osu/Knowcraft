@@ -154,8 +154,12 @@
     const verifiedEntrySource = answerPlan.type === "verified-entry"
       && result?.entry?.verification?.status === "verified"
       && answerPlan.sourceEntryId === result.entry.id;
+    const verifiedRuntimeSource = answerPlan.type === "live-world-snapshot"
+      && result?.knowledgeEvidence?.decision === "answer"
+      && answerPlan.snapshot?.ready === true;
     const contentKind = dialogueClaim ? "attributed-dialogue-claim"
-      : answerPlan.type === "verified-entry" ? "verified-knowledge-entry"
+      : verifiedRuntimeSource ? "verified-runtime-snapshot"
+        : answerPlan.type === "verified-entry" ? "verified-knowledge-entry"
         : claims.some(claim => claim.predicate || claim.subject || claim.subjectNodeId)
           ? "grounded-proposition-set" : "source-fact-reference-set";
     const factIds = [...new Set([
@@ -192,15 +196,15 @@
       },
       grounding: {
         status: unverified ? "unverified"
-          : (verifiedClaimCount || verifiedEntrySource) ? "verified"
+          : (verifiedClaimCount || verifiedEntrySource || verifiedRuntimeSource) ? "verified"
             : factIds.length ? "referenced-only" : "not-available",
         factIds,
         provenance: provenance.slice(),
         validation: answer.validation || null
       },
       contextPolicy: {
-        mayPresentAsFact: !unverified && (verifiedClaimCount > 0 || verifiedEntrySource),
-        requiresUncertaintyFraming: unverified || (verifiedClaimCount === 0 && !verifiedEntrySource)
+        mayPresentAsFact: !unverified && (verifiedClaimCount > 0 || verifiedEntrySource || verifiedRuntimeSource),
+        requiresUncertaintyFraming: unverified || (verifiedClaimCount === 0 && !verifiedEntrySource && !verifiedRuntimeSource)
       }
     };
   }

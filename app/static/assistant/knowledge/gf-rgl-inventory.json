@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 95,
+  "version": 96,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3588,8 +3588,8 @@
     {
       "id": "numeral-formation",
       "label": "Количественные числительные, разряды и составные формы",
-      "status": "partial",
-      "evidence": "russian-grammar.js (ограниченный диапазон)"
+      "status": "implemented",
+      "evidence": "russian-grammar.js: cardinal composition covers 0..999,999,999,999; token-level inflection covers units, teens, tens, hundreds and thousand/million/billion scales in all six cases, including animate accusative variants. NumeralCN agreement distinguishes nominative/accusative paucal genitive-singular from animate genitive-plural and oblique plural agreement. Determiner and CN paths share the inflector."
     },
     {
       "id": "numeral-case-agreement",
@@ -4555,6 +4555,16 @@
       "version": 106,
       "correction": "QA correction: six noun entries added in package 106 now explicitly declare partOfSpeech=noun so they enter noun generation and analysis; previous entries had paradigm data but were not routed through the noun branch.",
       "impact": "No mechanism status change; lexical dictionary counters synchronized."
+    },
+    {
+      "version": 111,
+      "modules": [
+        "Numeral"
+      ],
+      "summary": "Added token-level declension of cardinal numerals across units, teens, tens, hundreds and scale nouns; applied it to DetQuant and numeral CN realization, correcting animate accusative agreement.",
+      "limitations": [
+        "Decimal and digit-string numeral declension remain separately represented; ordinal formation and all rare numerical lexical variants are outside this mechanism."
+      ]
     }
   ]
 }

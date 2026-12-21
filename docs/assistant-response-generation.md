@@ -218,7 +218,7 @@ The previous `factRealizer.realizeConceptComparison()` template implementation h
 
 For the exact fact IDs cited by an answer, the service combines the existing reliability assessment with the per-record quality profiles. The response planner can explain:
 
-- how many accepted independent source groups support or refute a fact, and the assessor's existing weighted strengths on both sides;
+- how many accepted declared independence groups support or refute a fact, and the assessor's existing weighted strengths on both sides; these groups are not independently proven to be unrelated sources;
 - whether the available record is one-sided, has pending evidence, contains expired/not-yet-valid evidence, or is due for review;
 - whether directness, collection method or source traceability are undocumented;
 - which counterevidence or additional metadata is not present in the currently available graph.

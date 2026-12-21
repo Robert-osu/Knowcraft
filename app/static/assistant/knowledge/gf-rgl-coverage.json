@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 157,
+  "version": 158,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -150,7 +150,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 74,
       "lexiconEntries": 175,
-      "lexiconVersion": 55,
+      "lexiconVersion": 56,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -1319,6 +1319,10 @@
     {
       "version": 148,
       "summary": "Expanded feminine surname class inference and family plural forms; proper-name mechanism remains partial and overall completion ratio is unchanged."
+    },
+    {
+      "version": 149,
+      "summary": "Expanded explicit participle derivation data for nine derived forms across six verbs; mechanism completion ratio unchanged."
     }
   ]
 }

@@ -228,29 +228,50 @@
     async function expand(frameIndex, complements, consumed) {
       if (results.length >= maxCandidates) return;
       if (frameIndex >= frames.length) {
-        const branchConsumed = new Set(consumed), adverbials = [];
-        for (let index = 0; index < tokens.length; index++) {
-          if (branchConsumed.has(index)) continue;
-          const readingAdverb = candidateSets[index].find(item => item.partOfSpeech === "adverb");
-          if (readingAdverb) {
-            const adverb = grammar.mkAdv(readingAdverb.lemma);
-            if (adverb) { adverbials.push(adverb); branchConsumed.add(index); }
-          } else {
-            const surface = normalize(tokens[index]?.normalized || tokens[index]?.surface);
-            if (PREPOSITIONS[surface]) {
-              const possibleNP = nps.find(np => np.start === index + 1 && (PREPOSITIONS[surface] || []).includes(np.grammaticalCase)
-                && ![...branchConsumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex)));
-              if (possibleNP) {
-                const prep = grammar.mkPrep(surface, possibleNP.grammaticalCase), pp = prep && grammar.mkPP(prep, possibleNP.tree);
-                if (pp) { adverbials.push(pp); branchConsumed.add(index); for (let j = possibleNP.start; j <= possibleNP.end; j++) branchConsumed.add(j); }
-              }
-            }
-          }
-        }
         const features = { tense: reading.features?.tense || "present", mood: "indicative", polarity: "positive",
           ...(reading.features?.aspect ? { aspect: reading.features.aspect } : {}) };
-        const phrase = grammar.mkVP(verb, complements, { features, adverbials });
-        if (phrase) results.push({ tree: phrase, consumed: branchConsumed, verb, features });
+
+        async function attachAdverbials(index, adverbials, branchConsumed) {
+          if (results.length >= maxCandidates) return;
+          while (index < tokens.length && branchConsumed.has(index)) index++;
+          if (index >= tokens.length) {
+            const phrase = grammar.mkVP(verb, complements, { features, adverbials });
+            if (phrase) results.push({ tree: phrase, consumed: new Set(branchConsumed), verb, features });
+            return;
+          }
+
+          const surface = normalize(tokens[index]?.normalized || tokens[index]?.surface);
+          const adjunctChoices = [];
+          for (const adverbReading of candidateSets[index].filter(item => item.partOfSpeech === "adverb")) {
+            const adverb = grammar.mkAdv(adverbReading.lemma);
+            if (adverb) adjunctChoices.push({ tree: adverb, consumed: [index] });
+          }
+          if (PREPOSITIONS[surface]) {
+            const ppChoices = nps.filter(np => np.start === index + 1
+              && (PREPOSITIONS[surface] || []).includes(np.grammaticalCase)
+              && ![...branchConsumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex)))
+              .sort((left, right) => right.score - left.score || left.end - right.end);
+            for (const possibleNP of ppChoices) {
+              const prep = grammar.mkPrep(surface, possibleNP.grammaticalCase);
+              const pp = prep && grammar.mkPP(prep, possibleNP.tree);
+              if (!pp) continue;
+              adjunctChoices.push({ tree: pp,
+                consumed: [index, ...Array.from({ length: possibleNP.end - possibleNP.start + 1 }, (_, offset) => possibleNP.start + offset)] });
+            }
+          }
+
+          // Prefer complete adjunct attachments; the bounded result cap prevents runaway branching.
+          for (const choice of adjunctChoices) {
+            const nextConsumed = new Set(branchConsumed);
+            for (const tokenIndex of choice.consumed) nextConsumed.add(tokenIndex);
+            await attachAdverbials(index + 1, [...adverbials, choice.tree], nextConsumed);
+            if (results.length >= maxCandidates) return;
+          }
+          // Keep the alternative in which this token is not an adjunct.
+          await attachAdverbials(index + 1, adverbials, branchConsumed);
+        }
+
+        await attachAdverbials(0, [], new Set(consumed));
         return;
       }
 

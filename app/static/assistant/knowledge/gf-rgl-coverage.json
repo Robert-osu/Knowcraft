@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 220,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=110",
+  "version": 221,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=111",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1555,6 +1555,10 @@
     {
       "version": 201,
       "summary": "Relative-object attachment now retains bounded main/relative clause alternatives and compatible antecedent positions rather than choosing the first pair; gap discovery and global attachment ambiguity remain limited."
+    },
+    {
+      "version": 202,
+      "summary": "Relative-adverbial parsing now preserves bounded main/relative clause alternatives and multiple antecedent candidates, prioritizing typed lexical heads; antecedent typing remains heuristic and aggregate mechanism coverage is unchanged."
     }
   ],
   "auditCorrections": [

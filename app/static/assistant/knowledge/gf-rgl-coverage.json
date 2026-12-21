@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 107,
+  "version": 108,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 78,
-      "partial": 64,
+      "implemented": 79,
+      "partial": 63,
       "missing": 0,
-      "weightedPercent": 77.46
+      "weightedPercent": 77.82
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -148,9 +148,9 @@
       "missing": 0
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 43,
-      "lexiconEntries": 104,
-      "lexiconVersion": 37,
+      "entriesWithExplicitParadigms": 49,
+      "lexiconEntries": 110,
+      "lexiconVersion": 38,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -224,7 +224,13 @@
         "totalAdjectiveEntries": 29,
         "method": "explicit short neuter form only",
         "derivedReadingIndexed": true
-      }
+      },
+      "explicitMinorCaseEntries": 6,
+      "supportedNounParadigmFeatures": [
+        "validated explicit singular Loc/Ptv/Voc overrides",
+        "per-number/per-case stem alternations",
+        "stressed/unstressed ending variants for supported stress schemas"
+      ]
     }
   },
   "constructorBridge": {
@@ -1076,6 +1082,10 @@
     {
       "version": 105,
       "summary": "Adverb derivation now uses one explicit lexical short-neuter path across generation and analysis; singular accusative adjective animacy is consistently enumerated. No mechanism status changed."
+    },
+    {
+      "version": 106,
+      "summary": "Implemented Russian GF default minor-case mapping and explicit overrides; promoted noun-minor-cases. Mechanism ratio changes from 78/142 to 79/142; weighted coverage recomputed."
     }
   ]
 }

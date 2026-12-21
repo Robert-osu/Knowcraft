@@ -698,7 +698,9 @@
             for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
               const vpResult=vpResults[candidateIndex],clause=grammar.mkCl(subject.tree,vpResult.tree);
               const question=clause&&grammar.mkQuestCl(clause),tense=tenseAndPolarity(reading.features);
-              const tree=question&&tense?grammar.mkUseQCl(tense.temp,tense.polarity,question):null;
+              const negative=reading.features?.polarity==="negative"||[...vpResult.consumed].some(index=>words[index]==="не");
+              const polarity=grammar.mkPolarity(negative?"PNeg":"PPos");
+              const tree=question&&tense&&polarity?grammar.mkUseQCl(tense.temp,polarity,question):null;
               if(!tree)continue;
               const consumed=new Set([...vpResult.consumed,...Array.from({length:subject.end-subject.start+1},(_,offset)=>subject.start+offset)]);
               const ordered=[...consumed].sort((a,b)=>a-b);

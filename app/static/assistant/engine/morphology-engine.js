@@ -49,7 +49,7 @@
   }
   function validateLexicalEntry(entry) {
     if(!entry||typeof entry!=="object"||!norm(entry.lemma))return{valid:false,reason:"lemma-required"};
-    if(!["noun","adjective","verb","pronoun","interjection"].includes(entry.partOfSpeech))return{valid:false,reason:"unsupported-part-of-speech"};
+    if(!["noun","adjective","verb","pronoun","interjection","adverb"].includes(entry.partOfSpeech))return{valid:false,reason:"unsupported-part-of-speech"};
     if(entry.partOfSpeech==="interjection"){
       const forms=entry.paradigm?.interjection?.forms;
       if(forms!==undefined&&(!Array.isArray(forms)||forms.some(value=>typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-interjection-forms"};
@@ -823,6 +823,8 @@
       for(const form of [entry.paradigm?.adjective?.comparative,entry.paradigm?.adjective?.superlative,entry.comparative,entry.superlative])if(form)forms.add(norm(form));
       const short=entry.paradigm?.adjective?.short||entry.shortForms||{};
       for(const value of Object.values(short))if(typeof value==="string")forms.add(norm(value));
+    } else if(entry.partOfSpeech==="adverb"){
+      for(const form of entry.paradigm?.adverb?.forms||[entry.lemma])forms.add(norm(form));
     } else if(entry.partOfSpeech==="verb"){
       for(const person of [1,2,3])for(const number of ["singular","plural"]){
         const value=verb(entry,{person,number,tense:"present"});if(value)forms.add(value);
@@ -1023,6 +1025,11 @@
       if(entry.partOfSpeech==="interjection"){
         for(const form of entry.paradigm?.interjection?.forms||[entry.lemma]){
           add(form,{partOfSpeech:"interjection",form:"invariant"});
+        }
+      }
+      if(entry.partOfSpeech==="adverb"){
+        for(const form of entry.paradigm?.adverb?.forms||[entry.lemma]){
+          add(form,{partOfSpeech:"adverb",form:"invariant"});
         }
       }
       if(entry.partOfSpeech==="verb"){

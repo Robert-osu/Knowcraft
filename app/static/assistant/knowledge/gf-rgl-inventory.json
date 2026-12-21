@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 67,
+  "version": 68,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3345,64 +3345,73 @@
           "kind": "fun",
           "name": "GivenName",
           "signature": "GN -> NP",
-          "status": "partial",
-          "method": "mkGivenName"
+          "status": "implemented",
+          "method": "mkGivenName",
+          "evidence": "GivenName converts GN into an animate NP and retains the supplied proper-name case paradigm; realizeNP selects the exact requested case and returns unknown when that form is absent."
         },
         {
           "kind": "fun",
           "name": "MaleSurname",
           "signature": "SN -> NP",
-          "status": "partial",
-          "method": "mkMaleSurname"
+          "status": "implemented",
+          "method": "mkMaleSurname",
+          "evidence": "MaleSurname selects the male surname paradigm from SN and creates an animate singular masculine NP; realization uses explicit case forms."
         },
         {
           "kind": "fun",
           "name": "FemaleSurname",
           "signature": "SN -> NP",
-          "status": "partial",
-          "method": "mkFemaleSurname"
+          "status": "implemented",
+          "method": "mkFemaleSurname",
+          "evidence": "FemaleSurname selects the female surname paradigm from SN and creates an animate singular feminine NP; realization uses explicit case forms."
         },
         {
           "kind": "fun",
           "name": "PlSurname",
           "signature": "SN -> NP",
-          "status": "partial",
-          "method": "mkPlSurname"
+          "status": "implemented",
+          "method": "mkPlSurname",
+          "evidence": "PlSurname selects the plural surname paradigm from SN and creates an animate plural NP; realization uses explicit plural case forms."
         },
         {
           "kind": "fun",
           "name": "FullName",
           "signature": "GN -> SN -> NP",
-          "status": "partial",
-          "method": "mkFullName"
+          "status": "implemented",
+          "method": "mkFullName",
+          "evidence": "FullName composes given-name and sex-appropriate surname forms case by case; realizeNP emits only forms explicitly present in the composed paradigm."
         },
         {
           "kind": "fun",
           "name": "UseLN",
           "signature": "LN -> NP",
-          "status": "partial",
-          "method": "mkUseLN"
+          "status": "implemented",
+          "method": "mkUseLN",
+          "evidence": "UseLN converts LN into a location NP with gender/number/animacy and the supplied case paradigm; adjective modifiers are realized with agreement."
         },
         {
           "kind": "fun",
           "name": "PlainLN",
           "signature": "LN -> NP",
-          "status": "partial",
-          "method": "mkPlainLN"
+          "status": "implemented",
+          "method": "mkPlainLN",
+          "evidence": "PlainLN delegates to the same typed location-NP path as UseLN."
         },
         {
           "kind": "fun",
           "name": "InLN",
           "signature": "LN -> Adv",
-          "status": "partial",
-          "method": "mkInLN"
+          "status": "implemented",
+          "method": "mkInLN",
+          "evidence": "InLN constructs a prepositional adverbial using the location's configured preposition and governed case; realization delegates to realizePP."
         },
         {
           "kind": "fun",
           "name": "AdjLN",
           "signature": "AP -> LN -> LN",
-          "status": "partial",
-          "method": "mkAdjLN"
+          "status": "implemented",
+          "method": "mkAdjLN",
+          "evidence": "AdjLN preserves the location paradigm and attaches an AP; realizeNP realizes the adjective phrase with the location's gender/number and requested case."
         }
       ],
       "nativeStatus": "partial",

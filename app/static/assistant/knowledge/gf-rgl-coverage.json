@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 84,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=70",
+  "version": 85,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=71",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 288,
-      "partial": 61,
+      "implemented": 297,
+      "partial": 52,
       "missing": 0,
-      "weightedPercent": 91.26
+      "weightedPercent": 92.55
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 288,
-    "partial": 61,
+    "implemented": 297,
+    "partial": 52,
     "missing": 0,
-    "weightedPercent": 91.26
+    "weightedPercent": 92.55
   },
   "modules": {
     "total": 15,
@@ -856,6 +856,13 @@
         "Numeral"
       ],
       "summary": "Completed integer cardinal numeral constructors from digits through compound magnitudes up to 999,999,999,999. Decimal-scale constructors and decimal-to-Numeral conversion remain partial; oblique numeral+noun inflection remains a separate morphology limitation."
+    },
+    {
+      "version": 85,
+      "modules": [
+        "Names"
+      ],
+      "summary": "Completed the data-driven proper-name and location-name constructors. The bridge preserves supplied declension paradigms and refuses to invent missing oblique forms."
     }
   ]
 }

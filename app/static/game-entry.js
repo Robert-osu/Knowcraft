@@ -51,7 +51,7 @@
   versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=lexicon-74");
   versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=interrogative-pronouns-1");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-48");
-  versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=communicative-realizer-1");
+  versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=concept-comparison-1");
   versionedScripts.push("/static/assistant/engine/communicative-content-planner.js?v=content-first-4");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-36");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
@@ -65,10 +65,10 @@
   versionedScripts.push("/static/assistant/engine/intent-dispatcher.js?v=route-notice-2");
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
-  versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=concept-comparison-1");
+  versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=concept-comparison-removed-1");
   versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=disabled-canned-replies-1");
   versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
-  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=content-first-4");
+  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=gf-comparison-1");
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=content-first-4");
   versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-2");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");

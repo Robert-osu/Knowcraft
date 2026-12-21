@@ -862,9 +862,24 @@
       ).map(r => r.role).sort().join("|"));
       const role = roleSets.length && roleSets.every(r => r === roleSets[0]) ? roleSets[0] : "";
       const candidates = token.candidates.filter(c => {
-        if (role === "predicate") return c.partOfSpeech === "verb";
-        if (role === "subject") return ["noun", "pronoun"].includes(c.partOfSpeech)
-          && ((c.features?.cases || [c.features?.case]).includes("nominative"));
+        // A role can span modifiers as well as its head. Only constrain the
+        // head when the parser explicitly identifies it by lemma.
+        const heads = bestParses.map(p => (p.roles || []).find(r =>
+          r.role === role && r.tokenStart <= token.index && r.tokenEnd >= token.index && r.lemma
+        )).filter(Boolean);
+        if (!heads.length || heads.length !== bestParses.length ||
+            !heads.every(h => h.lemma === heads[0].lemma)) return true;
+        const head = heads[0];
+        const sameLemma = String(c.lemma || "").toLowerCase().replace(/ё/g, "е") ===
+          String(head.lemma).toLowerCase().replace(/ё/g, "е");
+        // A multi-token role's lemma describes its head, not every modifier.
+        if (head.tokenStart !== head.tokenEnd) return true;
+        if (role === "predicate") return c.partOfSpeech === "verb" && sameLemma;
+        if (role === "subject") {
+          const cases = c.features?.cases || (c.features?.case ? [c.features.case] : []);
+          return ["noun", "pronoun"].includes(c.partOfSpeech) && sameLemma &&
+            (!cases.length || cases.includes("nominative"));
+        }
         return true;
       });
       return { index: token.index, role: role || null,
@@ -883,7 +898,9 @@
     const causalClaim = await detectExplicitCausalClaim(tokens, text);
     const stopDirective = detectStandaloneStopDirective(tokens);
     const isStandaloneGreeting = !stopDirective && tokens.length === 1
-      && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection");
+      && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection"
+        && ["привет", "здравствуй", "здравствуйте", "здорова", "хай"].includes(
+          String(candidate.lemma || "").toLowerCase().replace(/ё/g, "е")));
     const imperativeSyntax = await buildImperativeObjectUtterance(tokens);
     const gameDirective = stopDirective ? null : await detectStandaloneGameDirective(tokens);
 

@@ -558,66 +558,76 @@
         }
       }
     }
-    if (interrogativeAdverb) {
-      const interrogative = interrogativeAdverb;
-      if (!interrogative) return null;
-      for (let verbIndex = whPrefixLength; verbIndex < tokens.length; verbIndex++) {
-        for (const reading of candidateSets[verbIndex]) {
-          if (!finiteVerbReading(reading)) continue;
-          const subjects = nps.filter(np => np.grammaticalCase === "nominative")
-            .map(np => ({ ...np, agreement: agreementScore(np, reading.features) }))
-            .filter(np => np.agreement > -1)
-            .sort((left, right) => right.agreement - left.agreement || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex));
-          for (const subject of subjects.slice(0, 4)) {
-            const vpResult = await parseVerbFrame(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options);
-            if (!vpResult) continue;
-            const clause = grammar.mkCl(subject.tree, vpResult.tree);
-            const question = clause && grammar.mkQuestIAdv(interrogative, clause);
-            const tense = tenseAndPolarity(reading.features);
-            const tree = question && tense ? grammar.mkUseQCl(tense.temp, tense.polarity, question) : null;
-            if (!tree) continue;
-            const consumed = new Set([...vpResult.consumed, ...Array.from({ length: whPrefixLength }, (_, index) => index)]);
-            const unconsumed = tokens.map((_, index) => index).filter(index => !consumed.has(index));
-            const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
-            return { type: "SyntaxParse", version: 1, status: unconsumed.length ? "partial" : "parsed",
-              parses: [{ id: "wh-adverb-" + first, score: consumed.size / tokens.length, tree, surface: surface || null,
-                roles: [{ role: "interrogative-adverb", tokenStart: 0, tokenEnd: whPrefixLength - 1 },
-                  { role: "subject", tokenStart: subject.start, tokenEnd: subject.end },
-                  { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex },
-                  ...[...vpResult.consumed].filter(index => index !== verbIndex && (index < subject.start || index > subject.end)).map(index => ({ role: "complement-or-adverbial", tokenStart: index, tokenEnd: index }))],
-                consumedTokenIndexes: [...consumed].sort((a,b)=>a-b), unconsumedTokenIndexes: unconsumed }],
-              diagnostics: unconsumed.length ? ["wh-question-partial"] : [], latticeVersion: lattice.version };
+    const finishWhParses=(results,diagnostic)=>{
+      if(!results.length)return null;
+      const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
+      const parses=results.sort((left,right)=>right.score-left.score).slice(0,maxParses);
+      const complete=parses.some(item=>!item.unconsumedTokenIndexes.length);
+      return{type:"SyntaxParse",version:1,status:complete?"parsed":"partial",parses,
+        diagnostics:complete?[]:[diagnostic],latticeVersion:lattice.version};
+    };
+    if(interrogativeAdverb){
+      const interrogative=interrogativeAdverb,results=[],seen=new Set();
+      for(let verbIndex=whPrefixLength;verbIndex<tokens.length;verbIndex++){
+        for(const reading of candidateSets[verbIndex]){
+          if(!finiteVerbReading(reading))continue;
+          const subjects=nps.filter(np=>np.grammaticalCase==="nominative")
+            .map(np=>({...np,agreement:agreementScore(np,reading.features)}))
+            .filter(np=>np.agreement>-1)
+            .sort((left,right)=>right.agreement-left.agreement||Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex));
+          for(const subject of subjects.slice(0,4)){
+            const vpResults=await parseVerbFrames(reading,verbIndex,lattice,tokens,candidateSets,nps,subject,grammar,morphology,options);
+            for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
+              const vpResult=vpResults[candidateIndex],clause=grammar.mkCl(subject.tree,vpResult.tree);
+              const question=clause&&grammar.mkQuestIAdv(interrogative,clause),tense=tenseAndPolarity(reading.features);
+              const tree=question&&tense?grammar.mkUseQCl(tense.temp,tense.polarity,question):null;
+              if(!tree)continue;
+              const consumed=new Set([...vpResult.consumed,...Array.from({length:whPrefixLength},(_,index)=>index)]);
+              const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.has(index));
+              const key=verbIndex+"|"+subject.start+"|"+[...consumed].sort((a,b)=>a-b).join(",");
+              if(seen.has(key))continue;seen.add(key);
+              const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
+              results.push({id:"wh-adverb-"+first+"-"+verbIndex+"-"+subject.start+"-"+candidateIndex,
+                score:consumed.size/tokens.length,tree,surface:surface||null,
+                roles:[{role:"interrogative-adverb",tokenStart:0,tokenEnd:whPrefixLength-1},
+                  {role:"subject",tokenStart:subject.start,tokenEnd:subject.end},
+                  {role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex},
+                  ...[...vpResult.consumed].filter(index=>index!==verbIndex&&(index<subject.start||index>subject.end)).map(index=>({role:"complement-or-adverbial",tokenStart:index,tokenEnd:index}))],
+                consumedTokenIndexes:[...consumed].sort((a,b)=>a-b),unconsumedTokenIndexes:unconsumed});
+            }
           }
         }
       }
-      return null;
+      return finishWhParses(results,"wh-question-partial");
     }
     const wh = WH_PRONOUNS[first];
     if (!wh) return null;
     const ip = grammar.mkIP(wh.lemma, { grammaticalCase: wh.grammaticalCase });
     if (!ip) return null;
-    if (wh.role === "subject" || wh.allowSubject) {
-      for (let verbIndex = 1; verbIndex < tokens.length; verbIndex++) {
-        for (const reading of candidateSets[verbIndex]) {
-          if (!finiteVerbReading(reading)) continue;
-          const vpResult = await parseVerbFrame(reading, verbIndex, lattice, tokens, candidateSets, nps, null, grammar, morphology, options);
-          if (!vpResult) continue;
-          const question = grammar.mkQuestVP(ip, vpResult.tree);
-          const tense = tenseAndPolarity(reading.features);
-          const tree = question && tense ? grammar.mkUseQCl(tense.temp, tense.polarity, question) : null;
-          if (!tree) continue;
-          const consumed = new Set([...vpResult.consumed, 0]);
-          const unconsumed = tokens.map((_, index) => index).filter(index => !consumed.has(index));
-          const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
-          return { type: "SyntaxParse", version: 1, status: unconsumed.length ? "partial" : "parsed",
-            parses: [{ id: "wh-subject-" + first, score: consumed.size / tokens.length, tree, surface: surface || null,
-              roles: [{ role: "wh-subject", tokenStart: 0, tokenEnd: 0 },
-                { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex },
-                ...[...vpResult.consumed].filter(index => index !== verbIndex).map(index => ({ role: "complement", tokenStart: index, tokenEnd: index }))],
-              consumedTokenIndexes: [...consumed].sort((a,b)=>a-b), unconsumedTokenIndexes: unconsumed }],
-            diagnostics: unconsumed.length ? ["wh-subject-partial"] : [], latticeVersion: lattice.version };
+    if(wh.role==="subject"||wh.allowSubject){
+      const results=[],seen=new Set();
+      for(let verbIndex=1;verbIndex<tokens.length;verbIndex++){
+        for(const reading of candidateSets[verbIndex]){
+          if(!finiteVerbReading(reading))continue;
+          const vpResults=await parseVerbFrames(reading,verbIndex,lattice,tokens,candidateSets,nps,null,grammar,morphology,options);
+          for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
+            const vpResult=vpResults[candidateIndex],question=grammar.mkQuestVP(ip,vpResult.tree);
+            const tense=tenseAndPolarity(reading.features),tree=question&&tense?grammar.mkUseQCl(tense.temp,tense.polarity,question):null;
+            if(!tree)continue;
+            const consumed=new Set([...vpResult.consumed,0]);
+            const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.has(index));
+            const key=verbIndex+"|"+[...consumed].sort((a,b)=>a-b).join(",");
+            if(seen.has(key))continue;seen.add(key);
+            const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
+            results.push({id:"wh-subject-"+first+"-"+verbIndex+"-"+candidateIndex,score:consumed.size/tokens.length,
+              tree,surface:surface||null,
+              roles:[{role:"wh-subject",tokenStart:0,tokenEnd:0},{role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex},
+                ...[...vpResult.consumed].filter(index=>index!==verbIndex).map(index=>({role:"complement-or-adverbial",tokenStart:index,tokenEnd:index}))],
+              consumedTokenIndexes:[...consumed].sort((a,b)=>a-b),unconsumedTokenIndexes:unconsumed});
+          }
         }
       }
+      return finishWhParses(results,"wh-subject-partial");
     }
     if (wh.role === "object") {
       for (let verbIndex = 1; verbIndex < tokens.length; verbIndex++) {

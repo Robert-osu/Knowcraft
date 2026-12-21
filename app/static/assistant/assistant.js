@@ -454,6 +454,7 @@
       quality.research = result.knowledgeAnswer.research || null;
       const map = result.knowledgeAnswer.argumentationMap;
       if (map?.schema === "knowcraft.argumentation-map") {
+        quality.argumentationMap = map;
         const nodes = Array.isArray(map.nodes) ? map.nodes : (map.nodes = []);
         const edges = Array.isArray(map.edges) ? map.edges : (map.edges = []);
         const knownNodes = new Set(nodes.map(item => item.id));
@@ -466,7 +467,7 @@
         for (const record of quality.evidenceRecords || []) {
           const evidenceId = "evidence:" + record.id;
           const claimId = "claim:" + record.factId;
-          if (!knownNodes.has(evidenceId)) {
+          if (!knownNodes.has(evidenceId) && nodes.length < 160) {
             nodes.push({
               id: evidenceId, type: "evidence",
               label: "Свидетельство " + record.id,
@@ -480,7 +481,7 @@
           if (knownNodes.has(claimId)) {
             const stance = explicitStances[String(record.stance || "").toLowerCase()] || "context";
             const edgeId = "evidence-link:" + record.id;
-            if (!knownEdges.has(edgeId)) {
+            if (!knownEdges.has(edgeId) && edges.length < 320) {
               edges.push({ id: edgeId, from: evidenceId, to: claimId, type: stance });
               knownEdges.add(edgeId);
             }

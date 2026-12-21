@@ -1677,10 +1677,11 @@ function mkDet(lemma, options = {}) {
   }
 
   function mkConjVP(phrases, conjunction = "и") {
-    if (!Array.isArray(phrases) || phrases.length < 2
-      || phrases.some(item => !["VP", "ConjVP"].includes(item?.category))
-      || !["и", "или"].includes(conjunction)) return null;
-    return node("ConjVP", { members: Object.freeze(phrases.slice()), conjunction });
+    const spec=normalizeCoordinationConjunction(conjunction);
+    if(!Array.isArray(phrases)||phrases.length<2
+      ||phrases.some(item=>!["VP","ConjVP"].includes(item?.category))
+      ||!validCoordination(spec))return null;
+    return node("ConjVP",{members:Object.freeze(phrases.slice()),conjunction:spec});
   }
 
   const COORDINATION_CATEGORIES = Object.freeze({ S: "S", RS: "RS", Adv: "Adv", AdV: "AdV", IAdv: "IAdv", AP: "AP", DAP: "DAP", NP: "NP", CN: "CN" });

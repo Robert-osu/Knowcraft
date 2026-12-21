@@ -3166,7 +3166,7 @@ def get_fact_reliability(
         "id": item.id,
         "kind": "human_verification_reply",
         "stance": item.stance,
-        "assessment_status": item.status,
+        "assessment_status": "pending",
         "source": load_json(item.source_json, {}),
         "details": {"response_text": item.response_text, "prompt_id": item.prompt_id},
         "observed_at": item.recorded_at,

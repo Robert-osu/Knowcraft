@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 60,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=44",
+  "version": 61,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=45",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -102,7 +102,8 @@
       "The syntax parser now handles basic wh-subject, wh-object and wh-adverb questions; prepositional wh expressions, V3 gaps and embedded wh clauses remain partial.",
       "The parser now recognizes common prepositional wh expressions; the full preposition × interrogative case space remains incomplete.",
       "Selected VQ verbs now accept embedded wh-question complements; indirect yes/no clauses and broad question-taking valency remain partial.",
-      "Valency loader now accepts VQ and V2Q frame schemas; the remaining limitation is lexical coverage, not category rejection."
+      "Valency loader now accepts VQ and V2Q frame schemas; the remaining limitation is lexical coverage, not category rejection.",
+      "RGL verb stress schema mapping is implemented for all supported pattern strings; stress is retained as morphology metadata and used for imperative allomorphy, not printed as accent marks."
     ]
   },
   "measurement": {
@@ -131,9 +132,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 77,
+      "implemented": 78,
       "partial": 64,
-      "missing": 1
+      "missing": 0,
+      "weightedPercent": 77.46
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -679,6 +681,16 @@
       "summary": "Fixed the central valency loader so it accepts the already-defined VQ→QS and V2Q→NP+QS complement families. This closes the mismatch that caused getVerb('спросить') to return null despite valid VQ inventory data.",
       "limitations": [
         "Only explicitly listed lexical entries can use these frames; indirect yes/no question and V2Q valency coverage remain lexically sparse."
+      ]
+    },
+    {
+      "version": 61,
+      "modules": [
+        "Verb / stress schema parsing and imperative allomorphy"
+      ],
+      "summary": "Implemented the full RGL verb stress schema string mapping and carried both present/imperative and past components as morphology metadata. Imperative generation now uses the present stress class when a lexical imperative base is supplied; lexical examples писать (b→пиши) and любить (b→люби) exercise the rule.",
+      "limitations": [
+        "Stress metadata is preserved rather than rendered with accent marks, matching ordinary Russian orthography; unlisted or absent schemas default to A/A."
       ]
     }
   ]

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 44,
+  "version": 45,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3217,8 +3217,8 @@
     {
       "id": "verb-stress-patterns",
       "label": "Ударение в глагольных парадигмах",
-      "status": "missing",
-      "evidence": "ParamRus.gf; InflectionRus.gf"
+      "status": "implemented",
+      "evidence": "morphology-engine.js: exact ParamRus→InflectionRus schema mapping for a/c', b/c', c/c', a/b, a/c, b/b, b/c, c/b, c/c, a, b, c; present/imperative and past components retained, imperative generation uses present stress class."
     },
     {
       "id": "verb-aspect",
@@ -4027,9 +4027,9 @@
       "categoriesPartial": 74,
       "localCategories": 18,
       "mechanisms": 142,
-      "mechanismsImplemented": 77,
+      "mechanismsImplemented": 78,
       "mechanismsPartial": 64,
-      "mechanismsMissing": 1,
+      "mechanismsMissing": 0,
       "categoryMissing": 0,
       "modulesPartial": 13,
       "modulesMissing": 0,

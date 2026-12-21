@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 7
+  const VERSION = 8
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -491,6 +491,8 @@
     let canonical = [...intensifiers.map(item => item.candidate.lemma), ...canonicalModifiers, noun.lemma].join(" ");
     let endOffset = head.span.end;
     const locationAttachments = [];
+    const locationTree = [];
+    let previousAttachment = null;
     let attachmentCursor = head.index + 1;
     const surface = token => String(token?.surface || token?.normalized || "")
       .toLocaleLowerCase("ru").replace(/ё/g, "е");
@@ -554,7 +556,7 @@
 
       canonical += " " + preposition + " " + [...locationForms, locationForm].join(" ");
       endOffset = locationHead.span.end;
-      locationAttachments.push({
+      const attachment = {
         preposition,
         grammaticalCase: nounCase,
         sourceSpan: { start: prepToken.span.start, end: locationHead.span.end },
@@ -565,8 +567,16 @@
           lemma: locationNoun.lemma,
           surface: locationHead.surface,
           sourceSpan: { ...locationHead.span }
-        }
-      });
+        },
+        parentLocation: previousAttachment
+          ? { lemma: previousAttachment.location.lemma, sourceSpan: { ...previousAttachment.location.sourceSpan } }
+          : null,
+        children: []
+      };
+      if (previousAttachment) previousAttachment.children.push(attachment);
+      else locationTree.push(attachment);
+      locationAttachments.push(attachment);
+      previousAttachment = attachment;
       attachmentCursor = phraseCursor + 1;
     }
 
@@ -578,6 +588,7 @@
       intensifiers: intensifiers.map(item => ({ lemma: item.candidate.lemma, surface: item.token.surface, sourceSpan: { ...item.token.span } })),
       location: locationAttachments[0] || null,
       locationAttachments,
+      locationTree,
       grammaticalCase, number: nounNumber, gender: nounGender
     };
   }

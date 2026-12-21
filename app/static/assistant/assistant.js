@@ -463,7 +463,7 @@
       });
       const realizationStartedAt = monotonicNow();
       const realizedAnswer = await root.knowledgeService.realizePlannedAnswer(
-        result, correctedText, knowledge
+        result, correctedText, knowledge, communicativePlan
       );
       recordStageTiming("postPlanRealization", realizationStartedAt);
       if (!isCurrent()) return;

@@ -1324,6 +1324,107 @@
     };
   }
 
+  function buildGraphFactProofAtom(fact) {
+    return {
+      type: "atom", fact_id: fact.id, truth: "true",
+      reason: "verified-graph-event-proposition",
+      evidence: {
+        fact_id: fact.id, subject: fact.subject, predicate: fact.predicate,
+        object: fact.object, value: fact.value, status: fact.status,
+        confidence: fact.confidence, source: fact.source
+      }
+    };
+  }
+
+  function buildExplicitCausalAnswer(question, graph, facts, nodes, matched, relationRegistry, context) {
+    const normalized = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
+    const causalIntent = (relationRegistry?.questionIntents || []).find(intent =>
+      intent.id === "causal" && (intent.patterns || []).some(pattern =>
+        normalized.includes(String(pattern).toLocaleLowerCase("ru").replace(/ё/g, "е"))
+      )
+    );
+    if (!causalIntent) return null;
+    const relationDefinition = relationRegistry?.relations?.causes;
+    if (!relationDefinition || relationDefinition.meaning !== "causal_relation") return null;
+
+    const byId = new Map(facts.map(fact => [fact.id, fact]));
+    const causalFacts = facts.filter(fact =>
+      fact.status === "verified" && fact.predicate === "causes"
+      && fact.subject?.id && fact.object?.id
+      && nodes.has(fact.subject.id) && nodes.has(fact.object.id)
+      && (!matched.size || matched.has(fact.object.id))
+    );
+    for (const causalFact of causalFacts) {
+      const causeNode = nodes.get(causalFact.subject.id);
+      const effectNode = nodes.get(causalFact.object.id);
+      const causeFactId = causeNode?.metadata?.event_proposition_fact_id;
+      const effectFactId = effectNode?.metadata?.event_proposition_fact_id;
+      if (typeof causeFactId !== "string" || typeof effectFactId !== "string"
+        || causeFactId === effectFactId) continue;
+      const causeFact = byId.get(causeFactId);
+      const effectFact = byId.get(effectFactId);
+      const isUsableEventFact = fact => fact?.status === "verified"
+        && fact.subject?.id && fact.object?.id
+        && nodes.has(fact.subject.id) && nodes.has(fact.object.id)
+        && fact.predicate !== "causes"
+        && Boolean(relationRegistry?.relations?.[fact.predicate]?.syntax);
+      if (!isUsableEventFact(causeFact) || !isUsableEventFact(effectFact)
+        || causeFact.subject.id !== causeNode.id
+        || effectFact.subject.id !== effectNode.id) continue;
+
+      const proofTree = {
+        type: "causal", truth: "true",
+        reason: "explicit-verified-causal-graph-relation",
+        fact_id: causalFact.id,
+        cause: buildGraphFactProofAtom(causeFact),
+        effect: buildGraphFactProofAtom(effectFact)
+      };
+      const usedFacts = [causeFact, effectFact, causalFact];
+      const factProvenance = [...new Set(usedFacts.map(fact => fact.id))];
+      const assertions = usedFacts.map(fact => ({
+        factId: fact.id, predicate: fact.predicate,
+        subjectNodeId: fact.subject.id, objectNodeId: fact.object.id,
+        role: fact.id === causalFact.id ? "causal-link"
+          : fact.id === causeFact.id ? "cause" : "effect"
+      }));
+      return {
+        entry: null,
+        knowledgeAnswer: {
+          text: "", generated: false,
+          generationMethod: "explicit-causal-graph-proof",
+          questionType: "causal", knownParts: 2, unknownParts: 0, partial: false,
+          factProvenance,
+          answerPlan: {
+            type: "logical-proof",
+            deferredRealization: context.deferRealization === true,
+            realizationMode: "explicit-causal-relation",
+            assertions, proofTree, causalRelationFactId: causalFact.id
+          },
+          validation: {
+            status: "verified",
+            reason: "cause-and-effect-event-propositions-linked-by-explicit-verified-causal-fact",
+            checkedAssertions: usedFacts.length
+          },
+          graphEvidence: {
+            causalRelationFactId: causalFact.id,
+            causeFactId: causeFact.id,
+            effectFactId: effectFact.id,
+            matchedNodeIds: [...matched]
+          }
+        },
+        knowledgeEvidence: {
+          decision: "answer",
+          confidence: Math.min(...usedFacts.map(fact => Number(fact.confidence) || 0)),
+          reason: "explicit-causal-relation-and-both-event-propositions-are-verified",
+          level: "verified"
+        },
+        method: "knowledge-graph-explicit-causal-proof",
+        graphSelectedFacts: factProvenance
+      };
+    }
+    return null;
+  }
+
   async function buildGraphCandidateAnswer(question, retrieval, context = {}) {
     const graph = retrieval?.graph;
     if (!graph?.facts?.length) return null;
@@ -1355,6 +1456,11 @@
     } catch (error) {
       console.warn("[Knowcraft assistant] Relation semantics unavailable:", error);
     }
+    const causalAnswer = buildExplicitCausalAnswer(
+      context.questionText || question, graph, facts, nodes, matched, relationRegistry, context
+    );
+    if (causalAnswer) return causalAnswer;
+
     const questionSelection = await selectFactsForQuestion(
       context.questionText || question,
       selectedGroup.facts,

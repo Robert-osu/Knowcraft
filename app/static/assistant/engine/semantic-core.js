@@ -120,21 +120,19 @@
     if (ambiguousTokens.length) reasons.push("ambiguous-lexical-items");
 
     if (discourse?.speechAct === "Greeting" && discourse.status === "resolved") {
-      const token = tokens[0];
-      const candidate = token?.candidates.find(item => item.partOfSpeech === "interjection");
       return {
         schema: "knowcraft.intent",
         version: 1,
-        id: "greeting",
+        id: "knowledge-query",
         status: "resolved",
-        action: "respond_with_greeting",
-        predicate: { lemma: candidate?.lemma || null, partOfSpeech: "interjection" },
+        action: "retrieve_knowledge",
+        predicate: { lemma: "greeting", partOfSpeech: "discourse-act" },
         arguments: [],
         requiredArguments: [],
         missingArguments: [],
         grammar: {
-          status: candidate?.gfStatus === "constructed" ? "built" : "partial",
-          category: candidate?.gf?.category || "Utt",
+          status: "partial",
+          category: "Utt",
           construction: "standalone.interjection"
         },
         certainty: {
@@ -253,15 +251,15 @@
     return {
       schema: "knowcraft.intent",
       version: 1,
-      id: null,
-      status: "unresolved",
-      action: null,
-      predicate: null,
+      id: "knowledge-query",
+      status: "resolved",
+      action: "retrieve_knowledge",
+      predicate: { lemma: null, partOfSpeech: "discourse" },
       arguments: [],
       requiredArguments: [],
       missingArguments: [],
-      grammar: { status: "not-built", category: null, construction: null },
-      certainty: { level: "low", reasons }
+      grammar: { status: "not-built", category: null, construction: "ordinary-utterance" },
+      certainty: { level: unknownTokens.length ? "low" : ambiguousTokens.length ? "medium" : "high", reasons }
     };
   }
 

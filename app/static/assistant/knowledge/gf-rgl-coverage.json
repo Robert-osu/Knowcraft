@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 132,
+  "version": 133,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 105,
-      "partial": 37,
+      "implemented": 106,
+      "partial": 36,
       "missing": 0,
-      "weightedPercent": 86.97
+      "weightedPercent": 87.32
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -148,9 +148,9 @@
       "missing": 0
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 68,
-      "lexiconEntries": 130,
-      "lexiconVersion": 50,
+      "entriesWithExplicitParadigms": 70,
+      "lexiconEntries": 132,
+      "lexiconVersion": 51,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -225,10 +225,10 @@
         "explicit short neuter forms license PositAdvAdj/PositAdAAdj adverb derivation and separate derived-adverb analysis",
         "explicit full paradigms for possessive determiners мой/твой/наш/ваш and demonstrative/definitive adjectives такой/весь/каждый/любой/сам"
       ],
-      "adjectiveEntriesTotal": 41,
+      "adjectiveEntriesTotal": 43,
       "adverbDerivation": {
         "licensedAdjectiveEntries": 15,
-        "totalAdjectiveEntries": 41,
+        "totalAdjectiveEntries": 43,
         "method": "explicit short neuter form only",
         "derivedReadingIndexed": true,
         "excludedParticipleEntries": 1
@@ -1207,6 +1207,10 @@
     {
       "version": 124,
       "correction": "Corrected сколько oblique-case government and NumSg/NumPl handling; mechanism totals unchanged."
+    },
+    {
+      "version": 125,
+      "summary": "Promoted demonstrative determiner realization after adding validated paradigms for этот/тот; mechanism ratio now 106/142."
     }
   ]
 }

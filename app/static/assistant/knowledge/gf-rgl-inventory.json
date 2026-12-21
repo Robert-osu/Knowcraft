@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 53,
+  "version": 54,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1075,8 +1075,9 @@
           "kind": "data",
           "name": "VPSlashPrep",
           "signature": "VP -> Prep -> VPSlash",
-          "status": "partial",
-          "method": "mkVPSlashPrep"
+          "status": "implemented",
+          "method": "mkVPSlashPrep",
+          "evidence": "Verified the prepositional gap against the lexical frame (preposition and governed case), while allowing non-explicit NP case to be supplied by the frame. ComplSlash now preserves the source VP tense/mood/polarity features when rebuilding the completed VP."
         },
         {
           "kind": "data",

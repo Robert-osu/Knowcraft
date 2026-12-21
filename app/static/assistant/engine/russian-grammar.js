@@ -1119,10 +1119,14 @@
   }
   function mkVPSlashPrep(vp, prep) {
     if (vp?.category !== "VP" || prep?.category !== "Prep") return null;
-    const gapIndex = (vp.verb.complements || []).findIndex((frame, index) =>
-      (frame.category || "NP") === "NP" && frame.preposition === prep.text
-      && vp.complements[index]?.category === "NP" && vp.complements[index]?.grammaticalCase === prep.grammaticalCase
-    );
+    const gapIndex = (vp.verb.complements || []).findIndex((frame, index) => {
+      const phrase = vp.complements[index];
+      return (frame.category || "NP") === "NP"
+        && frame.preposition === prep.text
+        && frame.case === prep.grammaticalCase
+        && phrase?.category === "NP"
+        && (!phrase.caseExplicit || phrase.grammaticalCase === frame.case);
+    });
     if (gapIndex < 0) return null;
     const frame = vp.verb.complements[gapIndex];
     return node("VPSlash", {
@@ -1143,7 +1147,10 @@
       return completed ? mkVP(verb, [completed]) : null;
     }
     const inserted = insertSlashComplement(slash, phrase);
-    return inserted ? mkVP(verb, inserted.complements, { adverbials: slash.adverbials || [] }) : null;
+    return inserted ? mkVP(verb, inserted.complements, {
+      adverbials: slash.adverbials || [],
+      features: slash.features || {}
+    }) : null;
   }
   function mkSlashV2VNP(verb, object, slash) {
     if (verb?.category !== "V2V" || object?.category !== "NP" || slash?.category !== "VPSlash") return null;

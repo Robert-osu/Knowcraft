@@ -35,7 +35,11 @@
   function coordinate(parts, conjunction) {
     if (!parts.length || parts.some(part => !part)) return null;
     if (parts.length === 1) return parts[0];
-    return parts.slice(0, -1).join(", ") + " " + conjunction + " " + parts[parts.length - 1];
+    if (conjunction && typeof conjunction === "object" && conjunction.correlative) {
+      return parts.map((part,index)=>index===0?[conjunction.first,part].filter(Boolean).join(" "):index===parts.length-1?[conjunction.second,part].filter(Boolean).join(" "):part).join(", ");
+    }
+    const label=typeof conjunction==="string"?conjunction:conjunction?.text||"и";
+    return parts.slice(0,-1).join(", ")+" "+label+" "+parts[parts.length-1];
   }
 
   function appendReflexiveParticle(form) {

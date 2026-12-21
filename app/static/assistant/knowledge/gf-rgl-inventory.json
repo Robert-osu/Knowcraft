@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 72,
+  "version": 73,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -2107,8 +2107,9 @@
           "kind": "fun",
           "name": "ConjNP",
           "signature": "Conj -> ListNP -> NP",
-          "status": "partial",
-          "method": "mkConjNP"
+          "status": "implemented",
+          "method": "mkConjNP",
+          "evidence": "Accepts simple and correlative Conj/DConj nodes, preserves both markers, applies nearest-conjunct agreement for disjunction and plural agreement for additive coordination, and realizes both governed phrases in order. Animacy is conservative: the group is animate only when every conjunct is animate."
         },
         {
           "kind": "fun",
@@ -2138,8 +2139,9 @@
           "kind": "fun",
           "name": "ConjCN",
           "signature": "Conj -> ListCN -> CN",
-          "status": "partial",
-          "method": "mkConjCN"
+          "status": "implemented",
+          "method": "mkConjCN",
+          "evidence": "Accepts simple and correlative Conj/DConj nodes, preserves both markers, applies nearest-conjunct agreement for disjunction and plural agreement for additive coordination, and realizes both governed phrases in order. Animacy is conservative: the group is animate only when every conjunct is animate."
         },
         {
           "kind": "fun",
@@ -2446,8 +2448,9 @@
           "kind": "fun",
           "name": "both7and_DConj",
           "signature": "Conj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Creates a typed correlative conjunction retaining both markers and its GF constructor identity; the adapter passes the structured node intact and coordination realization places the first marker before the first conjunct and the second marker before the final conjunct."
         },
         {
           "kind": "fun",
@@ -2499,8 +2502,9 @@
           "kind": "fun",
           "name": "either7or_DConj",
           "signature": "Conj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Creates a typed correlative conjunction retaining both markers and its GF constructor identity; the adapter passes the structured node intact and coordination realization places the first marker before the first conjunct and the second marker before the final conjunct."
         },
         {
           "kind": "fun",
@@ -3078,8 +3082,9 @@
           "kind": "fun",
           "name": "if_then_Conj",
           "signature": "Conj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Creates a typed correlative conjunction retaining both markers and its GF constructor identity; the adapter passes the structured node intact and coordination realization places the first marker before the first conjunct and the second marker before the final conjunct."
         },
         {
           "kind": "fun",

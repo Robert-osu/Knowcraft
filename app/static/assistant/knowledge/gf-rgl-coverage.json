@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 89,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=76",
+  "version": 90,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=77",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 317,
-      "partial": 32,
+      "implemented": 322,
+      "partial": 27,
       "missing": 0,
-      "weightedPercent": 95.42
+      "weightedPercent": 96.13
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 317,
-    "partial": 32,
+    "implemented": 322,
+    "partial": 27,
     "missing": 0,
-    "weightedPercent": 95.42
+    "weightedPercent": 96.13
   },
   "modules": {
     "total": 15,
@@ -893,6 +893,14 @@
         "Noun / NP"
       ],
       "summary": "Added case paradigms for indefinite/negative pronouns, correct ни + preposition composition, full inflection of весь, and completed the structural conjunction/сколько bridges."
+    },
+    {
+      "version": 90,
+      "modules": [
+        "Conjunction",
+        "Structural"
+      ],
+      "summary": "Implemented correlative coordination for both…and, either…or and if…then; adapters preserve structured Conj/DConj nodes, phrase coordinators retain both markers, and NP/CN agreement distinguishes additive from disjunctive coordination."
     }
   ]
 }

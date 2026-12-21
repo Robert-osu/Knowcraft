@@ -477,7 +477,7 @@
         }
         parts.push(phrase);
       }
-      return parts.join(" " + (determiner.conjunction || "и") + " ");
+      return formatCoordination(parts,determiner.conjunction||"и");
     }
     const number = agreement.number || determiner?.agreement?.number || "singular";
     const gender = agreement.gender || "masculine";
@@ -793,23 +793,11 @@
   }
 
   function mkConjNP(phrases, conjunction = "и") {
-    phrases = coordinationMembers(phrases, "NP");
-    if (!Array.isArray(phrases) || phrases.length < 2
-      || phrases.some(item => item?.category !== "NP")
-      || !["и", "или"].includes(conjunction)
-      || phrases.some(item => item.grammaticalCase !== phrases[0].grammaticalCase)) return null;
-    const person = Math.min(...phrases.map(item => Number(item.agreement?.person || 3)));
-    const agreement = conjunction === "или"
-      ? { ...(phrases[phrases.length - 1].agreement || {}) }
-      : mergeFeatures({ person, number: "plural" }, {
-        gender: phrases.every(item => item.agreement?.gender === "feminine") ? "feminine" : "masculine"
-      });
-    return node("NP", {
-      members: Object.freeze(phrases.slice()), conjunction,
-      grammaticalCase: phrases[0].grammaticalCase,
-      agreement,
-      animate: phrases.some(item => item.animate)
-    });
+    phrases=coordinationMembers(phrases,"NP"); const spec=normalizeCoordinationConjunction(conjunction);
+    if(!Array.isArray(phrases)||phrases.length<2||phrases.some(item=>item?.category!=="NP")||!validCoordination(spec)||phrases.some(item=>item.grammaticalCase!==phrases[0].grammaticalCase))return null;
+    const person=Math.min(...phrases.map(item=>Number(item.agreement?.person||3))),disjunctive=spec.text==="или"||spec.kind==="either7or_DConj";
+    const agreement=disjunctive?{...(phrases[phrases.length-1].agreement||{})}:mergeFeatures({person,number:"plural"},{gender:phrases.every(item=>item.agreement?.gender==="feminine")?"feminine":"masculine"});
+    return node("NP",{members:Object.freeze(phrases.slice()),conjunction:spec,grammaticalCase:phrases[0].grammaticalCase,agreement,animate:phrases.every(item=>item.animate)});
   }
 
 
@@ -837,12 +825,12 @@
         text, s1: pair.length > 1 ? pair[0] : "",
         s2: pair.length > 1 ? pair[1] : text,
         number: name === "or_Conj" ? "singular" : "plural",
-        correlative: pair.length > 1
+        correlative: pair.length > 1, kind: name
       });
     }
     if (category === "DConj") {
       const pair = text.split("…");
-      return node("DConj", { text, first: pair[0] || text, second: pair[1] || "", correlative: true });
+      return node("DConj", { text, first: pair[0] || text, second: pair[1] || "", correlative: true, kind: name });
     }
     if(["AdA","AdN","Subj","IAdv","PConj","Voc"].includes(category))return node(category,{text});
     if(category==="Utt")return node("Utt",{sourceCategory:"Interj",value:node("Interj",{text})});
@@ -1528,30 +1516,48 @@
     return node("List" + kind, { members: Object.freeze([item, ...members]) });
   }
 
+  function normalizeCoordinationConjunction(value, fallback = "и") {
+    if (typeof value === "string") return Object.freeze({ text: value, correlative: false, first: null, second: null, kind: null });
+    if (value?.category === "Conj" || value?.category === "DConj") {
+      const first = value.s1 || value.first || null;
+      const second = value.s2 || value.second || null;
+      const correlative = Boolean(value.correlative || value.distributive || (first && second && first !== second));
+      return Object.freeze({ text: value.text || [first, second].filter(Boolean).join("…") || fallback, first, second, correlative, kind: value.kind || null });
+    }
+    return Object.freeze({ text: fallback, correlative: false, first: null, second: null, kind: null });
+  }
+  function validCoordination(spec, allowConditional = false) {
+    return ["и", "или"].includes(spec.text)
+      || (spec.correlative && spec.first && spec.second && (
+        spec.kind === "both7and_DConj" || spec.kind === "either7or_DConj"
+        || (allowConditional && spec.kind === "if_then_Conj")
+      ));
+  }
+  function formatCoordination(parts, conjunction) {
+    if (!parts.length || parts.some(part => !part)) return null;
+    if (parts.length === 1) return parts[0];
+    const spec = normalizeCoordinationConjunction(conjunction);
+    if (spec.correlative) return parts.map((part,index) => index===0 ? [spec.first,part].filter(Boolean).join(" ")
+      : index===parts.length-1 ? [spec.second,part].filter(Boolean).join(" ") : part).join(", ");
+    return parts.slice(0,-1).join(", ")+" "+spec.text+" "+parts[parts.length-1];
+  }
   function mkConjS(sentences, conjunction = "и") {
-    sentences = coordinationMembers(sentences, "S");
-    if (!Array.isArray(sentences) || sentences.length < 2
-      || sentences.some(item => !["S", "ConjS"].includes(item?.category))
-      || !["и", "или"].includes(conjunction)) return null;
-    return node("ConjS", { members: Object.freeze(sentences.slice()), conjunction });
+    sentences = coordinationMembers(sentences, "S"); const spec = normalizeCoordinationConjunction(conjunction);
+    if (!Array.isArray(sentences) || sentences.length < 2 || sentences.some(item => !["S","ConjS"].includes(item?.category)) || !validCoordination(spec,true)) return null;
+    return node("ConjS", { members:Object.freeze(sentences.slice()), conjunction:spec });
   }
-
-
-  function mkConjRS(items, conjunction="и") { items=coordinationMembers(items,"RS"); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="RS")&&["и","или"].includes(conjunction)?node("ConjRS",{members:Object.freeze(items.slice()),conjunction}):null; }
-  function mkConjAdv(items, conjunction="и") { items=coordinationMembers(items,"Adv"); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="Adv")&&["и","или"].includes(conjunction)?node("Adv",{members:Object.freeze(items.slice()),conjunction}):null; }
-  function mkConjAdV(items, conjunction="и") { items=coordinationMembers(items,"AdV"); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="AdV")&&["и","или"].includes(conjunction)?node("AdV",{members:Object.freeze(items.slice()),conjunction}):null; }
-  function mkConjIAdv(items, conjunction="и") { items=coordinationMembers(items,"IAdv"); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="IAdv")&&["и","или"].includes(conjunction)?node("IAdv",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkConjRS(items, conjunction="и") { items=coordinationMembers(items,"RS"); const spec=normalizeCoordinationConjunction(conjunction); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="RS")&&validCoordination(spec)?node("ConjRS",{members:Object.freeze(items.slice()),conjunction:spec}):null; }
+  function mkConjAdv(items, conjunction="и") { items=coordinationMembers(items,"Adv"); const spec=normalizeCoordinationConjunction(conjunction); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="Adv")&&validCoordination(spec)?node("Adv",{members:Object.freeze(items.slice()),conjunction:spec}):null; }
+  function mkConjAdV(items, conjunction="и") { items=coordinationMembers(items,"AdV"); const spec=normalizeCoordinationConjunction(conjunction); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="AdV")&&validCoordination(spec)?node("AdV",{members:Object.freeze(items.slice()),conjunction:spec}):null; }
+  function mkConjIAdv(items, conjunction="и") { items=coordinationMembers(items,"IAdv"); const spec=normalizeCoordinationConjunction(conjunction); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="IAdv")&&validCoordination(spec)?node("IAdv",{members:Object.freeze(items.slice()),conjunction:spec}):null; }
   function mkConjCN(items, conjunction="и") {
-    items = coordinationMembers(items, "CN");
-    if (!Array.isArray(items) || items.length < 2 || !items.every(item => item?.category === "CN") || !["и", "или"].includes(conjunction)) return null;
-    const nearest = items[items.length - 1].agreement || {};
-    const agreement = conjunction === "или"
-      ? { ...nearest, person: 3, number: nearest.number || "singular" }
-      : { person: 3, number: "plural", gender: items.every(item => item.agreement?.gender === "feminine") ? "feminine" : "masculine" };
-    return node("CN", { members: Object.freeze(items.slice()), conjunction, agreement: Object.freeze(agreement),
-      animate: items.some(item => item.animate || item.head?.animacy === "animate") });
+    items=coordinationMembers(items,"CN"); const spec=normalizeCoordinationConjunction(conjunction);
+    if(!Array.isArray(items)||items.length<2||!items.every(x=>x?.category==="CN")||!validCoordination(spec))return null;
+    const nearest=items[items.length-1].agreement||{},disjunctive=spec.text==="или"||spec.kind==="either7or_DConj";
+    const agreement=disjunctive?{...nearest,person:3,number:nearest.number||"singular"}:{person:3,number:"plural",gender:items.every(x=>x.agreement?.gender==="feminine")?"feminine":"masculine"};
+    return node("CN",{members:Object.freeze(items.slice()),conjunction:spec,agreement:Object.freeze(agreement),animate:items.every(x=>x.animate||x.head?.animacy==="animate")});
   }
-  function mkConjDet(items, conjunction="или") { items=coordinationMembers(items,"DAP"); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="DAP")&&["и","или"].includes(conjunction)?node("Det",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkConjDet(items, conjunction="или") { items=coordinationMembers(items,"DAP"); const spec=normalizeCoordinationConjunction(conjunction); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="DAP")&&validCoordination(spec)?node("Det",{members:Object.freeze(items.slice()),conjunction:spec}):null; }
   function mkUtt(cat,value,extra={}) { return ["S","QS","Imp","IP","IAdv","NP","Adv","VP","CN","Card","AP","Interj"].includes(cat)&&value?.category===cat?node("Utt",{sourceCategory:cat,value,...extra}):null; }
   function mkUttS(x){return mkUtt("S",x)} function mkUttQS(x){return mkUtt("QS",x)}
   function mkUttImp(pol,imp,number="singular"){return imp?.category==="Imp"&&["singular","plural","polite"].includes(number)?node("Utt",{sourceCategory:"Imp",value:imp,polarity:pol?.polarity||pol||"positive",number}):null;}
@@ -1634,11 +1640,9 @@
   }
 
   function mkConjAP(phrases, conjunction = "и") {
-    phrases = coordinationMembers(phrases, "AP");
-    if (!Array.isArray(phrases) || phrases.length < 2
-      || phrases.some(item => item?.category !== "AP")
-      || !["и", "или"].includes(conjunction)) return null;
-    return node("AP", { members: Object.freeze(phrases.slice()), conjunction });
+    phrases=coordinationMembers(phrases,"AP"); const spec=normalizeCoordinationConjunction(conjunction);
+    if(!Array.isArray(phrases)||phrases.length<2||phrases.some(item=>item?.category!=="AP")||!validCoordination(spec))return null;
+    return node("AP",{members:Object.freeze(phrases.slice()),conjunction:spec});
   }
   function mkUseA2(adjective) {
     return adjective?.category === "A2" ? mkAP(adjective) : null;
@@ -2207,12 +2211,12 @@
         if (!phrase) return null;
         members.push(phrase);
       }
-      return finishNP(members.slice(0, -1).join(", ") + " " + np.conjunction + " " + members[members.length - 1]);
+      return finishNP(formatCoordination(members, np.conjunction));
     }
     if (np.cn?.members) {
       const members=[];
       for(const member of np.cn.members){const phrase=await realizeNP(mkNP(member,{grammaticalCase:targetCase}),targetCase);if(!phrase)return null;members.push(phrase);}
-      return finishNP(members.slice(0,-1).join(", ")+" "+(np.cn.conjunction||"и")+" "+members[members.length-1]);
+      return finishNP(formatCoordination(members,np.cn.conjunction||"и"));
     }
     if (np.cn?.numeral) {
       const phrase = await realizeNumeralCN(np.cn, np.agreement, targetCase, np.animate);

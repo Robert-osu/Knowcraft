@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 19;
+  const VERSION = 20;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -980,7 +980,8 @@
     const questionMarked = /[?？]\s*$/.test(text);
     const interrogativeRoles = new Set(["wh-subject", "wh-object", "interrogative-adverb", "wh-prepositional-object"]);
     const parserMarksWhQuestion = bestParses.some(parse =>
-      (parse.roles || []).some(role => interrogativeRoles.has(role.role))
+      parse.tree?.category === "QS"
+      && (parse.roles || []).some(role => interrogativeRoles.has(role.role))
     );
     // A wh-word inside an embedded declarative clause ("я знаю, что...")
     // does not turn the whole corrected utterance into a question.

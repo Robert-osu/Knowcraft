@@ -497,6 +497,10 @@
             proofContract: contract
           };
         });
+        const verifiedCausalCount = explicitCausalClaims.filter(item =>
+          item.status === "verified-explicit-causal-chain"
+        ).length;
+        const incompleteCausalCount = explicitCausalClaims.length - verifiedCausalCount;
         const argumentation = {
           schema: "knowcraft.dialogue-argument-structure",
           version: 1,
@@ -534,10 +538,6 @@
           ? "Связь между утверждениями здесь структурная: " + primaryLink.interpretation
             + " («" + primaryLink.sharedConcept + "»); это само по себе не доказывает причинность или логическое следование."
           : "";
-        const verifiedCausalCount = argumentation.explicitCausalClaims.filter(item =>
-          item.status === "verified-explicit-causal-chain"
-        ).length;
-        const incompleteCausalCount = argumentation.explicitCausalClaims.length - verifiedCausalCount;
         const causalText = verifiedCausalCount
           ? " В найденных сведениях есть " + verifiedCausalCount
             + " явно записанная причинная связь с проверенными фактами событий."

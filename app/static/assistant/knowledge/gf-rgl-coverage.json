@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 194,
+  "version": 195,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=89",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -62,7 +62,8 @@
       "app/static/assistant/engine/morphology-engine.js",
       "app/static/assistant/engine/syntax-generator.js",
       "app/static/assistant/knowledge/russian-verb-valency.json",
-      "app/static/assistant/knowledge/typo-dictionary-ru.json"
+      "app/static/assistant/knowledge/typo-dictionary-ru.json",
+      "app/static/assistant/engine/syntax-parser.js"
     ],
     "knownLimitations": [
       "Short adjective forms and comparative/superlative degrees remain lexically licensed: the engine inflects full adjectives productively across supported classes, but it does not invent missing short or degree forms. The current lexicon has 16 entries with short forms and 15 with comparison forms.",
@@ -91,7 +92,7 @@
       "Structural conjunction words produce typed Conj/DConj nodes; full correlative distribution remains incomplete.",
       "Names constructors use typed GN/SN/LN nodes. Declension covers common Russian names and selected surname/toponym patterns; foreign and irregular names require explicit forms.",
       "Idiom constructors include selected cleft, existential, let-imperative and emphatic constructions. Negative existential and prosodic variants remain partial.",
-      "The syntax parser consumes LexicalLattice and returns typed parses for a bounded subset: simple clauses, selected complements, wh questions, coordination, adverbial subordination and selected relative clauses. Finite clauses preserve multiple subject candidates (default 12, maximum 24) and now enumerate compatible NP complement assignments (default 8, maximum 24), rejecting overlapping token spans and ranking distinct VP analyses. Infinitive and sentential complement branches still use first-result paths, AP alternatives are bounded, adverbial PP attachment remains greedy, and legacy wh/question branches use only the best verb-frame candidate. Free word order, broad lexical coverage, ellipsis, unrestricted nested mixed-category composition and punctuation-sensitive ambiguity remain incomplete.",
+      "The syntax parser consumes LexicalLattice and returns typed parses for a bounded subset: simple clauses, selected complements, wh questions, coordination, adverbial subordination and selected relative clauses. Finite clauses preserve multiple subject candidates (default 12, maximum 24), enumerate compatible NP complement assignments and bounded alternatives for optional adverbial modifiers (default total VP alternatives 8, maximum 24), and reject overlapping token spans. Adverbial PP adjuncts currently require a preposition immediately followed by a case-compatible NP; attachment site and semantic scope are not resolved generally. Infinitive and sentential complement branches still use first-result paths, AP alternatives are bounded, and legacy wh/question branches use only the best verb-frame candidate. Free word order, broad lexical coverage, ellipsis, unrestricted nested mixed-category composition and punctuation-sensitive ambiguity remain incomplete.",
       "Full-syntactic-parser and noun-stress-patterns are the two remaining partial mechanisms in the 142-item mechanism inventory. They represent different gaps: parser coverage versus lexical stress annotation."
     ]
   },
@@ -1450,6 +1451,10 @@
     {
       "version": 176,
       "correction": "Connected governed PP frame expansion to finite VP parsing so oblique relative clauses can be recognized."
+    },
+    {
+      "version": 178,
+      "summary": "Finite VP parsing now enumerates bounded alternatives for optional adverbs and prepositional adverbials; full-syntactic-parser remains partial and the overall mechanism ratio is unchanged."
     }
   ],
   "auditCorrections": [

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 30,
+  "version": 31,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -2918,43 +2918,43 @@
           "kind": "fun",
           "name": "CleftNP",
           "signature": "NP -> RS -> Cl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkCleftNP"
         },
         {
           "kind": "fun",
           "name": "CleftAdv",
           "signature": "Adv -> S -> Cl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkCleftAdv"
         },
         {
           "kind": "fun",
           "name": "ExistNP",
           "signature": "NP -> Cl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkExistNP"
         },
         {
           "kind": "fun",
           "name": "ExistIP",
           "signature": "IP -> QCl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkExistIP"
         },
         {
           "kind": "fun",
           "name": "ExistNPAdv",
           "signature": "NP -> Adv -> Cl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkExistNPAdv"
         },
         {
           "kind": "fun",
           "name": "ExistIPAdv",
           "signature": "IP -> Adv -> QCl",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkExistIPAdv"
         },
         {
           "kind": "fun",
@@ -2967,36 +2967,36 @@
           "kind": "fun",
           "name": "ImpPl1",
           "signature": "VP -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkImpPl1"
         },
         {
           "kind": "fun",
           "name": "ImpP3",
           "signature": "NP -> VP -> Utt",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkImpP3"
         },
         {
           "kind": "fun",
           "name": "SelfAdvVP",
           "signature": "VP -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSelfAdvVP"
         },
         {
           "kind": "fun",
           "name": "SelfAdVVP",
           "signature": "VP -> VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSelfAdVVP"
         },
         {
           "kind": "fun",
           "name": "SelfNP",
           "signature": "NP -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkSelfNP"
         }
       ],
       "nativeStatus": "partial",

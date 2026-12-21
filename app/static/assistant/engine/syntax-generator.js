@@ -47,6 +47,19 @@
     return value.slice(0, -word.length) + word + particle;
   }
 
+  function selfAdjectiveForm(agreement = {}, grammaticalCase = "nominative", animate = false) {
+    const number = agreement.number || "singular", gender = agreement.gender || "masculine";
+    const forms = {
+      singular: {
+        masculine: { nominative: "сам", genitive: "самого", dative: "самому", accusative: animate ? "самого" : "сам", instrumental: "самим", prepositional: "самом" },
+        feminine: { nominative: "сама", genitive: "самой", dative: "самой", accusative: "саму", instrumental: "самой", prepositional: "самой" },
+        neuter: { nominative: "само", genitive: "самого", dative: "самому", accusative: "само", instrumental: "самим", prepositional: "самом" }
+      },
+      plural: { all: { nominative: "сами", genitive: "самих", dative: "самим", accusative: animate ? "самих" : "сами", instrumental: "самими", prepositional: "самих" } }
+    };
+    return forms[number]?.[number === "plural" ? "all" : gender]?.[grammaticalCase] || null;
+  }
+
   async function realizeVerbPhrase(vp, agreement = { person: 3, number: "singular", gender: "masculine" }) {
     if (vp?.category === "ConjVP") {
       const parts = [];
@@ -234,6 +247,15 @@
       if (text) postModifiers.push(text);
     }
     const pieces = [...verbParts, ...complementTexts, ...adverbials, ...postModifiers];
+    if (vp.selfEmphasis === "preverbal") {
+      const self = selfAdjectiveForm(agreement, "nominative", true);
+      if (!self) return null;
+      pieces.unshift(self);
+    } else if (vp.selfEmphasis === "postverbal") {
+      const self = selfAdjectiveForm(agreement, "nominative", true);
+      if (!self) return null;
+      pieces.push(self);
+    }
     return pieces.join(" ").replace(/\s+([,;:])/gu, "$1").trim() || null;
   }
 
@@ -542,7 +564,24 @@
 
 
   async function realizePhr(phrase, embedded=true){if(phrase?.category!=="Phr")return null;const utt=await realizeStructure(phrase.utterance,true);if(!utt)return null;const voc=phrase.vocative?.phrase?await root.russianGrammar.realizeNP(phrase.vocative.phrase,"nominative"):"";const text=[phrase.pconj?.text,utt,voc ? ", "+voc : ""].filter(Boolean).join(" ").replace(/\\s+([,!?])/gu,"$1");return embedded?text:capitalize(text);}
-  async function realizeUtt(u){if(u?.category!=="Utt")return null;const g=root.russianGrammar,v=u.value;switch(u.sourceCategory){case "S":case "QS":return realizeStructure(v,true);case "Imp":return realizeStructure({...v,number:u.number,polarity:u.polarity},true);case "IP":return g.realizeIP(v);case "IAdv":return g.realizeIAdv(v);case "NP":return g.realizeNP(v,"nominative");case "Adv":return realizeAdverb(v);case "VP":return realizeVerbPhrase(v,{person:3,number:"singular",gender:"neuter",mood:"infinitive"});case "AP":return realizeAP(v,{number:"singular",gender:"masculine"});case "Card":return v.surface||v.text||null;case "Interj":return v.text||v.lemma||null;default:return null;}}
+  async function realizeUtt(u){
+    if(u?.category!=="Utt")return null;
+    const g=root.russianGrammar,v=u.value;
+    if(u.sourceCategory==="Idiom"){
+      if(v?.kind==="imp-pl1"){
+        const features=g.mergeFeatures(v.predicate.features,{mood:"infinitive"});
+        const predicate=features?await realizeVerbPhrase({...v.predicate,features},{person:1,number:"plural",gender:"masculine"}):null;
+        return predicate?"давайте "+predicate:null;
+      }
+      if(v?.kind==="imp-p3"){
+        const subject=await g.realizeNP(v.subject,"nominative");
+        const predicate=await realizeVerbPhrase(v.predicate,v.subject.agreement);
+        return subject&&predicate?"пусть "+subject+" "+predicate:null;
+      }
+      return null;
+    }
+    switch(u.sourceCategory){case "S":case "QS":return realizeStructure(v,true);case "Imp":return realizeStructure({...v,number:u.number,polarity:u.polarity},true);case "IP":return g.realizeIP(v);case "IAdv":return g.realizeIAdv(v);case "NP":return g.realizeNP(v,"nominative");case "Adv":return realizeAdverb(v);case "VP":return realizeVerbPhrase(v,{person:3,number:"singular",gender:"neuter",mood:"infinitive"});case "AP":return realizeAP(v,{number:"singular",gender:"masculine"});case "Card":return v.surface||v.text||null;case "Interj":return v.text||v.lemma||null;default:return null;}
+  }
   async function realizeText(t){if(t?.category!=="Text")return null;if(t.kind==="empty")return "";const p=await realizePhr(t.phrase,true),rest=await realizeText(t.rest);if(p==null||rest==null)return null;const mark=t.kind==="question"?"?":t.kind==="exclamation"?"!":".";return capitalize(p.replace(/[.!?]+$/u,""))+mark+(rest?" "+rest:"");}
 
   async function realizeStructure(structure, embedded = false) {
@@ -585,6 +624,16 @@
     if (structure?.category === "QS" || structure?.category === "QCl") {
       const question = structure.category === "QS" ? structure.clause : structure;
       if (question?.category !== "QCl") return null;
+      if (question.kind === "existential-wh" || question.kind === "existential-wh-adverbial") {
+        const interrogative = await grammar.realizeIP(question.question, "nominative");
+        if (!interrogative) return null;
+        const adverb = question.adverb
+          ? question.adverb.category === "PP" ? await grammar.realizePP(question.adverb) : await realizeAdverb(question.adverb)
+          : "";
+        if (question.adverb && !adverb) return null;
+        const text = ["есть", interrogative, adverb].filter(Boolean).join(" ");
+        return embedded ? text : capitalize(text) + "?";
+      }
       if (question.kind === "wh-complement") {
         const interrogative = question.question.interrogativeAdverb
           ? await grammar.realizeIAdv(question.question.interrogativeAdverb)
@@ -642,7 +691,36 @@
     const clause = structure?.category === "S" ? structure.clause
       : structure?.category === "Cl" ? structure : null;
     if (!clause) return null;
-    if (!grammar.validateGerundControl(clause.predicate, clause.subject, { idiom: clause.idiom, mood: clause.features?.mood })) return null;
+    if (!["cleft-np", "cleft-adv", "existential", "existential-adverbial"].includes(clause.idiom)
+      && !grammar.validateGerundControl(clause.predicate, clause.subject, { idiom: clause.idiom, mood: clause.features?.mood })) return null;
+    if (clause.idiom === "cleft-np") {
+      const subjectText = await grammar.realizeNP(clause.subject, "nominative");
+      const relative = await realizeRelativeClause(clause.relativeClause, clause.subject.agreement || {});
+      return subjectText && relative ? "это " + subjectText + ", " + relative : null;
+    }
+    if (clause.idiom === "cleft-adv") {
+      const adverb = clause.adverb.category === "PP" ? await grammar.realizePP(clause.adverb) : await realizeAdverb(clause.adverb);
+      const sentence = await realizeStructure(clause.sentence, true);
+      return adverb && sentence ? "это " + adverb + ", " + sentence : null;
+    }
+    if (clause.idiom === "existential") {
+      const negative = clause.features?.polarity === "negative";
+      const grammaticalCase = negative ? "genitive" : "nominative";
+      const noun = await grammar.realizeNP(clause.subject, grammaticalCase);
+      if (!noun) return null;
+      const agreement = clause.subject.agreement || { number: "singular", gender: "masculine" };
+      const tense = clause.features?.tense || "present";
+      let copula = negative ? "нет" : tense === "present" ? "есть"
+        : await root.morphologyEngine?.inflect?.("быть", tense === "future"
+          ? { tense: "future", person: 3, number: agreement.number || "singular" }
+          : { tense: "past", number: agreement.number || "singular", ...(agreement.number !== "plural" ? { gender: agreement.gender || "masculine" } : {}) });
+      return copula ? copula + " " + noun : null;
+    }
+    if (clause.idiom === "existential-adverbial") {
+      const noun = await grammar.realizeNP(clause.subject, "nominative");
+      const adverb = clause.adverb.category === "PP" ? await grammar.realizePP(clause.adverb) : await realizeAdverb(clause.adverb);
+      return noun && adverb ? noun + " " + adverb : null;
+    }
     if (clause.idiom === "impersonal" || clause.idiom === "generic") {
       const agreement = clause.idiom === "impersonal"
         ? { person: 3, number: "singular", gender: "neuter" }

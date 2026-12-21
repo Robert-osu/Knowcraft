@@ -1496,6 +1496,50 @@
       features:normalizeFeatures({tense:tense.tense==="conditional"?"past":tense.tense,mood:tense.tense==="conditional"?"conditional":"indicative"})});
   }
   function mkPolarity(name) { return name==="PPos" ? node("Pol",{polarity:"positive",name}) : name==="PNeg" ? node("Pol",{polarity:"negative",name}) : null; }
+  function mkCleftNP(nounPhrase, relativeSentence) {
+    if (nounPhrase?.category !== "NP" || relativeSentence?.category !== "RS") return null;
+    return node("Cl", { idiom: "cleft-np", subject: nounPhrase, relativeClause: relativeSentence,
+      features: normalizeFeatures({ person: 3, number: "singular", gender: "neuter" }) });
+  }
+  function mkCleftAdv(adverb, sentence) {
+    if (!["Adv", "PP"].includes(adverb?.category) || sentence?.category !== "S") return null;
+    return node("Cl", { idiom: "cleft-adv", adverb, sentence,
+      features: normalizeFeatures({ person: 3, number: "singular", gender: "neuter" }) });
+  }
+  function mkExistNP(nounPhrase) {
+    if (nounPhrase?.category !== "NP") return null;
+    return node("Cl", { idiom: "existential", subject: nounPhrase,
+      features: normalizeFeatures(nounPhrase.agreement || { person: 3, number: "singular", gender: "masculine" }) });
+  }
+  function mkExistNPAdv(nounPhrase, adverb) {
+    if (nounPhrase?.category !== "NP" || !["Adv", "PP"].includes(adverb?.category)) return null;
+    return node("Cl", { idiom: "existential-adverbial", subject: nounPhrase, adverb,
+      features: normalizeFeatures(nounPhrase.agreement || { person: 3, number: "singular", gender: "masculine" }) });
+  }
+  function mkExistIP(interrogative) {
+    return interrogative?.category === "IP" ? node("QCl", { kind: "existential-wh", question: interrogative }) : null;
+  }
+  function mkExistIPAdv(interrogative, adverb) {
+    return interrogative?.category === "IP" && ["Adv", "PP"].includes(adverb?.category)
+      ? node("QCl", { kind: "existential-wh-adverbial", question: interrogative, adverb }) : null;
+  }
+  function mkImpPl1(predicate) {
+    return predicate?.category === "VP" ? node("Utt", { sourceCategory: "Idiom", value: { kind: "imp-pl1", predicate } }) : null;
+  }
+  function mkImpP3(nounPhrase, predicate) {
+    return nounPhrase?.category === "NP" && predicate?.category === "VP"
+      ? node("Utt", { sourceCategory: "Idiom", value: { kind: "imp-p3", subject: nounPhrase, predicate } }) : null;
+  }
+  function mkSelfAdvVP(predicate) {
+    return predicate?.category === "VP" ? node("VP", { ...predicate, selfEmphasis: "postverbal" }) : null;
+  }
+  function mkSelfAdVVP(predicate) {
+    return predicate?.category === "VP" ? node("VP", { ...predicate, selfEmphasis: "preverbal" }) : null;
+  }
+  function mkSelfNP(nounPhrase) {
+    return nounPhrase?.category === "NP" ? node("NP", { ...nounPhrase, selfEmphasis: true }) : null;
+  }
+
   function mkImpersCl(vp) { return vp?.category==="VP"&&validateGerundControl(vp,null,{idiom:"impersonal"}) ? node("Cl",{idiom:"impersonal",subject:null,predicate:vp,features:mergeFeatures(vp.features,{person:3,number:"singular",gender:"neuter"})}) : null; }
   function mkGenericCl(vp) { return vp?.category==="VP"&&validateGerundControl(vp,null,{idiom:"generic"}) ? node("Cl",{idiom:"generic",subject:null,predicate:vp,features:mergeFeatures(vp.features,{person:2,number:"singular",gender:"masculine"})}) : null; }
   function mkProgrVP(vp) { return vp?.category==="VP" ? node("VP",{...vp,progressive:true,progressiveStrategy:"russian-imperfective-present"}) : null; }
@@ -1996,6 +2040,11 @@
     const finishNP = async value => {
       if (!value) return null;
       let result = value;
+      if (np.selfEmphasis) {
+        const self = selfAdjectiveForm(np.agreement, targetCase, np.animate);
+        if (!self) return null;
+        result = self + " " + result;
+      }
       for (const predeterminer of np.predeterminers || []) {
         const form = predeterminer.forms?.[np.agreement.number === "plural" ? "plural" : np.agreement.gender]
           || predeterminer.forms?.default
@@ -2183,7 +2232,7 @@
     validateGerundControl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation, interpretAdverbialClause,
     resolveComparisonRelation, resolveResultRelation,
-    mkTense, mkAnteriority, mkTTAnt, mkPolarity, mkImpersCl, mkGenericCl, mkProgrVP,
+    mkTense, mkAnteriority, mkTTAnt, mkPolarity, mkImpersCl, mkGenericCl, mkCleftNP, mkCleftAdv, mkExistNP, mkExistIP, mkExistNPAdv, mkExistIPAdv, mkProgrVP, mkImpPl1, mkImpP3, mkSelfAdvVP, mkSelfAdVVP, mkSelfNP,
     mkUttS, mkUttQS, mkUttImp, mkUttIP, mkUttIAdv, mkUttNP, mkUttAdv, mkUttVP, mkUttCN, mkUttCard, mkUttAP, mkUttInterj, mkNoPConj, mkPConjConj, mkNoVoc, mkVocNP, mkPhrUtt, mkTEmpty, mkTFullStop, mkTQuestMark, mkTExclMark,
     realizeNP, realizePP
   });

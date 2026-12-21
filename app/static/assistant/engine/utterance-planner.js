@@ -448,28 +448,17 @@
     const types = Array.isArray(plan.content?.resourceTypes) ? plan.content.resourceTypes : [];
     const targetType = types.length === 1 ? types[0] : null;
     const targetName = targetType === "crystal" ? "кристалл"
-      : targetType === "rock" ? "скала" : null;
+      : targetType === "rock" ? "скала"
+        : types.length > 0 ? "ресурс" : null;
     const subject = fallbackNP("я", "nominative", { person: 1, number: "singular", gender: "feminine" });
     if (!subject) return null;
 
-    let verbLemma;
-    let objectName;
-    if (state === "already-active") {
-      if (!targetName) return null;
-      verbLemma = "добывать";
-      objectName = targetName;
-    } else if (state === "accepted") {
-      verbLemma = "принимать";
-      objectName = "команда";
-    } else {
-      return null;
-    }
-
-    const verb = await grammar.getVerb(verbLemma);
-    const object = await realizeConcept({ name: objectName }, verb?.complements?.[0]?.case || "accusative");
+    if (!["already-active", "accepted"].includes(state) || !targetName) return null;
+    const verb = await grammar.getVerb("добывать");
+    const object = await realizeConcept({ name: targetName }, verb?.complements?.[0]?.case || "accusative");
     if (!verb || !object) return null;
     const vp = grammar.mkVP(verb, [object], {
-      tense: "present",
+      tense: state === "accepted" ? "future" : "present",
       mood: "indicative",
       polarity: "positive"
     });

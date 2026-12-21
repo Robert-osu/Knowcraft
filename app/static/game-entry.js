@@ -66,7 +66,7 @@
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=concept-comparison-removed-1");
-  versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=alternative-explanation-comparison-9");
+  versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=alternative-research-plan-10");
   versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=argumentation-persistent-history-3");
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=dialogue-gap-behavior-1");
@@ -74,7 +74,7 @@
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=action-state-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
-  versionedScripts.push("/static/assistant/assistant.js?v=alternative-explanation-comparison-6");
+  versionedScripts.push("/static/assistant/assistant.js?v=alternative-research-plan-7");
   versionedScripts.push("/static/new-world.js?v=mining-modal-continuity-1");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

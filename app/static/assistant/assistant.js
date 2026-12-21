@@ -811,6 +811,13 @@
     }
   }
 
+  function responseNegationNearMatches(responseTokens, matchedPairs, negationTerms) {
+    return responseTokens.some((token, index) =>
+      negationTerms.has(token)
+      && matchedPairs.some(item => Math.abs(index - item.responseIndex) <= 3)
+    );
+  }
+
   function assessVerificationRequirements(requirements, responseText) {
     const tokenize = value => String(value || "").toLocaleLowerCase("ru")
       .replace(/ё/g, "е").match(/[а-яa-z0-9]+/giu) || [];
@@ -823,20 +830,23 @@
     for (const requirement of requirements) {
       const requirementTokens = [...new Set(tokenize(requirement)
         .filter(token => token.length >= 3 && !negationTerms.has(token)))];
-      const matchedTerms = requirementTokens.filter(token => responseTokens.includes(token));
+      const matchedPairs = requirementTokens.flatMap(required => {
+        const responseIndex = responseTokens.findIndex(actual =>
+          actual === required
+          || (Math.min(actual.length, required.length) >= 5
+            && (actual.startsWith(required.slice(0, 5))
+              || required.startsWith(actual.slice(0, 5))))
+        );
+        return responseIndex >= 0 ? [{ required, responseIndex }] : [];
+      });
+      const matchedTerms = matchedPairs.map(item => item.required);
       const matchRatio = requirementTokens.length ? matchedTerms.length / requirementTokens.length : 0;
       if (!matchedTerms.length || (requirementTokens.length > 1 && matchRatio < 0.5)) {
         assessment[requirement] = { status: "unknown", matched_terms: [] };
         continue;
       }
       const expectedAbsence = tokenize(requirement).some(token => negationTerms.has(token));
-      const reportedAbsence = responseTokens.some((token, index) =>
-        negationTerms.has(token)
-        && matchedTerms.some(term => {
-          const termIndex = responseTokens.indexOf(term);
-          return Math.abs(index - termIndex) <= 3;
-        })
-      );
+      const reportedAbsence = responseNegationNearMatches(responseTokens, matchedPairs, negationTerms);
       assessment[requirement] = {
         status: expectedAbsence === reportedAbsence
           ? "reported_consistent" : "reported_conflict",

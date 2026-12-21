@@ -226,6 +226,82 @@
       .sort((left, right) => right.score - left.score || String(left.entry.id).localeCompare(String(right.entry.id)))
       .slice(0, 2);
     if (adjacent.length) {
+      let relationSemantics = null;
+      try {
+        relationSemantics = await root.loadRelationSemantics?.() || null;
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Relation semantics unavailable for dialogue linking:", error);
+      }
+      const relationDefinitions = relationSemantics?.relations || {};
+      const functionalPredicates = new Set(Array.isArray(relationSemantics?.functionalPredicates)
+        ? relationSemantics.functionalPredicates : []);
+      const meaningLabels = {
+        classification: "классификация",
+        membership_or_ownership: "принадлежность",
+        authorship_or_creation: "авторство или создание",
+        assistance: "помощь",
+        measurement_method: "способ измерения",
+        instrumental_purpose: "назначение или использование",
+        causal_relation: "причинная связь"
+      };
+      const relationMeaning = predicate => {
+        const meaning = relationDefinitions[predicate]?.meaning || "";
+        return {
+          predicate,
+          meaning: meaning || "unspecified",
+          label: meaningLabels[meaning] || predicate,
+          causal: meaning === "causal_relation" && predicate === "causes"
+        };
+      };
+      const classifyFactLink = (left, right, sharedConceptId) => {
+        const leftSubject = left.fact.subject.id;
+        const leftObject = left.fact.object.id;
+        const rightSubject = right.fact.subject.id;
+        const rightObject = right.fact.object.id;
+        let topology = "shared-concept";
+        if (leftObject === sharedConceptId && rightSubject === sharedConceptId) topology = "object-to-subject";
+        else if (leftSubject === sharedConceptId && rightObject === sharedConceptId) topology = "subject-to-object";
+        else if (leftSubject === sharedConceptId && rightSubject === sharedConceptId) topology = "shared-subject";
+        else if (leftObject === sharedConceptId && rightObject === sharedConceptId) topology = "shared-object";
+        const leftRelation = relationMeaning(left.fact.predicate);
+        const rightRelation = relationMeaning(right.fact.predicate);
+        return {
+          topology,
+          leftRelation,
+          rightRelation,
+          explicitCausal: leftRelation.causal || rightRelation.causal,
+          interpretation: topology === "object-to-subject"
+            ? "объект первого утверждения становится субъектом второго"
+            : topology === "subject-to-object"
+              ? "субъект первого утверждения совпадает с объектом второго"
+              : topology === "shared-subject"
+                ? "оба утверждения описывают один субъект"
+                : topology === "shared-object"
+                  ? "оба утверждения указывают на один объект"
+                  : "утверждения имеют общее понятие"
+        };
+      };
+      const competingValues = [];
+      for (let i = 0; i < factRecords.length; i++) {
+        for (let j = i + 1; j < factRecords.length; j++) {
+          const left = factRecords[i], right = factRecords[j];
+          if (left.fact.subject.id !== right.fact.subject.id
+            || left.fact.predicate !== right.fact.predicate
+            || left.fact.object.id === right.fact.object.id) continue;
+          const explicitOpposition = left.fact.polarity && right.fact.polarity
+            && left.fact.polarity !== right.fact.polarity;
+          competingValues.push({
+            leftFactId: left.fact.id,
+            rightFactId: right.fact.id,
+            subjectId: left.fact.subject.id,
+            predicate: left.fact.predicate,
+            values: [left.fact.object.id, right.fact.object.id],
+            status: explicitOpposition ? "explicit-polarity-conflict"
+              : functionalPredicates.has(left.fact.predicate) ? "competing-functional-values"
+                : "different-values-not-classified-as-conflict"
+          });
+        }
+      }
       const factRecords = verifiedEntries.flatMap(entry =>
         (Array.isArray(entry.atomicFacts) ? entry.atomicFacts : [])
           .filter(fact => fact?.id && fact.subject?.id && fact.object?.id && fact.predicate)
@@ -300,7 +376,8 @@
                 fromFactId: current.fact.id,
                 toFactId: neighbor.fact.id,
                 sharedConceptId,
-                sharedConcept: getConceptLabel(current.fact, sharedConceptId)
+                sharedConcept: getConceptLabel(current.fact, sharedConceptId),
+                ...classifyFactLink(current, neighbor, sharedConceptId)
               });
               break;
             }
@@ -313,18 +390,28 @@
         );
         if (!hasCrossEntryLink) continue;
         const linkedFacts = selected.map(item => item.text + ".");
-        const linkText = links[0]?.sharedConcept
-          ? "Эти сведения связаны через понятие «" + links[0].sharedConcept + "»."
+        const primaryLink = links[0] || null;
+        const linkText = primaryLink?.sharedConcept
+          ? "Связь между утверждениями здесь структурная: " + primaryLink.interpretation
+            + " («" + primaryLink.sharedConcept + "»); это само по себе не доказывает причинность или логическое следование."
+          : "";
+        const causalText = links.some(link => link.explicitCausal)
+          ? " Среди подтверждённых утверждений также присутствует явно обозначенное причинное отношение; оно не выводится только из общей сущности."
           : "";
         return {
           text: "Точного ответа на твой вопрос у меня пока нет. Но есть несколько подтверждённых сведений, связанных с близкой темой. "
-            + linkedFacts.join(" ") + (linkText ? " " + linkText : "")
+            + linkedFacts.join(" ") + (linkText ? " " + linkText : "") + causalText
             + " Можем продолжить и разобрать эту связь подробнее.",
           strategy: "cross-entry-verified-fact-chain",
           focus: [...usedEntryIds],
           sourceEntryIds: [...usedEntryIds],
           sourceFactIds: selected.map(item => item.fact.id),
           relationLinks: links,
+          relationAnalysis: {
+            competingValues,
+            conflictCount: competingValues.filter(item => item.status === "explicit-polarity-conflict").length,
+            functionalValueDisagreements: competingValues.filter(item => item.status === "competing-functional-values")
+          },
           epistemicStatus: "verified-adjacent-context"
         };
       }

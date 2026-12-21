@@ -633,13 +633,37 @@ function mkDet(lemma, options = {}) {
     if(!maleForms||!femaleForms||!pluralForms)return null;
     return node("SN",{text:String(text),maleForms,femaleForms,pluralForms});
   }
+  function inferLocationNameForms(text,declensionClass) {
+    const value=String(text||""),stem=value;
+    if(declensionClass==="indeclinable")return Object.fromEntries(["nominative","genitive","dative","accusative","instrumental","prepositional"].map(c=>[c,value]));
+    if(declensionClass==="masculine-hard")return{name:value, nominative:value,genitive:stem+"а",dative:stem+"у",accusative:stem,instrumental:stem+"ом",prepositional:stem+"е"};
+    if(declensionClass==="masculine-soft"){
+      const base=value.replace(/[йь]$/u,"");
+      return{nominative:value,genitive:base+"я",dative:base+"ю",accusative:base+"я",instrumental:base+"ем",prepositional:base+"е"};
+    }
+    if(declensionClass==="feminine-a"){
+      const base=value.replace(/а$/u,""),i=/[гкхжчшщц]$/u.test(base);
+      return{nominative:value,genitive:base+(i?"и":"ы"),dative:base+"е",accusative:base+"у",instrumental:base+"ой",prepositional:base+"е"};
+    }
+    if(declensionClass==="feminine-ya"){
+      const base=value.replace(/я$/u,"");
+      return{nominative:value,genitive:base+"и",dative:base+"е",accusative:base+"ю",instrumental:base+"ей",prepositional:base+"е"};
+    }
+    if(declensionClass==="neuter-ovo"){
+      const base=value.replace(/(?:ово|ево|ино|ыно)$/u,"");
+      return{nominative:value,genitive:base+"ова",dative:base+"ову",accusative:value,instrumental:base+"овом",prepositional:base+"ове"};
+    }
+    return null;
+  }
   function mkLN(text, options = {}) {
-    if (!text) return null;
-    const gender = options.gender || "masculine", number = options.number || "singular";
-    if (!["masculine", "feminine", "neuter"].includes(gender) || !["singular", "plural"].includes(number)) return null;
-    const forms=nameForms(text,options.forms);
+    if(!text)return null;
+    const gender=options.gender||"masculine",number=options.number||"singular";
+    if(!["masculine","feminine","neuter"].includes(gender)||!["singular","plural"].includes(number))return null;
+    const inferred=options.declensionClass?inferLocationNameForms(text,options.declensionClass):{};
+    if(options.declensionClass&&!inferred)return null;
+    const forms=nameForms(text,{...inferred,...(options.forms||{})});
     if(!forms)return null;
-    return node("LN",{text:String(text),forms,complementCase:options.complementCase||options.case||"prepositional",preposition:options.preposition||"в",gender,number,animate:Boolean(options.animate)});
+    return node("LN",{text:String(text),forms,complementCase:options.complementCase||options.case||"prepositional",preposition:options.preposition||"в",gender,number,animate:Boolean(options.animate),...(options.declensionClass?{declensionClass:options.declensionClass}:{})});
   }
   function mkGivenName(givenName) {
     if (givenName?.category !== "GN") return null;

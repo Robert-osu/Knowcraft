@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 15;
+  const VERSION = 16;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -959,13 +959,21 @@
     const context = root.conversationMemory?.getContext?.() || {};
     const previousAssistant = [...(context.recent || [])].reverse()
       .find(turn => turn.role === "assistant" && String(turn.text || "").trim());
-    const words = tokens.map(t => t.normalized);
+    const words = tokens.map(token => token.normalized);
     const first = words[0] || "";
+    const opening = words.slice(0, 2).join(" ");
     const markerAct = previousAssistant && !stopDirective && !gameDirective && !imperativeSyntax
       ? (["нет", "неверно", "неправильно"].includes(first) ? "Objection"
-        : ["точнее", "вернее"].includes(first) ? "Correction"
-        : ["то есть", "а именно"].includes(words.slice(0, 2).join(" ")) ? "Clarification"
+        : ["да", "верно", "точно", "именно", "согласен", "согласна", "согласны"].includes(first)
+          ? "Agreement"
+        : ["понятно", "хорошо", "ладно", "ок", "окей"].includes(first)
+          ? "Acknowledgement"
+        : ["точнее", "вернее", "поправка"].includes(first) ? "Correction"
+        : ["то есть", "а именно"].includes(opening) ? "Clarification"
+        : ["кстати", "между прочим"].includes(opening) || ["сменим тему", "другая тема"].includes(opening)
+          ? "TopicChange"
         : (["а", "и"].includes(first) && ["дальше", "еще", "потом"].includes(words[1]))
+          || ["дальше", "продолжай", "продолжи", "еще"].includes(first)
           ? "Continuation" : null)
       : null;
     const discourse = causalClaim

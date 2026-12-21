@@ -12,7 +12,7 @@ Fixed strings remain acceptable only for strictly operational UI feedback: error
 
 Use the following responsibility boundaries:
 
-1. **Corrected input only** — all downstream interpretation starts from the typo-corrected text. Do not create a parallel interpretation path from the original message.
+1. **Corrected input only** — all downstream interpretation and dialogue-memory writes start from the typo-corrected text. Do not create a parallel interpretation path from the original message.
 2. **Semantic analysis** — `engine/semantic-core.js` determines lexical, grammatical, discourse, and intent representations. It must pass structured meaning onward rather than choose a response sentence.
 3. **Knowledge retrieval** — use the existing knowledge service / knowledge graph to retrieve relevant entities, facts, and relations when the response requires information. Preserve fact provenance and epistemic status; do not invent facts to fill gaps.
 4. **Response planning** — select the communicative goal and the supported content from semantic intent, dialogue context, and retrieved knowledge. Keep fact selection separate from wording.

@@ -2243,6 +2243,15 @@ function mkDet(lemma, options = {}) {
     return predicate;
   }
 
+  function applyClauseAdverbials(predicate, adverbials) {
+    if(predicate?.category==="VP")return {...predicate,adverbials:Object.freeze([...(predicate.adverbials||[]),...adverbials])};
+    if(predicate?.category==="ConjVP"){
+      const members=(predicate.members||[]).map(member=>applyClauseAdverbials(member,adverbials));
+      return {...predicate,members:Object.freeze(members)};
+    }
+    return predicate;
+  }
+
   function mkImpVP(predicate, options = {}) {
     if (predicate?.category !== "VP") return null;
     const features = mergeFeatures(predicate.features, { mood: "imperative", polarity: options.polarity || "positive" });
@@ -2338,8 +2347,7 @@ function mkDet(lemma, options = {}) {
       let nextPredicate=predicate;
       if(["VP","ConjVP"].includes(predicate?.category))nextPredicate=applyClauseFeatures(predicate,features);
       if(["VP","ConjVP"].includes(predicate?.category)&&!nextPredicate)return null;
-      if(nextPredicate?.category==="VP")nextPredicate={...nextPredicate,adverbials:Object.freeze(adverbials)};
-      else if(nextPredicate?.category==="ConjVP")nextPredicate={...nextPredicate,members:Object.freeze(nextPredicate.members.map(member=>({...member,adverbials:Object.freeze([...(member.adverbials||[]),...(source.adverbials||[])])})))};
+      if(nextPredicate?.category==="VP"||nextPredicate?.category==="ConjVP")nextPredicate=applyClauseAdverbials(nextPredicate,source.adverbials||[]);
       const clauseFeatures=mergeFeatures(base.features||{},features);
       if(!clauseFeatures)return null;
       return node("S",{clause:{...base,predicate:nextPredicate,features:clauseFeatures},features:clauseFeatures});

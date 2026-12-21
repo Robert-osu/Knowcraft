@@ -52,7 +52,7 @@
   versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=causal-valency-2");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-49");
   versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=complex-clauses-2");
-  versionedScripts.push("/static/assistant/engine/communicative-content-planner.js?v=epistemic-response-1");
+  versionedScripts.push("/static/assistant/engine/communicative-content-planner.js?v=epistemic-response-2");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-41");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-6");
@@ -68,7 +68,7 @@
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=concept-comparison-removed-1");
   versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=legacy-disabled-3");
   versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
-  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=epistemic-answers-4");
+  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=epistemic-answers-5");
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=epistemic-response-4");
   versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-2");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");

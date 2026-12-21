@@ -19,7 +19,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from .database import Base, get_db
 from .storage import PROJECT_ROOT
 from .logic_engine import FormulaValidationError, check_entailment, evaluate_formula, explain_formula, match_relation_rule, truth_label, validate_formula
-from .knowledge_reliability import EvidenceValidationError, assess_evidence
+from .knowledge_reliability import EvidenceValidationError, assess_evidence, assess_evidence_quality
 
 router = APIRouter(prefix="/api/knowledge-graph", tags=["knowledge-graph"])
 ALLOWED_STATUSES = {"verified", "unverified", "planned", "unknown", "disputed"}
@@ -2830,6 +2830,14 @@ def add_fact_evidence(fact_id: str, payload: EvidenceCreate, db: Session = Depen
         "observed_at": evidence.observed_at, "valid_from": evidence.valid_from,
         "valid_to": evidence.valid_to, "review_after": evidence.review_after,
         "recorded_at": evidence.recorded_at,
+        "quality_profile": assess_evidence_quality({
+            "source": payload.source,
+            "details": payload.details,
+            "observed_at": payload.observed_at,
+            "valid_from": payload.valid_from,
+            "valid_to": payload.valid_to,
+            "review_after": payload.review_after,
+        }),
     }
 
 
@@ -3141,13 +3149,51 @@ def get_fact_reliability(
         "valid_to": item.valid_to,
         "review_after": item.review_after,
         "recorded_at": item.recorded_at,
+        "quality_profile": assess_evidence_quality({
+            "source": load_json(item.source_json, {}),
+            "details": load_json(item.details_json, {}),
+            "observed_at": item.observed_at,
+            "valid_from": item.valid_from,
+            "valid_to": item.valid_to,
+            "review_after": item.review_after,
+        }),
     } for item in evidence_records]
+    human_quality_records = db.scalars(
+        select(GraphHumanEvidence).where(GraphHumanEvidence.target_fact_id == fact_id)
+        .order_by(GraphHumanEvidence.recorded_at.asc(), GraphHumanEvidence.id.asc())
+    ).all()
+    human_evidence_records = [{
+        "id": item.id,
+        "kind": "human_verification_reply",
+        "stance": item.stance,
+        "assessment_status": item.status,
+        "source": load_json(item.source_json, {}),
+        "details": {"response_text": item.response_text, "prompt_id": item.prompt_id},
+        "observed_at": item.recorded_at,
+        "quality_profile": assess_evidence_quality({
+            "source": load_json(item.source_json, {}),
+            "details": {"response_text": item.response_text},
+            "observed_at": item.recorded_at,
+        }),
+    } for item in human_quality_records]
     return {
         "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
         "assessment": assessment,
         "source_assessment": source_assessment,
         "evidence": evidence,
-        "evidence_records": evidence_records,
+        "evidence_records": evidence_records + human_evidence_records,
+        "evidence_quality": {
+            "assessed_records": len(evidence_records) + len(human_evidence_records),
+            "profiled_records": sum(
+                1 for item in evidence_records + human_evidence_records
+                if item["quality_profile"]["overall"] == "profiled_not_validated"
+            ),
+            "incomplete_records": sum(
+                1 for item in evidence_records + human_evidence_records
+                if item["quality_profile"]["overall"] == "insufficient_metadata"
+            ),
+            "note": "Профили качества не являются подтверждением достоверности и не изменяют оценку факта.",
+        },
     }
 
 

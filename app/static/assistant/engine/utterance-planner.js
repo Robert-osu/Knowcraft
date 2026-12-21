@@ -333,94 +333,24 @@
     };
   }
 
-  async function buildCommunicativePlan(analysis, context = {}, knowledge = null) {
-    const speechAct = analysis?.discourse?.speechAct;
-    if (speechAct !== "Greeting") return null;
-    const tokens = analysis?.lexical?.tokens || [];
-    if (tokens.length !== 1) return null;
-    const incoming = tokens[0].candidates?.find(candidate => candidate.partOfSpeech === "interjection");
-    if (!incoming) return null;
+  async function realizeCommunicativePlan(plan) {
+    if (plan?.schema !== "knowcraft.communicative-content-plan"
+      || plan.content?.category !== "interjection") return null;
 
     const morphology = root.morphologyEngine;
     const grammar = root.russianGrammar;
     const adapter = root.gfRglAdapter;
-    if (typeof morphology?.getLexicalEntries !== "function" || !grammar || !adapter) return null;
+    if (!morphology || !grammar || !adapter) return null;
+    const lexical = await morphology.getLexicalEntry(plan.content.lemma, "interjection");
+    if (!lexical) return null;
+    const forms = lexical.paradigm?.interjection?.forms || [lexical.lemma];
+    const surface = forms.find(form => normalize(form) === normalize(plan.content.surface));
+    if (!surface) return null;
 
-    const incomingLexical = await morphology.getLexicalEntry(incoming.lemma, "interjection");
-    const register = incomingLexical?.communicative?.register || "informal";
-    const graphFacts = knowledge?.registry?.facts || [];
-    const verifiedProperty = key => graphFacts.find(fact =>
-      fact.key === "properties." + key
-      && fact.verification?.status === "verified"
-    );
-    const greetingCapability = verifiedProperty("responds_to_greetings");
-    const conversationCapability = verifiedProperty("supports_general_conversation");
-    const greetingTone = verifiedProperty("greeting_tone");
-    const communicativeEvidence = [
-      greetingCapability,
-      conversationCapability,
-      greetingTone
-    ].filter(Boolean).map(fact => ({
-      factId: fact.id,
-      key: fact.key,
-      value: fact.value,
-      sourceEntryId: fact.source?.entryId || null
-    }));
-    const candidates = await morphology.getLexicalEntries({
-      partOfSpeech: "interjection",
-      responseAct: "reciprocal-greeting",
-      register
-    });
-    if (!candidates.length) return null;
-
-    // Select response content independently from the incoming lexical item.
-    const alternatives = candidates.filter(candidate => candidate.lemma !== incoming.lemma);
-    const selected = (alternatives.length ? alternatives : candidates)
-      .slice()
-      .sort((left, right) => left.lemma.localeCompare(right.lemma, "ru"))[0];
-    const surface = selected.paradigm?.interjection?.forms?.[0] || selected.lemma;
     const interjection = grammar.mkInterj(surface);
     const utterance = interjection && adapter.construct("UttInterj", interjection);
     if (!utterance?.ok) return null;
-
-    return {
-      schema: "knowcraft.communicative-plan",
-      version: 2,
-      communicativeGoal: "maintain-social-contact",
-      responseAct: "reciprocal-greeting",
-      sourceSpeechAct: speechAct,
-      context: {
-        hasDialogueHistory: Boolean(context?.lastAssistant || context?.recent?.some(turn => turn.role === "assistant")),
-        topic: context?.topic || null,
-        previousAssistantAct: context?.lastAssistant?.act || null
-      },
-      content: {
-        kind: "lexical-discourse-act",
-        category: "interjection",
-        lemma: selected.lemma,
-        register,
-        source: "communicative-lexicon",
-        independentOfInput: selected.lemma !== incoming.lemma,
-        interactionPolicy: {
-          greetingTone: greetingTone?.value || null,
-          generalConversationSupported: conversationCapability?.value === true
-        },
-        grounding: {
-          status: greetingCapability?.value === true ? "verified" : "not-available",
-          evidence: communicativeEvidence
-        }
-      },
-      utterance: utterance.value,
-      realization: {
-        method: "gf-rgl-structured-utterance",
-        status: "planned"
-      }
-    };
-  }
-
-  async function realizeCommunicativePlan(plan) {
-    if (plan?.schema !== "knowcraft.communicative-plan" || !plan.utterance) return null;
-    const realized = await root.syntaxGenerator?.realizeStructure?.(plan.utterance);
+    const realized = await root.syntaxGenerator?.realizeStructure?.(utterance.value);
     if (!realized) return null;
     const text = String(realized).trim();
     if (!text) return null;
@@ -437,7 +367,6 @@
     realizeRelation,
     realizeMeaning,
     realizeConcept,
-    buildCommunicativePlan,
     realizeCommunicativePlan
   });
 })();

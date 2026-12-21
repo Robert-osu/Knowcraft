@@ -1660,25 +1660,23 @@ function mkDet(lemma, options = {}) {
   }
 
   function mkPassV2(transitiveVerb, options = {}) {
-    if (transitiveVerb?.category !== "V2") return null;
-    const lexicalVerb = transitiveVerb.verb;
-    if (!lexicalVerb || lexicalVerb.reflexive) return null;
-    const features = mergeFeatures(
-      { tense: "present", mood: "indicative", polarity: "positive", voice: "passive" },
-      lexicalVerb.features,
-      options.features,
-      { tense: options.tense, mood: options.mood, polarity: options.polarity, voice: "passive" }
+    if(transitiveVerb?.category!=="V2")return null;
+    const lexicalVerb=transitiveVerb.verb;
+    if(!lexicalVerb||lexicalVerb.reflexive)return null;
+    if(options.agent!=null&&options.agent.category!=="NP")return null;
+    const features=mergeFeatures(
+      {tense:"present",mood:"indicative",polarity:"positive",voice:"passive"},
+      lexicalVerb.features,options.features,
+      {tense:options.tense,mood:options.mood,polarity:options.polarity,voice:"passive"}
     );
-    if (!features) return null;
-    return node("VP", {
-      verb: transitiveVerb,
-      complements: Object.freeze([]),
-      adverbials: Object.freeze((options.adverbials || []).filter(item =>
-        ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))
-        .map(item => item?.category === "AdvCl" ? interpretAdverbialClause(item, features) : item)),
-      postModifiers: Object.freeze([]),
-      tense: features.tense, mood: features.mood, polarity: features.polarity,
-      voice: "passive", features, passiveConstruction: "reflexive"
+    if(!features)return null;
+    return node("VP",{
+      verb:transitiveVerb,complements:Object.freeze([]),
+      adverbials:Object.freeze((options.adverbials||[]).filter(item=>["Adv","PP","AdvCl","Gerund"].includes(item?.category))
+        .map(item=>item?.category==="AdvCl"?interpretAdverbialClause(item,features):item)),
+      postModifiers:Object.freeze([]),tense:features.tense,mood:features.mood,polarity:features.polarity,
+      voice:"passive",features,passiveConstruction:"reflexive",
+      ...(options.agent?{passiveAgent:options.agent}:{})
     });
   }
 

@@ -26,6 +26,7 @@
     aspect: new Set(["perfective", "imperfective", "unknown"]),
     mood: new Set(["indicative", "imperative", "conditional", "infinitive"]),
     polarity: new Set(["positive", "negative"]),
+    anteriority: new Set(["anterior", "simultaneous"]),
     voice: new Set(["active", "passive"]),
     animacy: new Set(["animate", "inanimate"])
   });
@@ -1754,7 +1755,7 @@ function mkDet(lemma, options = {}) {
   function mkTTAnt(tense, anteriority) {
     if (tense?.category!=="Tense" || anteriority?.category!=="Ant") return null;
     return node("Temp",{tense:tense.tense,tenseName:tense.name,anteriority:anteriority.anteriority,anteriorityName:anteriority.name,
-      features:normalizeFeatures({tense:tense.tense==="conditional"?"past":tense.tense,mood:tense.tense==="conditional"?"conditional":"indicative"})});
+      features:normalizeFeatures({tense:tense.tense==="conditional"?"past":tense.tense,mood:tense.tense==="conditional"?"conditional":"indicative",anteriority:anteriority.anteriority})});
   }
   function mkPolarity(name) { return name==="PPos" ? node("Pol",{polarity:"positive",name}) : name==="PNeg" ? node("Pol",{polarity:"negative",name}) : null; }
   function mkCleftNP(nounPhrase, relativeSentence) {
@@ -2069,15 +2070,18 @@ function mkDet(lemma, options = {}) {
   }
 
   function sentenceFeatures(temp, polarity) {
-    const tense = typeof temp === "string" ? temp : temp?.tense;
-    const mood = typeof temp === "object" ? temp?.mood : null;
-    const polarityValue = typeof polarity === "string" ? polarity : polarity?.polarity;
-    const normalizedTense = ({ Pres: "present", Past: "past", Fut: "future", Cond: "past" })[tense] || tense;
-    const normalizedPolarity = ({ Pos: "positive", Neg: "negative" })[polarityValue] || polarityValue;
+    const source=typeof temp==="object"?(temp.features||temp):{};
+    const tense=typeof temp==="string"?temp:temp?.tense||source.tense;
+    const mood=source.mood||temp?.mood||null;
+    const anteriority=source.anteriority||temp?.anteriority||null;
+    const polarityValue=typeof polarity==="string"?polarity:polarity?.polarity;
+    const normalizedTense=({Pres:"present",Past:"past",Fut:"future",Cond:"past"})[tense]||tense;
+    const normalizedPolarity=({Pos:"positive",Neg:"negative"})[polarityValue]||polarityValue;
     return mergeFeatures({
-      ...(normalizedTense ? { tense: normalizedTense } : {}),
-      ...(mood ? { mood } : {}),
-      ...(normalizedPolarity ? { polarity: normalizedPolarity } : {})
+      ...(normalizedTense?{tense:normalizedTense}:{}),
+      ...(mood?{mood}:{}),
+      ...(anteriority?{anteriority}:{}),
+      ...(normalizedPolarity?{polarity:normalizedPolarity}:{})
     });
   }
 

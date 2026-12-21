@@ -2046,6 +2046,19 @@
       addEdge({ id: "relation:" + relation.id, from: source, to: target,
         type, relationId: relation.id });
     }
+    for (const left of facts) {
+      for (const right of facts) {
+        if (left.id === right.id || (!provenance.has(left.id) && !provenance.has(right.id))) continue;
+        if (left.object?.id && left.object.id === right.subject?.id) {
+          addEdge({
+            id: "entity-path:" + left.id + ":" + right.id,
+            from: "claim:" + left.id, to: "claim:" + right.id,
+            type: "shared-entity-path",
+            viaNodeId: left.object.id
+          });
+        }
+      }
+    }
     const selectedIds = [...provenance];
     return {
       schema: "knowcraft.argumentation-map",

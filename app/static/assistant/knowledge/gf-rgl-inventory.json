@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 159,
+  "version": 160,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3571,7 +3571,7 @@
       "id": "gerund-formation",
       "label": "Образование деепричастий совершенного и несовершенного вида",
       "status": "partial",
-      "evidence": "GF transgressive derivation remains available from present/past stems; exact perfective gerunds are explicitly licensed for дать, сказать, спросить, прийти, создать, добыть and сделать. Reflexive and class-specific exceptions remain incomplete."
+      "evidence": "GF transgressive derivation remains available from present/past stems; exact perfective gerunds are explicitly licensed for дать, сказать, спросить, прийти, создать, добыть and сделать. Reflexive and class-specific exceptions remain incomplete. Package 158 adds explicit imperfective gerund forms for 21 current verbs, including reflexive verbs and irregular быть→будучи, идти→идя, есть→едя; exact forms are indexed and analyzed instead of relying on a single stem heuristic."
     },
     {
       "id": "pronoun-declension",
@@ -5099,6 +5099,17 @@
       "summary": "Promoted DetQuant composition after quantifier-before-numeral order, case-sensitive inflection, animacy-sensitive accusative and compound cardinal rendering through billion groups were covered.",
       "limitations": [
         "Values outside the supported integer range 0–999,999,999,999 and arbitrary lexical numeral surfaces require explicit forms; unsupported values return no form."
+      ]
+    },
+    {
+      "version": 158,
+      "modules": [
+        "Imperfective gerunds",
+        "Reflexive and irregular transgressives"
+      ],
+      "summary": "Added explicit imperfective gerund forms for 21 current verb lexemes, including reflexive forms and irregular быть/идти/есть; exact lexical forms take precedence over productive derivation.",
+      "limitations": [
+        "Some verbs with defective or stylistically restricted gerunds remain unlicensed; perfective gerund coverage is tracked separately."
       ]
     }
   ]

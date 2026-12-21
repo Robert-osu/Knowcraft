@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 48,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=33",
+  "version": 49,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=34",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -91,7 +91,8 @@
       "Names module constructors now use typed GN/SN/LN nodes; non-nominative proper-name forms must be supplied explicitly, and surname/location declension is not inferred.",
       "Russian Idiom constructors now include clefts, existential clauses, let-imperatives and emphatic сам; negative existential and prosodic variants remain partial.",
       "The runtime category registry now includes all declared public and module-local categories used by transferred constructors; category presence is not equivalent to full GF linearization.",
-      "The Structural must_VV modal now has a typed bridge and agreement-sensitive short adjective realization; all mood/aspect combinations remain partial."
+      "The Structural must_VV modal now has a typed bridge and agreement-sensitive short adjective realization; all mood/aspect combinations remain partial.",
+      "Minor noun cases, short/comparative adjective forms, proper-name inflection and phrase/text construction are recognized as partial because they require explicit lexical data or retain incomplete prosody; full syntactic parsing and verb stress realization remain missing."
     ]
   },
   "measurement": {
@@ -121,9 +122,9 @@
     "russianMechanisms": {
       "total": 142,
       "implemented": 77,
-      "partial": 57,
-      "missing": 8,
-      "weightedPercent": 74.3
+      "partial": 63,
+      "missing": 2,
+      "weightedPercent": 76.41
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -537,6 +538,21 @@
       "limitations": [
         "must_VV supports its core affirmative present construction and bounded past/future forms; aspect, negation scope and all mood combinations still require validation.",
         "Coverage counters now match inventory declarations; partial items still contribute 0.5 and do not imply full GF equivalence."
+      ]
+    },
+    {
+      "version": 49,
+      "modules": [
+        "Russian noun minor cases",
+        "Russian adjective short/full and comparison paradigms",
+        "Proper names",
+        "Phrase/Text"
+      ],
+      "summary": "Reclassified six mechanisms from missing to partial based on existing executable support: explicit minor-case paradigms, short adjective forms, explicit comparative/superlative forms, explicit proper-name case tables, typed utterance/vocative constructors, and multi-phrase text/punctuation assembly.",
+      "limitations": [
+        "Minor cases and adjective forms depend on explicit lexical data; no complete productive GF paradigms are claimed.",
+        "Proper-name declension still requires supplied forms; vocative inflection and complete text prosody remain partial.",
+        "Full syntactic parsing and verb stress-pattern realization remain missing."
       ]
     }
   ]

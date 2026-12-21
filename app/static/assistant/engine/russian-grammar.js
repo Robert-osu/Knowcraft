@@ -2270,9 +2270,9 @@ function mkDet(lemma, options = {}) {
   }
   function mkExtAdvS(adverb, sentence) { return mkAdvS(adverb, sentence, { extended: true }); }
 
-  function mkSSubjS(first, subordinator, second) {
-    if (first?.category !== "S" || subordinator?.category !== "Subj" || second?.category !== "S") return null;
-    return node("S", { coordination: Object.freeze({ first, conjunction: subordinator.text, second }), clause: null });
+  function mkSSubjS(first,subordinator,second) {
+    if(first?.category!=="S"||subordinator?.category!=="Subj"||second?.category!=="S"||!String(subordinator.text||"").trim())return null;
+    return node("S",{...first,subordinateClause:Object.freeze({sentence:second,subordinator:subordinator.text})});
   }
 
   function mkRelS(sentence, relativeSentence) {
@@ -2296,8 +2296,11 @@ function mkDet(lemma, options = {}) {
   function buildEmbeddedSlashSentence(sentenceSlash) {
     const source = sentenceSlash?.source;
     if (source?.category !== "ClSlash") return null;
-    if (source.baseClause?.category === "Cl") {
-      return node("S", { clause: source.baseClause, features: sentenceSlash.features || {} });
+    if(source.baseClause?.category==="Cl"){
+      const base=source.baseClause,predicate=base.predicate;
+      const adverbials=[...(predicate?.adverbials||[]),...(source.adverbials||[])];
+      const nextPredicate=predicate?.category==="VP"?{...predicate,adverbials:Object.freeze(adverbials)}:predicate;
+      return node("S",{clause:{...base,...(nextPredicate?{predicate:nextPredicate}:{})},features:sentenceSlash.features||base.features||{}});
     }
     const slash = source.slash;
     if (!source.subject || !slash?.verb) return null;
@@ -2309,7 +2312,7 @@ function mkDet(lemma, options = {}) {
     const features = sentenceSlash.features || slash.features || {};
     const predicate = node("VP", {
       verb: slash.verb, complements: Object.freeze(complements),
-      adverbials: Object.freeze([...(slash.adverbials || [])]),
+      adverbials:Object.freeze([...(slash.adverbials||[]),...(source.adverbials||[])]),
       features
     });
     const clause = node("Cl", { subject: source.subject, predicate, features });

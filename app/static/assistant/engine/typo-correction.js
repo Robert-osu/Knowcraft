@@ -114,7 +114,7 @@
   function generateProjectForms(entry) {
     if (Array.isArray(entry.forms) && entry.forms.length) return uniqueWords([entry.lemma, ...entry.forms]);
     if (entry.partOfSpeech === "noun" && entry.nounClass) return generateNounForms(entry);
-    if (entry.partOfSpeech === "verb" && entry.verbClass) return generateVerbForms(entry);
+    if (entry.partOfSpeech === "verb") return generateVerbForms(entry);
     return uniqueWords([entry.lemma]);
   }
 

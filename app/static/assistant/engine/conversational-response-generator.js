@@ -580,6 +580,176 @@
             proofContract: contract
           };
         });
+        const causalContract = relationDefinitions.causes?.proofContract || {};
+        const causalCandidates = [];
+        if (relationDefinitions.causes?.meaning === "causal_relation") {
+          for (const record of factRecords) {
+            if (record.fact.predicate !== "causes") continue;
+            const causeFactId = record.fact.subject?.[causalContract.subjectMetadataField];
+            const effectFactId = record.fact.object?.[causalContract.objectMetadataField];
+            const causeFact = factRecords.find(item => item.fact.id === causeFactId);
+            const effectFact = factRecords.find(item => item.fact.id === effectFactId);
+            const proofComplete = causalContract.requiresVerifiedEventFacts !== true
+              || Boolean(causeFact && effectFact
+                && (!causalContract.eventFactSubjectMustMatchEventNode
+                  || (causeFact.fact.subject?.id === record.fact.subject.id
+                    && effectFact.fact.subject?.id === record.fact.object.id)));
+            if (!proofComplete) continue;
+            const realizedCause = causeFact ? await realizeRecord(causeFact) : null;
+            const realizedEffect = effectFact ? await realizeRecord(effectFact) : null;
+            const realizedClaim = await realizeRecord(record);
+            if (!realizedCause || !realizedEffect || !realizedClaim) continue;
+            causalCandidates.push({
+              factId: record.fact.id,
+              entryId: record.entry.id,
+              causeEventId: record.fact.subject.id,
+              effectEventId: record.fact.object.id,
+              causeEventFactId: causeFactId,
+              effectEventFactId: effectFactId,
+              causeLabel: realizedCause.text,
+              effectLabel: realizedEffect.text,
+              label: realizedClaim.text,
+              proofStatus: "complete-verified-event-proof"
+            });
+          }
+        }
+        const causalGroups = new Map();
+        for (const candidate of causalCandidates) {
+          const group = causalGroups.get(candidate.effectEventId) || [];
+          if (!group.some(item => item.causeEventId === candidate.causeEventId)) group.push(candidate);
+          causalGroups.set(candidate.effectEventId, group);
+        }
+        const alternativeExplanations = [];
+        for (const [effectEventId, candidates] of causalGroups) {
+          if (candidates.length < 2) continue;
+          const alternatives = candidates.slice(0, 4).map(candidate => {
+            const supports = explicitEvidenceLinks.filter(link =>
+              link.toFactId === candidate.factId && link.stance === "support"
+            );
+            const refutations = explicitEvidenceLinks.filter(link =>
+              link.toFactId === candidate.factId && link.stance === "refutation"
+            );
+            const contradictions = competingValues.filter(item =>
+              item.status === "explicit-polarity-conflict"
+              && [item.leftFactId, item.rightFactId].includes(candidate.factId)
+            );
+            return {
+              factId: candidate.factId,
+              entryId: candidate.entryId,
+              causeEventId: candidate.causeEventId,
+              effectEventId: candidate.effectEventId,
+              causeEventFactId: candidate.causeEventFactId,
+              effectEventFactId: candidate.effectEventFactId,
+              label: candidate.label,
+              causeLabel: candidate.causeLabel,
+              effectLabel: candidate.effectLabel,
+              proofStatus: candidate.proofStatus,
+              supportFactIds: supports.map(link => link.fromFactId),
+              refutationFactIds: refutations.map(link => link.fromFactId),
+              contradictionFactIds: contradictions.map(item =>
+                item.leftFactId === candidate.factId ? item.rightFactId : item.leftFactId
+              ),
+              assessment: refutations.length || contradictions.length
+                ? supports.length ? "supported-and-challenged" : "explicitly-challenged"
+                : supports.length ? "explicit-support-found" : "no-explicit-argument-found"
+            };
+          });
+          const comparedFactIds = new Set(alternatives.map(item => item.factId));
+          for (const alternative of alternatives) {
+            for (const factId of [alternative.factId, alternative.causeEventFactId, alternative.effectEventFactId]) {
+              if (!selectedFactIds.has(factId)) {
+                const record = factRecords.find(item => item.fact.id === factId);
+                const realized = record ? await realizeRecord(record) : null;
+                if (!realized) continue;
+                selectedFactIds.add(factId);
+                selectedEntries.set(record.entry.id, record.entry);
+                argumentNodes.push({
+                  id: "claim:" + factId,
+                  type: "claim",
+                  factId,
+                  entryId: record.entry.id,
+                  label: realized.text + ".",
+                  verification: "verified",
+                  argumentRole: factId === alternative.factId
+                    ? "alternative-explanation"
+                    : "event-premise"
+                });
+              }
+            }
+            for (const supportFactId of alternative.supportFactIds) {
+              if (!selectedFactIds.has(supportFactId)) continue;
+              addArgumentEdge({
+                fromFactId: supportFactId,
+                toFactId: alternative.factId,
+                type: "explicit-support",
+                basis: "explicit-fact-reference"
+              });
+            }
+            for (const refutationFactId of alternative.refutationFactIds) {
+              if (!selectedFactIds.has(refutationFactId)) continue;
+              addArgumentEdge({
+                fromFactId: refutationFactId,
+                toFactId: alternative.factId,
+                type: "explicit-refutation",
+                basis: "explicit-fact-reference"
+              });
+            }
+            addArgumentEdge({
+              fromFactId: alternative.causeEventFactId,
+              toFactId: alternative.factId,
+              type: "cause-event-premise",
+              basis: "causal-proof-contract"
+            });
+            addArgumentEdge({
+              fromFactId: alternative.effectEventFactId,
+              toFactId: alternative.factId,
+              type: "effect-event-premise",
+              basis: "causal-proof-contract"
+            });
+          }
+          for (let index = 0; index < alternatives.length; index++) {
+            for (let other = index + 1; other < alternatives.length; other++) {
+              addArgumentEdge({
+                fromFactId: alternatives[index].factId,
+                toFactId: alternatives[other].factId,
+                type: "alternative-explanation",
+                sharedEffectEventId: effectEventId,
+                inferentialForce: "competing-recorded-causes-not-mutually-exclusive"
+              });
+            }
+          }
+          alternativeExplanations.push({
+            effectEventId,
+            effectLabel: alternatives[0]?.effectLabel || effectEventId,
+            alternatives,
+            comparison: {
+              candidateCount: alternatives.length,
+              supportedCount: alternatives.filter(item =>
+                item.assessment === "explicit-support-found"
+                || item.assessment === "supported-and-challenged"
+              ).length,
+              challengedCount: alternatives.filter(item =>
+                item.assessment === "explicitly-challenged"
+                || item.assessment === "supported-and-challenged"
+              ).length,
+              withoutExplicitArgumentCount: alternatives.filter(item =>
+                item.assessment === "no-explicit-argument-found"
+              ).length,
+              outcome: alternatives.every(item => item.assessment === "no-explicit-argument-found")
+                ? "insufficient-comparative-evidence"
+                : alternatives.some(item => item.assessment === "explicitly-challenged"
+                  || item.assessment === "supported-and-challenged")
+                  ? "mixed-explicit-evidence"
+                  : "some-explicit-support-no-exclusive-winner"
+            },
+            limitations: [
+              "Сравниваются только записанные причинные версии одного и того же события.",
+              "Подтверждение одной версии не доказывает, что другие причины невозможны.",
+              "Отсутствие явной ссылки поддержки или опровержения не является свидетельством за или против.",
+              "Сравнение ограничено текущей выборкой базы и не устанавливает полноту перечня причин."
+            ]
+          });
+        }
         const verifiedCausalCount = explicitCausalClaims.filter(item =>
           item.status === "verified-explicit-causal-chain"
         ).length;
@@ -593,6 +763,7 @@
           nodes: argumentNodes,
           edges: argumentEdges,
           explicitCausalClaims,
+          alternativeExplanations,
           entryBasis: [...selectedEntries.values()].map(entry => ({
             entryId: entry.id,
             verification: entry.verification?.status || "unknown",
@@ -616,7 +787,11 @@
             causalCount: verifiedCausalCount,
             incompleteCausalCount,
             contextLinkCount: argumentEdges.filter(edge => edge.type === "shared-concept-context").length,
-            thesisAssessmentStatus: thesisAssessment?.status || "no-grounded-thesis-candidate"
+            thesisAssessmentStatus: thesisAssessment?.status || "no-grounded-thesis-candidate",
+            alternativeExplanationGroupCount: alternativeExplanations.length,
+            alternativeExplanationCandidateCount: alternativeExplanations.reduce((sum, group) => sum + group.alternatives.length, 0),
+            alternativeExplanationGroupCount: alternativeExplanations.length,
+            alternativeExplanationCandidateCount: alternativeExplanations.reduce((sum, group) => sum + group.alternatives.length, 0)
           }
         };
         const linkedFacts = selected.map(item => item.text + ".");
@@ -659,12 +834,34 @@
           : " Явных связей поддержки или опровержения между этими фактами не найдено.";
         return {
           text: "Точного ответа на твой вопрос у меня пока нет. Но есть несколько подтверждённых сведений, связанных с близкой темой. "
-            + linkedFacts.join(" ") + (linkText ? " " + linkText : "") + causalText + thesisText + argumentText
+            + linkedFacts.join(" ") + (linkText ? " " + linkText : "") + causalText + thesisText
+            + alternativeExplanations.map(group => {
+              const rows = group.alternatives.map(item => {
+                const status = item.assessment === "explicit-support-found"
+                  ? "есть явная поддержка"
+                  : item.assessment === "explicitly-challenged"
+                    ? "есть явное возражение"
+                    : item.assessment === "supported-and-challenged"
+                      ? "есть и поддержка, и возражение"
+                      : "явных аргументов за или против не найдено";
+                return "«" + item.causeLabel + "» (" + status + ")";
+              });
+              return " Для события «" + group.effectLabel + "» в базе записаны альтернативные причинные версии: "
+                + rows.join("; ") + ". " + (group.comparison.outcome === "insufficient-comparative-evidence"
+                  ? "Данных для их содержательного сравнения пока недостаточно."
+                  : group.comparison.outcome === "mixed-explicit-evidence"
+                    ? "Найденные аргументы неоднородны, поэтому выбрать единственное объяснение нельзя."
+                    : "Есть отдельные подтверждающие ссылки, но они не позволяют объявить одну причину единственно верной.");
+            }).join("") + argumentText
             + " Это карта известных сведений, а не доказательство ответа на исходный вопрос. Можем продолжить и разобрать, каких оснований не хватает.",
           strategy: "cross-entry-verified-fact-chain",
           focus: [...usedEntryIds],
           sourceEntryIds: [...usedEntryIds],
-          sourceFactIds: selected.map(item => item.fact.id),
+          sourceFactIds: [...new Set([...selected.map(item => item.fact.id),
+            ...alternativeExplanations.flatMap(group => group.alternatives.flatMap(item => [
+              item.factId, item.causeEventFactId, item.effectEventFactId,
+              ...item.supportFactIds, ...item.refutationFactIds, ...item.contradictionFactIds
+            ]))])],
           relationLinks: links,
           relationAnalysis: {
             competingValues,

@@ -582,6 +582,7 @@
         });
         const causalContract = relationDefinitions.causes?.proofContract || {};
         const causalCandidates = [];
+        const incompleteCausalCandidates = [];
         if (relationDefinitions.causes?.meaning === "causal_relation") {
           for (const record of factRecords) {
             if (record.fact.predicate !== "causes") continue;
@@ -589,12 +590,46 @@
             const effectFactId = record.fact.object?.[causalContract.objectMetadataField];
             const causeFact = factRecords.find(item => item.fact.id === causeFactId);
             const effectFact = factRecords.find(item => item.fact.id === effectFactId);
-            const proofComplete = causalContract.requiresVerifiedEventFacts !== true
-              || Boolean(causeFact && effectFact
-                && (!causalContract.eventFactSubjectMustMatchEventNode
-                  || (causeFact.fact.subject?.id === record.fact.subject.id
-                    && effectFact.fact.subject?.id === record.fact.object.id)));
-            if (!proofComplete) continue;
+            const causeSubjectMatches = !causalContract.eventFactSubjectMustMatchEventNode
+              || causeFact?.fact.subject?.id === record.fact.subject.id;
+            const effectSubjectMatches = !causalContract.eventFactSubjectMustMatchEventNode
+              || effectFact?.fact.subject?.id === record.fact.object.id;
+            const missingRequirements = [];
+            if (causalContract.requiresVerifiedEventFacts === true) {
+              if (!causeFact) missingRequirements.push({
+                id: "cause-event-proposition",
+                expectedFactId: causeFactId || null,
+                description: "Проверенное утверждение, описывающее событие-причину."
+              });
+              else if (!causeSubjectMatches) missingRequirements.push({
+                id: "cause-event-identity",
+                expectedFactId: causeFactId,
+                description: "Подтвердить, что факт-причина описывает именно указанный узел события-причины."
+              });
+              if (!effectFact) missingRequirements.push({
+                id: "effect-event-proposition",
+                expectedFactId: effectFactId || null,
+                description: "Проверенное утверждение, описывающее событие-следствие."
+              });
+              else if (!effectSubjectMatches) missingRequirements.push({
+                id: "effect-event-identity",
+                expectedFactId: effectFactId,
+                description: "Подтвердить, что факт-следствие описывает именно указанный узел события-следствия."
+              });
+            }
+            const proofComplete = missingRequirements.length === 0;
+            if (!proofComplete) {
+              incompleteCausalCandidates.push({
+                factId: record.fact.id,
+                entryId: record.entry.id,
+                causeEventId: record.fact.subject?.id || null,
+                effectEventId: record.fact.object?.id || null,
+                causeEventFactId: causeFactId || null,
+                effectEventFactId: effectFactId || null,
+                missingRequirements
+              });
+              continue;
+            }
             const realizedCause = causeFact ? await realizeRecord(causeFact) : null;
             const realizedEffect = effectFact ? await realizeRecord(effectFact) : null;
             const realizedClaim = await realizeRecord(record);
@@ -760,6 +795,80 @@
             ]
           });
         }
+        const incompleteByEffect = new Map();
+        for (const candidate of incompleteCausalCandidates) {
+          if (!candidate.effectEventId) continue;
+          const group = incompleteByEffect.get(candidate.effectEventId) || [];
+          group.push(candidate);
+          incompleteByEffect.set(candidate.effectEventId, group);
+        }
+        const alternativeResearchPlan = [];
+        for (const group of alternativeExplanations) {
+          const questions = [];
+          const searchQueries = [];
+          const requirements = [];
+          for (const alternative of group.alternatives) {
+            if (!alternative.supportFactIds.length) {
+              requirements.push({
+                alternativeFactId: alternative.factId,
+                type: "supporting-observation",
+                status: "not-found-in-current-retrieval",
+                description: "Найти наблюдение, документ или воспроизводимый результат, прямо поддерживающий эту причинную связь."
+              });
+              questions.push("Какие наблюдения или документы непосредственно подтверждают версию «" + alternative.causeLabel + "»?");
+              searchQueries.push(alternative.causeLabel + " " + alternative.effectLabel + " подтверждающие наблюдения документы");
+            }
+            if (!alternative.refutationFactIds.length) {
+              requirements.push({
+                alternativeFactId: alternative.factId,
+                type: "counterevidence",
+                status: "not-found-in-current-retrieval",
+                description: "Проверить контрсвидетельства и наблюдения, несовместимые с этой причинной версией."
+              });
+              questions.push("Какие наблюдения или данные противоречат версии «" + alternative.causeLabel + "»?");
+              searchQueries.push(alternative.causeLabel + " " + alternative.effectLabel + " опровержения контрсвидетельства");
+            }
+            requirements.push({
+              alternativeFactId: alternative.factId,
+              type: "method-and-provenance",
+              status: "metadata-review-required",
+              description: "Уточнить источник, способ получения данных, дату наблюдения и возможность независимого воспроизведения."
+            });
+            questions.push("Кто, каким методом и когда получил данные в пользу или против версии «" + alternative.causeLabel + "»?");
+            searchQueries.push(alternative.causeLabel + " " + alternative.effectLabel + " источник метод дата исследования");
+          }
+          alternativeResearchPlan.push({
+            effectEventId: group.effectEventId,
+            scope: "recorded-alternatives",
+            requirements,
+            questions: [...new Set(questions)].slice(0, 8),
+            searchQueries: [...new Set(searchQueries)].slice(0, 8),
+            note: "Запросы являются направлениями поиска, а не найденными свидетельствами."
+          });
+        }
+        for (const [effectEventId, candidates] of incompleteByEffect) {
+          const requirements = candidates.flatMap(candidate => candidate.missingRequirements.map(item => ({
+            alternativeFactId: candidate.factId,
+            ...item,
+            status: "missing-or-inconsistent-event-proof"
+          })));
+          const questions = requirements.map(item => item.id === "cause-event-proposition"
+            ? "Какое проверенное утверждение описывает событие-причину для связи " + item.alternativeFactId + "?"
+            : item.id === "effect-event-proposition"
+              ? "Какое проверенное утверждение описывает событие-следствие для связи " + item.alternativeFactId + "?"
+              : "Подтверждает ли факт " + item.expectedFactId + " идентичность соответствующего события?");
+          alternativeResearchPlan.push({
+            effectEventId,
+            scope: "incomplete-causal-proof",
+            candidateFactIds: candidates.map(item => item.factId),
+            requirements,
+            questions: [...new Set(questions)].slice(0, 8),
+            searchQueries: [...new Set(candidates.flatMap(item => [
+              item.causeEventId, item.effectEventId
+            ]).filter(Boolean).map(value => String(value) + " описание события проверенный факт"))].slice(0, 8),
+            note: "Причинная версия не включается в сравнение альтернатив, пока не выполнен контракт доказательства событий."
+          });
+        }
         const verifiedCausalCount = explicitCausalClaims.filter(item =>
           item.status === "verified-explicit-causal-chain"
         ).length;
@@ -774,6 +883,7 @@
           edges: argumentEdges,
           explicitCausalClaims,
           alternativeExplanations,
+          researchPlan: alternativeResearchPlan,
           entryBasis: [...selectedEntries.values()].map(entry => ({
             entryId: entry.id,
             verification: entry.verification?.status || "unknown",
@@ -800,8 +910,8 @@
             thesisAssessmentStatus: thesisAssessment?.status || "no-grounded-thesis-candidate",
             alternativeExplanationGroupCount: alternativeExplanations.length,
             alternativeExplanationCandidateCount: alternativeExplanations.reduce((sum, group) => sum + group.alternatives.length, 0),
-            alternativeExplanationGroupCount: alternativeExplanations.length,
-            alternativeExplanationCandidateCount: alternativeExplanations.reduce((sum, group) => sum + group.alternatives.length, 0)
+            alternativeResearchPlanCount: alternativeResearchPlan.length,
+            alternativeResearchQuestionCount: alternativeResearchPlan.reduce((sum, plan) => sum + plan.questions.length, 0)
           }
         };
         const linkedFacts = selected.map(item => item.text + ".");
@@ -850,7 +960,10 @@
         return {
           text: "Точного ответа на твой вопрос у меня пока нет. Но есть несколько подтверждённых сведений, связанных с близкой темой. "
             + linkedFacts.join(" ") + (linkText ? " " + linkText : "") + causalText + thesisText
-            + alternativeExplanations.map(group => {
+            + alternativeResearchPlan.map(plan => {
+              const questions = plan.questions.slice(0, 3);
+              return " Для дальнейшей проверки нужны: " + questions.join(" ");
+            }).join("") + alternativeExplanations.map(group => {
               const rows = group.alternatives.map(item => {
                 const status = item.assessment === "explicit-support-found"
                   ? "есть явная поддержка"
@@ -878,6 +991,7 @@
               ...item.supportFactIds, ...item.refutationFactIds, ...item.contradictionFactIds
             ]))])],
           relationLinks: links,
+          researchPlan: alternativeResearchPlan,
           relationAnalysis: {
             competingValues,
             conflictCount: competingValues.filter(item => item.status === "explicit-polarity-conflict").length,

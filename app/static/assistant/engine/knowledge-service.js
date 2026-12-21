@@ -785,6 +785,17 @@
     const currentIds = new Set(currentFacts.map(fact => fact.id));
     const derived = [];
     retrieval.hypotheses = Array.isArray(retrieval.hypotheses) ? retrieval.hypotheses : [];
+    function buildRuleVerificationRationale(rule, fallback) {
+      return JSON.stringify({
+        rationale: String(rule?.verification_rationale || fallback || "").slice(0, 1000),
+        requirements: Array.isArray(rule?.verification_requirements)
+          ? [...new Set(rule.verification_requirements.filter(item =>
+            typeof item === "string" && item.trim()
+          ).map(item => item.trim().slice(0, 300)))].slice(0, 12)
+          : []
+      });
+    }
+
     async function retainUnverifiedRuleHypothesis(result, rule, premiseIds, ruleFactId) {
       const fact = result?.fact;
       const independentPremiseIds = [...new Set(premiseIds || [])];
@@ -821,6 +832,8 @@
         basisFactIds,
         ruleFactId,
         derivedFactId: fact.id,
+        derivationId: result?.derivation_id || null,
+        verificationPromptId: result?.verification_prompt_id || null,
         mechanism: ruleText(rule.mechanism || rule.explanation),
         scope: ruleText(rule.scope),
         conditions: ruleList(rule.conditions),
@@ -876,8 +889,9 @@
                   question_context: "current-graph-retrieval"
                 },
                 verification_question: rule.verification_question || undefined,
-                verification_rationale: rule.verification_rationale
-                  || "Проверка вывода, полученного сопоставлением отношений графа."
+                verification_rationale: buildRuleVerificationRationale(
+                  rule, "Проверка вывода, полученного сопоставлением отношений графа."
+                )
               })
             });
             if (!response.ok) {
@@ -942,7 +956,9 @@
               question_context: "current-graph-retrieval"
             },
             verification_question: rule.verification_question || undefined,
-            verification_rationale: rule.verification_rationale || "Проверка наблюдением одной из предпосылок логического вывода."
+            verification_rationale: buildRuleVerificationRationale(
+              rule, "Проверка наблюдением одной из предпосылок логического вывода."
+            )
           })
         });
         if (!response.ok) {
@@ -1625,6 +1641,9 @@
                 exceptions: item.exceptions || [],
                 verificationQuestion: item.verificationQuestion || null,
                 verificationRequirements: item.verificationRequirements || [],
+                derivedFactId: item.derivedFactId || null,
+                derivationId: item.derivationId || null,
+                verificationPromptId: item.verificationPromptId || null,
                 alternativeGroup: competingAlternatives
                   ? String(item.subjectNodeId) + ":" + String(item.predicate) : null
               })),
@@ -1885,6 +1904,9 @@
             exceptions: item.exceptions || [],
             verificationQuestion: item.verificationQuestion || null,
             verificationRequirements: item.verificationRequirements || [],
+            derivedFactId: item.derivedFactId || null,
+            derivationId: item.derivationId || null,
+            verificationPromptId: item.verificationPromptId || null,
             alternativeGroup: competingAlternatives
               ? String(item.subjectNodeId) + ":" + String(item.predicate) : null
           })),

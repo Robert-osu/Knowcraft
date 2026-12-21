@@ -36,6 +36,14 @@
       if (!isCurrentRequest(currentRequest)) return;
     }
 
+    async function realizeResponse(responsePlan) {
+      if (!responsePlan) return null;
+      const generated = responsePlan.communicativePlan
+        ? await root.utterancePlanner?.realizeCommunicativePlan?.(responsePlan.communicativePlan)
+        : null;
+      return generated?.text || responsePlan.text || null;
+    }
+
     async function execute(command, gameAgent, currentRequest, context = {}) {
       if (!command || typeof gameAgent?.submitTask !== "function") {
         respond("Игровой исполнитель пока не готов. Попробуй повторить команду после загрузки мира.");
@@ -91,7 +99,8 @@
               task: { taskId: activeTaskId || runtimeStatus.activeTask?.id || null },
               command
             });
-            respond(responsePlan?.text || "Я уже выполняю эту задачу. Продолжаю.", {
+            const responseText = await realizeResponse(responsePlan);
+            respond(responseText || "Я уже выполняю эту задачу. Продолжаю.", {
               act: responsePlan?.act || "action-status",
               topic: "gameplay"
             });
@@ -121,7 +130,8 @@
             task,
             command
           });
-          respond(responsePlan?.text || "Приняла команду. Игровая задача поставлена в очередь.", {
+          const responseText = await realizeResponse(responsePlan);
+          respond(responseText || "Приняла команду. Игровая задача поставлена в очередь.", {
             act: responsePlan?.act || "action-acknowledgement",
             topic: "gameplay"
           });

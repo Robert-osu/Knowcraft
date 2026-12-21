@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 80,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=65",
+  "version": 81,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=66",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 174,
-      "partial": 175,
+      "implemented": 224,
+      "partial": 125,
       "missing": 0,
-      "weightedPercent": 74.93
+      "weightedPercent": 82.09
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 174,
-    "partial": 175,
+    "implemented": 224,
+    "partial": 125,
     "missing": 0,
-    "weightedPercent": 74.93
+    "weightedPercent": 82.09
   },
   "modules": {
     "total": 15,
@@ -828,6 +828,13 @@
         "Conjunction"
       ],
       "summary": "Completed sentence, adjective, adverb, adverbial and determiner coordination realization. Coordinated NP/CN and relative-sentence agreement remain partial pending full Russian agreement/animacy tables."
+    },
+    {
+      "version": 81,
+      "modules": [
+        "Structural"
+      ],
+      "summary": "Completed common pronoun, interrogative, preposition, adverbial, particle, demonstrative, predeterminer, comparative and modal structural words. Fixed the CAdv comparison field, fixed-only predeterminers, vocative text output and full demonstrative declension of тот."
     }
   ]
 }

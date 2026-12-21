@@ -533,6 +533,7 @@
     }
     const tables = {
       "этот": { singular: { masculine: { nominative: "этот", genitive: "этого", dative: "этому", accusative: animate ? "этого" : "этот", instrumental: "этим", prepositional: "этом" }, feminine: { nominative: "эта", genitive: "этой", dative: "этой", accusative: "эту", instrumental: "этой", prepositional: "этой" }, neuter: { nominative: "это", genitive: "этого", dative: "этому", accusative: "это", instrumental: "этим", prepositional: "этом" } }, plural: { all: { nominative: "эти", genitive: "этих", dative: "этим", accusative: animate ? "этих" : "эти", instrumental: "этими", prepositional: "этих" } } },
+      "тот": { singular: { masculine: { nominative: "тот", genitive: "того", dative: "тому", accusative: animate ? "того" : "тот", instrumental: "тем", prepositional: "том" }, feminine: { nominative: "та", genitive: "той", dative: "той", accusative: "ту", instrumental: "той", prepositional: "той" }, neuter: { nominative: "то", genitive: "того", dative: "тому", accusative: "то", instrumental: "тем", prepositional: "том" } }, plural: { all: { nominative: "те", genitive: "тех", dative: "тем", accusative: animate ? "тех" : "те", instrumental: "теми", prepositional: "тех" } } },
       "мой": { singular: { masculine: { nominative: "мой", genitive: "моего", dative: "моему", accusative: animate ? "моего" : "мой", instrumental: "моим", prepositional: "моём" }, feminine: { nominative: "моя", genitive: "моей", dative: "моей", accusative: "мою", instrumental: "моей", prepositional: "моей" }, neuter: { nominative: "моё", genitive: "моего", dative: "моему", accusative: "моё", instrumental: "моим", prepositional: "моём" } }, plural: { all: { nominative: "мои", genitive: "моих", dative: "моим", accusative: animate ? "моих" : "мои", instrumental: "моими", prepositional: "моих" } } }
     };
     const fixed = tables[determiner?.lemma]?.[number]?.[number === "plural" ? "all" : gender]?.[grammaticalCase];
@@ -845,11 +846,11 @@
     }
     if(["AdA","AdN","Subj","IAdv","PConj","Voc"].includes(category))return node(category,{text});
     if(category==="Utt")return node("Utt",{sourceCategory:"Interj",value:node("Interj",{text})});
-    if(category==="Predet")return mkPredet(text);
+    if(category==="Predet")return name==="only_Predet"||name==="not_Predet" ? node("Predet",{lemma:text,fixed:true}) : mkPredet(text);
     if(category==="Det")return mkDet(name==="somePl_Det"?"некоторый":name==="few_Det"?"немногий":name==="many_Det"?"многий":text,{number:name==="somePl_Det"?"plural":null});
     if(category==="Quant")return mkQuant(text);
     if(category==="NP"){const features={everybody_NP:{number:"plural",gender:"masculine",animate:true},everything_NP:{number:"singular",gender:"neuter",animate:false},somebody_NP:{number:"singular",gender:"masculine",animate:true},something_NP:{number:"singular",gender:"neuter",animate:false},nobody_NP:{number:"singular",gender:"masculine",animate:true},nothing_NP:{number:"singular",gender:"neuter",animate:false}}[name]||{number:"singular",gender:"masculine",animate:false};return node("NP",{text,grammaticalCase:"nominative",caseExplicit:false,agreement:Object.freeze({person:3,...features}),animate:features.animate});}
-    if(category==="CAdv")return node("CAdv",{text,marker:name==="as_CAdv"?"как и":"чем"});
+    if(category==="CAdv")return node("CAdv",{text,preposition:name==="as_CAdv"?"как и":"чем"});
     if(category==="Conj"){const pair=text.split("…");return node("Conj",{text:pair[0],second:pair[1]||null,agreement:pair[0]==="и"?"plural":"singular"});}
     if(category==="DConj")return node("DConj",{first:text.split("…")[0],second:text.split("…")[1],distributive:true});
     if(category==="IQuant")return mkIQuant(text);
@@ -2107,7 +2108,8 @@
         result = self + " " + result;
       }
       for (const predeterminer of np.predeterminers || []) {
-        const form = predeterminer.forms?.[np.agreement.number === "plural" ? "plural" : np.agreement.gender]
+        const form = predeterminer.fixed ? predeterminer.lemma
+          : predeterminer.forms?.[np.agreement.number === "plural" ? "plural" : np.agreement.gender]
           || predeterminer.forms?.default
           || await root.morphologyEngine?.inflect?.(predeterminer.lemma, {
             partOfSpeech: "adjective", case: targetCase,

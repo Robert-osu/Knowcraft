@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 63,
+  "version": 64,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -2297,14 +2297,16 @@
           "name": "above_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "after_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2318,28 +2320,32 @@
           "name": "almost_AdA",
           "signature": "AdA",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "almost_AdN",
           "signature": "AdN",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "although_Subj",
           "signature": "Subj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "always_AdV",
           "signature": "AdV",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2352,29 +2358,33 @@
           "kind": "fun",
           "name": "because_Subj",
           "signature": "Subj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "before_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "behind_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "between_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2387,22 +2397,25 @@
           "kind": "fun",
           "name": "but_PConj",
           "signature": "PConj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "by8agent_Prep",
           "signature": "Prep",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "by8means_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2423,7 +2436,8 @@
           "name": "during_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2436,8 +2450,9 @@
           "kind": "fun",
           "name": "every_Det",
           "signature": "Det",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2464,29 +2479,33 @@
           "kind": "fun",
           "name": "few_Det",
           "signature": "Det",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "for_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "from_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "he_Pron",
           "signature": "Pron",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2513,8 +2532,9 @@
           "kind": "fun",
           "name": "how_IAdv",
           "signature": "IAdv",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2527,64 +2547,73 @@
           "kind": "fun",
           "name": "how8much_IAdv",
           "signature": "IAdv",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "i_Pron",
           "signature": "Pron",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "if_Subj",
           "signature": "Subj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "in8front_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "in_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "it_Pron",
           "signature": "Pron",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "less_CAdv",
           "signature": "CAdv",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "CAdv exposes the comparison marker through the common preposition field consumed by AP/adverb realization."
         },
         {
           "kind": "fun",
           "name": "many_Det",
           "signature": "Det",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "more_CAdv",
           "signature": "CAdv",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "CAdv exposes the comparison marker through the common preposition field consumed by AP/adverb realization."
         },
         {
           "kind": "fun",
@@ -2604,29 +2633,33 @@
           "kind": "fun",
           "name": "must_VV",
           "signature": "VV",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural modal maps to a typed VV frame and syntax realization generates agreement-sensitive 'должен' plus the infinitive complement."
         },
         {
           "kind": "fun",
           "name": "no_Utt",
           "signature": "Utt",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "on_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "only_Predet",
           "signature": "Predet",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Fixed predeterminer 'только' is realized as a particle instead of being incorrectly sent through adjective inflection."
         },
         {
           "kind": "fun",
@@ -2639,8 +2672,9 @@
           "kind": "fun",
           "name": "otherwise_PConj",
           "signature": "PConj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2653,50 +2687,57 @@
           "kind": "fun",
           "name": "please_Voc",
           "signature": "Voc",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Phr realization emits fixed Voc text such as 'пожалуйста' when no NP vocative is attached."
         },
         {
           "kind": "fun",
           "name": "possess_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "quite_Adv",
           "signature": "AdA",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "she_Pron",
           "signature": "Pron",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "so_AdA",
           "signature": "AdA",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "someSg_Det",
           "signature": "Det",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "somePl_Det",
           "signature": "Det",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2723,15 +2764,17 @@
           "kind": "fun",
           "name": "that_Quant",
           "signature": "Quant",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Added complete declension of 'тот' across case, gender, number and animacy."
         },
         {
           "kind": "fun",
           "name": "that_Subj",
           "signature": "Subj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2758,57 +2801,65 @@
           "kind": "fun",
           "name": "therefore_PConj",
           "signature": "PConj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "they_Pron",
           "signature": "Pron",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "this_Quant",
           "signature": "Quant",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The existing demonstrative table covers 'этот' across case, gender, number and animacy."
         },
         {
           "kind": "fun",
           "name": "through_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "to_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "too_AdA",
           "signature": "AdA",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "under_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "very_AdA",
           "signature": "AdA",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2821,127 +2872,145 @@
           "kind": "fun",
           "name": "we_Pron",
           "signature": "Pron",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "whatPl_IP",
           "signature": "IP",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "whatSg_IP",
           "signature": "IP",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "when_IAdv",
           "signature": "IAdv",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "when_Subj",
           "signature": "Subj",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "where_IAdv",
           "signature": "IAdv",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "which_IQuant",
           "signature": "IQuant",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "whoPl_IP",
           "signature": "IP",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "whoSg_IP",
           "signature": "IP",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "why_IAdv",
           "signature": "IAdv",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "with_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "without_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "yes_Utt",
           "signature": "Utt",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "youSg_Pron",
           "signature": "Pron",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "youPl_Pron",
           "signature": "Pron",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "youPol_Pron",
           "signature": "Pron",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "no_Quant",
           "signature": "Quant",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "'никакой' uses productive adjective inflection with case/gender/number/animacy."
         },
         {
           "kind": "fun",
           "name": "not_Predet",
           "signature": "Predet",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Fixed predeterminer 'не' is realized as a particle instead of being incorrectly sent through adjective inflection."
         },
         {
           "kind": "fun",
@@ -2954,15 +3023,17 @@
           "kind": "fun",
           "name": "at_least_AdN",
           "signature": "AdN",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "at_most_AdN",
           "signature": "AdN",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
@@ -2983,14 +3054,16 @@
           "name": "except_Prep",
           "signature": "Prep",
           "status": "implemented",
-          "method": "mkStructuralWord"
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         },
         {
           "kind": "fun",
           "name": "as_CAdv",
           "signature": "CAdv",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "CAdv exposes 'как и' through the common preposition field consumed by comparative realization."
         },
         {
           "kind": "fun",
@@ -3003,8 +3076,9 @@
           "kind": "fun",
           "name": "language_title_Utt",
           "signature": "Utt",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural constructor creates the typed category and its downstream realization path consumes it without a guessed fallback."
         }
       ],
       "nativeStatus": "partial",

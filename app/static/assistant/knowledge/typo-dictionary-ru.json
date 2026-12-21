@@ -1,5 +1,5 @@
 {
-  "version": 42,
+  "version": 43,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -8,7 +8,8 @@
       "category": "assistant",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "animate": true
     },
     {
       "lemma": "робот",
@@ -23,28 +24,32 @@
       "category": "resource",
       "partOfSpeech": "noun",
       "gender": "feminine",
-      "nounClass": "feminine-a"
+      "nounClass": "feminine-a",
+      "animate": false
     },
     {
       "lemma": "кристалл",
       "category": "resource",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "animate": false
     },
     {
       "lemma": "порода",
       "category": "resource",
       "partOfSpeech": "noun",
       "gender": "feminine",
-      "nounClass": "feminine-a"
+      "nounClass": "feminine-a",
+      "animate": false
     },
     {
       "lemma": "минерал",
       "category": "resource",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "animate": false
     },
     {
       "lemma": "добывать",
@@ -92,21 +97,24 @@
       "category": "mechanic",
       "partOfSpeech": "noun",
       "gender": "neuter",
-      "nounClass": "neuter-e"
+      "nounClass": "neuter-e",
+      "animate": false
     },
     {
       "lemma": "сканер",
       "category": "mechanic",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "animate": false
     },
     {
       "lemma": "перемещение",
       "category": "mechanic",
       "partOfSpeech": "noun",
       "gender": "neuter",
-      "nounClass": "neuter-e"
+      "nounClass": "neuter-e",
+      "animate": false
     },
     {
       "lemma": "перемещаться",
@@ -154,56 +162,64 @@
             "prepositional": "эволюциях"
           }
         }
-      }
+      },
+      "animate": false
     },
     {
       "lemma": "инвентарь",
       "category": "mechanic",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-soft"
+      "nounClass": "masculine-soft",
+      "animate": false
     },
     {
       "lemma": "ресурс",
       "category": "mechanic",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "animate": false
     },
     {
       "lemma": "прочность",
       "category": "attribute",
       "partOfSpeech": "noun",
       "gender": "feminine",
-      "nounClass": "feminine-soft"
+      "nounClass": "feminine-soft",
+      "animate": false
     },
     {
       "lemma": "мощность",
       "category": "attribute",
       "partOfSpeech": "noun",
       "gender": "feminine",
-      "nounClass": "feminine-soft"
+      "nounClass": "feminine-soft",
+      "animate": false
     },
     {
       "lemma": "грузоподъёмность",
       "category": "attribute",
       "partOfSpeech": "noun",
       "gender": "feminine",
-      "nounClass": "feminine-soft"
+      "nounClass": "feminine-soft",
+      "animate": false
     },
     {
       "lemma": "опыт",
       "category": "mechanic",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "animate": false
     },
     {
       "lemma": "способность",
       "category": "mechanic",
       "partOfSpeech": "noun",
       "gender": "feminine",
-      "nounClass": "feminine-soft"
+      "nounClass": "feminine-soft",
+      "animate": false
     },
     {
       "lemma": "уметь",
@@ -252,14 +268,16 @@
       "category": "general",
       "partOfSpeech": "noun",
       "gender": "feminine",
-      "nounClass": "feminine-soft"
+      "nounClass": "feminine-soft",
+      "animate": false
     },
     {
       "lemma": "клетка",
       "category": "world",
       "partOfSpeech": "noun",
       "gender": "feminine",
-      "nounClass": "feminine-a"
+      "nounClass": "feminine-a",
+      "animate": false
     },
     {
       "lemma": "занимать",
@@ -287,7 +305,8 @@
       "category": "world",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "animate": false
     },
     {
       "lemma": "помощник",
@@ -302,7 +321,8 @@
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "animate": false
     },
     {
       "lemma": "игрок",
@@ -317,84 +337,96 @@
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "feminine",
-      "nounClass": "feminine-a"
+      "nounClass": "feminine-a",
+      "animate": false
     },
     {
       "lemma": "шаг",
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "animate": false
     },
     {
       "lemma": "игра",
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "feminine",
-      "nounClass": "feminine-a"
+      "nounClass": "feminine-a",
+      "animate": false
     },
     {
       "lemma": "обучение",
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "neuter",
-      "nounClass": "neuter-e"
+      "nounClass": "neuter-e",
+      "animate": false
     },
     {
       "lemma": "развитие",
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "neuter",
-      "nounClass": "neuter-e"
+      "nounClass": "neuter-e",
+      "animate": false
     },
     {
       "lemma": "практика",
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "feminine",
-      "nounClass": "feminine-a"
+      "nounClass": "feminine-a",
+      "animate": false
     },
     {
       "lemma": "факт",
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "animate": false
     },
     {
       "lemma": "выполнение",
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "neuter",
-      "nounClass": "neuter-e"
+      "nounClass": "neuter-e",
+      "animate": false
     },
     {
       "lemma": "действие",
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "neuter",
-      "nounClass": "neuter-e"
+      "nounClass": "neuter-e",
+      "animate": false
     },
     {
       "lemma": "поддержание",
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "neuter",
-      "nounClass": "neuter-e"
+      "nounClass": "neuter-e",
+      "animate": false
     },
     {
       "lemma": "интерес",
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "animate": false
     },
     {
       "lemma": "инструмент",
       "category": "assistant-generation",
       "partOfSpeech": "noun",
       "gender": "masculine",
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "animate": false
     },
     {
       "lemma": "основной",
@@ -1625,7 +1657,8 @@
       "partOfSpeech": "noun",
       "gender": "neuter",
       "nounClass": "neuter-o",
-      "category": "collective"
+      "category": "collective",
+      "animate": false
     },
     {
       "lemma": "третий",

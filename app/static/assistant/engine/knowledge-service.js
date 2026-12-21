@@ -1352,7 +1352,7 @@
       fact.status === "verified" && fact.predicate === "causes"
       && fact.subject?.id && fact.object?.id
       && nodes.has(fact.subject.id) && nodes.has(fact.object.id)
-      && (!matched.size || matched.has(fact.object.id))
+      && matched.has(fact.object.id)
     );
     for (const causalFact of causalFacts) {
       const causeNode = nodes.get(causalFact.subject.id);

@@ -742,7 +742,7 @@
         for(const number of ["singular","plural"]){
           const genders=number==="plural"?["masculine"]:["masculine","feminine","neuter"];
           for(const gender of genders){
-            const animacies=number==="plural"&&grammaticalCase==="accusative"?[false,true]:[false];
+            const animacies=grammaticalCase==="accusative"?[false,true]:[false];
             for(const animate of animacies){
               const candidate=adjective(entry.lemma,{case:grammaticalCase,number,gender,animate},entry);
               if(candidate===surface)features.push({case:grammaticalCase,number,gender:number==="plural"?null:gender,partOfSpeech:"adjective",...(grammaticalCase==="accusative"?{animate}:{})});
@@ -756,6 +756,8 @@
       if(superlative&&norm(superlative)===surface)features.push({degree:"superlative",partOfSpeech:"adjective"});
       const short=entry.paradigm?.adjective?.short||entry.shortForms||{};
       for(const [gender,value] of Object.entries(short))if(norm(value)===surface)features.push({form:"short",gender:gender==="plural"?null:gender,number:gender==="plural"?"plural":"singular",partOfSpeech:"adjective"});
+      const derivedAdverb=deriveAdverbFromAdjective(entry);
+      if(derivedAdverb&&norm(derivedAdverb.lemma)===surface)features.push({partOfSpeech:"adverb",form:"positive",derivation:derivedAdverb.derivation,derivedFrom:entry.lemma});
     } else if(entry.partOfSpeech==="verb"){
       for(const person of [1,2,3])for(const number of ["singular","plural"]){
         if(norm(verb(entry,{person,number,tense:"present"}))===surface)features.push({person,number,tense:"present"});
@@ -802,8 +804,18 @@
         return inflectDerivedVerbForm(entry,features.participleForm,features);
       return verb(entry,features);
     }
-    if(entry.partOfSpeech==="adjective") return adjective(entry.lemma,features,entry);
+    if(entry.partOfSpeech==="adjective") {
+      if(features.partOfSpeech==="adverb"||features.form==="adverb")return deriveAdverbFromAdjective(entry)?.lemma||null;
+      return adjective(entry.lemma,features,entry);
+    }
     return (features.case||"nominative")==="nominative"?entry.lemma:null;
+  }
+
+  function deriveAdverbFromAdjective(entry) {
+    if(entry?.partOfSpeech!=="adjective")return null;
+    const short=entry.paradigm?.adjective?.short||entry.shortForms||{};
+    const form=short.neuter;
+    return typeof form==="string"&&form.trim()?{lemma:norm(form),partOfSpeech:"adverb",sourceLemma:entry.lemma,derivation:"adjective-short-neuter"}:null;
   }
 
   async function inflect(lemma,features={}) {
@@ -850,10 +862,10 @@
           for(const number of ["singular","plural"]){
             const genders=number==="plural"?["masculine"]:["masculine","feminine","neuter"];
             for(const gender of genders){
-              const animacies=number==="plural"&&grammaticalCase==="accusative"?[false,true]:[false];
+              const animacies=grammaticalCase==="accusative"?[false,true]:[false];
               for(const animate of animacies){
                 const form=adjective(entry.lemma,{case:grammaticalCase,number,gender,animate},entry);
-                add(form,{partOfSpeech:"adjective",case:grammaticalCase,number,...(number==="singular"?{gender}:{}),...(number==="plural"&&grammaticalCase==="accusative"?{animate}:{})});
+                add(form,{partOfSpeech:"adjective",case:grammaticalCase,number,...(number==="singular"?{gender}:{}),...(grammaticalCase==="accusative"?{animate}:{})});
               }
             }
           }
@@ -893,6 +905,13 @@
         word:surface,lemma:entry.lemma,partOfSpeech:entry.partOfSpeech,
         category:entry.category||"general",features:analyses.get(surface)
       });
+      if(entry.partOfSpeech==="adjective"){
+        const derivedAdverb=deriveAdverbFromAdjective(entry);
+        if(derivedAdverb&&norm(derivedAdverb.lemma)===surface)results.push({
+          word:surface,lemma:entry.lemma,partOfSpeech:"adverb",category:"derived-adverb",
+          features:{partOfSpeech:"adverb",form:"positive",derivation:derivedAdverb.derivation,derivedFrom:entry.lemma}
+        });
+      }
     }
     return results;
   }
@@ -1056,5 +1075,5 @@
       status:syntax?.status==="parsed"?"parsed":syntax?"syntax-"+syntax.status:"lexical-analysis-only"
     };
   }
-  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,parseVerbStressSchema,getVerbStressSchema:async lemma=>entryVerbStressSchema(getEntry(await lexicon(),lemma)),analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,createNounEntry,createAdjectiveEntry,createVerbEntry,validateLexicalEntry,registerLexicalEntry,unregisterLexicalEntry,deriveVerbMorphology:async lemma=>deriveVerbMorphology(getEntry(await lexicon(),lemma)),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=getEntry(await lexicon(),lemma);return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async lemma=>getEntry(await lexicon(),lemma)});
+  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,parseVerbStressSchema,getVerbStressSchema:async lemma=>entryVerbStressSchema(getEntry(await lexicon(),lemma)),analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,createNounEntry,createAdjectiveEntry,createVerbEntry,validateLexicalEntry,registerLexicalEntry,unregisterLexicalEntry,deriveVerbMorphology:async lemma=>deriveVerbMorphology(getEntry(await lexicon(),lemma)),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=getEntry(await lexicon(),lemma);return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async lemma=>getEntry(await lexicon(),lemma),deriveAdverbFromAdjective:async lemma=>deriveAdverbFromAdjective(getEntry(await lexicon(),lemma))});
 })();

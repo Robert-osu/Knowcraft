@@ -1177,27 +1177,52 @@
       if (!response.ok) throw new Error("Knowledge graph query failed: " + response.status);
       return response.json();
     };
+    const mergeGraph = (target, incoming) => {
+      const mergeRecords = (primary, secondary) => {
+        const records = new Map();
+        for (const item of [...(Array.isArray(primary) ? primary : []),
+          ...(Array.isArray(secondary) ? secondary : [])]) {
+          if (item?.id) records.set(item.id, item);
+        }
+        return [...records.values()];
+      };
+      const beforeFacts = (target.facts || []).length;
+      const beforeRelations = (target.relations || []).length;
+      target.nodes = mergeRecords(target.nodes, incoming.nodes);
+      target.facts = mergeRecords(target.facts, incoming.facts);
+      target.relations = mergeRecords(target.relations, incoming.relations);
+      target.matched_nodes = mergeRecords(target.matched_nodes, incoming.matched_nodes);
+      return {
+        addedFactIds: (target.facts || []).filter(item =>
+          !(incoming._knownFactIds || []).includes(item.id)).map(item => item.id),
+        addedFacts: Math.max(0, target.facts.length - beforeFacts),
+        addedRelations: Math.max(0, target.relations.length - beforeRelations)
+      };
+    };
     try {
       const rawQuestion = String(question || "").trim();
       const normalized = rawQuestion.toLocaleLowerCase("ru").replace(/ё/g, "е");
       const identityQuestion = /(?:кто\s+ты|кто\s+такая|кто\s+такой|твоя\s+роль|твоя\s+задача)/u.test(normalized);
-      const graphQuery = identityQuestion ? rawQuestion + " Комплекс" : rawQuestion;
-      const graph = await requestGraph(graphQuery);
-      const matchedNodes = Array.isArray(graph.matched_nodes) ? graph.matched_nodes : [];
-      const focusNames = [...new Set(matchedNodes
-        .map(node => String(node.name || "").trim())
-        .filter(Boolean))].slice(0, 4);
-      let research = {
+      const graph = await requestGraph(identityQuestion ? rawQuestion + " Комплекс" : rawQuestion);
+      const research = {
         attempted: false,
         queryCount: 1,
-        focusNodeIds: matchedNodes.map(node => node.id).filter(Boolean),
+        focusNodeIds: (graph.matched_nodes || []).map(node => node.id).filter(Boolean),
         addedFactCount: 0,
-        addedRelationCount: 0
+        addedRelationCount: 0,
+        steps: [{
+          stage: "initial-question",
+          query: rawQuestion,
+          matchedNodeIds: (graph.matched_nodes || []).map(node => node.id).filter(Boolean),
+          discoveredFactIds: (graph.facts || []).map(fact => fact.id).filter(Boolean)
+        }]
       };
-      if (focusNames.length) {
+      const initialNames = [...new Set((graph.matched_nodes || [])
+        .map(node => String(node.name || "").trim()).filter(Boolean))].slice(0, 4);
+      if (initialNames.length) {
         research.attempted = true;
         const focusedQuery = [
-          ...focusNames,
+          ...initialNames,
           "подтверждающие и опровергающие свидетельства",
           "источники и происхождение",
           "метод получения и дата"
@@ -1205,30 +1230,79 @@
         try {
           const additional = await requestGraph(focusedQuery);
           research.queryCount += 1;
-          const mergeRecords = (primary, secondary, key) => {
-            const records = new Map();
-            for (const item of [...(Array.isArray(primary) ? primary : []),
-              ...(Array.isArray(secondary) ? secondary : [])]) {
-              const id = item && item[key];
-              if (id) records.set(id, item);
-            }
-            return [...records.values()];
-          };
-          const originalFactCount = (graph.facts || []).length;
-          const originalRelationCount = (graph.relations || []).length;
-          graph.nodes = mergeRecords(graph.nodes, additional.nodes, "id");
-          graph.facts = mergeRecords(graph.facts, additional.facts, "id");
-          graph.relations = mergeRecords(graph.relations, additional.relations, "id");
-          graph.matched_nodes = mergeRecords(graph.matched_nodes, additional.matched_nodes, "id");
-          research.addedFactCount = Math.max(0, graph.facts.length - originalFactCount);
-          research.addedRelationCount = Math.max(0, graph.relations.length - originalRelationCount);
-          research.additionalMatchedNodeIds = (additional.matched_nodes || [])
-            .map(node => node.id).filter(Boolean);
+          const knownFactIds = new Set((graph.facts || []).map(item => item.id));
+          const knownRelationIds = new Set((graph.relations || []).map(item => item.id));
+          const merged = mergeGraph(graph, additional);
+          const addedFactIds = (graph.facts || []).map(item => item.id)
+            .filter(id => !knownFactIds.has(id));
+          const addedRelationIds = (graph.relations || []).map(item => item.id)
+            .filter(id => !knownRelationIds.has(id));
+          research.addedFactCount += addedFactIds.length;
+          research.addedRelationCount += addedRelationIds.length;
+          research.steps.push({
+            stage: "evidence-facets",
+            query: focusedQuery,
+            seedNodeIds: research.focusNodeIds,
+            matchedNodeIds: (additional.matched_nodes || []).map(node => node.id).filter(Boolean),
+            discoveredFactIds: addedFactIds,
+            discoveredRelationIds: addedRelationIds
+          });
         } catch (error) {
           console.warn("[Knowcraft assistant] Focused evidence research unavailable:", error);
-          research.error = "focused-retrieval-unavailable";
+          research.steps.push({ stage: "evidence-facets", status: "failed" });
         }
       }
+
+      // Two bounded research rounds. Each round formulates a different check
+      // from newly matched concepts and retains its own query/evidence trail.
+      const exploredNodeIds = new Set(research.focusNodeIds);
+      const researchDirections = [
+        { stage: "alternative-explanations", terms: ["альтернативные объяснения", "возможные опровержения", "контрсвидетельства"] },
+        { stage: "causal-and-context-check", terms: ["причины и условия", "связанные последствия", "контекст и ограничения"] }
+      ];
+      for (const direction of researchDirections) {
+        const candidates = (graph.matched_nodes || [])
+          .filter(node => node.id && !exploredNodeIds.has(node.id)
+            && String(node.name || "").trim())
+          .slice(0, 2);
+        const seeds = candidates.length ? candidates : (graph.matched_nodes || [])
+          .filter(node => node.id && String(node.name || "").trim())
+          .slice(0, 2);
+        if (!seeds.length) {
+          research.steps.push({ stage: direction.stage, status: "skipped", reason: "no-research-seeds" });
+          continue;
+        }
+        const query = [...new Set(seeds.map(node => String(node.name).trim())
+          .concat(direction.terms))].join(" ");
+        try {
+          const incoming = await requestGraph(query);
+          research.queryCount += 1;
+          const knownFactIds = new Set((graph.facts || []).map(item => item.id));
+          const knownRelationIds = new Set((graph.relations || []).map(item => item.id));
+          mergeGraph(graph, incoming);
+          const discoveredFactIds = (graph.facts || []).map(item => item.id)
+            .filter(id => !knownFactIds.has(id));
+          const discoveredRelationIds = (graph.relations || []).map(item => item.id)
+            .filter(id => !knownRelationIds.has(id));
+          research.addedFactCount += discoveredFactIds.length;
+          research.addedRelationCount += discoveredRelationIds.length;
+          for (const node of seeds) exploredNodeIds.add(node.id);
+          research.steps.push({
+            stage: direction.stage,
+            status: "completed",
+            query,
+            seedNodeIds: seeds.map(node => node.id),
+            matchedNodeIds: (incoming.matched_nodes || []).map(node => node.id).filter(Boolean),
+            discoveredFactIds,
+            discoveredRelationIds
+          });
+        } catch (error) {
+          console.warn("[Knowcraft assistant] Iterative evidence research unavailable:", direction.stage, error);
+          research.steps.push({ stage: direction.stage, status: "failed" });
+        }
+      }
+      research.finalFactIds = (graph.facts || []).map(fact => fact.id).filter(Boolean);
+      research.finalRelationIds = (graph.relations || []).map(relation => relation.id).filter(Boolean);
       return {
         graph,
         matchedNodeIds: (graph.matched_nodes || []).map(node => node.id),

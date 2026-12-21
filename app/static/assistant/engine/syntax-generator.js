@@ -884,10 +884,15 @@
       }
       for (const modifier of initialModifiers) sentence = modifier.text + (modifier.comma ? ", " : " ") + sentence;
       for (const modifier of finalModifiers) sentence += (modifier.comma ? ", " : " ") + modifier.text;
-      if (structure.relativeSentence) {
-        const relative = await realizeRelativeClause(structure.relativeSentence.relativeClause, { gender: "neuter", number: "singular" });
-        if (!relative) return null;
-        sentence += ", " + relative;
+      if(structure.relativeSentence){
+        const relative=await realizeRelativeClause(structure.relativeSentence.relativeClause,{gender:"neuter",number:"singular"});
+        if(!relative)return null;
+        sentence+=", "+relative;
+      }
+      if(structure.subordinateClause){
+        const subordinate=await realizeStructure(structure.subordinateClause.sentence,true);
+        if(!subordinate)return null;
+        sentence+=", "+structure.subordinateClause.subordinator+" "+subordinate;
       }
     }
     if (embedded) return sentence;

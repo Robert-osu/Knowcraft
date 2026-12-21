@@ -533,13 +533,16 @@
   async function realizeProposition(proposition, plan = null) {
     if (proposition?.kind === "relation-proposition") {
       if (!proposition.predicate || !proposition.subject || !proposition.object) return null;
+      const relationConfig = await loadRelationConfig();
+      const syntax = relationConfig?.relations?.[proposition.predicate]?.syntax;
+      if (!syntax || (proposition.polarity === "negative" && syntax.kind !== "verb")) return null;
       const text = await realizeRelation({
         predicate: proposition.predicate,
         subject: proposition.subject,
         object: proposition.object,
         polarity: proposition.polarity || "positive",
         punctuation: "."
-      });
+      }, { relationSemantics: relationConfig });
       if (!text) return null;
       return {
         text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + ".",

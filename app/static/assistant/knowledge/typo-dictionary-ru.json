@@ -1,5 +1,5 @@
 {
-  "version": 49,
+  "version": 50,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -3742,6 +3742,96 @@
               "accusativeInanimate": "самые",
               "instrumental": "самыми",
               "prepositional": "самых"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "какой",
+      "partOfSpeech": "adjective",
+      "category": "interrogative-determiner",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "какой",
+              "genitive": "какого",
+              "dative": "какому",
+              "accusativeAnimate": "какого",
+              "accusativeInanimate": "какой",
+              "instrumental": "каким",
+              "prepositional": "каком"
+            },
+            "feminine": {
+              "nominative": "какая",
+              "genitive": "какой",
+              "dative": "какой",
+              "accusative": "какую",
+              "instrumental": "какой",
+              "prepositional": "какой"
+            },
+            "neuter": {
+              "nominative": "какое",
+              "genitive": "какого",
+              "dative": "какому",
+              "accusative": "какое",
+              "instrumental": "каким",
+              "prepositional": "каком"
+            },
+            "plural": {
+              "nominative": "какие",
+              "genitive": "каких",
+              "dative": "каким",
+              "accusativeAnimate": "каких",
+              "accusativeInanimate": "какие",
+              "instrumental": "какими",
+              "prepositional": "каких"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "который",
+      "partOfSpeech": "adjective",
+      "category": "interrogative-determiner",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "который",
+              "genitive": "которого",
+              "dative": "которому",
+              "accusativeAnimate": "которого",
+              "accusativeInanimate": "который",
+              "instrumental": "которым",
+              "prepositional": "котором"
+            },
+            "feminine": {
+              "nominative": "которая",
+              "genitive": "которой",
+              "dative": "которой",
+              "accusative": "которую",
+              "instrumental": "которой",
+              "prepositional": "которой"
+            },
+            "neuter": {
+              "nominative": "которое",
+              "genitive": "которого",
+              "dative": "которому",
+              "accusative": "которое",
+              "instrumental": "которым",
+              "prepositional": "котором"
+            },
+            "plural": {
+              "nominative": "которые",
+              "genitive": "которых",
+              "dative": "которым",
+              "accusativeAnimate": "которых",
+              "accusativeInanimate": "которые",
+              "instrumental": "которыми",
+              "prepositional": "которых"
             }
           }
         }

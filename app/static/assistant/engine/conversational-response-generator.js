@@ -422,6 +422,97 @@
           selected.some(item => item.entry.id !== seed.entry.id)
         );
         if (!hasCrossEntryLink) continue;
+        const selectedFactIds = new Set(selected.map(item => item.fact.id));
+        const selectedEntries = new Map(selected.map(item => [item.entry.id, item.entry]));
+        const argumentNodes = selected.map(item => ({
+          id: "claim:" + item.fact.id,
+          type: "claim",
+          factId: item.fact.id,
+          entryId: item.entry.id,
+          label: item.text + ".",
+          verification: "verified"
+        }));
+        const argumentEdges = [];
+        const addArgumentEdge = edge => {
+          if (!selectedFactIds.has(edge.fromFactId) || !selectedFactIds.has(edge.toFactId)) return;
+          if (argumentEdges.some(item => item.fromFactId === edge.fromFactId
+            && item.toFactId === edge.toFactId && item.type === edge.type)) return;
+          argumentEdges.push(edge);
+        };
+        for (const link of explicitEvidenceLinks) {
+          addArgumentEdge({
+            fromFactId: link.fromFactId,
+            toFactId: link.toFactId,
+            type: link.stance === "support" ? "explicit-support" : "explicit-refutation",
+            basis: "explicit-fact-reference"
+          });
+        }
+        for (const item of competingValues) {
+          addArgumentEdge({
+            fromFactId: item.leftFactId,
+            toFactId: item.rightFactId,
+            type: item.status === "explicit-polarity-conflict"
+              ? "explicit-contradiction"
+              : item.status === "competing-functional-values"
+                ? "competing-values" : "different-values",
+            predicate: item.predicate,
+            status: item.status
+          });
+        }
+        for (const link of links) {
+          addArgumentEdge({
+            fromFactId: link.fromFactId,
+            toFactId: link.toFactId,
+            type: link.explicitCausal ? "explicit-causal-relation" : "shared-concept-context",
+            sharedConceptId: link.sharedConceptId,
+            topology: link.topology,
+            leftPredicate: link.leftRelation.predicate,
+            rightPredicate: link.rightRelation.predicate,
+            inferentialForce: "none"
+          });
+        }
+        for (const item of selected) {
+          if (item.fact.predicate !== "causes") continue;
+          const target = selected.find(candidate => candidate.fact.subject.id === item.fact.subject.id
+            && candidate.fact.id !== item.fact.id);
+          if (target) addArgumentEdge({
+            fromFactId: item.fact.id,
+            toFactId: target.fact.id,
+            type: "explicit-causal-relation",
+            predicate: "causes",
+            direction: "subject-to-effect",
+            basis: "verified-explicit-causes-fact"
+          });
+        }
+        const argumentation = {
+          schema: "knowcraft.dialogue-argument-structure",
+          version: 1,
+          scope: "verified-adjacent-context-not-answer-proof",
+          thesis: null,
+          nodes: argumentNodes,
+          edges: argumentEdges,
+          entryBasis: [...selectedEntries.values()].map(entry => ({
+            entryId: entry.id,
+            verification: entry.verification?.status || "unknown",
+            declaredSourceCount: Array.isArray(entry.sources) ? entry.sources.length : 0,
+            reviewReferencePresent: Boolean(entry.verification?.review)
+          })),
+          limitations: [
+            "Структура описывает связи между известными утверждениями, но не формирует тезис в ответ на исходный вопрос.",
+            "Общее понятие не означает логического следования.",
+            "Поддержка и опровержение учитываются только по явным ссылкам между фактами.",
+            "Статус verified записи базы не заменяет независимую оценку качества её источников."
+          ],
+          summary: {
+            claimCount: argumentNodes.length,
+            supportCount: argumentEdges.filter(edge => edge.type === "explicit-support").length,
+            refutationCount: argumentEdges.filter(edge => edge.type === "explicit-refutation").length,
+            contradictionCount: argumentEdges.filter(edge => edge.type === "explicit-contradiction").length,
+            competingValueCount: argumentEdges.filter(edge => edge.type === "competing-values").length,
+            causalCount: argumentEdges.filter(edge => edge.type === "explicit-causal-relation").length,
+            contextLinkCount: argumentEdges.filter(edge => edge.type === "shared-concept-context").length
+          }
+        };
         const linkedFacts = selected.map(item => item.text + ".");
         const primaryLink = links[0] || null;
         const linkText = primaryLink?.sharedConcept
@@ -446,6 +537,7 @@
             functionalValueDisagreements: competingValues.filter(item => item.status === "competing-functional-values"),
             explicitEvidenceLinks
           },
+          argumentation,
           epistemicStatus: "verified-adjacent-context"
         };
       }

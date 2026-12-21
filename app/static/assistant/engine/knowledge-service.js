@@ -1958,11 +1958,14 @@
         { mode: plan.realizationMode || "logical-explanation" }
       );
       if (!realized?.text) return null;
+      const expectedFactIds = new Set(Array.isArray(answer.factProvenance) ? answer.factProvenance : []);
+      const realizedFactIds = Array.isArray(realized.factProvenance) ? realized.factProvenance : [];
+      if (!realizedFactIds.length || realizedFactIds.some(id => !expectedFactIds.has(id))) return null;
       return {
         ...realized,
         generationMethod: "post-plan-logical-proof-realization",
         answerPlan: { ...realized.answerPlan, ...plan, deferredRealization: false },
-        factProvenance: realized.factProvenance || answer.factProvenance || []
+        factProvenance: realizedFactIds
       };
     }
 

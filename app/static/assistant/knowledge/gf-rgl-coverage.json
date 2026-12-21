@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 151,
+  "version": 152,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,9 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 127,
-      "partial": 15,
-      "weightedPercent": 94.72
+      "implemented": 125,
+      "partial": 17,
+      "missing": 0,
+      "weightedPercent": 94.01
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1294,6 +1295,10 @@
     {
       "version": 142,
       "summary": "Promoted AdvSlash, UseSlash and SSubjS after preserving modifiers through slash reconstruction and realizing subordinate sentences with typed punctuation; mechanism ratio now 127/142."
+    },
+    {
+      "version": 142,
+      "correction": "Reconciled mechanism completion with gf-rgl-inventory.json status counts: 125/142=88.03%; weighted (125+17×0.5)/142=94.01%. Earlier manual count 127/142 was overstated by two."
     }
   ]
 }

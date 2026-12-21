@@ -48,10 +48,10 @@
   ];
 
   versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
-  versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=lexicon-73");
+  versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=lexicon-74");
   versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=interrogative-pronouns-1");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-48");
-  versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=communicative-planner-1");
+  versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=communicative-content-2");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-36");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-6");
@@ -60,7 +60,7 @@
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-13");
-  versionedScripts.push("/static/assistant/engine/semantic-core.js?v=communicative-intent-1");
+  versionedScripts.push("/static/assistant/engine/semantic-core.js?v=communicative-content-2");
   versionedScripts.push("/static/assistant/engine/intent-dispatcher.js?v=route-notice-2");
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");

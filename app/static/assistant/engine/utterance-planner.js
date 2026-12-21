@@ -384,7 +384,7 @@
         source: "communicative-lexicon",
         independentOfInput: selected.lemma !== incoming.lemma
       },
-      utterance,
+      utterance: utterance.value,
       realization: {
         method: "gf-rgl-structured-utterance",
         status: "planned"

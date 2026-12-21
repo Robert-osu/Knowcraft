@@ -38,7 +38,7 @@
     "/static/tile-world/core/agent-pathfinder.js?v=agent-pathfinder-1",
     "/static/tile-world/core/agent-target-finder.js?v=agent-target-finder-1",
     "/static/tile-world/core/agent-movement.js?v=agent-movement-4",
-    "/static/tile-world/core/agent-mining.js?v=agent-mining-2",
+    "/static/tile-world/core/agent-mining.js?v=active-timeout-1",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-2",
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-10",
@@ -75,7 +75,7 @@
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=action-state-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
   versionedScripts.push("/static/assistant/assistant.js?v=proposition-set-1");
-  versionedScripts.push("/static/new-world.js?v=mining-chat-continuity-1");
+  versionedScripts.push("/static/new-world.js?v=mining-modal-continuity-1");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");
 

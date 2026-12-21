@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 102,
+  "version": 103,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4032,8 +4032,8 @@
     {
       "id": "adverb-positive-from-adjective",
       "label": "PositAdvAdj: наречие от прилагательного",
-      "status": "partial",
-      "evidence": "russian-grammar.js: PositAdvAdj creates an Adv from A; syntax-generator.js realizes it through morphologyEngine.inflect(partOfSpeech=adverb); morphology-engine.js derives only from an explicitly licensed short neuter form and indexes a distinct adverb reading. Lexical derivation remains limited to adjectives with validated short paradigms."
+      "status": "implemented",
+      "evidence": "PositAdvAdj uses morphologyEngine.inflect(partOfSpeech=adverb); derivation is explicitly licensed per adjective by adverbDerivable=true and requires a complete short neuter form. Sixteen short-form adjectives are not all adverb-licensed: the passive participle выполненный is explicitly excluded; 15 qualitative adjectives have validated derived adverbs, separately indexed and analyzed."
     },
     {
       "id": "adverb-prepositional-phrase",
@@ -4062,8 +4062,8 @@
     {
       "id": "adverb-adadjective-from-adjective",
       "label": "PositAdAAdj: AdA от прилагательного",
-      "status": "partial",
-      "evidence": "PositAdAAdj retains the source adjective and realizes its licensed short neuter form through the shared adverb derivation API; AdAdv composes the AdA modifier with the derived adverb. Missing short neuter forms remain unknown."
+      "status": "implemented",
+      "evidence": "PositAdAAdj uses the same explicitly licensed short-neuter adverb derivation API; AdAdv composes the degree modifier with the derived adverb. Missing or explicitly excluded derivations return no form; no arbitrary -о/-е guessing."
     },
     {
       "id": "adverb-subordinate-clause",
@@ -4625,6 +4625,17 @@
     {
       "version": 116,
       "correction": "QA clarification: the coverage counter adjectiveEntriesWithExplicitDegreeForms counts only explicit comparative/superlative lexemes (12); three additional entries are licensed by the productive regular-ee class. The combined comparison-capable lexeme count is 15."
+    },
+    {
+      "version": 117,
+      "modules": [
+        "Russian adverb derivation",
+        "AdA degree modifiers"
+      ],
+      "summary": "Adverb derivation now requires explicit per-lexeme adverbDerivable=true and a complete short neuter form; the passive participle выполненный is explicitly excluded. Promoted PositAdvAdj and PositAdAAdj.",
+      "limitations": [
+        "Only 15 qualitative adjective lexemes currently license adverb derivation; expanding the qualitative lexicon is separate from implementing the construction."
+      ]
     }
   ]
 }

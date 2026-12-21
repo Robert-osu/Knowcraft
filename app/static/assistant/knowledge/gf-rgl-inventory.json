@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 149,
+  "version": 150,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3673,7 +3673,7 @@
       "id": "full-syntactic-parser",
       "label": "Синтаксический разбор дерева из LexicalLattice",
       "status": "partial",
-      "evidence": "syntax-parser.js supports simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements, wh-subject/object/adverb questions, V3 theme/recipient gaps, and required PP-wh gaps resolved through lexical valency; long-distance dependencies and full yes/no/relative coverage remain partial."
+      "evidence": "syntax-parser.js supports simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements, wh-subject/object/adverb questions, V3 theme/recipient gaps, and required PP-wh gaps resolved through lexical valency; long-distance dependencies and full yes/no/relative coverage remain partial. Package 150: buildEmbeddedSlashSentence now merges SSlash Temp/Pol into the reconstructed base-clause predicate and clause, recursively including ConjVP; source adverbials are retained during reconstruction."
     },
     {
       "id": "shared-explicit-paradigm-tables",
@@ -4111,7 +4111,7 @@
       "id": "sentence-slashvs",
       "label": "SlashVS: извлечение из изъяснительного дополнения",
       "status": "partial",
-      "evidence": "Типизированная структура сохраняет VS и SSlash; полная линейная реализация не подтверждена."
+      "evidence": "Типизированная структура сохраняет VS и SSlash; полная линейная реализация не подтверждена. Package 150: buildEmbeddedSlashSentence now merges SSlash Temp/Pol into the reconstructed base-clause predicate and clause, recursively including ConjVP; source adverbials are retained during reconstruction."
     },
     {
       "id": "sentence-impvp",
@@ -5000,6 +5000,17 @@
       "summary": "Added explicitly licensed active-present and active-past participle lemmas for six frequent imperfective verbs; added passive-present participles for читать, понимать and спрашивать. Forms use shared adjective inflection, generation and analysis.",
       "limitations": [
         "Passive-past participles are not inferred for these imperfective lexemes; participle class coverage remains partial."
+      ]
+    },
+    {
+      "version": 150,
+      "modules": [
+        "SlashVS",
+        "Embedded sentence reconstruction"
+      ],
+      "summary": "Fixed the baseClause branch of buildEmbeddedSlashSentence: SSlash tense/polarity previously stayed only on the outer S wrapper and was lost by the inner clause realization. Features now merge into VP/ConjVP and clause; source adverbials are retained.",
+      "limitations": [
+        "Nested SlashVS extraction and complete long-distance dependency coverage remain partial."
       ]
     }
   ]

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 239,
+  "version": 240,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5939,6 +5939,17 @@
       "summary": "Separate explicit minor-case stress from regular noun stress schemas; annotate locatives and partitives.",
       "limitations": [
         "Year plural variants and full accent rendering remain unresolved."
+      ]
+    },
+    {
+      "version": 230,
+      "modules": [
+        "Russian noun morphology",
+        "Lexical analysis"
+      ],
+      "summary": "Introduce validated noun-form variant arrays; analyze and generate alternate inflectional forms. Add год/года plural alternation.",
+      "limitations": [
+        "Variant frequency/register metadata and automatic accent realization remain incomplete."
       ]
     }
   ]

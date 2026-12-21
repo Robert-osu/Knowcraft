@@ -3358,6 +3358,18 @@
             "locative": {
               "singular": "ending"
             }
+          },
+          "variants": {
+            "plural": {
+              "nominative": [
+                "годы",
+                "года"
+              ],
+              "accusative": [
+                "годы",
+                "года"
+              ]
+            }
           }
         }
       },

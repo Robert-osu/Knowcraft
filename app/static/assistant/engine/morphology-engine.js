@@ -831,7 +831,8 @@
         stressSchema,stressPosition:nounStressIsEndingStressed(stressSchema,number,grammaticalCase)?"ending":"stem"
       }:{};
       for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
-        if(noun(entry,{case:grammaticalCase,number})===surface)
+        const forms=[noun(entry,{case:grammaticalCase,number}),...(entry.paradigm?.noun?.variants?.[number]?.[grammaticalCase]||[])];
+        if(forms.some(form=>form&&norm(form)===surface))
           features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase],animate:Boolean(entry.animate),...stressFeatures(grammaticalCase,number)});
       }
       for(const grammaticalCase of MINOR_CASES)for(const number of ["singular","plural"]){

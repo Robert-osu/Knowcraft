@@ -512,7 +512,7 @@
           || (antecedent.gender && pronounFeatures.gender && antecedent.gender !== pronounFeatures.gender)) return null;
         const relativeVerbToken = tokens.find(item => item.index === attachmentCursor + 1);
         const relativeVerbs = relativeVerbToken?.candidates?.filter(candidate =>
-          candidate.partOfSpeech === "verb" && candidate.lemma === "находиться"
+          candidate.partOfSpeech === "verb" && ["находиться", "располагаться"].includes(candidate.lemma)
           && ["present", "past"].includes(candidate.features?.tense));
         if (!relativeVerbToken || relativeVerbs?.length !== 1) return null;
         const verbFeatures = relativeVerbs[0].features || {};
@@ -522,7 +522,7 @@
         previousLocationAttachment.relativeClause = {
           type: "locative-relative-clause",
           pronoun: { lemma: "который", surface: relativeToken.surface, sourceSpan: { ...relativeToken.span } },
-          predicate: { lemma: "находиться", surface: relativeVerbToken.surface, sourceSpan: { ...relativeVerbToken.span } },
+          predicate: { lemma: relativeVerbs[0].lemma, surface: relativeVerbToken.surface, sourceSpan: { ...relativeVerbToken.span } },
           antecedent: { lemma: antecedent.lemma, sourceSpan: { ...antecedent.sourceSpan } },
           attachmentBasis: "relative-pronoun-agreement-and-explicit-locative-predicate"
         };

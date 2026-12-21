@@ -95,10 +95,9 @@
         {
           "id": "robot-defense",
           "name": "Защита",
-          "description": "Усиление корпуса и устойчивости к повреждениям.",
+          "description": "Усиление корпуса повышает его прочность и способность выдерживать повреждения.",
           "effects": [
-            "durability",
-            "environmental_resistance"
+            "durability"
           ],
           "directions": [
             "защита",
@@ -123,16 +122,15 @@
     {
       "stage": 3,
       "type": "shared",
-      "status": "proposed",
+      "status": "confirmed_choice",
       "theme": "Поведение в пространстве",
       "options": [
         {
           "id": "shared-mobility",
           "name": "Мобильность",
-          "description": "Улучшенные приводы и управление движением повышают скорость и манёвренность.",
+          "description": "Улучшенные приводы и управление движением повышают скорость передвижения робота.",
           "effects": [
-            "movement_speed",
-            "efficiency"
+            "movement_speed"
           ],
           "directions": [
             "мобильность",
@@ -144,7 +142,6 @@
           "name": "Стабилизация",
           "description": "Система удерживает корпус и компенсирует вибрации при работе на неровной поверхности.",
           "effects": [
-            "precision",
             "precision"
           ],
           "directions": [
@@ -153,7 +150,8 @@
             "тяжёлая работа"
           ]
         }
-      ]
+      ],
+      "note": "Выбор утверждён: Мобильность влияет только на movement_speed, Стабилизация — только на precision."
     },
     {
       "stage": 4,

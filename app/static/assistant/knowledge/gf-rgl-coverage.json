@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 141,
+  "version": 142,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 114,
-      "partial": 28,
+      "implemented": 115,
+      "partial": 27,
       "missing": 0,
-      "weightedPercent": 90.14
+      "weightedPercent": 90.49
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1246,6 +1246,10 @@
     {
       "version": 133,
       "summary": "Promoted numeric comparative and comparison punctuation mechanisms after typed AdN/Card composition and context-sensitive comma policy; mechanism ratio now 114/142."
+    },
+    {
+      "version": 134,
+      "summary": "Promoted Text assembly and sentence-ending punctuation after complete recursive realization of the current Text constructor set; mechanism ratio now 115/142."
     }
   ]
 }

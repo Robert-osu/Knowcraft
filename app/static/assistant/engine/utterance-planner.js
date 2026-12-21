@@ -438,9 +438,64 @@
     };
   }
 
+  async function realizeActionState(plan) {
+    const grammar = root.russianGrammar;
+    const morphology = root.morphologyEngine;
+    if (!grammar || !morphology || plan.grounding?.status !== "live-runtime"
+      || plan.contextPolicy?.requiresLiveStateValidation !== true) return null;
+
+    const state = plan.content?.state;
+    const types = Array.isArray(plan.content?.resourceTypes) ? plan.content.resourceTypes : [];
+    const targetType = types.length === 1 ? types[0] : null;
+    const targetName = targetType === "crystal" ? "кристалл"
+      : targetType === "rock" ? "скала" : null;
+    const subject = fallbackNP("я", "nominative", { person: 1, number: "singular", gender: "feminine" });
+    if (!subject) return null;
+
+    let verbLemma;
+    let objectName;
+    if (state === "already-active") {
+      if (!targetName) return null;
+      verbLemma = "добывать";
+      objectName = targetName;
+    } else if (state === "accepted") {
+      verbLemma = "принимать";
+      objectName = "команда";
+    } else {
+      return null;
+    }
+
+    const verb = await grammar.getVerb(verbLemma);
+    const object = await realizeConcept({ name: objectName }, verb?.complements?.[0]?.case || "accusative");
+    if (!verb || !object) return null;
+    const vp = grammar.mkVP(verb, [object], {
+      tense: "present",
+      mood: "indicative",
+      polarity: "positive"
+    });
+    const clause = vp && grammar.mkCl(subject, vp, { punctuation: "." });
+    const structure = clause && grammar.mkS(clause);
+    const realized = structure && await root.syntaxGenerator?.realizeStructure?.(structure);
+    const text = String(realized || "").trim();
+    if (!text) return null;
+    return {
+      text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + ".",
+      generated: true,
+      generationMethod: "gf-rgl-typed-action-state",
+      communicativePlan: plan,
+      validation: {
+        status: "typed-syntax-realized",
+        state,
+        targetType,
+        taskId: plan.intent?.taskId || null
+      }
+    };
+  }
+
   async function realizeCommunicativePlan(plan) {
-    if (plan?.schema !== "knowcraft.communicative-content-plan"
-      || plan.content?.category !== "interjection") return null;
+    if (plan?.schema !== "knowcraft.communicative-content-plan") return null;
+    if (plan.content?.kind === "action-state") return realizeActionState(plan);
+    if (plan.content?.category !== "interjection") return null;
 
     const morphology = root.morphologyEngine;
     const grammar = root.russianGrammar;

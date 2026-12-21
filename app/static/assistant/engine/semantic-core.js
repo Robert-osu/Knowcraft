@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 16;
+  const VERSION = 17;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -267,6 +267,27 @@
           level: ambiguousTokens.length || unknownTokens.length ? "medium" : "high",
           reasons
         }
+      };
+    }
+
+    if (["Gratitude", "Farewell"].includes(discourse?.speechAct)
+      && discourse.status === "resolved") {
+      return {
+        schema: "knowcraft.intent",
+        version: 1,
+        id: "discourse-response:" + discourse.speechAct.toLowerCase(),
+        status: "resolved",
+        action: "generate_communicative_response",
+        predicate: { lemma: discourse.speechAct.toLowerCase(), partOfSpeech: "discourse-act" },
+        arguments: [],
+        requiredArguments: [],
+        missingArguments: [],
+        grammar: {
+          status: "partial",
+          category: "Utt",
+          construction: "lexically-licensed-standalone-discourse-act"
+        },
+        certainty: { level: "high", reasons: ["lexical-communicative-act"] }
       };
     }
 
@@ -933,6 +954,15 @@
       && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection"
         && ["привет", "здравствуй", "здравствуйте", "здорова", "хай"].includes(
           String(candidate.lemma || "").toLowerCase().replace(/ё/g, "е")));
+    const standaloneCommunicativeAct = !stopDirective && tokens.length === 1
+      ? tokens[0].candidates.find(candidate => candidate.partOfSpeech === "interjection"
+        && (candidate.communicative?.responseActs || []).some(act =>
+          ["express-gratitude", "reciprocal-farewell"].includes(act)))
+      : null;
+    const standaloneSpeechAct = standaloneCommunicativeAct?.communicative?.responseActs?.includes("express-gratitude")
+      ? "Gratitude"
+      : standaloneCommunicativeAct?.communicative?.responseActs?.includes("reciprocal-farewell")
+        ? "Farewell" : null;
     const imperativeSyntax = await buildImperativeObjectUtterance(tokens);
     const gameDirective = stopDirective ? null : await detectStandaloneGameDirective(tokens);
 
@@ -991,6 +1021,10 @@
             questionWord: isQuestion ? questionWord : null }
       : isStandaloneGreeting
         ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection", responseAct: "reciprocal-greeting" }
+        : standaloneSpeechAct
+          ? { speechAct: standaloneSpeechAct, status: "resolved",
+              source: "lexical-communicative-act",
+              responseAct: standaloneSpeechAct === "Gratitude" ? "gratitude-response" : "reciprocal-farewell" }
         : isQuestion
           ? {
               speechAct: "Question",

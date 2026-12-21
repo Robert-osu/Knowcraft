@@ -214,6 +214,19 @@ The previous `factRealizer.realizeConceptComparison()` template implementation h
 Для дерева доказательства учитываются только `relevant_children`, выбранные логическим решателем. Типизированная реализация всего сообщения разрешается только при полном покрытии выбранных подтверждённых атомов и точном совпадении множества provenance ID. Неизвестные операторы, неподдерживаемые отрицания и неполные причинные структуры возвращают управление прежнему генератору логического объяснения. Причинная связь не выводится из простого соседства фактов.
 
 
+### Using evidence quality when wording answers
+
+Before response planning, the assistant loads quality profiles for the exact fact IDs cited by the candidate answer. It summarizes only those records; unrelated evidence elsewhere in the graph does not affect the wording.
+
+- Accepted evidence may be described by its declared directness (observation/measurement, first-hand report, second-hand report, inference or hearsay) and whether its method is documented.
+- Pending records, including human verification replies, are reported as awaiting review and are never described as accepted corroboration.
+- Rejected records remain in diagnostics/history but are excluded from answer-support descriptions.
+- Source expertise, editorial review and conflicts of interest are mentioned only when explicitly declared. Their presence is not treated as proof of source reliability.
+- Missing directness or method metadata is described as unknown, not inferred from the source name or text.
+- The answer retains its independent epistemic framing (verified, supported, hypothesis, conflicting or partial). Quality wording adds context; it cannot upgrade that status or change fact confidence.
+
+When quality metadata cannot be loaded, the assistant keeps the original answer framing and does not invent source characteristics.
+
 ### Multidimensional evidence quality profiles
 
 The knowledge graph exposes a separate quality profile for each `GraphEvidence` record and each human verification reply. The profile describes, without assigning a composite score:

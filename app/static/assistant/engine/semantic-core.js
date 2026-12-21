@@ -448,7 +448,7 @@
       arguments: [],
       requiredArguments: [],
       missingArguments: [],
-      grammar: { status: "not-built", category: null, construction: "ordinary-utterance" },
+      grammar: { status: "unsupported", category: null, construction: "ordinary-utterance" },
       certainty: { level: unknownTokens.length ? "low" : ambiguousTokens.length ? "medium" : "high", reasons }
     };
   }
@@ -905,6 +905,20 @@
           .toLocaleLowerCase("ru").replace(/ё/g, "е")
       : null;
 
+    // Discourse markers describe the relation to the previous turn, not an
+    // executable command. Require actual dialogue context for elliptical replies.
+    const context = root.conversationMemory?.getContext?.() || {};
+    const previousAssistant = [...(context.recent || [])].reverse()
+      .find(turn => turn.role === "assistant" && String(turn.text || "").trim());
+    const words = tokens.map(t => t.normalized);
+    const first = words[0] || "";
+    const markerAct = previousAssistant && !stopDirective && !gameDirective && !imperativeSyntax
+      ? (["нет", "неверно", "неправильно"].includes(first) ? "Objection"
+        : ["точнее", "вернее"].includes(first) ? "Correction"
+        : ["то есть", "а именно"].includes(words.slice(0, 2).join(" ")) ? "Clarification"
+        : (["а", "и"].includes(first) && ["дальше", "еще", "потом"].includes(words[1]))
+          ? "Continuation" : null)
+      : null;
     const discourse = causalClaim
       ? { speechAct: "Statement", status: "resolved", source: "explicit-event-event-causative-construction" }
       : stopDirective || imperativeSyntax || gameDirective
@@ -913,6 +927,11 @@
           status: "resolved",
           source: stopDirective ? "licensed-standalone-stop-directive" : gameDirective ? "licensed-standalone-game-imperative" : "imperative-transitive-construction"
         }
+      : markerAct
+        ? { speechAct: markerAct, status: "resolved", source: "contextual-discourse-marker",
+            previousTurn: previousAssistant.timestamp || null,
+            topic: previousAssistant.topic || context.topic || null,
+            questionWord: isQuestion ? questionWord : null }
       : isStandaloneGreeting
         ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection", responseAct: "reciprocal-greeting" }
         : isQuestion
@@ -946,6 +965,13 @@
         category: "S",
         construction: causalClaim.construction
       }
+    } : markerAct && discourse.source === "contextual-discourse-marker" ? {
+      ...baseIntent, id: "discourse:" + markerAct.toLowerCase(),
+      status: "resolved", action: "generate_communicative_response",
+      predicate: { lemma: markerAct.toLowerCase(), partOfSpeech: "discourse-act" },
+      grammar: { status: parsedStructure.status, category: parsedStructure.category || null,
+        construction: "contextual-discourse-marker" },
+      context: { previousTurn: discourse.previousTurn, topic: discourse.topic }
     } : baseIntent;
     const semanticMessage = root.semanticMessage?.create ? root.semanticMessage.create({
       id: options.turnId || null,

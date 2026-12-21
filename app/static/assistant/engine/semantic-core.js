@@ -994,6 +994,15 @@
       grammar: { ...baseIntent.grammar, status: parsedStructure.status,
         category: parsedStructure.category || null, construction: parsedStructure.construction || null }
     };
+    // Resolve only references supported by recorded dialogue; never turn a
+    // contextual guess into a game command or a verified fact.
+    const followUp = root.conversationMemory?.resolveFollowUp?.(text) || null;
+    const reference = followUp?.resolvedReference || null;
+    const unresolvedReferences = followUp?.unresolvedReferences || [];
+    const relatedTurns = previousAssistant ? [{
+      role: "assistant", timestamp: previousAssistant.timestamp || null,
+      topic: previousAssistant.topic || context.topic || null
+    }] : [];
     const semanticMessage = root.semanticMessage?.create ? root.semanticMessage.create({
       id: options.turnId || null,
       source: {
@@ -1039,6 +1048,18 @@
           }
         }]
       } : {},
+      context: {
+        topic: context.topic || null,
+        relatedTurns,
+        unresolvedReferences,
+        resolution: {
+          status: unresolvedReferences.length ? "ambiguous" : reference ? "resolved" : markerAct ? "contextual" : "none",
+          strategy: reference || unresolvedReferences.length ? "dialogue-memory" : markerAct ? "discourse-marker" : null,
+          references: reference ? [reference] : [],
+          unresolved: unresolvedReferences
+        }
+      },
+      references: reference ? [reference] : [],
       outcomes: {
         actions: intent.execution ? [{
           id: intent.id,
@@ -1092,6 +1113,7 @@
       discourse,
       intent,
       resolution,
+      contextResolution: { reference, unresolvedReferences },
       causalClaim
     };
 

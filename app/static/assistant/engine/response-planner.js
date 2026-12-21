@@ -144,7 +144,6 @@
     const nodes = Array.isArray(argumentationMap.nodes) ? argumentationMap.nodes : [];
     const edges = Array.isArray(argumentationMap.edges) ? argumentationMap.edges : [];
     const nodeById = new Map(nodes.map(node => [node.id, node]));
-    const gaps = [];
     const explanations = {
       "answer-claim-missing-from-map": {
         impact: "blocks-trace-validation",

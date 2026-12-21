@@ -320,11 +320,11 @@
   // engine/conversational-response-generator.js using the semantic act/context,
   // then realize the utterance through engine/utterance-planner.js and
   // engine/syntax-generator.js (GF/RGL). See docs/assistant-response-generation.md.
-  intentDispatcher.register("respond_with_greeting", (_intent, context) => {
-    if (context.isCurrentRequest?.(context.requestId) === false) return { skipped: true };
-    respond("Привет! Чем могу помочь?", { act: "greeting", topic: "greeting" });
-    return { response: "greeting" };
-  }, { label: "обработчику приветствий", minimumCertainty: "medium" });
+  intentDispatcher.register("respond_with_greeting", () => {
+    // Disabled: ordinary conversational input must go through semantic analysis
+    // and knowledge retrieval. This legacy route must never emit a canned reply.
+    return { skipped: true, reason: "handled-by-knowledge-response-pipeline" };
+  }, { label: "устаревший обработчик приветствий", minimumCertainty: "medium" });
 
   function reportUnknownLexicalTokens(analysis) {
     const lexical = analysis?.lexical || {};
@@ -484,7 +484,7 @@
       answer: null
     });
 
-    if (analysis.discourse?.speechAct === "Question") {
+    if (analysis.discourse?.speechAct !== "Directive") {
       try {
         await handleSemanticKnowledgeQuestion(analysis, detail);
       } catch (error) {

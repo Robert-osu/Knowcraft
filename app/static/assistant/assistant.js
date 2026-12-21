@@ -396,10 +396,12 @@
     const correctedText = String(analysis?.source?.text || "").trim();
     const dialogueContext = root.conversationMemory?.getContext?.(correctedText) || {};
     let communicativeKnowledge = null;
-    try {
-      communicativeKnowledge = await root.knowledgeService?.loadKnowledge?.() || null;
-    } catch (error) {
-      console.warn("[Knowcraft communicative response] Knowledge grounding unavailable:", error);
+    if (analysis?.discourse?.speechAct === "Greeting") {
+      try {
+        communicativeKnowledge = await root.knowledgeService?.loadKnowledge?.() || null;
+      } catch (error) {
+        console.warn("[Knowcraft communicative response] Knowledge grounding unavailable:", error);
+      }
     }
     const plan = await root.communicativeContentPlanner?.plan?.(
       analysis, dialogueContext, communicativeKnowledge

@@ -181,6 +181,8 @@
   async function buildInfinitiveVPs(readings, index, tokens, candidateSets, nps, subject, blocked, grammar, morphology, lattice, options, depth = 0) {
     if (depth > 3) return [];
     const maxCandidates = Math.max(1, Math.min(24, Number(options.maxComplementCandidates) || 8));
+    const precedingBoundary = blocked.size ? Math.max(...blocked) : index;
+    const complementLowerBound = Math.min(index, precedingBoundary);
     const results = [];
 
     for (const reading of readings) {
@@ -200,7 +202,7 @@
         const frame = frames[frameIndex];
         if (frame.category === "NP" || !frame.category) {
           const requiredCase = frame.case || "accusative";
-          const choices = nps.filter(np => np.start > index && np.grammaticalCase === requiredCase
+          const choices = nps.filter(np => np.start > complementLowerBound && np.grammaticalCase === requiredCase
             && ![...blocked].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex))
             && (!subject || !overlaps(np, subject.start, subject.end))
             && ![...consumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex)))
@@ -212,7 +214,7 @@
               const allomorph = expected.includes("в") && prep === "во"
                 || expected.includes("с") && prep === "со"
                 || expected.includes("о") && prep === "об";
-              return prepIndex > index && (PREPOSITIONS[prep] || []).includes(requiredCase)
+              return prepIndex > complementLowerBound && (PREPOSITIONS[prep] || []).includes(requiredCase)
                 && (!expected.length || expected.includes(prep) || allomorph);
             })
             .sort((left, right) => left.start - right.start || right.score - left.score);
@@ -230,7 +232,7 @@
           const requiredCase = frame.case || "prepositional";
           const expectedValues = (Array.isArray(frame.preposition) ? frame.preposition : [frame.preposition])
             .filter(Boolean).map(normalize);
-          const choices = nps.filter(np => np.start > index && np.grammaticalCase === requiredCase
+          const choices = nps.filter(np => np.start > complementLowerBound && np.grammaticalCase === requiredCase
             && ![...blocked].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex))
             && ![...consumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex))
             && (!subject || !overlaps(np, subject.start, subject.end)))
@@ -240,7 +242,7 @@
               const allomorph = expectedValues.includes("в") && prep === "во"
                 || expectedValues.includes("с") && prep === "со"
                 || expectedValues.includes("о") && prep === "об";
-              return prepIndex > index && (PREPOSITIONS[prep] || []).includes(requiredCase)
+              return prepIndex > complementLowerBound && (PREPOSITIONS[prep] || []).includes(requiredCase)
                 && (!expectedValues.length || expectedValues.includes(prep) || allomorph);
             })
             .sort((left, right) => left.start - right.start || right.score - left.score);

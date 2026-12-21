@@ -1,5 +1,5 @@
 {
-  "version": 85,
+  "version": 86,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -3427,7 +3427,7 @@
       "gender": "masculine",
       "animate": false,
       "nounClass": "masculine-hard",
-      "category": "general",
+      "category": "location",
       "paradigm": {
         "noun": {
           "singular": {
@@ -5821,6 +5821,123 @@
       "animate": false,
       "paradigm": {
         "noun": {
+          "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "густой",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "густой",
+              "genitive": "густого",
+              "dative": "густому",
+              "accusative": "густой",
+              "instrumental": "густым",
+              "prepositional": "густом"
+            },
+            "feminine": {
+              "nominative": "густая",
+              "genitive": "густой",
+              "dative": "густой",
+              "accusative": "густую",
+              "instrumental": "густой",
+              "prepositional": "густой"
+            },
+            "neuter": {
+              "nominative": "густое",
+              "genitive": "густого",
+              "dative": "густому",
+              "accusative": "густое",
+              "instrumental": "густым",
+              "prepositional": "густом"
+            },
+            "plural": {
+              "nominative": "густые",
+              "genitive": "густых",
+              "dative": "густым",
+              "accusativeInanimate": "густые",
+              "accusativeAnimate": "густых",
+              "instrumental": "густыми",
+              "prepositional": "густых"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "населённый",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "населённый",
+              "genitive": "населённого",
+              "dative": "населённому",
+              "accusative": "населённый",
+              "instrumental": "населённым",
+              "prepositional": "населённом"
+            },
+            "feminine": {
+              "nominative": "населённая",
+              "genitive": "населённой",
+              "dative": "населённой",
+              "accusative": "населённую",
+              "instrumental": "населённой",
+              "prepositional": "населённой"
+            },
+            "neuter": {
+              "nominative": "населённое",
+              "genitive": "населённого",
+              "dative": "населённому",
+              "accusative": "населённое",
+              "instrumental": "населённым",
+              "prepositional": "населённом"
+            },
+            "plural": {
+              "nominative": "населённые",
+              "genitive": "населённых",
+              "dative": "населённым",
+              "accusativeInanimate": "населённые",
+              "accusativeAnimate": "населённых",
+              "instrumental": "населёнными",
+              "prepositional": "населённых"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "пункт",
+      "partOfSpeech": "noun",
+      "category": "location",
+      "gender": "masculine",
+      "animate": false,
+      "nounClass": "masculine-hard",
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "пункт",
+            "genitive": "пункта",
+            "dative": "пункту",
+            "accusative": "пункт",
+            "instrumental": "пунктом",
+            "prepositional": "пункте"
+          },
+          "plural": {
+            "nominative": "пункты",
+            "genitive": "пунктов",
+            "dative": "пунктам",
+            "accusative": "пункты",
+            "instrumental": "пунктами",
+            "prepositional": "пунктах"
+          },
           "stressSchema": "A"
         }
       }

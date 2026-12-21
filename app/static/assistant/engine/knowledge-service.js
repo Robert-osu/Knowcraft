@@ -1949,16 +1949,8 @@
     }
     const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
     for (const assertion of assertions) {
-      const claimId = "claim:" + assertion.factId;
-      const role = String(assertion.role || "primary");
-      const relationType = role === "supporting" || role === "support"
-        ? "supporting-assertion" : "assertion-role";
-      if (nodeIds.has(claimId)) {
-        addEdge({
-          id: "assertion-role:" + assertion.factId,
-          from: claimId, to: claimId, type: relationType, role
-        });
-      }
+      const claim = nodes.find(item => item.id === "claim:" + assertion.factId);
+      if (claim) claim.argumentRole = String(assertion.role || "primary");
     }
     const causalFactId = answerPlan.causalRelationFactId;
     if (causalFactId) {

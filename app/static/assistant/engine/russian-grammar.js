@@ -973,18 +973,20 @@ function mkDet(lemma, options = {}) {
     if (kind === "relative-subject" && subject !== null) return null;
     if (kind !== "relative-subject" && subject?.category !== "NP") return null;
     const complementIndex = Number.isInteger(options.complementIndex) ? options.complementIndex : -1;
-    if (kind === "relative-object" && (complementIndex < 0
-      || predicate.complements[complementIndex]?.category !== "RP")) return null;
+    const gap=Number.isInteger(complementIndex)?predicate.complements[complementIndex]:null;
+    const validRelativeGap=gap?.category==="RP"||(gap?.category==="PP"&&gap.phrase?.category==="RP");
+    if(kind==="relative-object"&&(complementIndex<0||!validRelativeGap))return null;
     const adverb = normalize(options.adverb || "");
     const relativeAdverbs = new Set(["где", "куда", "откуда", "когда", "почему", "зачем", "как"]);
     if (kind === "relative-adverbial" && !relativeAdverbs.has(adverb)) return null;
     const antecedentType = options.antecedentType || "entity";
     if (!["entity", "place", "time", "reason", "manner"].includes(antecedentType)) return null;
     return node("RCl", {
-      kind, subject: subject || null, predicate, complementIndex,
-      adverb: kind === "relative-adverbial" ? adverb : null,
+      kind,subject:subject||null,predicate,complementIndex,
+      adverb:kind==="relative-adverbial"?adverb:null,
+      preposition:kind==="relative-object"?(options.preposition||null):null,
       antecedentType,
-      relativeMarker: kind === "relative-adverbial" ? adverb : "который"
+      relativeMarker:kind==="relative-adverbial"?adverb:"который"
     });
   }
 

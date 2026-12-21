@@ -597,7 +597,28 @@
               questionWord
             }
           : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." };
-    const intent = await buildIntentContract(tokens, imperativeSyntax, discourse, gameDirective, stopDirective);
+    const baseIntent = await buildIntentContract(tokens, imperativeSyntax, discourse, gameDirective, stopDirective);
+    const intent = causalClaim ? {
+      ...baseIntent,
+      id: "knowledge-claim:causal",
+      status: "resolved",
+      action: "record_knowledge_claim",
+      predicate: { lemma: "causes", partOfSpeech: "semantic-relation" },
+      arguments: [
+        { role: "cause_event", value: causalClaim.causeEvent, sourceSpan: causalClaim.sourceSpans.cause },
+        { role: "effect_event", value: causalClaim.effectEvent, sourceSpan: causalClaim.sourceSpans.effect }
+      ],
+      requiredArguments: [
+        { role: "cause_event", required: true },
+        { role: "effect_event", required: true }
+      ],
+      missingArguments: [],
+      grammar: {
+        status: "built",
+        category: "S",
+        construction: causalClaim.construction
+      }
+    } : baseIntent;
     const semanticMessage = root.semanticMessage?.create ? root.semanticMessage.create({
       id: options.turnId || null,
       source: {
@@ -673,7 +694,26 @@
         ambiguousTokenCount: tokens.filter(token => token.ambiguous).length,
         tokens
       },
-      syntax: imperativeSyntax || {
+      syntax: causalClaim ? {
+        status: "built",
+        scope: "explicit-causal-assertion",
+        construction: causalClaim.construction,
+        category: "S",
+        predicate: {
+          lemma: causalClaim.predicateLemma,
+          partOfSpeech: "verb",
+          relation: "causes",
+          mood: "indicative"
+        },
+        arguments: [
+          { role: "cause_event", value: causalClaim.causeEvent, sourceSpan: causalClaim.sourceSpans.cause },
+          { role: "effect_event", value: causalClaim.effectEvent, sourceSpan: causalClaim.sourceSpans.effect }
+        ],
+        requiredArguments: [
+          { role: "cause_event", required: true },
+          { role: "effect_event", required: true }
+        ]
+      } : imperativeSyntax || {
         status: "not-built",
         reason: "No compatible sentence-level construction was found in the current grammar coverage."
       },

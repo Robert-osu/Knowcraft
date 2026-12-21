@@ -274,6 +274,41 @@
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text: output } }));
   }
 
+  const intentDispatcher = root.intentDispatcher.create({
+    onClarification(intent) {
+      const missing = Array.isArray(intent.missingArguments) ? intent.missingArguments : [];
+      const labels = missing.map(argument => {
+        const role = argument.role === "object" ? "объект действия"
+          : argument.role === "recipient" ? "получателя"
+            : argument.role === "location" ? "место назначения"
+              : argument.role || "недостающий аргумент";
+        const grammaticalCase = argument.grammaticalCase === "accusative" ? " (кого/что?)"
+          : argument.grammaticalCase === "dative" ? " (кому/чему?)"
+            : argument.grammaticalCase === "genitive" ? " (кого/чего?)" : "";
+        return role + grammaticalCase;
+      });
+      const subject = intent.predicate?.lemma ? " для действия «" + intent.predicate.lemma + "»" : "";
+      const question = labels.length
+        ? "Уточни, пожалуйста, " + labels.join(" и ") + subject + "."
+        : "Уточни, пожалуйста, что именно нужно сделать.";
+      respond(question, { act: "question", topic: "intent-clarification" });
+      return { requested: labels };
+    },
+    onUnresolved() {
+      respond("Пока не удалось определить намерение по исправленному сообщению. Скажи, пожалуйста, иначе.");
+      return { reason: "intent-unresolved" };
+    },
+    onUnsupported(intent) {
+      respond("Я распознала действие «" + String(intent.predicate?.lemma || intent.action)
+        + "», но исполнитель для него пока не подключён.");
+      return { action: intent.action };
+    }
+  });
+  intentDispatcher.register("respond_with_greeting", () => {
+    respond("Привет! Чем могу помочь?", { act: "greeting", topic: "greeting" });
+    return { response: "greeting" };
+  }, { minimumCertainty: "medium" });
+
   function reportUnknownLexicalTokens(analysis) {
     const lexical = analysis?.lexical || {};
     const tokens = Array.isArray(lexical.tokens) ? lexical.tokens : [];
@@ -288,7 +323,7 @@
     });
   }
 
-  window.addEventListener("knowcraft:assistant-semantic-analysis", event => {
+  window.addEventListener("knowcraft:assistant-semantic-analysis", async event => {
     const detail = event.detail || {};
     if (detail.requestId != null && detail.requestId !== requestId) return;
     const analysis = detail.analysis;
@@ -299,6 +334,37 @@
       semanticAnalysis: analysis,
       answer: null
     });
+
+    if (!analysis.intent) {
+      respond("Семантическое ядро не сформировало контракт намерения.");
+      updateDiagnostic({ stage: "intent-dispatch-error", intentDispatch: { route: "invalid" } });
+      return;
+    }
+
+    try {
+      const dispatch = await intentDispatcher.dispatch(analysis.intent, {
+        requestId: detail.requestId ?? requestId,
+        analysis
+      });
+      if (detail.requestId != null && detail.requestId !== requestId) return;
+      updateDiagnostic({
+        stage: "intent-dispatched",
+        intent: analysis.intent,
+        intentDispatch: {
+          route: dispatch.route,
+          action: dispatch.action || analysis.intent.action || null,
+          handled: dispatch.handled,
+          reason: dispatch.reason || null
+        }
+      });
+    } catch (error) {
+      console.error("[Knowcraft intent dispatcher] Dispatch failed:", error);
+      updateDiagnostic({
+        stage: "intent-dispatch-error",
+        intentDispatchError: String(error?.message || error)
+      });
+      respond("Не удалось передать намерение обработчику. Подробности записаны в консоль.");
+    }
   });
 
   window.addEventListener("knowcraft:assistant-semantic-analysis-error", event => {

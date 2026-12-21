@@ -12,10 +12,7 @@
     "required": true,
     "trigger": "new_game",
     "timing": "before_player_spawn",
-    "options": [
-      "branch-01",
-      "branch-02"
-    ],
+    "options": ["branch-01", "branch-02"],
     "selection_limit": 1,
     "reversible": false,
     "persistence": "per_save",
@@ -30,11 +27,59 @@
     "options": [],
     "selection_limit": 1,
     "reversible": null,
-    "prerequisites": []
+    "requirements": null
   },
-  "graph_links": {
+  "graph": {
+    "file": "rules/graph.json",
     "allow_multiple_parents": true,
-    "allow_shared_nodes": true
+    "allow_shared_nodes": true,
+    "unlock_policy_default": "any_parent_completed"
   },
-  "notes": "Первый выбор определяет начальную игровую форму, а не косметический вариант. Первая опция ссылается на существующего персонажа explorer.svg; вторая пока остаётся незаполненной. Выбор обязателен при создании нового прохождения, сохраняется в сохранении и не повторяется при загрузке."
+  "history": {
+    "save_state_schema": "rules/evolution-state.schema.json",
+    "event_order": "append_only",
+    "record_starting_form": true,
+    "record_every_evolution_choice": true,
+    "persist_per_save": true,
+    "replay_on_load": false,
+    "fields": [
+      "sequence",
+      "type",
+      "choice_id",
+      "stage_id",
+      "option_id",
+      "target_evolution_id",
+      "direction_id",
+      "evolution_level"
+    ]
+  },
+  "condition_language": {
+    "logical_operators": ["all", "any", "not"],
+    "predicates": [
+      "starting_form_is",
+      "choice_selected",
+      "direction_selected",
+      "evolution_selected",
+      "evolution_level_at_least",
+      "skill_level_at_least"
+    ],
+    "unknown_predicate_result": false,
+    "missing_skill_level_default": 0
+  },
+  "runtime": {
+    "module": "evolution-engine.mjs",
+    "exports": [
+      "createEvolutionState",
+      "evaluateEvolutionCondition",
+      "getAvailableStages",
+      "recordEvolutionChoice"
+    ],
+    "integration_status": "standalone_module_not_yet_wired_to_game_ui_or_save_backend"
+  },
+  "notes": [
+    "История является источником истины о предыдущих выборах; текущий узел графа не заменяет историю.",
+    "Общие узлы могут иметь несколько родителей и открываться после любого или всех родителей согласно unlock_policy.",
+    "Условия узла могут одновременно проверять несколько прошлых выборов, выбранные направления, начальную форму и уровни навыков.",
+    "Система вычисляет доступные этапы из графа и истории; выбор недоступного этапа или отсутствующей опции отклоняется."
+  ]
 }

@@ -1826,20 +1826,25 @@
       const quantifier = phrase.interrogativeDeterminer.quantifier;
       const agreement = phrase.agreement || {};
       const numeral = phrase.interrogativeDeterminer.numeral;
-      const adjective = await root.morphologyEngine?.inflect?.(quantifier.lemma, {
-        partOfSpeech: "adjective", case: targetCase,
-        number: agreement.number || "singular", gender: agreement.gender || "masculine",
-        animate: phrase.animate
-      });
+      const howMany = quantifier.lemma === "сколько";
+      const adjective = howMany
+        ? ({ nominative: "сколько", genitive: "скольких", dative: "скольким", accusative: phrase.animate ? "скольких" : "сколько", instrumental: "сколькими", prepositional: "скольких" })[targetCase]
+        : await root.morphologyEngine?.inflect?.(quantifier.lemma, {
+          partOfSpeech: "adjective", case: targetCase,
+          number: agreement.number || "singular", gender: agreement.gender || "masculine",
+          animate: phrase.animate
+        });
       if (!adjective) return null;
       if (phrase.cn) {
-        const nounPhrase = mkNP(phrase.cn, { grammaticalCase: targetCase, number: agreement.number, gender: agreement.gender });
-        const noun = nounPhrase ? await realizeNP(nounPhrase, targetCase) : null;
+        const nounCase = howMany ? "genitive" : targetCase;
+        const nounNumber = howMany ? "plural" : agreement.number;
+        const nounPhrase = mkNP(phrase.cn, { grammaticalCase: nounCase, number: nounNumber, gender: agreement.gender });
+        const noun = nounPhrase ? await realizeNP(nounPhrase, nounCase) : null;
         if (!noun) return null;
-        const number = numeral?.surface || CARDINALS[numeral?.value]?.[agreement.gender || "masculine"] || numeral?.value;
+        const number = howMany ? "" : numeral?.surface || CARDINALS[numeral?.value]?.[agreement.gender || "masculine"] || numeral?.value;
         result = [adjective, number && numeral.value !== 1 ? number : "", noun].filter(Boolean).join(" ");
       } else {
-        const number = numeral?.surface || CARDINALS[numeral?.value]?.[agreement.gender || "masculine"] || numeral?.value;
+        const number = howMany ? "" : numeral?.surface || CARDINALS[numeral?.value]?.[agreement.gender || "masculine"] || numeral?.value;
         result = [adjective, number && numeral.value !== 1 ? number : ""].filter(Boolean).join(" ");
       }
     }

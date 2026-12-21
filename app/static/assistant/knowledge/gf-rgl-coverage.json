@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 86,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=72",
+  "version": 87,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=73",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 303,
-      "partial": 46,
+      "implemented": 307,
+      "partial": 42,
       "missing": 0,
-      "weightedPercent": 93.41
+      "weightedPercent": 93.98
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 303,
-    "partial": 46,
+    "implemented": 307,
+    "partial": 42,
     "missing": 0,
-    "weightedPercent": 93.41
+    "weightedPercent": 93.98
   },
   "modules": {
     "total": 15,
@@ -871,6 +871,13 @@
         "Adverb"
       ],
       "summary": "Completed comparative adjective and adjective-derived adverb bridges. These constructors use explicit comparative/short-neuter lexical forms; missing lexical forms remain unknown rather than being fabricated."
+    },
+    {
+      "version": 87,
+      "modules": [
+        "Question"
+      ],
+      "summary": "Completed IDet/IP interrogative determiners, including case-inflected сколько and its genitive-plural noun government; structured Adv/PP modifiers are realized through shared adverb/preposition paths."
     }
   ]
 }

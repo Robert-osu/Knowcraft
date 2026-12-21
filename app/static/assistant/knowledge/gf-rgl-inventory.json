@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 69,
+  "version": 70,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1926,29 +1926,33 @@
           "kind": "fun",
           "name": "IdetCN",
           "signature": "IDet -> CN -> IP",
-          "status": "partial",
-          "method": "mkIdetCN"
+          "status": "implemented",
+          "method": "mkIdetCN",
+          "evidence": "IdetCN creates an IP with a typed IDet and CN; realizeIP handles adjective-like interrogatives and 'сколько' separately, governing genitive plural on the noun."
         },
         {
           "kind": "fun",
           "name": "IdetIP",
           "signature": "IDet -> IP",
-          "status": "partial",
-          "method": "mkIdetIP"
+          "status": "implemented",
+          "method": "mkIdetIP",
+          "evidence": "IdetIP creates a typed interrogative IP; realizeIP selects the requested case form, including the full case paradigm of 'сколько'."
         },
         {
           "kind": "fun",
           "name": "AdvIP",
           "signature": "IP -> Adv -> IP",
-          "status": "partial",
-          "method": "mkAdvIP"
+          "status": "implemented",
+          "method": "mkAdvIP",
+          "evidence": "AdvIP retains Adv/PP as a structured modifier; realizeIP delegates Adv to the shared realizeAdverb and PP to realizePP."
         },
         {
           "kind": "fun",
           "name": "IdetQuant",
           "signature": "IQuant -> Num -> IDet",
-          "status": "partial",
-          "method": "mkIDet"
+          "status": "implemented",
+          "method": "mkIDet",
+          "evidence": "IdetQuant constructs the IDet from IQuant and Num; downstream realization consumes its lexical quantifier, numeral agreement and the specialized 'сколько' paradigm."
         },
         {
           "kind": "fun",

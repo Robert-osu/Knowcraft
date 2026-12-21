@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 218,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=108",
+  "version": 219,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=109",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1547,6 +1547,10 @@
     {
       "version": 199,
       "summary": "Synthetic relative-subject animacy now follows the antecedent NP, correcting agreement context without changing aggregate mechanism coverage."
+    },
+    {
+      "version": 200,
+      "summary": "Relative-object antecedent resolution now includes PP-adverbial NP phrases; arbitrary attachment sites and aggregate mechanism coverage remain unchanged."
     }
   ],
   "auditCorrections": [

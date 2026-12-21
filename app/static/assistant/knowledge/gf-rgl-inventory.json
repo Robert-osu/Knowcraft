@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 127,
+  "version": 128,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4008,8 +4008,8 @@
     {
       "id": "adjective-superlative-ordinal",
       "label": "AdjOrd: превосходная форма из Ord",
-      "status": "partial",
-      "evidence": "Структура и вызов суперлатива реализованы; формы требуют явной парадигмы."
+      "status": "implemented",
+      "evidence": "russian-grammar.js renderRussianOrdinalParts supports numeric Ord values and compound ordinal parts; mkOrdDigits/mkOrdNumeral preserve explicit ordinalParts without mistaking cardinal surface for an ordinal. The lexicon contains all 39 base ordinal lemmas from 1–20, tens, hundreds and thousand/million/billion scales. syntax-generator inflects ordinal lemma with prefix/compoundPrefix and realizes OrdSuperl/OrdNumeralSuperl only for adjectives licensed for comparison."
     },
     {
       "id": "adjective-adadjective-modifier",
@@ -4881,6 +4881,17 @@
       "summary": "Promoted noun stem alternations after all irregular alternations in the current lexicon were represented by explicit full paradigms and the morphology engine prioritizes them over class rules.",
       "limitations": [
         "This closes current lexicon coverage, not the full Russian irregular noun inventory; new irregular nouns must supply explicit paradigms."
+      ]
+    },
+    {
+      "version": 139,
+      "modules": [
+        "Ordinal numeral realization",
+        "Adjective superlative from Ord"
+      ],
+      "summary": "Completed numeric Ord realization: mkOrd now preserves ordinalParts, OrdDigits/OrdNumeral inflect the ordinal lemma, compound scale prefixes are attached to the inflected form, and OrdSuperl/OrdNumeralSuperl require a comparison-licensed adjective. Added 37 ordinal lexemes, completing 39 base ordinal lemmas.",
+      "limitations": [
+        "Ordinal values whose compound scale group is outside the supported multiplier table return no form rather than an invented compound."
       ]
     }
   ]

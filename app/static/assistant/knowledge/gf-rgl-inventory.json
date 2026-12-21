@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 99,
+  "version": 100,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3510,8 +3510,8 @@
     {
       "id": "adjective-long-short",
       "label": "Полные и краткие формы прилагательных",
-      "status": "partial",
-      "evidence": "morphology-engine.js: validated explicit short adjective paradigms (masculine/feminine/neuter/plural) and common agreement/inflection path; 12 lexical entries currently carry licensed short forms. Coverage remains lexical rather than universal."
+      "status": "implemented",
+      "evidence": "morphology-engine.js validates a complete four-form short paradigm (masculine/feminine/neuter/plural), generates and indexes short forms, exposes form=short in featuresForForm/analyzeWord, and uses the neuter short form for PositAdvAdj/PositAdAAdj. Sixteen current lexemes have licensed complete short paradigms; adjectives without a licensed short form return no short form rather than guessing."
     },
     {
       "id": "adjective-comparison",
@@ -4598,6 +4598,17 @@
       "summary": "All noun entries now carry explicit validated animacy; analysis and feature lookup expose gender/number/case/animacy consistently. Promoted noun-gender-number-animacy.",
       "limitations": [
         "Core declension remains partial due incomplete stress schemas, irregular stems and lexical exception coverage."
+      ]
+    },
+    {
+      "version": 115,
+      "modules": [
+        "Russian adjective morphology",
+        "Short adjective forms"
+      ],
+      "summary": "Short adjective paradigms now require all four agreement forms; added the licensed passive-participle short paradigm выполненный → выполнен/выполнена/выполнено/выполнены. Promoted adjective-long-short.",
+      "limitations": [
+        "Only lexically licensed short forms are stored; the engine does not invent short forms for relational, possessive or ordinal adjectives."
       ]
     }
   ]

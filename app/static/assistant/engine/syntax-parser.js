@@ -97,12 +97,12 @@
         "которая":[["nominative","feminine","singular",false]],
         "которое":[["nominative","neuter","singular",false],["accusative","neuter","singular",false]],
         "которые":[["nominative",null,"plural",false],["accusative",null,"plural",false]],
-        "которого":[["genitive","masculine","singular",true],["accusative","masculine","singular",true]],
+        "которого":[["genitive","masculine","singular",false],["accusative","masculine","singular",true]],
         "которой":[["genitive","feminine","singular",false],["dative","feminine","singular",false],["instrumental","feminine","singular",false],["prepositional","feminine","singular",false]],
         "которому":[["dative","masculine","singular",false],["dative","neuter","singular",false]],
         "которую":[["accusative","feminine","singular",false]],
         "которым":[["instrumental","masculine","singular",false],["instrumental","neuter","singular",false],["dative",null,"plural",false]],
-        "которых":[["genitive",null,"plural",true],["accusative",null,"plural",true],["prepositional",null,"plural",false]],
+        "которых":[["genitive",null,"plural",false],["accusative",null,"plural",true],["prepositional",null,"plural",false]],
         "котором":[["prepositional","masculine","singular",false],["prepositional","neuter","singular",false]],
         "которыми":[["instrumental",null,"plural",false]],
         "которою":[["instrumental","feminine","singular",false]]
@@ -685,7 +685,7 @@
         const relativeLattice=sliceLattice(lattice,commaIndex+2,tokens.length);
         const relativeResult=syntheticSubject?await parseSingle(relativeLattice,{...options,syntheticSubject}):null;
         const relativeParse=relativeResult?.parses?.[0],relativeTree=relativeParse?.tree;
-        if(relativeTree?.category==="S"&&relativeTree.clause?.subject?.syntheticRelativeSubject){
+        if(relativeTree?.category==="S"&&relativeTree.clause?.subject?.syntheticRelativeSubject&&relativeResult?.status==="parsed"){
           const relativeClause=grammar.mkRCl(null,relativeTree.clause.predicate,{kind:"relative-subject"});
           const features=relativeTree.features||{};
           const tenseName=features.mood==="conditional"?"TCond":features.tense==="past"?"TPast":features.tense==="future"?"TFut":"TPres";
@@ -730,7 +730,8 @@
         const relativeAgreement=relativeNP?.agreement||{};
         let target=null;
         const matches=np=>np?.category==="NP"&&(np.agreement?.number||"singular")===relativeAgreement.number
-          &&(relativeAgreement.number==="plural"||!relativeAgreement.gender||np.agreement?.gender===relativeAgreement.gender);
+          &&(relativeAgreement.number==="plural"||!relativeAgreement.gender||np.agreement?.gender===relativeAgreement.gender)
+          &&(relativeNP?.grammaticalCase!=="accusative"||Boolean(np.animate)===Boolean(relativeNP.animate));
         if(mainVP?.category==="VP"){
           for(let i=(mainVP.complements||[]).length-1;i>=0;i--){
             const np=mainVP.complements[i];

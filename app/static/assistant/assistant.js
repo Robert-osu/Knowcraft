@@ -430,38 +430,15 @@
     const receivedAt = new Date().toISOString();
     const semanticTurnId = globalThis.crypto?.randomUUID?.()
       || ("turn-" + Date.now() + "-" + (++handlerInvocation));
-    if (!root.semanticMessage?.create) {
-      throw new Error("SemanticMessage module is not loaded.");
-    }
-    const incomingMessage = root.semanticMessage.create({
-      id: semanticTurnId,
-      source: {
-        originalText,
-        normalizedText: question,
-        correctedText: question,
-        corrections: [],
-        provenance: {
-          origin: "conversation",
-          speaker: "user",
-          turnId: semanticTurnId,
-          recordedAt: receivedAt
-        }
-      }
-    });
     currentTurnAllowsResponse = !isTrainingModeEnabled()
       || isDirectQuestion(question) || isOperationalCommand(question);
 
     await root.conversationMemory?.ready;
-    if (!event.detail?.compoundPart) {
-      root.conversationMemory?.addTurn("user", question);
-      recordDiagnosticTurn("user", question);
-    }
     diagnosticStartedAt = monotonicNow();
     for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
     latestDiagnostic = {
       receivedAt: new Date().toISOString(),
       question: originalText,
-      normalizedQuestion: question,
       stage: "received",
       correctedText: null,
       corrections: [],
@@ -473,13 +450,6 @@
       requestId: null,
       earlyGreetingChecked: false,
       earlyGreetingMatched: false,
-      inputMessage: {
-        id: incomingMessage.id,
-        language: incomingMessage.language,
-        originalLength: originalText.length,
-        normalizedLength: question.length,
-        receivedAt
-      }
     };
     const currentRequest = Number.isInteger(event.detail?.requestId)
       ? event.detail.requestId
@@ -495,7 +465,37 @@
       : { text: question, corrections: [] };
     recordStageTiming("textCorrection", correctionStartedAt);
     if (currentRequest !== requestId) return;
-    const understoodQuestion = correction.text || question;
+    const understoodQuestion = String(correction.text ?? question).trim();
+    if (!understoodQuestion) return;
+    if (!event.detail?.compoundPart) {
+      root.conversationMemory?.addTurn("user", understoodQuestion);
+      recordDiagnosticTurn("user", understoodQuestion);
+    }
+    if (!root.semanticMessage?.create) {
+      throw new Error("SemanticMessage module is not loaded.");
+    }
+    const incomingMessage = root.semanticMessage.create({
+      id: semanticTurnId,
+      source: {
+        text: understoodQuestion,
+        corrections: correction.corrections || [],
+        provenance: {
+          origin: "conversation",
+          speaker: "user",
+          turnId: semanticTurnId,
+          recordedAt: receivedAt
+        }
+      }
+    });
+    updateDiagnostic({
+      correctedText: understoodQuestion,
+      inputMessage: {
+        id: incomingMessage.id,
+        language: incomingMessage.language,
+        textLength: understoodQuestion.length,
+        receivedAt
+      }
+    });
 
     // Exact emergency stop has priority over dialogue routing after correction.
     if (isStopCommand(question)) {
@@ -656,7 +656,7 @@
         ...incomingMessage,
         source: {
           ...incomingMessage.source,
-          correctedText: understoodQuestion,
+          text: understoodQuestion,
           corrections: correction.corrections || []
         },
         meaning: {

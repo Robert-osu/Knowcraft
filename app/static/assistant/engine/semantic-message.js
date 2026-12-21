@@ -44,11 +44,8 @@
       id: nullableText(input.id),
       language: nullableText(input.language) || "ru",
       source: {
-        // Keep the exact user wording, its whitespace-normalized form, and
-        // typo-corrected wording as separate representations.
-        originalText: String(source.originalText ?? ""),
-        normalizedText: String(source.normalizedText ?? source.originalText ?? ""),
-        correctedText: String(source.correctedText ?? source.normalizedText ?? source.originalText ?? ""),
+        // The canonical message text is the corrected user utterance.
+        text: String(source.text ?? ""),
         corrections: clone(arrayOrEmpty(source.corrections)),
         provenance
       },
@@ -100,14 +97,8 @@
     if (!message.source || typeof message.source !== "object") {
       errors.push("source must be an object");
     } else {
-      if (typeof message.source.originalText !== "string" || !message.source.originalText.trim()) {
-        errors.push("source.originalText must be a non-empty string");
-      }
-      if (typeof message.source.normalizedText !== "string") {
-        errors.push("source.normalizedText must be a string");
-      }
-      if (typeof message.source.correctedText !== "string") {
-        errors.push("source.correctedText must be a string");
+      if (typeof message.source.text !== "string" || !message.source.text.trim()) {
+        errors.push("source.text must be a non-empty corrected string");
       }
       if (!Array.isArray(message.source.corrections)) errors.push("source.corrections must be an array");
       if (!message.source.provenance || typeof message.source.provenance !== "object"

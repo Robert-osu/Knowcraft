@@ -806,15 +806,29 @@
       if (!realized?.text) return;
       const basisFactIds = [...new Set([...independentPremiseIds, ruleFactId])];
       if (!basisFactIds.length || !basisFactIds.every(id => currentIds.has(id) || id === ruleFactId)) return;
+      const ruleText = value => typeof value === "string" && value.trim()
+        ? value.trim().slice(0, 700) : null;
+      const ruleList = value => Array.isArray(value)
+        ? [...new Set(value.filter(item => typeof item === "string" && item.trim())
+          .map(item => item.trim().slice(0, 300)))].slice(0, 6)
+        : [];
       retrieval.hypotheses.push({
         text: realized.text,
         subjectNodeId: subjectId,
+        predicate: String(fact.predicate),
         objectNodeId: objectId,
         inferenceType: "verified-rule-with-unverified-conclusion",
         basisFactIds,
         ruleFactId,
         derivedFactId: fact.id,
-        limitations: ["Вывод получен применением правила, но его заключение ещё не подтверждено отдельно."]
+        mechanism: ruleText(rule.mechanism || rule.explanation),
+        scope: ruleText(rule.scope),
+        conditions: ruleList(rule.conditions),
+        exceptions: ruleList(rule.exceptions),
+        limitations: [
+          "Вывод получен применением правила, но его заключение ещё не подтверждено отдельно.",
+          ...ruleList(rule.limitations)
+        ]
       });
     }
     for (const record of rules) {
@@ -1736,12 +1750,32 @@
         realizeLogicAtom,
         { mode: "fact-composition" }
       );
-    const selectedHypotheses = groundedHypotheses.slice(0, 2);
+    const hypothesisGroups = new Map();
+    for (const item of groundedHypotheses) {
+      const key = String(item.subjectNodeId) + ":" + String(item.predicate);
+      if (!hypothesisGroups.has(key)) hypothesisGroups.set(key, []);
+      hypothesisGroups.get(key).push(item);
+    }
+    const selectedGroup = [...hypothesisGroups.values()]
+      .sort((left, right) => right.length - left.length)[0] || [];
+    const distinctConclusions = new Set(selectedGroup.map(item => item.objectNodeId));
+    const selectedHypotheses = selectedGroup.slice(0, 3);
     const hypothesisBasisIds = [...new Set(selectedHypotheses.flatMap(item => item.basisFactIds))];
     const verifiedAnswerText = logicalComposition?.text || clauses.join(" ");
+    const competingAlternatives = selectedHypotheses.length > 1 && distinctConclusions.size > 1;
     const hypothesisText = selectedHypotheses.length
-      ? "Возможное объяснение, которое пока не подтверждено отдельно: "
-        + selectedHypotheses.map(item => item.text).join(" ")
+      ? (competingAlternatives
+        ? "Есть несколько альтернативных гипотез; имеющихся оснований недостаточно, чтобы выбрать одну: "
+        : "Возможное объяснение, которое пока не подтверждено отдельно: ")
+        + selectedHypotheses.map(item => {
+          const details = [
+            item.mechanism ? "Механизм по правилу: " + item.mechanism : "",
+            item.scope ? "Область применимости: " + item.scope : "",
+            item.conditions.length ? "Условия: " + item.conditions.join("; ") : "",
+            item.exceptions.length ? "Исключения: " + item.exceptions.join("; ") : ""
+          ].filter(Boolean);
+          return item.text + (details.length ? " " + details.join(". ") + "." : "");
+        }).join(" ")
       : "";
     const answerText = [verifiedAnswerText, hypothesisText].filter(Boolean).join(" ");
     const answerProvenance = [...new Set([
@@ -1769,7 +1803,13 @@
             text: item.text,
             inferenceType: item.inferenceType,
             basisFactIds: item.basisFactIds,
-            limitations: item.limitations
+            limitations: item.limitations,
+            mechanism: item.mechanism || null,
+            scope: item.scope || null,
+            conditions: item.conditions || [],
+            exceptions: item.exceptions || [],
+            alternativeGroup: competingAlternatives
+              ? String(item.subjectNodeId) + ":" + String(item.predicate) : null
           })),
           deferredRealization: context.deferRealization === true,
           realizationMode: "fact-composition",

@@ -2241,14 +2241,22 @@ function mkDet(lemma, options = {}) {
   }
 
   function mkUseQCl(temp, polarity, questionClause) {
-    if (questionClause?.category !== "QCl") return null;
-    const features = sentenceFeatures(temp, polarity);
-    if (!features) return null;
-    const predicate = questionClause.predicate
-      ? { ...questionClause.predicate, features: mergeFeatures(questionClause.predicate.features || {}, features) }
-      : null;
-    if (questionClause.predicate && !predicate.features) return null;
-    return node("QS", { clause: { ...questionClause, predicate, features } });
+    if(questionClause?.category!=="QCl")return null;
+    const features=sentenceFeatures(temp,polarity);
+    if(!features)return null;
+    let predicate=questionClause.predicate||null;
+    if(predicate?.category==="QVP"){
+      const inner=predicate.predicate;
+      if(inner?.category!=="VP")return null;
+      const merged=mergeFeatures(inner.features||{},features);
+      if(!merged)return null;
+      predicate={...predicate,features:mergeFeatures(predicate.features||{},features),predicate:{...inner,features:merged}};
+    }else if(predicate){
+      const merged=mergeFeatures(predicate.features||{},features);
+      if(!merged)return null;
+      predicate={...predicate,features:merged};
+    }
+    return node("QS",{clause:{...questionClause,predicate,features}});
   }
 
   function mkAdvS(adverb, sentence, options = false) {

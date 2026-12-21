@@ -492,7 +492,7 @@
     };
     const buildClaim = ({ construction, causeStart, causeEnd, effectStart, effectEnd }) => {
       const canonicalizeEventLabel = value => value
-        .replace(/^[сС]обыти(?:е|я|ю)\b/u, "Событие");
+        .replace(/^[сС]обыти(?:е|я|ю)(?=\s|$)/u, "Событие");
       const causeEvent = canonicalizeEventLabel(source.slice(causeStart.span.start, causeEnd.span.start).trim()
         .replace(/[.!…]+\s*$/u, ""));
       const effectEvent = canonicalizeEventLabel(source.slice(effectStart.span.start, effectEnd).trim()

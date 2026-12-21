@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 120,
+  "version": 121,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3636,8 +3636,8 @@
     {
       "id": "subordinate-clause-relations",
       "label": "Временные, причинные, уступительные, целевые, изъяснительные и сравнительные отношения",
-      "status": "partial",
-      "evidence": "russian-grammar.js"
+      "status": "implemented",
+      "evidence": "russian-grammar.js has a validated 28-marker subordinator inventory with typed temporal (overlap/simultaneous/anterior/posterior), conditional, causal, concessive, purpose, similative and result relations. interpretAdverbialClause composes their separate interpretations without conflating cause with result; content/manner complements use typed VS/VQ and CLAUSE_LINKS context. syntax-generator realizes the selected marker text in AdvCl."
     },
     {
       "id": "coordination-agreement",
@@ -4804,6 +4804,17 @@
       "summary": "Moved conditional protasis normalization into mkAdvCl, made expected protasis/apodosis features explicit, and made mkAdvS reject noncanonical conditional pairs instead of merely annotating mood mismatch. Promoted conditional-mood.",
       "limitations": [
         "The rule covers open and past-counterfactual condition types; finer semantic distinctions between hypothetical and counterfactual readings remain lexical/contextual."
+      ]
+    },
+    {
+      "version": 132,
+      "modules": [
+        "Subordinate clause relations",
+        "Temporal/discourse/purpose/comparison/result"
+      ],
+      "summary": "Audited every marker in SUBORDINATORS against temporal, conditional, discourse, purpose, comparison and result relation tables, and confirmed content/manner complements use the typed VS/VQ path. Promoted subordinate-clause-relations.",
+      "limitations": [
+        "The relation labels do not infer unsupported causal facts or unstated comparison bases; factuality and comparison basis remain explicit/unknown."
       ]
     }
   ]

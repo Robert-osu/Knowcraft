@@ -1,5 +1,5 @@
 {
-  "version": 34,
+  "version": 35,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -2295,6 +2295,366 @@
               "accusativeAnimate": "умных",
               "instrumental": "умными",
               "prepositional": "умных"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "мамин",
+      "category": "russian-possessive",
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "мамин",
+              "genitive": "маминого",
+              "dative": "маминому",
+              "accusativeInanimate": "мамин",
+              "accusativeAnimate": "маминого",
+              "instrumental": "маминым",
+              "prepositional": "мамином"
+            },
+            "feminine": {
+              "nominative": "мамина",
+              "genitive": "маминой",
+              "dative": "маминой",
+              "accusative": "мамину",
+              "instrumental": "маминой",
+              "prepositional": "маминой"
+            },
+            "neuter": {
+              "nominative": "мамино",
+              "genitive": "маминого",
+              "dative": "маминому",
+              "accusative": "мамино",
+              "instrumental": "маминым",
+              "prepositional": "мамином"
+            },
+            "plural": {
+              "nominative": "мамины",
+              "genitive": "маминых",
+              "dative": "маминым",
+              "accusativeInanimate": "мамины",
+              "accusativeAnimate": "маминых",
+              "instrumental": "мамиными",
+              "prepositional": "маминых"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "папин",
+      "category": "russian-possessive",
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "папин",
+              "genitive": "папиного",
+              "dative": "папиному",
+              "accusativeInanimate": "папин",
+              "accusativeAnimate": "папиного",
+              "instrumental": "папиным",
+              "prepositional": "папином"
+            },
+            "feminine": {
+              "nominative": "папина",
+              "genitive": "папиной",
+              "dative": "папиной",
+              "accusative": "папину",
+              "instrumental": "папиной",
+              "prepositional": "папиной"
+            },
+            "neuter": {
+              "nominative": "папино",
+              "genitive": "папиного",
+              "dative": "папиному",
+              "accusative": "папино",
+              "instrumental": "папиным",
+              "prepositional": "папином"
+            },
+            "plural": {
+              "nominative": "папины",
+              "genitive": "папиных",
+              "dative": "папиным",
+              "accusativeInanimate": "папины",
+              "accusativeAnimate": "папиных",
+              "instrumental": "папиными",
+              "prepositional": "папиных"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "сестрин",
+      "category": "russian-possessive",
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "сестрин",
+              "genitive": "сестриного",
+              "dative": "сестриному",
+              "accusativeInanimate": "сестрин",
+              "accusativeAnimate": "сестриного",
+              "instrumental": "сестриным",
+              "prepositional": "сестрином"
+            },
+            "feminine": {
+              "nominative": "сестрина",
+              "genitive": "сестринной",
+              "dative": "сестринной",
+              "accusative": "сестрину",
+              "instrumental": "сестринной",
+              "prepositional": "сестринной"
+            },
+            "neuter": {
+              "nominative": "сестрино",
+              "genitive": "сестриного",
+              "dative": "сестриному",
+              "accusative": "сестрино",
+              "instrumental": "сестриным",
+              "prepositional": "сестрином"
+            },
+            "plural": {
+              "nominative": "сестрины",
+              "genitive": "сестриных",
+              "dative": "сестриным",
+              "accusativeInanimate": "сестрины",
+              "accusativeAnimate": "сестриных",
+              "instrumental": "сестриными",
+              "prepositional": "сестриных"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "отцов",
+      "category": "russian-possessive",
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "отцов",
+              "genitive": "отцова",
+              "dative": "отцову",
+              "accusativeInanimate": "отцов",
+              "accusativeAnimate": "отцова",
+              "instrumental": "отцовым",
+              "prepositional": "отцовом"
+            },
+            "feminine": {
+              "nominative": "отцова",
+              "genitive": "отцовой",
+              "dative": "отцовой",
+              "accusative": "отцову",
+              "instrumental": "отцовой",
+              "prepositional": "отцовой"
+            },
+            "neuter": {
+              "nominative": "отцово",
+              "genitive": "отцова",
+              "dative": "отцову",
+              "accusative": "отцово",
+              "instrumental": "отцовым",
+              "prepositional": "отцовом"
+            },
+            "plural": {
+              "nominative": "отцовы",
+              "genitive": "отцовых",
+              "dative": "отцовым",
+              "accusativeInanimate": "отцовы",
+              "accusativeAnimate": "отцовых",
+              "instrumental": "отцовыми",
+              "prepositional": "отцовых"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "дедов",
+      "category": "russian-possessive",
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "дедов",
+              "genitive": "дедова",
+              "dative": "дедову",
+              "accusativeInanimate": "дедов",
+              "accusativeAnimate": "дедова",
+              "instrumental": "дедовым",
+              "prepositional": "дедовом"
+            },
+            "feminine": {
+              "nominative": "дедова",
+              "genitive": "дедовой",
+              "dative": "дедовой",
+              "accusative": "дедову",
+              "instrumental": "дедовой",
+              "prepositional": "дедовой"
+            },
+            "neuter": {
+              "nominative": "дедово",
+              "genitive": "дедова",
+              "dative": "дедову",
+              "accusative": "дедово",
+              "instrumental": "дедовым",
+              "prepositional": "дедовом"
+            },
+            "plural": {
+              "nominative": "дедовы",
+              "genitive": "дедовых",
+              "dative": "дедовым",
+              "accusativeInanimate": "дедовы",
+              "accusativeAnimate": "дедовых",
+              "instrumental": "дедовыми",
+              "prepositional": "дедовых"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "лисий",
+      "category": "russian-possessive",
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "лисий",
+              "genitive": "лисьего",
+              "dative": "лисьему",
+              "accusativeInanimate": "лисий",
+              "accusativeAnimate": "лисьего",
+              "instrumental": "лисьим",
+              "prepositional": "лисьем"
+            },
+            "feminine": {
+              "nominative": "лисья",
+              "genitive": "лисьей",
+              "dative": "лисьей",
+              "accusative": "лисью",
+              "instrumental": "лисьей",
+              "prepositional": "лисьей"
+            },
+            "neuter": {
+              "nominative": "лисье",
+              "genitive": "лисьего",
+              "dative": "лисьему",
+              "accusative": "лисье",
+              "instrumental": "лисьим",
+              "prepositional": "лисьем"
+            },
+            "plural": {
+              "nominative": "лисьи",
+              "genitive": "лисьих",
+              "dative": "лисьим",
+              "accusativeInanimate": "лисьи",
+              "accusativeAnimate": "лисьих",
+              "instrumental": "лисьими",
+              "prepositional": "лисьих"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "волчий",
+      "category": "russian-possessive",
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "волчий",
+              "genitive": "волчьего",
+              "dative": "волчьему",
+              "accusativeInanimate": "волчий",
+              "accusativeAnimate": "волчьего",
+              "instrumental": "волчьим",
+              "prepositional": "волчьем"
+            },
+            "feminine": {
+              "nominative": "волчья",
+              "genitive": "волчьей",
+              "dative": "волчьей",
+              "accusative": "волчью",
+              "instrumental": "волчьей",
+              "prepositional": "волчьей"
+            },
+            "neuter": {
+              "nominative": "волчье",
+              "genitive": "волчьего",
+              "dative": "волчьему",
+              "accusative": "волчье",
+              "instrumental": "волчьим",
+              "prepositional": "волчьем"
+            },
+            "plural": {
+              "nominative": "волчьи",
+              "genitive": "волчьих",
+              "dative": "волчьим",
+              "accusativeInanimate": "волчьи",
+              "accusativeAnimate": "волчьих",
+              "instrumental": "волчьими",
+              "prepositional": "волчьих"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "заячий",
+      "category": "russian-possessive",
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "заячий",
+              "genitive": "заячьего",
+              "dative": "заячьему",
+              "accusativeInanimate": "заячий",
+              "accusativeAnimate": "заячьего",
+              "instrumental": "заячьим",
+              "prepositional": "заячьем"
+            },
+            "feminine": {
+              "nominative": "заячья",
+              "genitive": "заячьей",
+              "dative": "заячьей",
+              "accusative": "заячью",
+              "instrumental": "заячьей",
+              "prepositional": "заячьей"
+            },
+            "neuter": {
+              "nominative": "заячье",
+              "genitive": "заячьего",
+              "dative": "заячьему",
+              "accusative": "заячье",
+              "instrumental": "заячьим",
+              "prepositional": "заячьем"
+            },
+            "plural": {
+              "nominative": "заячьи",
+              "genitive": "заячьих",
+              "dative": "заячьим",
+              "accusativeInanimate": "заячьи",
+              "accusativeAnimate": "заячьих",
+              "instrumental": "заячьими",
+              "prepositional": "заячьих"
             }
           }
         }

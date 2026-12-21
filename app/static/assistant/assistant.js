@@ -308,13 +308,17 @@
           + "», но исполнитель для него пока не подключён.");
       }
       return { action: intent.action };
+    },
+    onRoute(destination, context) {
+      if (context.isCurrentRequest?.(context.requestId) === false) return;
+      respond("Передаю запрос: " + destination.label + ".");
     }
   });
   intentDispatcher.register("respond_with_greeting", (_intent, context) => {
     if (context.isCurrentRequest?.(context.requestId) === false) return { skipped: true };
     respond("Привет! Чем могу помочь?", { act: "greeting", topic: "greeting" });
     return { response: "greeting" };
-  }, { minimumCertainty: "medium" });
+  }, { label: "обработчику приветствий", minimumCertainty: "medium" });
 
   function reportUnknownLexicalTokens(analysis) {
     const lexical = analysis?.lexical || {};

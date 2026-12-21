@@ -552,7 +552,7 @@
   function entryVerbStressSchema(entry) {
     const paradigm = entry?.paradigm || {};
     const verbParadigm = paradigm.verb || {};
-    const principal = verbParadigm.principalParts || {};
+    const principal = verbParadigm.principalParts || paradigm.principalParts || {};
     return parseVerbStressSchema(principal.stressSchema || verbParadigm.stressSchema || paradigm.stressSchema || entry?.stressSchema);
   }
 

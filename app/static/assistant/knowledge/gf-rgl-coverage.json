@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 61,
+  "version": 62,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=45",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -692,6 +692,15 @@
       "limitations": [
         "Stress metadata is preserved rather than rendered with accent marks, matching ordinary Russian orthography; unlisted or absent schemas default to A/A."
       ]
+    },
+    {
+      "version": 62,
+      "modules": [
+        "Verb / stress schema principal-part compatibility",
+        "Runtime asset versions"
+      ],
+      "summary": "Fixed stress schema lookup for both supported lexical layouts: paradigm.verb.principalParts and paradigm.principalParts. Updated the assistant adapter cache URL to VERSION 42 and bumped morphology/assistant script URLs.",
+      "limitations": []
     }
   ]
 }

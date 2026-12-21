@@ -6,7 +6,7 @@
   if (!root.gfRglAdapterReady) {
     root.gfRglAdapterReady = new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "/static/assistant/engine/gf-rgl-adapter.js?v=40";
+      script.src = "/static/assistant/engine/gf-rgl-adapter.js?v=42";
       script.onload = async () => {
         const adapter = root.gfRglAdapter || null;
         if (adapter?.loadCoverage) {

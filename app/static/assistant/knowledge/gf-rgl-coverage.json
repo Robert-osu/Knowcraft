@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 91,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=78",
+  "version": 92,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=79",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 325,
-      "partial": 24,
+      "implemented": 329,
+      "partial": 20,
       "missing": 0,
-      "weightedPercent": 96.56
+      "weightedPercent": 97.13
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 325,
-    "partial": 24,
+    "implemented": 329,
+    "partial": 20,
     "missing": 0,
-    "weightedPercent": 96.56
+    "weightedPercent": 97.13
   },
   "modules": {
     "total": 15,
@@ -909,6 +909,14 @@
         "Conjunction"
       ],
       "summary": "Aligned RelCl and FunRP with Russian RGL morphology and ordering; ConjRS now inherits the containing antecedent's agreement instead of using hard-coded masculine singular forms."
+    },
+    {
+      "version": 92,
+      "modules": [
+        "Sentence",
+        "Verb"
+      ],
+      "summary": "Completed the simple clause slash, adverbial slash modifier, prepositional slash, and Russian reflexive passive bridges. Nested sentence-complement slash remains partial."
     }
   ]
 }

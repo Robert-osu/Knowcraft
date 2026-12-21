@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 74,
+  "version": 75,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1031,8 +1031,9 @@
           "kind": "data",
           "name": "PassV2",
           "signature": "V2 -> VP",
-          "status": "partial",
-          "method": "mkPassV2"
+          "status": "implemented",
+          "method": "mkPassV2",
+          "evidence": "PassV2 creates a typed reflexive passive VP; realizeVerbPhrase inflects the lexical verb for subject agreement and appends the Russian reflexive particle -ся/-сь with phonological allomorphy. The lexical aspect/valency restrictions remain governed by the verb frame."
         },
         {
           "kind": "data",
@@ -1743,22 +1744,25 @@
           "kind": "data",
           "name": "SlashVP",
           "signature": "NP -> VPSlash -> ClSlash",
-          "status": "partial",
-          "method": "mkSlashVP"
+          "status": "implemented",
+          "method": "mkSlashVP",
+          "evidence": "SlashVP stores the subject and typed VPSlash; QuestSlash and RelSlash fill its NP gap while preserving the predicate's governed case and subject agreement."
         },
         {
           "kind": "data",
           "name": "AdvSlash",
           "signature": "ClSlash -> Adv -> ClSlash",
-          "status": "partial",
-          "method": "mkAdvSlash"
+          "status": "implemented",
+          "method": "mkAdvSlash",
+          "evidence": "AdvSlash appends an Adv/PP modifier to ClSlash; both QuestSlash and RelSlash merge and realize the modifier through the common VP adverbial path."
         },
         {
           "kind": "data",
           "name": "SlashPrep",
           "signature": "Cl -> Prep -> ClSlash",
-          "status": "partial",
-          "method": "mkSlashPrep"
+          "status": "implemented",
+          "method": "mkSlashPrep",
+          "evidence": "SlashPrep creates a ClSlash from the clause's VP and a governed prepositional NP gap; the preposition/case pair is carried through VPSlashPrep into question/relative completion."
         },
         {
           "kind": "data",

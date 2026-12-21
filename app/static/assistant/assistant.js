@@ -150,6 +150,28 @@
     return warning;
   };
 
+  // Capture failures that escape module-level handlers, including detached async work.
+  window.addEventListener("error", event => {
+    const failure = root.reportDiagnosticFailure(
+      event.error || new Error(event.message || "Uncaught browser error"),
+      {
+        stage: "window-error",
+        fileName: event.filename || null,
+        line: Number(event.lineno) || null,
+        column: Number(event.colno) || null
+      }
+    );
+    updateDiagnostic({ runtimeFailure: failure });
+  });
+
+  window.addEventListener("unhandledrejection", event => {
+    const failure = root.reportDiagnosticFailure(
+      event.reason instanceof Error ? event.reason : new Error(String(event.reason || "Unhandled promise rejection")),
+      { stage: "unhandled-rejection" }
+    );
+    updateDiagnostic({ runtimeFailure: failure });
+  });
+
   function recordDiagnosticTurn(role, text) {
     const value = String(text || "").trim();
     if (!value) return;

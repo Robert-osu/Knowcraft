@@ -389,3 +389,10 @@ The knowledge-gap response generator also receives the already-loaded knowledge 
 The assistant can then say that it cannot answer the exact question yet, while offering a nearby subject for which it does have verified material. The offer names the available topic and may provide one example question from that entry. It does not present the adjacent material as an answer to the original question, and it does not treat an example question as a fact. The selected entry IDs are exposed as the strategy focus for diagnostics.
 
 This remains a conservative bridge rather than free-form conversation: if no sufficiently relevant verified entry is found, the existing clarification strategy is used. Unverified dialogue claims and unverified graph relations are not eligible for these suggestions.
+
+
+### Multi-fact continuation from verified knowledge
+
+When a direct answer cannot be produced, adjacent-topic continuation can now move beyond a topic suggestion. The generator ranks only knowledge-base entries explicitly marked `verified`, then attempts to realize up to three atomic facts from the best matching entry through the existing `utterancePlanner.realizeRelation` pipeline and relation semantics. Unsupported predicates or unrealizable facts are skipped; they are never paraphrased from raw structured data. A short continuation is produced only when at least one fact has a successful grammatical realization. Otherwise the assistant falls back to offering the nearby topic without asserting its details.
+
+The generated continuation preserves exact provenance in `knowledgeGapSourceEntryIds` and `knowledgeGapSourceFactIds`. It explicitly frames the facts as nearby known information, not as an answer to the unanswered question. Only verified knowledge-base entries are eligible; unverified dialogue claims and graph candidates are not used. The fact chain is bounded to one entry and three successfully realized facts to avoid broad, weakly connected digressions.

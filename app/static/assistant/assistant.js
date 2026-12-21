@@ -261,6 +261,77 @@
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text: output } }));
   }
 
+  function formatSemanticAnalysis(analysis) {
+    const lexical = analysis?.lexical || {};
+    const tokens = Array.isArray(lexical.tokens) ? lexical.tokens : [];
+    const lines = [
+      "Результат текущего семантического этапа",
+      "Исправленный текст: " + String(analysis?.source?.text || "—"),
+      "Морфологический статус: " + String(lexical.status || "unknown"),
+      "Токенов: " + (lexical.tokenCount ?? tokens.length)
+        + "; неизвестных: " + (lexical.unknownTokenCount ?? 0)
+        + "; неоднозначных: " + (lexical.ambiguousTokenCount ?? 0),
+      "",
+      "Разбор слов:"
+    ];
+
+    for (const token of tokens) {
+      const candidates = (Array.isArray(token.candidates) ? token.candidates : []).map(candidate => {
+        const gf = candidate.gf?.category
+          ? "GF " + candidate.gf.category
+          : "GF-узел не построен";
+        const features = candidate.features && Object.keys(candidate.features).length
+          ? " [" + Object.entries(candidate.features).map(([key, value]) => key + "=" + value).join(", ") + "]"
+          : "";
+        return candidate.lemma + " (" + candidate.partOfSpeech + "; " + gf + ")" + features;
+      });
+      const flags = [
+        token.unknown ? "неизвестное слово" : "",
+        token.ambiguous ? "неоднозначно" : ""
+      ].filter(Boolean);
+      lines.push(
+        (token.index + 1) + ". «" + token.surface + "»"
+        + (flags.length ? " — " + flags.join(", ") : "")
+        + (candidates.length ? ": " + candidates.join(" | ") : ": вариантов нет")
+      );
+    }
+
+    const syntax = analysis?.syntax || {};
+    lines.push(
+      "",
+      "Синтаксическая структура: " + String(syntax.status || "unknown"),
+      String(syntax.reason || "Целостное дерево предложения пока не построено."),
+      "",
+      "Это промежуточный результат: сейчас построены морфологические варианты и отдельные GF-узлы, но не дерево всего предложения."
+    );
+    return lines.join("\\n");
+  }
+
+  window.addEventListener("knowcraft:assistant-semantic-analysis", event => {
+    const detail = event.detail || {};
+    if (detail.requestId != null && detail.requestId !== requestId) return;
+    const analysis = detail.analysis;
+    if (!analysis || analysis.schema !== "knowcraft.semantic-analysis") return;
+    const output = formatSemanticAnalysis(analysis);
+    updateDiagnostic({
+      stage: "semantic-analysis-complete",
+      semanticAnalysis: analysis,
+      answer: output
+    });
+    respond(output, { topic: "semantic-analysis" });
+  });
+
+  window.addEventListener("knowcraft:assistant-semantic-analysis-error", event => {
+    const detail = event.detail || {};
+    if (detail.requestId != null && detail.requestId !== requestId) return;
+    const message = String(detail.message || "неизвестная ошибка");
+    updateDiagnostic({
+      stage: "semantic-analysis-error",
+      semanticAnalysisError: message
+    });
+    respond("Не удалось выполнить текущий этап семантического анализа: " + message);
+  });
+
   function isLiveViewCountQuestion(value) {
     const text=String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е");
     return /(?:^|\s)сколько(?:\s|$)/u.test(text)

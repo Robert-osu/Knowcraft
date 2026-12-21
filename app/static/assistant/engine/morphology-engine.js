@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=44";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=45";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -120,7 +120,7 @@
         if(value!==undefined&&(typeof value!=="string"||!value.trim()))return{valid:false,reason:"invalid-adjective-"+field};
       }
       const short=adjective.short??entry.shortForms;
-      if(short!==undefined&&(!short||typeof short!=="object"||Array.isArray(short)||Object.entries(short).some(([key,value])=>!["masculine","feminine","neuter","plural"].includes(key)||typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-adjective-short-forms"};
+      if(short!==undefined&&(!short||typeof short!=="object"||Array.isArray(short)||Object.keys(short).length!==4||["masculine","feminine","neuter","plural"].some(key=>typeof short[key]!=="string"||!short[key].trim())||Object.keys(short).some(key=>!["masculine","feminine","neuter","plural"].includes(key))))return{valid:false,reason:"invalid-adjective-short-forms"};
       const full=adjective.full;
       if(full!==undefined&&(!full||typeof full!=="object"||Array.isArray(full)||Object.entries(full).some(([gender,forms])=>!["masculine","feminine","neuter","plural"].includes(gender)||!forms||typeof forms!=="object"||Array.isArray(forms)||Object.entries(forms).some(([grammaticalCase,value])=>!(CASES.includes(grammaticalCase)||["accusativeAnimate","accusativeInanimate"].includes(grammaticalCase))||typeof value!=="string"||!value.trim()))))return{valid:false,reason:"invalid-adjective-full-forms"};
     }

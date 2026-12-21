@@ -39,7 +39,11 @@
       }, options);
     }
 
+    const comparisonPlanValid = answer.answerPlan?.type !== "concept-comparison"
+      || (Array.isArray(answer.factProvenance) && answer.factProvenance.length > 0
+        && options.communicativePlan?.content?.kind === "verified-concept-comparison");
     const deferredVerifiedContent = answer.answerPlan?.deferredRealization === true
+      && comparisonPlanValid
       && options.communicativePlan?.grounding?.status === "verified"
       && options.communicativePlan?.contextPolicy?.mayPresentAsFact === true;
 

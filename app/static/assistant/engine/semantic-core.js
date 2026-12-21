@@ -285,6 +285,7 @@
           lemma: reading.lemma,
           partOfSpeech: reading.partOfSpeech,
           features: { ...reading.features },
+          communicative: lexical?.communicative ? { ...lexical.communicative } : null,
           gf: grammarNode
             ? { category: grammarNode.gfCategory, value: grammarNode.value }
             : null,

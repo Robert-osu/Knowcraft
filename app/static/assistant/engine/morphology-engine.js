@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=38";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=39";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -65,7 +65,7 @@
       const derivatives=pp.derivatives;
       if(derivatives!==undefined&&(!derivatives||typeof derivatives!=="object"||Array.isArray(derivatives)))return{valid:false,reason:"invalid-derivatives"};
       if(derivatives){
-        const allowed=["activePresentStem","activePresentLemma","passivePastFullStem","passivePastShortStem","passivePastLemma","passivePastShortForms","gerundImperfective","gerundPerfective"];
+        const allowed=["activePresentStem","activePresentLemma","activePastLemma","passivePresentLemma","passivePastFullStem","passivePastShortStem","passivePastLemma","passivePastShortForms","gerundImperfective","gerundPerfective"];
         for(const [key,value] of Object.entries(derivatives)){
           if(!allowed.includes(key))return{valid:false,reason:"invalid-derivatives"};
           if(key==="passivePastShortForms"){
@@ -415,7 +415,7 @@
     const explicit=pp.derivatives||{};
     const reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(entry.lemma));
     const special=pp.specialClass;
-    const derived={activePresent:null,passivePast:null,gerund:{imperfective:null,perfective:null}};
+    const derived={activePresent:null,activePast:null,passivePresent:null,passivePast:null,gerund:{imperfective:null,perfective:null}};
     if(explicit.activePresentLemma){
       derived.activePresent={lemma:explicit.activePresentLemma,reflexive};
     } else if(explicit.activePresentStem){
@@ -424,6 +424,8 @@
       const thirdPlural=stripReflexiveVerbForm(gfSpecialVerb(entry,{person:3,number:"plural",tense:"present"})||principalPartVerb(entry,{person:3,number:"plural",tense:"present"})||"");
       if(thirdPlural.length>1)derived.activePresent={lemma:thirdPlural.slice(0,-1)+"щий",reflexive};
     }
+    if(explicit.activePastLemma)derived.activePast={lemma:explicit.activePastLemma,reflexive};
+    if(explicit.passivePresentLemma)derived.passivePresent={lemma:explicit.passivePresentLemma,reflexive};
     if(explicit.passivePastLemma||explicit.passivePastFullStem){
       derived.passivePast={
         lemma:explicit.passivePastLemma||explicit.passivePastFullStem+"ый",
@@ -498,6 +500,14 @@
       const form=inflectPresentActiveParticiple(derived.activePresent.lemma,features);
       return form?(derived.activePresent.reflexive?form+"ся":form):null;
     }
+    if(kind==="active-past"&&derived.activePast){
+      const form=adjective(derived.activePast.lemma,features);
+      return form?(derived.activePast.reflexive?form+"ся":form):null;
+    }
+    if(kind==="passive-present"&&derived.passivePresent){
+      const form=adjective(derived.passivePresent.lemma,features);
+      return form?(derived.passivePresent.reflexive?form+"ся":form):null;
+    }
     if(kind==="passive-past"&&derived.passivePast){
       if(features.form==="short"||features.short===true){
         const short=derived.passivePast.shortForms;
@@ -513,7 +523,7 @@
   function addDerivedVerbForms(entry, add) {
     const derived=deriveVerbMorphology(entry);
     if(!derived)return;
-    for(const [kind,part] of [["active-present",derived.activePresent],["passive-past",derived.passivePast]]){
+    for(const [kind,part] of [["active-present",derived.activePresent],["active-past",derived.activePast],["passive-present",derived.passivePresent],["passive-past",derived.passivePast]]){
       if(!part)continue;
       for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
         const genders=number==="plural"?["masculine"]:["masculine","feminine","neuter"];

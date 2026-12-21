@@ -453,11 +453,19 @@
     const noun = head?.candidates?.find(candidate => candidate.partOfSpeech === "noun" && candidate.lexicalCategory === "event"
       && ((candidate.features?.cases || []).includes(grammaticalCase) || candidate.features?.case === grammaticalCase));
     if (!noun) return null;
-    const nounNumber = noun.features?.number || "singular", nounGender = noun.features?.gender || null, modifiers = [];
-    for (let index = head.index - 1; index >= 0; index--) {
-      const token = tokens.find(item => item.index === index);
+    const nounNumber = noun.features?.number || "singular", nounGender = noun.features?.gender || null;
+    const modifiers = [], intensifiers = [];
+    let cursor = head.index - 1;
+    while (cursor >= 0) {
+      const token = tokens.find(item => item.index === cursor);
       if (!token) break;
-      if (token.unknown || token.candidates.some(candidate => candidate.partOfSpeech === "adverb")) return null;
+      if (token.unknown || token.candidates.some(candidate => candidate.partOfSpeech === "adverb")) {
+        const adverb = token.candidates.find(candidate => candidate.partOfSpeech === "adverb" && candidate.lemma === "очень");
+        if (!adverb || modifiers.length || intensifiers.length) return null;
+        intensifiers.unshift({ token, candidate: adverb });
+        cursor--;
+        continue;
+      }
       const candidates = token.candidates.filter(candidate => candidate.partOfSpeech === "adjective");
       if (!candidates.length) break;
       const matching = candidates.filter(candidate => {
@@ -467,25 +475,61 @@
       });
       if (matching.length !== 1) return null;
       modifiers.unshift({ token, candidate: matching[0] });
+      cursor--;
     }
     const canonicalModifiers = [];
     for (const item of modifiers) {
       const form = await root.morphologyEngine.inflect(item.candidate.lemma, {
-        partOfSpeech: "adjective",
-        case: "nominative",
-        number: nounNumber,
-        gender: nounGender || "masculine",
-        animate: false
+        partOfSpeech: "adjective", case: "nominative", number: nounNumber,
+        gender: nounGender || "masculine", animate: false
       });
       if (!form) return null;
       canonicalModifiers.push(form);
     }
-    const canonical = [...canonicalModifiers, noun.lemma].join(" ");
+    let canonical = [...intensifiers.map(item => item.candidate.lemma), ...canonicalModifiers, noun.lemma].join(" ");
+    let endOffset = head.span.end;
+    const prep = tokens.find(item => item.index === head.index + 1);
+    if (String(prep?.surface || prep?.normalized || "").toLocaleLowerCase("ru") === "в") {
+      const locationHead = tokens.find(item => item.index === head.index + 2);
+      const locationNoun = locationHead?.candidates?.find(candidate => candidate.partOfSpeech === "noun"
+        && candidate.lexicalCategory === "location"
+        && ((candidate.features?.cases || []).includes("prepositional") || candidate.features?.case === "prepositional"));
+      if (!locationNoun) return null;
+      const locationModifiers = [];
+      for (let index = locationHead.index - 1; index > head.index + 1; index--) {
+        const token = tokens.find(item => item.index === index);
+        const matches = token?.candidates?.filter(candidate => {
+          const features = candidate.features || {}, cases = features.cases || (features.case ? [features.case] : []);
+          return candidate.partOfSpeech === "adjective" && cases.includes("prepositional")
+            && (features.number || "singular") === (locationNoun.features?.number || "singular")
+            && (!locationNoun.features?.gender || !features.gender || features.gender === locationNoun.features.gender);
+        }) || [];
+        if (matches.length !== 1) return null;
+        locationModifiers.unshift({ token, candidate: matches[0] });
+      }
+      const locationForms = [];
+      for (const item of locationModifiers) {
+        const form = await root.morphologyEngine.inflect(item.candidate.lemma, {
+          partOfSpeech: "adjective", case: "prepositional", number: locationNoun.features?.number || "singular",
+          gender: locationNoun.features?.gender || "masculine", animate: false
+        });
+        if (!form) return null;
+        locationForms.push(form);
+      }
+      const locationForm = await root.morphologyEngine.inflect(locationNoun.lemma, {
+        partOfSpeech: "noun", case: "prepositional", number: locationNoun.features?.number || "singular"
+      });
+      if (!locationForm) return null;
+      canonical += " в " + [...locationForms, locationForm].join(" ");
+      endOffset = locationHead.span.end;
+    }
     return {
       canonical: canonical.charAt(0).toLocaleUpperCase("ru") + canonical.slice(1),
-      sourceSpan: { start: modifiers[0]?.token.span.start ?? head.span.start, end: head.span.end },
+      sourceSpan: { start: intensifiers[0]?.token.span.start ?? modifiers[0]?.token.span.start ?? head.span.start, end: endOffset },
       headLemma: noun.lemma,
       modifiers: modifiers.map(item => ({ lemma: item.candidate.lemma, surface: item.token.surface, sourceSpan: { ...item.token.span } })),
+      intensifiers: intensifiers.map(item => ({ lemma: item.candidate.lemma, surface: item.token.surface, sourceSpan: { ...item.token.span } })),
+      location: prep && endOffset > head.span.end ? { preposition: "в", sourceSpan: { start: prep.span.start, end: endOffset } } : null,
       grammaticalCase, number: nounNumber, gender: nounGender
     };
   }

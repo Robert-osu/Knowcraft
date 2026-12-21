@@ -1,5 +1,5 @@
 {
-  "version": 40,
+  "version": 41,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -2944,6 +2944,583 @@
           "minor": {
             "locative": {
               "singular": "берегу"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "я",
+      "partOfSpeech": "pronoun",
+      "category": "personal-pronoun",
+      "person": 1,
+      "number": "singular",
+      "gender": null,
+      "paradigm": {
+        "pronoun": {
+          "nominative": "я",
+          "genitive": "меня",
+          "dative": "мне",
+          "accusative": "меня",
+          "instrumental": "мной",
+          "prepositional": "мне"
+        }
+      }
+    },
+    {
+      "lemma": "ты",
+      "partOfSpeech": "pronoun",
+      "category": "personal-pronoun",
+      "person": 2,
+      "number": "singular",
+      "gender": null,
+      "paradigm": {
+        "pronoun": {
+          "nominative": "ты",
+          "genitive": "тебя",
+          "dative": "тебе",
+          "accusative": "тебя",
+          "instrumental": "тобой",
+          "prepositional": "тебе"
+        }
+      }
+    },
+    {
+      "lemma": "он",
+      "partOfSpeech": "pronoun",
+      "category": "personal-pronoun",
+      "person": 3,
+      "number": "singular",
+      "gender": "masculine",
+      "paradigm": {
+        "pronoun": {
+          "nominative": "он",
+          "genitive": "его",
+          "dative": "ему",
+          "accusative": "его",
+          "instrumental": "им",
+          "prepositional": "нём",
+          "afterPreposition": {
+            "genitive": "него",
+            "accusative": "него",
+            "dative": "нему",
+            "instrumental": "ним",
+            "prepositional": "нём"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "она",
+      "partOfSpeech": "pronoun",
+      "category": "personal-pronoun",
+      "person": 3,
+      "number": "singular",
+      "gender": "feminine",
+      "paradigm": {
+        "pronoun": {
+          "nominative": "она",
+          "genitive": "её",
+          "dative": "ей",
+          "accusative": "её",
+          "instrumental": "ею",
+          "prepositional": "ней",
+          "afterPreposition": {
+            "genitive": "неё",
+            "accusative": "неё",
+            "dative": "ней",
+            "instrumental": "нею",
+            "prepositional": "ней"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "оно",
+      "partOfSpeech": "pronoun",
+      "category": "personal-pronoun",
+      "person": 3,
+      "number": "singular",
+      "gender": "neuter",
+      "paradigm": {
+        "pronoun": {
+          "nominative": "оно",
+          "genitive": "его",
+          "dative": "ему",
+          "accusative": "его",
+          "instrumental": "им",
+          "prepositional": "нём",
+          "afterPreposition": {
+            "genitive": "него",
+            "accusative": "него",
+            "dative": "нему",
+            "instrumental": "ним",
+            "prepositional": "нём"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "мы",
+      "partOfSpeech": "pronoun",
+      "category": "personal-pronoun",
+      "person": 1,
+      "number": "plural",
+      "gender": null,
+      "paradigm": {
+        "pronoun": {
+          "nominative": "мы",
+          "genitive": "нас",
+          "dative": "нам",
+          "accusative": "нас",
+          "instrumental": "нами",
+          "prepositional": "нас"
+        }
+      }
+    },
+    {
+      "lemma": "вы",
+      "partOfSpeech": "pronoun",
+      "category": "personal-pronoun",
+      "person": 2,
+      "number": "plural",
+      "gender": null,
+      "paradigm": {
+        "pronoun": {
+          "nominative": "вы",
+          "genitive": "вас",
+          "dative": "вам",
+          "accusative": "вас",
+          "instrumental": "вами",
+          "prepositional": "вас"
+        }
+      }
+    },
+    {
+      "lemma": "они",
+      "partOfSpeech": "pronoun",
+      "category": "personal-pronoun",
+      "person": 3,
+      "number": "plural",
+      "gender": null,
+      "paradigm": {
+        "pronoun": {
+          "nominative": "они",
+          "genitive": "их",
+          "dative": "им",
+          "accusative": "их",
+          "instrumental": "ими",
+          "prepositional": "них",
+          "afterPreposition": {
+            "genitive": "них",
+            "accusative": "них",
+            "dative": "ним",
+            "instrumental": "ними",
+            "prepositional": "них"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "мой",
+      "partOfSpeech": "adjective",
+      "category": "closed-class",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "мой",
+              "genitive": "моего",
+              "dative": "моему",
+              "accusativeAnimate": "моего",
+              "accusativeInanimate": "мой",
+              "instrumental": "моим",
+              "prepositional": "моём"
+            },
+            "feminine": {
+              "nominative": "моя",
+              "genitive": "моей",
+              "dative": "моей",
+              "accusative": "мою",
+              "instrumental": "моей",
+              "prepositional": "моей"
+            },
+            "neuter": {
+              "nominative": "моё",
+              "genitive": "моего",
+              "dative": "моему",
+              "accusative": "моё",
+              "instrumental": "моим",
+              "prepositional": "моём"
+            },
+            "plural": {
+              "nominative": "мои",
+              "genitive": "моих",
+              "dative": "моим",
+              "accusativeAnimate": "моих",
+              "accusativeInanimate": "мои",
+              "instrumental": "моими",
+              "prepositional": "моих"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "твой",
+      "partOfSpeech": "adjective",
+      "category": "closed-class",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "твой",
+              "genitive": "твоего",
+              "dative": "твоему",
+              "accusativeAnimate": "твоего",
+              "accusativeInanimate": "твой",
+              "instrumental": "твоим",
+              "prepositional": "твоём"
+            },
+            "feminine": {
+              "nominative": "твоя",
+              "genitive": "твоей",
+              "dative": "твоей",
+              "accusative": "твою",
+              "instrumental": "твоей",
+              "prepositional": "твоей"
+            },
+            "neuter": {
+              "nominative": "твоё",
+              "genitive": "твоего",
+              "dative": "твоему",
+              "accusative": "твоё",
+              "instrumental": "твоим",
+              "prepositional": "твоём"
+            },
+            "plural": {
+              "nominative": "твои",
+              "genitive": "твоих",
+              "dative": "твоим",
+              "accusativeAnimate": "твоих",
+              "accusativeInanimate": "твои",
+              "instrumental": "твоими",
+              "prepositional": "твоих"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "наш",
+      "partOfSpeech": "adjective",
+      "category": "closed-class",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "наш",
+              "genitive": "нашего",
+              "dative": "нашему",
+              "accusativeAnimate": "нашего",
+              "accusativeInanimate": "наш",
+              "instrumental": "нашим",
+              "prepositional": "нашем"
+            },
+            "feminine": {
+              "nominative": "наша",
+              "genitive": "нашей",
+              "dative": "нашей",
+              "accusative": "нашу",
+              "instrumental": "нашей",
+              "prepositional": "нашей"
+            },
+            "neuter": {
+              "nominative": "наше",
+              "genitive": "нашего",
+              "dative": "нашему",
+              "accusative": "наше",
+              "instrumental": "нашим",
+              "prepositional": "нашем"
+            },
+            "plural": {
+              "nominative": "наши",
+              "genitive": "наших",
+              "dative": "нашим",
+              "accusativeAnimate": "наших",
+              "accusativeInanimate": "наши",
+              "instrumental": "нашими",
+              "prepositional": "наших"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "ваш",
+      "partOfSpeech": "adjective",
+      "category": "closed-class",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "ваш",
+              "genitive": "вашего",
+              "dative": "вашему",
+              "accusativeAnimate": "вашего",
+              "accusativeInanimate": "ваш",
+              "instrumental": "вашим",
+              "prepositional": "вашем"
+            },
+            "feminine": {
+              "nominative": "ваша",
+              "genitive": "вашей",
+              "dative": "вашей",
+              "accusative": "вашу",
+              "instrumental": "вашей",
+              "prepositional": "вашей"
+            },
+            "neuter": {
+              "nominative": "ваше",
+              "genitive": "вашего",
+              "dative": "вашему",
+              "accusative": "ваше",
+              "instrumental": "вашим",
+              "prepositional": "вашем"
+            },
+            "plural": {
+              "nominative": "ваши",
+              "genitive": "ваших",
+              "dative": "вашим",
+              "accusativeAnimate": "ваших",
+              "accusativeInanimate": "ваши",
+              "instrumental": "вашими",
+              "prepositional": "ваших"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "такой",
+      "partOfSpeech": "adjective",
+      "category": "closed-class",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "такой",
+              "genitive": "такого",
+              "dative": "такому",
+              "accusativeAnimate": "такого",
+              "accusativeInanimate": "такой",
+              "instrumental": "таким",
+              "prepositional": "таком"
+            },
+            "feminine": {
+              "nominative": "такая",
+              "genitive": "такой",
+              "dative": "такой",
+              "accusative": "такую",
+              "instrumental": "такой",
+              "prepositional": "такой"
+            },
+            "neuter": {
+              "nominative": "такое",
+              "genitive": "такого",
+              "dative": "такому",
+              "accusative": "такое",
+              "instrumental": "таким",
+              "prepositional": "таком"
+            },
+            "plural": {
+              "nominative": "такие",
+              "genitive": "таких",
+              "dative": "таким",
+              "accusativeAnimate": "таких",
+              "accusativeInanimate": "такие",
+              "instrumental": "такими",
+              "prepositional": "таких"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "весь",
+      "partOfSpeech": "adjective",
+      "category": "closed-class",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "весь",
+              "genitive": "всего",
+              "dative": "всему",
+              "accusativeAnimate": "всего",
+              "accusativeInanimate": "весь",
+              "instrumental": "всем",
+              "prepositional": "всём"
+            },
+            "feminine": {
+              "nominative": "вся",
+              "genitive": "всей",
+              "dative": "всей",
+              "accusative": "всю",
+              "instrumental": "всей",
+              "prepositional": "всей"
+            },
+            "neuter": {
+              "nominative": "всё",
+              "genitive": "всего",
+              "dative": "всему",
+              "accusative": "всё",
+              "instrumental": "всем",
+              "prepositional": "всём"
+            },
+            "plural": {
+              "nominative": "все",
+              "genitive": "всех",
+              "dative": "всем",
+              "accusativeAnimate": "всех",
+              "accusativeInanimate": "все",
+              "instrumental": "всеми",
+              "prepositional": "всех"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "каждый",
+      "partOfSpeech": "adjective",
+      "category": "closed-class",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "каждый",
+              "genitive": "каждого",
+              "dative": "каждому",
+              "accusativeAnimate": "каждого",
+              "accusativeInanimate": "каждый",
+              "instrumental": "каждым",
+              "prepositional": "каждом"
+            },
+            "feminine": {
+              "nominative": "каждая",
+              "genitive": "каждой",
+              "dative": "каждой",
+              "accusative": "каждую",
+              "instrumental": "каждой",
+              "prepositional": "каждой"
+            },
+            "neuter": {
+              "nominative": "каждое",
+              "genitive": "каждого",
+              "dative": "каждому",
+              "accusative": "каждое",
+              "instrumental": "каждым",
+              "prepositional": "каждом"
+            },
+            "plural": {
+              "nominative": "каждые",
+              "genitive": "каждых",
+              "dative": "каждым",
+              "accusativeAnimate": "каждых",
+              "accusativeInanimate": "каждые",
+              "instrumental": "каждыми",
+              "prepositional": "каждых"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "любой",
+      "partOfSpeech": "adjective",
+      "category": "closed-class",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "любой",
+              "genitive": "любого",
+              "dative": "любому",
+              "accusativeAnimate": "любого",
+              "accusativeInanimate": "любой",
+              "instrumental": "любым",
+              "prepositional": "любом"
+            },
+            "feminine": {
+              "nominative": "любая",
+              "genitive": "любой",
+              "dative": "любой",
+              "accusative": "любую",
+              "instrumental": "любой",
+              "prepositional": "любой"
+            },
+            "neuter": {
+              "nominative": "любое",
+              "genitive": "любого",
+              "dative": "любому",
+              "accusative": "любое",
+              "instrumental": "любым",
+              "prepositional": "любом"
+            },
+            "plural": {
+              "nominative": "любые",
+              "genitive": "любых",
+              "dative": "любым",
+              "accusativeAnimate": "любых",
+              "accusativeInanimate": "любые",
+              "instrumental": "любыми",
+              "prepositional": "любых"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "сам",
+      "partOfSpeech": "adjective",
+      "category": "closed-class",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "сам",
+              "genitive": "самого",
+              "dative": "самому",
+              "accusativeAnimate": "самого",
+              "accusativeInanimate": "сам",
+              "instrumental": "самим",
+              "prepositional": "самом"
+            },
+            "feminine": {
+              "nominative": "сама",
+              "genitive": "самой",
+              "dative": "самой",
+              "accusative": "саму",
+              "instrumental": "самой",
+              "prepositional": "самой"
+            },
+            "neuter": {
+              "nominative": "само",
+              "genitive": "самого",
+              "dative": "самому",
+              "accusative": "само",
+              "instrumental": "самим",
+              "prepositional": "самом"
+            },
+            "plural": {
+              "nominative": "сами",
+              "genitive": "самих",
+              "dative": "самим",
+              "accusativeAnimate": "самих",
+              "accusativeInanimate": "сами",
+              "instrumental": "самими",
+              "prepositional": "самих"
             }
           }
         }

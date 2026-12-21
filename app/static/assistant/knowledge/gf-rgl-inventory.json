@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 106,
+  "version": 107,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3655,7 +3655,7 @@
       "id": "proper-name-inflection",
       "label": "Склонение личных имён, фамилий и географических названий",
       "status": "partial",
-      "evidence": "russian-grammar.js now derives common masculine/feminine given-name paradigms (-ий/-й/-ь/-а/-я; -ия/-я/-а/-ь) and surname paradigms (-ов/-ев/-ин/-ын, adjectival -ский/-цкий/-ой/-ый/-ий). Explicit forms override inference. Foreign indeclinables, irregular names and geographical names still require explicit forms."
+      "evidence": "russian-grammar.js derives common masculine/feminine given names and surname classes; -ов/-ев/-ин/-ын forms preserve full surname stems (e.g. Сергеев → Сергеева), and common irregular given names Павел/Лев/Пётр have explicit overrides. Explicit forms override inference; foreign indeclinables and geographical names remain explicit-only."
     },
     {
       "id": "utterance-and-vocative",
@@ -4672,6 +4672,10 @@
       "limitations": [
         "Irregular names, indeclinable foreign surnames and geographical names remain explicit-only; generic PN does not infer a paradigm without a declared type."
       ]
+    },
+    {
+      "version": 120,
+      "correction": "QA correction: -ев surnames now retain the full stem (Сергеев → Сергеева/Сергеевы); added explicit irregular given-name patterns for Павел, Лев and Пётр to avoid regular-rule overgeneration."
     }
   ]
 }

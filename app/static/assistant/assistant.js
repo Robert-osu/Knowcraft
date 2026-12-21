@@ -496,6 +496,12 @@
       }
     }
 
+    const argumentationMap = result?.knowledgeAnswer?.argumentationMap;
+    if (argumentationMap?.schema === "knowcraft.argumentation-map"
+      && root.responsePlanner?.analyzeArgumentationMap) {
+      argumentationMap.gapAnalysis = root.responsePlanner.analyzeArgumentationMap(argumentationMap);
+    }
+
     const communicativePlan = root.communicativeContentPlanner?.planKnowledgeResponse?.(
       analysis, dialogueContext, result
     ) || null;

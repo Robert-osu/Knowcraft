@@ -1136,7 +1136,7 @@
   // supplies token boundaries and lexical readings; it never invents a parse.
   function tokenizeForAnalysis(value) {
     const source=String(value||"");
-    const pattern=/[а-яёa-z0-9]+(?:[-'][а-яёa-z0-9]+)*/giu;
+    const pattern=/[а-яёa-z0-9]+(?:[-'][а-яёa-z0-9]+)*|,/giu;
     const tokens=[];
     let match;
     while((match=pattern.exec(source))){
@@ -1156,11 +1156,11 @@
   async function analyzeSentence(value,options={}) {
     const {source,tokens}=tokenizeForAnalysis(value);
     const analyzed=await Promise.all(tokens.map(async token=>{
-      const readings=await analyzeWord(token.normalized);
+      const readings=token.surface===","?[]:await analyzeWord(token.normalized);
       return {
         ...token,
         readings,
-        unknown:readings.length===0,
+        unknown:token.surface!==","&&readings.length===0,
         ambiguous:readings.length>1
       };
     }));

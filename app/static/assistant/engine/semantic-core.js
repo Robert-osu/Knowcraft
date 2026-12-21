@@ -491,10 +491,12 @@
       return items.length && !phraseHasUnsupportedSyntax(items) ? items : null;
     };
     const buildClaim = ({ construction, causeStart, causeEnd, effectStart, effectEnd }) => {
-      const causeEvent = source.slice(causeStart.span.start, causeEnd.span.start).trim()
-        .replace(/[.!…]+\s*$/u, "");
-      const effectEvent = source.slice(effectStart.span.start, effectEnd).trim()
-        .replace(/[.!…]+\s*$/u, "");
+      const canonicalizeEventLabel = value => value
+        .replace(/^[сС]обыти(?:е|я|ю)\b/u, "Событие");
+      const causeEvent = canonicalizeEventLabel(source.slice(causeStart.span.start, causeEnd.span.start).trim()
+        .replace(/[.!…]+\s*$/u, ""));
+      const effectEvent = canonicalizeEventLabel(source.slice(effectStart.span.start, effectEnd).trim()
+        .replace(/[.!…]+\s*$/u, ""));
       if (causeEvent.length < 4 || effectEvent.length < 4
         || causeEvent.length > 300 || effectEvent.length > 300) return null;
       return {

@@ -1,0 +1,32 @@
+{
+  "id": "robot-stage-2",
+  "title": "Вторая общая эволюция",
+  "description": "После первого выбора специализации определите, как робот будет действовать в игровом мире: сосредоточьтесь на защите или на мобильности. Этот этап общий для круглого и квадратного роботов, а также для обоих путей первой эволюции.",
+  "options": [
+    {
+      "id": "robot-defense",
+      "name": "Защита",
+      "description": "Робот развивает устойчивость к повреждениям и опасностям окружающей среды.",
+      "image": null,
+      "image_alt": "Концепция защитного развития робота",
+      "status": "КОНЦЕПЦИЯ",
+      "available": true,
+      "target_evolution_id": "robot-defense",
+      "shared_direction_id": "defence"
+    },
+    {
+      "id": "robot-mobility",
+      "name": "Мобильность",
+      "description": "Робот развивает способность быстрее и эффективнее перемещаться по игровому миру.",
+      "image": null,
+      "image_alt": "Концепция мобильного развития робота",
+      "status": "КОНЦЕПЦИЯ",
+      "available": true,
+      "target_evolution_id": "robot-mobility",
+      "shared_direction_id": "movement"
+    }
+  ],
+  "selection_limit": 1,
+  "confirm_label": "Подтвердить выбор",
+  "shared_stage_id": "robot-stage-2"
+}

@@ -569,8 +569,16 @@
     const verb = await grammar.getVerb(proposition.verb.lemma);
     if (!verb) return null;
     const frames = Array.isArray(verb.complements) ? verb.complements : [];
-    const objectValue = proposition.object || null;
-    if ((frames.length === 0) !== (objectValue === null) || frames.length > 1) return null;
+    const suppliedComplements = Array.isArray(proposition.complements)
+      ? proposition.complements
+      : proposition.object
+        ? [proposition.object]
+        : [];
+    // The current typed realizer supports zero, one or two nominal complements.
+    // Verbal/clausal complements and prepositional frames stay unsupported
+    // until their corresponding typed phrase builders are available.
+    if (suppliedComplements.length !== frames.length || frames.length > 2
+      || frames.some(frame => (frame.category && frame.category !== "NP") || frame.preposition)) return null;
 
     const subjectAgreement = proposition.subject.agreement || {};
     const subject = await realizeConcept(
@@ -580,12 +588,18 @@
     if (!subject) return null;
 
     const complements = [];
-    if (objectValue) {
-      const frame = frames[0];
+    for (let index = 0; index < frames.length; index++) {
+      const frame = frames[index];
+      const supplied = suppliedComplements[index];
+      if (!supplied) return null;
+      const suppliedRole = supplied.role || null;
+      if (suppliedRole && frame.role && suppliedRole !== frame.role) return null;
+      const value = supplied.value && typeof supplied.value === "object"
+        ? supplied.value : supplied;
       const grammaticalCase = frame.case || "accusative";
-      const object = await realizeConcept(objectValue, grammaticalCase);
-      if (!object) return null;
-      complements.push(object);
+      const complement = await realizeConcept(value, grammaticalCase);
+      if (!complement) return null;
+      complements.push(complement);
     }
 
     const features = proposition.features || {};
@@ -615,6 +629,8 @@
         predicate: proposition.verb.lemma,
         tense: features.tense || "present",
         polarity: features.polarity || "positive",
+        complementCount: complements.length,
+        complementRoles: frames.map(frame => frame.role || null),
         subjectAgreement
       }
     };

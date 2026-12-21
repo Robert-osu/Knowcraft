@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 31,
+  "version": 32,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -68,32 +68,32 @@
     {
       "name": "Text",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Phr",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Utt",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Voc",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "PConj",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Interj",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "SC",
@@ -133,22 +133,22 @@
     {
       "name": "Temp",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Tense",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Pol",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Ant",
       "sourceModule": "Common",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "MU",
@@ -288,7 +288,7 @@
     {
       "name": "ACard",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Ord",

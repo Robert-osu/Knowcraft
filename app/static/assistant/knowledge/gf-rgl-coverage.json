@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 46,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=31",
+  "version": 47,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=32",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -89,7 +89,8 @@
       "QVP now has explicit AST representation for multi-wh questions; multi-gap extraction and full correlative conjunction distribution remain partial.",
       "Structural conjunction words now produce typed Conj/DConj nodes; correlative distribution remains partial.",
       "Names module constructors now use typed GN/SN/LN nodes; non-nominative proper-name forms must be supplied explicitly, and surname/location declension is not inferred.",
-      "Russian Idiom constructors now include clefts, existential clauses, let-imperatives and emphatic сам; negative existential and prosodic variants remain partial."
+      "Russian Idiom constructors now include clefts, existential clauses, let-imperatives and emphatic сам; negative existential and prosodic variants remain partial.",
+      "The runtime category registry now includes all declared public and module-local categories used by transferred constructors; category presence is not equivalent to full GF linearization."
     ]
   },
   "measurement": {
@@ -105,9 +106,9 @@
     "publicCategories": {
       "total": 74,
       "implemented": 0,
-      "partial": 63,
-      "missing": 11,
-      "weightedPercent": 42.57
+      "partial": 74,
+      "missing": 0,
+      "weightedPercent": 50
     },
     "moduleLocalCategories": {
       "total": 18,
@@ -509,6 +510,19 @@
         "Existential negative clauses use a bounded 'нет + genitive' pattern; lexical and discourse-sensitive existential variants remain partial.",
         "Cleft clauses use explicit relative/adverbial structures and basic punctuation; full GF prosody is not reproduced.",
         "Emphatic сам forms are explicit for core cases; phrase-level placement remains a simplified native realization."
+      ]
+    },
+    {
+      "version": 47,
+      "modules": [
+        "Common / category registry",
+        "Tense / typed temporal features",
+        "Phrase and Text / common category constructors"
+      ],
+      "summary": "Synchronized the runtime category registry with the AST categories added by recent packages (GN/SN/LN, all nine coordination lists, Tense/Ant/Temp/Pol and ACard). Added an explicit ACard node builder and promoted the remaining common/tense category records from missing to partial where constructors already existed.",
+      "limitations": [
+        "Category registration establishes valid typed nodes, not full GF lincat semantics; ACard still has only a surface representation.",
+        "Temporal features remain partial for anteriority interactions, aspectual interpretation and every Temp/Pol combination."
       ]
     }
   ]

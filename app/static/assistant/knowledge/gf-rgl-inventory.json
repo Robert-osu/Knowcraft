@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 94,
+  "version": 95,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3697,7 +3697,7 @@
       "id": "minor-noun-case-paradigms",
       "label": "Поддержка локатива, партитива и вокатива в явных парадигмах",
       "status": "partial",
-      "evidence": "morphology-engine.js validates and realizes explicit Loc/Ptv/Voc overrides; dictionary includes licensed singular locative/partitive variants for лес, дом, год, сад, снег and берег. Lexical exceptions beyond these entries remain incomplete."
+      "evidence": "morphology-engine.js validates and realizes explicit Loc/Ptv/Voc overrides; six noun entries (лес, дом, год, сад, снег, берег) have complete noun POS metadata, full six-case paradigms and licensed singular locative/partitive variants. Other irregular entries remain incomplete."
     },
     {
       "id": "verb-class-khotet6",
@@ -4550,6 +4550,11 @@
       "limitations": [
         "Ambiguous prepositions still require semantic case selection; rare lexical prepositions and broader contextual allomorphy remain incomplete."
       ]
+    },
+    {
+      "version": 106,
+      "correction": "QA correction: six noun entries added in package 106 now explicitly declare partOfSpeech=noun so they enter noun generation and analysis; previous entries had paradigm data but were not routed through the noun branch.",
+      "impact": "No mechanism status change; lexical dictionary counters synchronized."
     }
   ]
 }

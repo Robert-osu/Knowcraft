@@ -495,6 +495,12 @@ function mkDet(lemma, options = {}) {
     const value=String(text||""),lower=value.toLocaleLowerCase("ru"),forms={};
     const put=(genitive,dative,accusative,instrumental,prepositional)=>Object.assign(forms,{genitive,dative,accusative,instrumental,prepositional});
     if(sex==="male"){
+      const irregulars={
+        "павел":{genitive:"Павла",dative:"Павлу",accusative:"Павла",instrumental:"Павлом",prepositional:"Павле"},
+        "лев":{genitive:"Льва",dative:"Льву",accusative:"Льва",instrumental:"Львом",prepositional:"Льве"},
+        "пётр":{genitive:"Петра",dative:"Петру",accusative:"Петра",instrumental:"Петром",prepositional:"Петре"}
+      };
+      if(irregulars[lower])return irregulars[lower];
       if(lower.endsWith("ий")){
         const stem=value.slice(0,-2);put(stem+"ия",stem+"ию",stem+"ия",stem+"ием",stem+"ии");
       }else if(/(?:ей|ай|яй)$/u.test(lower)){
@@ -533,10 +539,9 @@ function mkDet(lemma, options = {}) {
     const value=String(text||""),lower=value.toLocaleLowerCase("ru");
     if(/(?:ко|енко|их|ых)$/u.test(lower))return{male:{},female:{},plural:{}};
     if(/(?:ов|ев|ин|ын)$/u.test(lower)){
-      const suffix=lower.slice(-2),stem=value.slice(0,-2),pluralSuffix=suffix==="ов"?"овы":suffix==="ев"?"евы":suffix==="ин"?"ины":"ыны";
-      const maleCase={genitive:stem+"а",dative:stem+"у",accusative:stem+"а",instrumental:stem+"ым",prepositional:stem+"е"};
-      const femaleStem=value,femaleCase={genitive:femaleStem+"ой",dative:femaleStem+"ой",accusative:femaleStem+"у",instrumental:femaleStem+"ой",prepositional:femaleStem+"ой"};
-      const plural={nominative:stem+pluralSuffix,genitive:stem+pluralSuffix.slice(0,-1)+"ых",dative:stem+pluralSuffix.slice(0,-1)+"ым",accusative:stem+pluralSuffix.slice(0,-1)+"ых",instrumental:stem+pluralSuffix.slice(0,-1)+"ыми",prepositional:stem+pluralSuffix.slice(0,-1)+"ых"};
+      const maleCase={genitive:value+"а",dative:value+"у",accusative:value+"а",instrumental:value+"ым",prepositional:value+"е"};
+      const femaleCase={genitive:value+"ой",dative:value+"ой",accusative:value+"у",instrumental:value+"ой",prepositional:value+"ой"};
+      const plural={nominative:value+"ы",genitive:value+"ых",dative:value+"ым",accusative:value+"ых",instrumental:value+"ыми",prepositional:value+"ых"};
       return{male:{nominative:value,...maleCase},female:{nominative:value+"а",...femaleCase},plural};
     }
     if(lower.endsWith("ский")||lower.endsWith("цкий")){

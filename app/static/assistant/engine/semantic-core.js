@@ -319,7 +319,7 @@
           String(candidate.lemma || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
         ));
     });
-    const questionMarked = /[?？]\\s*$/.test(text);
+    const questionMarked = /[?？]\s*$/.test(text);
     const isQuestion = Boolean(interrogativeToken || questionMarked);
     const questionWord = interrogativeToken
       ? String(interrogativeToken.surface || interrogativeToken.candidates[0]?.lemma || "")

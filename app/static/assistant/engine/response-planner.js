@@ -66,7 +66,44 @@
     };
   }
 
-  function frameAnswerText(text, epistemic) {
+  function describeEvidenceQuality(summary) {
+    if (!summary || !summary.acceptedCount) return "";
+    const parts = [];
+    const directnessLabels = {
+      direct: "непосредственное наблюдение или измерение",
+      firsthand_report: "свидетельства из первых рук",
+      secondhand_report: "пересказ из вторых рук",
+      inference: "выводы",
+      hearsay: "непроверенные пересказы"
+    };
+    const directness = Object.entries(summary.directness || {})
+      .filter(([key, count]) => directnessLabels[key] && count > 0)
+      .map(([key, count]) => count + ": " + directnessLabels[key]);
+    if (directness.length) parts.push("по типу свидетельств: " + directness.join(", "));
+    if (summary.methodSpecified > 0) {
+      parts.push("метод получения описан у " + summary.methodSpecified
+        + " из " + summary.acceptedCount);
+    }
+    if (summary.methodUnknown > 0) {
+      parts.push("метод получения не указан у " + summary.methodUnknown
+        + " из " + summary.acceptedCount);
+    }
+    if (summary.sourceContextKnown > 0) {
+      parts.push("часть сведений об источниках раскрыта (" + summary.sourceContextKnown + ")");
+    }
+    if (summary.pendingCount > 0) {
+      parts.push(summary.pendingCount + " дополнительных свидетельств ещё не прошли проверку");
+    }
+    if (summary.incompleteProfileCount > 0) {
+      parts.push("у " + summary.incompleteProfileCount
+        + " подтверждённых записей профиль происхождения заполнен не полностью");
+    }
+    return parts.length
+      ? " Характер оснований: " + parts.join("; ") + ". Эти характеристики описывают источники и методы, но сами по себе не подтверждают истинность."
+      : "";
+  }
+
+  function frameAnswerText(text, epistemic, evidenceQuality) {
     const value = String(text || "").trim();
     if (!value) return "";
     const status = epistemic.status;
@@ -86,7 +123,7 @@
       return /^(?:судя по|имеющиеся сведения|несколько свидетельств)\b/iu.test(value)
         ? value : "Судя по имеющимся сведениям, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
     }
-    return value;
+    return value + describeEvidenceQuality(evidenceQuality);
   }
 
   function plan(result, options = {}) {
@@ -134,14 +171,15 @@
         reason: "verified-content-plan-ready-for-surface-realization",
         epistemicStatus: "verified",
         provenance: options.communicativePlan.grounding.factIds || [],
-        epistemicAssessment: epistemic
+        epistemicAssessment: epistemic,
+        evidenceQuality: answer.evidenceQuality || null
       }, options);
     }
 
     if (answerText && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty)) {
       return attachContentPlan({
         decision: "answer",
-        answerText: frameAnswerText(answerText, epistemic),
+        answerText: frameAnswerText(answerText, epistemic, answer.evidenceQuality),
         reason: evidence.reason || (epistemic.hasPartialGrounding ? "grounded-partial-answer"
           : epistemic.hasHypothesisGrounding ? "grounded-hypothesis-answer"
             : "knowledge-evidence-accepted-with-uncertainty"),

@@ -2075,7 +2075,7 @@
   }
 
 
-  async function researchArgumentationGaps(argumentationMap, gapAnalysis, research, question) {
+  async function researchArgumentationGaps(argumentationMap, gapAnalysis, research, question, answerSnapshot = null) {
     if (argumentationMap?.schema !== "knowcraft.argumentation-map"
       || !Array.isArray(gapAnalysis?.gaps) || !gapAnalysis.gaps.length || typeof fetch !== "function") {
       return { attempted: false, reason: "no-actionable-argumentation-gaps", steps: [] };
@@ -2085,6 +2085,12 @@
       revision: Number(argumentationMap.revision || 1),
       answerFactIds: [...(argumentationMap.answerFactIds || [])],
       gapSummary: { count: gapAnalysis.gaps.length, kinds: [...new Set(gapAnalysis.gaps.map(gap => gap.kind))] },
+      conclusion: {
+        text: String(answerSnapshot?.text || ""),
+        factProvenance: [...(answerSnapshot?.factProvenance || [])],
+        answerPlan: answerSnapshot?.answerPlan
+          ? JSON.parse(JSON.stringify(answerSnapshot.answerPlan)) : null
+      },
       nodes: (argumentationMap.nodes || []).slice(0, 160).map(node => ({ ...node })),
       edges: (argumentationMap.edges || []).slice(0, 320).map(edge => ({ ...edge }))
     };
@@ -2120,10 +2126,14 @@
         .map(id => nodeById.get(id)).filter(Boolean);
       const labels = [...new Set(targetNodes.map(node => String(node.label || "").trim())
         .filter(label => label && !/^Утверждение |^Основание /u.test(label)))].slice(0, 4);
-      const query = [...new Set([...(labels.length ? labels : [String(question || "").trim()]), ...group.terms])]
+      const missingRequirements = [...new Set(group.gaps.map(gap =>
+        String(gap.requiredToResolve || "").trim()).filter(Boolean))].slice(0, 2);
+      const query = [...new Set([...(labels.length ? labels : [String(question || "").trim()]),
+        ...missingRequirements, ...group.terms])]
         .filter(Boolean).join(" ").slice(0, 950);
       const step = { stage: group.stage, triggeredByGapIds: group.gaps.map(gap => gap.id),
-        targetNodeIds: [...new Set(group.gaps.flatMap(gap => gap.nodeIds || []))], query, status: "pending" };
+        targetNodeIds: [...new Set(group.gaps.flatMap(gap => gap.nodeIds || []))],
+        missingRequirements, query, status: "pending" };
       if (!query.trim()) { step.status = "skipped"; step.reason = "no-grounded-query-terms"; steps.push(step); continue; }
       try {
         const incoming = await queryGraph(query);

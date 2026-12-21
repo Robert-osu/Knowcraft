@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 153,
+  "version": 154,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1303,6 +1303,10 @@
     {
       "version": 144,
       "summary": "Promoted utterance-and-vocative after completing the Phr→Voc case path; mechanism ratio now 126/142."
+    },
+    {
+      "version": 145,
+      "summary": "Fixed nested QVP tense/polarity propagation; mechanism status remains partial, so overall completion ratio is unchanged."
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 147,
+  "version": 148,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3655,7 +3655,7 @@
       "id": "proper-name-inflection",
       "label": "Склонение личных имён, фамилий и географических названий",
       "status": "partial",
-      "evidence": "russian-grammar.js derives common masculine/feminine given names and surname classes; -ов/-ев/-ин/-ын forms preserve full surname stems (e.g. Сергеев → Сергеева), and common irregular given names Павел/Лев/Пётр have explicit overrides. Explicit forms override inference; foreign indeclinables and geographical names remain explicit-only."
+      "evidence": "russian-grammar.js derives common masculine/feminine given names and surname classes; -ов/-ев/-ин/-ын forms preserve full surname stems (e.g. Сергеев → Сергеева), and common irregular given names Павел/Лев/Пётр have explicit overrides. Explicit forms override inference; foreign indeclinables and geographical names remain explicit-only. Added productive feminine surname patterns -ова/-ева/-ина/-ына and adjectival -ая/-яя, including plural family forms; unsupported/indeclinable endings remain explicit-only."
     },
     {
       "id": "utterance-and-vocative",
@@ -4978,6 +4978,17 @@
       "summary": "Corrected Russian surface order in DetQuant: quantifier is realized before cardinal numeral, followed by ordinal material; inflection remains governed by the target NP features.",
       "limitations": [
         "Complex compound numeral declension and lexicalized quantifier exceptions remain incomplete; mechanism stays partial."
+      ]
+    },
+    {
+      "version": 148,
+      "modules": [
+        "Proper names",
+        "Feminine surname inflection"
+      ],
+      "summary": "Added regular feminine surname paradigms for -ова/-ева/-ина/-ына and adjectival -ая/-яя, including plural family forms; existing masculine surname and indeclinable rules remain unchanged.",
+      "limitations": [
+        "Foreign and irregular surnames still require explicit forms; this package does not infer geography-name paradigms."
       ]
     }
   ]

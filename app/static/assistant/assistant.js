@@ -189,35 +189,48 @@
       "semanticMessage", "knowledgeService", "semanticCore", "syntaxGenerator",
       "morphologyEngine", "gfRglAdapter", "commandExecutor"
     ];
-    const moduleStatus = Object.fromEntries(moduleNames.map(name => [
-      name, Boolean(root[name])
-    ]));
-    const environment = {
-      online: typeof navigator !== "undefined" ? navigator.onLine : null,
-      page: typeof location !== "undefined" ? location.pathname : null,
-      userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null
-    };
+    const missingModules = moduleNames.filter(name => !root[name]);
+    const latest = latestDiagnostic || {};
+    const analysis = latest.semanticAnalysis || null;
+    const lexical = analysis?.lexical || {};
+    const tokens = Array.isArray(lexical.tokens) ? lexical.tokens : [];
+    const conciseAnalysis = analysis ? {
+      correctedText: analysis.source?.text || latest.correctedText || null,
+      lexical: {
+        unknown: lexical.unknownTokenCount ?? 0,
+        ambiguous: lexical.ambiguousTokenCount ?? 0,
+        tokens: tokens.map(token => ({
+          word: token.surface,
+          unknown: Boolean(token.unknown),
+          candidates: (token.candidates || []).map(candidate =>
+            candidate.lemma + "/" + candidate.partOfSpeech
+          )
+        }))
+      },
+      syntax: analysis.syntax ? {
+        status: analysis.syntax.status,
+        reason: analysis.syntax.reason || undefined,
+        predicate: analysis.syntax.predicate?.lemma || undefined,
+        object: analysis.syntax.object?.lemma || undefined
+      } : null,
+      speechAct: analysis.discourse?.speechAct || null
+    } : null;
+    const failures = latest.failure || latest.semanticAnalysisError || latest.runtimeFailure || null;
     return [
-      "Knowcraft / Комплекс — диагностический отчёт",
-      "Инструкция: отправь этот текст целиком вместе с точной фразой, на которой возникла проблема.",
-      "Для нового отчёта воспроизведи ошибку один раз и снова выполни KnowcraftAssistant.getDiagnosticReport() в консоли браузера.",
-      "",
-      "Последние реплики:",
-      ...(diagnosticHistory.length
-        ? diagnosticHistory.map(turn => (turn.role === "user" ? "Пользователь: " : "Комплекс: ") + turn.text)
-        : ["(реплик пока нет)"]),
-      "",
-      "Состояние модулей:",
-      JSON.stringify(moduleStatus, null, 2),
-      "",
-      "Нефатальные ошибки и деградации:",
-      JSON.stringify(diagnosticWarnings, null, 2),
-      "",
-      "Среда:",
-      JSON.stringify(environment, null, 2),
-      "",
-      "Последний запрос и обработка:",
-      JSON.stringify(latestDiagnostic, null, 2)
+      "Knowcraft / Комплекс — краткий диагностический отчёт",
+      "Запрос: " + String(latest.question || "—"),
+      "Исправленный текст: " + String(latest.correctedText || conciseAnalysis?.correctedText || "—"),
+      "Этап: " + String(latest.stage || "—"),
+      "Отсутствующие модули: " + (missingModules.length ? missingModules.join(", ") : "нет"),
+      "Ошибки: " + (failures ? JSON.stringify(failures) : "нет"),
+      "Предупреждения: " + (diagnosticWarnings.length
+        ? JSON.stringify(diagnosticWarnings.map(item => ({
+            code: item.code, stage: item.stage, summary: item.summary,
+            technicalDetails: item.technicalDetails
+          })))
+        : "нет"),
+      "Семантический результат: " + (conciseAnalysis ? JSON.stringify(conciseAnalysis) : "нет"),
+      "Время обработки: " + String(latest.totalElapsedMs ?? "—") + " мс"
     ].join("\n");
   };
 
@@ -265,63 +278,30 @@
     const lexical = analysis?.lexical || {};
     const tokens = Array.isArray(lexical.tokens) ? lexical.tokens : [];
     const lines = [
-      "Результат текущего семантического этапа",
-      "Исправленный текст: " + String(analysis?.source?.text || "—"),
-      "Морфологический статус: " + String(lexical.status || "unknown"),
-      "Токенов: " + (lexical.tokenCount ?? tokens.length)
-        + "; неизвестных: " + (lexical.unknownTokenCount ?? 0)
-        + "; неоднозначных: " + (lexical.ambiguousTokenCount ?? 0),
-      "",
-      "Разбор слов:"
+      "Анализ: " + String(analysis?.source?.text || "—")
     ];
-
     for (const token of tokens) {
-      const candidates = (Array.isArray(token.candidates) ? token.candidates : []).map(candidate => {
-        const gf = candidate.gf?.category
-          ? "GF " + candidate.gf.category
-          : "GF-узел не построен";
-        const features = candidate.features && Object.keys(candidate.features).length
-          ? " [" + Object.entries(candidate.features).map(([key, value]) => key + "=" + value).join(", ") + "]"
-          : "";
-        return candidate.lemma + " (" + candidate.partOfSpeech + "; " + gf + ")" + features;
-      });
-      const flags = [
-        token.unknown ? "неизвестное слово" : "",
-        token.ambiguous ? "неоднозначно" : ""
-      ].filter(Boolean);
+      const candidates = (token.candidates || []).map(candidate =>
+        candidate.lemma + "/" + candidate.partOfSpeech
+      );
       lines.push(
-        (token.index + 1) + ". «" + token.surface + "»"
-        + (flags.length ? " — " + flags.join(", ") : "")
-        + (candidates.length ? ": " + candidates.join(" | ") : ": вариантов нет")
+        token.surface + ": "
+        + (token.unknown ? "не распознано" : candidates.join(" | ") || "нет вариантов")
       );
     }
-
-    const discourse = analysis?.discourse || {};
-    if (discourse.speechAct) {
-      lines.push("", "Речевой акт: " + String(discourse.speechAct)
-        + " (" + String(discourse.status || "unknown") + ")");
-    }
-
     const syntax = analysis?.syntax || {};
-    lines.push("", "Синтаксическая структура: " + String(syntax.status || "unknown"));
     if (syntax.status === "built") {
       lines.push(
-        "GF-конструкция: " + String(syntax.category || "—"),
-        "Тип разбора: " + String(syntax.scope || "—"),
-        "Глагол: " + String(syntax.predicate?.lemma || "—")
-          + "; наклонение: " + String(syntax.predicate?.mood || "—"),
-        "Объект: " + String(syntax.object?.lemma || "—")
-          + "; падеж: " + String(syntax.object?.grammaticalCase || "—")
+        "Структура: " + String(syntax.predicate?.lemma || "—")
+          + " → " + String(syntax.object?.lemma || "—")
       );
-    } else {
-      lines.push(String(syntax.reason || "Целостное дерево предложения пока не построено."));
+    } else if (syntax.status) {
+      lines.push("Структура: " + String(syntax.status));
     }
-    lines.push(
-      "",
-      syntax.status === "built"
-        ? "Для этой конструкции построен GF-узел высказывания; общий синтаксический разбор произвольных предложений ещё не подключён."
-        : "Это промежуточный результат: сейчас построены морфологические варианты и отдельные GF-узлы, но не дерево всего предложения."
-    );
+    const speechAct = analysis?.discourse?.speechAct;
+    if (speechAct) lines.push("Намерение: " + String(speechAct));
+    const unknown = Number(lexical.unknownTokenCount || 0);
+    if (unknown) lines.push("Неизвестных слов: " + unknown);
     return lines.join("\n");
   }
 

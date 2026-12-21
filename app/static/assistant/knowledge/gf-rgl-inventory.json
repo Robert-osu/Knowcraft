@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 188,
+  "version": 189,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5387,6 +5387,10 @@
       "limitations": [
         "Only ten of 52 current nouns have source-backed explicit stressSchema metadata; remaining lexical stress assignments and orthographic accent rendering are intentionally not guessed."
       ]
+    },
+    {
+      "version": 179,
+      "correction": "Rewrote stress-map validation as explicit loops after static syntax QA detected a missing parenthesis; validation semantics are unchanged."
     }
   ]
 }

@@ -181,6 +181,16 @@
     }
     if (node.type === "not") return collectProofClaims(node.child, output);
     if (node.type === "causal") {
+      const evidence = node.fact_evidence || {};
+      if (node.fact_id) output.push({
+        factId: node.fact_id,
+        predicate: evidence.predicate || "causes",
+        subject: evidence.subject || null,
+        object: evidence.object || null,
+        epistemicStatus: evidence.status || (node.truth === "true" ? "verified" : "unknown"),
+        source: evidence.source || null,
+        causalLink: true
+      });
       collectProofClaims(node.cause, output);
       collectProofClaims(node.effect, output);
       return output;
@@ -212,10 +222,13 @@
       return child ? { kind: "negation-proposition", child } : null;
     }
     if (node.type === "causal") {
+      const relationFactId = node.fact_id || null;
+      const relationClaim = relationFactId ? claimsById.get(relationFactId) : null;
       const cause = buildTypedProofTree(node.cause, claimsById);
       const effect = buildTypedProofTree(node.effect, claimsById);
-      return cause && effect
-        ? { kind: "causal-proposition", cause, effect, marker: "потому что" }
+      return cause && effect && relationClaim?.causalLink === true
+        && relationClaim.epistemicStatus === "verified"
+        ? { kind: "causal-proposition", cause, effect, marker: "потому что", relationFactId }
         : null;
     }
     if (node.type !== "and" && node.type !== "or") return null;
@@ -277,6 +290,7 @@
     const propositions = proofClaims
       .filter(claim => claim.epistemicStatus === "verified"
         && claim.factId
+        && !claim.causalLink
         && claim.subject && typeof claim.subject === "object"
         && claim.object && typeof claim.object === "object"
         && claim.subject.id && claim.subject.name
@@ -290,7 +304,19 @@
         polarity: "positive",
         factId: claim.factId
       }));
-    const representedFactIds = [...new Set(propositions.map(item => item.factId))];
+    function collectTypedTreeFactIds(node, output = []) {
+      if (!node || typeof node !== "object") return [...new Set(output)];
+      if (node.kind === "relation-proposition" && node.factId) output.push(node.factId);
+      if (node.kind === "causal-proposition" && node.relationFactId) output.push(node.relationFactId);
+      if (node.kind === "negation-proposition") collectTypedTreeFactIds(node.child, output);
+      if (Array.isArray(node.children)) node.children.forEach(child => collectTypedTreeFactIds(child, output));
+      if (node.kind === "causal-proposition") {
+        collectTypedTreeFactIds(node.cause, output);
+        collectTypedTreeFactIds(node.effect, output);
+      }
+      return [...new Set(output)];
+    }
+    const representedFactIds = collectTypedTreeFactIds(propositionTree);
     const propositionCoverage = {
       expectedFactIds: verifiedProofFactIds,
       representedFactIds,

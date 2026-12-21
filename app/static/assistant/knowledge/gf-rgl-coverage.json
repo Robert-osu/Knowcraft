@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 150,
+  "version": 151,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,9 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 124,
-      "partial": 18,
-      "missing": 0,
-      "weightedPercent": 93.66
+      "implemented": 127,
+      "partial": 15,
+      "weightedPercent": 94.72
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1291,6 +1290,10 @@
     {
       "version": 141,
       "summary": "Promoted FunRP relative pronoun composition after full который inflection and preposition agreement; mechanism ratio now 124/142."
+    },
+    {
+      "version": 142,
+      "summary": "Promoted AdvSlash, UseSlash and SSubjS after preserving modifiers through slash reconstruction and realizing subordinate sentences with typed punctuation; mechanism ratio now 127/142."
     }
   ]
 }

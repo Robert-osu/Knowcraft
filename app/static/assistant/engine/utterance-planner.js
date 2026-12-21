@@ -476,6 +476,7 @@
       return grammar.mkConjS(structures, tree.operator === "and" ? "и" : "или");
     }
     if (tree.kind === "causal-proposition") {
+      if (tree.marker !== "потому что") return null;
       const cause = await buildPropositionTreeStructure(tree.cause, options);
       const effect = await buildPropositionTreeStructure(tree.effect, options);
       if (cause?.category !== "S" || effect?.category !== "S"

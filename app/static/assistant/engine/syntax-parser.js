@@ -463,13 +463,16 @@
           const allomorph = expected.includes("в") && prep === "во"
             || expected.includes("с") && prep === "со"
             || expected.includes("о") && prep === "об";
-          return (PREPOSITIONS[prep] || []).includes(requiredCase) && prepIndex > verbIndex
-            && (!expected.length || expected.includes(prep) || allomorph);
+          const availablePreposition=prepIndex>=0&&!consumed.has(prepIndex)
+            &&(!subject||prepIndex<subject.start||prepIndex>subject.end);
+          return availablePreposition&&(PREPOSITIONS[prep]||[]).includes(requiredCase)
+            &&(!expected.length||expected.includes(prep)||allomorph);
         })
-        .sort((left, right) => {
-          const leftAfter = left.start > verbIndex, rightAfter = right.start > verbIndex;
-          if (leftAfter !== rightAfter) return leftAfter ? -1 : 1;
-          return Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex) || right.score - left.score;
+        .sort((left,right)=>{
+          const leftPrep=left.start-1,rightPrep=right.start-1;
+          const leftAfter=leftPrep>verbIndex,rightAfter=rightPrep>verbIndex;
+          if(leftAfter!==rightAfter)return leftAfter?-1:1;
+          return Math.abs(leftPrep-verbIndex)-Math.abs(rightPrep-verbIndex)||right.score-left.score;
         });
       for (const selected of choices) {
         const nextConsumed = new Set(consumed);

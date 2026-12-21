@@ -88,7 +88,16 @@
       const infinitive = await realizeVerbPhrase({
         ...complement, features: { ...(complement.features || {}), mood: "infinitive" }
       }, agreement);
-      return infinitive ? vp.impersonalModal + " " + infinitive : null;
+      if (!infinitive) return null;
+      const adverbials = [];
+      for (const adverbial of vp.adverbials || []) {
+        const realized = adverbial?.category === "PP"
+          ? await grammar.realizePP(adverbial)
+          : await realizeAdverb(adverbial);
+        if (!realized) return null;
+        adverbials.push(realized);
+      }
+      return [...adverbials, vp.impersonalModal, infinitive].join(" ");
     }
     const requestedAnteriority=vp.features?.anteriority==="anterior";
     if(vp.copulaOnly){

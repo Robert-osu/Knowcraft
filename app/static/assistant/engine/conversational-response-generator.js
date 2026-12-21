@@ -463,7 +463,7 @@
           addArgumentEdge({
             fromFactId: link.fromFactId,
             toFactId: link.toFactId,
-            type: link.explicitCausal ? "explicit-causal-relation" : "shared-concept-context",
+            type: "shared-concept-context",
             sharedConceptId: link.sharedConceptId,
             topology: link.topology,
             leftPredicate: link.leftRelation.predicate,
@@ -471,19 +471,16 @@
             inferentialForce: "none"
           });
         }
-        for (const item of selected) {
-          if (item.fact.predicate !== "causes") continue;
-          const target = selected.find(candidate => candidate.fact.subject.id === item.fact.subject.id
-            && candidate.fact.id !== item.fact.id);
-          if (target) addArgumentEdge({
-            fromFactId: item.fact.id,
-            toFactId: target.fact.id,
-            type: "explicit-causal-relation",
-            predicate: "causes",
-            direction: "subject-to-effect",
-            basis: "verified-explicit-causes-fact"
-          });
-        }
+        const explicitCausalClaims = selected.filter(item =>
+          item.fact.predicate === "causes"
+          && relationDefinitions.causes?.meaning === "causal_relation"
+        ).map(item => ({
+          factId: item.fact.id,
+          causeEventId: item.fact.subject.id,
+          effectEventId: item.fact.object.id,
+          status: "verified-explicit-causal-claim",
+          proofContract: relationDefinitions.causes?.proofContract || null
+        }));
         const argumentation = {
           schema: "knowcraft.dialogue-argument-structure",
           version: 1,
@@ -491,6 +488,7 @@
           thesis: null,
           nodes: argumentNodes,
           edges: argumentEdges,
+          explicitCausalClaims,
           entryBasis: [...selectedEntries.values()].map(entry => ({
             entryId: entry.id,
             verification: entry.verification?.status || "unknown",
@@ -509,7 +507,7 @@
             refutationCount: argumentEdges.filter(edge => edge.type === "explicit-refutation").length,
             contradictionCount: argumentEdges.filter(edge => edge.type === "explicit-contradiction").length,
             competingValueCount: argumentEdges.filter(edge => edge.type === "competing-values").length,
-            causalCount: argumentEdges.filter(edge => edge.type === "explicit-causal-relation").length,
+            causalCount: explicitCausalClaims.length,
             contextLinkCount: argumentEdges.filter(edge => edge.type === "shared-concept-context").length
           }
         };

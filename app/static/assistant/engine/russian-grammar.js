@@ -1248,6 +1248,11 @@ function mkDet(lemma, options = {}) {
     return [pp.phrase?.negativePolarity ? "ни" : "", preposition, governed].filter(Boolean).join(" ");
   }
 
+  function mkInterj(text) {
+    if (!text) return null;
+    return node("Interj", { text: String(text) });
+  }
+
   function mkAdv(text) {
     if (!text) return null;
     return node("Adv", { text: String(text) });
@@ -2838,7 +2843,7 @@ function mkDet(lemma, options = {}) {
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation, interpretAdverbialClause,
     resolveComparisonRelation, resolveResultRelation,
     mkTense, mkAnteriority, mkTTAnt, mkPolarity, mkImpersCl, mkGenericCl, mkCleftNP, mkCleftAdv, mkExistNP, mkExistIP, mkExistNPAdv, mkExistIPAdv, mkProgrVP, mkImpPl1, mkImpP3, mkSelfAdvVP, mkSelfAdVVP, mkSelfNP,
-    mkUttS, mkUttQS, mkUttImp, mkUttIP, mkUttIAdv, mkUttNP, mkUttAdv, mkUttVP, mkUttCN, mkUttCard, mkUttAP, mkUttInterj, mkNoPConj, mkPConjConj, mkNoVoc, mkVocNP, mkPhrUtt, mkTEmpty, mkTFullStop, mkTQuestMark, mkTExclMark,
+    mkInterj, mkUttS, mkUttQS, mkUttImp, mkUttIP, mkUttIAdv, mkUttNP, mkUttAdv, mkUttVP, mkUttCN, mkUttCard, mkUttAP, mkUttInterj, mkNoPConj, mkPConjConj, mkNoVoc, mkVocNP, mkPhrUtt, mkTEmpty, mkTFullStop, mkTQuestMark, mkTExclMark,
     realizeNP, realizePP
   });
 })();

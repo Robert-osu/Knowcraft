@@ -185,7 +185,9 @@
       content: {
         kind: contentKind,
         claims,
-        sourceType: dialogueClaim ? (dialogueClaim.source?.type || "dialogue-user-claim") : "knowledge-graph-or-registry",
+        sourceType: dialogueClaim ? (dialogueClaim.source?.type || "dialogue-user-claim")
+          : verifiedEntrySource ? "verified-knowledge-entry"
+            : verifiedRuntimeSource ? "live-runtime-snapshot" : "knowledge-graph-or-registry",
         answerPlanType: answerPlan.type || (answerPlan.proofTree ? "logical-proof"
           : assertions.length ? "graph-assertions"
             : answerPlan.epistemicStatus ? "epistemic-claim" : "fact-references"),

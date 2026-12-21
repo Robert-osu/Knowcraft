@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 55,
+  "version": 56,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=40",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -627,6 +627,14 @@
         "Only listed verb frames are available; lexical valency remains a small curated subset of Russian.",
         "Nested complement recursion is bounded; complex multiple-object infinitives, control/raising distinctions and indirect speech remain partial."
       ]
+    },
+    {
+      "version": 56,
+      "modules": [
+        "Runtime asset versions / verb valency dictionary"
+      ],
+      "summary": "Aligned the assistant's dynamically loaded GF/RGL adapter URL with adapter VERSION 36 and synchronized the valency dictionary's internal version with its cache URL. This prevents the browser from retaining an older adapter or valency table after the parser package update.",
+      "limitations": []
     }
   ]
 }

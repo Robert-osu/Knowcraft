@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 233,
+  "version": 234,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5878,6 +5878,16 @@
       "summary": "Added fixed stem stress A for книга, практика, механика, факт using dictionary declension tables.",
       "limitations": [
         "Lexical stress annotation remains incomplete."
+      ]
+    },
+    {
+      "version": 224,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Added fixed stem stress A for помощник, инструмент, помощь from dictionary paradigms.",
+      "limitations": [
+        "Other lexical stress annotations remain incomplete."
       ]
     }
   ]

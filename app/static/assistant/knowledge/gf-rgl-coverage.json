@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 242,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=132",
+  "version": 243,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=133",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -137,7 +137,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 74,
       "lexiconEntries": 175,
-      "lexiconVersion": 64,
+      "lexiconVersion": 65,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -1699,6 +1699,16 @@
       "limitations": [
         "Mechanism remains partial."
       ]
+    },
+    {
+      "version": 224,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Added three fixed-stem-stress noun annotations.",
+      "limitations": [
+        "Mechanism remains partial."
+      ]
     }
   ],
   "auditCorrections": [
@@ -1749,6 +1759,10 @@
     {
       "version": 202,
       "summary": "Package 223 extends noun stress annotations."
+    },
+    {
+      "version": 203,
+      "summary": "Package 224 extends dictionary-backed noun stress annotations."
     }
   ]
 }

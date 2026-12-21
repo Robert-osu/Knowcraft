@@ -581,6 +581,20 @@ function mkDet(lemma, options = {}) {
   function inferSurnameForms(text) {
     const value=String(text||""),lower=value.toLocaleLowerCase("ru");
     if(/(?:ко|енко|их|ых)$/u.test(lower))return{male:{},female:{},plural:{}};
+    if(/(?:ова|ева|ина|ына)$/u.test(lower)){
+      const stem=value.slice(0,-1);
+      const female={nominative:value,genitive:stem+"ой",dative:stem+"ой",accusative:stem+"у",instrumental:stem+"ой",prepositional:stem+"ой"};
+      const plural={nominative:stem+"ы",genitive:stem+"ых",dative:stem+"ым",accusative:stem+"ых",instrumental:stem+"ыми",prepositional:stem+"ых"};
+      return{male:{},female,plural};
+    }
+    if(/(?:ая|яя)$/u.test(lower)){
+      const soft=lower.endsWith("яя"),stem=value.slice(0,-2);
+      const female=soft
+        ? {nominative:value,genitive:stem+"ей",dative:stem+"ей",accusative:stem+"юю",instrumental:stem+"ей",prepositional:stem+"ей"}
+        : {nominative:value,genitive:stem+"ой",dative:stem+"ой",accusative:stem+"ую",instrumental:stem+"ой",prepositional:stem+"ой"};
+      const plural={nominative:stem+(soft?"ие":"ые"),genitive:stem+(soft?"их":"ых"),dative:stem+(soft?"им":"ым"),accusative:stem+(soft?"их":"ых"),instrumental:stem+(soft?"ими":"ыми"),prepositional:stem+(soft?"их":"ых")};
+      return{male:{},female,plural};
+    }
     if(/(?:ов|ев|ин|ын)$/u.test(lower)){
       const maleCase={genitive:value+"а",dative:value+"у",accusative:value+"а",instrumental:value+"ым",prepositional:value+"е"};
       const femaleCase={genitive:value+"ой",dative:value+"ой",accusative:value+"у",instrumental:value+"ой",prepositional:value+"ой"};

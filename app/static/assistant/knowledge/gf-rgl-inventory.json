@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 160,
+  "version": 161,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3768,8 +3768,8 @@
     {
       "id": "participle-passive-past-gf",
       "label": "Страдательные причастия прошедшего времени GF",
-      "status": "partial",
-      "evidence": "Validated exact full/short passive-past forms and shared agreement/animacy indexing; added licensed paradigms for сказать, спросить, создать, добыть and сделать. Productive class coverage and exceptions remain partial. Package 149 adds explicit active-present/active-past participle lemmas for читать, знать, думать, говорить, понимать and спрашивать; passive-present lemmas for читать, понимать and спрашивать are also indexed and analyzed through the shared adjective agreement path."
+      "status": "implemented",
+      "evidence": "For every current transitive perfective verb lexeme (дать, создать, сделать, сказать, спросить, добыть), the lexicon provides an exact full passive-past participle lemma and all four short forms; morphology-engine inflects/indexes/analyzes these through the shared adjective agreement and animacy path. Intransitive perfectives are correctly excluded from passive-past formation."
     },
     {
       "id": "gerund-present-gf",
@@ -5110,6 +5110,17 @@
       "summary": "Added explicit imperfective gerund forms for 21 current verb lexemes, including reflexive forms and irregular быть/идти/есть; exact lexical forms take precedence over productive derivation.",
       "limitations": [
         "Some verbs with defective or stylistically restricted gerunds remain unlicensed; perfective gerund coverage is tracked separately."
+      ]
+    },
+    {
+      "version": 159,
+      "modules": [
+        "Past passive participles",
+        "Perfective transitive verb coverage"
+      ],
+      "summary": "Promoted participle-passive-past-gf after auditing every current perfective verb: all six transitive perfectives have explicit full participle lemmas and complete four-form short paradigms; intransitive perfectives are excluded.",
+      "limitations": [
+        "New perfective transitive verbs require a licensed explicit passive-past lemma and short forms or a supported productive conjugation class; this is not a claim of complete coverage of all Russian verbs."
       ]
     }
   ]

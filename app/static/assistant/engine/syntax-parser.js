@@ -570,7 +570,7 @@
             ? { ...subject.tree, agreement: { ...subject.tree.agreement, gender: null },
                 features: { ...subject.tree.features, gender: null }, animate: true }
             : subject.tree;
-          const clause = grammar.mkCl(subjectTree, vpResult.tree, { punctuation: /[?？]\\s*$/u.test(lattice.source) ? "?" : "." });
+          const clause = grammar.mkCl(subjectTree, vpResult.tree, { punctuation: /[?？]\s*$/u.test(lattice.source) ? "?" : "." });
           if (!clause) continue;
           const tense = grammar.mkTense(selectTenseName(reading.features?.tense));
           const anteriority = grammar.mkAnteriority("ASimul");
@@ -578,7 +578,7 @@
           const polarity = grammar.mkPolarity("PPos");
           let tree = temp && polarity ? grammar.mkUseCl(temp, polarity, clause) : null;
           if (!tree) continue;
-          if (/[?？]\\s*$/u.test(lattice.source)) {
+          if (/[?？]\s*$/u.test(lattice.source)) {
             const question = grammar.mkQuestCl(clause);
             tree = question && temp && polarity ? grammar.mkUseQCl(temp, polarity, question) : null;
             if (!tree) continue;

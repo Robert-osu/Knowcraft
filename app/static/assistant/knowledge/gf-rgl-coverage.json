@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 116,
+  "version": 117,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 84,
-      "partial": 58,
+      "implemented": 85,
+      "partial": 57,
       "missing": 0,
-      "weightedPercent": 79.58
+      "weightedPercent": 79.93
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -150,7 +150,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 65,
       "lexiconEntries": 127,
-      "lexiconVersion": 42,
+      "lexiconVersion": 43,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -245,7 +245,8 @@
         "separate after-preposition allomorphs for third-person pronouns",
         "generation, lexical indexing and feature analysis of pronoun forms"
       ],
-      "nounEntriesTotal": 46
+      "nounEntriesTotal": 46,
+      "nounEntriesWithExplicitAnimacy": 46
     }
   },
   "constructorBridge": {
@@ -1133,6 +1134,10 @@
     {
       "version": 113,
       "summary": "Promoted adjective agreement after complete current-lexicon paradigms and ambiguity-safe animacy analysis; mechanism ratio now 84/142."
+    },
+    {
+      "version": 114,
+      "summary": "Promoted noun gender/number/animacy after all 46 noun lexemes had validated explicit animacy and analysis metadata; mechanism ratio now 85/142."
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 246,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=136",
+  "version": 247,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=137",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1739,6 +1739,17 @@
       "limitations": [
         "Год has competing plural paradigms and suppletive лет; stress annotation remains unresolved."
       ]
+    },
+    {
+      "version": 228,
+      "modules": [
+        "Lexical lattice",
+        "Russian syntax parser"
+      ],
+      "summary": "Preserve comma tokens in lexical lattice and original source punctuation in clause slices.",
+      "limitations": [
+        "Parser remains bounded; full syntactic parsing is not complete."
+      ]
     }
   ],
   "auditCorrections": [
@@ -1805,6 +1816,10 @@
     {
       "version": 206,
       "summary": "Package 227 annotates лес with C; 140/142 mechanisms remain implemented."
+    },
+    {
+      "version": 207,
+      "summary": "Package 228 fixes missing comma tokens at the morphology/parser boundary; mechanism coverage remains 140/142."
     }
   ]
 }

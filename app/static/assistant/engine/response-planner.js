@@ -27,8 +27,9 @@
     const conflicts = Array.isArray(plan.conflicts) ? plan.conflicts : [];
     const knownParts = Number.isFinite(answer.knownParts) ? answer.knownParts : 0;
     const unknownParts = Number.isFinite(answer.unknownParts) ? answer.unknownParts : 0;
-    const defaultAssertionStatus = answer.validation?.status === "verified" && provenance.length > 0 ? "verified" : "unknown";
-    const statuses = assertions.map(item => item.epistemicStatus || item.status || defaultAssertionStatus);
+    const statuses = assertions.map(item => item.epistemicStatus || item.status
+      || (answer.validation?.status === "verified" && item.factId && provenance.includes(item.factId)
+        ? "verified" : "unknown"));
     const supported = statuses.some(status => status === "supported");
     const attributed = statuses.some(status => status === "attributed");
     const conflicting = statuses.some(status => status === "conflicting") || conflicts.length > 0;

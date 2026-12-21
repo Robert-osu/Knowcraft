@@ -437,8 +437,16 @@
         return;
       }
       if (frame.category === "AP") {
-        const adjectiveIndexes = tokens.map((_, index) => index).filter(index => index > verbIndex
-          && candidateSets[index].some(item => item.partOfSpeech === "adjective") && !consumed.has(index));
+        const adjectiveIndexes=tokens.map((_,index)=>index).filter(index=>index!==verbIndex
+          &&candidateSets[index].some(item=>item.partOfSpeech==="adjective")
+          &&!consumed.has(index)&&(!subject||!overlaps({start:index,end:index},subject.start,subject.end))
+          &&!nps.some(np=>np.start<=index&&np.end>=index
+            &&!Array.from({length:np.end-np.start+1},(_,offset)=>np.start+offset).some(tokenIndex=>consumed.has(tokenIndex))))
+          .sort((left,right)=>{
+            const leftAfter=left>verbIndex,rightAfter=right>verbIndex;
+            if(leftAfter!==rightAfter)return leftAfter?-1:1;
+            return Math.abs(left-verbIndex)-Math.abs(right-verbIndex);
+          });
         for (const adjectiveIndex of adjectiveIndexes) {
           const adjectiveReadings = candidateSets[adjectiveIndex].filter(item => item.partOfSpeech === "adjective");
           for (const adjective of adjectiveReadings) {

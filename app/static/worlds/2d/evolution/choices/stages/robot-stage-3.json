@@ -1,0 +1,52 @@
+{
+  "id": "robot-stage-3",
+  "stage_number": 3,
+  "shared_stage_id": "robot-stage-3",
+  "applies_to_forms": [
+    "current-explorer",
+    "cube-robot"
+  ],
+  "title": "Третья общая эволюция",
+  "description": "Общий выбор направления развития передвижения или стабилизации. Этап одинаков для круглого и квадратного роботов и не зависит от предыдущих выборов.",
+  "options": [
+    {
+      "id": "shared-mobility",
+      "name": "Мобильность",
+      "description": "Улучшенные приводы и управление движением повышают скорость передвижения робота.",
+      "image": null,
+      "image_alt": "Концепция улучшенных приводов и системы передвижения робота",
+      "status": "КОНЦЕПЦИЯ",
+      "available": true,
+      "target_evolution_id": "shared-mobility",
+      "shared_direction_id": "movement_speed",
+      "effects": [
+        "movement_speed"
+      ],
+      "directions": [
+        "мобильность",
+        "исследование"
+      ]
+    },
+    {
+      "id": "shared-stabilization",
+      "name": "Стабилизация",
+      "description": "Система компенсирует вибрации и удерживает робота в устойчивом рабочем положении, повышая точность действий.",
+      "image": null,
+      "image_alt": "Концепция системы стабилизации корпуса и компенсации вибраций",
+      "status": "КОНЦЕПЦИЯ",
+      "available": true,
+      "target_evolution_id": "shared-stabilization",
+      "shared_direction_id": "precision",
+      "effects": [
+        "precision"
+      ],
+      "directions": [
+        "стабилизация",
+        "точность",
+        "тяжёлая работа"
+      ]
+    }
+  ],
+  "selection_limit": 1,
+  "confirm_label": "Подтвердить выбор"
+}

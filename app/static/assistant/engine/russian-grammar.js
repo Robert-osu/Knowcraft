@@ -2116,23 +2116,27 @@ function mkDet(lemma, options = {}) {
         });
       if (!adjective) return null;
       if (phrase.cn) {
-        const nounCase = howMany ? "genitive" : targetCase;
-        const nounNumber = howMany ? "plural" : agreement.number;
+        const nounCase=howMany&&["nominative","accusative"].includes(targetCase)?"genitive":targetCase;
+        const nounNumber=howMany?"plural":agreement.number;
         const nounPhrase = mkNP(phrase.cn, { grammaticalCase: nounCase, number: nounNumber, gender: agreement.gender });
         const noun = nounPhrase ? await realizeNP(nounPhrase, nounCase) : null;
         if (!noun) return null;
-        const generated=renderRussianCardinal(Number(numeral?.value),agreement.gender||"masculine"),masculineGenerated=renderRussianCardinal(Number(numeral?.value),"masculine");
-        const custom=numeral?.surface&&numeral.surface!==generated&&numeral.surface!==masculineGenerated?numeral.surface:null;
-        const numberForm=howMany?"":numeral?.forms?.[targetCase]||(custom&&/^\d+(?:[.,]\d+)?$/u.test(custom)?custom:custom&&["nominative","accusative"].includes(targetCase)?custom:custom?null:renderRussianCardinalInflected(Number(numeral?.value),agreement.gender||"masculine",targetCase,phrase.animate&&targetCase==="accusative"));
-        if(!howMany&&!numberForm)return null;
-        const number=numberForm&&numeral?.value!==1?numberForm:"";
+        const hasNumericValue=numeral?.value!=null;
+        const generated=hasNumericValue?renderRussianCardinal(Number(numeral.value),agreement.gender||"masculine"):null;
+        const masculineGenerated=hasNumericValue?renderRussianCardinal(Number(numeral.value),"masculine"):null;
+        const custom=hasNumericValue&&numeral.surface&&numeral.surface!==generated&&numeral.surface!==masculineGenerated?numeral.surface:null;
+        const numberForm=howMany||!hasNumericValue?"":numeral.forms?.[targetCase]||(custom&&/^\d+(?:[.,]\d+)?$/u.test(custom)?custom:custom&&["nominative","accusative"].includes(targetCase)?custom:custom?null:renderRussianCardinalInflected(Number(numeral.value),agreement.gender||"masculine",targetCase,phrase.animate&&targetCase==="accusative"));
+        if(!howMany&&hasNumericValue&&!numberForm)return null;
+        const number=numberForm&&Number(numeral.value)!==1?numberForm:"";
         result = [adjective,number,noun].filter(Boolean).join(" ");
       } else {
-        const generated=renderRussianCardinal(Number(numeral?.value),agreement.gender||"masculine"),masculineGenerated=renderRussianCardinal(Number(numeral?.value),"masculine");
-        const custom=numeral?.surface&&numeral.surface!==generated&&numeral.surface!==masculineGenerated?numeral.surface:null;
-        const numberForm=howMany?"":numeral?.forms?.[targetCase]||(custom&&/^\d+(?:[.,]\d+)?$/u.test(custom)?custom:custom&&["nominative","accusative"].includes(targetCase)?custom:custom?null:renderRussianCardinalInflected(Number(numeral?.value),agreement.gender||"masculine",targetCase,phrase.animate&&targetCase==="accusative"));
-        if(!howMany&&!numberForm)return null;
-        const number=numberForm&&numeral?.value!==1?numberForm:"";
+        const hasNumericValue=numeral?.value!=null;
+        const generated=hasNumericValue?renderRussianCardinal(Number(numeral.value),agreement.gender||"masculine"):null;
+        const masculineGenerated=hasNumericValue?renderRussianCardinal(Number(numeral.value),"masculine"):null;
+        const custom=hasNumericValue&&numeral.surface&&numeral.surface!==generated&&numeral.surface!==masculineGenerated?numeral.surface:null;
+        const numberForm=howMany||!hasNumericValue?"":numeral.forms?.[targetCase]||(custom&&/^\d+(?:[.,]\d+)?$/u.test(custom)?custom:custom&&["nominative","accusative"].includes(targetCase)?custom:custom?null:renderRussianCardinalInflected(Number(numeral.value),agreement.gender||"masculine",targetCase,phrase.animate&&targetCase==="accusative"));
+        if(!howMany&&hasNumericValue&&!numberForm)return null;
+        const number=numberForm&&Number(numeral.value)!==1?numberForm:"";
         result = [adjective,number].filter(Boolean).join(" ");
       }
     }

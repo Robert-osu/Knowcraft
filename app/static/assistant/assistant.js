@@ -505,7 +505,7 @@
         const gapResearch = await root.knowledgeService.researchArgumentationGaps(
           argumentationMap, initialGapAnalysis,
           result.knowledgeAnswer.research || (result.knowledgeAnswer.research = { steps: [] }),
-          correctedText
+          correctedText, result.knowledgeAnswer
         );
         if (!isCurrent()) return;
         const discoveredFactIds = gapResearch?.addedFactIds || [];

@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 208,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=98",
+  "version": 209,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=99",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1507,6 +1507,10 @@
     {
       "version": 189,
       "summary": "Finite and infinitive NP frame matching now accepts modeled Russian preposition allomorphs во/со/об for licensed в/с/о frames; aggregate mechanism coverage is unchanged."
+    },
+    {
+      "version": 190,
+      "summary": "Prepositional-wh extraction now recognizes the same modeled Russian preposition allomorphs as ordinary NP complement matching; aggregate mechanism coverage is unchanged."
     }
   ],
   "auditCorrections": [

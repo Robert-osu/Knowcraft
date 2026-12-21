@@ -51,18 +51,16 @@
   versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=syntax-lattice-9");
   versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=russian-grammar-66");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-48");
-  versionedScripts.push("/static/assistant/engine/syntax-parser.js?v=syntax-parser-11");
   versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=utterance-planner-5");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-35");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-6");
-  versionedScripts.push("/static/assistant/engine/command-router.js?v=command-router-2");
-  versionedScripts.push("/static/assistant/engine/intent-classifier.js?v=assistant-engine-49");
   versionedScripts.push("/static/assistant/engine/semantic-message.js?v=semantic-message-5");
   versionedScripts.push("/static/assistant/engine/logic-language.js?v=logic-language-2");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-13");
+  versionedScripts.push("/static/assistant/engine/semantic-core.js?v=1");
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=assistant-help-realization-3");
@@ -104,7 +102,7 @@
           }
           await assistant.gfRglAdapterReady;
           const requiredModules = [
-            "semanticMessage", "knowledgeService", "syntaxParser",
+            "semanticMessage", "knowledgeService", "semanticCore",
             "syntaxGenerator", "morphologyEngine", "gfRglAdapter",
             "commandExecutor"
           ];

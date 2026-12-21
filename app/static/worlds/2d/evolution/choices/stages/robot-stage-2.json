@@ -2,7 +2,10 @@
   "id": "robot-stage-2",
   "stage_number": 2,
   "shared_stage_id": "robot-stage-2",
-  "applies_to_forms": ["current-explorer", "cube-robot"],
+  "applies_to_forms": [
+    "current-explorer",
+    "cube-robot"
+  ],
   "title": "Вторая общая эволюция",
   "description": "После первой эволюции игрок выбирает одно из двух общих направлений физического развития робота: Защита или Грузоподъёмность. Этап одинаков для круглого и квадратного роботов и не зависит от выбранного на первом этапе направления.",
   "options": [
@@ -15,7 +18,15 @@
       "status": "КОНЦЕПЦИЯ",
       "available": true,
       "target_evolution_id": "robot-defense",
-      "shared_direction_id": "defence"
+      "shared_direction_id": "defence",
+      "effects": [
+        "durability",
+        "environmental_resistance"
+      ],
+      "directions": [
+        "защита",
+        "тяжёлая конструкция"
+      ]
     },
     {
       "id": "robot-cargo-capacity",
@@ -26,7 +37,14 @@
       "status": "КОНЦЕПЦИЯ",
       "available": true,
       "target_evolution_id": "robot-cargo-capacity",
-      "shared_direction_id": "cargo_capacity"
+      "shared_direction_id": "cargo_capacity",
+      "effects": [
+        "cargo_capacity"
+      ],
+      "directions": [
+        "логистика",
+        "тяжёлая нагрузка"
+      ]
     }
   ],
   "selection_limit": 1,

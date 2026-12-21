@@ -645,6 +645,10 @@ function mkDet(lemma, options = {}) {
       const base=value.replace(/а$/u,""),i=/[гкхжчшщц]$/u.test(base);
       return{nominative:value,genitive:base+(i?"и":"ы"),dative:base+"е",accusative:base+"у",instrumental:base+"ой",prepositional:base+"е"};
     }
+    if(declensionClass==="feminine-ia"){
+      const base=value.replace(/ия$/u,"");
+      return{nominative:value,genitive:base+"ии",dative:base+"ии",accusative:base+"ию",instrumental:base+"ией",prepositional:base+"ии"};
+    }
     if(declensionClass==="feminine-ya"){
       const base=value.replace(/я$/u,"");
       return{nominative:value,genitive:base+"и",dative:base+"е",accusative:base+"ю",instrumental:base+"ей",prepositional:base+"е"};

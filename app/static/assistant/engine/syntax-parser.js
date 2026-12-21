@@ -552,7 +552,12 @@
             if(!finiteVerbReading(reading))continue;
             const verb=await buildVerb(reading.lemma,grammar,morphology,reading.features);
             const frames=verb?.complements||[];
-            const gapIndex=frames.findIndex(frame=>(frame.category||"NP")==="NP"&&frame.preposition===prepText&&frame.case===whCase);
+            const gapIndex=frames.findIndex(frame=>{
+              const expected=(Array.isArray(frame.preposition)?frame.preposition:[frame.preposition]).filter(Boolean).map(normalize);
+              const allomorph=expected.includes("в")&&prepText==="во"||expected.includes("с")&&prepText==="со"||expected.includes("о")&&prepText==="об";
+              return (frame.category||"NP")==="NP"&&frame.case===whCase
+                &&(expected.includes(normalize(prepText))||allomorph);
+            });
             if(gapIndex<0)continue;
             const subjects=nps.filter(np=>np.grammaticalCase==="nominative")
               .map(np=>({...np,agreement:agreementScore(np,reading.features)}))

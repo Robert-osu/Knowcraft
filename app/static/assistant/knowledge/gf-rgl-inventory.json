@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 107,
+  "version": 108,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3540,8 +3540,8 @@
     {
       "id": "verb-aspect",
       "label": "Вид глагола и его взаимодействие со временем",
-      "status": "partial",
-      "evidence": "russian-grammar.js; morphology-engine.js"
+      "status": "implemented",
+      "evidence": "All 35 current verb lexemes carry explicit perfective/imperfective aspect. morphology-engine.js blocks perfective present, realizes perfective simple future from present-future forms, and realizes imperfective future analytically with быть + infinitive; present and future feature analysis uses the same aspect-aware path."
     },
     {
       "id": "verb-reflexivity",
@@ -3606,8 +3606,8 @@
     {
       "id": "verb-valency-frames",
       "label": "Модели валентности и типы дополнений глагола",
-      "status": "partial",
-      "evidence": "russian-verb-valency.json; russian-grammar.js"
+      "status": "implemented",
+      "evidence": "russian-verb-valency.json now has validated aspect and explicit V/V2/V3/VV/VS/VQ frames for all 35 current verb lexemes; loadValencyLexicon rejects missing aspect, invalid complement count/category/case, and getVerb constructs typed frames from the validated lexicon."
     },
     {
       "id": "copula-and-zero-copula",
@@ -4676,6 +4676,17 @@
     {
       "version": 120,
       "correction": "QA correction: -ев surnames now retain the full stem (Сергеев → Сергеева/Сергеевы); added explicit irregular given-name patterns for Павел, Лев and Пётр to avoid regular-rule overgeneration."
+    },
+    {
+      "version": 121,
+      "modules": [
+        "Verb aspect and tense",
+        "Verb valency frames"
+      ],
+      "summary": "Completed explicit aspect and typed valency records for all 35 current verb lexemes; loader now validates aspect before constructing V/V2/V3/VV/VS/VQ frames.",
+      "limitations": [
+        "This closes coverage for the current Knowcraft verb lexicon; new verb lexemes must add explicit aspect and valency records. Noun N2/N3 lexical valency remains separate."
+      ]
     }
   ]
 }

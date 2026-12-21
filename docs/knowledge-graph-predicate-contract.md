@@ -117,3 +117,10 @@ The semantic layer accepts a limited marker-free set when both event mentions ar
 ```
 
 The parser requires exactly two lexically typed event nouns, one supported finite causal predicate, the construction's required case roles, and its explicit preposition where applicable. Arbitrary nouns are not treated as events; eventhood is not inferred from context. The initial event vocabulary is intentionally limited to `пожар`, `наводнение`, `землетрясение`, and `авария`; extending it requires reviewed lexical entries with complete inflection paradigms. Conversational claims remain unverified with zero confidence.
+
+
+### Согласованные определения в событийных группах
+
+Для лексически типизированных событийных существительных причинный парсер включает непосредственно предшествующие прилагательные в ту же именную группу. Каждое определение должно иметь лексическую запись и морфологические признаки, согласованные с вершиной по падежу, числу и (когда выражен) роду. Неизвестное или несогласованное определение блокирует сохранение утверждения, а не отбрасывается.
+
+В граф записывается каноническая последовательность лемм прилагательных и событийного существительного, например: «Сильный лесной пожар» и «Масштабный наводнение». Исходные поверхностные формы и диапазоны текста сохраняются в eventPhrases и sourceSpans. Падежная проверка выполняется отдельно для причины и следствия в соответствии с причинной конструкцией. Каноническое имя предназначено для идентификации; естественное согласование отображаемой формы выполняется отдельным этапом генерации.

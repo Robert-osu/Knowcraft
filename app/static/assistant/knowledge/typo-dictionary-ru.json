@@ -1,5 +1,5 @@
 {
-  "version": 75,
+  "version": 76,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -5062,6 +5062,88 @@
               "instrumental": "отдельными",
               "prepositional": "отдельных"
             }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "так",
+      "partOfSpeech": "adverb",
+      "category": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "так"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "пока",
+      "partOfSpeech": "interjection",
+      "category": "farewell",
+      "paradigm": {
+        "interjection": {
+          "forms": [
+            "пока"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "звать",
+      "partOfSpeech": "verb",
+      "category": "action",
+      "reflexive": false,
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "present": {
+            "1-singular": "зову",
+            "2-singular": "зовёшь",
+            "3-singular": "зовёт",
+            "1-plural": "зовём",
+            "2-plural": "зовёте",
+            "3-plural": "зовут"
+          },
+          "past": {
+            "masculine": "звал",
+            "feminine": "звала",
+            "neuter": "звало",
+            "plural": "звали"
+          },
+          "imperative": {
+            "singular": "зови",
+            "plural": "зовите"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "сохранить",
+      "partOfSpeech": "verb",
+      "category": "action",
+      "reflexive": false,
+      "paradigm": {
+        "verb": {
+          "aspect": "perfective",
+          "future": {
+            "1-singular": "сохраню",
+            "2-singular": "сохранишь",
+            "3-singular": "сохранит",
+            "1-plural": "сохраним",
+            "2-plural": "сохраните",
+            "3-plural": "сохранят"
+          },
+          "past": {
+            "masculine": "сохранил",
+            "feminine": "сохранила",
+            "neuter": "сохранило",
+            "plural": "сохранили"
+          },
+          "imperative": {
+            "singular": "сохрани",
+            "plural": "сохраните"
           }
         }
       }

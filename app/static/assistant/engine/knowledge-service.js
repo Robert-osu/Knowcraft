@@ -2076,8 +2076,10 @@
 
 
   async function researchArgumentationGaps(argumentationMap, gapAnalysis, research, question, answerSnapshot = null, priorHistory = []) {
-    const priorGapCount = priorHistory.length
-      ? (priorHistory[priorHistory.length - 1]?.snapshot?.gapAnalysis?.gaps || []).length : 0;
+    const priorGapRevision = [...priorHistory].reverse().find(item =>
+      (item.snapshot?.gapAnalysis?.gaps || []).length > 0) || null;
+    const priorGapCount = priorGapRevision
+      ? priorGapRevision.snapshot.gapAnalysis.gaps.length : 0;
     if (argumentationMap?.schema !== "knowcraft.argumentation-map"
       || !Array.isArray(gapAnalysis?.gaps)
       || (!gapAnalysis.gaps.length && !priorGapCount) || typeof fetch !== "function") {
@@ -2099,7 +2101,8 @@
       nodes: (argumentationMap.nodes || []).slice(0, 160).map(node => ({ ...node })),
       edges: (argumentationMap.edges || []).slice(0, 320).map(edge => ({ ...edge }))
     };
-    const historicalSnapshot = priorHistory.length ? priorHistory[priorHistory.length - 1]?.snapshot : null;
+    const historicalSnapshot = priorGapRevision?.snapshot
+      || (priorHistory.length ? priorHistory[priorHistory.length - 1]?.snapshot : null);
     const historicalMap = historicalSnapshot?.argumentationMap || null;
     const nodeById = new Map([
       ...(historicalMap?.nodes || []).map(node => [node.id, node]),
@@ -2163,11 +2166,20 @@
             && argumentationMap.nodes.some(node => node.id === edge.to)).slice(0, 320);
         const facts = verifiedFacts.map(fact => fact.id);
         const relations = verifiedGraph.relations.map(relation => relation.id);
+        const existingFactNodes = new Set((argumentationMap.nodes || [])
+          .filter(node => node.type === "claim").map(node => String(node.id).replace(/^claim:/u, "")));
+        const existingRelationEdges = new Set((argumentationMap.edges || [])
+          .map(edge => String(edge.id).replace(/^relation:/u, "")));
+        const newlyAddedFactIds = facts.filter(id => !existingFactNodes.has(id));
+        const newlyAddedRelationIds = relations.filter(id => !existingRelationEdges.has(id));
         facts.forEach(id => addedFactIds.add(id)); relations.forEach(id => addedRelationIds.add(id));
         step.status = "completed"; step.discoveredFactIds = facts; step.discoveredRelationIds = relations;
         step.addedNodeIds = argumentationMap.nodes.filter(node => !beforeNodes.has(node.id)).map(node => node.id);
         step.addedEdgeIds = argumentationMap.edges.filter(edge => !beforeEdges.has(edge.id)).map(edge => edge.id);
-        step.marginalGain = facts.length + relations.length + step.addedNodeIds.length + step.addedEdgeIds.length;
+        step.newlyAddedFactIds = newlyAddedFactIds;
+        step.newlyAddedRelationIds = newlyAddedRelationIds;
+        step.marginalGain = newlyAddedFactIds.length + newlyAddedRelationIds.length
+          + step.addedNodeIds.length + step.addedEdgeIds.length;
         step.matchedNodeIds = (incoming.matched_nodes || []).map(node => node.id).filter(Boolean);
         step.note = "Добавлены только записи со статусом verified. Это исследовательские кандидаты, не включённые автоматически в provenance ответа.";
       } catch (error) {

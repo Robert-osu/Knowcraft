@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=46";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=47";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -117,6 +117,7 @@
       const adjective=entry.paradigm?.adjective||{};
       const comparisonClass=adjective.comparisonClass??entry.comparisonClass;
       if(comparisonClass!==undefined&&comparisonClass!=="regular-ee")return{valid:false,reason:"invalid-adjective-comparison-class"};
+      if(adjective.adverbDerivable!==undefined&&typeof adjective.adverbDerivable!=="boolean")return{valid:false,reason:"invalid-adjective-adverb-derivation"};
       for(const field of ["comparative","superlative"]){
         const value=adjective[field]??entry[field];
         if(value!==undefined&&(typeof value!=="string"||!value.trim()))return{valid:false,reason:"invalid-adjective-"+field};
@@ -884,7 +885,7 @@
   }
 
   function deriveAdverbFromAdjective(entry) {
-    if(entry?.partOfSpeech!=="adjective")return null;
+    if(entry?.partOfSpeech!=="adjective"||entry.paradigm?.adjective?.adverbDerivable!==true)return null;
     const short=entry.paradigm?.adjective?.short||entry.shortForms||{};
     const form=short.neuter;
     return typeof form==="string"&&form.trim()?{lemma:norm(form),partOfSpeech:"adverb",sourceLemma:entry.lemma,derivation:"adjective-short-neuter"}:null;

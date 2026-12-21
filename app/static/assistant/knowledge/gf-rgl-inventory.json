@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 101,
+  "version": 102,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4621,6 +4621,10 @@
       "limitations": [
         "Irregular comparative/superlative stems remain explicit lexical data; no automatic degree derivation is applied to non-qualitative adjectives."
       ]
+    },
+    {
+      "version": 116,
+      "correction": "QA clarification: the coverage counter adjectiveEntriesWithExplicitDegreeForms counts only explicit comparative/superlative lexemes (12); three additional entries are licensed by the productive regular-ee class. The combined comparison-capable lexeme count is 15."
     }
   ]
 }

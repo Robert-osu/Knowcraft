@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 88,
+  "version": 89,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4033,7 +4033,7 @@
       "id": "adverb-positive-from-adjective",
       "label": "PositAdvAdj: наречие от прилагательного",
       "status": "partial",
-      "evidence": "Используется краткая форма среднего рода; необходима явная краткая парадигма."
+      "evidence": "russian-grammar.js: PositAdvAdj creates an Adv from A; syntax-generator.js realizes it through morphologyEngine.inflect(partOfSpeech=adverb); morphology-engine.js derives only from an explicitly licensed short neuter form and indexes a distinct adverb reading. Lexical derivation remains limited to adjectives with validated short paradigms."
     },
     {
       "id": "adverb-prepositional-phrase",
@@ -4063,7 +4063,7 @@
       "id": "adverb-adadjective-from-adjective",
       "label": "PositAdAAdj: AdA от прилагательного",
       "status": "partial",
-      "evidence": "Образование через краткую форму среднего рода; требует лексической парадигмы."
+      "evidence": "PositAdAAdj retains the source adjective and realizes its licensed short neuter form through the shared adverb derivation API; AdAdv composes the AdA modifier with the derived adverb. Missing short neuter forms remain unknown."
     },
     {
       "id": "adverb-subordinate-clause",
@@ -4480,6 +4480,17 @@
       "limitations": [
         "Possessive adjective coverage remains lexical rather than a productive rule for all possessive stems.",
         "The overall adjective agreement mechanism remains partial; no implementation status changed."
+      ]
+    },
+    {
+      "version": 105,
+      "modules": [
+        "Russian adjective/adverb morphology",
+        "Adverb"
+      ],
+      "summary": "Unified PositAdvAdj and PositAdAAdj realization with an explicit short-neuter adverb derivation API; added derived adverb lexical readings and expanded licensed adjective short paradigms. Corrected singular accusative animacy enumeration and feature metadata in both adjective form analysis and word analysis.",
+      "limitations": [
+        "Adverb derivation remains lexically licensed by explicit short neuter forms; it does not guess -о/-е from arbitrary adjective lemmas. Comparative and lexical adverb exceptions remain separately licensed."
       ]
     }
   ]

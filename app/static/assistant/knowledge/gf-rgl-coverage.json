@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 52,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=37",
+  "version": 53,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=38",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -95,7 +95,8 @@
       "Minor noun cases, short/comparative adjective forms, proper-name inflection and phrase/text construction are recognized as partial because they require explicit lexical data or retain incomplete prosody; full syntactic parsing and verb stress realization remain missing.",
       "A bounded local syntax parser now consumes LexicalLattice and returns typed parses; free word order, subordinate clauses, broad coordination, ellipsis and full lexical coverage remain partial.",
       "The local parser now supports basic postverbal nominative subjects and gender alternatives for first/second-person past forms; long-distance free word order remains partial.",
-      "Syntax parsing now preserves lexical verb aspect/voice and avoids assigning arbitrary gender to я/ты outside past-tense agreement."
+      "Syntax parsing now preserves lexical verb aspect/voice and avoids assigning arbitrary gender to я/ты outside past-tense agreement.",
+      "The parser now composes basic coordinated and adverbial subordinate clauses; complement clauses, relative clauses, nested subordination and punctuation-sensitive segmentation remain partial."
     ]
   },
   "measurement": {
@@ -123,10 +124,10 @@
       "weightedPercent": 50
     },
     "russianMechanisms": {
+      "total": 142,
       "implemented": 77,
       "partial": 64,
       "missing": 1,
-      "total": 142,
       "weightedPercent": 76.76
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
@@ -588,6 +589,17 @@
       "limitations": [
         "Aspect is only as complete as the lexical entries; unknown aspect remains unknown rather than inferred from endings.",
         "The parser still has bounded clause patterns and incomplete closed-class and subordinate-clause coverage."
+      ]
+    },
+    {
+      "version": 53,
+      "modules": [
+        "Syntax parser / coordination and adverbial subordination"
+      ],
+      "summary": "Added recursive segment parsing for coordinated finite clauses joined by и/или and adverbial subordinate clauses joined by the supported SUBORDINATORS inventory. The resulting trees use ConjS or AdvCl/AdvS and retain token-span roles and unattached-token diagnostics.",
+      "limitations": [
+        "Complement clauses such as 'я знаю, что он пришёл' and relative clauses are not yet composed by the parser.",
+        "Multiword conjunction segmentation is bounded to listed markers; punctuation-sensitive clause boundaries and nested subordination are incomplete."
       ]
     }
   ]

@@ -228,7 +228,7 @@
     return tense === "past" ? "TPast" : tense === "future" ? "TFut" : tense === "conditional" ? "TCond" : "TPres";
   }
 
-  async function parse(lattice, options = {}) {
+  async function parseSingle(lattice, options = {}) {
     if (lattice?.type !== "LexicalLattice" || !Array.isArray(lattice.tokens)) {
       return { type: "SyntaxParse", version: 1, status: "unparsed", parses: [], diagnostics: ["invalid-lexical-lattice"] };
     }
@@ -303,6 +303,123 @@
       diagnostics: chosen ? (status === "parsed" ? [] : ["some-tokens-unattached"]) : ["no-supported-subject-predicate-frame"],
       latticeVersion: lattice.version
     };
+  }
+
+  function sliceLattice(lattice, start, end) {
+    const tokens = lattice.tokens.slice(start, end);
+    return {
+      type: "LexicalLattice", version: lattice.version,
+      source: tokens.map(token => token.surface).join(" "),
+      tokens
+    };
+  }
+  function hasFiniteVerb(tokens) {
+    return tokens.some(token => tokenCandidates(token).some(finiteVerbReading));
+  }
+  function offsetParse(parseResult, offset) {
+    const item = parseResult?.parses?.[0];
+    if (!item) return null;
+    return {
+      ...item,
+      consumedTokenIndexes: item.consumedTokenIndexes.map(index => index + offset),
+      unconsumedTokenIndexes: item.unconsumedTokenIndexes.map(index => index + offset),
+      roles: item.roles.map(role => ({ ...role, tokenStart: role.tokenStart + offset, tokenEnd: role.tokenEnd + offset }))
+    };
+  }
+  async function parse(lattice, options = {}) {
+    if (lattice?.type !== "LexicalLattice" || !Array.isArray(lattice.tokens)) return parseSingle(lattice, options);
+    const tokens = lattice.tokens;
+    const words = tokens.map(token => normalize(token.normalized || token.surface));
+    const grammar = root.russianGrammar;
+    const subordinators = [
+      "несмотря на то что", "для того чтобы", "перед тем как", "после того как",
+      "до того как", "в то время как", "как только", "потому что", "так как",
+      "до такой степени что", "настолько что", "столько что", "как будто",
+      "если бы", "когда", "пока", "прежде чем", "едва", "поскольку", "ибо",
+      "если", "хотя", "пусть", "пускай", "чтобы", "будто", "словно", "так что"
+    ].sort((left, right) => right.split(" ").length - left.split(" ").length);
+    for (let index = 0; index < words.length; index++) {
+      const marker = subordinators.find(value => {
+        const parts = value.split(" ");
+        return parts.every((part, offset) => words[index + offset] === part);
+      });
+      if (!marker) continue;
+      const markerLength = marker.split(" ").length;
+      const before = index, after = index + markerLength;
+      if (before === 0 || after === tokens.length) continue;
+      const left = sliceLattice(lattice, 0, before);
+      const right = sliceLattice(lattice, after, tokens.length);
+      if (!hasFiniteVerb(left.tokens) || !hasFiniteVerb(right.tokens)) continue;
+      const subordinateFirst = before <= 1;
+      const subordinateLattice = subordinateFirst ? left : right;
+      const mainLattice = subordinateFirst ? right : left;
+      const subordinateResult = await parseSingle(subordinateLattice, options);
+      const mainResult = await parseSingle(mainLattice, options);
+      const subordinate = subordinateResult.parses?.[0], main = mainResult.parses?.[0];
+      if (!subordinate || !main || subordinate.tree?.category !== "S" || main.tree?.category !== "S") continue;
+      const adverbialClause = grammar.mkAdvCl(marker, subordinate.tree);
+      const tree = adverbialClause && grammar.mkAdvS(adverbialClause, main.tree, {
+        position: subordinateFirst ? "initial" : "final"
+      });
+      if (!tree) continue;
+      const subordinateOffset = subordinateFirst ? after : 0;
+      const mainOffset = subordinateFirst ? after : 0;
+      const leftParse = offsetParse(subordinateFirst ? subordinateResult : mainResult, 0);
+      const rightParse = offsetParse(subordinateFirst ? mainResult : subordinateResult, after);
+      const consumed = [...(leftParse?.consumedTokenIndexes || []), index,
+        ...(markerLength > 1 ? Array.from({ length: markerLength - 1 }, (_, n) => index + n + 1) : []),
+        ...(rightParse?.consumedTokenIndexes || [])].sort((x, y) => x - y);
+      const uniqueConsumed = [...new Set(consumed)];
+      const unconsumed = tokens.map((_, tokenIndex) => tokenIndex).filter(tokenIndex => !uniqueConsumed.includes(tokenIndex));
+      const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
+      const status = unconsumed.length || subordinateResult.status !== "parsed" || mainResult.status !== "parsed" ? "partial" : "parsed";
+      return {
+        type: "SyntaxParse", version: 1, status,
+        parses: [{
+          id: "subordinate-" + marker + "-" + index,
+          score: Math.round(((subordinate.score || 0) + (main.score || 0)) * 500) / 1000,
+          tree, surface: surface || null,
+          roles: [...(subordinate.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + (subordinateFirst ? after : 0), tokenEnd: role.tokenEnd + (subordinateFirst ? after : 0) })),
+            ...(main.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + (subordinateFirst ? after : 0), tokenEnd: role.tokenEnd + (subordinateFirst ? after : 0) }))],
+          consumedTokenIndexes: uniqueConsumed, unconsumedTokenIndexes: unconsumed
+        }],
+        diagnostics: status === "parsed" ? [] : ["subordinate-clause-partial"],
+        latticeVersion: lattice.version
+      };
+    }
+    for (let index = 1; index < words.length - 1; index++) {
+      const conjunction = words[index];
+      if (!["и", "или"].includes(conjunction)) continue;
+      const left = sliceLattice(lattice, 0, index), right = sliceLattice(lattice, index + 1, tokens.length);
+      if (!hasFiniteVerb(left.tokens) || !hasFiniteVerb(right.tokens)) continue;
+      const leftResult = await parseSingle(left, options), rightResult = await parseSingle(right, options);
+      const leftParse = leftResult.parses?.[0], rightParse = rightResult.parses?.[0];
+      if (!leftParse || !rightParse || leftParse.tree?.category !== "S" || rightParse.tree?.category !== "S") continue;
+      const tree = grammar.mkConjS([leftParse.tree, rightParse.tree], conjunction);
+      if (!tree) continue;
+      const consumed = [
+        ...(leftParse.consumedTokenIndexes || []),
+        index,
+        ...(rightParse.consumedTokenIndexes || []).map(tokenIndex => tokenIndex + index + 1)
+      ].sort((x, y) => x - y);
+      const uniqueConsumed = [...new Set(consumed)];
+      const unconsumed = tokens.map((_, tokenIndex) => tokenIndex).filter(tokenIndex => !uniqueConsumed.includes(tokenIndex));
+      const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
+      const status = unconsumed.length || leftResult.status !== "parsed" || rightResult.status !== "parsed" ? "partial" : "parsed";
+      return {
+        type: "SyntaxParse", version: 1, status,
+        parses: [{
+          id: "coord-" + conjunction + "-" + index,
+          score: Math.round(((leftParse.score || 0) + (rightParse.score || 0)) * 500) / 1000,
+          tree, surface: surface || null,
+          roles: [...(leftParse.roles || []), ...(rightParse.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + index + 1, tokenEnd: role.tokenEnd + index + 1 }))],
+          consumedTokenIndexes: uniqueConsumed, unconsumedTokenIndexes: unconsumed
+        }],
+        diagnostics: status === "parsed" ? [] : ["coordination-partial"],
+        latticeVersion: lattice.version
+      };
+    }
+    return parseSingle(lattice, options);
   }
 
   root.syntaxParser = Object.freeze({ parse });

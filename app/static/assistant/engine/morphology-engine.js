@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=45";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=46";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -272,10 +272,21 @@
     return "hard";
   }
 
+  function adjectiveComparative(entry) {
+    const paradigm=entry?.paradigm?.adjective||{};
+    const explicit=paradigm.comparative||entry?.comparative;
+    if(explicit)return explicit;
+    if((paradigm.comparisonClass||entry?.comparisonClass)==="regular-ee"){
+      const lemma=norm(entry.lemma),stem=lemma.replace(/(?:ый|ий|ой)$/u,"");
+      return stem===lemma?null:stem+"ее";
+    }
+    return null;
+  }
+
   function adjective(l,f,entry=null) {
     const c=f.case||"nominative", n=f.number||"singular", g=f.gender||"masculine", anim=Boolean(f.animate);
     const paradigm=entry?.paradigm?.adjective;
-    if(f.form==="comparative"||f.degree==="comparative")return paradigm?.comparative||entry?.comparative||null;
+    if(f.form==="comparative"||f.degree==="comparative")return adjectiveComparative(entry);
     if(f.form==="superlative"||f.degree==="superlative")return paradigm?.superlative||entry?.superlative||null;
     if(f.form==="short"||f.short===true){
       const short=paradigm?.short||entry?.shortForms;
@@ -798,7 +809,7 @@
           }
         }
       }
-      const comparative=entry.paradigm?.adjective?.comparative||entry.comparative;
+      const comparative=adjectiveComparative(entry);
       const superlative=entry.paradigm?.adjective?.superlative||entry.superlative;
       if(comparative&&norm(comparative)===surface)features.push({degree:"comparative",partOfSpeech:"adjective"});
       if(superlative&&norm(superlative)===surface)features.push({degree:"superlative",partOfSpeech:"adjective"});
@@ -936,7 +947,7 @@
             }
           }
         }
-        const comparative=entry.paradigm?.adjective?.comparative||entry.comparative;
+        const comparative=adjectiveComparative(entry);
         const superlative=entry.paradigm?.adjective?.superlative||entry.superlative;
         if(comparative)add(comparative,{partOfSpeech:"adjective",degree:"comparative"});
         if(superlative)add(superlative,{partOfSpeech:"adjective",degree:"superlative"});

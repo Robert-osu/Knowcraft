@@ -79,18 +79,23 @@
     const grammar = root.russianGrammar;
     const morphology = root.morphologyEngine;
     if (vp?.category !== "VP" || typeof morphology?.inflect !== "function") return null;
+    if(vp.features?.anteriority==="anterior")return null;
     if (vp.copulaOnly) {
-      const tense = vp.features?.tense || "present";
-      const mood = vp.features?.mood || "indicative";
-      const number = agreement.number || "singular";
-      const person = Number(agreement.person || 3);
-      if (mood === "imperative") return morphology.inflect("быть", { form: "imperative", number });
-      if (mood === "infinitive") return morphology.inflect("быть", { form: "infinitive" });
-      if (tense === "present") return "есть";
-      const features = tense === "future"
-        ? { tense: "future", person, number }
-        : { tense: "past", number, ...(number !== "plural" ? { gender: agreement.gender || "masculine" } : {}) };
-      return morphology.inflect("быть", features);
+      const tense=vp.features?.tense||"present",mood=vp.features?.mood||"indicative",negative=vp.features?.polarity==="negative";
+      const number=agreement.number||"singular",person=Number(agreement.person||3);
+      if(mood==="imperative"){
+        const imperative=await morphology.inflect("быть",{form:"imperative",number});
+        return imperative?(negative?"не ":"")+imperative:null;
+      }
+      if(mood==="infinitive"){
+        const infinitive=await morphology.inflect("быть",{form:"infinitive"});
+        return infinitive?(negative?"не ":"")+infinitive:null;
+      }
+      if(tense==="present")return negative?"нет":"есть";
+      const features=tense==="future"?{tense:"future",person,number}:{tense:"past",number,...(number!=="plural"?{gender:agreement.gender||"masculine"}:{})};
+      const finite=await morphology.inflect("быть",features);
+      if(!finite)return null;
+      return [negative?"не":"",finite,mood==="conditional"?"бы":""].filter(Boolean).join(" ");
     }
     if (vp.modalLemma) {
       const complement = vp.complements?.[0];
@@ -656,6 +661,7 @@
   async function realizeText(t){if(t?.category!=="Text")return null;if(t.kind==="empty")return "";const p=await realizePhr(t.phrase,true),rest=await realizeText(t.rest);if(p==null||rest==null)return null;const mark=t.kind==="question"?"?":t.kind==="exclamation"?"!":".";return capitalize(p.replace(/[.!?]+$/u,""))+mark+(rest?" "+rest:"");}
 
   async function realizeExistentialCopula(features = {}, agreement = {}) {
+    if(features.anteriority==="anterior")return null;
     const tense = features.tense || "present";
     const mood = features.mood || "indicative";
     const negative = features.polarity === "negative";

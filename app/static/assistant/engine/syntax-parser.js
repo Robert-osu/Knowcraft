@@ -916,7 +916,7 @@
             const uniqueConsumed=[...new Set(consumed)].sort((a,b)=>a-b);
             const unconsumed=tokens.map((_,index)=>index).filter(index=>!uniqueConsumed.includes(index));
             const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
-            const status=unconsumed.length||mainResult.status!=="parsed"?"partial":"parsed";
+            const status=unconsumed.length||(mainParse.unconsumedTokenIndexes||[]).length?"partial":"parsed";
             return{
               type:"SyntaxParse",version:1,status,
               parses:[{id:"relative-subject-"+commaIndex,score:Math.round(((mainParse.score||0)+(relativeParse.score||0))*500)/1000,
@@ -933,7 +933,6 @@
     const relativeObjectForms=new Set(["который","которая","которое","которые","которого","которой","которому","которую","которым","которых","котором","которыми","которою"]);
     if(commaIndex>0&&commaIndex+1<tokens.length&&relativeObjectForms.has(words[commaIndex+1])){
       const mainLattice=sliceLattice(lattice,0,commaIndex),mainResult=await parseSingle(mainLattice,options);
-      const mainParse=mainResult.parses?.[0],mainTree=mainParse?.tree,mainVP=mainTree?.clause?.predicate;
       const relativeLattice=sliceLattice(lattice,commaIndex+1,tokens.length),relativeResult=await parseSingle(relativeLattice,options);
       const relativeParse=(relativeResult?.parses||[]).find(candidate=>{
         const tree=candidate.tree,vp=tree?.clause?.predicate;
@@ -941,23 +940,28 @@
           &&(vp.complements||[]).some(item=>item?.relativePronoun||(item?.category==="PP"&&item.phrase?.relativePronoun));
       });
       const relativeTree=relativeParse?.tree,relativeVP=relativeTree?.clause?.predicate;
-      if(mainTree?.category==="S"&&relativeTree?.category==="S"&&relativeVP?.category==="VP"&&relativeTree.clause?.subject?.category==="NP"){
-        const relativeIndex=(relativeVP.complements||[]).findIndex(item=>item?.relativePronoun||(item?.category==="PP"&&item.phrase?.relativePronoun));
-        const relativeGap=relativeIndex>=0?relativeVP.complements[relativeIndex]:null;
-        const relativeNP=relativeGap?.relativePronoun?relativeGap:relativeGap?.category==="PP"?relativeGap.phrase:null;
-        const relativeAgreement=relativeNP?.agreement||{};
-        let target=null;
-        const matches=np=>np?.category==="NP"&&(np.agreement?.number||"singular")===relativeAgreement.number
-          &&(relativeAgreement.number==="plural"||!relativeAgreement.gender||np.agreement?.gender===relativeAgreement.gender)
-          &&(relativeNP?.grammaticalCase!=="accusative"||Boolean(np.animate)===Boolean(relativeNP.animate));
+      const relativeIndex=(relativeVP?.complements||[]).findIndex(item=>item?.relativePronoun||(item?.category==="PP"&&item.phrase?.relativePronoun));
+      const relativeGap=relativeIndex>=0?relativeVP.complements[relativeIndex]:null;
+      const relativeNP=relativeGap?.relativePronoun?relativeGap:relativeGap?.category==="PP"?relativeGap.phrase:null;
+      const relativeAgreement=relativeNP?.agreement||{};
+      const matches=np=>np?.category==="NP"&&(np.agreement?.number||"singular")===relativeAgreement.number
+        &&(relativeAgreement.number==="plural"||!relativeAgreement.gender||np.agreement?.gender===relativeAgreement.gender)
+        &&(relativeNP?.grammaticalCase!=="accusative"||Boolean(np.animate)===Boolean(relativeNP.animate));
+      const findTarget=mainTree=>{
+        const mainVP=mainTree?.clause?.predicate;
         if(mainVP?.category==="VP"){
           for(let i=(mainVP.complements||[]).length-1;i>=0;i--){
             const np=mainVP.complements[i];
-            if(matches(np)){target={kind:"complement",index:i,np};break;}
+            if(matches(np))return{kind:"complement",index:i,np};
           }
         }
-        if(!target&&matches(mainTree.clause.subject))target={kind:"subject",index:-1,np:mainTree.clause.subject};
-        if(target&&relativeIndex>=0){
+        if(matches(mainTree?.clause?.subject))return{kind:"subject",index:-1,np:mainTree.clause.subject};
+        return null;
+      };
+      const mainParse=(mainResult.parses||[]).find(candidate=>findTarget(candidate.tree));
+      const mainTree=mainParse?.tree,mainVP=mainTree?.clause?.predicate,target=findTarget(mainTree);
+      if(mainTree?.category==="S"&&relativeTree?.category==="S"&&relativeVP?.category==="VP"
+        &&relativeTree.clause?.subject?.category==="NP"&&target&&relativeIndex>=0){
           const complements=(relativeVP.complements||[]).slice();
           if(relativeGap?.category==="PP")complements[relativeIndex]={...relativeGap,phrase:grammar.mkRP()};
           else complements[relativeIndex]=grammar.mkRP();
@@ -981,7 +985,7 @@
             const uniqueConsumed=[...new Set(consumed)].sort((a,b)=>a-b);
             const unconsumed=tokens.map((_,index)=>index).filter(index=>!uniqueConsumed.includes(index));
             const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
-            const status=unconsumed.length||mainResult.status!=="parsed"||(relativeParse.unconsumedTokenIndexes||[]).length?"partial":"parsed";
+            const status=unconsumed.length||(mainParse.unconsumedTokenIndexes||[]).length||(relativeParse.unconsumedTokenIndexes||[]).length?"partial":"parsed";
             return{
               type:"SyntaxParse",version:1,status,
               parses:[{id:"relative-object-"+commaIndex,score:Math.round(((mainParse.score||0)+(relativeParse.score||0))*500)/1000,

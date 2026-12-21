@@ -438,52 +438,69 @@
     };
   }
 
-  async function realizeActionState(plan) {
+  async function realizeProposition(proposition, plan = null) {
+    if (proposition?.kind !== "verbal-proposition") return null;
     const grammar = root.russianGrammar;
-    const morphology = root.morphologyEngine;
-    if (!grammar || !morphology || plan.grounding?.status !== "live-runtime"
-      || plan.contextPolicy?.requiresLiveStateValidation !== true) return null;
+    const syntax = root.syntaxGenerator;
+    if (!grammar || !syntax || !proposition.verb?.lemma || !proposition.subject) return null;
 
-    const state = plan.content?.state;
-    const types = Array.isArray(plan.content?.resourceTypes) ? plan.content.resourceTypes : [];
-    const targetType = types.length === 1 ? types[0] : null;
-    const targetName = targetType === "crystal" ? "кристалл"
-      : targetType === "rock" ? "скала"
-        : types.length > 0 ? "ресурс" : null;
-    const subject = fallbackNP("я", "nominative", { person: 1, number: "singular", gender: "feminine" });
+    const verb = await grammar.getVerb(proposition.verb.lemma);
+    if (!verb) return null;
+    const frames = Array.isArray(verb.complements) ? verb.complements : [];
+    const objectValue = proposition.object || null;
+    if ((frames.length === 0) !== (objectValue === null) || frames.length > 1) return null;
+
+    const subjectAgreement = proposition.subject.agreement || {};
+    const subject = await realizeConcept(
+      proposition.subject,
+      proposition.subject.grammaticalCase || "nominative"
+    );
     if (!subject) return null;
 
-    if (!["already-active", "accepted"].includes(state) || !targetName) return null;
-    const verb = await grammar.getVerb("добывать");
-    const object = await realizeConcept({ name: targetName }, verb?.complements?.[0]?.case || "accusative");
-    if (!verb || !object) return null;
-    const vp = grammar.mkVP(verb, [object], {
-      tense: state === "accepted" ? "future" : "present",
-      mood: "indicative",
-      polarity: "positive"
+    const complements = [];
+    if (objectValue) {
+      const frame = frames[0];
+      const grammaticalCase = frame.case || "accusative";
+      const object = await realizeConcept(objectValue, grammaticalCase);
+      if (!object) return null;
+      complements.push(object);
+    }
+
+    const features = proposition.features || {};
+    const vp = grammar.mkVP(verb, complements, {
+      tense: features.tense || "present",
+      mood: features.mood || "indicative",
+      polarity: features.polarity || "positive",
+      adverbials: proposition.adverbials || []
     });
-    const clause = vp && grammar.mkCl(subject, vp, { punctuation: "." });
+    const clause = vp && grammar.mkCl(subject, vp, {
+      punctuation: proposition.punctuation || "."
+    });
     const structure = clause && grammar.mkS(clause);
-    const realized = structure && await root.syntaxGenerator?.realizeStructure?.(structure);
+    if (!structure) return null;
+    const realized = await syntax.realizeStructure(structure);
     const text = String(realized || "").trim();
     if (!text) return null;
+
     return {
       text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + ".",
       generated: true,
-      generationMethod: "gf-rgl-typed-action-state",
+      generationMethod: "gf-rgl-typed-verbal-proposition",
       communicativePlan: plan,
       validation: {
         status: "typed-syntax-realized",
-        state,
-        targetType,
-        taskId: plan.intent?.taskId || null
+        propositionKind: proposition.kind,
+        predicate: proposition.verb.lemma,
+        tense: features.tense || "present",
+        polarity: features.polarity || "positive",
+        subjectAgreement
       }
     };
   }
 
   async function realizeCommunicativePlan(plan) {
     if (plan?.schema !== "knowcraft.communicative-content-plan") return null;
-    if (plan.content?.kind === "action-state") return realizeActionState(plan);
+    if (plan.content?.proposition?.kind === "verbal-proposition") return realizeProposition(plan.content.proposition, plan);
     if (plan.content?.category !== "interjection") return null;
 
     const morphology = root.morphologyEngine;
@@ -517,6 +534,7 @@
     realizeMeaning,
     realizeConcept,
     realizeCommunicativePlan,
+    realizeProposition,
     realizeConceptComparison
   });
 })();

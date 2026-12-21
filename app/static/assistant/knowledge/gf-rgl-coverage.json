@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 108,
+  "version": 109,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -150,7 +150,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 49,
       "lexiconEntries": 110,
-      "lexiconVersion": 38,
+      "lexiconVersion": 39,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -194,7 +194,10 @@
         "gerund adjuncts are validated against the matrix clause subject",
         "explicit gerund controller references must match the matrix subject",
         "gerund adjuncts are rejected in impersonal clauses and supported with generic or imperative implicit subjects",
-        "explicit active-past and passive-present participle lemma overrides"
+        "explicit active-past and passive-present participle lemma overrides",
+        "validated person/number present and future tables",
+        "validated gender/number past and singular/plural imperative tables",
+        "explicit simple-future paradigms for perfective verbs"
       ],
       "adjectiveEntriesWithExplicitDegreeForms": 15,
       "adjectiveDegreeParadigmVersion": 1,
@@ -1086,6 +1089,10 @@
     {
       "version": 106,
       "summary": "Implemented Russian GF default minor-case mapping and explicit overrides; promoted noun-minor-cases. Mechanism ratio changes from 78/142 to 79/142; weighted coverage recomputed."
+    },
+    {
+      "version": 107,
+      "summary": "Added explicit perfective simple-future forms and feature analysis for three irregular lexical verbs; mechanism completion unchanged."
     }
   ]
 }

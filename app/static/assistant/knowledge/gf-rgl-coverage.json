@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 99,
+  "version": 100,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -81,7 +81,7 @@
       "Sentence modifiers and subordinate clauses are structurally represented; full punctuation, intonation, and every Temp/Pol combination have not been validated against GF.",
       "Imperfective future is realized as a multiword auxiliary construction; token-level analyzeWord does not yet analyze the full auxiliary phrase as one syntactic unit. Irregular lexical paradigms must supply explicit forms when they do not follow the productive principal-part model.",
       "Past verb forms accept validated lexical pastForms and pastStems in principalParts; legacy past/pastStem fields remain supported. Derived perfective gerunds use explicit masculine past forms when available, and explicit null derivative values suppress unsupported forms.",
-      "Active-present and passive-past participles accept exact lexical lemma overrides and exact short passive forms. Automatic passive-past formation remains limited to validated productive conjugation classes; lexical transitivity and semantics still require explicit annotation.",
+      "Active-present and passive-past participles use the existing productive/explicit models; active-past and passive-present participles now accept exact lexical lemma overrides and share adjective agreement. Complete productive derivation of all four participle classes, lexical transitivity coverage and all class-specific alternations remain incomplete.",
       "Nominal construction support includes coordinated CN realization, cardinal declension for 1–10 and case/number agreement of counted nouns; compound, collective and fractional numerals remain incomplete.",
       "Russian PassV2 and ReflVP use typed transitive/reflexive valency constraints. Reflexive passive suffix selection is phonologically shared: -сь after vowel-final verb forms and -ся after consonant-final forms, including past and analytic future. Passive agent phrases and complete GF participial passive paradigms remain incomplete.",
       "Russian cardinal word rendering now covers values through 999,999,999,999, including thousands, millions and milliards; oblique inflection of compound numerals, animated accusative and complete GF numeral agreement remain partial.",
@@ -149,8 +149,8 @@
     },
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 35,
-      "lexiconEntries": 81,
-      "lexiconVersion": 26,
+      "lexiconEntries": 84,
+      "lexiconVersion": 30,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -158,7 +158,7 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 12,
+      "version": 13,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
@@ -193,7 +193,8 @@
         "gerundial subject control and anterior/simultaneous aspect relation are explicit in syntax nodes",
         "gerund adjuncts are validated against the matrix clause subject",
         "explicit gerund controller references must match the matrix subject",
-        "gerund adjuncts are rejected in impersonal clauses and supported with generic or imperative implicit subjects"
+        "gerund adjuncts are rejected in impersonal clauses and supported with generic or imperative implicit subjects",
+        "explicit active-past and passive-present participle lemma overrides"
       ]
     }
   },
@@ -974,6 +975,17 @@
         "Adapter / coverage"
       ],
       "summary": "Completed TTAnt according to the Russian RGL concrete: tense and anteriority are combined in Temp, while Russian sentence realization intentionally ignores the anteriority marker. Synchronized all 349 implemented constructor bridges with the runtime adapter."
+    },
+    {
+      "version": 100,
+      "modules": [
+        "Russian morphology / participle paradigms"
+      ],
+      "summary": "Added validated exact active-past and passive-present participle lemma overrides. All four participle types now use the shared agreement/inflection path and are indexed by lexical analysis; representative forms were added for писать, любить, передавать and дать.",
+      "limitations": [
+        "Active-past and passive-present forms are explicit lexical lemmas, not productive derivation rules.",
+        "The package does not claim complete participle coverage or full passive valency/agent realization."
+      ]
     }
   ]
 }

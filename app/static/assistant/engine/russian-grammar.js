@@ -294,7 +294,8 @@
   }
   function mkCard(kind, value, surface = null) {
     if (!["digits", "decimal", "numeral"].includes(kind) || value == null) return null;
-    const numeric = Number(value);
+    const numericSource = kind === "decimal" ? String(value).replace(",", ".") : value;
+    const numeric = Number(numericSource);
     return node("Card", { kind, value: Number.isFinite(numeric) ? numeric : null, surface: surface == null ? String(value) : String(surface) });
   }
   function mkNumDigits(value) { return mkCard("digits", value); }
@@ -310,7 +311,9 @@
   }
   function mkAdNum(adverb, card) {
     if (!adverb || card?.category !== "Card") return null;
-    return node("Card", { ...card, surface: normalize(adverb) + " " + card.surface, modifier: normalize(adverb) });
+    const modifier = normalize(typeof adverb === "string" ? adverb : adverb.text || adverb.lemma || adverb.surface);
+    if (!modifier) return null;
+    return node("Card", { ...card, surface: modifier + " " + card.surface, modifier });
   }
   function mkOrd(kind, value, surface = null) {
     if (!["digits", "numeral", "superlative", "numeral-superlative"].includes(kind) || value == null) return null;
@@ -2086,7 +2089,7 @@
       const base = await realizeNP({ ...np, countedBy: null, grammaticalCase: "genitive", caseExplicit: false }, "genitive");
       const governed = base ? inflectPronounAfterPreposition(np, base, "genitive") : null;
       const count = await realizeDeterminer(np.countedBy, np.countedBy.agreement || {}, targetCase, false);
-      return finishNP(governed && count ? count + " " + np.partitiveMarker + " " + governed : null);
+      return finishNP(governed && count != null ? [count, np.partitiveMarker || "из", governed].filter(Boolean).join(" ") : null);
     }
     if (np.detOnly) {
       return finishNP(await realizeDeterminer(np.detOnly, np.agreement, targetCase, np.animate));

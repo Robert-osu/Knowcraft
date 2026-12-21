@@ -33,6 +33,11 @@
         const phrase = pronoun && adapter.construct("UsePron", pronoun);
         return phrase?.ok ? { gfCategory: "NP", value: phrase.value } : null;
       }
+      case "interjection": {
+        const interjection = grammar.mkInterj(reading.lemma);
+        const utterance = interjection && adapter.construct("UttInterj", interjection);
+        return utterance?.ok ? { gfCategory: "Utt", value: utterance.value } : null;
+      }
       default:
         return null;
     }
@@ -77,6 +82,9 @@
       });
     }
 
+    const isStandaloneGreeting = tokens.length === 1
+      && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection");
+
     const result = {
       schema: "knowcraft.semantic-analysis",
       version: VERSION,
@@ -96,7 +104,10 @@
       syntax: {
         status: "not-built",
         reason: "No sentence-level parser is connected to the semantic core yet."
-      }
+      },
+      discourse: isStandaloneGreeting
+        ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection" }
+        : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." }
     };
 
     if (options.includeLattice !== false) result.lexical.lattice = lexicalAnalysis.lattice;

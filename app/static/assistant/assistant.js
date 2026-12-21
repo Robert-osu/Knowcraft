@@ -424,7 +424,7 @@
             item.supportFactIds.length || item.refutationFactIds.length
           ).length;
           const sourceReviews = execution.sourceReviews || [];
-          const explicitContradictions = (execution.crossSourceContradictions || []).length;
+          const explicitContradictions = (execution.retrievedPolarityContradictions || []).length;
           const sourceConflicts = sourceReviews.filter(item =>
             item.conflict?.status !== "no-reviewed-cross-stance-conflict-found"
             && item.acceptedEvidenceRecordCount > 0
@@ -487,7 +487,7 @@
       knowledgeGapResearchPlan: dialogueFallback?.argumentation?.researchPlan || [],
       knowledgeGapResearchExecution: dialogueFallback?.researchExecution || null,
       knowledgeGapSourceReviews: dialogueFallback?.researchExecution?.sourceReviews || [],
-      knowledgeGapCrossSourceContradictions: dialogueFallback?.researchExecution?.crossSourceContradictions || []
+      knowledgeGapCrossSourceContradictions: dialogueFallback?.researchExecution?.retrievedPolarityContradictions || []
     });
     if (realized?.text) {
       respond(realized.text);
@@ -887,7 +887,7 @@
         knowledgeGapResearchPlan: conversationalGap?.argumentation?.researchPlan || [],
         knowledgeGapResearchExecution: conversationalGap?.researchExecution || null,
         knowledgeGapSourceReviews: conversationalGap?.researchExecution?.sourceReviews || [],
-        knowledgeGapCrossSourceContradictions: conversationalGap?.researchExecution?.crossSourceContradictions || []
+        knowledgeGapCrossSourceContradictions: conversationalGap?.researchExecution?.retrievedPolarityContradictions || []
       });
       respond(conversationalGap?.text
         || root.factRealizer?.buildKnowledgeGapAnswer(correctedText)

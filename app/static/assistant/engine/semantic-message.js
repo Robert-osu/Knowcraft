@@ -44,8 +44,11 @@
       id: nullableText(input.id),
       language: nullableText(input.language) || "ru",
       source: {
+        // Keep the exact user wording, its whitespace-normalized form, and
+        // typo-corrected wording as separate representations.
         originalText: String(source.originalText ?? ""),
-        correctedText: String(source.correctedText ?? source.originalText ?? ""),
+        normalizedText: String(source.normalizedText ?? source.originalText ?? ""),
+        correctedText: String(source.correctedText ?? source.normalizedText ?? source.originalText ?? ""),
         corrections: clone(arrayOrEmpty(source.corrections)),
         provenance
       },
@@ -99,6 +102,9 @@
     } else {
       if (typeof message.source.originalText !== "string" || !message.source.originalText.trim()) {
         errors.push("source.originalText must be a non-empty string");
+      }
+      if (typeof message.source.normalizedText !== "string") {
+        errors.push("source.normalizedText must be a string");
       }
       if (typeof message.source.correctedText !== "string") {
         errors.push("source.correctedText must be a string");

@@ -423,8 +423,40 @@
   }
 
   async function handleSingleQuestion(event) {
-    const question = String(event.detail?.text || "").trim();
+    const originalText = String(event.detail?.text ?? "");
+    const question = originalText.trim();
     if (!question) return;
+
+    const receivedAt = new Date().toISOString();
+    const semanticTurnId = globalThis.crypto?.randomUUID?.()
+      || ("turn-" + Date.now() + "-" + (++handlerInvocation));
+    if (!root.semanticMessage?.create) {
+      throw new Error("SemanticMessage module is not loaded.");
+    }
+    const incomingMessage = root.semanticMessage.create({
+      id: semanticTurnId,
+      source: {
+        originalText,
+        normalizedText: question,
+        correctedText: question,
+        corrections: [],
+        provenance: {
+          origin: "conversation",
+          speaker: "user",
+          turnId: semanticTurnId,
+          recordedAt: receivedAt
+        }
+      }
+    });
+    updateDiagnostic({
+      inputMessage: {
+        id: incomingMessage.id,
+        language: incomingMessage.language,
+        originalLength: originalText.length,
+        normalizedLength: question.length,
+        receivedAt
+      }
+    });
     currentTurnAllowsResponse = !isTrainingModeEnabled()
       || isDirectQuestion(question) || isOperationalCommand(question);
 
@@ -437,7 +469,8 @@
     for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
     latestDiagnostic = {
       receivedAt: new Date().toISOString(),
-      question,
+      question: originalText,
+      normalizedQuestion: question,
       stage: "received",
       correctedText: null,
       corrections: [],
@@ -621,19 +654,12 @@
       if (!root.semanticMessage?.create) {
         throw new Error("SemanticMessage module is not loaded.");
       }
-      const semanticTurnId = globalThis.crypto?.randomUUID?.()
-        || ("turn-" + Date.now() + "-" + currentRequest);
       const semanticMessage = root.semanticMessage.create({
+        ...incomingMessage,
         source: {
-          originalText: question,
+          ...incomingMessage.source,
           correctedText: understoodQuestion,
-          corrections: correction.corrections || [],
-          provenance: {
-            origin: "conversation",
-            speaker: "user",
-            turnId: semanticTurnId,
-            recordedAt: new Date().toISOString()
-          }
+          corrections: correction.corrections || []
         },
         meaning: {
           entities: extractedMeaning.entities,

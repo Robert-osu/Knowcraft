@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 199,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=89",
+  "version": 200,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=90",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -92,7 +92,7 @@
       "Structural conjunction words produce typed Conj/DConj nodes; full correlative distribution remains incomplete.",
       "Names constructors use typed GN/SN/LN nodes. Declension covers common Russian names and selected surname/toponym patterns; foreign and irregular names require explicit forms.",
       "Idiom constructors include selected cleft, existential, let-imperative and emphatic constructions. Negative existential and prosodic variants remain partial.",
-      "The syntax parser consumes LexicalLattice and returns typed parses for a bounded subset: simple clauses, wh questions, coordination, adverbial subordination and selected relative clauses. Finite clauses preserve multiple subject candidates, enumerate compatible NP complement assignments and bounded adverbial alternatives, and propagate bounded infinitive VP alternatives across compatible NP/PP complements, nested infinitives and returned S/QS parses. The shared maxComplementCandidates cap defaults to 8 (hard cap 24); nested infinitive depth is capped at three. Infinitive complements support NP, PP, VP, S and QS frames only; subordinate clause discovery still parses the remaining suffix. Legacy wh/question branches still use only the best finite verb-frame candidate; AP alternatives remain bounded. Free word order, broad lexical coverage, ellipsis, unrestricted nested mixed-category composition and punctuation-sensitive ambiguity remain incomplete.",
+      "The syntax parser consumes LexicalLattice and returns typed parses for a bounded subset: simple clauses, wh questions, coordination, adverbial subordination and selected relative clauses. Finite clauses preserve multiple subject candidates, enumerate compatible NP complement assignments and bounded adverbial alternatives, and propagate bounded infinitive VP alternatives across compatible NP/PP complements, nested infinitives and returned S/QS parses. Wh-adverb and wh-subject branches retain bounded finite verb-frame alternatives; wh-object branches now retain bounded V2 subject and V3 subject/explicit-complement assignments, deduplicated and ranked by token coverage under maxParses. V3 extraction remains limited to two-frame valency with a non-prepositional explicit complement; prepositional-wh still uses first-result selection. The shared maxComplementCandidates cap defaults to 8 (hard cap 24); nested infinitive depth is capped at three. Infinitive complements support NP, PP, VP, S and QS frames only; subordinate clause discovery still parses the remaining suffix. AP alternatives remain bounded. Free word order, broad lexical coverage, ellipsis, unrestricted nested mixed-category composition and punctuation-sensitive ambiguity remain incomplete.",
       "Full-syntactic-parser and noun-stress-patterns are the two remaining partial mechanisms in the 142-item mechanism inventory. They represent different gaps: parser coverage versus lexical stress annotation."
     ]
   },
@@ -1471,6 +1471,10 @@
     {
       "version": 180,
       "summary": "Wh-adverb and wh-subject parsing now retain bounded verb-frame alternatives; full-syntactic-parser remains partial, mechanism ratio unchanged."
+    },
+    {
+      "version": 181,
+      "summary": "Wh-object parsing now preserves bounded V2 and V3 subject/complement alternatives, deduplicates distinct token-span assignments and ranks them by coverage. full-syntactic-parser remains partial; mechanism counts and weighted aggregate coverage are unchanged."
     }
   ],
   "auditCorrections": [

@@ -976,44 +976,17 @@
         if (argumentation.summary.competingValueCount) argumentSummary.push(
           "есть " + argumentation.summary.competingValueCount + " пары конкурирующих значений"
         );
-        const thesisText = thesisAssessment
-          ? " Для обсуждения выделен тезис-кандидат: «" + thesisAssessment.label + "». "
-            + (thesisAssessment.status === "contested"
-              ? "У него есть как явные основания, так и возражения."
-              : thesisAssessment.status === "explicitly-challenged"
-                ? "Найдены явные возражения, поэтому принимать его без дополнительной проверки нельзя."
-                : thesisAssessment.status === "explicit-support-found"
-                  ? "Найдены явные ссылки на поддержку, но этого недостаточно для вывода об истинности."
-                  : "Явных подтверждающих связей не обнаружено.")
+        const argumentSignal = argumentSummary.length
+          ? " В графе есть явные связи поддержки или опровержения."
           : "";
-        const argumentText = argumentSummary.length
-          ? " В структуре оснований: " + argumentSummary.join("; ") + "."
-          : " Явных связей поддержки или опровержения между этими фактами не найдено.";
         return {
-          text: "Точного ответа на твой вопрос у меня пока нет. Но есть несколько подтверждённых сведений, связанных с близкой темой. "
-            + linkedFacts.join(" ") + (linkText ? " " + linkText : "") + causalText + thesisText
-            + alternativeResearchPlan.map(plan => {
-              const questions = plan.questions.slice(0, 3);
-              return " Для дальнейшей проверки нужны: " + questions.join(" ");
-            }).join("") + alternativeExplanations.map(group => {
-              const rows = group.alternatives.map(item => {
-                const status = item.assessment === "explicit-support-found"
-                  ? "есть явная поддержка"
-                  : item.assessment === "explicitly-challenged"
-                    ? "есть явное возражение"
-                    : item.assessment === "supported-and-challenged"
-                      ? "есть и поддержка, и возражение"
-                      : "явных аргументов за или против не найдено";
-                return "«" + item.causeLabel + "» (" + status + ")";
-              });
-              return " Для события «" + group.effectLabel + "» в базе записаны альтернативные причинные версии: "
-                + rows.join("; ") + ". " + (group.comparison.outcome === "insufficient-comparative-evidence"
-                  ? "Данных для их содержательного сравнения пока недостаточно."
-                  : group.comparison.outcome === "mixed-explicit-evidence"
-                    ? "Найденные аргументы неоднородны, поэтому выбрать единственное объяснение нельзя."
-                    : "Есть отдельные подтверждающие ссылки, но они не позволяют объявить одну причину единственно верной.");
-            }).join("") + argumentText
-            + " Это карта известных сведений, а не доказательство ответа на исходный вопрос. Можем продолжить и разобрать, каких оснований не хватает.",
+          text: "Точного ответа на твой вопрос у меня пока нет. По близкой теме есть несколько связанных сведений: "
+            + linkedFacts.slice(0, 2).join(" ")
+            + (linkedFacts.length > 2 ? " Есть и другие связанные записи." : "")
+            + (linkText ? " " + linkText : "")
+            + (causalText ? " " + causalText.trim() : "")
+            + argumentSignal
+            + " Если хочешь, отдельно разберём основания, альтернативные объяснения и недостающие данные.",
           strategy: "cross-entry-verified-fact-chain",
           focus: [...selectedEntries.keys()],
           sourceEntryIds: [...selectedEntries.keys()],

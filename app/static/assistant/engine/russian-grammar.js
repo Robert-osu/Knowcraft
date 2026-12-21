@@ -1284,24 +1284,28 @@ function mkDet(lemma, options = {}) {
     return TEMPORAL_RELATIONS[normalize(conjunction)] || null;
   }
   function mkAdvCl(conjunction, sentence, options = {}) {
-    const marker = normalize(conjunction);
-    if (!SUBORDINATORS.has(marker) || sentence?.category !== "S") return null;
-    const temporalRelation = resolveTemporalRelation(marker, options.temporalRelation);
-    if (options.temporalRelation != null && !temporalRelation) return null;
-    const conditionType = resolveConditionalType(marker, options.conditionType);
-    if (options.conditionType != null && !conditionType) return null;
-    return node("AdvCl", {
-      conjunction: marker, sentence, temporalRelation,
-      temporalRelationSource: options.temporalRelation ? "explicit" : temporalRelation ? "conjunction" : null,
-      temporalScope: temporalRelation ? "subordinate-to-matrix-event" : null,
-      conditionType,
-      conditionTypeSource: options.conditionType ? "explicit" : conditionType ? "conjunction" : null,
-      discourseRelation: resolveDiscourseRelation(marker),
-      discourseRelationSource: resolveDiscourseRelation(marker) ? "conjunction-inventory" : null,
-      clauseRelation: resolveClauseRelation(marker, "adverbial"),
-      clauseRelationSource: resolveClauseRelation(marker, "adverbial") ? "conjunction-inventory" : null,
-      comparisonRelation: resolveComparisonRelation(marker),
-      resultRelation: resolveResultRelation(marker)
+    const marker=normalize(conjunction);
+    if(!SUBORDINATORS.has(marker)||sentence?.category!=="S")return null;
+    const temporalRelation=resolveTemporalRelation(marker,options.temporalRelation);
+    if(options.temporalRelation!=null&&!temporalRelation)return null;
+    const conditionType=resolveConditionalType(marker,options.conditionType);
+    if(options.conditionType!=null&&!conditionType)return null;
+    let subordinate=sentence;
+    if(conditionType&&conditionType!=="open"&&sentence.clause){
+      const clause=sentence.clause;
+      const predicate=clause.predicate?{...clause.predicate,features:{...(clause.predicate.features||{}),tense:"past",mood:"indicative"}}:null;
+      subordinate=node("S",{...sentence,clause:{...clause,...(predicate?{predicate}:{}),features:{...(clause.features||{}),tense:"past",mood:"indicative"}},features:{...(sentence.features||{}),tense:"past",mood:"indicative"}});
+    }
+    return node("AdvCl",{
+      conjunction:marker,sentence:subordinate,temporalRelation,
+      temporalRelationSource:options.temporalRelation?"explicit":temporalRelation?"conjunction":null,
+      temporalScope:temporalRelation?"subordinate-to-matrix-event":null,
+      conditionType,conditionTypeSource:options.conditionType?"explicit":conditionType?"conjunction":null,
+      discourseRelation:resolveDiscourseRelation(marker),
+      discourseRelationSource:resolveDiscourseRelation(marker)?"conjunction-inventory":null,
+      clauseRelation:resolveClauseRelation(marker,"adverbial"),
+      clauseRelationSource:resolveClauseRelation(marker,"adverbial")?"conjunction-inventory":null,
+      comparisonRelation:resolveComparisonRelation(marker),resultRelation:resolveResultRelation(marker)
     });
   }
 
@@ -1627,10 +1631,10 @@ function mkDet(lemma, options = {}) {
         moodAgreement: subordinateFeatures.mood && matrixFeatures?.mood
           ? subordinateFeatures.mood === matrixFeatures.mood ? "aligned" : "mixed"
           : "undetermined",
-        expectedProtasis: adverbial.conjunction === "если бы" ? Object.freeze({ mood: "indicative", tense: "past", particle: "бы" }) : Object.freeze({ mood: "indicative", tense: "context-dependent" }),
-        expectedApodosis: adverbial.conditionType === "open" ? Object.freeze(["indicative", "imperative", "conditional"]) : Object.freeze(["conditional"]),
-        canonicalPattern: adverbial.conjunction === "если бы" ? matrixFeatures?.mood === "conditional" ? "canonical-counterfactual" : matrixFeatures?.mood ? "noncanonical-apodosis" : "underspecified" : subordinateFeatures.mood && subordinateFeatures.mood !== "indicative" ? "noncanonical-protasis" : "open-condition",
-        automaticMoodAdjustment: "subordinate-if-by-rendering-only"
+        expectedProtasis: adverbial.conditionType==="open"?Object.freeze({mood:"indicative",tense:"context-dependent"}):Object.freeze({mood:"indicative",tense:"past",...(adverbial.conjunction==="если бы"?{particle:"бы"}:{})}),
+        expectedApodosis: adverbial.conditionType==="open"?Object.freeze(["indicative","imperative","conditional"]):Object.freeze(["conditional"]),
+        canonicalPattern: adverbial.conditionType==="open"?(subordinateFeatures.mood&&subordinateFeatures.mood!=="indicative"?"noncanonical-protasis":"open-condition"):(matrixFeatures?.mood==="conditional"&&subordinateFeatures.tense==="past"&&subordinateFeatures.mood==="indicative"?"canonical-counterfactual":matrixFeatures?.mood?"noncanonical-apodosis":"underspecified"),
+        automaticMoodAdjustment:"construction-level-protasis-past-indicative"
       })
     });
   }
@@ -2245,11 +2249,17 @@ function mkDet(lemma, options = {}) {
     const config = typeof options === "boolean" ? { extended: options } : options || {};
     const position = config.position || "initial";
     if (!["initial", "final"].includes(position)) return null;
-    const matrixFeatures = sentence.clause?.features || {};
-    const interpreted = adverb.category === "AdvCl" ? interpretAdverbialClause(adverb, matrixFeatures) : adverb;
-    return node("S", { ...sentence, sentenceModifiers: Object.freeze([...(sentence.sentenceModifiers || []), {
-      adverb: interpreted, extended: interpreted.category === "AdvCl" || Boolean(config.extended), position
-    }]) });
+    const matrixFeatures=sentence.clause?.features||{};
+    const interpreted=adverb.category==="AdvCl"?interpretAdverbialClause(adverb,matrixFeatures):adverb;
+    const condition=interpreted.conditionalInterpretation;
+    if(condition){
+      const protasis=interpreted.sentence?.clause?.features||{};
+      if(!condition.expectedApodosis.includes(matrixFeatures.mood)||protasis.mood!=="indicative"
+        ||(condition.expectedProtasis.tense!=="context-dependent"&&protasis.tense!==condition.expectedProtasis.tense))return null;
+    }
+    return node("S",{...sentence,sentenceModifiers:Object.freeze([...(sentence.sentenceModifiers||[]),{
+      adverb:interpreted,extended:interpreted.category==="AdvCl"||Boolean(config.extended),position
+    }])});
   }
   function mkExtAdvS(adverb, sentence) { return mkAdvS(adverb, sentence, { extended: true }); }
 

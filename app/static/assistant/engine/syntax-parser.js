@@ -294,7 +294,7 @@
             const subStart = marker ? markerIndex + 1 : index + 1;
             const sub = sliceLattice(lattice, subStart, tokens.length);
             if (frame.category === "QS") sub.source += "?";
-            const parsed = await parse(sub, options);
+            const parsed = await parse(sub, { ...options, _clauseDepth: (Number(options._clauseDepth) || 0) + 1 });
             for (const candidate of (parsed.parses || []).filter(item => item.tree?.category === frame.category)) {
               const nextConsumed = new Set(consumed);
               if (marker) nextConsumed.add(markerIndex);
@@ -423,7 +423,7 @@
           const subordinateStart = marker ? markerIndex + 1 : verbIndex + 1;
           const subordinate = sliceLattice(lattice, subordinateStart, tokens.length);
           if (frame.category === "QS") subordinate.source += "?";
-          const result = await parse(subordinate, options);
+          const result = await parse(subordinate, { ...options, _clauseDepth: (Number(options._clauseDepth) || 0) + 1 });
           for (const candidate of (result.parses || []).filter(item => item.tree?.category === frame.category)) {
             const nextConsumed = new Set(consumed);
             if (marker) nextConsumed.add(markerIndex);
@@ -916,6 +916,9 @@
   }
   async function parse(lattice, options = {}) {
     if (lattice?.type !== "LexicalLattice" || !Array.isArray(lattice.tokens)) return parseSingle(lattice, options);
+    const clauseDepth = Math.max(0, Number(options._clauseDepth) || 0);
+    if (clauseDepth >= 3) return parseSingle(lattice, options);
+    const nestedOptions = { ...options, _clauseDepth: clauseDepth + 1 };
     const tokens = lattice.tokens;
     const words=tokens.map(token=>normalize(token.normalized||token.surface));
     const grammar=root.russianGrammar;
@@ -928,7 +931,7 @@
     };
     if(commaIndex>0&&commaIndex+2<tokens.length&&relativeForms[words[commaIndex+1]]){
       const mainLattice=sliceLattice(lattice,0,commaIndex);
-      const mainResult=await parseSingle(mainLattice,options);
+      const mainResult=await parse(mainLattice,nestedOptions);
       const relativeForm=relativeForms[words[commaIndex+1]];
       const matches=np=>np?.category==="NP"&&(np.agreement?.number||"singular")===relativeForm.number
         &&(relativeForm.number==="plural"||np.agreement?.gender===relativeForm.gender);
@@ -995,8 +998,8 @@
     }
     const relativeObjectForms=new Set(["который","которая","которое","которые","которого","которой","которому","которую","которым","которых","котором","которыми","которою"]);
     if(commaIndex>0&&commaIndex+1<tokens.length&&relativeObjectForms.has(words[commaIndex+1])){
-      const mainLattice=sliceLattice(lattice,0,commaIndex),mainResult=await parseSingle(mainLattice,options);
-      const relativeLattice=sliceLattice(lattice,commaIndex+1,tokens.length),relativeResult=await parseSingle(relativeLattice,options);
+      const mainLattice=sliceLattice(lattice,0,commaIndex),mainResult=await parse(mainLattice,nestedOptions);
+      const relativeLattice=sliceLattice(lattice,commaIndex+1,tokens.length),relativeResult=await parse(relativeLattice,nestedOptions);
       const relativeParse=(relativeResult?.parses||[]).find(candidate=>{
         const tree=candidate.tree,vp=tree?.clause?.predicate;
         return tree?.category==="S"&&vp?.category==="VP"&&tree.clause?.subject?.category==="NP"
@@ -1104,8 +1107,8 @@
       const subordinateLattice = sliceLattice(lattice, subordinateStart, subordinateEnd);
       const mainLattice = sliceLattice(lattice, mainStart, mainEnd);
       if (!hasFiniteVerb(subordinateLattice.tokens) || !hasFiniteVerb(mainLattice.tokens)) continue;
-      const subordinateResult = await parseSingle(subordinateLattice, options);
-      const mainResult = await parseSingle(mainLattice, options);
+      const subordinateResult = await parse(subordinateLattice, nestedOptions);
+      const mainResult = await parse(mainLattice, nestedOptions);
       const subordinateParses = (subordinateResult.parses || []).filter(item => item.tree?.category === "S");
       const mainParses = (mainResult.parses || []).filter(item => item.tree?.category === "S");
       const alternatives = [];
@@ -1157,7 +1160,7 @@
       if (!["и", "или"].includes(conjunction)) continue;
       const left = sliceLattice(lattice, 0, index), right = sliceLattice(lattice, index + 1, tokens.length);
       if (!hasFiniteVerb(left.tokens) || !hasFiniteVerb(right.tokens)) continue;
-      const leftResult = await parseSingle(left, options), rightResult = await parseSingle(right, options);
+      const leftResult = await parse(left, nestedOptions), rightResult = await parse(right, nestedOptions);
       const leftParses = (leftResult.parses || []).filter(item => item.tree?.category === "S");
       const rightParses = (rightResult.parses || []).filter(item => item.tree?.category === "S");
       const alternatives = [];

@@ -214,6 +214,14 @@ The previous `factRealizer.realizeConceptComparison()` template implementation h
 Для дерева доказательства учитываются только `relevant_children`, выбранные логическим решателем. Типизированная реализация всего сообщения разрешается только при полном покрытии выбранных подтверждённых атомов и точном совпадении множества provenance ID. Неизвестные операторы, неподдерживаемые отрицания и неполные причинные структуры возвращают управление прежнему генератору логического объяснения. Причинная связь не выводится из простого соседства фактов.
 
 
+### Aggregating verification evidence and source independence
+
+Human replies are append-only records linked to the derived fact through their verification prompts. The evidence summary groups reports by declared respondent identity; replies without an identity are conservatively placed in one anonymous group. Repeated reports from the same group are not counted as independent sources.
+
+The summary compares both overall stances (`supports` / `refutes`) and per-requirement assessments. Opposing reports are labeled `cross_source_conflict` only when they come from different declared groups; opposing reports within one group are labeled `single_source_inconsistency`. These are descriptive conflicts in reported evidence, not proof that either report is true.
+
+A distinct declared identity is not proof of a distinct or independent real-world source. Therefore `independent_source_count` remains zero and `independence_status` remains `unverified` until provenance can be checked. The API returns the complete chronological evidence history and never overwrites earlier responses. Neither aggregate agreement nor disagreement changes the derived fact's verification status.
+
 ### Human replies to hypothesis verification questions
 
 Rule-derived verification prompts carry a bounded list of explicit requirements in their existing rationale metadata. The assistant matches corrected user replies against those requirements using conservative lexical overlap and nearby negation markers. Each requirement is stored as `reported_consistent`, `reported_conflict`, or `unknown`, together with the matched terms. The assessment is a record of what the respondent said, not a determination that the condition is objectively true or false. It does not change the derived fact's status or promote the conclusion.

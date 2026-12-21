@@ -71,7 +71,7 @@
     if (!value) return "";
     const status = epistemic.status;
     if (status === "hypothesis" || epistemic.validHypothesisCount > 0) {
-      return /^(?:возможно|вероятно|предположительно|одна из версий)\b/iu.test(value)
+      return /^(?:возможно|вероятно|предположительно|одна из версий|возможное объяснение)\b/iu.test(value)
         ? value : "Возможно, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
     }
     if (status === "conflicting" || epistemic.hasConflictGrounding) {

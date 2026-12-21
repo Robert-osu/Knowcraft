@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 186,
+  "version": 187,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5371,9 +5371,9 @@
         "Adverbial modifiers",
         "full-syntactic-parser"
       ],
-      "summary": "Finite VP parsing now explores bounded alternatives for optional adverbial modifiers instead of greedily attaching the first adverb or PP. PP adjuncts are built from immediately following NP candidates whose case is licensed by the preposition; consumed spans cannot overlap. Complete adjunct combinations are explored first, with the existing maxComplementCandidates cap controlling total VP alternatives.",
+      "summary": "Finite VP parsing now explores bounded alternatives for optional adverbial modifiers instead of greedily attaching the first adverb or PP. PP adjuncts are built from immediately following NP candidates whose case is licensed by the preposition; consumed spans cannot overlap. Complete adjunct combinations are explored first, with the existing maxComplementCandidates cap controlling total VP alternatives. Adjunct variants are interleaved across distinct complement assignments so one ambiguous frame cannot exhaust the shared result budget.",
       "limitations": [
-        "Adjunct attachment remains a bounded local heuristic: it recognizes a preposition followed immediately by a compatible NP and does not resolve arbitrary PP attachment sites or semantic scope.",
+        "Adjunct attachment remains a bounded local heuristic: it recognizes a preposition followed immediately by a compatible NP and does not resolve arbitrary PP attachment sites or semantic scope. The result budget is distributed across complement assignments before ranking.",
         "Legacy wh-question paths still use the best verb-frame candidate; infinitive and sentential complements remain first-result paths, AP alternatives remain bounded. Free word order, ellipsis, broad lexical coverage and unrestricted nested mixed-category composition remain incomplete; full-syntactic-parser stays partial."
       ]
     }

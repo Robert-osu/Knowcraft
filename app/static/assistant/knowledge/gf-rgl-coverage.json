@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 130,
+  "version": 131,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 102,
-      "partial": 40,
+      "implemented": 105,
+      "partial": 37,
       "missing": 0,
-      "weightedPercent": 85.92
+      "weightedPercent": 86.97
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -148,9 +148,9 @@
       "missing": 0
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 66,
-      "lexiconEntries": 128,
-      "lexiconVersion": 49,
+      "entriesWithExplicitParadigms": 68,
+      "lexiconEntries": 130,
+      "lexiconVersion": 50,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -225,10 +225,10 @@
         "explicit short neuter forms license PositAdvAdj/PositAdAAdj adverb derivation and separate derived-adverb analysis",
         "explicit full paradigms for possessive determiners мой/твой/наш/ваш and demonstrative/definitive adjectives такой/весь/каждый/любой/сам"
       ],
-      "adjectiveEntriesTotal": 39,
+      "adjectiveEntriesTotal": 41,
       "adverbDerivation": {
         "licensedAdjectiveEntries": 15,
-        "totalAdjectiveEntries": 39,
+        "totalAdjectiveEntries": 41,
         "method": "explicit short neuter form only",
         "derivedReadingIndexed": true,
         "excludedParticipleEntries": 1
@@ -1199,6 +1199,10 @@
     {
       "version": 123,
       "correction": "Corrected reflexive lexeme count to four; all 35 verbs now have explicit reflexive metadata. Mechanism completion ratio unchanged."
+    },
+    {
+      "version": 124,
+      "summary": "Promoted three interrogative determiner mechanisms after complete какой/который paradigms and shared numeral case inflection were added; mechanism ratio now 105/142."
     }
   ]
 }

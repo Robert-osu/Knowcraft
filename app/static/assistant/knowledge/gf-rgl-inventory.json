@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 110,
+  "version": 111,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3547,7 +3547,7 @@
       "id": "verb-reflexivity",
       "label": "Возвратные формы и морфологические варианты -ся/-сь",
       "status": "implemented",
-      "evidence": "All seven current reflexive verb lexemes explicitly declare reflexive=true; morphology-engine.js validates the feature, realizes -ся/-сь across present, past, future and imperative forms, and exposes reflexive=true in featuresForForm and analyzeWord. Explicit paradigm forms take precedence, preventing double suffixing."
+      "evidence": "All four current reflexive verb lexemes explicitly declare reflexive=true, all other current verbs explicitly declare false; morphology-engine.js validates the flag, realizes -ся/-сь across present, past, future and imperative forms, and exposes reflexive=true in featuresForForm/analyzeWord. Explicit paradigm forms take precedence, preventing double suffixing."
     },
     {
       "id": "verb-imperative",
@@ -4709,6 +4709,10 @@
       "limitations": [
         "This covers lexical reflexive morphology; ReflVP and full VPSlash composition remain separately tracked under passive/reflexive constructions."
       ]
+    },
+    {
+      "version": 123,
+      "correction": "QA correction: the current verb lexicon has four reflexive lemmas (not seven); all 35 verbs now explicitly declare reflexive=true/false, and the coverage counter distinguishes total metadata coverage from reflexive lexeme count."
     }
   ]
 }

@@ -84,6 +84,57 @@
   }
 
 
+
+  function planActionOutcome(intent, execution = {}, context = {}) {
+    if (intent?.action !== "mine" || execution.accepted !== true) return null;
+    const types = [...new Set(execution.command?.args?.types || intent.execution?.args?.types || [])]
+      .filter(type => type === "crystal" || type === "rock");
+    const alreadyActive = execution.alreadyActive === true;
+    const taskId = execution.task?.taskId ?? null;
+    const target = types.length === 1 ? types[0] : "nearest-compatible-resource";
+    return {
+      schema: "knowcraft.communicative-content-plan",
+      version: 1,
+      communicativeGoal: alreadyActive ? "report-current-action" : "acknowledge-action-request",
+      responseAct: alreadyActive ? "report-action-status" : "acknowledge-command",
+      sourceSpeechAct: "Directive",
+      intent: {
+        id: intent.id || null,
+        action: "mine",
+        taskId
+      },
+      context: {
+        topic: context.topic || "game-action:mining",
+        hasDialogueHistory: Boolean(context.recent?.length),
+        previousAssistantAct: context.lastAssistant?.act || null
+      },
+      content: {
+        kind: "action-state",
+        action: "mine",
+        state: alreadyActive ? "already-active" : "accepted",
+        target,
+        resourceTypes: types,
+        taskId,
+        proposition: {
+          predicate: alreadyActive ? "currently-performing" : "accepted-for-execution",
+          agent: "robot",
+          action: "mine",
+          patient: target
+        }
+      },
+      grounding: {
+        status: "live-runtime",
+        source: "agent-runtime",
+        taskId
+      },
+      contextPolicy: {
+        mayPresentAsFact: true,
+        requiresUncertaintyFraming: false,
+        requiresLiveStateValidation: true
+      }
+    };
+  }
+
   function collectProofClaims(node, output = []) {
     if (!node || typeof node !== "object") return output;
     if (node.type === "atom") {
@@ -235,5 +286,5 @@
     };
   }
 
-  root.communicativeContentPlanner = Object.freeze({ plan, planKnowledgeResponse });
+  root.communicativeContentPlanner = Object.freeze({ plan, planKnowledgeResponse, planActionOutcome });
 })();

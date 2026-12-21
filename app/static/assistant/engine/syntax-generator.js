@@ -347,23 +347,28 @@
         parts.push(await realizeAP(member, agreement, grammaticalCase));
       } else if (member.category === "Ord") {
         let form = member.surface || null;
-        if (!form && member.kind === "superlative") {
-          const most = await morphology?.inflect?.("самый", { partOfSpeech: "adjective", ...features });
-          const adjective = await morphology?.inflect?.(String(member.value), { partOfSpeech: "adjective", ...features });
-          form = most && adjective ? most + " " + adjective : null;
-        } else if (!form && member.kind === "numeral-superlative") {
-          const parts = member.numeral?.ordinalParts;
-          const forms = member.numeral?.ordinalForms;
-          const ordinal = parts?.lemma
-            ? await morphology?.inflect?.(parts.lemma, { partOfSpeech:"adjective", ...features })
-            : forms?.[features.number === "plural" ? "plural" : features.gender]?.[grammaticalCase] || forms?.[grammaticalCase] || null;
-          const most = await morphology?.inflect?.("самый", { partOfSpeech:"adjective", ...features });
-          const adjective = await morphology?.inflect?.(String(member.value), { partOfSpeech:"adjective", ...features });
-          form = ordinal && most && adjective ? [parts?.prefix, ordinal, most, adjective].filter(Boolean).join(" ") : null;
-        } else if (!form) {
-          form = await morphology?.inflect?.(String(member.value), {
-            partOfSpeech: "adjective", ...features, degree: "superlative"
-          });
+        if(!form&&member.kind==="superlative"){
+          const entry=await morphology?.getLexicalEntry?.(String(member.value));
+          const licensed=entry?.paradigm?.adjective?.comparisonClass==="regular-ee"||entry?.paradigm?.adjective?.comparative||entry?.comparative||entry?.paradigm?.adjective?.superlative||entry?.superlative;
+          if(licensed){
+            const most=await morphology?.inflect?.("самый",{partOfSpeech:"adjective",...features});
+            const adjective=await morphology?.inflect?.(String(member.value),{partOfSpeech:"adjective",...features});
+            form=most&&adjective?most+" "+adjective:null;
+          }
+        }else if(!form&&member.kind==="numeral-superlative"){
+          const parts=member.numeral?.ordinalParts,forms=member.numeral?.ordinalForms;
+          const ordinalRaw=parts?.lemma?await morphology?.inflect?.(parts.lemma,{partOfSpeech:"adjective",...features}):forms?.[features.number==="plural"?"plural":features.gender]?.[grammaticalCase]||forms?.[grammaticalCase]||null;
+          const ordinal=ordinalRaw?(parts?.compoundPrefix||"")+ordinalRaw:null;
+          const entry=await morphology?.getLexicalEntry?.(String(member.value));
+          const licensed=entry?.paradigm?.adjective?.comparisonClass==="regular-ee"||entry?.paradigm?.adjective?.comparative||entry?.comparative||entry?.paradigm?.adjective?.superlative||entry?.superlative;
+          const most=licensed?await morphology?.inflect?.("самый",{partOfSpeech:"adjective",...features}):null;
+          const adjective=licensed?await morphology?.inflect?.(String(member.value),{partOfSpeech:"adjective",...features}):null;
+          form=ordinal&&most&&adjective?[parts?.prefix,ordinal,most,adjective].filter(Boolean).join(" "):null;
+        }else if(!form&&(member.kind==="digits"||member.kind==="numeral")){
+          const parts=member.ordinalParts;
+          const raw=parts?.lemma?await morphology?.inflect?.(parts.lemma,{partOfSpeech:"adjective",...features}):null;
+          const ordinal=raw?(parts?.compoundPrefix||"")+raw:null;
+          form=ordinal?[parts?.prefix,ordinal].filter(Boolean).join(" "):null;
         }
         if (!form) return null;
         parts.push(form);

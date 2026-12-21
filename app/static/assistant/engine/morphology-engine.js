@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=68";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=69";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -18,11 +18,22 @@
     return promise;
   }
 
-  function getEntry(data, lemma) { return registeredEntries.get(norm(lemma)) || data.byLemma.get(norm(lemma)) || null; }
+  function getEntry(data, lemma, partOfSpeech = null) {
+    const key = norm(lemma);
+    const registered = registeredEntries.get(key);
+    if (registered && (!partOfSpeech || registered.partOfSpeech === partOfSpeech)) return registered;
+    const matches = data.entries.filter(entry => norm(entry.lemma) === key
+      && (!partOfSpeech || entry.partOfSpeech === partOfSpeech));
+    return matches[matches.length - 1] || null;
+  }
   function entriesFor(data) {
-    const entries = new Map(data.entries.map(entry => [norm(entry.lemma), entry]));
-    for (const [lemma, entry] of registeredEntries) entries.set(lemma, entry);
-    return [...entries.values()];
+    const entries = data.entries.slice();
+    for (const [lemma, entry] of registeredEntries) {
+      const index = entries.findIndex(item => norm(item.lemma) === lemma && item.partOfSpeech === entry.partOfSpeech);
+      if (index >= 0) entries[index] = entry;
+      else entries.push(entry);
+    }
+    return entries;
   }
   function inferNounClass(lemma, gender) {
     const word=norm(lemma);
@@ -1213,5 +1224,5 @@
       status:syntax?.status==="parsed"?"parsed":syntax?"syntax-"+syntax.status:"lexical-analysis-only"
     };
   }
-  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,parseVerbStressSchema,getVerbStressSchema:async lemma=>entryVerbStressSchema(getEntry(await lexicon(),lemma)),analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,createNounEntry,createPronounEntry,createAdjectiveEntry,createVerbEntry,validateLexicalEntry,registerLexicalEntry,unregisterLexicalEntry,deriveVerbMorphology:async lemma=>deriveVerbMorphology(getEntry(await lexicon(),lemma)),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=getEntry(await lexicon(),lemma);return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async lemma=>getEntry(await lexicon(),lemma),deriveAdverbFromAdjective:async lemma=>deriveAdverbFromAdjective(getEntry(await lexicon(),lemma))});
+  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,parseVerbStressSchema,getVerbStressSchema:async lemma=>entryVerbStressSchema(getEntry(await lexicon(),lemma)),analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,createNounEntry,createPronounEntry,createAdjectiveEntry,createVerbEntry,validateLexicalEntry,registerLexicalEntry,unregisterLexicalEntry,deriveVerbMorphology:async lemma=>deriveVerbMorphology(getEntry(await lexicon(),lemma)),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=getEntry(await lexicon(),lemma);return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async (lemma,partOfSpeech=null)=>getEntry(await lexicon(),lemma,partOfSpeech),deriveAdverbFromAdjective:async lemma=>deriveAdverbFromAdjective(getEntry(await lexicon(),lemma))});
 })();

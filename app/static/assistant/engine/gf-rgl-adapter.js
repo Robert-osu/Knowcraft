@@ -2,14 +2,24 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 23;
-  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=27";
+  const VERSION = 24;
+  const INVENTORY_URL = "/static/assistant/knowledge/gf-rgl-inventory.json?v=28";
   const VERIFIED_CONSTRUCTORS = new Set(["above_Prep","after_Prep","before_Prep","behind_Prep","between_Prep","by8means_Prep","during_Prep","except_Prep","for_Prep","from_Prep","in8front_Prep","in_Prep","on_Prep","part_Prep","possess_Prep","through_Prep","to_Prep","under_Prep","with_Prep","without_Prep","everywhere_Adv","here_Adv","here7to_Adv","here7from_Adv","somewhere_Adv","there_Adv","there7to_Adv","there7from_Adv","almost_AdN","almost_AdA","so_AdA","too_AdA","very_AdA","PhrUtt","UttS","UttQS","UttImpSg","UttImpPl","UttImpPol","UttIP","UttIAdv","UttNP","UttAdv","UttVP","UttCN","UttCard","UttAP","UttInterj","NoPConj","PConjConj","NoVoc","VocNP","TEmpty","TFullStop","TQuestMark","TExclMark"]);
 
   // Only mappings whose input/output shape is compatible are callable here.
   // Broader GF constructors remain inventoried until an explicit translator
   // is implemented; a similarly named API method is not enough.
   const CONSTRUCTOR_MAP = Object.freeze({
+    BaseS: "mkCoordinationBase", ConsS: "mkCoordinationCons",
+    BaseRS: "mkCoordinationBase", ConsRS: "mkCoordinationCons",
+    BaseAdv: "mkCoordinationBase", ConsAdv: "mkCoordinationCons",
+    BaseAdV: "mkCoordinationBase", ConsAdV: "mkCoordinationCons",
+    BaseIAdv: "mkCoordinationBase", ConsIAdv: "mkCoordinationCons",
+    BaseAP: "mkCoordinationBase", ConsAP: "mkCoordinationCons",
+    BaseDAP: "mkCoordinationBase", ConsDAP: "mkCoordinationCons",
+    BaseNP: "mkCoordinationBase", ConsNP: "mkCoordinationCons",
+    BaseCN: "mkCoordinationBase", ConsCN: "mkCoordinationCons",
+
     num: "mkNumeralConstructor",
     n2: "mkNumeralConstructor",
     n3: "mkNumeralConstructor",
@@ -406,8 +416,8 @@
     if (!["partial", "implemented"].includes(resolution.status)) {
       return { ok: false, ...resolution, value: null };
     }
-    const callArgs = ["num","n2","n3","n4","n5","n6","n7","n8","n9","pot01","pot0","pot0as1","pot110","pot111","pot1to19","pot1","pot1plus","pot1as2","pot21","pot2","pot2plus","pot2as3","pot31","pot3","pot3plus","pot3as4","pot3decimal","pot41","pot4","pot4plus","pot4as5","pot4decimal","pot51","pot5","pot5plus","pot5decimal","IDig","IIDig","D_0","D_1","D_2","D_3","D_4","D_5","D_6","D_7","D_8","D_9","PosDecimal","NegDecimal","IFrac"] .includes(gfConstructor) ? [gfConstructor, ...args] : STRUCTURAL_CONSTRUCTORS.has(gfConstructor) ? [gfConstructor] : ["TPres","TPast","TFut","TCond","ASimul","AAnter","PPos","PNeg"].includes(gfConstructor) ? [gfConstructor]
-      : ["ConjS","ConjRS","ConjAP","ConjNP","ConjAdv","ConjAdV","ConjIAdv","ConjCN","ConjDet"].includes(gfConstructor) && Array.isArray(args[1]) ? [args[1], typeof args[0]==="string"?args[0]:args[0]?.text||args[0]?.s2||"и"] : ["UttImpSg","UttImpPl","UttImpPol"].includes(gfConstructor) ? [args[0],args[1],gfConstructor==="UttImpSg"?"singular":gfConstructor==="UttImpPl"?"plural":"polite"] : args;
+    const callArgs = ["num","n2","n3","n4","n5","n6","n7","n8","n9","pot01","pot0","pot0as1","pot110","pot111","pot1to19","pot1","pot1plus","pot1as2","pot21","pot2","pot2plus","pot2as3","pot31","pot3","pot3plus","pot3as4","pot3decimal","pot41","pot4","pot4plus","pot4as5","pot4decimal","pot51","pot5","pot5plus","pot5decimal","IDig","IIDig","D_0","D_1","D_2","D_3","D_4","D_5","D_6","D_7","D_8","D_9","PosDecimal","NegDecimal","IFrac"] .includes(gfConstructor) ? [gfConstructor, ...args] : /^(Base|Cons)(S|RS|Adv|AdV|IAdv|AP|DAP|NP|CN)$/.test(gfConstructor) ? [gfConstructor.slice(4), ...args] : STRUCTURAL_CONSTRUCTORS.has(gfConstructor) ? [gfConstructor] : ["TPres","TPast","TFut","TCond","ASimul","AAnter","PPos","PNeg"].includes(gfConstructor) ? [gfConstructor]
+      : ["ConjS","ConjRS","ConjAP","ConjNP","ConjAdv","ConjAdV","ConjIAdv","ConjCN","ConjDet"].includes(gfConstructor) ? [args[1], typeof args[0]==="string"?args[0]:args[0]?.text||args[0]?.s2||"и"] : ["UttImpSg","UttImpPl","UttImpPol"].includes(gfConstructor) ? [args[0],args[1],gfConstructor==="UttImpSg"?"singular":gfConstructor==="UttImpPl"?"plural":"polite"] : args;
     const value = getApi()[resolution.method](...callArgs);
     return { ok: value != null, ...resolution, value: value ?? null };
   }

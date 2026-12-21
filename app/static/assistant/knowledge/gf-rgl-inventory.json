@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 27,
+  "version": 28,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -485,47 +485,47 @@
     {
       "name": "ListS",
       "sourceModule": "Conjunction",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "ListRS",
       "sourceModule": "Conjunction",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "ListAdv",
       "sourceModule": "Conjunction",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "ListAdV",
       "sourceModule": "Conjunction",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "ListIAdv",
       "sourceModule": "Conjunction",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "ListNP",
       "sourceModule": "Conjunction",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "ListAP",
       "sourceModule": "Conjunction",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "ListCN",
       "sourceModule": "Conjunction",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "ListDAP",
       "sourceModule": "Conjunction",
-      "status": "missing"
+      "status": "partial"
     }
   ],
   "modules": [

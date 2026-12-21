@@ -358,6 +358,21 @@
 
 
   async function realizeDeterminer(determiner, agreement, grammaticalCase, animate) {
+    if (Array.isArray(determiner?.members)) {
+      const parts = [];
+      for (const member of determiner.members) {
+        const base = member?.category === "DAP" ? member.determiner : member;
+        let phrase = await realizeDeterminer(base, agreement, grammaticalCase, animate);
+        if (!phrase) return null;
+        if (member?.adjectivePhrase) {
+          const adjective = await root.syntaxGenerator?.realizeAP?.(member.adjectivePhrase, agreement, grammaticalCase);
+          if (!adjective) return null;
+          phrase += " " + adjective;
+        }
+        parts.push(phrase);
+      }
+      return parts.join(" " + (determiner.conjunction || "и") + " ");
+    }
     const number = agreement.number || determiner?.agreement?.number || "singular";
     const gender = agreement.gender || "masculine";
     if (determiner?.quant) {
@@ -656,6 +671,7 @@
   }
 
   function mkConjNP(phrases, conjunction = "и") {
+    phrases = coordinationMembers(phrases, "NP");
     if (!Array.isArray(phrases) || phrases.length < 2
       || phrases.some(item => item?.category !== "NP")
       || !["и", "или"].includes(conjunction)
@@ -1319,7 +1335,25 @@
     return node("ConjVP", { members: Object.freeze(phrases.slice()), conjunction });
   }
 
+  const COORDINATION_CATEGORIES = Object.freeze({ S: "S", RS: "RS", Adv: "Adv", AdV: "AdV", IAdv: "IAdv", AP: "AP", DAP: "DAP", NP: "NP", CN: "CN" });
+  function coordinationMembers(value, kind) {
+    if (Array.isArray(value)) return value;
+    return value?.category === "List" + kind && Array.isArray(value.members) ? value.members : null;
+  }
+  function mkCoordinationBase(kind, first, second) {
+    const category = COORDINATION_CATEGORIES[kind];
+    if (!category || first?.category !== category || second?.category !== category) return null;
+    return node("List" + kind, { members: Object.freeze([first, second]) });
+  }
+  function mkCoordinationCons(kind, item, list) {
+    const category = COORDINATION_CATEGORIES[kind];
+    const members = coordinationMembers(list, kind);
+    if (!category || item?.category !== category || !members || members.length < 2) return null;
+    return node("List" + kind, { members: Object.freeze([item, ...members]) });
+  }
+
   function mkConjS(sentences, conjunction = "и") {
+    sentences = coordinationMembers(sentences, "S");
     if (!Array.isArray(sentences) || sentences.length < 2
       || sentences.some(item => !["S", "ConjS"].includes(item?.category))
       || !["и", "или"].includes(conjunction)) return null;
@@ -1327,11 +1361,12 @@
   }
 
 
-  function mkConjRS(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="RS")&&["и","или"].includes(conjunction)?node("ConjRS",{members:Object.freeze(items.slice()),conjunction}):null; }
-  function mkConjAdv(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="Adv")&&["и","или"].includes(conjunction)?node("Adv",{members:Object.freeze(items.slice()),conjunction}):null; }
-  function mkConjAdV(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="AdV")&&["и","или"].includes(conjunction)?node("AdV",{members:Object.freeze(items.slice()),conjunction}):null; }
-  function mkConjIAdv(items, conjunction="и") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="IAdv")&&["и","или"].includes(conjunction)?node("IAdv",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkConjRS(items, conjunction="и") { items=coordinationMembers(items,"RS"); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="RS")&&["и","или"].includes(conjunction)?node("ConjRS",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkConjAdv(items, conjunction="и") { items=coordinationMembers(items,"Adv"); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="Adv")&&["и","или"].includes(conjunction)?node("Adv",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkConjAdV(items, conjunction="и") { items=coordinationMembers(items,"AdV"); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="AdV")&&["и","или"].includes(conjunction)?node("AdV",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkConjIAdv(items, conjunction="и") { items=coordinationMembers(items,"IAdv"); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="IAdv")&&["и","или"].includes(conjunction)?node("IAdv",{members:Object.freeze(items.slice()),conjunction}):null; }
   function mkConjCN(items, conjunction="и") {
+    items = coordinationMembers(items, "CN");
     if (!Array.isArray(items) || items.length < 2 || !items.every(item => item?.category === "CN") || !["и", "или"].includes(conjunction)) return null;
     const nearest = items[items.length - 1].agreement || {};
     const agreement = conjunction === "или"
@@ -1340,7 +1375,7 @@
     return node("CN", { members: Object.freeze(items.slice()), conjunction, agreement: Object.freeze(agreement),
       animate: items.some(item => item.animate || item.head?.animacy === "animate") });
   }
-  function mkConjDet(items, conjunction="или") { return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="DAP")&&["и","или"].includes(conjunction)?node("Det",{members:Object.freeze(items.slice()),conjunction}):null; }
+  function mkConjDet(items, conjunction="или") { items=coordinationMembers(items,"DAP"); return Array.isArray(items)&&items.length>1&&items.every(x=>x?.category==="DAP")&&["и","или"].includes(conjunction)?node("Det",{members:Object.freeze(items.slice()),conjunction}):null; }
   function mkUtt(cat,value,extra={}) { return ["S","QS","Imp","IP","IAdv","NP","Adv","VP","CN","Card","AP","Interj"].includes(cat)&&value?.category===cat?node("Utt",{sourceCategory:cat,value,...extra}):null; }
   function mkUttS(x){return mkUtt("S",x)} function mkUttQS(x){return mkUtt("QS",x)}
   function mkUttImp(pol,imp,number="singular"){return imp?.category==="Imp"&&["singular","plural","polite"].includes(number)?node("Utt",{sourceCategory:"Imp",value:imp,polarity:pol?.polarity||pol||"positive",number}):null;}
@@ -1379,6 +1414,7 @@
   }
 
   function mkConjAP(phrases, conjunction = "и") {
+    phrases = coordinationMembers(phrases, "AP");
     if (!Array.isArray(phrases) || phrases.length < 2
       || phrases.some(item => item?.category !== "AP")
       || !["и", "или"].includes(conjunction)) return null;
@@ -2033,7 +2069,7 @@
     loadValencyLexicon,
     getVerb,
     mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumeralConstructor, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
-    mkStructuralWord, mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkUseCopula, mkVP, mkConjVP, mkConjS, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
+    mkStructuralWord, mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkUseCopula, mkVP, mkCoordinationBase, mkCoordinationCons, mkConjVP, mkConjS, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjNP, mkConjCN, mkConjDet, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
     validateGerundControl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation, interpretAdverbialClause,
     resolveComparisonRelation, resolveResultRelation,

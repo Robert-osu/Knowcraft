@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 42,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=27",
+  "version": 43,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=28",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -84,7 +84,8 @@
       "Active-present and passive-past participles accept exact lexical lemma overrides and exact short passive forms. Automatic passive-past formation remains limited to validated productive conjugation classes; lexical transitivity and semantics still require explicit annotation.",
       "Nominal construction support includes coordinated CN realization, cardinal declension for 1–10 and case/number agreement of counted nouns; compound, collective and fractional numerals remain incomplete.",
       "Russian PassV2 and ReflVP use typed transitive/reflexive valency constraints. Reflexive passive suffix selection is phonologically shared: -сь after vowel-final verb forms and -ся after consonant-final forms, including past and analytic future. Passive agent phrases and complete GF participial passive paradigms remain incomplete.",
-      "Russian cardinal word rendering now covers values through 999,999,999,999, including thousands, millions and milliards; oblique inflection of compound numerals, animated accusative and complete GF numeral agreement remain partial."
+      "Russian cardinal word rendering now covers values through 999,999,999,999, including thousands, millions and milliards; oblique inflection of compound numerals, animated accusative and complete GF numeral agreement remain partial.",
+      "Typed coordination list nodes are available for all nine Conjunction-local list categories; Russian agreement and correlative determiner/adjective coordination remain partial."
     ]
   },
   "measurement": {
@@ -107,9 +108,9 @@
     "moduleLocalCategories": {
       "total": 18,
       "implemented": 0,
-      "partial": 8,
-      "missing": 10,
-      "weightedPercent": 22.22
+      "partial": 17,
+      "missing": 1,
+      "weightedPercent": 47.22
     },
     "russianMechanisms": {
       "total": 142,
@@ -458,6 +459,17 @@
       "limitations": [
         "Oblique case inflection of compound numerals, animated accusative, and complete GF agreement tables remain partial.",
         "Ordinal derivation and lexical/stress exceptions are not completed by cardinal rendering."
+      ]
+    },
+    {
+      "version": 43,
+      "modules": [
+        "Conjunction / typed coordination lists"
+      ],
+      "summary": "Added typed ListS/ListRS/ListAdv/ListAdV/ListIAdv/ListNP/ListAP/ListCN/ListDAP AST nodes and Base/Cons bridges. Conj* constructors accept typed list nodes or legacy arrays. Determiner coordination now realizes each DAP member and its adjective phrase.",
+      "limitations": [
+        "Coordination remains partial for Russian-specific agreement in mixed-gender AP/CN/NP groups, correlative conjunctions, and full DAP morphology.",
+        "List constructors preserve member order and comma separation; they do not import GF's full table-valued linearization records."
       ]
     }
   ]

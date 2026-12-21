@@ -1934,11 +1934,13 @@
     if (plan.deferredRealization !== true) return null;
 
     if (plan.type === "logical-proof") {
-      if (communicativePlan?.content?.propositions?.length
+      if (communicativePlan?.content?.propositionTree?.kind
         && communicativePlan.content.propositionCoverage?.complete === true
         && communicativePlan.grounding?.status === "verified"
         && communicativePlan.contextPolicy?.mayPresentAsFact === true) {
-        const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
+        const realized = await root.utterancePlanner?.realizePropositionTree?.(
+          communicativePlan.content.propositionTree, communicativePlan
+        );
         const expectedFactIds = new Set(
           communicativePlan.content.propositionCoverage.expectedFactIds || []
         );

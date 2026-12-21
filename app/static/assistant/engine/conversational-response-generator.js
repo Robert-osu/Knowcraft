@@ -675,23 +675,34 @@
                 });
               }
             }
-            for (const supportFactId of alternative.supportFactIds) {
-              if (!selectedFactIds.has(supportFactId)) continue;
-              addArgumentEdge({
-                fromFactId: supportFactId,
-                toFactId: alternative.factId,
-                type: "explicit-support",
-                basis: "explicit-fact-reference"
-              });
-            }
-            for (const refutationFactId of alternative.refutationFactIds) {
-              if (!selectedFactIds.has(refutationFactId)) continue;
-              addArgumentEdge({
-                fromFactId: refutationFactId,
-                toFactId: alternative.factId,
-                type: "explicit-refutation",
-                basis: "explicit-fact-reference"
-              });
+            for (const [factIds, edgeType] of [
+              [alternative.supportFactIds, "explicit-support"],
+              [alternative.refutationFactIds, "explicit-refutation"]
+            ]) {
+              for (const factId of factIds) {
+                if (!selectedFactIds.has(factId)) {
+                  const record = factRecords.find(item => item.fact.id === factId);
+                  const realized = record ? await realizeRecord(record) : null;
+                  if (!realized) continue;
+                  selectedFactIds.add(factId);
+                  selectedEntries.set(record.entry.id, record.entry);
+                  argumentNodes.push({
+                    id: "claim:" + factId,
+                    type: "claim",
+                    factId,
+                    entryId: record.entry.id,
+                    label: realized.text + ".",
+                    verification: "verified",
+                    argumentRole: edgeType === "explicit-support" ? "supporting-premise" : "counterargument"
+                  });
+                }
+                addArgumentEdge({
+                  fromFactId: factId,
+                  toFactId: alternative.factId,
+                  type: edgeType,
+                  basis: "explicit-fact-reference"
+                });
+              }
             }
             addArgumentEdge({
               fromFactId: alternative.causeEventFactId,

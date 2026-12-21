@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 26,
+  "version": 27,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -440,42 +440,42 @@
     {
       "name": "Digit",
       "sourceModule": "Numeral",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Sub10",
       "sourceModule": "Numeral",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Sub100",
       "sourceModule": "Numeral",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Sub1000",
       "sourceModule": "Numeral",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Sub1000000",
       "sourceModule": "Numeral",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Sub1000000000",
       "sourceModule": "Numeral",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Sub1000000000000",
       "sourceModule": "Numeral",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Dig",
       "sourceModule": "Numeral",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "QVP",

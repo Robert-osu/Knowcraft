@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 41,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=26",
+  "version": 42,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=27",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -83,7 +83,8 @@
       "Past verb forms accept validated lexical pastForms and pastStems in principalParts; legacy past/pastStem fields remain supported. Derived perfective gerunds use explicit masculine past forms when available, and explicit null derivative values suppress unsupported forms.",
       "Active-present and passive-past participles accept exact lexical lemma overrides and exact short passive forms. Automatic passive-past formation remains limited to validated productive conjugation classes; lexical transitivity and semantics still require explicit annotation.",
       "Nominal construction support includes coordinated CN realization, cardinal declension for 1–10 and case/number agreement of counted nouns; compound, collective and fractional numerals remain incomplete.",
-      "Russian PassV2 and ReflVP use typed transitive/reflexive valency constraints. Reflexive passive suffix selection is phonologically shared: -сь after vowel-final verb forms and -ся after consonant-final forms, including past and analytic future. Passive agent phrases and complete GF participial passive paradigms remain incomplete."
+      "Russian PassV2 and ReflVP use typed transitive/reflexive valency constraints. Reflexive passive suffix selection is phonologically shared: -сь after vowel-final verb forms and -ся after consonant-final forms, including past and analytic future. Passive agent phrases and complete GF participial passive paradigms remain incomplete.",
+      "Russian cardinal word rendering now covers values through 999,999,999,999, including thousands, millions and milliards; oblique inflection of compound numerals, animated accusative and complete GF numeral agreement remain partial."
     ]
   },
   "measurement": {
@@ -106,9 +107,9 @@
     "moduleLocalCategories": {
       "total": 18,
       "implemented": 0,
-      "partial": 0,
-      "missing": 18,
-      "weightedPercent": 0
+      "partial": 8,
+      "missing": 10,
+      "weightedPercent": 22.22
     },
     "russianMechanisms": {
       "total": 142,
@@ -446,6 +447,17 @@
       "limitations": [
         "Copular complement realization remains partial: full GF preference metadata for adjective short/full forms and all tense/polarity combinations are not yet represented uniformly.",
         "UseCopula present forms use the Russian являться paradigm; context-sensitive nominal predicate selection and all GF tense/voice combinations remain unverified."
+      ]
+    },
+    {
+      "version": 42,
+      "modules": [
+        "Numeral / Russian cardinal composition"
+      ],
+      "summary": "Extended Russian cardinal word generation through 999,999,999,999, including correct gender of thousand groups and singular/paucal/plural forms of thousand, million and milliard. Numeral local categories now have explicit partial AST representation; decimal magnitude constructors preserve their decimal surface and scale noun.",
+      "limitations": [
+        "Oblique case inflection of compound numerals, animated accusative, and complete GF agreement tables remain partial.",
+        "Ordinal derivation and lexical/stress exceptions are not completed by cardinal rendering."
       ]
     }
   ]

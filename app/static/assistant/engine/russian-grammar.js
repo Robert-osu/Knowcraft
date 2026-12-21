@@ -177,12 +177,39 @@
   const NUMERAL_HUNDREDS=["","сто","двести","триста","четыреста","пятьсот","шестьсот","семьсот","восемьсот","девятьсот"];
   function numeralUnit(value,gender="masculine"){const item=NUMERAL_UNITS[value];return typeof item==="string"?item:item?.[gender]||item?.masculine||null;}
   function renderUnder1000(value,gender="masculine"){const parts=[];const h=Math.floor(value/100),r=value%100;if(h)parts.push(NUMERAL_HUNDREDS[h]);if(r>=10&&r<20)parts.push(NUMERAL_TEENS[r-10]);else{const t=Math.floor(r/10),u=r%10;if(t)parts.push(NUMERAL_TENS[t]);if(u)parts.push(numeralUnit(u,gender));}return parts.join(" ");}
-  function renderRussianCardinal(value,gender="masculine"){const n=Number(value);if(!Number.isInteger(n)||n<0||n>999999)return null;if(n===0)return "ноль";const parts=[];const thousands=Math.floor(n/1000),rest=n%1000;if(thousands){parts.push(renderUnder1000(thousands,"feminine"));const last2=thousands%100,last=thousands%10;parts.push(last2>=11&&last2<=14?"тысяч":last===1?"тысяча":last>=2&&last<=4?"тысячи":"тысяч");}if(rest)parts.push(renderUnder1000(rest,gender));return parts.join(" ");}
+  function renderMagnitude(value, singular, paucal, plural) {
+    const lastTwo = value % 100, last = value % 10;
+    return lastTwo >= 11 && lastTwo <= 14 ? plural : last === 1 ? singular : last >= 2 && last <= 4 ? paucal : plural;
+  }
+  function renderRussianCardinal(value, gender = "masculine") {
+    const n = Number(value);
+    if (!Number.isSafeInteger(n) || n < 0 || n > 999999999999) return null;
+    if (n === 0) return "ноль";
+    const parts = [];
+    const billions = Math.floor(n / 1000000000);
+    const millions = Math.floor(n / 1000000) % 1000;
+    const thousands = Math.floor(n / 1000) % 1000;
+    const rest = n % 1000;
+    if (billions) {
+      parts.push(renderUnder1000(billions, "masculine"));
+      parts.push(renderMagnitude(billions, "миллиард", "миллиарда", "миллиардов"));
+    }
+    if (millions) {
+      parts.push(renderUnder1000(millions, "masculine"));
+      parts.push(renderMagnitude(millions, "миллион", "миллиона", "миллионов"));
+    }
+    if (thousands) {
+      parts.push(renderUnder1000(thousands, "feminine"));
+      parts.push(renderMagnitude(thousands, "тысяча", "тысячи", "тысяч"));
+    }
+    if (rest) parts.push(renderUnder1000(rest, gender));
+    return parts.join(" ");
+  }
   function numeralAgreement(value){const n=Math.abs(Number(value))%100,last=n%10;return n>=11&&n<=14?"plural":last===1?"singular":"plural";}
-  function mkNum(value) { const number=Number(value);return Number.isInteger(number)&&number>=0&&number<=999999?node("Num",{value:number,number:numeralAgreement(number),surface:renderRussianCardinal(number)}):null; }
+  function mkNum(value) { const number=Number(value);return Number.isSafeInteger(number)&&number>=0&&number<=999999999999?node("Num",{value:number,number:numeralAgreement(number),surface:renderRussianCardinal(number)}):null; }
   function mkNumeralConstructor(name,...args){
     const val=x=>x&&typeof x==="object"?x.value??x.number??null:Number.isFinite(Number(x))?Number(x):null;
-    const wrap=(category,value,extra={})=>value==null?null:node(category,{value,...extra,surface:extra.surface||((category==="Numeral"||category==="Sub1000000")?renderRussianCardinal(value):String(value))});
+    const wrap=(category,value,extra={})=>value==null?null:node(category,{value,...extra,surface:extra.surface||(["Sub10","Sub100","Sub1000","Sub1000000","Sub1000000000","Sub1000000000000","Numeral"].includes(category)?renderRussianCardinal(value):String(value))});
     const a=val(args[0]),b=val(args[1]);let value=null,category="Numeral";
     if(/^n[2-9]$/.test(name))return wrap("Digit",Number(name.slice(1)));
     if(/^D_[0-9]$/.test(name))return wrap("Dig",Number(name.slice(2)));
@@ -200,7 +227,7 @@
     if(name==="PosDecimal")return node("Decimal",{value:a,surface:args[0]?.surface??String(a),negative:false});
     if(name==="NegDecimal")return node("Decimal",{value:-a,surface:"-"+String(args[0]?.surface??a),negative:true});
     if(name==="IFrac"){const left=val(args[0]),right=val(args[1]),surface=String(args[0]?.surface??left)+"."+String(args[1]?.surface??right);return node("Decimal",{value:Number(surface),surface,negative:left<0});}
-    if(name==="pot3decimal"||name==="pot4decimal"||name==="pot5decimal"){const factor=name==="pot3decimal"?1000:name==="pot4decimal"?1000000:1000000000;return wrap(name==="pot3decimal"?"Sub1000000":name==="pot4decimal"?"Sub1000000000":"Sub1000000000000",a*factor,{decimal:true});}
+    if(name==="pot3decimal"||name==="pot4decimal"||name==="pot5decimal"){const factor=name==="pot3decimal"?1000:name==="pot4decimal"?1000000:1000000000;const scale=name==="pot3decimal"?"тысяч":name==="pot4decimal"?"миллионов":"миллиардов";const decimalSurface=String(args[0]?.surface??a)+" "+scale;return wrap(name==="pot3decimal"?"Sub1000000":name==="pot4decimal"?"Sub1000000000":"Sub1000000000000",a*factor,{decimal:true,surface:decimalSurface});}
     if(name==="num")return wrap("Numeral",a,{surface:args[0]?.decimal?args[0]?.surface:renderRussianCardinal(a)});
     return null;
   }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 116,
+  "version": 117,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3649,7 +3649,7 @@
       "id": "question-constructions",
       "label": "Общие, специальные и косвенные вопросы",
       "status": "partial",
-      "evidence": "syntax-parser.js parses wh-subject, V2 object, V3 object gaps (both theme/recipient positions), wh-adverb, common preposition+IP questions and embedded VQ/QS complements. Prepositional wh gaps that fill a required lexical PP complement remain incomplete; these must not be confused with free adverbial PPs."
+      "evidence": "syntax-parser.js handles wh-subject, V2 object, V3 theme/recipient gaps, wh-adverbs, required prepositional PP-wh gaps matched against lexical valency (including к кому относиться and в чём разобраться), and selected embedded VQ/QS complements. Yes/no questions and the complete GF question inventory are still partial."
     },
     {
       "id": "proper-name-inflection",
@@ -3673,7 +3673,7 @@
       "id": "full-syntactic-parser",
       "label": "Синтаксический разбор дерева из LexicalLattice",
       "status": "partial",
-      "evidence": "syntax-parser.js supports simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements, wh-subject/object/adverb questions, V3 theme/recipient gaps and selected PP-wh patterns; long-distance dependencies and required PP gaps remain partial."
+      "evidence": "syntax-parser.js supports simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements, wh-subject/object/adverb questions, V3 theme/recipient gaps, and required PP-wh gaps resolved through lexical valency; long-distance dependencies and full yes/no/relative coverage remain partial."
     },
     {
       "id": "shared-explicit-paradigm-tables",
@@ -4760,6 +4760,17 @@
       "summary": "Extended wh-object parsing to V3 verbs: the parser now identifies which theme/recipient complement is missing, requires the other typed complement, and builds Slash2V3/Slash3V3 before QuestSlash.",
       "limitations": [
         "Prepositional wh expressions are currently parsed as interrogative adverbials; extracting a required lexical PP complement is still pending."
+      ]
+    },
+    {
+      "version": 128,
+      "modules": [
+        "Question parsing",
+        "Prepositional valency gaps"
+      ],
+      "summary": "Added PP-wh gap parsing by matching the initial preposition/case to a lexical V2/V3 frame, inserting a typed placeholder, extracting it with VPSlashPrep and realizing the question through QuestSlash.",
+      "limitations": [
+        "Only prepositional gaps licensed by current lexical valency frames are parsed; arbitrary PP adjunct questions remain handled by the adverbial path."
       ]
     }
   ]

@@ -408,12 +408,14 @@
         const adjectiveIndexes = tokens.map((_, index) => index).filter(index => index > verbIndex
           && candidateSets[index].some(item => item.partOfSpeech === "adjective") && !consumed.has(index));
         for (const adjectiveIndex of adjectiveIndexes) {
-          const adjective = candidateSets[adjectiveIndex].find(item => item.partOfSpeech === "adjective");
-          const ap = grammar.mkAP(grammar.mkA(adjective.lemma));
-          if (!ap) continue;
-          const nextConsumed = new Set(consumed); nextConsumed.add(adjectiveIndex);
-          await expand(frameIndex + 1, [...complements, ap], nextConsumed);
-          if (resultGroups.length >= maxCandidates) break;
+          const adjectiveReadings = candidateSets[adjectiveIndex].filter(item => item.partOfSpeech === "adjective");
+          for (const adjective of adjectiveReadings) {
+            const ap = grammar.mkAP(grammar.mkA(adjective.lemma));
+            if (!ap) continue;
+            const nextConsumed = new Set(consumed); nextConsumed.add(adjectiveIndex);
+            await expand(frameIndex + 1, [...complements, ap], nextConsumed);
+            if (resultGroups.length >= maxCandidates) return;
+          }
         }
         return;
       }

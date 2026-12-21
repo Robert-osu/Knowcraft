@@ -1166,7 +1166,7 @@
       const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
       const alternatives=[];
       for(const mainParse of mainParses){
-        const mainTree=mainParse.tree,mainVP=mainTree.clause.predicate,targets=[];
+        const mainTree=mainParse.tree,mainVP=mainTree.clause.predicate,targets=[],relativeInfos=[];
         if(mainVP?.category==="VP"){
           for(let i=(mainVP.complements||[]).length-1;i>=0;i--){
             const np=mainVP.complements[i];if(np?.category==="NP")targets.push({kind:"complement",index:i,np});
@@ -1297,12 +1297,16 @@
           if(!rs)break;
           const relativeInfo={segment:relativeSegment,relativeParse,relativeTree,rs};
           // Keep each segment's best complete analysis; the antecedent cross-product is expanded below.
-          if(!segments._relativeInfos)segments._relativeInfos=[];
-          segments._relativeInfos.push(relativeInfo);
+          relativeInfos.push({...relativeInfo,relativeNP});
         }
-        const relativeInfos=segments._relativeInfos||[];
         if(!relativeInfos.length)continue;
-        for(const target of targets){
+        const compatibleTargets=targets.filter(target=>relativeInfos.every(info=>{
+          const agreement=info.relativeNP.agreement||{};
+          return (target.np.agreement?.number||"singular")===(agreement.number||"singular")
+            &&((agreement.number||"singular")==="plural"||!agreement.gender||target.np.agreement?.gender===agreement.gender)
+            &&(info.relativeNP.grammaticalCase!=="accusative"||Boolean(target.np.animate)===Boolean(info.relativeNP.animate));
+        }));
+        for(const target of compatibleTargets){
           let enriched=target.np;
           const consumed=[...(mainParse.consumedTokenIndexes||[])],roles=[...(mainParse.roles||[])];
           let score=mainParse.score||0,attached=0;
@@ -1339,7 +1343,6 @@
           if(alternatives.length>=maxParses*4)break;
         }
         if(alternatives.length>=maxParses*4)break;
-        segments._relativeInfos=[];
       }
       if(alternatives.length){
         alternatives.sort((left,right)=>right.score-left.score);

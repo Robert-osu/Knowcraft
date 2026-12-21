@@ -1,5 +1,5 @@
-// TODO(audit 2026-12-21): generateKnowledgeGap может просить переформулировать
-// корректный запрос при not-built и спрашивать о словах при морфологической вариативности.
+// TODO(audit 2026-12-21): Для неподдержанных конструкций без явных пропусков
+// нужен предметный fallback; не подменять отсутствие реализации просьбой переформулировать.
 // Отделить пробел реализации от непонимания; не выдавать внутренний анализ за реплику.
 // Длинные фиксированные фрагменты заменить планированием содержания и GF/RGL-реализацией.
 
@@ -158,15 +158,32 @@
         strategy: "ambiguous-lexical-item", focus: ambiguousWords
       };
     }
-    if (syntax.status === "partial" && analysis?.intent?.status === "incomplete") {
-      const recognized = [syntax.predicate?.lemma, syntax.subject?.lemma, syntax.object?.lemma]
-        .filter(Boolean).slice(0, 2);
+    const missingArguments = Array.isArray(analysis?.intent?.missingArguments)
+      ? analysis.intent.missingArguments.filter(item => item && item.required !== false)
+      : [];
+    if (analysis?.intent?.status === "incomplete" && missingArguments.length) {
+      const roleQuestions = {
+        object: "Кого или что именно?",
+        patient: "На кого или на что должно быть направлено действие?",
+        recipient: "Кому предназначено действие?",
+        destination: "Куда нужно направиться?",
+        source: "Откуда начать?",
+        location: "Где именно?",
+        instrument: "С помощью чего выполнить действие?",
+        cause: "По какой причине?"
+      };
+      const questions = [...new Set(missingArguments.map(item =>
+        roleQuestions[item.role] || ("Какое значение у аргумента «" + String(item.role || "argument") + "»?")
+      ))];
+      const predicate = String(analysis?.intent?.predicate?.lemma || "").toLocaleLowerCase("ru");
+      const question = missingArguments.length === 1 && missingArguments[0].role === "object"
+        && ["добыть", "добывать", "найти", "искать"].includes(predicate)
+        ? "Что именно нужно " + (predicate === "найти" || predicate === "искать" ? "найти" : "добыть") + "?"
+        : questions[0];
       return {
-        text: recognized.length
-          ? "Я распознала в сообщении " + recognized.map(value => "«" + value + "»").join(" и ")
-            + ", но пока не могу надёжно связать эти части в единый смысл. Можешь переформулировать мысль?"
-          : "Я пока не могу надёжно разобрать, как связаны части твоего сообщения. Можешь выразить ту же мысль немного иначе?",
-        strategy: "incomplete-semantic-structure", focus: recognized
+        text: "Я поняла основное действие, но не хватает одного уточнения. " + question,
+        strategy: "missing-required-semantic-argument",
+        focus: missingArguments.map(item => item.role).filter(Boolean)
       };
     }
     if (meaningfulTopic && recent.length > 1 && previousAssistant) {

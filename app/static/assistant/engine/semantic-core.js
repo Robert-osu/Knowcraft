@@ -972,7 +972,11 @@
       grammar: { status: parsedStructure.status, category: parsedStructure.category || null,
         construction: "contextual-discourse-marker" },
       context: { previousTurn: discourse.previousTurn, topic: discourse.topic }
-    } : baseIntent;
+    } : {
+      ...baseIntent,
+      grammar: { ...baseIntent.grammar, status: parsedStructure.status,
+        category: parsedStructure.category || null, construction: parsedStructure.construction || null }
+    };
     const semanticMessage = root.semanticMessage?.create ? root.semanticMessage.create({
       id: options.turnId || null,
       source: {

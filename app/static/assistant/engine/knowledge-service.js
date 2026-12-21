@@ -1855,25 +1855,30 @@
           && item.source.text.trim());
         if (candidate) {
           const original = candidate.source.text.trim();
-          const framedText = root.factRealizer?.frameEpistemicClaim?.(
+          const deferred = context.deferRealization === true;
+          const framedText = deferred ? "" : (root.factRealizer?.frameEpistemicClaim?.(
             original,
             { reliability_label: "unknown" },
             candidate.source
           ) || ("В одном из прошлых разговоров прозвучало: «" + original
-            + "». Это сохранённое утверждение, но оно пока не подтверждено независимо.");
+            + "». Это сохранённое утверждение, но оно пока не подтверждено независимо."));
           return {
             entry: null,
             dialogueClaim: candidate,
             knowledgeAnswer: {
               text: framedText,
-              generated: true,
+              generated: !deferred,
               unverified: true,
               epistemicStatus: "unverified-dialogue-claim",
               questionType: "recalled-dialogue-claim",
               factProvenance: [candidate.id],
               answerPlan: {
+                type: "dialogue-claim",
+                deferredRealization: deferred,
                 epistemicStatus: "unverified",
+                sourceText: original,
                 sourceType: candidate.source?.type || "dialogue-user-claim",
+                sourceRecordId: candidate.id,
                 recordedAt: candidate.recorded_at || null
               }
             },
@@ -1992,6 +1997,35 @@
         ...realized,
         generationMethod: "post-plan-live-world-realization",
         answerPlan: { ...plan, deferredRealization: false }
+      };
+    }
+
+    if (plan.type === "dialogue-claim") {
+      const claim = result.dialogueClaim;
+      const sourceText = String(claim?.source?.text || "").trim();
+      if (!claim?.id || claim.id !== plan.sourceRecordId
+        || claim.id !== answer.factProvenance?.[0]
+        || !sourceText || sourceText !== plan.sourceText
+        || (claim.source?.type || "dialogue-user-claim") !== plan.sourceType) return null;
+      const text = root.factRealizer?.frameEpistemicClaim?.(
+        sourceText,
+        { reliability_label: "unknown" },
+        claim.source
+      );
+      if (!text) return null;
+      return {
+        text,
+        generated: true,
+        generationMethod: "post-consent-dialogue-claim-framing",
+        questionType: "recalled-dialogue-claim",
+        unverified: true,
+        epistemicStatus: "unverified-dialogue-claim",
+        factProvenance: [claim.id],
+        answerPlan: { ...plan, deferredRealization: false },
+        validation: {
+          status: "unverified",
+          reason: "attributed-to-dialogue-source-not-independently-verified"
+        }
       };
     }
     return null;

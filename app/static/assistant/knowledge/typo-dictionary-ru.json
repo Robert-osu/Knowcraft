@@ -1,5 +1,5 @@
 {
-  "version": 46,
+  "version": 47,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -68,7 +68,11 @@
             "pastStem": "добыва",
             "imperativeStem": "добывай"
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "добывай",
+            "plural": "добывайте"
+          }
         }
       }
     },
@@ -88,7 +92,11 @@
             "pastStem": "сканирова",
             "imperativeStem": "сканируй"
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "сканируй",
+            "plural": "сканируйте"
+          }
         }
       }
     },
@@ -133,7 +141,11 @@
             "pastStem": "перемеща",
             "imperativeStem": "перемещай"
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "перемещайся",
+            "plural": "перемещайтесь"
+          }
         }
       }
     },
@@ -238,7 +250,11 @@
             "pastStem": "уме",
             "imperativeStem": "умей"
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "умей",
+            "plural": "умейте"
+          }
         }
       }
     },
@@ -259,7 +275,11 @@
             "pastStem": "работа",
             "imperativeStem": "работай"
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "работай",
+            "plural": "работайте"
+          }
         }
       }
     },
@@ -296,7 +316,11 @@
             "pastStem": "занима",
             "imperativeStem": "занимай"
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "занимай",
+            "plural": "занимайте"
+          }
         }
       }
     },
@@ -724,7 +748,11 @@
             "pastStem": "помога",
             "imperativeStem": "помогай"
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "помогай",
+            "plural": "помогайте"
+          }
         }
       }
     },
@@ -805,7 +833,11 @@
               "gerundPerfective": "сделав"
             }
           },
-          "aspect": "perfective"
+          "aspect": "perfective",
+          "imperative": {
+            "singular": "сделай",
+            "plural": "сделайте"
+          }
         }
       }
     },
@@ -974,7 +1006,11 @@
               "passivePresentLemma": "передаваемый"
             }
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "передавай",
+            "plural": "передавайте"
+          }
         }
       }
     },
@@ -1004,7 +1040,11 @@
               "activePastLemma": "давший"
             }
           },
-          "aspect": "perfective"
+          "aspect": "perfective",
+          "imperative": {
+            "singular": "дай",
+            "plural": "дайте"
+          }
         }
       }
     },
@@ -1068,7 +1108,11 @@
             "pastStem": "использова",
             "imperativeStem": "используй"
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "используй",
+            "plural": "используйте"
+          }
         }
       }
     },
@@ -1086,7 +1130,11 @@
               "activePresentLemma": "хотящий"
             }
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "хоти",
+            "plural": "хотите"
+          }
         }
       }
     },
@@ -1104,7 +1152,11 @@
               "activePresentLemma": "бегущий"
             }
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "беги",
+            "plural": "бегите"
+          }
         }
       }
     },
@@ -1122,7 +1174,11 @@
               "activePresentLemma": "едящий"
             }
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "ешь",
+            "plural": "ешьте"
+          }
         }
       }
     },
@@ -1140,7 +1196,11 @@
               "activePresentLemma": "бывающий"
             }
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "будь",
+            "plural": "будьте"
+          }
         }
       }
     },
@@ -1158,7 +1218,11 @@
               "activePresentLemma": "идущий"
             }
           },
-          "aspect": "imperfective"
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "иди",
+            "plural": "идите"
+          }
         }
       }
     },
@@ -1227,6 +1291,10 @@
             "derivatives": {
               "activePastLemma": "писавший"
             }
+          },
+          "imperative": {
+            "singular": "пиши",
+            "plural": "пишите"
           }
         }
       }
@@ -1256,6 +1324,10 @@
               "activePastLemma": "любивший",
               "passivePresentLemma": "любимый"
             }
+          },
+          "imperative": {
+            "singular": "люби",
+            "plural": "любите"
           }
         }
       }
@@ -1294,6 +1366,10 @@
             "derivatives": {
               "gerundImperfective": null
             }
+          },
+          "imperative": {
+            "singular": "жги",
+            "plural": "жгите"
           }
         }
       }
@@ -1506,6 +1582,10 @@
             "feminine": "могла",
             "neuter": "могло",
             "plural": "могли"
+          },
+          "imperative": {
+            "singular": "моги",
+            "plural": "могите"
           }
         }
       }
@@ -1661,6 +1741,10 @@
             "feminine": "имела",
             "neuter": "имело",
             "plural": "имели"
+          },
+          "imperative": {
+            "singular": "имей",
+            "plural": "имейте"
           }
         }
       }

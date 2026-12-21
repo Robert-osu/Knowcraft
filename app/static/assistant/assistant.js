@@ -296,6 +296,12 @@
       );
     }
 
+    const discourse = analysis?.discourse || {};
+    if (discourse.speechAct) {
+      lines.push("", "Речевой акт: " + String(discourse.speechAct)
+        + " (" + String(discourse.status || "unknown") + ")");
+    }
+
     const syntax = analysis?.syntax || {};
     lines.push(
       "",

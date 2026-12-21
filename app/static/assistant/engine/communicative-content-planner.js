@@ -215,6 +215,21 @@
       }
     }
     const claims = [...byFact.values()];
+    const propositions = proofClaims
+      .filter(claim => claim.epistemicStatus === "verified"
+        && claim.subject && typeof claim.subject === "object"
+        && claim.object && typeof claim.object === "object"
+        && claim.subject.id && claim.subject.name
+        && claim.object.id && claim.object.name
+        && typeof claim.predicate === "string" && claim.predicate)
+      .map(claim => ({
+        kind: "relation-proposition",
+        predicate: claim.predicate,
+        subject: { id: claim.subject.id, name: claim.subject.name },
+        object: { id: claim.object.id, name: claim.object.name },
+        polarity: "positive",
+        factId: claim.factId
+      }));
     if (comparisonPlan) {
       for (const item of [...(comparisonPlan.shared || []), ...(comparisonPlan.different || [])]) {
         for (const factId of item.factIds || []) byFact.set(factId, {
@@ -276,6 +291,7 @@
       content: {
         kind: contentKind,
         claims,
+        propositions,
         sourceType: dialogueClaim ? (dialogueClaim.source?.type || "dialogue-user-claim")
           : verifiedEntrySource ? "verified-knowledge-entry"
             : verifiedRuntimeSource ? "live-runtime-snapshot" : "knowledge-graph-or-registry",

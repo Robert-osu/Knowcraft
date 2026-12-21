@@ -731,13 +731,6 @@ function mkDet(lemma, options = {}) {
       const numeral = determiner.numeral;
       const ordinal = determiner.ordinal;
       const pieces = [];
-      if (numeral?.value != null) {
-        const value=Number(numeral.value),generated=renderRussianCardinal(value,gender),masculineGenerated=renderRussianCardinal(value,"masculine");
-        const custom=numeral.surface&&numeral.surface!==generated&&numeral.surface!==masculineGenerated?numeral.surface:null;
-        const form=numeral.forms?.[grammaticalCase]||(custom&&/^\d+(?:[.,]\d+)?$/u.test(custom)?custom:custom&&["nominative","accusative"].includes(grammaticalCase)?custom:custom?null:renderRussianCardinalInflected(value,gender,grammaticalCase,animate&&grammaticalCase==="accusative"));
-        if(!form)return null;
-        pieces.push(form);
-      } else if (numeral?.surface) pieces.push(numeral.surface);
       if (quant.kind !== "definite-article" && quant.kind !== "indefinite-article") {
         const form = quant.forms?.[number === "plural" ? "plural" : gender]
           || quant.forms?.[gender] || quant.forms?.default;
@@ -749,6 +742,13 @@ function mkDet(lemma, options = {}) {
         if (!inflected) return null;
         pieces.push(inflected);
       }
+      if (numeral?.value != null) {
+        const value=Number(numeral.value),generated=renderRussianCardinal(value,gender),masculineGenerated=renderRussianCardinal(value,"masculine");
+        const custom=numeral.surface&&numeral.surface!==generated&&numeral.surface!==masculineGenerated?numeral.surface:null;
+        const form=numeral.forms?.[grammaticalCase]||(custom&&/^\d+(?:[.,]\d+)?$/u.test(custom)?custom:custom&&["nominative","accusative"].includes(grammaticalCase)?custom:custom?null:renderRussianCardinalInflected(value,gender,grammaticalCase,animate&&grammaticalCase==="accusative"));
+        if(!form)return null;
+        pieces.push(form);
+      } else if (numeral?.surface) pieces.push(numeral.surface);
       if (ordinal) {
         if (ordinal.surface) pieces.push(ordinal.surface);
         else if (ordinal.kind === "superlative" && ordinal.value) {

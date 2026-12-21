@@ -69,6 +69,7 @@
       if(pp.conjugation!==undefined&& !["I","I'","II"].includes(pp.conjugation))return{valid:false,reason:"invalid-verb-conjugation"};
       if(pp.conjugationType!==undefined&&(!Number.isInteger(Number(pp.conjugationType))||Number(pp.conjugationType)<1||Number(pp.conjugationType)>16))return{valid:false,reason:"invalid-verb-conjugation-type"};
       if(pp.pastAlternation!==undefined&&!["No","Ast","Deg"].includes(pp.pastAlternation))return{valid:false,reason:"invalid-verb-past-alternation"};
+      if(pp.imperativeStress!==undefined&&!["A","B","C"].includes(pp.imperativeStress))return{valid:false,reason:"invalid-verb-imperative-stress"};
       const validKeys=["1-singular","2-singular","3-singular","1-plural","2-plural","3-plural"];
       for(const field of ["presentForms","presentStems"]){
         const values=pp[field];
@@ -390,21 +391,26 @@
       const explicit=pp.imperative?.[number];
       if(explicit)return explicit;
       let base=null;
+      const stress=pp.imperativeStress||entryVerbStressSchema(entry)?.present||"A";
+      const infinitiveStem=pp.infinitiveStem||String(entry.lemma||"").toLocaleLowerCase("ru").replace(/(?:ся|сь)$/u,"").replace(/(?:ть|ти|чь)$/u,"");
       if(pp.imperativeBase){
         const stem=pp.imperativeBase;
-        const stress=pp.imperativeStress||entryVerbStressSchema(entry)?.present||"A";
-        if(pp.conjugationType===4&&["B","C"].includes(stress)&&/[аеёиоуыэюя]$/u.test(stem))base=stem+"й";
-        else if(pp.conjugationType===4&&stress==="A"&&/^вы/u.test(stem)&&/[аеёиоуыэюя]$/u.test(stem))base=stem+"и";
-        else if(pp.conjugationType===11&&/ь$/u.test(p3))base=p3.slice(0,-1)+"ей";
+        if(Number(pp.conjugationType)===4&&["B","C"].includes(stress)&&/[аеёиоуыэюя]$/u.test(stem))base=stem+"й";
+        else if(Number(pp.conjugationType)===4&&stress==="A"&&/^вы/u.test(stem)&&/[аеёиоуыэюя]$/u.test(stem))base=stem+"и";
+        else if(Number(pp.conjugationType)===11&&/ь$/u.test(p3Stem))base=p3Stem.slice(0,-1)+"ей";
         else if(/[аеёиоуыэюя]$/u.test(stem))base=stem+"й";
-        else if(["B","C"].includes(stress)||stress==="A"&&(/^вы/u.test(stem)||/щ$/u.test(stem)||/[бвгджзклмнпрстфхцчшщ][бвгджзклмнпрстфхцшщ]$/u.test(stem)))base=stem+"и";
+        else if(["B","C"].includes(stress)||stress==="A"&&(/^вы/u.test(stem)||/щ$/u.test(stem)||/[бвгджзклмнпрстфхцчшщ][бвгджзклмнпрстфцшщ]$/u.test(stem)))base=stem+"и";
         else base=stem+"ь";
-      } else if(Number(pp.conjugationType)===13){
-        base=pp.infinitiveStem||String(entry.lemma||"").toLocaleLowerCase("ru").replace(/(?:ся|сь)$/u,"").replace(/(?:ть|ти|чь)$/u,"");
-      } else if(pp.imperativeStem) {
-        // Legacy metadata stores a complete singular imperative, sometimes
-        // including the reflexive particle. Normalize it to the lexical base.
+      }else if(pp.imperativeStem){
+        // Legacy metadata stores a complete singular imperative, sometimes including the reflexive particle.
         base=pp.imperativeStem;
+      }else{
+        const stem=Number(pp.conjugationType)===13?infinitiveStem:conjugation==="II"?p3Stem:p1;
+        if(!stem)return null;
+        if(Number(pp.conjugationType)===11&&/ь$/u.test(p3Stem))base=p3Stem.slice(0,-1)+"ей";
+        else if(/[аеёиоуыэюя]$/u.test(stem))base=stem+"й";
+        else if(["B","C"].includes(stress)||stress==="A"&&(/^вы/u.test(stem)||/щ$/u.test(stem)||/[бвгджзклмнпрстфхцчшщ][бвгджзклмнпрстфцшщ]$/u.test(stem)))base=stem+"и";
+        else base=stem+"ь";
       }
       if(!base)return null;
       if(reflexive)base=stripReflexiveVerbForm(base);

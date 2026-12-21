@@ -367,7 +367,7 @@
     } else if(conjugationType===3&&pp.pastAlternation==="Deg"&&infinitiveStem.endsWith("ну")){
       const stem=infinitiveStem.slice(0,-2);
       masculineStem=stem;commonStem=stem;
-    } else if(/[бвгджзйклмнпрстфхцшщ]$/u.test(infinitiveStem)){
+    } else if(/[бвгджзйклмнпрстфхцчшщ]$/u.test(infinitiveStem)){
       masculineStem=infinitiveStem;commonStem=infinitiveStem;
     } else {
       masculineStem=infinitiveStem+"л";commonStem=infinitiveStem;

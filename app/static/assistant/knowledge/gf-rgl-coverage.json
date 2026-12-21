@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 191,
+  "version": 190,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=88",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1434,6 +1434,10 @@
     {
       "version": 174,
       "summary": "Added sentence-final subject-relative clause parsing and NP attachment; full-syntactic-parser remains partial, overall ratio unchanged."
+    },
+    {
+      "version": 175,
+      "correction": "Extended relative antecedent selection to main-clause objects and included nominative/accusative inanimate homonyms in object-relative parsing."
     }
   ],
   "auditCorrections": [

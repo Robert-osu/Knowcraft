@@ -1,5 +1,5 @@
 {
-  "version": 56,
+  "version": 57,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -66,7 +66,10 @@
             "present3sg": "добывает",
             "conjugation": "I",
             "pastStem": "добыва",
-            "imperativeStem": "добывай"
+            "imperativeStem": "добывай",
+            "derivatives": {
+              "gerundImperfective": "добывая"
+            }
           },
           "aspect": "imperfective",
           "imperative": {
@@ -91,7 +94,10 @@
             "present3sg": "сканирует",
             "conjugation": "I",
             "pastStem": "сканирова",
-            "imperativeStem": "сканируй"
+            "imperativeStem": "сканируй",
+            "derivatives": {
+              "gerundImperfective": "сканируя"
+            }
           },
           "aspect": "imperfective",
           "imperative": {
@@ -141,7 +147,10 @@
             "present3sg": "перемещается",
             "conjugation": "I",
             "pastStem": "перемеща",
-            "imperativeStem": "перемещай"
+            "imperativeStem": "перемещай",
+            "derivatives": {
+              "gerundImperfective": "перемещаясь"
+            }
           },
           "aspect": "imperfective",
           "imperative": {
@@ -250,7 +259,10 @@
             "present3sg": "умеет",
             "conjugation": "I",
             "pastStem": "уме",
-            "imperativeStem": "умей"
+            "imperativeStem": "умей",
+            "derivatives": {
+              "gerundImperfective": "умея"
+            }
           },
           "aspect": "imperfective",
           "imperative": {
@@ -276,7 +288,10 @@
             "present3sg": "работает",
             "conjugation": "I",
             "pastStem": "работа",
-            "imperativeStem": "работай"
+            "imperativeStem": "работай",
+            "derivatives": {
+              "gerundImperfective": "работая"
+            }
           },
           "aspect": "imperfective",
           "imperative": {
@@ -318,7 +333,10 @@
             "present3sg": "занимает",
             "conjugation": "I",
             "pastStem": "занима",
-            "imperativeStem": "занимай"
+            "imperativeStem": "занимай",
+            "derivatives": {
+              "gerundImperfective": "занимая"
+            }
           },
           "aspect": "imperfective",
           "imperative": {
@@ -751,7 +769,10 @@
             "present3sg": "помогает",
             "conjugation": "I",
             "pastStem": "помога",
-            "imperativeStem": "помогай"
+            "imperativeStem": "помогай",
+            "derivatives": {
+              "gerundImperfective": "помогая"
+            }
           },
           "aspect": "imperfective",
           "imperative": {
@@ -972,7 +993,10 @@
             "present1sg": "отношусь",
             "present3sg": "относится",
             "conjugation": "II",
-            "present3sgStem": "относ"
+            "present3sgStem": "относ",
+            "derivatives": {
+              "gerundImperfective": "относясь"
+            }
           },
           "past": {
             "masculine": "относился",
@@ -1016,7 +1040,8 @@
             "aspect": "imperfective",
             "derivatives": {
               "activePastLemma": "передававший",
-              "passivePresentLemma": "передаваемый"
+              "passivePresentLemma": "передаваемый",
+              "gerundImperfective": "передавая"
             }
           },
           "aspect": "imperfective",
@@ -1122,7 +1147,10 @@
             "present3sg": "использует",
             "conjugation": "I",
             "pastStem": "использова",
-            "imperativeStem": "используй"
+            "imperativeStem": "используй",
+            "derivatives": {
+              "gerundImperfective": "используя"
+            }
           },
           "aspect": "imperfective",
           "imperative": {
@@ -1165,7 +1193,7 @@
             "specialClass": "bezhat6",
             "specialStem": "бе",
             "derivatives": {
-              "gerundImperfective": "бежа",
+              "gerundImperfective": "бегая",
               "gerundPerfective": "бежав",
               "activePresentLemma": "бегущий"
             }
@@ -1211,7 +1239,7 @@
             "specialClass": "byt6",
             "specialStem": "б",
             "derivatives": {
-              "gerundImperfective": "бывая",
+              "gerundImperfective": "будучи",
               "gerundPerfective": "быв",
               "activePresentLemma": "бывающий"
             }
@@ -1345,7 +1373,8 @@
             "stressSchema": "b",
             "derivatives": {
               "activePastLemma": "любивший",
-              "passivePresentLemma": "любимый"
+              "passivePresentLemma": "любимый",
+              "gerundImperfective": "любя"
             }
           },
           "imperative": {
@@ -1427,7 +1456,8 @@
             "derivatives": {
               "activePresentLemma": "читающий",
               "activePastLemma": "читавший",
-              "passivePresentLemma": "читаемый"
+              "passivePresentLemma": "читаемый",
+              "gerundImperfective": "читая"
             }
           }
         }
@@ -1463,7 +1493,8 @@
           "principalParts": {
             "derivatives": {
               "activePresentLemma": "знающий",
-              "activePastLemma": "знавший"
+              "activePastLemma": "знавший",
+              "gerundImperfective": "зная"
             }
           }
         }
@@ -1499,7 +1530,8 @@
           "principalParts": {
             "derivatives": {
               "activePresentLemma": "думающий",
-              "activePastLemma": "думавший"
+              "activePastLemma": "думавший",
+              "gerundImperfective": "думая"
             }
           }
         }
@@ -1535,7 +1567,8 @@
           "principalParts": {
             "derivatives": {
               "activePresentLemma": "говорящий",
-              "activePastLemma": "говоривший"
+              "activePastLemma": "говоривший",
+              "gerundImperfective": "говоря"
             }
           }
         }
@@ -1572,7 +1605,8 @@
             "derivatives": {
               "activePresentLemma": "понимающий",
               "activePastLemma": "понимавший",
-              "passivePresentLemma": "понимаемый"
+              "passivePresentLemma": "понимаемый",
+              "gerundImperfective": "понимая"
             }
           }
         }
@@ -1785,7 +1819,8 @@
             "derivatives": {
               "activePresentLemma": "спрашивающий",
               "activePastLemma": "спрашивавший",
-              "passivePresentLemma": "спрашиваемый"
+              "passivePresentLemma": "спрашиваемый",
+              "gerundImperfective": "спрашивая"
             }
           }
         }

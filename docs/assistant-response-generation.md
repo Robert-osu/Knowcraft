@@ -359,7 +359,7 @@ After retrieval and evidence assessment, the structural gap analyzer runs again 
 
 ### Persistent argumentation history across sessions
 
-Argumentation revisions are stored append-only in SQLite through the knowledge-graph API. Each browser derives a stable 64-bit topic key from the conversation-memory topic, falling back to the corrected question when no topic is available. The key contains no readable topic text; distinct topic keys keep unrelated research threads separate. This provides continuity within the same browser profile and topic key, not a cross-device account identity.
+Argumentation revisions are stored append-only in SQLite through the knowledge-graph API. Each browser derives a local topic lookup key from the conversation-memory topic, falling back to the corrected question when no topic is available. It uses that key only to find a random 128-bit opaque thread token stored in localStorage; the readable topic itself is not used as the server identifier. Distinct topics remain separate. This provides continuity within the same browser profile, not a cross-device account identity.
 
 For each planned response, the assistant persists the conclusion text, decision and epistemic status, answer fact IDs, answer plan, argumentation map, remaining gaps and research log. The API assigns a monotonically increasing revision number per topic key and retains every server-side revision. The client loads the latest twelve revisions before retrieval and passes the latest unresolved gap map into the next targeted research cycle, so later turns can revisit earlier missing premises without treating them as established facts.
 

@@ -285,6 +285,11 @@
       const text = await realizePart(modifier);
       if (text) postModifiers.push(text);
     }
+    if(vp.passiveAgent){
+      const agent=await grammar.realizeNP(vp.passiveAgent,"instrumental");
+      if(!agent)return null;
+      postModifiers.push(agent);
+    }
     const pieces = [...preverbalAdverbials, ...verbParts, ...complementTexts, ...adverbials, ...postModifiers];
     if (vp.selfEmphasis === "preverbal") {
       const self = selfAdjectiveForm(agreement, "nominative", true);

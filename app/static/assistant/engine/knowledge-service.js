@@ -1521,14 +1521,14 @@
         selectedFactIds: questionSelection.facts.map(fact => fact.id)
       });
     }
+    const groundedHypotheses = (retrieval.hypotheses || []).filter(item =>
+      (matched.has(item.subjectNodeId) || matched.has(item.objectNodeId))
+      && typeof item.text === "string" && item.text.trim()
+      && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
+      && item.basisFactIds.every(id => facts.some(fact => fact.id === id)
+        || graph.facts.some(fact => fact.id === id && fact.status === "verified"))
+    );
     if (!selectedFacts.length) {
-      const groundedHypotheses = (retrieval.hypotheses || []).filter(item =>
-        (matched.has(item.subjectNodeId) || matched.has(item.objectNodeId))
-        && typeof item.text === "string" && item.text.trim()
-        && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
-        && item.basisFactIds.every(id => facts.some(fact => fact.id === id)
-          || graph.facts.some(fact => fact.id === id && fact.status === "verified"))
-      );
       if (groundedHypotheses.length) {
         const selectedHypotheses = groundedHypotheses.slice(0, 2);
         const basisFactIds = [...new Set(selectedHypotheses.flatMap(item => item.basisFactIds))];
@@ -1735,8 +1735,18 @@
         realizeLogicAtom,
         { mode: "fact-composition" }
       );
-    const answerText = logicalComposition?.text || clauses.join(" ");
-    const answerProvenance = logicalComposition?.factProvenance || uniqueFacts.map(fact => fact.id);
+    const selectedHypotheses = groundedHypotheses.slice(0, 2);
+    const hypothesisBasisIds = [...new Set(selectedHypotheses.flatMap(item => item.basisFactIds))];
+    const verifiedAnswerText = logicalComposition?.text || clauses.join(" ");
+    const hypothesisText = selectedHypotheses.length
+      ? "Возможное объяснение, которое пока не подтверждено отдельно: "
+        + selectedHypotheses.map(item => item.text).join(" ")
+      : "";
+    const answerText = [verifiedAnswerText, hypothesisText].filter(Boolean).join(" ");
+    const answerProvenance = [...new Set([
+      ...(logicalComposition?.factProvenance || uniqueFacts.map(fact => fact.id)),
+      ...hypothesisBasisIds
+    ])];
     return {
       entry: null,
       knowledgeAnswer: {
@@ -1748,11 +1758,18 @@
           : "graph-compositional-fact-realization",
         questionType: questionIntent?.id || "graph-composition",
         knownParts: uniqueFacts.length,
-        unknownParts: 0,
-        partial: false,
+        unknownParts: selectedHypotheses.length ? 1 : 0,
+        partial: selectedHypotheses.length > 0,
+        epistemicStatus: selectedHypotheses.length ? "hypothesis" : "verified",
         answerPlan: {
           ...(logicalComposition?.answerPlan || {}),
           type: "logical-proof",
+          hypotheses: selectedHypotheses.map(item => ({
+            text: item.text,
+            inferenceType: item.inferenceType,
+            basisFactIds: item.basisFactIds,
+            limitations: item.limitations
+          })),
           deferredRealization: context.deferRealization === true,
           realizationMode: "fact-composition",
           assertions: uniqueFacts.map(fact => ({
@@ -1768,7 +1785,9 @@
         factProvenance: answerProvenance,
         validation: {
           status: "verified",
-          reason: "logical-conjunction-grounded-in-current-verified-graph-facts",
+          reason: selectedHypotheses.length
+            ? "verified-facts-with-separately-labeled-rule-grounded-hypotheses"
+            : "logical-conjunction-grounded-in-current-verified-graph-facts",
           checkedAssertions: uniqueFacts.length
         },
         graphEvidence: {

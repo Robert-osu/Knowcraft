@@ -451,3 +451,12 @@ Alternative comparison now produces a bounded research plan alongside the curren
 Causal records that fail the relation's event-proof contract are tracked separately rather than silently discarded. The plan names the missing or mismatched cause/effect event-proposition facts and asks for the exact event description or identity confirmation required by the contract. Such incomplete records are not admitted into the alternative comparison.
 
 The plan is bounded to eight distinct questions and eight search suggestions per group. Diagnostics expose it as `knowledgeGapArgumentation.researchPlan` and `knowledgeGapResearchPlan`. The response may surface the first few questions to keep the conversation focused. No evidence is promoted, and no causal conclusion is inferred from missing data.
+
+
+### Executing alternative research and reassessing retrieved evidence
+
+The bounded alternative research plan is now connected to the knowledge-graph query endpoint. It executes at most six targeted queries by default (hard cap eight), requests verified records only, and retains each query's matched nodes and discovered fact/relation IDs. Search results remain research candidates and are not added to the original answer provenance.
+
+A retrieved record counts as explicit support or refutation only when its structured `supportsFactId(s)` or `refutesFactId(s)` reference points to the exact causal-claim fact ID. Shared terms, related entities, query similarity, and co-occurrence are not treated as argument links. Related records without such references are reported separately.
+
+After retrieval, every causal alternative receives a `researchAssessment`; each alternative group receives a `researchComparison` with the counts of explicit support, explicit refutation, and merely related records. The result is exposed as `knowledgeGapResearchExecution` in diagnostics and appended to the conversational response as a short search summary. The search does not promote claims, rewrite the original answer, or change its fact provenance. A missing explicit link means only that none was found in this bounded retrieval, not that no such evidence exists.

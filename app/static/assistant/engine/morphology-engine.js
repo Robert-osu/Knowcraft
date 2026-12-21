@@ -228,11 +228,12 @@
         :{nominative:"ые",genitive:"ых",dative:"ым",accusative:anim?"ых":"ые",instrumental:"ыми",prepositional:"ых"};
       return stem+t[c];
     }
+    const sibilant=/[жшчщ]$/u.test(stem);
     const tables={
       masculine:soft?{nominative:"ий",genitive:"его",dative:"ему",accusative:anim?"его":"ий",instrumental:"им",prepositional:"ем"}
-        :{nominative:l.endsWith("ой")?"ой":"ый",genitive:"ого",dative:"ому",accusative:anim?"ого":(l.endsWith("ой")?"ой":"ый"),instrumental:"ым",prepositional:"ом"},
+        :{nominative:l.endsWith("ой")?"ой":"ый",genitive:"ого",dative:"ому",accusative:anim?"ого":(l.endsWith("ой")?"ой":"ый"),instrumental:sibilant?"им":"ым",prepositional:"ом"},
       neuter:soft?{nominative:"ее",genitive:"его",dative:"ему",accusative:"ее",instrumental:"им",prepositional:"ем"}
-        :{nominative:"ое",genitive:"ого",dative:"ому",accusative:"ое",instrumental:"ым",prepositional:"ом"},
+        :{nominative:"ое",genitive:"ого",dative:"ому",accusative:"ое",instrumental:sibilant?"им":"ым",prepositional:"ом"},
       feminine:soft?{nominative:"яя",genitive:"ей",dative:"ей",accusative:"юю",instrumental:"ей",prepositional:"ей"}
         :{nominative:"ая",genitive:"ой",dative:"ой",accusative:"ую",instrumental:"ой",prepositional:"ой"}
     };

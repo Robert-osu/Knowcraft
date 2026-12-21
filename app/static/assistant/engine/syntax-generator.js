@@ -82,13 +82,7 @@
       const person = Number(agreement.person || 3);
       if (mood === "imperative") return morphology.inflect("быть", { form: "imperative", number });
       if (mood === "infinitive") return morphology.inflect("быть", { form: "infinitive" });
-      if (tense === "present") {
-        const forms = {
-          "1-singular": "являюсь", "2-singular": "являешься", "3-singular": "является",
-          "1-plural": "являемся", "2-plural": "являетесь", "3-plural": "являются"
-        };
-        return forms[person + "-" + number] || null;
-      }
+      if (tense === "present") return "есть";
       const features = tense === "future"
         ? { tense: "future", person, number }
         : { tense: "past", number, ...(number !== "plural" ? { gender: agreement.gender || "masculine" } : {}) };

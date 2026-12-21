@@ -340,6 +340,138 @@
     });
   }
 
+  async function handleSemanticKnowledgeQuestion(analysis, detail = {}) {
+    const correctedText = String(analysis?.source?.text || "").trim();
+    if (!correctedText) throw new TypeError("Knowledge retrieval requires corrected semantic input.");
+    const activeRequestId = detail.requestId ?? requestId;
+    const isCurrent = () => activeRequestId === requestId;
+    const stageStartedAt = monotonicNow();
+
+    updateDiagnostic({
+      stage: "knowledge-base-loading",
+      correctedText,
+      semanticSpeechAct: analysis.discourse?.speechAct || null,
+      semanticIntent: analysis.intent || null,
+      answer: null
+    });
+
+    const baseKnowledge = await root.knowledgeService.loadKnowledge();
+    recordStageTiming("knowledgeBaseLoad", stageStartedAt);
+    if (!isCurrent()) return;
+
+    let knowledge = baseKnowledge;
+    let skills = [];
+    try {
+      const skillsStartedAt = monotonicNow();
+      skills = await root.knowledgeService.loadPlayerSkills();
+      recordStageTiming("playerSkillsLoad", skillsStartedAt);
+      if (!isCurrent()) return;
+      knowledge = root.knowledgeService.addSkillKnowledge(baseKnowledge, skills);
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Dynamic skill knowledge is unavailable:", error);
+      root.reportDiagnosticWarning?.(error, { stage: "playerSkillsLoad" });
+    }
+
+    const dialogueContext = root.conversationMemory?.getContext?.(correctedText) || {};
+    const liveWorldRequested = isLiveViewCountQuestion(correctedText);
+    const liveWorldSnapshot = liveWorldRequested
+      ? window.KnowcraftGameAgent?.getVisibleResources?.() || null
+      : null;
+    updateDiagnostic({
+      stage: "knowledge-retrieval",
+      searchQuestion: correctedText,
+      semanticAnalysisUsed: true,
+      knowledgeContextUsed: Boolean(dialogueContext?.topic || dialogueContext?.recent?.length),
+      retrievalSource: "knowledge-service"
+    });
+
+    const searchStartedAt = monotonicNow();
+    const result = await root.knowledgeService.findAnswer(correctedText, knowledge, {
+      liveWorldRequested,
+      liveWorldSnapshot,
+      intent: analysis.intent?.id || "knowledge-query",
+      questionText: correctedText,
+      dialogueContext: dialogueContext.topic || "",
+      semanticAnalysis: analysis
+    });
+    recordStageTiming("knowledgeSearchTotal", searchStartedAt);
+    if (!isCurrent()) return;
+
+    const responsePlan = root.responsePlanner?.plan(result, {
+      unverifiedCandidate: buildUnverifiedCandidate(result)
+    }) || {
+      decision: "knowledge_gap",
+      reason: "response-planner-unavailable",
+      epistemicStatus: "unknown"
+    };
+    const answer = result?.knowledgeAnswer || {};
+    updateDiagnostic({
+      stage: "response-planned",
+      searchMethod: result?.method || null,
+      matchedEntryId: result?.entry?.id || null,
+      matchedTopic: result?.entry?.topic || null,
+      knowledgeDecision: result?.knowledgeEvidence?.decision || "unknown",
+      knowledgeEvidenceReason: result?.knowledgeEvidence?.reason || "no-evidence",
+      knowledgeConfidence: result?.knowledgeEvidence?.confidence ?? null,
+      responseDecision: responsePlan.decision,
+      responseDecisionReason: responsePlan.reason,
+      responseEpistemicStatus: responsePlan.epistemicStatus,
+      answerGenerationMethod: answer.generationMethod || result?.method || null,
+      answerQuestionType: answer.questionType || null,
+      factProvenance: answer.factProvenance || [],
+      answerValidation: answer.validation || null,
+      knownParts: answer.knownParts ?? 0,
+      unknownParts: answer.unknownParts ?? 0,
+      partialKnowledgeAnswer: Boolean(answer.partial)
+    });
+
+    if (responsePlan.decision === "request_unverified_consent") {
+      const topic = responsePlan.topic || result?.entry?.topic || "Knowcraft";
+      pendingUnverifiedAnswer = {
+        entryId: result?.entry?.id || null,
+        topic,
+        answer: responsePlan.answerText
+      };
+      const subject = topic === "gameplay" ? "игровых механик Knowcraft" : "темы «" + topic + "»";
+      const prompt = "Я нашла сведения по теме " + subject
+        + ", но они пока не подтверждены независимой проверкой. "
+        + "Хочешь, я расскажу, что удалось найти, с явной пометкой о неопределённости?";
+      updateDiagnostic({
+        stage: "awaiting-confirmation",
+        knowledgeDecision: "awaiting-user-confirmation",
+        pendingUnverifiedEntryId: result?.entry?.id || null,
+        answer: prompt
+      });
+      respond(prompt, { act: "question", topic });
+      return;
+    }
+
+    if (responsePlan.decision !== "answer" || !String(responsePlan.answerText || "").trim()) {
+      pendingUnverifiedAnswer = null;
+      updateDiagnostic({
+        stage: "knowledge-gap",
+        responseDecision: "knowledge_gap",
+        answer: null
+      });
+      respond(root.factRealizer?.buildKnowledgeGapAnswer(correctedText)
+        || "Я пока не нашла подтверждённых сведений, чтобы ответить на этот вопрос.");
+      return;
+    }
+
+    pendingUnverifiedAnswer = null;
+    rememberAnswer(result, (knowledge.entries || [])
+      .filter(entry => String(entry.id || "").startsWith("skill-"))
+      .map(entry => ({ name: entry.answer?.split(".")[0] || entry.id.replace(/^skill-/, "") })));
+    updateDiagnostic({
+      stage: "answer-generated",
+      answer: responsePlan.answerText,
+      answerSource: "verified-knowledge",
+      answerProvenance: responsePlan.provenance || answer.factProvenance || []
+    });
+    respond(responsePlan.answerText);
+    await offerNextVerificationPrompt(result);
+  }
+
   window.addEventListener("knowcraft:assistant-semantic-analysis", async event => {
     const detail = event.detail || {};
     if (detail.requestId != null && detail.requestId !== requestId) return;
@@ -351,6 +483,26 @@
       semanticAnalysis: analysis,
       answer: null
     });
+
+    if (analysis.discourse?.speechAct === "Question") {
+      try {
+        await handleSemanticKnowledgeQuestion(analysis, detail);
+      } catch (error) {
+        console.error("[Knowcraft knowledge response pipeline]", error);
+        const failure = root.reportDiagnosticFailure?.(error, {
+          stage: latestDiagnostic.stage || "knowledge-response-pipeline"
+        }) || describeProcessingFailure(error);
+        updateDiagnostic({
+          stage: "knowledge-response-error",
+          failedAtStage: failure.stage,
+          error: failure.technicalDetails
+        });
+        if (detail.requestId == null || detail.requestId === requestId) {
+          respond(failure.summary + " " + failure.userInstruction + " Код: " + failure.code + ".");
+        }
+      }
+      return;
+    }
 
     if (!analysis.intent) {
       respond("Семантическое ядро не сформировало контракт намерения.");

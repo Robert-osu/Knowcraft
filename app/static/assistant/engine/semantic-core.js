@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 8
+  const VERSION = 9
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -511,7 +511,7 @@
       const locationModifiers = [];
       while (phraseCursor < tokens.length) {
         const modifierToken = tokens.find(item => item.index === phraseCursor);
-        if (!modifierToken) return null;
+        if (!modifierToken || phraseCursor >= endIndex) return null;
         const adjectiveCandidates = modifierToken.candidates.filter(candidate => {
           const features = candidate.features || {}, cases = features.cases || (features.case ? [features.case] : []);
           return candidate.partOfSpeech === "adjective" && cases.includes(rule.adjectiveCase);
@@ -556,6 +556,11 @@
 
       canonical += " " + preposition + " " + [...locationForms, locationForm].join(" ");
       endOffset = locationHead.span.end;
+      const compatibleParents = locationAttachments.filter(item =>
+        item.attachmentCapabilities?.acceptsPrepositions?.includes(preposition));
+      if (compatibleParents.length > 1) return null;
+      const parentAttachment = compatibleParents[0] || null;
+      const attachmentCapabilities = locationNoun.locationAttachment || null;
       const attachment = {
         preposition,
         grammaticalCase: nounCase,
@@ -568,12 +573,13 @@
           surface: locationHead.surface,
           sourceSpan: { ...locationHead.span }
         },
-        parentLocation: previousAttachment
-          ? { lemma: previousAttachment.location.lemma, sourceSpan: { ...previousAttachment.location.sourceSpan } }
+        parentLocation: parentAttachment
+          ? { lemma: parentAttachment.location.lemma, sourceSpan: { ...parentAttachment.location.sourceSpan } }
           : null,
+        attachmentCapabilities,
         children: []
       };
-      if (previousAttachment) previousAttachment.children.push(attachment);
+      if (parentAttachment) parentAttachment.children.push(attachment);
       else locationTree.push(attachment);
       locationAttachments.push(attachment);
       previousAttachment = attachment;
@@ -661,6 +667,9 @@
           lemma: reading.lemma,
           partOfSpeech: reading.partOfSpeech,
           lexicalCategory: lexical?.category || null,
+          locationAttachment: lexical?.locationAttachment ? {
+            acceptsPrepositions: [...(lexical.locationAttachment.acceptsPrepositions || [])]
+          } : null,
           features: { ...reading.features },
           communicative: lexical?.communicative ? { ...lexical.communicative } : null,
           gf: grammarNode

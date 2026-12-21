@@ -327,7 +327,7 @@ The stop rule is deliberately conservative and local: it means only that the jus
 
 ### Argumentation map and proof trace
 
-Graph-backed answers now carry a bounded `knowcraft.argumentation-map` structure. It contains typed nodes for graph concepts, verified claims, logical operators, hypotheses, and (when evidence-quality records are available) individual evidence records. Edges distinguish subject/object structure, logical proof premises, hypothesis premises, explicit causal premises, alternatives, contradictions, and evidence stance links.
+Graph-backed answers now carry a bounded `knowcraft.argumentation-map` structure. It contains typed nodes for graph concepts, verified claims, logical operators, hypotheses, and (when evidence-quality records are available) individual evidence records. Edges distinguish subject/object structure, shared-entity paths between claims, logical proof premises, hypothesis premises, explicit causal premises, alternatives, contradictions, and evidence stance links. A shared-entity path records graph continuity only; it is not interpreted as causation or as a sufficient proof by itself.
 
 Claim nodes retain their graph fact IDs, verification status, and whether the fact is part of the answer provenance. Hypotheses remain explicitly unverified and link to the verified premise fact IDs that generated them. Evidence nodes preserve assessment status, explicit stance, declared independence group, and their quality profile. A stance edge is classified as support or refutation only when the source record explicitly supplies a recognized stance; missing stance remains contextual rather than inferred.
 

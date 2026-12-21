@@ -438,6 +438,97 @@
     };
   }
 
+  async function buildPropositionStructure(proposition, options = {}) {
+    if (proposition?.kind !== "relation-proposition"
+      || !proposition.predicate || !proposition.subject || !proposition.object) return null;
+    const relationConfig = options.relationSemantics || await loadRelationConfig();
+    const syntax = relationConfig?.relations?.[proposition.predicate]?.syntax;
+    if (!syntax) return null;
+    if (proposition.polarity === "negative" && syntax.kind !== "verb") return null;
+    return buildSentencePlan({
+      predicate: proposition.predicate,
+      subject: proposition.subject,
+      object: proposition.object,
+      polarity: proposition.polarity || "positive",
+      punctuation: "."
+    }, relationConfig);
+  }
+
+  async function buildPropositionTreeStructure(tree, options = {}) {
+    const grammar = root.russianGrammar;
+    if (!tree || !grammar) return null;
+    if (tree.kind === "relation-proposition") {
+      return buildPropositionStructure(tree, options);
+    }
+    if (tree.kind === "negation-proposition") {
+      if (tree.child?.kind !== "relation-proposition") return null;
+      return buildPropositionStructure({ ...tree.child, polarity: "negative" }, options);
+    }
+    if (tree.kind === "coordination-proposition") {
+      if (!["and", "or"].includes(tree.operator)
+        || !Array.isArray(tree.children) || tree.children.length < 2) return null;
+      const structures = [];
+      for (const child of tree.children) {
+        const structure = await buildPropositionTreeStructure(child, options);
+        if (!structure) return null;
+        structures.push(structure);
+      }
+      return grammar.mkConjS(structures, tree.operator === "and" ? "и" : "или");
+    }
+    if (tree.kind === "causal-proposition") {
+      const cause = await buildPropositionTreeStructure(tree.cause, options);
+      const effect = await buildPropositionTreeStructure(tree.effect, options);
+      if (cause?.category !== "S" || effect?.category !== "S"
+        || effect.clause?.predicate?.category !== "VP") return null;
+      const causeClause = grammar.mkAdvCl("потому что", cause);
+      if (!causeClause) return null;
+      const effectVP = effect.clause.predicate;
+      const modifiedVP = grammar.mkVP(effectVP.verb, effectVP.complements, {
+        tense: effectVP.tense,
+        mood: effectVP.mood,
+        polarity: effectVP.polarity,
+        adverbials: [...(effectVP.adverbials || []), causeClause],
+        postModifiers: effectVP.postModifiers || []
+      });
+      const clause = modifiedVP && grammar.mkCl(effect.clause.subject, modifiedVP, {
+        punctuation: "."
+      });
+      return clause ? grammar.mkS(clause) : null;
+    }
+    return null;
+  }
+
+  async function realizePropositionTree(tree, plan = null) {
+    const structure = await buildPropositionTreeStructure(tree);
+    if (!structure) return null;
+    const realized = await root.syntaxGenerator?.realizeStructure?.(structure);
+    const text = String(realized || "").trim();
+    if (!text) return null;
+    const factIds = [];
+    const collect = node => {
+      if (!node || typeof node !== "object") return;
+      if (node.kind === "relation-proposition" && node.factId) factIds.push(node.factId);
+      if (node.kind === "negation-proposition") collect(node.child);
+      if (Array.isArray(node.children)) node.children.forEach(collect);
+      if (node.kind === "causal-proposition") {
+        collect(node.cause);
+        collect(node.effect);
+      }
+    };
+    collect(tree);
+    return {
+      text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + ".",
+      generated: true,
+      generationMethod: "gf-rgl-typed-complex-proposition",
+      communicativePlan: plan,
+      validation: {
+        status: "typed-syntax-realized",
+        propositionTreeKind: tree.kind,
+        factIds: [...new Set(factIds)]
+      }
+    };
+  }
+
   async function realizeProposition(proposition, plan = null) {
     if (proposition?.kind === "relation-proposition") {
       if (!proposition.predicate || !proposition.subject || !proposition.object) return null;
@@ -523,6 +614,9 @@
 
   async function realizeCommunicativePlan(plan) {
     if (plan?.schema !== "knowcraft.communicative-content-plan") return null;
+    if (plan.content?.propositionTree?.kind) {
+      return realizePropositionTree(plan.content.propositionTree, plan);
+    }
     if (plan.content?.proposition?.kind) return realizeProposition(plan.content.proposition, plan);
     if (Array.isArray(plan.content?.propositions) && plan.content.propositions.length) {
       const realized = [];
@@ -577,6 +671,7 @@
     realizeConcept,
     realizeCommunicativePlan,
     realizeProposition,
+    realizePropositionTree,
     realizeConceptComparison
   });
 })();

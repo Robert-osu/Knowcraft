@@ -489,7 +489,8 @@
       });
     }
 
-    const isStandaloneGreeting = tokens.length === 1
+    const stopDirective = detectStandaloneStopDirective(tokens);
+    const isStandaloneGreeting = !stopDirective && tokens.length === 1
       && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection");
     const imperativeSyntax = await buildImperativeObjectUtterance(tokens);
     const gameDirective = stopDirective ? null : await detectStandaloneGameDirective(tokens);
@@ -512,7 +513,7 @@
           .toLocaleLowerCase("ru").replace(/ё/g, "е")
       : null;
 
-    const discourse = imperativeSyntax || gameDirective
+    const discourse = stopDirective || imperativeSyntax || gameDirective
       ? {
           speechAct: "Directive",
           status: "resolved",

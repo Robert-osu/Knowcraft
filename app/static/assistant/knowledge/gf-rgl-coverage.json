@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 158,
+  "version": 159,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1323,6 +1323,10 @@
     {
       "version": 149,
       "summary": "Expanded explicit participle derivation data for nine derived forms across six verbs; mechanism completion ratio unchanged."
+    },
+    {
+      "version": 150,
+      "summary": "Fixed SSlash feature loss in base-clause reconstruction; sentence-slashvs and parser mechanisms remain partial, so completion ratio unchanged."
     }
   ]
 }

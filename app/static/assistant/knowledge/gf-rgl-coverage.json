@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 226,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=116",
+  "version": 227,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=117",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1579,6 +1579,10 @@
     {
       "version": 207,
       "summary": "Finite verb-governed PP complements may now precede the verb under subject/consumption overlap guards; unrestricted free word order remains unsupported."
+    },
+    {
+      "version": 208,
+      "summary": "Finite AP complements may now precede the verb under subject/NP overlap guards; adjective agreement and unrestricted free word order remain incomplete."
     }
   ],
   "auditCorrections": [

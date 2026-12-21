@@ -83,13 +83,17 @@ A user-submitted claim cannot become verified through the ordinary fact-creation
 
 ## Capturing explicit causal assertions from conversation
 
-The semantic layer currently accepts one deliberately narrow construction:
+The semantic layer accepts three deliberately narrow constructions:
 
 ```
 Событие пожара вызывает событие наводнения.
+Событие пожара привело к событию наводнения.
+Событие наводнения произошло из-за события пожара.
 ```
 
-Both event mentions must be explicitly introduced by the noun `событие`; the predicate must be a finite active form of `вызывать` or `вызвать`. Questions, negated statements, infinitives, imperatives, and incomplete event pairs are not persisted by this path. The event phrases are taken from the corrected utterance, not reconstructed from the original uncorrected input.
+Both event mentions must be explicitly introduced by the noun `событие`. The active causative pattern requires nominative cause, accusative effect, and a finite form of `вызывать` or `вызвать`. The resultative pattern requires nominative cause, a past-tense form of `привести`, the explicit preposition `к`, and a dative effect. The causal-preposition pattern requires a nominative effect, a past-tense form of `произойти`, the explicit preposition `из-за`, and a genitive cause; surface order is therefore reversed but the stored edge remains cause → effect.
+
+Questions, negated statements, unsupported verb forms, and incomplete event pairs are not persisted by this path. Event phrases are taken from the corrected utterance, not reconstructed from the original uncorrected input. These patterns do not infer causality from event order or context.
 
 The assistant sends the recognized structure to `POST /api/knowledge-graph/causal-claims`. That endpoint writes, in one transaction:
 

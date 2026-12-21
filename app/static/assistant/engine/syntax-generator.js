@@ -424,7 +424,7 @@
     if (adjective?.text) return adjective.text;
     if (adjective?.sourceAdjective) {
       return root.morphologyEngine?.inflect?.(adjective.sourceAdjective.lemma, {
-        partOfSpeech: "adjective", form: "short", number: "singular", gender: "neuter"
+        partOfSpeech: "adverb"
       }) || null;
     }
     return null;
@@ -437,7 +437,7 @@
       if (!modifier) return null;
       const base = adverb.text || (adverb.sourceAdjective
         ? await root.morphologyEngine?.inflect?.(adverb.sourceAdjective.lemma, {
-          partOfSpeech: "adjective", form: "short", number: "singular", gender: "neuter"
+          partOfSpeech: "adverb"
         }) : null);
       return base ? modifier + " " + base : null;
     }
@@ -446,7 +446,7 @@
     const grammar = root.russianGrammar;
     if (adverb?.sourceAdjective && !adverb?.comparative) {
       return morphology?.inflect?.(adverb.sourceAdjective.lemma, {
-        partOfSpeech: "adjective", form: "short", number: "singular", gender: "neuter"
+        partOfSpeech: "adverb"
       }) || null;
     }
     if (adverb?.derivation === "prepositional-adverb") {
@@ -458,7 +458,7 @@
     }
     if (adverb?.comparative && adverb?.sourceAdjective) {
       const adjective = await morphology?.inflect?.(adverb.sourceAdjective.lemma, {
-        partOfSpeech: "adjective", form: "short", number: "singular", gender: "neuter"
+        partOfSpeech: "adverb"
       });
       if (!adjective) return null;
       let comparison = "";

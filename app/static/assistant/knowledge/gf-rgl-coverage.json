@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 188,
+  "version": 189,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1444,6 +1444,10 @@
     {
       "version": 173,
       "summary": "Promoted finite tense/aspect/polarity, UseQCl and UseRCl after completing anteriority for lexical, modal, copular and existential finite predicates; mechanism ratio now 140/142."
+    },
+    {
+      "version": 174,
+      "summary": "Added sentence-final subject-relative clause parsing and NP attachment; full-syntactic-parser remains partial, overall ratio unchanged."
     }
   ]
 }

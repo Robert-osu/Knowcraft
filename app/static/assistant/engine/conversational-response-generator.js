@@ -127,9 +127,12 @@
     }
     const unknownWords = [...new Set(tokens.filter(token => token?.unknown)
       .map(token => String(token.surface || "").trim()).filter(Boolean))].slice(0, 3);
-    const ambiguousWords = [...new Set(tokens.filter(token => !token?.unknown
-      && Array.isArray(token.candidates) && token.candidates.length > 1)
-      .map(token => String(token.surface || "").trim()).filter(Boolean))].slice(0, 2);
+    // Multiple morphological readings are not necessarily different meanings.
+    // Ask only about alternatives explicitly marked as semantically unresolved.
+    const semanticAmbiguities = Array.isArray(analysis?.semanticAmbiguities)
+      ? analysis.semanticAmbiguities : [];
+    const ambiguousWords = [...new Set(semanticAmbiguities
+      .map(item => String(item.surface || "").trim()).filter(Boolean))].slice(0, 2);
     const syntax = analysis?.syntax || {};
     const topic = String(dialogueContext.topic || "").trim();
     const meaningfulTopic = topic && !/^(knowcraft|общая тема|unknown)$/iu.test(topic) ? topic : "";
@@ -155,7 +158,7 @@
         strategy: "ambiguous-lexical-item", focus: ambiguousWords
       };
     }
-    if (syntax.status && !["complete", "supported", "success"].includes(String(syntax.status).toLowerCase())) {
+    if (syntax.status === "partial" && analysis?.intent?.status === "incomplete") {
       const recognized = [syntax.predicate?.lemma, syntax.subject?.lemma, syntax.object?.lemma]
         .filter(Boolean).slice(0, 2);
       return {

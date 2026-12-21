@@ -523,11 +523,15 @@
       }
 
       const locationHead = tokens.find(item => item.index === phraseCursor);
-      const locationCandidates = locationHead?.candidates?.filter(candidate =>
-        candidate.partOfSpeech === "noun" && candidate.lexicalCategory === "location"
-        && rule.nounCases.includes(caseOf(candidate) || ""));
+      const locationCandidates = locationHead?.candidates?.filter(candidate => {
+        const features = candidate.features || {}, cases = features.cases || (features.case ? [features.case] : []);
+        return candidate.partOfSpeech === "noun" && candidate.lexicalCategory === "location"
+          && rule.nounCases.some(allowedCase => cases.includes(allowedCase));
+      });
       if (!locationHead || !locationCandidates || locationCandidates.length !== 1) return null;
       const locationNoun = locationCandidates[0];
+      const locationCases = locationNoun.features?.cases || (locationNoun.features?.case ? [locationNoun.features.case] : []);
+      const nounCase = rule.nounCases.find(allowedCase => locationCases.includes(allowedCase));
       const locationNumber = locationNoun.features?.number || "singular";
       const locationGender = locationNoun.features?.gender || null;
       if (locationModifiers.some(item => {
@@ -545,7 +549,6 @@
         if (!form) return null;
         locationForms.push(form);
       }
-      const nounCase = caseOf(locationNoun);
       const locationForm = await root.morphologyEngine.inflect(locationNoun.lemma, {
         partOfSpeech: "noun", case: nounCase, number: locationNumber
       });

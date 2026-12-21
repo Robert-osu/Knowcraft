@@ -144,6 +144,33 @@
       };
     }
 
+    if (discourse?.speechAct === "Question" && discourse.status === "resolved") {
+      const questionWord = discourse.questionWord || null;
+      return {
+        schema: "knowcraft.intent",
+        version: 1,
+        id: "knowledge-query",
+        status: "resolved",
+        action: "retrieve_knowledge",
+        predicate: {
+          lemma: questionWord,
+          partOfSpeech: "interrogative"
+        },
+        arguments: [],
+        requiredArguments: [],
+        missingArguments: [],
+        grammar: {
+          status: "partial",
+          category: "Question",
+          construction: discourse.source || "interrogative-message"
+        },
+        certainty: {
+          level: unknownTokens.length ? "low" : ambiguousTokens.length ? "medium" : "high",
+          reasons
+        }
+      };
+    }
+
     if (!syntax) {
       const imperativeCandidates = tokens.flatMap(token => token.candidates
         .filter(candidate => candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative")
@@ -281,11 +308,36 @@
       && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection");
     const imperativeSyntax = await buildImperativeObjectUtterance(tokens);
 
+    const interrogativeWords = new Set([
+      "кто", "что", "где", "куда", "откуда", "когда", "почему", "зачем",
+      "как", "сколько", "какой", "какая", "какое", "какие", "чей", "чья", "чье", "чьи"
+    ]);
+    const interrogativeToken = tokens.find(token => {
+      const surface = String(token.surface || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
+      return interrogativeWords.has(surface)
+        || token.candidates.some(candidate => interrogativeWords.has(
+          String(candidate.lemma || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
+        ));
+    });
+    const questionMarked = /[?？]\\s*$/.test(text);
+    const isQuestion = Boolean(interrogativeToken || questionMarked);
+    const questionWord = interrogativeToken
+      ? String(interrogativeToken.surface || interrogativeToken.candidates[0]?.lemma || "")
+          .toLocaleLowerCase("ru").replace(/ё/g, "е")
+      : null;
+
     const discourse = imperativeSyntax
       ? { speechAct: "Directive", status: "resolved", source: "imperative-transitive-construction" }
       : isStandaloneGreeting
         ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection" }
-        : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." };
+        : isQuestion
+          ? {
+              speechAct: "Question",
+              status: "resolved",
+              source: questionWord ? "interrogative-lexeme" : "question-punctuation",
+              questionWord
+            }
+          : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." };
     const intent = await buildIntentContract(tokens, imperativeSyntax, discourse);
 
     const result = {

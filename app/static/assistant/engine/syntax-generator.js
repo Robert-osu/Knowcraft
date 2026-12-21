@@ -697,21 +697,22 @@
   }
   async function realizeText(t){if(t?.category!=="Text")return null;if(t.kind==="empty")return "";const p=await realizePhr(t.phrase,true),rest=await realizeText(t.rest);if(p==null||rest==null)return null;const mark=t.kind==="question"?"?":t.kind==="exclamation"?"!":".";return capitalize(p.replace(/[.!?]+$/u,""))+mark+(rest?" "+rest:"");}
 
-  async function realizeExistentialCopula(features = {}, agreement = {}) {
-    if(features.anteriority==="anterior")return null;
-    const tense = features.tense || "present";
-    const mood = features.mood || "indicative";
-    const negative = features.polarity === "negative";
-    if (tense === "present") return negative ? "нет" : "есть";
-    const number = agreement.number || "singular";
-    const person = Number(agreement.person || 3);
-    const verbFeatures = tense === "future"
-      ? { tense: "future", person, number }
-      : { tense: "past", number, ...(number !== "plural" ? { gender: agreement.gender || "neuter" } : {}) };
-    let form = await root.morphologyEngine?.inflect?.("быть", verbFeatures);
-    if (!form) return null;
-    if (negative) form = "не " + form;
-    if (mood === "conditional") form += " бы";
+  async function realizeExistentialCopula(features={},agreement={}) {
+    const anteriority=features.anteriority==="anterior";
+    const tense=features.tense||"present",mood=features.mood||"indicative",negative=features.polarity==="negative";
+    const realizationTense=anteriority&&tense==="present"?"past":tense;
+    if(realizationTense==="present")return negative?"нет":"есть";
+    const number=negative?"singular":agreement.number||"singular";
+    const person=negative?3:Number(agreement.person||3);
+    const gender=negative?"neuter":agreement.gender||"neuter";
+    const verbFeatures=realizationTense==="future"
+      ? {tense:"future",person,number}
+      : {tense:"past",number,...(number!=="plural"?{gender}:{})};
+    let form=await root.morphologyEngine?.inflect?.("быть",verbFeatures);
+    if(!form)return null;
+    if(negative)form=(anteriority?"ещё не ":"не ")+form;
+    else if(anteriority)form="уже "+form;
+    if(mood==="conditional")form+=" бы";
     return form;
   }
 

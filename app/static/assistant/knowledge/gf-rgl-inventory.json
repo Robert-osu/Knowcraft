@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 174,
+  "version": 175,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5245,6 +5245,10 @@
     {
       "version": 169,
       "correction": "QA correction: included х and ч in the second position of the two-consonant imperative stem cluster rule, matching the full GF consonant class."
+    },
+    {
+      "version": 169,
+      "correction": "Imperative stress metadata validation now accepts all five GF VerbSS labels A/B/C/C'/C''; C'/C'' retain the GF default imperative ending branch unless explicit forms override."
     }
   ]
 }

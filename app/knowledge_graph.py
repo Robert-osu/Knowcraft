@@ -2225,8 +2225,88 @@ def record_verification_response(
         "evidence_id": evidence.id, "prompt_id": prompt.id,
         "target_fact_id": prompt.target_fact_id, "stance": evidence.stance,
         "status": evidence.status,
+        "evidence_summary": build_human_evidence_summary(db, prompt.target_fact_id),
         "notice": "Ответ сохранён как отдельное неподтверждённое свидетельство; статус вывода не изменён.",
     }
+
+
+def build_human_evidence_summary(db: Session, target_fact_id: str) -> dict[str, Any]:
+    evidence_rows = db.scalars(
+        select(GraphHumanEvidence)
+        .where(GraphHumanEvidence.target_fact_id == target_fact_id)
+        .order_by(GraphHumanEvidence.recorded_at.asc(), GraphHumanEvidence.id.asc())
+    ).all()
+    requirement_reports: dict[str, list[dict[str, Any]]] = {}
+    declared_sources: set[str] = set()
+    history = []
+    for item in evidence_rows:
+        source = load_json(item.source_json, {})
+        assessment = source.get("requirement_assessment", {})
+        source_group = ("respondent:" + item.respondent_key
+                        if item.respondent_key else "anonymous-human")
+        declared_sources.add(source_group)
+        history.append({
+            "evidence_id": item.id,
+            "prompt_id": item.prompt_id,
+            "stance": item.stance,
+            "status": item.status,
+            "source_group": source_group,
+            "source_identity_declared": bool(item.respondent_key),
+            "recorded_at": item.recorded_at,
+        })
+        if not isinstance(assessment, dict):
+            continue
+        for requirement, report in assessment.items():
+            if not isinstance(requirement, str) or not isinstance(report, dict):
+                continue
+            status = report.get("status")
+            if status not in {"reported_consistent", "reported_conflict", "unknown"}:
+                continue
+            requirement_reports.setdefault(requirement, []).append({
+                "evidence_id": item.id,
+                "prompt_id": item.prompt_id,
+                "source_group": source_group,
+                "status": status,
+                "matched_terms": report.get("matched_terms", []),
+                "recorded_at": item.recorded_at,
+            })
+    aggregate = {}
+    for requirement, reports in requirement_reports.items():
+        substantive = [item for item in reports if item["status"] != "unknown"]
+        statuses = {item["status"] for item in substantive}
+        groups = {item["source_group"] for item in substantive}
+        if len(statuses) > 1:
+            aggregate_status = ("cross_source_conflict" if len(groups) > 1
+                                else "single_source_inconsistency")
+        elif statuses == {"reported_consistent"}:
+            aggregate_status = "consistent_reports"
+        elif statuses == {"reported_conflict"}:
+            aggregate_status = "conflicting_reports"
+        else:
+            aggregate_status = "unknown"
+        aggregate[requirement] = {
+            "status": aggregate_status,
+            "reports": reports,
+            "distinct_declared_source_groups": len(groups),
+            "independence": "unverified",
+        }
+    return {
+        "target_fact_id": target_fact_id,
+        "evidence_count": len(evidence_rows),
+        "distinct_declared_source_groups": len(declared_sources),
+        "independent_source_count": 0,
+        "independence_status": "unverified",
+        "requirements": aggregate,
+        "history": history,
+        "conclusion_promoted": False,
+    }
+
+
+@router.get("/verification/facts/{fact_id}/evidence-summary")
+def get_verification_evidence_summary(fact_id: str, db: Session = Depends(get_db)):
+    if db.get(GraphFact, fact_id) is None:
+        raise HTTPException(status_code=404, detail="Проверяемый вывод не найден.")
+    return build_human_evidence_summary(db, fact_id)
 
 
 @router.post("/verification/prompts/{prompt_id}/skip")

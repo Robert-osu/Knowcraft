@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=58";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=59";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -381,6 +381,7 @@
     if(!pp?.present1sg||!pp?.present3sg)return null;
     const number=features.number||"singular", person=Number(features.person||3);
     const reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(entry.lemma));
+    const aspect=entry.paradigm?.verb?.aspect||entry.aspect||"unknown";
     const p1=stripReflexiveVerbForm(pp.present1sg);
     const p3=stripReflexiveVerbForm(pp.present3sg);
     const conjugation=pp.conjugation||"I";
@@ -533,7 +534,7 @@
       derived.activePresent={lemma:explicit.activePresentLemma,reflexive};
     } else if(explicit.activePresentStem){
       derived.activePresent={lemma:explicit.activePresentStem+"ий",reflexive};
-    } else if(pp.present1sg&&pp.present3sg){
+    } else if(aspect!=="perfective"&&pp.present1sg&&pp.present3sg){
       const thirdPlural=stripReflexiveVerbForm(gfSpecialVerb(entry,{person:3,number:"plural",tense:"present"})||principalPartVerb(entry,{person:3,number:"plural",tense:"present"})||"");
       if(thirdPlural.length>1)derived.activePresent={lemma:thirdPlural.slice(0,-1)+"щий",reflexive};
     }

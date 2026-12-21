@@ -45,6 +45,17 @@
       if(entry.numberRestriction&&!["singular","plural"].includes(entry.numberRestriction))return{valid:false,reason:"invalid-number-restriction"};
       if(entry.nounClass&&!["masculine-hard","masculine-soft","feminine-a","feminine-ya","feminine-soft","neuter-e","neuter-o","mya","indeclinable"].includes(entry.nounClass))return{valid:false,reason:"invalid-noun-class"};
       if(!entry.nounClass&&!entry.paradigm?.noun)return{valid:false,reason:"noun-paradigm-required"};
+      const nounParadigm=entry.paradigm?.noun;
+      if(nounParadigm!==undefined&&(!nounParadigm||typeof nounParadigm!=="object"||Array.isArray(nounParadigm)))return{valid:false,reason:"invalid-noun-paradigm"};
+      if(nounParadigm){
+        const minor=nounParadigm.minor;
+        if(minor!==undefined&&(!minor||typeof minor!=="object"||Array.isArray(minor)||Object.entries(minor).some(([grammaticalCase,value])=>!MINOR_CASES.includes(grammaticalCase)||!(typeof value==="string"&&value.trim())&&(!value||typeof value!=="object"||Array.isArray(value)||Object.entries(value).some(([number,form])=>!["singular","plural"].includes(number)||typeof form!=="string"||!form.trim())))))return{valid:false,reason:"invalid-noun-minor-cases"};
+        const alternations=nounParadigm.stemAlternations;
+        if(alternations!==undefined&&(!alternations||typeof alternations!=="object"||Array.isArray(alternations)||Object.entries(alternations).some(([number,forms])=>!["singular","plural"].includes(number)||!forms||typeof forms!=="object"||Array.isArray(forms)||Object.entries(forms).some(([grammaticalCase,stem])=>!CASES.includes(grammaticalCase)||typeof stem!=="string"||!stem.trim()))))return{valid:false,reason:"invalid-noun-stem-alternations"};
+        const variants=nounParadigm.endingVariants;
+        if(variants!==undefined&&(!variants||typeof variants!=="object"||Array.isArray(variants)||Object.entries(variants).some(([number,forms])=>!["singular","plural"].includes(number)||!forms||typeof forms!=="object"||Array.isArray(forms)||Object.entries(forms).some(([grammaticalCase,variant])=>!CASES.includes(grammaticalCase)||!variant||typeof variant!=="object"||Array.isArray(variant)||Object.entries(variant).some(([stress,ending])=>!["stressed","unstressed"].includes(stress)||typeof ending!=="string"||!ending.trim())))))return{valid:false,reason:"invalid-noun-ending-variants"};
+        if(nounParadigm.stressSchema!==undefined&&(!Object.hasOwn(NOUN_STRESS_FORMS,nounParadigm.stressSchema)))return{valid:false,reason:"unsupported-noun-stress-schema"};
+      }
     }
     if(entry.partOfSpeech==="verb"&&!entry.paradigm?.verb?.principalParts&&!entry.paradigm?.verb?.present&&!entry.paradigm?.verb?.past&&!entry.paradigm?.verb?.infinitive)return{valid:false,reason:"verb-principal-parts-required"};
     if(entry.partOfSpeech==="verb"){
@@ -167,20 +178,22 @@
     const l=entry.lemma, c=f.case||"nominative", n=f.number||"singular", anim=f.animate??Boolean(entry.animate);
     const paradigm=entry.paradigm?.noun;
     if(entry.numberRestriction==="singular"&&n!=="singular"||entry.numberRestriction==="plural"&&n!=="plural")return null;
-    if(entry.nounClass==="indeclinable")return paradigm?.[n]?.[c]??paradigm?.[c]?.[n]??l;
+    const explicit=paradigm?.[n]?.[c] ?? paradigm?.[c]?.[n];
+    if(explicit)return explicit;
+    if(!CASES.includes(c)) {
+      const minor=paradigm?.minor?.[c];
+      const override=typeof minor==="string"?(n==="singular"?minor:null):minor?.[n];
+      if(override)return override;
+      const fallbackCase=c==="locative"?"prepositional":c==="partitive"?"genitive":"nominative";
+      return noun(entry,{...f,case:fallbackCase,number:n});
+    }
+    if(entry.nounClass==="indeclinable")return l;
     if(entry.nounClass==="mya"){
       const stem=l.slice(0,-1), pluralStem=stem+"ен";
       const myaForms=n==="singular"
         ? {nominative:l,genitive:pluralStem+"и",dative:pluralStem+"и",accusative:l,instrumental:pluralStem+"ем",prepositional:pluralStem+"и"}
         : {nominative:pluralStem+"а",genitive:stem+(["сем","стрем"].includes(stem)?"ян":"ён"),dative:pluralStem+"ам",accusative:pluralStem+"а",instrumental:pluralStem+"ами",prepositional:pluralStem+"ах"};
-      return paradigm?.[n]?.[c]??paradigm?.[c]?.[n]??myaForms[c]??null;
-    }
-    const explicit=paradigm?.[n]?.[c] ?? paradigm?.[c]?.[n];
-    if(explicit)return explicit;
-    if(!CASES.includes(c)) {
-      const minor=paradigm?.minor?.[c];
-      if(minor)return typeof minor==="string"?minor:minor[n]||null;
-      return null;
+      return myaForms[c]??null;
     }
     if (n==="singular") {
       const stem=l.slice(0,-1), sibilant=/[гкхжчшщц]$/u.test(l), genitiveSibilant=/[жчшщ]$/u.test(l);

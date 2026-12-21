@@ -107,7 +107,7 @@
 
 
 
-  function generateKnowledgeGap(analysis, dialogueContext = {}, result = null) {
+  function generateKnowledgeGap(analysis, dialogueContext = {}, result = null, knowledge = null) {
     const correctedText = String(analysis?.source?.text || "").trim();
     if (!correctedText) return null;
     const tokens = Array.isArray(analysis?.lexical?.tokens) ? analysis.lexical.tokens : [];
@@ -166,6 +166,54 @@
         text: "Я пока не могу дать обоснованный ответ. Мы говорим о теме «" + meaningfulTopic
           + "» — ты хочешь уточнить какой-то её аспект или задать вопрос в другом направлении?",
         strategy: "contextual-topic-clarification", focus: [meaningfulTopic]
+      };
+    }
+
+    const verifiedEntries = (Array.isArray(knowledge?.entries) ? knowledge.entries : [])
+      .filter(entry => entry?.verification?.status === "verified");
+    const contentTokens = new Set(tokens
+      .filter(token => !token?.unknown)
+      .flatMap(token => [
+        token.surface,
+        token.lemma,
+        ...(Array.isArray(token.candidates) ? token.candidates.map(candidate => candidate.lemma) : [])
+      ])
+      .map(normalize)
+      .filter(value => value.length >= 3));
+    const normalizedTopic = normalize(meaningfulTopic);
+    const adjacent = verifiedEntries.map(entry => {
+      const searchable = [
+        ...(Array.isArray(entry.questions) ? entry.questions : []),
+        entry.searchText,
+        entry.facts?.name,
+        entry.facts?.subject,
+        entry.topic
+      ].map(normalize).filter(Boolean);
+      const matchedTerms = [...contentTokens].filter(term =>
+        searchable.some(value => value.includes(term))
+      );
+      const topicMatch = normalizedTopic && searchable.some(value =>
+        value === normalizedTopic || value.includes(normalizedTopic) || normalizedTopic.includes(value)
+      );
+      return { entry, matchedTerms, score: matchedTerms.length + (topicMatch ? 2 : 0) };
+    }).filter(item => item.score > 0)
+      .sort((left, right) => right.score - left.score || String(left.entry.id).localeCompare(String(right.entry.id)))
+      .slice(0, 2);
+    if (adjacent.length) {
+      const suggestions = adjacent.map(({ entry }) => {
+        const subject = String(entry.facts?.name || entry.facts?.subject || entry.topic || "этой темы").trim();
+        const example = (entry.questions || []).find(value => String(value || "").trim());
+        return example
+          ? "«" + subject + "» (например, «" + String(example).trim() + "»)"
+          : "«" + subject + "»";
+      });
+      return {
+        text: "Точного ответа на этот вопрос у меня пока нет. Но у меня есть подтверждённые сведения по близкой теме: "
+          + suggestions.join("; ") + ". Могу рассказать об этом, если тебе интересно.",
+        strategy: "adjacent-verified-knowledge",
+        focus: adjacent.map(item => item.entry.id),
+        sourceEntryIds: adjacent.map(item => item.entry.id),
+        epistemicStatus: "verified-adjacent-context"
       };
     }
     const questionType = String(result?.knowledgeAnswer?.questionType || "");

@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 243,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=133",
+  "version": 244,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=134",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -135,9 +135,9 @@
       "missing": 0
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 74,
+      "entriesWithExplicitParadigms": 124,
       "lexiconEntries": 175,
-      "lexiconVersion": 65,
+      "lexiconVersion": 66,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -1709,6 +1709,16 @@
       "limitations": [
         "Mechanism remains partial."
       ]
+    },
+    {
+      "version": 225,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Added noun stress schemas B for игрок, C for игра and A for развитие, действие, выполнение, обучение.",
+      "limitations": [
+        "Mechanism remains partial; stress annotations do not produce accented output."
+      ]
     }
   ],
   "auditCorrections": [
@@ -1763,6 +1773,10 @@
     {
       "version": 203,
       "summary": "Package 224 extends dictionary-backed noun stress annotations."
+    },
+    {
+      "version": 204,
+      "summary": "Package 225: six dictionary-backed noun stress annotations; mechanism coverage remains 140/142 (99.30% weighted)."
     }
   ]
 }

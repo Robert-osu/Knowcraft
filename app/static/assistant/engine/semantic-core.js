@@ -38,6 +38,10 @@
         const utterance = interjection && adapter.construct("UttInterj", interjection);
         return utterance?.ok ? { gfCategory: "Utt", value: utterance.value } : null;
       }
+      case "adverb": {
+        const adverb = grammar.mkAdv(reading.lemma);
+        return adverb ? { gfCategory: "Adv", value: adverb } : null;
+      }
       default:
         return null;
     }

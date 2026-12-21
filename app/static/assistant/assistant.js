@@ -424,6 +424,7 @@
             item.supportFactIds.length || item.refutationFactIds.length
           ).length;
           const sourceReviews = execution.sourceReviews || [];
+          const explicitContradictions = (execution.crossSourceContradictions || []).length;
           const sourceConflicts = sourceReviews.filter(item =>
             item.conflict?.status !== "no-reviewed-cross-stance-conflict-found"
             && item.acceptedEvidenceRecordCount > 0
@@ -441,8 +442,9 @@
                 + " причинных версий найдены факты с явными ссылками поддержки или опровержения. Это требует отдельной оценки, а не автоматически доказывает вывод."
               : " Я выполнила дополнительный поиск по " + execution.queryCount
                 + " направлениям. Среди найденных проверенных записей пока нет явных ссылок, которые подтверждали бы или опровергали эти причинные версии.";
-            if (sourceConflicts || methodGaps || distinctOrigins) {
+            if (sourceConflicts || methodGaps || distinctOrigins || explicitContradictions) {
               dialogueFallback.text += " При проверке источников обнаружено: "
+                + explicitContradictions + " пар утверждений с противоположной полярностью, "
                 + sourceConflicts + " версий с разнонаправленными принятыми свидетельствами, "
                 + methodGaps + " пробелов в описании метода или воспроизводимости и "
                 + distinctOrigins + " случаев с разными заявленными происхождениями. "
@@ -484,7 +486,8 @@
       knowledgeGapAlternativeExplanations: dialogueFallback?.argumentation?.alternativeExplanations || [],
       knowledgeGapResearchPlan: dialogueFallback?.argumentation?.researchPlan || [],
       knowledgeGapResearchExecution: dialogueFallback?.researchExecution || null,
-      knowledgeGapSourceReviews: dialogueFallback?.researchExecution?.sourceReviews || []
+      knowledgeGapSourceReviews: dialogueFallback?.researchExecution?.sourceReviews || [],
+      knowledgeGapCrossSourceContradictions: dialogueFallback?.researchExecution?.crossSourceContradictions || []
     });
     if (realized?.text) {
       respond(realized.text);
@@ -854,8 +857,9 @@
                 + explicitLinks + " причинных версий. Это основание для пересмотра сравнения, но не готовый вывод."
               : " Я проверила " + execution.queryCount
                 + " поисковых направлений. Среди найденных проверенных записей явных ссылок поддержки или опровержения пока нет.";
-            if (sourceConflicts || methodGaps || distinctOrigins) {
+            if (sourceConflicts || methodGaps || distinctOrigins || explicitContradictions) {
               conversationalGap.text += " Проверка качества также выявила: "
+                + explicitContradictions + " пар утверждений с противоположной полярностью, "
                 + sourceConflicts + " версий с разнонаправленными принятыми свидетельствами, "
                 + methodGaps + " пробелов в описании метода или воспроизводимости и "
                 + distinctOrigins + " случаев с разными заявленными происхождениями. "
@@ -882,7 +886,8 @@
         knowledgeGapAlternativeExplanations: conversationalGap?.argumentation?.alternativeExplanations || [],
         knowledgeGapResearchPlan: conversationalGap?.argumentation?.researchPlan || [],
         knowledgeGapResearchExecution: conversationalGap?.researchExecution || null,
-        knowledgeGapSourceReviews: conversationalGap?.researchExecution?.sourceReviews || []
+        knowledgeGapSourceReviews: conversationalGap?.researchExecution?.sourceReviews || [],
+        knowledgeGapCrossSourceContradictions: conversationalGap?.researchExecution?.crossSourceContradictions || []
       });
       respond(conversationalGap?.text
         || root.factRealizer?.buildKnowledgeGapAnswer(correctedText)

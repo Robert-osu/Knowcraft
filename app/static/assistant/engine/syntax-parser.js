@@ -222,21 +222,22 @@
     const initialConsumed = new Set([verbIndex]);
     if (subject) for (let index = subject.start; index <= subject.end; index++) initialConsumed.add(index);
     const maxCandidates = Math.max(1, Math.min(24, Number(options.maxComplementCandidates) || 8));
-    const results = [];
+    const results = [], resultGroups = [];
     const frames = verb.complements || [];
 
     async function expand(frameIndex, complements, consumed) {
-      if (results.length >= maxCandidates) return;
+      if (resultGroups.length >= maxCandidates) return;
       if (frameIndex >= frames.length) {
         const features = { tense: reading.features?.tense || "present", mood: "indicative", polarity: "positive",
           ...(reading.features?.aspect ? { aspect: reading.features.aspect } : {}) };
 
+        const variants = [];
         async function attachAdverbials(index, adverbials, branchConsumed) {
-          if (results.length >= maxCandidates) return;
+          if (variants.length >= maxCandidates) return;
           while (index < tokens.length && branchConsumed.has(index)) index++;
           if (index >= tokens.length) {
             const phrase = grammar.mkVP(verb, complements, { features, adverbials });
-            if (phrase) results.push({ tree: phrase, consumed: new Set(branchConsumed), verb, features });
+            if (phrase) variants.push({ tree: phrase, consumed: new Set(branchConsumed), verb, features });
             return;
           }
 
@@ -265,13 +266,14 @@
             const nextConsumed = new Set(branchConsumed);
             for (const tokenIndex of choice.consumed) nextConsumed.add(tokenIndex);
             await attachAdverbials(index + 1, [...adverbials, choice.tree], nextConsumed);
-            if (results.length >= maxCandidates) return;
+            if (variants.length >= maxCandidates) return;
           }
           // Keep the alternative in which this token is not an adjunct.
           await attachAdverbials(index + 1, adverbials, branchConsumed);
         }
 
         await attachAdverbials(0, [], new Set(consumed));
+        if (variants.length) resultGroups.push(variants);
         return;
       }
 
@@ -305,7 +307,7 @@
           const nextConsumed = new Set(consumed);
           for (const tokenIndex of nested.consumed) nextConsumed.add(tokenIndex);
           await expand(frameIndex + 1, [...complements, nested.tree], nextConsumed);
-          if (results.length >= maxCandidates) break;
+          if (variants.length >= maxCandidates) break;
         }
         return;
       }
@@ -333,7 +335,7 @@
           if (!ap) continue;
           const nextConsumed = new Set(consumed); nextConsumed.add(adjectiveIndex);
           await expand(frameIndex + 1, [...complements, ap], nextConsumed);
-          if (results.length >= maxCandidates) break;
+          if (variants.length >= maxCandidates) break;
         }
         return;
       }
@@ -358,11 +360,23 @@
         for (let index = selected.start; index <= selected.end; index++) nextConsumed.add(index);
         if (frame.preposition) nextConsumed.add(selected.start - 1);
         await expand(frameIndex + 1, [...complements, selected.tree], nextConsumed);
-        if (results.length >= maxCandidates) break;
+        if (variants.length >= maxCandidates) break;
       }
     }
 
     await expand(0, [], initialConsumed);
+    // Interleave adjunct variants across distinct complement assignments so one
+    // highly ambiguous frame cannot consume the entire result budget.
+    for (let rank = 0; results.length < maxCandidates; rank++) {
+      let added = false;
+      for (const group of resultGroups) {
+        if (!group[rank]) continue;
+        results.push(group[rank]);
+        added = true;
+        if (results.length >= maxCandidates) break;
+      }
+      if (!added) break;
+    }
     return results.sort((left, right) => right.consumed.size - left.consumed.size);
   }
 

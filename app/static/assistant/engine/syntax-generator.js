@@ -80,23 +80,26 @@
     const morphology = root.morphologyEngine;
     if(vp?.category!=="VP"||typeof morphology?.inflect!=="function")return null;
     const requestedAnteriority=vp.features?.anteriority==="anterior";
-    if(requestedAnteriority&&(vp.copulaOnly||vp.modalLemma||vp.copularComplement))return null;
-    if (vp.copulaOnly) {
+    if(requestedAnteriority&&vp.modalLemma)return null;
+    if(vp.copulaOnly){
       const tense=vp.features?.tense||"present",mood=vp.features?.mood||"indicative",negative=vp.features?.polarity==="negative";
-      const number=agreement.number||"singular",person=Number(agreement.person||3);
-      if(mood==="imperative"){
-        const imperative=await morphology.inflect("быть",{form:"imperative",number});
-        return imperative?(negative?"не ":"")+imperative:null;
+      const anteriority=vp.features?.anteriority==="anterior",number=agreement.number||"singular",person=Number(agreement.person||3);
+      if(mood==="imperative"||mood==="infinitive"){
+        if(anteriority)return null;
+        const form=await morphology.inflect("быть",{form:mood==="imperative"?"imperative":"infinitive",...(mood==="imperative"?{number}:{})});
+        return form?(negative?"не ":"")+form:null;
       }
-      if(mood==="infinitive"){
-        const infinitive=await morphology.inflect("быть",{form:"infinitive"});
-        return infinitive?(negative?"не ":"")+infinitive:null;
-      }
-      if(tense==="present")return negative?"нет":"есть";
-      const features=tense==="future"?{tense:"future",person,number}:{tense:"past",number,...(number!=="plural"?{gender:agreement.gender||"masculine"}:{})};
-      const finite=await morphology.inflect("быть",features);
+      const realizationTense=anteriority&&tense==="present"?"past":tense;
+      if(realizationTense==="present")return negative?"нет":"есть";
+      const verbFeatures=realizationTense==="future"
+        ? {tense:"future",person,number}
+        : {tense:"past",number,...(number!=="plural"?{gender:agreement.gender||"masculine"}:{})};
+      let finite=await morphology.inflect("быть",verbFeatures);
       if(!finite)return null;
-      return [negative?"не":"",finite,mood==="conditional"?"бы":""].filter(Boolean).join(" ");
+      if(anteriority)finite=(negative?"ещё не ":"уже ")+finite;
+      else if(negative)finite="не "+finite;
+      if(mood==="conditional")finite+=" бы";
+      return finite;
     }
     if (vp.modalLemma) {
       const complement = vp.complements?.[0];
@@ -138,29 +141,25 @@
         complementText = await realizeAdverb(complement);
       }
       if (!complementText) return null;
-      const tense = vp.features?.tense || "present";
-      const mood = vp.features?.mood || "indicative";
-      const polarity = vp.features?.polarity || "positive";
-      let copula = "";
-      if (tense === "present" && mood !== "conditional") {
-        if (copulaType === "explicit") copula = "есть";
-        else if (copulaType === "instrumental") {
-          const forms = {
-            "1-singular": "являюсь", "2-singular": "являешься", "3-singular": "является",
-            "1-plural": "являемся", "2-plural": "являетесь", "3-plural": "являются"
-          };
-          copula = forms[(agreement.person || 3) + "-" + (agreement.number || "singular")] || "";
+      const tense=vp.features?.tense||"present",mood=vp.features?.mood||"indicative",polarity=vp.features?.polarity||"positive";
+      const anteriority=vp.features?.anteriority==="anterior",realizationTense=anteriority&&tense==="present"?"past":tense;
+      if(anteriority&&["imperative","infinitive"].includes(mood))return null;
+      let copula="";
+      if(realizationTense==="present"&&mood!=="conditional"){
+        if(copulaType==="explicit")copula="есть";
+        else if(copulaType==="instrumental"){
+          const forms={"1-singular":"являюсь","2-singular":"являешься","3-singular":"является","1-plural":"являемся","2-plural":"являетесь","3-plural":"являются"};
+          copula=forms[(agreement.person||3)+"-"+(agreement.number||"singular")]||"";
         }
-      } else {
-        const copulaFeatures = tense === "future"
-          ? { tense: "future", person: agreement.person || 3, number: agreement.number || "singular" }
-          : { tense: "past", number: agreement.number || "singular",
-              ...(agreement.number !== "plural" ? { gender: agreement.gender || "masculine" } : {}) };
-        copula = await morphology.inflect("быть", copulaFeatures);
-        if (!copula) return null;
+      }else{
+        const copulaFeatures=realizationTense==="future"
+          ? {tense:"future",person:agreement.person||3,number:agreement.number||"singular"}
+          : {tense:"past",number:agreement.number||"singular",...(agreement.number!=="plural"?{gender:agreement.gender||"masculine"}:{})};
+        copula=await morphology.inflect("быть",copulaFeatures);
+        if(!copula)return null;
       }
-      return [polarity === "negative" ? "не" : "", copula,
-        mood === "conditional" ? "бы" : "", complementText].filter(Boolean).join(" ");
+      const polarityPrefix=anteriority?(polarity==="negative"?"ещё не":"уже"):polarity==="negative"?"не":"";
+      return [polarityPrefix,copula,mood==="conditional"?"бы":"",complementText].filter(Boolean).join(" ");
     }
     const lexicalVerb = vp.verb.category === "V" ? vp.verb : vp.verb.verb;
     if (!lexicalVerb?.lemma) return null;

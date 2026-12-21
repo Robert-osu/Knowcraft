@@ -38,7 +38,11 @@
   }
   function validateLexicalEntry(entry) {
     if(!entry||typeof entry!=="object"||!norm(entry.lemma))return{valid:false,reason:"lemma-required"};
-    if(!["noun","adjective","verb","pronoun"].includes(entry.partOfSpeech))return{valid:false,reason:"unsupported-part-of-speech"};
+    if(!["noun","adjective","verb","pronoun","interjection"].includes(entry.partOfSpeech))return{valid:false,reason:"unsupported-part-of-speech"};
+    if(entry.partOfSpeech==="interjection"){
+      const forms=entry.paradigm?.interjection?.forms;
+      if(forms!==undefined&&(!Array.isArray(forms)||forms.some(value=>typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-interjection-forms"};
+    }
     if(entry.partOfSpeech==="noun"){
       if(entry.gender&&!["masculine","feminine","neuter"].includes(entry.gender))return{valid:false,reason:"invalid-gender"};
       if(entry.nounClass==="mya"&&entry.gender&&entry.gender!=="neuter")return{valid:false,reason:"mya-nouns-must-be-neuter"};
@@ -928,6 +932,7 @@
       if(features.partOfSpeech==="adverb"||features.form==="adverb")return deriveAdverbFromAdjective(entry)?.lemma||null;
       return adjective(entry.lemma,features,entry);
     }
+    if(entry.partOfSpeech==="interjection") return entry.lemma;
     return (features.case||"nominative")==="nominative"?entry.lemma:null;
   }
 
@@ -1003,6 +1008,11 @@
         if(superlative)add(superlative,{partOfSpeech:"adjective",degree:"superlative"});
         const short=entry.paradigm?.adjective?.short||entry.shortForms||{};
         for(const [gender,value] of Object.entries(short))add(value,{partOfSpeech:"adjective",form:"short",...(gender==="plural"?{number:"plural"}:{number:"singular",gender})});
+      }
+      if(entry.partOfSpeech==="interjection"){
+        for(const form of entry.paradigm?.interjection?.forms||[entry.lemma]){
+          add(form,{partOfSpeech:"interjection",form:"invariant"});
+        }
       }
       if(entry.partOfSpeech==="verb"){
         const reflexive=Boolean(entry.reflexive||/(?:ся|сь)$/u.test(entry.lemma));

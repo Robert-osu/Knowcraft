@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 197,
+  "version": 198,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=89",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1459,6 +1459,10 @@
     {
       "version": 179,
       "summary": "Added validated stress-schema metadata to ten source-matched nouns and exposed stress position in morphological analysis; noun-stress-patterns remains partial, overall ratio unchanged."
+    },
+    {
+      "version": 179,
+      "correction": "Simplified stress-map validator control flow to restore valid JavaScript syntax."
     }
   ],
   "auditCorrections": [

@@ -1,5 +1,5 @@
 {
-  "version": 79,
+  "version": 80,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -5288,6 +5288,145 @@
           "imperative": {
             "singular": "выкопай",
             "plural": "выкопайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "стоп",
+      "category": "command-word",
+      "partOfSpeech": "interjection",
+      "paradigm": {
+        "interjection": {
+          "forms": [
+            "стоп"
+          ]
+        }
+      },
+      "communicative": {
+        "register": "neutral",
+        "responseActs": [
+          "stop-current-action"
+        ]
+      }
+    },
+    {
+      "lemma": "собирать",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "present": {
+            "1-singular": "собираю",
+            "2-singular": "собираешь",
+            "3-singular": "собирает",
+            "1-plural": "собираем",
+            "2-plural": "собираете",
+            "3-plural": "собирают"
+          },
+          "past": {
+            "masculine": "собирал",
+            "feminine": "собирала",
+            "neuter": "собирало",
+            "plural": "собирали"
+          },
+          "imperative": {
+            "singular": "собирай",
+            "plural": "собирайте"
+          },
+          "principalParts": {
+            "derivatives": {
+              "gerundImperfective": "собирая"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "прекратить",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "paradigm": {
+        "verb": {
+          "aspect": "perfective",
+          "future": {
+            "1-singular": "прекращу",
+            "2-singular": "прекратишь",
+            "3-singular": "прекратит",
+            "1-plural": "прекратим",
+            "2-plural": "прекратите",
+            "3-plural": "прекратят"
+          },
+          "past": {
+            "masculine": "прекратил",
+            "feminine": "прекратила",
+            "neuter": "прекратило",
+            "plural": "прекратили"
+          },
+          "imperative": {
+            "singular": "прекрати",
+            "plural": "прекратите"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "ломать",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "present": {
+            "1-singular": "ломаю",
+            "2-singular": "ломаешь",
+            "3-singular": "ломает",
+            "1-plural": "ломаем",
+            "2-plural": "ломаете",
+            "3-plural": "ломают"
+          },
+          "past": {
+            "masculine": "ломал",
+            "feminine": "ломала",
+            "neuter": "ломало",
+            "plural": "ломали"
+          },
+          "imperative": {
+            "singular": "ломай",
+            "plural": "ломайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "разработать",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "paradigm": {
+        "verb": {
+          "aspect": "perfective",
+          "future": {
+            "1-singular": "разработаю",
+            "2-singular": "разработаешь",
+            "3-singular": "разработает",
+            "1-plural": "разработаем",
+            "2-plural": "разработаете",
+            "3-plural": "разработают"
+          },
+          "past": {
+            "masculine": "разработал",
+            "feminine": "разработала",
+            "neuter": "разработало",
+            "plural": "разработали"
+          },
+          "imperative": {
+            "singular": "разработай",
+            "plural": "разработайте"
           }
         }
       }

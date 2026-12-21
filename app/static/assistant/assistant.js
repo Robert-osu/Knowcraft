@@ -274,35 +274,18 @@
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text: output } }));
   }
 
-  function formatSemanticAnalysis(analysis) {
+  function reportUnknownLexicalTokens(analysis) {
     const lexical = analysis?.lexical || {};
     const tokens = Array.isArray(lexical.tokens) ? lexical.tokens : [];
-    const lines = [
-      "Анализ: " + String(analysis?.source?.text || "—")
-    ];
-    for (const token of tokens) {
-      const candidates = (token.candidates || []).map(candidate =>
-        candidate.lemma + "/" + candidate.partOfSpeech
-      );
-      lines.push(
-        token.surface + ": "
-        + (token.unknown ? "не распознано" : candidates.join(" | ") || "нет вариантов")
-      );
-    }
-    const syntax = analysis?.syntax || {};
-    if (syntax.status === "built") {
-      lines.push(
-        "Структура: " + String(syntax.predicate?.lemma || "—")
-          + " → " + String(syntax.object?.lemma || "—")
-      );
-    } else if (syntax.status) {
-      lines.push("Структура: " + String(syntax.status));
-    }
-    const speechAct = analysis?.discourse?.speechAct;
-    if (speechAct) lines.push("Намерение: " + String(speechAct));
-    const unknown = Number(lexical.unknownTokenCount || 0);
-    if (unknown) lines.push("Неизвестных слов: " + unknown);
-    return lines.join("\n");
+    const unknownWords = [...new Set(tokens
+      .filter(token => token.unknown)
+      .map(token => String(token.surface || "").trim())
+      .filter(Boolean))];
+    if (!unknownWords.length) return;
+    console.warn("[Knowcraft] Слова отсутствуют в лексиконе:", {
+      text: String(analysis?.source?.text || ""),
+      words: unknownWords
+    });
   }
 
   window.addEventListener("knowcraft:assistant-semantic-analysis", event => {
@@ -310,13 +293,12 @@
     if (detail.requestId != null && detail.requestId !== requestId) return;
     const analysis = detail.analysis;
     if (!analysis || analysis.schema !== "knowcraft.semantic-analysis") return;
-    const output = formatSemanticAnalysis(analysis);
+    reportUnknownLexicalTokens(analysis);
     updateDiagnostic({
       stage: "semantic-analysis-complete",
       semanticAnalysis: analysis,
-      answer: output
+      answer: null
     });
-    respond(output, { topic: "semantic-analysis" });
   });
 
   window.addEventListener("knowcraft:assistant-semantic-analysis-error", event => {

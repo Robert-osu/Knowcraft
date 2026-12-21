@@ -1442,12 +1442,12 @@
     }
   }
 
-  function respondForTask(taskRequestId, text) {
+  function respondForTask(taskRequestId, text, options = {}) {
     if (taskRequestId != null && taskRequestId === requestId
       && responseCollector?.requestId === taskRequestId) {
-      respond(text);
+      respond(text, options);
     } else {
-      respondOutsideCollector(text);
+      respondOutsideCollector(text, options);
     }
   }
 

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 105,
+  "version": 106,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -150,7 +150,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 43,
       "lexiconEntries": 104,
-      "lexiconVersion": 35,
+      "lexiconVersion": 36,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -158,7 +158,7 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 17,
+      "version": 18,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
@@ -1061,6 +1061,10 @@
         "Possessive patterns are represented by explicit lexical paradigms, not generalized into a universal productive rule; unlisted possessive lexemes still need entries.",
         "No universal adjective mechanism was promoted based on a finite lexical sample."
       ]
+    },
+    {
+      "version": 104,
+      "summary": "Lexical QA correction: normalized the feminine oblique forms of сестрин to сестриной; no coverage status changed."
     }
   ]
 }

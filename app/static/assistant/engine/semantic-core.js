@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 18;
+  const VERSION = 19;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -970,15 +970,28 @@
       "кто", "что", "где", "куда", "откуда", "когда", "почему", "зачем",
       "как", "сколько", "какой", "какая", "какое", "какие", "чей", "чья", "чье", "чьи"
     ]);
-    const interrogativeToken = tokens.find(token => {
+    const isInterrogativeToken = token => {
       const surface = String(token.surface || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
       return interrogativeWords.has(surface)
         || token.candidates.some(candidate => interrogativeWords.has(
           String(candidate.lemma || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
         ));
-    });
+    };
     const questionMarked = /[?？]\s*$/.test(text);
-    const isQuestion = Boolean(interrogativeToken || questionMarked);
+    const interrogativeRoles = new Set(["wh-subject", "wh-object", "interrogative-adverb", "wh-prepositional-object"]);
+    const parserMarksWhQuestion = bestParses.some(parse =>
+      (parse.roles || []).some(role => interrogativeRoles.has(role.role))
+    );
+    // A wh-word inside an embedded declarative clause ("я знаю, что...")
+    // does not turn the whole corrected utterance into a question.
+    const leadingInterrogative = tokens.find(token =>
+      isInterrogativeToken(token)
+      && (token.index === 0 || (token.index === 1 && ["а", "и"].includes(words[0])))
+    );
+    const interrogativeToken = parserMarksWhQuestion
+      ? tokens.find(isInterrogativeToken) || leadingInterrogative
+      : leadingInterrogative;
+    const isQuestion = Boolean(questionMarked || parserMarksWhQuestion || leadingInterrogative);
     const questionWord = interrogativeToken
       ? String(interrogativeToken.surface || interrogativeToken.candidates[0]?.lemma || "")
           .toLocaleLowerCase("ru").replace(/ё/g, "е")

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 187,
+  "version": 188,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3499,7 +3499,7 @@
       "id": "noun-stress-patterns",
       "label": "Ударение и акцентные типы склонения",
       "status": "partial",
-      "evidence": "morphology-engine.js supports a bounded set of explicit GF stressSchema patterns and selects stressed/unstressed endings; complete InflectionRus stress-schema coverage and lexical annotations remain incomplete. Package 167: all 13 GF StressSchema identifiers are now accepted and mapped to exact ending-stress sets (A/A'/C'/C'' are all-stem-stressed; B/B'/C/D/D'/E/F/F'/F'' use their GF case sets). Per-case stressed/unstressed endings and alternate stems are validated and applied."
+      "evidence": "morphology-engine.js supports a bounded set of explicit GF stressSchema patterns and selects stressed/unstressed endings; complete InflectionRus stress-schema coverage and lexical annotations remain incomplete. Package 167: all 13 GF StressSchema identifiers are now accepted and mapped to exact ending-stress sets (A/A'/C'/C'' are all-stem-stressed; B/B'/C/D/D'/E/F/F'/F'' use their GF case sets). Per-case stressed/unstressed endings and alternate stems are validated and applied. Package 179: validated all 13 stressSchema identifiers plus per-case endingVariants/stemAlternations; featuresForForm/analyzeWord now expose stressSchema and stem/ending stress position. Added source-backed GF schemas for ten current nouns (клетка, шаг, письмо, большинство, дом, сад, снег, берег, передача, друг)."
     },
     {
       "id": "adjective-agreement",
@@ -5375,6 +5375,17 @@
       "limitations": [
         "Adjunct attachment remains a bounded local heuristic: it recognizes a preposition followed immediately by a compatible NP and does not resolve arbitrary PP attachment sites or semantic scope. The result budget is distributed across complement assignments before ranking.",
         "Legacy wh-question paths still use the best verb-frame candidate; infinitive and sentential complements remain first-result paths, AP alternatives remain bounded. Free word order, ellipsis, broad lexical coverage and unrestricted nested mixed-category composition remain incomplete; full-syntactic-parser stays partial."
+      ]
+    },
+    {
+      "version": 179,
+      "modules": [
+        "Noun stress schemas",
+        "Stress-aware morphological analysis"
+      ],
+      "summary": "Noun stress metadata is now validated and exposed in generated/analyzed features as stressSchema plus stressPosition (stem/ending); added ten noun schemas copied from official GF dictionary entries.",
+      "limitations": [
+        "Only ten of 52 current nouns have source-backed explicit stressSchema metadata; remaining lexical stress assignments and orthographic accent rendering are intentionally not guessed."
       ]
     }
   ]

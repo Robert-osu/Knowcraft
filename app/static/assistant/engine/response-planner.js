@@ -76,7 +76,7 @@
     }, options);
   }
 
-  function planActionOutcome(intent, execution = {}) {
+  function planActionOutcome(intent, execution = {}, context = {}) {
     if (execution.accepted !== true) {
       return {
         decision: "action_not_accepted",
@@ -86,6 +86,7 @@
       };
     }
     if (intent?.action === "mine") {
+      const communicativePlan = root.communicativeContentPlanner?.planActionOutcome?.(intent, execution, context) || null;
       const types = execution.command?.args?.types || intent.execution?.args?.types || [];
       const target = types.length === 1
         ? (types[0] === "crystal" ? "кристалл" : "скалу")
@@ -96,7 +97,8 @@
           act: "report-action-status",
           action: "mine",
           taskId: execution.task?.taskId ?? null,
-          text: "Я уже добываю " + target + ". Продолжаю выполнение задачи."
+          text: "Я уже добываю " + target + ". Продолжаю выполнение задачи.",
+          communicativePlan
         };
       }
       return {
@@ -104,7 +106,8 @@
         act: "acknowledge-command",
         action: "mine",
         taskId: execution.task?.taskId ?? null,
-        text: "Команда принята. Ищу " + target + " для добычи."
+        text: "Команда принята. Ищу " + target + " для добычи.",
+        communicativePlan
       };
     }
     return {

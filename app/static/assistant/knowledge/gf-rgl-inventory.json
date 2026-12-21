@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 166,
+  "version": 167,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3619,7 +3619,7 @@
       "id": "tense-aspect-polarity",
       "label": "Комбинации времени, вида, полярности и anteriority",
       "status": "partial",
-      "evidence": "russian-grammar.js; syntax-generator.js Package 145: shared applyClauseFeatures now recursively merges Temp/Pol into every VP member of ConjVP for UseCl, UseQCl, and UseRCl; incompatible feature merges reject the structure instead of silently dropping tense/polarity."
+      "evidence": "russian-grammar.js; syntax-generator.js Package 145: shared applyClauseFeatures now recursively merges Temp/Pol into every VP member of ConjVP for UseCl, UseQCl, and UseRCl; incompatible feature merges reject the structure instead of silently dropping tense/polarity. Package 164: lexical VP anteriority is now realized for perfective verbs with Russian already/not-yet marking (уже/ещё не); present anterior maps to past perfective, future and conditional retain their tense/mood. Imperfective, imperative/infinitive, copular and modal anterior forms remain explicitly unsupported."
     },
     {
       "id": "conditional-mood",
@@ -4135,13 +4135,13 @@
       "id": "sentence-useqcl-tense-polarity",
       "label": "UseQCl: время и полярность вопроса",
       "status": "partial",
-      "evidence": "mkUseQCl normalizes Temp/Pol and propagates them into direct VP predicates, nested QVP predicates (including multi-wh questions), and QCl-level features for existential questions. syntax-generator reads the resulting QCl features for existential copulas and the nested VP features for multi-wh realization. Anteriority remains explicitly unsupported where Russian realization is not licensed. Package 145: shared applyClauseFeatures now recursively merges Temp/Pol into every VP member of ConjVP for UseCl, UseQCl, and UseRCl; incompatible feature merges reject the structure instead of silently dropping tense/polarity."
+      "evidence": "mkUseQCl normalizes Temp/Pol and propagates them into direct VP predicates, nested QVP predicates (including multi-wh questions), and QCl-level features for existential questions. syntax-generator reads the resulting QCl features for existential copulas and the nested VP features for multi-wh realization. Anteriority remains explicitly unsupported where Russian realization is not licensed. Package 145: shared applyClauseFeatures now recursively merges Temp/Pol into every VP member of ConjVP for UseCl, UseQCl, and UseRCl; incompatible feature merges reject the structure instead of silently dropping tense/polarity. Package 164: lexical VP anteriority is now realized for perfective verbs with Russian already/not-yet marking (уже/ещё не); present anterior maps to past perfective, future and conditional retain their tense/mood. Imperfective, imperative/infinitive, copular and modal anterior forms remain explicitly unsupported."
     },
     {
       "id": "sentence-usercl",
       "label": "UseRCl: время и полярность относительного предложения",
       "status": "partial",
-      "evidence": "Признаки передаются в VP относительной клаузы; не все GF Temp/Pol комбинации покрыты. Package 145: shared applyClauseFeatures now recursively merges Temp/Pol into every VP member of ConjVP for UseCl, UseQCl, and UseRCl; incompatible feature merges reject the structure instead of silently dropping tense/polarity."
+      "evidence": "Признаки передаются в VP относительной клаузы; не все GF Temp/Pol комбинации покрыты. Package 145: shared applyClauseFeatures now recursively merges Temp/Pol into every VP member of ConjVP for UseCl, UseQCl, and UseRCl; incompatible feature merges reject the structure instead of silently dropping tense/polarity. Package 164: lexical VP anteriority is now realized for perfective verbs with Russian already/not-yet marking (уже/ещё не); present anterior maps to past perfective, future and conditional retain their tense/mood. Imperfective, imperative/infinitive, copular and modal anterior forms remain explicitly unsupported."
     },
     {
       "id": "sentence-useslash",
@@ -5169,6 +5169,17 @@
       "summary": "Promoted sentence-slashvs after nested gap retention, typed IP/RP insertion for question/relative extraction, recursive baseClause reconstruction and feature/adverbial preservation.",
       "limitations": [
         "The full-syntactic-parser remains partial for other long-distance dependency families and mixed nested extraction paths outside the typed SSlash→VS construction."
+      ]
+    },
+    {
+      "version": 164,
+      "modules": [
+        "Anteriority",
+        "Perfective VP realization"
+      ],
+      "summary": "Added a conservative Russian anteriority mapping for lexical perfective VPs: positive already uses уже, negative not-yet uses ещё не; present anterior maps to past perfective, future/conditional preserve their finite frame.",
+      "limitations": [
+        "Anteriority is rejected for imperfective verbs and for copular/modal/imperative/infinitive constructions; this is partial coverage, not a universal perfect tense."
       ]
     }
   ]

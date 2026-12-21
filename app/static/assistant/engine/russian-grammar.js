@@ -1184,7 +1184,7 @@ function mkDet(lemma, options = {}) {
     "к":["dative"],"ко":["dative"],"благодаря":["dative"],"согласно":["dative"],"вопреки":["dative"],"навстречу":["dative"],
     "из":["genitive"],"изо":["genitive"],"от":["genitive"],"ото":["genitive"],"до":["genitive"],"без":["genitive"],"безо":["genitive"],"для":["genitive"],"у":["genitive"],"около":["genitive"],"вокруг":["genitive"],"вдоль":["genitive"],"среди":["genitive"],"после":["genitive"],"ради":["genitive"],"в течение":["genitive"],"за исключением":["genitive"],"с помощью":["genitive"],"посредством":["genitive"],"ввиду":["genitive"],"вследствие":["genitive"],"вместо":["genitive"],"взамен":["genitive"],"из-за":["genitive"],"из-под":["genitive"],"поперёк":["genitive"],"сверх":["genitive"],"вне":["genitive"],"внутри":["genitive"],
     "через":["accusative"],"про":["accusative"],"несмотря на":["accusative"],
-    "по":["dative","prepositional"],"при":["prepositional"],"о":["prepositional"],"об":["prepositional"],"обо":["prepositional"]
+    "по":["dative","prepositional"],"при":["prepositional"],"о":["prepositional"],"об":["prepositional"],"обо":["accusative","prepositional"]
   });
   function getPrepositionCases(text) {
     const cases=PREPOSITION_GOVERNMENT[normalize(text)];

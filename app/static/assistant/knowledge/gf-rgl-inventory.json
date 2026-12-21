@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 133,
+  "version": 144,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3660,8 +3660,8 @@
     {
       "id": "utterance-and-vocative",
       "label": "Речевые акты, вокативы и оформление реплик",
-      "status": "partial",
-      "evidence": "PhraseRus.gf"
+      "status": "implemented",
+      "evidence": "russian-grammar.js: mkUtt covers S/QS/Imp/IP/IAdv/NP/Adv/VP/CN/Card/AP/Interj and imperative idioms; mkPhrUtt composes PConj+Utt+Voc. syntax-generator.js realizes every Utt source category and Phrase punctuation, and now realizes VocNP with the vocative case instead of silently using nominative. morphology-engine.js uses explicit lexical minor.vocative forms, with regular nominative syncretism for unlisted nouns."
     },
     {
       "id": "text-and-punctuation",
@@ -4935,6 +4935,17 @@
     {
       "version": 142,
       "correction": "Coverage QA found the manually maintained mechanism counter was two higher than the actual inventory statuses. Reconciled coverage to the authoritative mechanism list: 125 implemented, 17 partial, 0 missing; constructors remain 349/349. Weighted formula = (implemented + 0.5×partial)/total."
+    },
+    {
+      "version": 144,
+      "modules": [
+        "Utterance realization",
+        "Vocative case in phrases"
+      ],
+      "summary": "Fixed Phr realization to request vocative rather than nominative; grammar case validation now accepts vocative and phrase realization rejects malformed Phr/Utt/Voc structures. Utterance source categories and phrase composition are covered.",
+      "limitations": [
+        "Marked vocative forms remain explicitly lexical: мама→мам, папа→пап, друг→друже, Бог→Боже; other nouns use nominative-syncretic address forms rather than guessed vocative endings."
+      ]
     }
   ]
 }

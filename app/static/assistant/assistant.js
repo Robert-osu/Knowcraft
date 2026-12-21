@@ -538,7 +538,14 @@
     }
 
     const dialogueContext = root.conversationMemory?.getContext?.(correctedText) || {};
-    const argumentationThreadId = buildArgumentationThreadId(dialogueContext.topic || correctedText);
+    const resolvedAbout = (analysis?.intent?.arguments || []).find(item =>
+      item?.role === "about" && typeof item.value === "string" && item.value.trim()
+    )?.value || "";
+    const retrievalDialogueContext = [
+      dialogueContext.topic,
+      resolvedAbout ? "Объект текущего вопроса: " + resolvedAbout : ""
+    ].filter(Boolean).join(". ");
+    const argumentationThreadId = buildArgumentationThreadId(dialogueContext.topic || resolvedAbout || correctedText);
     let priorArgumentationHistory = [];
     try {
       priorArgumentationHistory = await root.knowledgeService.loadArgumentationHistory(argumentationThreadId, 12);
@@ -554,7 +561,7 @@
       stage: "knowledge-retrieval",
       searchQuestion: correctedText,
       semanticAnalysisUsed: true,
-      knowledgeContextUsed: Boolean(dialogueContext?.topic || dialogueContext?.recent?.length),
+      knowledgeContextUsed: Boolean(dialogueContext?.topic || dialogueContext?.recent?.length || resolvedAbout),
       retrievalSource: "knowledge-service"
     });
 
@@ -564,7 +571,7 @@
       liveWorldSnapshot,
       intent: analysis.intent?.id || "knowledge-query",
       questionText: correctedText,
-      dialogueContext: dialogueContext.topic || "",
+      dialogueContext: retrievalDialogueContext,
       semanticAnalysis: analysis,
       deferRealization: true
     });

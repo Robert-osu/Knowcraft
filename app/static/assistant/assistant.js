@@ -575,7 +575,9 @@
       researchHistory: answer.research?.steps || [],
       researchFactIds: answer.research?.finalFactIds || [],
       researchRelationIds: answer.research?.finalRelationIds || [],
-      argumentationMap: answer.argumentationMap || null
+      argumentationMap: answer.argumentationMap || null,
+      argumentationGaps: answer.argumentationMap?.gapAnalysis || null,
+      argumentationPaths: answer.argumentationMap?.gapAnalysis?.recoveredPaths || []
     });
 
     if (responsePlan.decision === "request_unverified_consent") {

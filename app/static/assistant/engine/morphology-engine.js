@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=34";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=35";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -286,7 +286,7 @@
       let base=null;
       if(pp.imperativeBase){
         const stem=pp.imperativeBase;
-        const stress=pp.imperativeStress||"A";
+        const stress=pp.imperativeStress||entryVerbStressSchema(entry)?.present||"A";
         if(pp.conjugationType===4&&["B","C"].includes(stress)&&/[аеёиоуыэюя]$/u.test(stem))base=stem+"й";
         else if(pp.conjugationType===4&&stress==="A"&&/^вы/u.test(stem)&&/[аеёиоуыэюя]$/u.test(stem))base=stem+"и";
         else if(pp.conjugationType===11&&/ь$/u.test(p3))base=p3.slice(0,-1)+"ей";
@@ -535,6 +535,27 @@
     }
   }
 
+  const VERB_STRESS_SCHEMAS = Object.freeze({
+    "a/c'": ["A", "C'"], "b/c'": ["B", "C'"], "c/c'": ["B", "C'"],
+    "a/b": ["A", "B"], "a/c": ["A", "C"], "b/b": ["B", "B"],
+    "b/c": ["B", "C"], "c/b": ["B", "B"], "c/c": ["B", "C"],
+    "a": ["A", "A"], "b": ["B", "A"], "c": ["C", "A"]
+  });
+  function parseVerbStressSchema(value) {
+    if (value && typeof value === "object" && ["A", "B", "C"].includes(value.present)) {
+      return Object.freeze({ source: value.source || null, present: value.present, past: value.past || "A" });
+    }
+    const source = String(value || "").toLowerCase().trim();
+    const pair = VERB_STRESS_SCHEMAS[source];
+    return pair ? Object.freeze({ source, present: pair[0], past: pair[1] }) : null;
+  }
+  function entryVerbStressSchema(entry) {
+    const paradigm = entry?.paradigm || {};
+    const verbParadigm = paradigm.verb || {};
+    const principal = verbParadigm.principalParts || {};
+    return parseVerbStressSchema(principal.stressSchema || verbParadigm.stressSchema || paradigm.stressSchema || entry?.stressSchema);
+  }
+
   function verb(entry,f) {
     const paradigm=entry.paradigm?.verb;
     const number=f.number||"singular", tense=f.tense||"present";
@@ -585,9 +606,18 @@
     const past=norm(entry.pastStem||stem);
     if(f.form==="infinitive"||tense==="infinitive")return l;
     if(f.form==="imperative"||f.mood==="imperative"){
-      const base=norm(entry.imperativeStem||stem);
-      const ending=entry.verbClass==="ova"?"уй":/[и]$/u.test(base)?"":"й";
-      const imperative=base+ending+(number==="plural"?"те":"");
+      const stressSchema=entryVerbStressSchema(entry);
+      const suppliedBase=paradigm?.imperativeBase||entry.imperativeBase;
+      const base=norm(suppliedBase||entry.imperativeStem||stem);
+      let imperative;
+      if(suppliedBase){
+        const stress=stressSchema?.present||"A";
+        imperative=/[аеёиоуыэюя]$/u.test(base) ? base+"й" : ["B","C"].includes(stress) ? base+"и" : base+"ь";
+      } else {
+        const ending=entry.verbClass==="ova"?"уй":/[и]$/u.test(base)?"":"й";
+        imperative=base+ending;
+      }
+      imperative+=(number==="plural"?"те":"");
       const reflexiveEnding=number==="plural"||/[и]$/u.test(base)?"сь":"ся";
       return imperative+(reflexive?reflexiveEnding:"");
     }
@@ -683,6 +713,10 @@
         if(norm(verb(entry,{number,form:"imperative"}))===surface)features.push({number,form:"imperative"});
       }
       if(surface===norm(entry.lemma))features.push({form:"infinitive"});
+    }
+    if(entry.partOfSpeech==="verb"){
+      const stressSchema=entryVerbStressSchema(entry);
+      if(stressSchema)for(const item of features)item.stressSchema=stressSchema;
     }
     const exception=entry.exceptions?.[surface];
     if(exception?.features){
@@ -964,5 +998,5 @@
       status:syntax?.status==="parsed"?"parsed":syntax?"syntax-"+syntax.status:"lexical-analysis-only"
     };
   }
-  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,createNounEntry,createAdjectiveEntry,createVerbEntry,validateLexicalEntry,registerLexicalEntry,unregisterLexicalEntry,deriveVerbMorphology:async lemma=>deriveVerbMorphology(getEntry(await lexicon(),lemma)),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=getEntry(await lexicon(),lemma);return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async lemma=>getEntry(await lexicon(),lemma)});
+  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,parseVerbStressSchema,getVerbStressSchema:async lemma=>entryVerbStressSchema(getEntry(await lexicon(),lemma)),analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,createNounEntry,createAdjectiveEntry,createVerbEntry,validateLexicalEntry,registerLexicalEntry,unregisterLexicalEntry,deriveVerbMorphology:async lemma=>deriveVerbMorphology(getEntry(await lexicon(),lemma)),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=getEntry(await lexicon(),lemma);return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async lemma=>getEntry(await lexicon(),lemma)});
 })();

@@ -1,5 +1,5 @@
 {
-  "version": 25,
+  "version": 26,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -799,16 +799,14 @@
             "present3sg": "пишет",
             "present3sgStem": "пиш",
             "conjugation": "I",
-            "imperative": {
-              "singular": "пиши",
-              "plural": "пишите"
-            },
             "pastForms": {
               "masculine": "писал",
               "feminine": "писала",
               "neuter": "писало",
               "plural": "писали"
-            }
+            },
+            "imperativeBase": "пиш",
+            "stressSchema": "b"
           }
         }
       }
@@ -826,16 +824,14 @@
             "present3sg": "любит",
             "present3sgStem": "люб",
             "conjugation": "II",
-            "imperative": {
-              "singular": "люби",
-              "plural": "любите"
-            },
             "pastForms": {
               "masculine": "любил",
               "feminine": "любила",
               "neuter": "любило",
               "plural": "любили"
-            }
+            },
+            "imperativeBase": "люб",
+            "stressSchema": "b"
           }
         }
       }

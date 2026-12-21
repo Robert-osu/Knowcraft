@@ -645,7 +645,7 @@
     if(heads.length!==2)return null;
     const hasCase=(t,cas)=>t.candidates.some(c=>c.partOfSpeech==="noun"&&(!marked||c.lemma==="событие")&&((c.features?.cases||[]).includes(cas)||c.features?.case===cas));
     const surface=t=>String(t?.normalized||t?.surface||"").toLocaleLowerCase("ru").replace(/ё/g,"е");
-    const clean=items=>items.length&&items.every(t=>!t.unknown&&!t.candidates.some(c=>c.partOfSpeech==="verb"||c.partOfSpeech==="conjunction"||(c.partOfSpeech==="pronoun"&&["я","ты","он","она","оно","мы","вы","они"].includes(c.lemma)))&&!/^[,;:!?？]$/u.test(t.surface));
+    const clean=items=>items.length&&items.every(t=>!t.unknown&&!t.candidates.some(c=>(c.partOfSpeech==="verb" && c.lemma!=="находиться")||c.partOfSpeech==="conjunction"||(c.partOfSpeech==="pronoun"&&["я","ты","он","она","оно","мы","вы","они"].includes(c.lemma)))&&!/^[,;:!?？]$/u.test(t.surface));
     const claim=(construction,cause,effect,causeStart,causeEnd,effectStart,effectEnd,causePhrase=null,effectPhrase=null)=>{
       const canon=(value,phrase)=> phrase?.canonical || value.trim().replace(/[.!…]+\s*$/u,"").replace(/^[сС]обыти(?:е|я|ю)(?=\s|$)/u,"Событие");
       const causeEvent=canon(source.slice(causeStart,causeEnd),causePhrase),effectEvent=canon(source.slice(effectStart,effectEnd),effectPhrase);
@@ -672,7 +672,7 @@
     if(["вызывать","вызвать"].includes(predicate.lemma)&&["present","past","future"].includes(predicate.features?.tense)
       &&first.index<predicateToken.index&&predicateToken.index<second.index&&hasCase(first,"nominative")&&hasCase(second,"accusative")
       &&clean(tokens.filter(t=>t.index>=first.index&&t.index<predicateToken.index))&&clean(tokens.filter(t=>t.index>=second.index))){
-      const causePhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative",predicateToken.index),effectPhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"accusative",tokens.length,source);
+      const causePhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative",predicateToken.index,source),effectPhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"accusative",tokens.length,source);
       if(marked||(causePhrase&&effectPhrase))return claim(marked?"explicit-event-event-active-causative":"lexically-typed-event-active-causative",first,second,first.span.start,predicateToken.span.start,second.span.start,source.length,causePhrase,effectPhrase);
     }
     return null;

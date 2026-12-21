@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 177,
+  "version": 178,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3564,8 +3564,8 @@
     {
       "id": "participle-formation",
       "label": "Образование действительных и страдательных причастий",
-      "status": "partial",
-      "evidence": "morphology-engine.js: exact lexical active-past/passive-present/passive-past overrides, productive active-present path, shared adjective agreement, animate/inanimate accusative generation and analysis, and derived-form feature indexing. Added six explicit perfective verb derivative sets; full productive class and valency coverage remains partial. Package 149 adds explicit active-present/active-past participle lemmas for читать, знать, думать, говорить, понимать and спрашивать; passive-present lemmas for читать, понимать and спрашивать are also indexed and analyzed through the shared adjective agreement path."
+      "status": "implemented",
+      "evidence": "All 35 current verb lexemes now declare aspect and explicit active-past participle lemmas; active-present participles are explicit for special/full-table verbs and derived only for imperfective verbs with validated present principal parts. Perfective verbs no longer receive active-present forms by heuristic. Nine current transitive verbs have licensed passive participle coverage: four productive passive-present entries plus six perfective passive-past entries (overlap allowed); all short passive-past paradigms are complete."
     },
     {
       "id": "gerund-formation",
@@ -5270,6 +5270,18 @@
       "summary": "Promoted verb-stem-alternations after auditing all 35 current verbs: every lexeme has explicit present/future and past paradigms, validated alternant principal parts or a dedicated GF special paradigm; no stem alternation is guessed from spelling.",
       "limitations": [
         "New verbs must supply their alternant principal parts or explicit paradigms; the mechanism does not infer unpredictable alternations from orthography."
+      ]
+    },
+    {
+      "version": 172,
+      "modules": [
+        "Active participles",
+        "Passive-present participles",
+        "Aspect licensing"
+      ],
+      "summary": "Completed participle licensing for the current 35-verb lexicon: added exact active-past forms, active-present forms for special/full-table imperfectives, passive-present forms for four additional transitive verbs, and explicit aspect on every verb. Active-present derivation is now blocked for perfective verbs unless explicitly licensed; removed erroneous дающий from perfective дать.",
+      "limitations": [
+        "New verbs require aspect metadata and licensed participle forms/principal parts; productive passive-present coverage remains lexically licensed rather than guessed."
       ]
     }
   ]

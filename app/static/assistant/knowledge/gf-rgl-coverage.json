@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 137,
+  "version": 138,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 108,
-      "partial": 34,
+      "implemented": 110,
+      "partial": 32,
       "missing": 0,
-      "weightedPercent": 88.03
+      "weightedPercent": 88.73
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -149,8 +149,8 @@
     },
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 70,
-      "lexiconEntries": 132,
-      "lexiconVersion": 51,
+      "lexiconEntries": 134,
+      "lexiconVersion": 52,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -246,8 +246,8 @@
         "separate after-preposition allomorphs for third-person pronouns",
         "generation, lexical indexing and feature analysis of pronoun forms"
       ],
-      "nounEntriesTotal": 46,
-      "nounEntriesWithExplicitAnimacy": 46,
+      "nounEntriesTotal": 48,
+      "nounEntriesWithExplicitAnimacy": 48,
       "adjectiveEntriesWithShortForms": 16,
       "adjectiveEntriesWithComparisonForms": 15,
       "regularEeComparativeEntries": 3,
@@ -259,7 +259,10 @@
       "valencyEntries": 35,
       "verbEntriesWithImperativePairs": 35,
       "reflexiveVerbEntries": 4,
-      "verbEntriesWithReflexivityMetadata": 35
+      "verbEntriesWithReflexivityMetadata": 35,
+      "nounValencyEntries": 30,
+      "nounValencyN2": 27,
+      "nounValencyN3": 3
     }
   },
   "constructorBridge": {
@@ -1227,6 +1230,10 @@
     {
       "version": 129,
       "summary": "Promoted question constructions after typed parsing covered polar, wh, PP-wh, V3 and selected indirect questions; mechanism ratio now 108/142."
+    },
+    {
+      "version": 130,
+      "summary": "Promoted N2/N3 relational noun frame mechanisms after a typed 30-entry noun valency lexicon and validated getRelationalNoun API were added; mechanism ratio now 110/142."
     }
   ]
 }

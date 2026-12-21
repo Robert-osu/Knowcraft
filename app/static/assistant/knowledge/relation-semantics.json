@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "language": "ru",
   "default": {
     "meaning": "unspecified_relation",
@@ -497,6 +497,30 @@
           "событие",
           "событие"
         ]
+      },
+      {
+        "pattern": "привел|привела|привело|привели",
+        "subject": "left",
+        "object": "right",
+        "construction": "explicit-event-event-resultative-k-dative",
+        "requiresEventMarkers": [
+          "событие",
+          "событие"
+        ],
+        "objectPreposition": "к",
+        "objectCase": "dative"
+      },
+      {
+        "pattern": "произошел|произошла|произошло|произошли",
+        "subject": "right",
+        "object": "left",
+        "construction": "explicit-event-event-cause-preposition-genitive",
+        "requiresEventMarkers": [
+          "событие",
+          "событие"
+        ],
+        "causePreposition": "из-за",
+        "causeCase": "genitive"
       }
     ]
   }

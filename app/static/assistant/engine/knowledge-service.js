@@ -2333,7 +2333,12 @@
       }
     }
     const graphAnswer = await buildGraphCandidateAnswer(question, graphRetrieval, context);
-    if (graphAnswer) return graphAnswer;
+    if (graphAnswer) {
+      if (graphAnswer.knowledgeAnswer) {
+        graphAnswer.knowledgeAnswer.research = graphRetrieval?.research || null;
+      }
+      return graphAnswer;
+    }
     if (context.liveWorldRequested && context.deferRealization === true) {
       return {
         entry: null,

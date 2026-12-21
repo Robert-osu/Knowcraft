@@ -850,7 +850,7 @@
     if (!text || text.length > 3000 || /[?？]$/.test(text)) return null;
     if (/^(?:да|верно|точно|именно|подтверждаю|это так|все верно)(?:$|[, .!])/u.test(text)) return "supports";
     if (/^(?:нет|неверно|не так|неправда|не подтверждаю|это не так|ошибка)(?:$|[, .!])/u.test(text)) return "refutes";
-    if (/\\b(?:по моему опыту|на практике|я видел|я наблюдал|я проверял|я пробовал|кажется|вроде|не уверен|не знаю)\\b/u.test(text)) return "unclear";
+    if (/\b(?:по моему опыту|на практике|я видел|я наблюдал|я проверял|я пробовал|кажется|вроде|не уверен|не знаю)\\b/u.test(text)) return "unclear";
     return null;
   }
 
@@ -858,7 +858,7 @@
     if (!pendingVerificationPrompt) return false;
     const text = String(value || "").trim();
     const normalized = text.toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\\s+/g, " ");
+      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
     const prompt = pendingVerificationPrompt;
     if (/^(?:пропустить|не хочу отвечать|позже|отмена)$/u.test(normalized)) {
       pendingVerificationPrompt = null;
@@ -1363,7 +1363,7 @@
       let semanticQuestion = classification.correctedText || understoodQuestion || question;
       if (classification.intent === "assistant_role") {
         const normalizedQuestion = String(understoodQuestion || classification.correctedText || "")
-          .toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/[?!.,;:]+/gu, "").replace(/\\s+/gu, " ").trim();
+          .toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/[?!.,;:]+/gu, "").replace(/\s+/gu, " ").trim();
         // Identity questions need the canonical ontology form so the fact
         // realizer can compose an answer from the verified assistant-role entry.
         semanticQuestion = /^(?:ты )?(?:и есть )?комплекс$/u.test(normalizedQuestion)

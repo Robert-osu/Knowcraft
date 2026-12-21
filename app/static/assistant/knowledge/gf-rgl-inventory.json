@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 112,
+  "version": 113,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4725,6 +4725,10 @@
       "limitations": [
         "General question parsing still has unresolved PP-wh and V3 gap patterns; these are separate from determiner realization."
       ]
+    },
+    {
+      "version": 124,
+      "correction": "QA correction: сколько now governs genitive plural in nominative/accusative but agrees with oblique case in dative/instrumental/prepositional; IDet with NumSg/NumPl and no numeric value no longer attempts to inflect NaN."
     }
   ]
 }

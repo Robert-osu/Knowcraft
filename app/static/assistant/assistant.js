@@ -186,7 +186,7 @@
 
   root.getDiagnosticReport = function getDiagnosticReport() {
     const moduleNames = [
-      "semanticMessage", "knowledgeService", "syntaxParser", "syntaxGenerator",
+      "semanticMessage", "knowledgeService", "semanticCore", "syntaxGenerator",
       "morphologyEngine", "gfRglAdapter", "commandExecutor"
     ];
     const moduleStatus = Object.fromEntries(moduleNames.map(name => [

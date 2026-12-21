@@ -128,7 +128,7 @@
       const support = item.support || {};
       const refutation = item.refutation || {};
       if (support.independentGroups || refutation.independentGroups) {
-        parts.push("по одному из оснований учтено независимых групп: "
+        parts.push("по одному из оснований учтено групп, заявленных как независимые: "
           + (support.independentGroups || 0) + " в поддержку и "
           + (refutation.independentGroups || 0) + " против; "
           + "оценённая сила: " + (support.assessedStrength || 0)

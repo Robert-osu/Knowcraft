@@ -19,6 +19,7 @@
     const responseActs = {
       Gratitude: "gratitude-response",
       Farewell: "reciprocal-farewell",
+      Statement: "acknowledgement-response",
       Agreement: "agreement-response",
       Acknowledgement: "acknowledgement-response",
       Objection: "objection-response",

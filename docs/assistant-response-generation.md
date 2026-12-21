@@ -489,6 +489,12 @@ A shared domain or declared independence group is not itself proof that two reco
 The graph is bounded to 64 evidence records, 240 nodes, 480 edges, and 120 pair comparisons per research cycle. It is returned as `researchExecution.sourceLineageGraph`, attached to each relevant alternative's evidence review through `lineageRelationships`, and exposed in assistant diagnostics as `knowledgeGapSourceLineageGraph`. It is reconstructed from stored evidence metadata during research and does not mutate evidence, source groups, fact status, or answer provenance. Metadata not recorded in the graph cannot be inferred.
 
 \n\n### Пакет семантической контекстной интеграции — 2026-12-21\n\n- Семантическое ядро разрешает часть морфологических альтернатив через роли синтаксического парсера и падежные рамки валентности. Ограничения сохраняются: фильтрация применяется только к размеченным дополнениям и только при наличии совместимых кандидатов; неизвестная валентность не используется для догадки.\n- Контекстные речевые маркеры расширены: Agreement, Acknowledgement, Objection, Correction, Clarification, TopicChange и Continuation. Это пока распознавание ограниченных явных маркеров, а не полная прагматическая модель.\n- Если память диалога вернула ровно одну прослеживаемую ссылку, она добавляется к аргументам информационного запроса как роль about. Неоднозначные ссылки остаются неразрешёнными; контекст не превращается в игровую команду или подтверждённый факт.\n- Изменены semantic-core.js и версия его загрузки в game-entry.js. Статическая проверка синтаксиса JavaScript пройдена; браузерная проверка не выполнялась, тестовые файлы не добавлялись.\n
+### Пакет расширения типизированной реализации GF/RGL — 2026-12-21
+
+- Реализатор `verbal-proposition` теперь принимает массив `complements` и строит до двух именных дополнений по порядку валентной рамки глагола. Старое одиночное поле `object` сохранено как совместимый формат.
+- Для каждого аргумента проверяется соответствие роли рамке и используется заданный рамкой падеж. Пока отклоняются предложные и клаузальные дополнения, неподдерживаемые категории и рамки более чем с двумя дополнениями; генератор не подменяет их догадкой.
+- Изменены `utterance-planner.js` и версия его загрузки в `game-entry.js`. Проверен синтаксис JavaScript; реальные фразы в браузере не запускались, тестовые файлы не создавались.
+
 ## Открытые проблемы речевого ядра — аудит 2026-12-21
 
 Статический аудит исходников; реальное поведение в браузере не проверялось. Это список задач, а не утверждение, что исправления уже внесены.

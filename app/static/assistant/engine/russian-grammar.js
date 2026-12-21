@@ -2862,4 +2862,5 @@ function mkDet(lemma, options = {}) {
     mkInterj, mkUttS, mkUttQS, mkUttImp, mkUttIP, mkUttIAdv, mkUttNP, mkUttAdv, mkUttVP, mkUttCN, mkUttCard, mkUttAP, mkUttInterj, mkNoPConj, mkPConjConj, mkNoVoc, mkVocNP, mkPhrUtt, mkTEmpty, mkTFullStop, mkTQuestMark, mkTExclMark,
     realizeNP, realizePP
   });
+  window.dispatchEvent(new Event("knowcraft:russian-grammar-ready"));
 })();

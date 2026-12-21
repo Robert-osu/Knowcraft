@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 189,
+  "version": 190,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -65,48 +65,34 @@
       "app/static/assistant/knowledge/typo-dictionary-ru.json"
     ],
     "knownLimitations": [
-      "Short adjective forms and productive comparative/superlative formation still require lexical paradigms or dedicated rules; productive full-form inflection distinguishes hard, hard-i, soft and mixed adjective classes, while lexical stem exceptions remain explicit.",
-      "Minor noun cases are supported by the paradigm schema but are not yet populated in the current lexicon.",
-      "Noun stem alternations and selected GF accent schemas have a data-driven representation, but verified lexical stress/alternation annotations have not yet been populated.",
-      "Verb principalParts support GF I/I'/II present endings and explicit past/imperative stems. Future tense now selects analytic быть + infinitive for imperfectives and synthetic personal forms for perfectives; perfective forms are not exposed as present tense. Complete GF conjugation types, stress schemas and irregular class-specific derivations are not yet implemented.",
-      "Verb valency now has typed VQ/V2Q and VPSlash gap constructions for V2/V3/V2V/V2S/V2Q/V2A, plus ComplSlash, SlashVV, ReflVP, and VP/VPSlash adverbial attachment. VPSlashPrep gap completion and full lexical valency coverage remain incomplete.",
-      "Adjective comparison, A2 government, reflexive complements, degree modifiers and embedded sentential complements are represented. Comparative and superlative forms are only generated when the lexicon supplies them; no productive forms are guessed.",
-      "Adverb formation from adjectives depends on explicit short neuter adjective forms. Comparative adverbs, prepositional adverbials and subordinate clauses are structurally supported, but lexical coverage is incomplete.",
-      "Preposition allomorphy before pronouns currently covers a bounded set of common Russian combinations; it is not a complete implementation of ResRus applyPrep.",
-      "GF constructor mappings are native Knowcraft bridges and remain partial; they are not certified full GF linearization equivalence.",
-      "Sentence/Question/Relative now have native bridges for clause assembly, tense/polarity, imperative phrases, fronted sentence adverbials, polar and wh questions, prepositional extraction, multi-wh questions, and relative clauses. These are Knowcraft-native structures, not imported GF runtime code.",
-      "Wh-determiner phrases use the local adjective and numeral morphology; irregular interrogative quantifiers and full numeral case paradigms remain incomplete.",
-      "Slash extraction currently handles NP gaps and a bounded prepositional path. Embedded SSlash extraction and general slash-complement composition are still partial.",
-      "Relative clauses support subject, object, prepositional and adverbial gaps. RelCl uses a simplified Russian 'такой, что' realization and does not yet reproduce the complete ResRus agreement paradigm.",
-      "Sentence modifiers and subordinate clauses are structurally represented; full punctuation, intonation, and every Temp/Pol combination have not been validated against GF.",
-      "Imperfective future is realized as a multiword auxiliary construction; token-level analyzeWord does not yet analyze the full auxiliary phrase as one syntactic unit. Irregular lexical paradigms must supply explicit forms when they do not follow the productive principal-part model.",
-      "Past verb forms accept validated lexical pastForms and pastStems in principalParts; legacy past/pastStem fields remain supported. Derived perfective gerunds use explicit masculine past forms when available, and explicit null derivative values suppress unsupported forms.",
-      "Active-present and passive-past participles use the existing productive/explicit models; active-past and passive-present participles now accept exact lexical lemma overrides and share adjective agreement. Complete productive derivation of all four participle classes, lexical transitivity coverage and all class-specific alternations remain incomplete.",
-      "Nominal construction support includes coordinated CN realization, cardinal declension for 1–10 and case/number agreement of counted nouns; compound, collective and fractional numerals remain incomplete.",
-      "Russian PassV2 and ReflVP use typed transitive/reflexive valency constraints. Reflexive passive suffix selection is phonologically shared: -сь after vowel-final verb forms and -ся after consonant-final forms, including past and analytic future. Passive agent phrases and complete GF participial passive paradigms remain incomplete.",
-      "Russian cardinal word rendering now covers values through 999,999,999,999, including thousands, millions and milliards; oblique inflection of compound numerals, animated accusative and complete GF numeral agreement remain partial.",
-      "Typed coordination list nodes are available for all nine Conjunction-local list categories; Russian agreement and correlative determiner/adjective coordination remain partial.",
-      "QVP now has explicit AST representation for multi-wh questions; multi-gap extraction and full correlative conjunction distribution remain partial.",
-      "Structural conjunction words now produce typed Conj/DConj nodes; correlative distribution remains partial.",
-      "Names module constructors now use typed GN/SN/LN nodes; non-nominative proper-name forms must be supplied explicitly, and surname/location declension is not inferred.",
-      "Russian Idiom constructors now include clefts, existential clauses, let-imperatives and emphatic сам; negative existential and prosodic variants remain partial.",
-      "The runtime category registry now includes all declared public and module-local categories used by transferred constructors; category presence is not equivalent to full GF linearization.",
-      "The Structural must_VV modal now has a typed bridge and agreement-sensitive short adjective realization; all mood/aspect combinations remain partial.",
-      "Minor noun cases, short/comparative adjective forms, proper-name inflection and phrase/text construction are recognized as partial because they require explicit lexical data or retain incomplete prosody; full syntactic parsing and verb stress realization remain missing.",
-      "A bounded local syntax parser now consumes LexicalLattice and returns typed parses; free word order, subordinate clauses, broad coordination, ellipsis and full lexical coverage remain partial.",
-      "The local parser now supports basic postverbal nominative subjects and gender alternatives for first/second-person past forms; long-distance free word order remains partial.",
-      "Syntax parsing now preserves lexical verb aspect/voice and avoids assigning arbitrary gender to я/ты outside past-tense agreement.",
-      "The parser now composes basic coordinated and adverbial subordinate clauses; complement clauses, relative clauses, nested subordination and punctuation-sensitive segmentation remain partial.",
-      "Subordinate-first clause segmentation now uses comma/token spans and correctly offsets syntactic roles; nested clauses and punctuation-free ambiguous boundaries remain partial.",
-      "The parser now supports selected VS finite-clause and VV infinitive complements using explicit valency data; full verb valency coverage and control/raising semantics remain partial.",
-      "The syntax parser now handles basic wh-subject, wh-object and wh-adverb questions; prepositional wh expressions, V3 gaps and embedded wh clauses remain partial.",
-      "The parser now recognizes common prepositional wh expressions; the full preposition × interrogative case space remains incomplete.",
-      "Selected VQ verbs now accept embedded wh-question complements; indirect yes/no clauses and broad question-taking valency remain partial.",
-      "Valency loader now accepts VQ and V2Q frame schemas; the remaining limitation is lexical coverage, not category rejection.",
-      "RGL verb stress schema mapping is implemented for all supported pattern strings; stress is retained as morphology metadata and used for imperative allomorphy, not printed as accent marks.",
-      "37 Noun constructors are now runtime-verified as implemented; participial attachment, staged N3 completion and superlative ordinal realization remain partial.",
-      "QuantityNP is now verified for decimal-comma measures; the remaining Noun gaps are concentrated in participial, staged relational, superlative ordinal and DAP constructions.",
-      "Core Verb constructions now have verified realization; passive participle generation, VA valency and several higher-order slash families remain partial."
+      "Short adjective forms and comparative/superlative degrees remain lexically licensed: the engine inflects full adjectives productively across supported classes, but it does not invent missing short or degree forms. The current lexicon has 16 entries with short forms and 15 with comparison forms.",
+      "Minor noun cases are supported by the paradigm schema and are present in a bounded lexicon subset: 6 locatives, 2 partitives and 4 vocatives across 10 noun entries. Unlicensed forms return unknown.",
+      "Noun stress metadata accepts all 13 GF StressSchema identifiers and supports stressed/unstressed endings and alternate stems. The remaining gap is verified stress/alternation annotation coverage in the 52-entry noun lexicon, not schema recognition.",
+      "Noun stem alternations are data-driven. Irregular forms not explicitly represented by a lexical paradigm or stem-alternation record are not guessed.",
+      "GF verb conjugation types 1–16 and six special paradigms are represented. New verbs require an explicit licensed conjugation type and principal parts; the engine does not infer irregular classes from spelling.",
+      "Verb aspect is explicit. Imperfective future uses быть + infinitive and perfective future uses licensed synthetic personal forms. The analytic future is realized as a phrase; analyzeWord does not yet analyze the whole auxiliary phrase as one syntactic unit.",
+      "Verb valency includes typed V/V2/V3 and selected VV/VS/VQ/V2V/V2S/V2Q/V2A and slash constructions. VPSlashPrep completion and complete lexical frame coverage remain partial.",
+      "Comparative and superlative adjective forms are generated only when licensed by lexical paradigms. Reflexive A2, degree modifiers and sentential complements are structurally represented, but full lexical coverage is incomplete.",
+      "Adverb derivation from adjectives requires an explicit short neuter adjective form. Comparative adverbs, prepositional adverbials and subordinate-clause modifiers have incomplete lexical coverage.",
+      "Preposition allomorphy before pronouns covers a bounded set of common Russian combinations and is not a complete implementation of ResRus applyPrep.",
+      "All 349 declared GF constructor bridges have direct Knowcraft mappings and are marked implemented in the audited inventory. This measures adapter availability, not complete GF semantic or linearization equivalence.",
+      "All 74 public and 18 module-local categories have a corresponding Knowcraft category, but category availability is tracked as partial and does not certify complete feature behavior or GF equivalence.",
+      "Only Phrase and Text are marked natively implemented at module level; the other 13 modules have partial native coverage despite all declared constructor bridges being present.",
+      "Sentence, Question and Relative bridges cover core clause assembly, tense/polarity, imperative phrases, sentence adverbials, polar and wh questions, selected extraction and relative clauses. These are Knowcraft-native structures, not imported GF runtime code.",
+      "Wh-determiner phrases reuse local adjective and numeral morphology. Irregular interrogative quantifiers and complete numeral case paradigms remain incomplete.",
+      "Slash extraction supports NP gaps and selected prepositional paths, including nested SSlash/SlashVS. General slash-complement composition and the full range of long-distance dependencies remain partial.",
+      "Relative clauses support selected subject, object, prepositional and adverbial gaps. RelCl still uses a simplified Russian realization and does not reproduce the complete ResRus agreement paradigm.",
+      "Sentence modifiers and subordinate clauses are structurally represented, but full punctuation, intonation and every Temp/Pol combination have not been validated against GF.",
+      "Active and passive participle/gerund formation is licensed for the current 35-verb lexicon using productive rules where supported and explicit overrides/nulls elsewhere. New verbs require aspect, transitivity and licensed derivative data; this is not an unrestricted generator for every Russian verb.",
+      "Passive agent phrases and the complete GF passive paradigm remain incomplete even though typed PassV2/ReflVP paths and selected passive participle forms are available.",
+      "Russian cardinal word rendering covers values through 999,999,999,999. Oblique inflection of compound numerals, all animacy-sensitive combinations and complete GF numeral agreement remain partial.",
+      "All nine Conjunction-local list categories have typed nodes. Full Russian agreement and correlative determiner/adjective distribution remain partial.",
+      "QVP has a typed representation for multi-wh questions, but multi-gap extraction and full correlative conjunction distribution remain partial.",
+      "Structural conjunction words produce typed Conj/DConj nodes; full correlative distribution remains incomplete.",
+      "Names constructors use typed GN/SN/LN nodes. Declension covers common Russian names and selected surname/toponym patterns; foreign and irregular names require explicit forms.",
+      "Idiom constructors include selected cleft, existential, let-imperative and emphatic constructions. Negative existential and prosodic variants remain partial.",
+      "The syntax parser consumes LexicalLattice and returns typed parses for a bounded subset: simple clauses, selected complements, wh questions, coordination, adverbial subordination and selected relative clauses. Free word order, broad lexical coverage, ellipsis, nested clause composition and punctuation-sensitive ambiguity remain incomplete.",
+      "Full-syntactic-parser and noun-stress-patterns are the two remaining partial mechanisms in the 142-item mechanism inventory. They represent different gaps: parser coverage versus lexical stress annotation."
     ]
   },
   "measurement": {
@@ -1448,6 +1434,12 @@
     {
       "version": 174,
       "summary": "Added sentence-final subject-relative clause parsing and NP attachment; full-syntactic-parser remains partial, overall ratio unchanged."
+    }
+  ],
+  "auditCorrections": [
+    {
+      "version": 190,
+      "summary": "Reconciled stale limitations against inventory v180 and measured runtime coverage. Constructor bridges: 349/349 implemented; public categories: 74/74 partial; local categories: 18/18 partial; native modules: 2 implemented and 13 partial; Russian mechanisms: 140 implemented and 2 partial (noun-stress-patterns, full-syntactic-parser)."
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 161,
+  "version": 162,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3570,8 +3570,8 @@
     {
       "id": "gerund-formation",
       "label": "Образование деепричастий совершенного и несовершенного вида",
-      "status": "partial",
-      "evidence": "GF transgressive derivation remains available from present/past stems; exact perfective gerunds are explicitly licensed for дать, сказать, спросить, прийти, создать, добыть and сделать. Reflexive and class-specific exceptions remain incomplete. Package 158 adds explicit imperfective gerund forms for 21 current verbs, including reflexive verbs and irregular быть→будучи, идти→идя, есть→едя; exact forms are indexed and analyzed instead of relying on a single stem heuristic."
+      "status": "implemented",
+      "evidence": "For all 35 current verb lexemes, gerund forms are either explicitly licensed, derived from validated principal parts/past stems, or explicitly null when no standard form is licensed. Explicit imperfective forms cover 21 lexemes plus имея; perfective forms cover all nine perfective verbs. Corrected дать: давая is not indexed under perfective дать; its perfective gerund is дав. Defective/rare жечь and мочь forms are explicitly excluded."
     },
     {
       "id": "pronoun-declension",
@@ -5121,6 +5121,17 @@
       "summary": "Promoted participle-passive-past-gf after auditing every current perfective verb: all six transitive perfectives have explicit full participle lemmas and complete four-form short paradigms; intransitive perfectives are excluded.",
       "limitations": [
         "New perfective transitive verbs require a licensed explicit passive-past lemma and short forms or a supported productive conjugation class; this is not a claim of complete coverage of all Russian verbs."
+      ]
+    },
+    {
+      "version": 160,
+      "modules": [
+        "Gerund licensing",
+        "Perfective/imperfective distinction"
+      ],
+      "summary": "Completed gerund licensing for the current 35-verb lexicon: explicit forms, validated stem derivation, or explicit null. Corrected the aspect mismatch that had indexed давая under perfective дать; added иметь→имея/имев and explicit exclusions for defective мочь/жечь.",
+      "limitations": [
+        "This closes current lexicon coverage; new verbs still need a licensed derivative or a supported productive stem class. Stylistically restricted forms remain explicitly licensed only where appropriate."
       ]
     }
   ]

@@ -900,6 +900,9 @@
     }));
     return;
 
+    // Preserve the former route for reference without leaving executable code
+    // after the corrected-message handoff.
+    if (false) {
     // УСТАРЕВШАЯ LEGACY-ЦЕПОЧКА (недостижимый код).
     // Не удалять исходники и не подключать старый маршрут обратно.
     // Рабочая последовательность: corrected-message -> semantic-core ->
@@ -1423,6 +1426,7 @@
       if (currentRequest === requestId) {
         respond(failure.summary + " " + failure.userInstruction + " Код: " + failure.code + ".");
       }
+    }
     }
   }
 

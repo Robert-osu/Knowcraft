@@ -1203,7 +1203,12 @@
   async function analyzeSentence(value,options={}) {
     const {source,tokens}=tokenizeForAnalysis(value);
     const analyzed=await Promise.all(tokens.map(async token=>{
-      const readings=token.surface===","?[]:await analyzeWord(token.normalized);
+      // Digit sequences are numeric literals, not missing dictionary words.
+      // Preserve their exact surface (including leading zeroes) for coordinate parsing.
+      const readings=/^\d+$/u.test(token.surface)
+        ? [{word:token.surface,lemma:token.surface,partOfSpeech:"numeral",category:"numeric-literal",
+            features:{literal:token.surface}}]
+        : token.surface===","?[]:await analyzeWord(token.normalized);
       return {
         ...token,
         readings,

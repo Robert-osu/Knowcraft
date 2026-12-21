@@ -320,6 +320,7 @@
     },
     onRoute(destination, context) {
       if (context.isCurrentRequest?.(context.requestId) === false) return;
+      if (destination.action === "mine") return;
       respond("Передаю запрос: " + destination.label + ".");
     }
   });
@@ -587,7 +588,8 @@
       return;
     }
 
-    if (analysis.discourse?.speechAct !== "Directive") {
+    const actionOutcomes = analysis.message?.outcomes?.actions || [];
+    if (!actionOutcomes.length && analysis.discourse?.speechAct !== "Directive") {
       try {
         await handleSemanticKnowledgeQuestion(analysis, detail);
       } catch (error) {
@@ -614,10 +616,12 @@
     }
 
     try {
-      const dispatch = await intentDispatcher.dispatch(analysis.intent, {
+      const actionIntent = actionOutcomes[0]?.intent || analysis.intent;
+      const dispatch = await intentDispatcher.dispatch(actionIntent, {
         requestId: detail.requestId ?? requestId,
         isCurrentRequest: value => value === requestId,
-        analysis
+        analysis,
+        semanticMessage: analysis.message || null
       });
       if (detail.requestId != null && detail.requestId !== requestId) return;
       updateDiagnostic({
@@ -1456,6 +1460,19 @@
       respondOutsideCollector("Отменила своё действие — ты перехватил управление роботом.");
     }
   });
+
+  intentDispatcher.register("mine", (intent, context) => commandExecutor.execute(
+    {
+      action: "mine",
+      args: intent.execution?.args || {}
+    },
+    window.KnowcraftGameAgent,
+    context.requestId,
+    {
+      compoundPart: false,
+      isCurrentRequest: context.isCurrentRequest
+    }
+  ), { label: "добыча ближайшего ресурса", minimumCertainty: "high" });
 
   async function handleQuestion(event) {
     const question = String(event.detail?.text || "").trim();

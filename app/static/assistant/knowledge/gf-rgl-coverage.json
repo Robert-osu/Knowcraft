@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 58,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=42",
+  "version": 59,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=43",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -100,7 +100,8 @@
       "Subordinate-first clause segmentation now uses comma/token spans and correctly offsets syntactic roles; nested clauses and punctuation-free ambiguous boundaries remain partial.",
       "The parser now supports selected VS finite-clause and VV infinitive complements using explicit valency data; full verb valency coverage and control/raising semantics remain partial.",
       "The syntax parser now handles basic wh-subject, wh-object and wh-adverb questions; prepositional wh expressions, V3 gaps and embedded wh clauses remain partial.",
-      "The parser now recognizes common prepositional wh expressions; the full preposition × interrogative case space remains incomplete."
+      "The parser now recognizes common prepositional wh expressions; the full preposition × interrogative case space remains incomplete.",
+      "Selected VQ verbs now accept embedded wh-question complements; indirect yes/no clauses and broad question-taking valency remain partial."
     ]
   },
   "measurement": {
@@ -658,6 +659,16 @@
       "summary": "Added common preposition+IP question prefixes (с кем, с чем, о ком, о чём, к кому, для кого, в чём, на чём, из чего, от кого) through PrepIP and QuestIAdv. Token spans for the full prefix are retained.",
       "limitations": [
         "The map is curated and does not cover every Russian preposition/case combination; multiple wh gaps and embedded prepositional questions remain partial."
+      ]
+    },
+    {
+      "version": 59,
+      "modules": [
+        "Question / embedded interrogative complements VQ"
+      ],
+      "summary": "Added VQ frames for спросить/спрашивать and allowed QS complements without an overt ли marker. The parser now parses embedded wh questions after these verbs, e.g. 'я спросил кто пришёл', and the existing syntax generator realizes QS complements.",
+      "limitations": [
+        "Only two question-taking verbs have explicit valency entries; indirect yes/no questions with ли and a wider range of reporting verbs remain incomplete."
       ]
     }
   ]

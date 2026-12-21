@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 42,
+  "version": 43,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3332,7 +3332,7 @@
       "id": "question-constructions",
       "label": "Общие, специальные и косвенные вопросы",
       "status": "partial",
-      "evidence": "syntax-parser.js and syntax-generator.js: parses wh-subject, wh-object, wh-adverb and common preposition+IP questions; V3 and embedded wh gaps remain incomplete."
+      "evidence": "syntax-parser.js: parses wh-subject, wh-object, wh-adverb and common preposition+IP questions; VQ embedded wh questions now use QS complements; PP-wh and V3 gaps remain incomplete."
     },
     {
       "id": "proper-name-inflection",
@@ -3356,7 +3356,7 @@
       "id": "full-syntactic-parser",
       "label": "Синтаксический разбор дерева из LexicalLattice",
       "status": "partial",
-      "evidence": "syntax-parser.js: parses simple clauses, coordination, adverbial subordination, selected VS/VV complements and wh-questions; PP-wh, relative clauses and nested long-distance dependencies remain partial."
+      "evidence": "syntax-parser.js: parses simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements and wh-questions; long-distance dependencies remain partial."
     },
     {
       "id": "shared-explicit-paradigm-tables",

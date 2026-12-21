@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 58,
+  "version": 59,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1243,8 +1243,9 @@
           "kind": "fun",
           "name": "PrepNP",
           "signature": "Prep -> NP -> Adv",
-          "status": "partial",
-          "method": "mkPrepNP"
+          "status": "implemented",
+          "method": "mkPrepNP",
+          "evidence": "The constructor retains Prep and NP; realizeAdverb reconstructs a PP and delegates to russianGrammar.realizePP, which applies the preposition's governed case and allomorphy."
         },
         {
           "kind": "fun",
@@ -1264,8 +1265,9 @@
           "kind": "fun",
           "name": "AdAdv",
           "signature": "AdA -> Adv -> Adv",
-          "status": "partial",
-          "method": "mkAdAdv"
+          "status": "implemented",
+          "method": "mkAdAdv",
+          "evidence": "The constructor combines AdA and Adv; realizeAdverb realizes the degree modifier first and then the adverb base, including adjective-derived short neuter forms when present."
         },
         {
           "kind": "fun",
@@ -1278,15 +1280,17 @@
           "kind": "fun",
           "name": "SubjS",
           "signature": "Subj -> S -> Adv",
-          "status": "partial",
-          "method": "mkSubjS"
+          "status": "implemented",
+          "method": "mkSubjS",
+          "evidence": "The constructor retains the subordinator and finite S; realizeAdverb realizes the embedded sentence and prefixes the exact subordinator text."
         },
         {
           "kind": "fun",
           "name": "AdnCAdv",
           "signature": "CAdv -> AdN",
-          "status": "partial",
-          "method": "mkAdnCAdv"
+          "status": "implemented",
+          "method": "mkAdnCAdv",
+          "evidence": "The constructor retains CAdv as AdN; realizeAdverb emits the comparative marker and its preposition as the adnominal comparative marker."
         }
       ],
       "nativeStatus": "partial",

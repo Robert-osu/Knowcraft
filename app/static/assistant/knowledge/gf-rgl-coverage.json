@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 75,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=60",
+  "version": 76,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=61",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 134,
-      "partial": 215,
+      "implemented": 138,
+      "partial": 211,
       "missing": 0,
-      "weightedPercent": 69.2
+      "weightedPercent": 69.77
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 134,
-    "partial": 215,
+    "implemented": 138,
+    "partial": 211,
     "missing": 0,
-    "weightedPercent": 69.2
+    "weightedPercent": 69.77
   },
   "modules": {
     "total": 15,
@@ -793,6 +793,13 @@
         "Adjective"
       ],
       "summary": "Completed the positive AP, governed/reflexive adjective complements, comparative-adverbial AP, ordinal AP, sentential AP, degree modifier and post-adverb AP realization paths. Lexically unavailable comparative forms remain partial."
+    },
+    {
+      "version": 76,
+      "modules": [
+        "Adverb"
+      ],
+      "summary": "Completed prepositional adverbials, degree-modified adverbs, subordinate adverbials and adnominal comparative markers. Adjective-derived adverbs remain partial where explicit short neuter forms are required."
     }
   ]
 }

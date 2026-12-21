@@ -333,7 +333,7 @@
     };
   }
 
-  async function buildCommunicativePlan(analysis, context = {}) {
+  async function buildCommunicativePlan(analysis, context = {}, knowledge = null) {
     const speechAct = analysis?.discourse?.speechAct;
     if (speechAct !== "Greeting") return null;
     const tokens = analysis?.lexical?.tokens || [];
@@ -348,6 +348,24 @@
 
     const incomingLexical = await morphology.getLexicalEntry(incoming.lemma, "interjection");
     const register = incomingLexical?.communicative?.register || "informal";
+    const graphFacts = knowledge?.registry?.facts || [];
+    const verifiedProperty = key => graphFacts.find(fact =>
+      fact.key === "properties." + key
+      && fact.verification?.status === "verified"
+    );
+    const greetingCapability = verifiedProperty("responds_to_greetings");
+    const conversationCapability = verifiedProperty("supports_general_conversation");
+    const greetingTone = verifiedProperty("greeting_tone");
+    const communicativeEvidence = [
+      greetingCapability,
+      conversationCapability,
+      greetingTone
+    ].filter(Boolean).map(fact => ({
+      factId: fact.id,
+      key: fact.key,
+      value: fact.value,
+      sourceEntryId: fact.source?.entryId || null
+    }));
     const candidates = await morphology.getLexicalEntries({
       partOfSpeech: "interjection",
       responseAct: "reciprocal-greeting",
@@ -382,7 +400,15 @@
         lemma: selected.lemma,
         register,
         source: "communicative-lexicon",
-        independentOfInput: selected.lemma !== incoming.lemma
+        independentOfInput: selected.lemma !== incoming.lemma,
+        interactionPolicy: {
+          greetingTone: greetingTone?.value || null,
+          generalConversationSupported: conversationCapability?.value === true
+        },
+        grounding: {
+          status: greetingCapability?.value === true ? "verified" : "not-available",
+          evidence: communicativeEvidence
+        }
       },
       utterance: utterance.value,
       realization: {

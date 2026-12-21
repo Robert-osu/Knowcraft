@@ -1,5 +1,5 @@
 {
-  "version": 39,
+  "version": 40,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -756,7 +756,18 @@
             "present3sg": "сделает",
             "conjugation": "I",
             "pastStem": "сдела",
-            "imperativeStem": "сделай"
+            "imperativeStem": "сделай",
+            "derivatives": {
+              "activePastLemma": "сделавший",
+              "passivePastLemma": "сделанный",
+              "passivePastShortForms": {
+                "masculine": "сделан",
+                "feminine": "сделана",
+                "neuter": "сделано",
+                "plural": "сделаны"
+              },
+              "gerundPerfective": "сделав"
+            }
           },
           "aspect": "perfective"
         }
@@ -979,6 +990,19 @@
           "imperative": {
             "singular": "создай",
             "plural": "создайте"
+          },
+          "principalParts": {
+            "derivatives": {
+              "activePastLemma": "создавший",
+              "passivePastLemma": "созданный",
+              "passivePastShortForms": {
+                "masculine": "создан",
+                "feminine": "создана",
+                "neuter": "создано",
+                "plural": "созданы"
+              },
+              "gerundPerfective": "создав"
+            }
           }
         }
       }
@@ -1117,6 +1141,19 @@
           "imperative": {
             "singular": "добудь",
             "plural": "добудьте"
+          },
+          "principalParts": {
+            "derivatives": {
+              "activePastLemma": "добывший",
+              "passivePastLemma": "добытый",
+              "passivePastShortForms": {
+                "masculine": "добыт",
+                "feminine": "добыта",
+                "neuter": "добыто",
+                "plural": "добыты"
+              },
+              "gerundPerfective": "добыв"
+            }
           }
         }
       }
@@ -1386,6 +1423,19 @@
           "imperative": {
             "singular": "скажи",
             "plural": "скажите"
+          },
+          "principalParts": {
+            "derivatives": {
+              "activePastLemma": "сказавший",
+              "passivePastLemma": "сказанный",
+              "passivePastShortForms": {
+                "masculine": "сказан",
+                "feminine": "сказана",
+                "neuter": "сказано",
+                "plural": "сказаны"
+              },
+              "gerundPerfective": "сказав"
+            }
           }
         }
       }
@@ -1440,6 +1490,12 @@
           "imperative": {
             "singular": "приди",
             "plural": "придите"
+          },
+          "principalParts": {
+            "derivatives": {
+              "activePastLemma": "пришедший",
+              "gerundPerfective": "придя"
+            }
           }
         }
       }
@@ -1493,6 +1549,19 @@
           "imperative": {
             "singular": "спроси",
             "plural": "спросите"
+          },
+          "principalParts": {
+            "derivatives": {
+              "activePastLemma": "спросивший",
+              "passivePastLemma": "спрошенный",
+              "passivePastShortForms": {
+                "masculine": "спрошен",
+                "feminine": "спрошена",
+                "neuter": "спрошено",
+                "plural": "спрошены"
+              },
+              "gerundPerfective": "спросив"
+            }
           }
         }
       }

@@ -492,7 +492,6 @@
     let endOffset = head.span.end;
     const locationAttachments = [];
     const locationTree = [];
-    let previousAttachment = null;
     let attachmentCursor = head.index + 1;
     const surface = token => String(token?.surface || token?.normalized || "")
       .toLocaleLowerCase("ru").replace(/ё/g, "е");
@@ -582,7 +581,6 @@
       if (parentAttachment) parentAttachment.children.push(attachment);
       else locationTree.push(attachment);
       locationAttachments.push(attachment);
-      previousAttachment = attachment;
       attachmentCursor = phraseCursor + 1;
     }
     if (attachmentCursor !== endIndex) return null;

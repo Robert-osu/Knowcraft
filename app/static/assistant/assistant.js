@@ -438,7 +438,8 @@
       knowledgeGapRelationLinks: dialogueFallback?.relationLinks || [],
       knowledgeGapRelationAnalysis: dialogueFallback?.relationAnalysis || null,
       knowledgeGapArgumentation: dialogueFallback?.argumentation || null,
-      knowledgeGapThesisAssessment: dialogueFallback?.argumentation?.thesis || null
+      knowledgeGapThesisAssessment: dialogueFallback?.argumentation?.thesis || null,
+      knowledgeGapAlternativeExplanations: dialogueFallback?.argumentation?.alternativeExplanations || []
     });
     if (realized?.text) {
       respond(realized.text);
@@ -790,7 +791,8 @@
         knowledgeGapRelationLinks: conversationalGap?.relationLinks || [],
         knowledgeGapRelationAnalysis: conversationalGap?.relationAnalysis || null,
         knowledgeGapArgumentation: conversationalGap?.argumentation || null,
-        knowledgeGapThesisAssessment: conversationalGap?.argumentation?.thesis || null
+        knowledgeGapThesisAssessment: conversationalGap?.argumentation?.thesis || null,
+        knowledgeGapAlternativeExplanations: conversationalGap?.argumentation?.alternativeExplanations || []
       });
       respond(conversationalGap?.text
         || root.factRealizer?.buildKnowledgeGapAnswer(correctedText)

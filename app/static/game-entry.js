@@ -66,7 +66,7 @@
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=concept-comparison-removed-1");
-  versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=adjacent-verified-knowledge-3");
+  versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=adjacent-verified-fact-chain-4");
   versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=argumentation-persistent-history-3");
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=dialogue-gap-behavior-1");

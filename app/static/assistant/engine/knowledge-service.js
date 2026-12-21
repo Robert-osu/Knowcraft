@@ -3276,9 +3276,41 @@
         note: "Поддержка и опровержение засчитываются только при явной ссылке найденного факта на ID причинного утверждения. Тематическая близость не является аргументом."
       });
     }
-    const evidenceFactIds = [...new Set(assessments.flatMap(item => [
-      ...item.supportFactIds, ...item.refutationFactIds
-    ]))].slice(0, 16);
+    const crossSourceContradictions = [];
+    const retrievedFactList = [...discoveredFacts.values()];
+    for (let index = 0; index < retrievedFactList.length; index++) {
+      const left = retrievedFactList[index];
+      for (let other = index + 1; other < retrievedFactList.length; other++) {
+        const right = retrievedFactList[other];
+        if (!left.subject?.id || left.subject.id !== right.subject?.id
+          || !left.predicate || left.predicate !== right.predicate
+          || !left.object?.id || left.object.id !== right.object?.id
+          || !left.polarity || !right.polarity || left.polarity === right.polarity) continue;
+        const originOf = fact => normalizeSource(
+          fact.source?.origin || fact.source?.url || fact.source?.publisher
+          || fact.context?.source_origin || ""
+        );
+        const leftOrigin = originOf(left), rightOrigin = originOf(right);
+        crossSourceContradictions.push({
+          leftFactId: left.id,
+          rightFactId: right.id,
+          subjectId: left.subject.id,
+          predicate: left.predicate,
+          objectId: left.object.id,
+          polarities: [left.polarity, right.polarity],
+          declaredOrigins: [leftOrigin || null, rightOrigin || null],
+          sourceRelation: !leftOrigin || !rightOrigin ? "origin-unknown"
+            : leftOrigin === rightOrigin ? "same-declared-origin"
+              : "different-declared-origins-independence-unverified",
+          independenceEstablished: false,
+          basis: "same-subject-predicate-object-with-opposing-explicit-polarity"
+        });
+      }
+    }
+    const evidenceFactIds = [...new Set([
+      ...assessments.flatMap(item => [...item.supportFactIds, ...item.refutationFactIds]),
+      ...crossSourceContradictions.flatMap(item => [item.leftFactId, item.rightFactId])
+    ])].slice(0, 24);
     const evidenceProfiles = await Promise.all(evidenceFactIds.map(async factId => {
       try {
         return { factId, ...(await loadFactEvidenceQuality(factId)) };
@@ -3371,6 +3403,7 @@
       discoveredFactIds: [...discoveredFacts.keys()],
       assessments,
       sourceReviews,
+      crossSourceContradictions,
       evidenceQualityProfiles: evidenceProfiles.map(item => ({
         factId: item.factId,
         quality: item.quality || null,

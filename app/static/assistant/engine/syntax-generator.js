@@ -652,7 +652,18 @@
   }
 
 
-  async function realizePhr(phrase, embedded=true){if(phrase?.category!=="Phr")return null;const utt=await realizeStructure(phrase.utterance,true);if(!utt)return null;const voc=phrase.vocative?.phrase?await root.russianGrammar.realizeNP(phrase.vocative.phrase,"nominative"):phrase.vocative?.text||"";const text=[phrase.pconj?.text,utt,voc ? ", "+voc : ""].filter(Boolean).join(" ").replace(/\\s+([,!?])/gu,"$1");return embedded?text:capitalize(text);}
+  async function realizePhr(phrase,embedded=true){
+    if(phrase?.category!=="Phr"||phrase.utterance?.category!=="Utt"||phrase.vocative?.category!=="Voc")return null;
+    const utt=await realizeStructure(phrase.utterance,true);
+    if(utt==null)return null;
+    const voc=phrase.vocative.phrase
+      ? await root.russianGrammar.realizeNP(phrase.vocative.phrase,"vocative")
+      : phrase.vocative.text||"";
+    if(voc==null)return null;
+    const text=[phrase.pconj?.text,utt,voc?", "+voc:""].filter(Boolean).join(" ").replace(/\\s+([,!?])/gu,"$1");
+    return embedded?text:capitalize(text);
+  }
+
   async function realizeUtt(u){
     if(u?.category!=="Utt")return null;
     const g=root.russianGrammar,v=u.value;

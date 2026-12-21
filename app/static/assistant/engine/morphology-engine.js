@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=47";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=48";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -81,7 +81,7 @@
       const tableKeys={present:validKeys,future:validKeys,imperative:["singular","plural"],past:["masculine","feminine","neuter","plural"]};
       for(const [field,keys] of Object.entries(tableKeys)){
         const values=verbParadigm[field];
-        if(values!==undefined&&(!values||typeof values!=="object"||Array.isArray(values)||Object.entries(values).some(([key,value])=>!keys.includes(key)||typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-verb-"+field};
+        if(values!==undefined&&(!values||typeof values!=="object"||Array.isArray(values)||Object.entries(values).some(([key,value])=>!keys.includes(key)||typeof value!=="string"||!value.trim())||(field==="imperative"&&keys.some(key=>typeof values[key]!=="string"||!values[key].trim()))))return{valid:false,reason:"invalid-verb-"+field};
       }
       for(const field of ["present1sg","present3sg","present3sgStem","infinitiveStem","pastStem","pastMasculineStem","imperativeBase","imperativeStem","specialStem"]){
         if(pp[field]!==undefined&&(typeof pp[field]!=="string"||!pp[field].trim()))return{valid:false,reason:"invalid-principal-part-"+field};

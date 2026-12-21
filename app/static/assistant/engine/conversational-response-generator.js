@@ -179,7 +179,12 @@
         ...(Array.isArray(token.candidates) ? token.candidates.map(candidate => candidate.lemma) : [])
       ])
       .map(normalize)
-      .filter(value => value.length >= 3));
+      .filter(value => value.length >= 4 && !new Set([
+        "какой", "какая", "какие", "какое", "когда", "почему", "зачем",
+        "можно", "нужно", "есть", "быть", "этот", "эта", "это", "эти",
+        "мне", "меня", "тебя", "твой", "твоя", "твое", "такой", "такая",
+        "такое", "расскажи", "объясни", "покажи", "скажи", "сделай"
+      ]).has(value));
     const normalizedTopic = normalize(meaningfulTopic);
     const adjacent = verifiedEntries.map(entry => {
       const searchable = [

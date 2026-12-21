@@ -296,3 +296,12 @@ The referenced event proposition facts must:
 The causal edge itself is retained as a separate proof dependency. The generated `causal-proposition` contains the cause and effect propositions, while its `relationFactId` preserves the explicit causal-link fact. Proposition coverage and realized provenance include all three fact IDs (cause, effect, causal link). The edge predicate `causes` is a semantic relation and is not realized as an ordinary standalone sentence.
 
 No causal relation is inferred from temporal order, co-occurrence, shared entities, or general graph connectivity. If the explicit edge or either event proposition is missing, unverified, or incompatible with typed syntax, this causal path returns no answer and the ordinary answer path remains available.
+
+
+### Active research of argumentation gaps
+
+For a graph-grounded candidate answer, retrieval performs a bounded second pass against the same knowledge-graph query API. The first pass identifies matched graph concepts; the second uses up to four of their exact names together with explicit search facets for supporting and refuting evidence, source provenance, collection method and date. Results are merged by record ID, and the answer is then built from the merged graph. The second pass requests verified graph content only; it does not promote unverified claims or consult external sources.
+
+The answer's evidence assessment is loaded after this retrieval and uses the exact fact IDs in the resulting answer provenance. Therefore newly discovered facts can affect the argumentation summary only if they are actually selected into the answer and its provenance. Diagnostics record whether the second pass ran, how many records it added, and whether focused retrieval failed. A failed or empty second pass is not described as a successful search.
+
+When metadata gaps remain, the response planner can ask one targeted follow-up question about the highest-priority documented gap (method, directness, traceability, pending review, or possible counterevidence). The question is grounded in the missing metadata category; it does not imply that the requested information exists. The assistant does not ask the user to provide data already available in accepted evidence. Search scope remains limited to the accessible knowledge graph, and the answer explicitly avoids claiming that the search was exhaustive.

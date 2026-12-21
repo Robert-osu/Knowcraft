@@ -112,7 +112,7 @@
     if (!correctedText) return null;
     const tokens = Array.isArray(analysis?.lexical?.tokens) ? analysis.lexical.tokens : [];
     const normalizedQuestion = correctedText.toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9 ]/giu, " ").replace(/\\s+/gu, " ").trim();
+      .replace(/[^а-яa-z0-9 ]/giu, " ").replace(/\s+/gu, " ").trim();
     if (/^(?:как дела|как ты|как жизнь|как поживаешь|ты тут|ты здесь|что делаешь(?: сейчас)?|чем занимаешься(?: сейчас)?)$/u.test(normalizedQuestion)) {
       return {
         text: "Я на связи и готова продолжить разговор. А у тебя как? Что сейчас обсудим?",

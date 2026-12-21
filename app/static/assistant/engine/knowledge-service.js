@@ -647,6 +647,20 @@
     return { type: expression.type, truth, children, relevant_children: relevant };
   }
 
+  function collectProofFactIds(node, output = []) {
+    if (!node || typeof node !== "object") return [...new Set(output)];
+    if (node.type === "atom") {
+      const id = node.fact_id || node.evidence?.fact_id || null;
+      if (id) output.push(id);
+      return [...new Set(output)];
+    }
+    if (node.type === "not") return collectProofFactIds(node.child, output);
+    for (const child of Array.isArray(node.children) ? node.children : []) {
+      collectProofFactIds(child, output);
+    }
+    return [...new Set(output)];
+  }
+
   async function retrieveFormulaCandidates(question) {
     if (typeof fetch !== "function") return [];
     try {
@@ -1418,21 +1432,29 @@
     const clauses = [];
     const used = [];
     const assertionRoles = {};
-    for (const fact of answerFacts) {
-      const objectText = await realizeGraphObject(fact.object, graph);
-      if (!objectText) continue;
-      const subjectNode = nodes.get(fact.subject.id) || fact.subject;
-      const subjectName = subjectNode.name || "Сущность";
-      const firstPerson = subjectNode.id === "semantic:assistant"
-        || subjectNode.metadata?.perspective === "first_person";
-      const predicate = String(fact.predicate || "");
-      const realized = await realizeRelation(predicate, subjectName, objectText, firstPerson);
-      if (!realized?.text) continue;
-      clauses.push(realized.text);
-      used.push(fact);
-      assertionRoles[fact.id] = composition.roles[fact.id] || "primary";
+    if (context.deferRealization === true) {
+      for (const fact of answerFacts) {
+        if (!fact?.id || fact.status !== "verified") continue;
+        used.push(fact);
+        assertionRoles[fact.id] = composition.roles[fact.id] || "primary";
+      }
+    } else {
+      for (const fact of answerFacts) {
+        const objectText = await realizeGraphObject(fact.object, graph);
+        if (!objectText) continue;
+        const subjectNode = nodes.get(fact.subject.id) || fact.subject;
+        const subjectName = subjectNode.name || "Сущность";
+        const firstPerson = subjectNode.id === "semantic:assistant"
+          || subjectNode.metadata?.perspective === "first_person";
+        const predicate = String(fact.predicate || "");
+        const realized = await realizeRelation(predicate, subjectName, objectText, firstPerson);
+        if (!realized?.text) continue;
+        clauses.push(realized.text);
+        used.push(fact);
+        assertionRoles[fact.id] = composition.roles[fact.id] || "primary";
+      }
     }
-    if (!clauses.length || !used.length) return null;
+    if ((!context.deferRealization && !clauses.length) || !used.length) return null;
 
     const uniqueFacts = [...new Map(used.map(fact => [fact.id, fact])).values()];
     const proofTree = {
@@ -1457,11 +1479,13 @@
         }
       }))
     };
-    const logicalComposition = await root.responseRealizer?.realizeLogicalProof(
-      proofTree,
-      realizeLogicAtom,
-      { mode: "fact-composition" }
-    );
+    const logicalComposition = context.deferRealization === true
+      ? null
+      : await root.responseRealizer?.realizeLogicalProof(
+        proofTree,
+        realizeLogicAtom,
+        { mode: "fact-composition" }
+      );
     const answerText = logicalComposition?.text || clauses.join(" ");
     const answerProvenance = logicalComposition?.factProvenance || uniqueFacts.map(fact => fact.id);
     return {
@@ -1479,6 +1503,9 @@
         partial: false,
         answerPlan: {
           ...(logicalComposition?.answerPlan || {}),
+          type: "logical-proof",
+          deferredRealization: context.deferRealization === true,
+          realizationMode: "fact-composition",
           assertions: uniqueFacts.map(fact => ({
             factId: fact.id,
             predicate: fact.predicate,
@@ -1506,10 +1533,10 @@
       knowledgeEvidence: {
         // Reliability score is an optional confidence estimate, not a gate for
         // using a logically true proof grounded in verified graph facts.
-        decision: logicalComposition?.answerPlan?.truth === "true"
-          && logicalComposition?.validation?.status === "proof-tree-grounded"
-          ? "answer"
-          : "unknown",
+        decision: context.deferRealization === true
+          ? (proofTree.truth === "true" && uniqueFacts.length ? "answer" : "unknown")
+          : (logicalComposition?.answerPlan?.truth === "true"
+            && logicalComposition?.validation?.status === "proof-tree-grounded" ? "answer" : "unknown"),
         confidence: logicalComposition?.reliability?.score ?? null,
         reason: questionIntent
           ? "verified-graph-proof-realized-for-question-intent"
@@ -1542,30 +1569,64 @@
       proofTree = proofFormula?.evaluation?.explanation || null;
     }
     if (proofTree) {
-      const logicalAnswer = await root.responseRealizer?.realizeLogicalProof(
-        proofTree,
-        context.realizeLogicAtom || realizeLogicAtom
-      );
-      if (logicalAnswer) {
-        return {
-          entry: null,
-          knowledgeAnswer: {
-            ...logicalAnswer,
-            answerPlan: {
-              ...logicalAnswer.answerPlan,
-              formulaId: proofFormula?.id || null,
-              logicalKey: proofFormula?.logical_key || null,
-              formulaTruth: proofFormula?.evaluation?.truth || logicalAnswer.answerPlan?.truth
-            }
-          },
-          knowledgeEvidence: {
-            decision: logicalAnswer.reliability?.score == null ? "unknown" : "answer",
-            confidence: logicalAnswer.reliability?.score ?? 0,
-            reason: "logical-proof-realized-from-source-facts-and-evidence-reliability",
-            level: logicalAnswer.reliability?.reliability_label || "unknown"
-          },
-          method: "logic-proof-fact-realization"
-        };
+      if (context.deferRealization === true) {
+        const factIds = collectProofFactIds(proofTree);
+        if (factIds.length) {
+          return {
+            entry: null,
+            knowledgeAnswer: {
+              text: "",
+              generated: false,
+              generationMethod: "deferred-logical-proof-realization",
+              questionType: "logical-explanation",
+              knownParts: factIds.length,
+              unknownParts: proofTree.truth === "unknown" ? 1 : 0,
+              partial: proofTree.truth === "unknown",
+              factProvenance: factIds,
+              answerPlan: {
+                type: "logical-proof",
+                deferredRealization: true,
+                proofTree,
+                formulaId: proofFormula?.id || null,
+                logicalKey: proofFormula?.logical_key || null,
+                formulaTruth: proofFormula?.evaluation?.truth || proofTree.truth || "unknown"
+              }
+            },
+            knowledgeEvidence: {
+              decision: proofTree.truth === "true" || proofTree.truth === "false" ? "answer" : "unknown",
+              confidence: null,
+              reason: "logical-proof-preserved-for-content-first-realization",
+              level: "unknown"
+            },
+            method: "logic-proof-content-planning"
+          };
+        }
+      } else {
+        const logicalAnswer = await root.responseRealizer?.realizeLogicalProof(
+          proofTree,
+          context.realizeLogicAtom || realizeLogicAtom
+        );
+        if (logicalAnswer) {
+          return {
+            entry: null,
+            knowledgeAnswer: {
+              ...logicalAnswer,
+              answerPlan: {
+                ...logicalAnswer.answerPlan,
+                formulaId: proofFormula?.id || null,
+                logicalKey: proofFormula?.logical_key || null,
+                formulaTruth: proofFormula?.evaluation?.truth || logicalAnswer.answerPlan?.truth
+              }
+            },
+            knowledgeEvidence: {
+              decision: logicalAnswer.reliability?.score == null ? "unknown" : "answer",
+              confidence: logicalAnswer.reliability?.score ?? 0,
+              reason: "logical-proof-realized-from-source-facts-and-evidence-reliability",
+              level: logicalAnswer.reliability?.reliability_label || "unknown"
+            },
+            method: "logic-proof-fact-realization"
+          };
+        }
       }
     }
 
@@ -1582,27 +1643,55 @@
           && nodes.has(fact.subject.id) && nodes.has(fact.object.id)
         );
         const questionProof = await resolveQuestionLogic(parsedQuestionLogic, verifiedFacts, relationRegistry, context);
-        const proofAnswer = await root.responseRealizer?.realizeLogicalProof(questionProof, realizeLogicAtom);
-        if (proofAnswer) {
-          const provenance = proofAnswer.factProvenance || [];
-          const usedFacts = new Set(verifiedFacts.map(fact => fact.id));
+        const usedFacts = new Set(verifiedFacts.map(fact => fact.id));
+        if (context.deferRealization === true) {
+          const provenance = collectProofFactIds(questionProof);
           const grounded = provenance.length > 0 && provenance.every(id => usedFacts.has(id));
           if (grounded) {
             return {
               entry: null,
               knowledgeAnswer: {
-                ...proofAnswer,
-                generationMethod: "question-logic-proof-from-verified-graph-facts",
-                answerPlan: { ...proofAnswer.answerPlan, parsedQuestionLogic, proofTree: questionProof }
+                text: "",
+                generated: false,
+                generationMethod: "deferred-question-logic-realization",
+                questionType: "logical-explanation",
+                knownParts: provenance.length,
+                unknownParts: questionProof.truth === "unknown" ? 1 : 0,
+                partial: questionProof.truth === "unknown",
+                factProvenance: provenance,
+                answerPlan: { type: "logical-proof", deferredRealization: true, proofTree: questionProof, parsedQuestionLogic }
               },
               knowledgeEvidence: {
-                decision: proofAnswer.reliability?.score == null ? "unknown" : "answer",
-                confidence: proofAnswer.reliability?.score ?? 0,
-                reason: "question-connectives-resolved-through-verified-facts-and-evidence-reliability",
-                level: proofAnswer.reliability?.reliability_label || "unknown"
+                decision: questionProof.truth === "true" || questionProof.truth === "false" ? "answer" : "unknown",
+                confidence: null,
+                reason: "question-connectives-resolved-from-verified-facts-before-realization",
+                level: "unknown"
               },
-              method: "question-logic-proof"
+              method: "question-logic-content-planning"
             };
+          }
+        } else {
+          const proofAnswer = await root.responseRealizer?.realizeLogicalProof(questionProof, realizeLogicAtom);
+          if (proofAnswer) {
+            const provenance = proofAnswer.factProvenance || [];
+            const grounded = provenance.length > 0 && provenance.every(id => usedFacts.has(id));
+            if (grounded) {
+              return {
+                entry: null,
+                knowledgeAnswer: {
+                  ...proofAnswer,
+                  generationMethod: "question-logic-proof-from-verified-graph-facts",
+                  answerPlan: { ...proofAnswer.answerPlan, parsedQuestionLogic, proofTree: questionProof }
+                },
+                knowledgeEvidence: {
+                  decision: proofAnswer.reliability?.score == null ? "unknown" : "answer",
+                  confidence: proofAnswer.reliability?.score ?? 0,
+                  reason: "question-connectives-resolved-through-verified-facts-and-evidence-reliability",
+                  level: proofAnswer.reliability?.reliability_label || "unknown"
+                },
+                method: "question-logic-proof"
+              };
+            }
           }
         }
       } catch (error) {
@@ -1612,6 +1701,33 @@
     }
     const graphAnswer = await buildGraphCandidateAnswer(question, graphRetrieval, context);
     if (graphAnswer) return graphAnswer;
+    if (context.liveWorldRequested && context.deferRealization === true) {
+      return {
+        entry: null,
+        knowledgeAnswer: {
+          text: "",
+          generated: false,
+          generationMethod: "deferred-live-world-realization",
+          questionType: "live-world-count",
+          knownParts: 0,
+          unknownParts: 0,
+          partial: false,
+          factProvenance: ["KnowcraftGameAgent.getVisibleResources"],
+          answerPlan: {
+            type: "live-world-snapshot",
+            deferredRealization: true,
+            snapshot: context.liveWorldSnapshot || null
+          }
+        },
+        knowledgeEvidence: {
+          decision: context.liveWorldSnapshot?.ready ? "answer" : "unknown",
+          confidence: context.liveWorldSnapshot?.ready ? 1 : 0,
+          reason: context.liveWorldSnapshot?.ready ? "live-runtime-snapshot-preserved-for-realization" : "live-runtime-snapshot-unavailable",
+          level: context.liveWorldSnapshot?.ready ? "high" : "low"
+        },
+        method: "live-world-content-planning"
+      };
+    }
     const liveAnswer = context.liveWorldRequested
       ? await root.factRealizer?.buildLiveWorldAnswer(question, context.liveWorldSnapshot)
       : null;
@@ -1638,6 +1754,24 @@
     }
     const countEntry=countEntries[0]||null;
     if(countEntry){
+      if (context.deferRealization === true && countEntry.verification?.status === "verified") {
+        return {
+          entry: countEntry,
+          knowledgeAnswer: {
+            text: "",
+            generated: false,
+            generationMethod: "deferred-verified-entry-realization",
+            questionType: "entity-count",
+            knownParts: 0,
+            unknownParts: 0,
+            partial: false,
+            factProvenance: [countEntry.id],
+            answerPlan: { type: "verified-entry", deferredRealization: true, sourceEntryId: countEntry.id }
+          },
+          knowledgeEvidence: { decision: "answer", confidence: 1, reason: "verified-count-source-preserved-before-realization", level: "high" },
+          method: "direct-count-content-planning"
+        };
+      }
       const countAnswer=await buildFactAnswer(question,countEntry);
       if(countAnswer){
         countAnswer.generationMethod = "fact-realizer-verified-facts";
@@ -1758,6 +1892,28 @@
     }
     if (!result) return null;
     const evidence = assessKnowledgeEvidence(result);
+    if (context.deferRealization === true && result.entry.verification?.status === "verified"
+      && evidence.decision === "answer") {
+      return {
+        ...result,
+        knowledgeEvidence: evidence,
+        knowledgeAnswer: {
+          text: "",
+          generated: false,
+          generationMethod: "deferred-verified-entry-realization",
+          questionType: "verified-knowledge-entry",
+          knownParts: 0,
+          unknownParts: 0,
+          partial: false,
+          factProvenance: [result.entry.id],
+          answerPlan: {
+            type: "verified-entry",
+            deferredRealization: true,
+            sourceEntryId: result.entry.id
+          }
+        }
+      };
+    }
     let answer = result.entry.verification?.status === "verified"
       ? await buildFactAnswer(question, result.entry)
       : null;
@@ -1790,6 +1946,53 @@
     return { ...result, knowledgeEvidence: finalEvidence, knowledgeAnswer: answer };
   }
 
+  async function realizePlannedAnswer(result, question, knowledge) {
+    const answer = result?.knowledgeAnswer || {};
+    const plan = answer.answerPlan || {};
+    if (plan.deferredRealization !== true) return null;
+
+    if (plan.type === "logical-proof") {
+      const realized = await root.responseRealizer?.realizeLogicalProof(
+        plan.proofTree,
+        realizeLogicAtom,
+        { mode: plan.realizationMode || "logical-explanation" }
+      );
+      if (!realized?.text) return null;
+      return {
+        ...realized,
+        generationMethod: "post-plan-logical-proof-realization",
+        answerPlan: { ...realized.answerPlan, ...plan, deferredRealization: false },
+        factProvenance: realized.factProvenance || answer.factProvenance || []
+      };
+    }
+
+    if (plan.type === "verified-entry") {
+      if (result.entry?.verification?.status !== "verified"
+        || result.entry.id !== plan.sourceEntryId) return null;
+      const realized = await buildFactAnswer(question, result.entry);
+      if (!realized?.text) return null;
+      const validation = validateGeneratedAnswer(realized, knowledge, result.entry);
+      if (!validation.valid) return null;
+      return {
+        ...realized,
+        generationMethod: "post-plan-verified-entry-realization",
+        validation: { ...realized.validation, ...validation },
+        answerPlan: { ...realized.answerPlan, deferredRealization: false }
+      };
+    }
+
+    if (plan.type === "live-world-snapshot") {
+      const realized = await root.factRealizer?.buildLiveWorldAnswer?.(question, plan.snapshot);
+      if (!realized?.text || realized.validation?.status !== "runtime-grounded") return null;
+      return {
+        ...realized,
+        generationMethod: "post-plan-live-world-realization",
+        answerPlan: { ...plan, deferredRealization: false }
+      };
+    }
+    return null;
+  }
+
   root.knowledgeService = Object.freeze({
     loadKnowledge,
     loadVerifiedLogicalRules,
@@ -1803,6 +2006,7 @@
     loadPlayerSkills,
     addSkillKnowledge,
     findAnswer,
+    realizePlannedAnswer,
     buildFactAnswer,
     buildLogicExplanation(proofTree, realizeAtom, options) {
       return root.responseRealizer?.realizeLogicalProof(proofTree, realizeAtom, options) || Promise.resolve(null);

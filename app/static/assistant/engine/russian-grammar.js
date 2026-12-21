@@ -1443,7 +1443,7 @@
   function mkComp(complement, options = {}) {
     const normalized = complement?.category === "CN" ? mkNP(complement) : complement;
     if (!["NP", "AP"].includes(normalized?.category)) return null;
-    return node("Comp", { complement: normalized, copula: options.copula || (normalized.category === "AP" ? "none" : "dash") });
+    return node("Comp", { complement: normalized, copula: options.copula || (normalized.category === "AP" ? "instrumental" : "dash") });
   }
 
   const INTERROGATIVE_FORMS = Object.freeze({

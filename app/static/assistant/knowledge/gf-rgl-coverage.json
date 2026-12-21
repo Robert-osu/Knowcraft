@@ -94,7 +94,7 @@
       "implemented": 56,
       "partial": 272,
       "missing": 21,
-      "weightedPercent": 54.87
+      "weightedPercent": 55.01
     },
     "publicCategories": {
       "total": 74,
@@ -179,7 +179,7 @@
     "implemented": 56,
     "partial": 272,
     "missing": 21,
-    "weightedPercent": 54.87
+    "weightedPercent": 55.01
   },
   "modules": {
     "total": 15,
@@ -438,7 +438,7 @@
       ]
     },
     {
-      "version": 40,
+      "version": 41,
       "modules": [
         "Verb / copular complements"
       ],

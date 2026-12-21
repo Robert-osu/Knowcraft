@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 13;
+  const VERSION = 14;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -856,36 +856,68 @@
     const syntaxRoles = bestParses.length ? (bestParses[0].roles || []) : [];
     // Only resolve a token when every best parse agrees on its grammatical role
     // and that role licenses a unique reading. Preserve the original lattice.
-    const resolution = tokens.map(token => {
+    const resolution = [];
+    const predicateRole = bestParses.length
+      ? (bestParses[0].roles || []).find(role => role.role === "predicate" && role.lemma)
+      : null;
+    const predicateLexical = predicateRole?.lemma
+      ? await root.morphologyEngine.getLexicalEntry(predicateRole.lemma, "verb")
+      : null;
+    const complementCases = [...new Set((predicateLexical?.valency?.complements || [])
+      .map(item => item.case).filter(Boolean))];
+    for (const token of tokens) {
       const roleSets = bestParses.map(p => (p.roles || []).filter(r =>
         r.tokenStart >= 0 && r.tokenStart <= token.index && r.tokenEnd >= token.index
       ).map(r => r.role).sort().join("|"));
       const role = roleSets.length && roleSets.every(r => r === roleSets[0]) ? roleSets[0] : "";
-      const candidates = token.candidates.filter(c => {
+      const heads = bestParses.map(p => (p.roles || []).find(r =>
+        r.role === role && r.tokenStart <= token.index && r.tokenEnd >= token.index && r.lemma
+      )).filter(Boolean);
+      let candidates = token.candidates.filter(candidate => {
         // A role can span modifiers as well as its head. Only constrain the
-        // head when the parser explicitly identifies it by lemma.
-        const heads = bestParses.map(p => (p.roles || []).find(r =>
-          r.role === role && r.tokenStart <= token.index && r.tokenEnd >= token.index && r.lemma
-        )).filter(Boolean);
-        if (!heads.length || heads.length !== bestParses.length ||
-            !heads.every(h => h.lemma === heads[0].lemma)) return true;
+        // head when every best parse identifies the same single-token head.
+        if (!heads.length || heads.length !== bestParses.length
+          || !heads.every(head => head.lemma === heads[0].lemma)) return true;
         const head = heads[0];
-        const sameLemma = String(c.lemma || "").toLowerCase().replace(/ё/g, "е") ===
-          String(head.lemma).toLowerCase().replace(/ё/g, "е");
-        // A multi-token role's lemma describes its head, not every modifier.
         if (head.tokenStart !== head.tokenEnd) return true;
-        if (role === "predicate") return c.partOfSpeech === "verb" && sameLemma;
+        const sameLemma = String(candidate.lemma || "").toLocaleLowerCase("ru").replace(/ё/g, "е") ===
+          String(head.lemma).toLocaleLowerCase("ru").replace(/ё/g, "е");
+        if (role === "predicate") return candidate.partOfSpeech === "verb" && sameLemma;
         if (role === "subject") {
-          const cases = c.features?.cases || (c.features?.case ? [c.features.case] : []);
-          return ["noun", "pronoun"].includes(c.partOfSpeech) && sameLemma &&
-            (!cases.length || cases.includes("nominative"));
+          const cases = candidate.features?.cases || (candidate.features?.case ? [candidate.features.case] : []);
+          return ["noun", "pronoun"].includes(candidate.partOfSpeech) && sameLemma
+            && (!cases.length || cases.includes("nominative"));
+        }
+        if (["object", "wh-object", "relative-object"].includes(role)) {
+          const cases = candidate.features?.cases || (candidate.features?.case ? [candidate.features.case] : []);
+          return ["noun", "pronoun"].includes(candidate.partOfSpeech) && sameLemma
+            && (!head.grammaticalCase || !cases.length || cases.includes(head.grammaticalCase));
         }
         return true;
       });
-      return { index: token.index, role: role || null,
-        candidateIndexes: candidates.map(c => token.candidates.indexOf(c)),
-        status: candidates.length === 1 ? "resolved" : candidates.length ? "alternatives" : "unresolved" };
-    });
+
+      // Use verb valency to resolve noun/pronoun readings in parser-identified
+      // complement spans. Never guess when the lexicon does not define a frame
+      // or when no candidate satisfies it; modifiers and adverbials stay intact.
+      if (["explicit-complement", "complement-or-adverbial"].includes(role)
+        && complementCases.length && candidates.length > 1) {
+        const nominal = candidates.filter(candidate => ["noun", "pronoun"].includes(candidate.partOfSpeech));
+        const compatible = nominal.filter(candidate => {
+          const cases = candidate.features?.cases || (candidate.features?.case ? [candidate.features.case] : []);
+          return cases.some(grammaticalCase => complementCases.includes(grammaticalCase));
+        });
+        if (compatible.length) {
+          const nonNominal = candidates.filter(candidate => !["noun", "pronoun"].includes(candidate.partOfSpeech));
+          candidates = [...nonNominal, ...compatible];
+        }
+      }
+      resolution.push({
+        index: token.index,
+        role: role || null,
+        candidateIndexes: candidates.map(candidate => token.candidates.indexOf(candidate)),
+        status: candidates.length === 1 ? "resolved" : candidates.length ? "alternatives" : "unresolved"
+      });
+    }
     const parsedStructure = bestParses.length ? {
       status: fullParses.length ? "built" : "partial",
       scope: "sentence-parser", construction: "sentence." + (bestParses[0].tree?.category || "unknown"),

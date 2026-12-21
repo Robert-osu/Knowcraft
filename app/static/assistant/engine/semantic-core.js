@@ -986,7 +986,7 @@
     // does not turn the whole corrected utterance into a question.
     const leadingInterrogative = tokens.find(token =>
       isInterrogativeToken(token)
-      && (token.index === 0 || (token.index === 1 && ["а", "и"].includes(words[0])))
+      && (token.index === 0 || (token.index === 1 && ["а", "и"].includes(tokens[0]?.normalized)))
     );
     const interrogativeToken = parserMarksWhQuestion
       ? tokens.find(isInterrogativeToken) || leadingInterrogative

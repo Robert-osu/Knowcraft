@@ -3386,11 +3386,12 @@
         const citationRefs = lineageValues(record, [
           "cites", "cited_sources", "cited_source_ids", "references",
           "reference_ids", "derived_from", "primary_source_ids", "source_references",
-          "citation_urls", "cited_urls", "primary_source", "derived_from_url"
+          "citation_urls", "cited_urls", "cited_documents", "citation_dois",
+          "primary_source", "primary_source_doi", "primary_source_dois", "derived_from_url"
         ]);
         const datasetRefs = lineageValues(record, [
           "dataset_id", "dataset_ids", "datasets", "data_source_id",
-          "data_source_ids", "shared_dataset_ids", "study_id", "study_ids", "dataset"
+          "data_source_ids", "shared_dataset_ids", "study_id", "study_ids", "dataset", "data_sources", "dataset_url"
         ]);
         for (const reference of citationRefs) {
           const refKey = "source-ref:" + normalizeLineageRef(reference);
@@ -3425,7 +3426,6 @@
         const citationDependency = Boolean(
           (left.identity && right.citations.includes(left.identity))
           || (right.identity && left.citations.includes(right.identity))
-          || (left.citations.some(value => right.citations.includes(value)))
         );
         const sameIdentity = Boolean(left.identity && left.identity === right.identity);
         const sameOrigin = Boolean(left.origin && right.origin && left.origin === right.origin);
@@ -3502,6 +3502,13 @@
       return {
         alternativeFactId: assessment.alternativeFactId,
         reviewedEvidenceFactIds: linkedIds,
+        lineageEvidenceRecords: records.map(record => ({
+          evidenceRecordId: record.id,
+          factId: record.factId,
+          sourceIdentity: record.sourceIdentity || null,
+          sourceOrigin: record.sourceOrigin || null,
+          lineageRelationships: record.lineageRelationships || []
+        })),
         evidenceRecordCount: records.length,
         acceptedEvidenceRecordCount: accepted.length,
         pendingEvidenceRecordCount: records.filter(item => item.assessmentStatus === "pending").length,

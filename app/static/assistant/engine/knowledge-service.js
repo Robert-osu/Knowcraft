@@ -1979,10 +1979,10 @@
     if (plan.type === "concept-comparison") {
       const validation = validateGeneratedAnswer(answer, knowledge);
       if (!validation.valid) return null;
-      const realized = await root.factRealizer?.realizeConceptComparison?.(plan);
+      const realized = await root.utterancePlanner?.realizeConceptComparison?.(plan);
       if (!realized?.text) return null;
       return { ...realized, generated: true,
-        generationMethod: "post-plan-ontology-comparison-realization",
+        generationMethod: "post-plan-gf-rgl-concept-comparison-realization",
         questionType: "concept-comparison", factProvenance: answer.factProvenance,
         answerPlan: { ...plan, deferredRealization: false },
         validation: { status: "verified", reason: validation.reason, checkedAssertions: validation.checkedAssertions } };

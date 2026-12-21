@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 25,
+  "version": 26,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1050,8 +1050,8 @@
           "kind": "data",
           "name": "UseCopula",
           "signature": "VP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUseCopula"
         }
       ],
       "nativeStatus": "partial",

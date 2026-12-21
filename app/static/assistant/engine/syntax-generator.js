@@ -56,26 +56,59 @@
     const grammar = root.russianGrammar;
     const morphology = root.morphologyEngine;
     if (vp?.category !== "VP" || typeof morphology?.inflect !== "function") return null;
+    if (vp.copulaOnly) {
+      const tense = vp.features?.tense || "present";
+      const mood = vp.features?.mood || "indicative";
+      const number = agreement.number || "singular";
+      const person = Number(agreement.person || 3);
+      if (mood === "imperative") return morphology.inflect("быть", { form: "imperative", number });
+      if (mood === "infinitive") return morphology.inflect("быть", { form: "infinitive" });
+      if (tense === "present") {
+        const forms = {
+          "1-singular": "являюсь", "2-singular": "являешься", "3-singular": "является",
+          "1-plural": "являемся", "2-plural": "являетесь", "3-plural": "являются"
+        };
+        return forms[person + "-" + number] || null;
+      }
+      const features = tense === "future"
+        ? { tense: "future", person, number }
+        : { tense: "past", number, ...(number !== "plural" ? { gender: agreement.gender || "masculine" } : {}) };
+      return morphology.inflect("быть", features);
+    }
     if (vp.copularComplement) {
       const complement = vp.complements?.[0];
-      const complementText = complement?.category === "AP"
-        ? await realizeAP(complement, agreement)
-        : complement?.category === "NP"
-          ? await grammar.realizeNP(complement, "nominative")
-          : null;
+      const copulaType = vp.copula || "dash";
+      let complementText = null;
+      if (complement?.category === "AP") {
+        const fullCopula = copulaType === "instrumental";
+        complementText = await realizeAP(complement, agreement, fullCopula ? "instrumental" : "nominative");
+      } else if (complement?.category === "NP") {
+        complementText = await grammar.realizeNP(complement, "nominative");
+      } else if (complement?.category === "Adv") {
+        complementText = await realizeAdverb(complement);
+      }
       if (!complementText) return null;
       const tense = vp.features?.tense || "present";
       const mood = vp.features?.mood || "indicative";
       const polarity = vp.features?.polarity || "positive";
+      let copula = "";
       if (tense === "present" && mood !== "conditional") {
-        return polarity === "negative" ? "не " + complementText : complementText;
+        if (copulaType === "explicit") copula = "есть";
+        else if (copulaType === "instrumental") {
+          const forms = {
+            "1-singular": "являюсь", "2-singular": "являешься", "3-singular": "является",
+            "1-plural": "являемся", "2-plural": "являетесь", "3-plural": "являются"
+          };
+          copula = forms[(agreement.person || 3) + "-" + (agreement.number || "singular")] || "";
+        }
+      } else {
+        const copulaFeatures = tense === "future"
+          ? { tense: "future", person: agreement.person || 3, number: agreement.number || "singular" }
+          : { tense: "past", number: agreement.number || "singular",
+              ...(agreement.number !== "plural" ? { gender: agreement.gender || "masculine" } : {}) };
+        copula = await morphology.inflect("быть", copulaFeatures);
+        if (!copula) return null;
       }
-      const copulaFeatures = tense === "future"
-        ? { tense: "future", person: agreement.person || 3, number: agreement.number || "singular" }
-        : { tense: "past", number: agreement.number || "singular",
-            ...(agreement.number !== "plural" ? { gender: agreement.gender || "masculine" } : {}) };
-      const copula = await morphology.inflect("быть", copulaFeatures);
-      if (!copula) return null;
       return [polarity === "negative" ? "не" : "", copula,
         mood === "conditional" ? "бы" : "", complementText].filter(Boolean).join(" ");
     }

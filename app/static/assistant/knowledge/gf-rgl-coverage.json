@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 40,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=25",
+  "version": 41,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=26",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -92,8 +92,8 @@
     "constructorBridge": {
       "total": 349,
       "implemented": 56,
-      "partial": 271,
-      "missing": 22,
+      "partial": 272,
+      "missing": 21,
       "weightedPercent": 54.87
     },
     "publicCategories": {
@@ -177,8 +177,8 @@
   "constructorBridge": {
     "total": 349,
     "implemented": 56,
-    "partial": 271,
-    "missing": 22,
+    "partial": 272,
+    "missing": 21,
     "weightedPercent": 54.87
   },
   "modules": {
@@ -435,6 +435,17 @@
       "summary": "Fixed reflexive passive suffix selection for all finite forms using the final segment of the realized verb form; preserved typed PassV2 and ReflVP valency constraints.",
       "limitations": [
         "Passive agent phrases and full participial passive paradigms remain incomplete; mechanism coverage remains partial."
+      ]
+    },
+    {
+      "version": 40,
+      "modules": [
+        "Verb / copular complements"
+      ],
+      "summary": "Added direct bridges for CompAP, CompNP, CompCN, CompAdv, UseComp and UseCopula; the native realization now handles adverbial copular complements, explicit есть, instrumental copular agreement, and finite/imperative/infinitive standalone быть forms.",
+      "limitations": [
+        "Copular complement realization remains partial: full GF preference metadata for adjective short/full forms and all tense/polarity combinations are not yet represented uniformly.",
+        "UseCopula present forms use the Russian являться paradigm; context-sensitive nominal predicate selection and all GF tense/voice combinations remain unverified."
       ]
     }
   ]

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 89,
+  "version": 90,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3480,8 +3480,8 @@
     {
       "id": "noun-minor-cases",
       "label": "Локатив, партитив и звательный падеж",
-      "status": "partial",
-      "evidence": "ResRus.gf; ParamRus.gf"
+      "status": "implemented",
+      "evidence": "morphology-engine.js follows Russian ResRus.noMinorCases exactly: singular Loc/Ptv/Voc default to Pre/Gen/Nom; plural Loc/Ptv/Voc default to Pre/Gen/Nom. Explicit singular overrides are supported and validated in paradigm.noun.minor; all forms participate in generation and lexical analysis."
     },
     {
       "id": "noun-gender-number-animacy",
@@ -3493,13 +3493,13 @@
       "id": "noun-stem-alternations",
       "label": "Чередования основ и нерегулярные парадигмы существительных",
       "status": "partial",
-      "evidence": "morphology-engine.js: explicit stemAlternations, endingVariants and GF stressSchema selection; lexical metadata not yet populated"
+      "evidence": "morphology-engine.js validates and applies per-number/per-case stemAlternations and stressed/unstressed endingVariants before indexing; the current lexicon still lacks broad Zaliznyak class annotation and irregular stem coverage."
     },
     {
       "id": "noun-stress-patterns",
       "label": "Ударение и акцентные типы склонения",
       "status": "partial",
-      "evidence": "morphology-engine.js: explicit stemAlternations, endingVariants and GF stressSchema selection; lexical metadata not yet populated"
+      "evidence": "morphology-engine.js supports a bounded set of explicit GF stressSchema patterns and selects stressed/unstressed endings; complete InflectionRus stress-schema coverage and lexical annotations remain incomplete."
     },
     {
       "id": "adjective-agreement",
@@ -3697,7 +3697,7 @@
       "id": "minor-noun-case-paradigms",
       "label": "Поддержка локатива, партитива и вокатива в явных парадигмах",
       "status": "partial",
-      "evidence": "morphology-engine.js: noun, generateForms, analyzeWord; лексические формы пока не заполнены"
+      "evidence": "morphology-engine.js validates and realizes explicit Loc/Ptv/Voc overrides; dictionary includes licensed singular locative/partitive variants for лес, дом, год, сад, снег and берег. Lexical exceptions beyond these entries remain incomplete."
     },
     {
       "id": "verb-class-khotet6",
@@ -4491,6 +4491,17 @@
       "summary": "Unified PositAdvAdj and PositAdAAdj realization with an explicit short-neuter adverb derivation API; added derived adverb lexical readings and expanded licensed adjective short paradigms. Corrected singular accusative animacy enumeration and feature metadata in both adjective form analysis and word analysis.",
       "limitations": [
         "Adverb derivation remains lexically licensed by explicit short neuter forms; it does not guess -о/-е from arbitrary adjective lemmas. Comparative and lexical adverb exceptions remain separately licensed."
+      ]
+    },
+    {
+      "version": 106,
+      "modules": [
+        "Russian noun morphology",
+        "Minor noun cases"
+      ],
+      "summary": "Aligned Loc/Ptv/Voc defaults with ResRus.noMinorCases, added validated explicit minor-case overrides, and populated six complete noun paradigms with lexical locative/partitive variants. Added validation for noun stem alternations and ending variants.",
+      "limitations": [
+        "Only a bounded set of stress schemas is supported; full Zaliznyak declension/stress coverage and broad irregular stem lexicon remain partial."
       ]
     }
   ]

@@ -889,8 +889,11 @@
         }:null;
         const relativeLattice=sliceLattice(lattice,commaIndex+2,tokens.length);
         const relativeResult=syntheticSubject?await parseSingle(relativeLattice,{...options,syntheticSubject}):null;
-        const relativeParse=relativeResult?.parses?.[0],relativeTree=relativeParse?.tree;
-        if(relativeTree?.category==="S"&&relativeTree.clause?.subject?.syntheticRelativeSubject&&relativeResult?.status==="parsed"){
+        const relativeParse=(relativeResult?.parses||[]).find(candidate=>candidate.tree?.category==="S"
+          &&candidate.tree.clause?.subject?.syntheticRelativeSubject
+          &&!(candidate.unconsumedTokenIndexes||[]).length);
+        const relativeTree=relativeParse?.tree;
+        if(relativeTree?.category==="S"&&relativeTree.clause?.subject?.syntheticRelativeSubject){
           const relativeClause=grammar.mkRCl(null,relativeTree.clause.predicate,{kind:"relative-subject"});
           const features=relativeTree.features||{};
           const tenseName=features.mood==="conditional"?"TCond":features.tense==="past"?"TPast":features.tense==="future"?"TFut":"TPres";
@@ -909,7 +912,7 @@
             const uniqueConsumed=[...new Set(consumed)].sort((a,b)=>a-b);
             const unconsumed=tokens.map((_,index)=>index).filter(index=>!uniqueConsumed.includes(index));
             const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
-            const status=unconsumed.length||mainResult.status!=="parsed"||relativeResult.status!=="parsed"?"partial":"parsed";
+            const status=unconsumed.length||mainResult.status!=="parsed"?"partial":"parsed";
             return{
               type:"SyntaxParse",version:1,status,
               parses:[{id:"relative-subject-"+commaIndex,score:Math.round(((mainParse.score||0)+(relativeParse.score||0))*500)/1000,
@@ -928,7 +931,12 @@
       const mainLattice=sliceLattice(lattice,0,commaIndex),mainResult=await parseSingle(mainLattice,options);
       const mainParse=mainResult.parses?.[0],mainTree=mainParse?.tree,mainVP=mainTree?.clause?.predicate;
       const relativeLattice=sliceLattice(lattice,commaIndex+1,tokens.length),relativeResult=await parseSingle(relativeLattice,options);
-      const relativeParse=relativeResult.parses?.[0],relativeTree=relativeParse?.tree,relativeVP=relativeTree?.clause?.predicate;
+      const relativeParse=(relativeResult?.parses||[]).find(candidate=>{
+        const tree=candidate.tree,vp=tree?.clause?.predicate;
+        return tree?.category==="S"&&vp?.category==="VP"&&tree.clause?.subject?.category==="NP"
+          &&(vp.complements||[]).some(item=>item?.relativePronoun||(item?.category==="PP"&&item.phrase?.relativePronoun));
+      });
+      const relativeTree=relativeParse?.tree,relativeVP=relativeTree?.clause?.predicate;
       if(mainTree?.category==="S"&&relativeTree?.category==="S"&&relativeVP?.category==="VP"&&relativeTree.clause?.subject?.category==="NP"){
         const relativeIndex=(relativeVP.complements||[]).findIndex(item=>item?.relativePronoun||(item?.category==="PP"&&item.phrase?.relativePronoun));
         const relativeGap=relativeIndex>=0?relativeVP.complements[relativeIndex]:null;
@@ -969,7 +977,7 @@
             const uniqueConsumed=[...new Set(consumed)].sort((a,b)=>a-b);
             const unconsumed=tokens.map((_,index)=>index).filter(index=>!uniqueConsumed.includes(index));
             const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
-            const status=unconsumed.length||mainResult.status!=="parsed"||relativeResult.status!=="parsed"?"partial":"parsed";
+            const status=unconsumed.length||mainResult.status!=="parsed"||(relativeParse.unconsumedTokenIndexes||[]).length?"partial":"parsed";
             return{
               type:"SyntaxParse",version:1,status,
               parses:[{id:"relative-object-"+commaIndex,score:Math.round(((mainParse.score||0)+(relativeParse.score||0))*500)/1000,

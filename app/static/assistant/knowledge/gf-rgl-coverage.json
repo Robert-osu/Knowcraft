@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 93,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=80",
+  "version": 94,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=81",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 333,
-      "partial": 16,
+      "implemented": 336,
+      "partial": 13,
       "missing": 0,
-      "weightedPercent": 97.71
+      "weightedPercent": 98.14
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 333,
-    "partial": 16,
+    "implemented": 336,
+    "partial": 13,
     "missing": 0,
-    "weightedPercent": 97.71
+    "weightedPercent": 98.14
   },
   "modules": {
     "total": 15,
@@ -925,6 +925,15 @@
         "Morphology / Verb"
       ],
       "summary": "Completed can/can-know/want/have structural verb bridges; added the missing explicit imperfective paradigm for иметь and versioned the morphology lexicon."
+    },
+    {
+      "version": 94,
+      "modules": [
+        "Verb",
+        "Idiom",
+        "Tense"
+      ],
+      "summary": "Completed nested V2V slash composition, ProgrVP identity (matching Russian RGL), and the typed AAnter constructor. TTAnt temporal realization remains partial."
     }
   ]
 }

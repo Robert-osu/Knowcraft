@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 76,
+  "version": 77,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1008,8 +1008,9 @@
           "kind": "data",
           "name": "SlashV2VNP",
           "signature": "V2V -> NP -> VPSlash -> VPSlash",
-          "status": "partial",
-          "method": "mkSlashV2VNP"
+          "status": "implemented",
+          "method": "mkSlashV2VNP",
+          "evidence": "Implements the RGL V2V+NP+VPSlash composition: the supplied NP fills the outer V2V object frame, the inner VPSlash is retained as the infinitive VP complement, and ComplSlash recursively fills its embedded object gap before finite/infinitive realization."
         },
         {
           "kind": "data",
@@ -3240,8 +3241,9 @@
           "kind": "fun",
           "name": "ProgrVP",
           "signature": "VP -> VP",
-          "status": "partial",
-          "method": "mkProgrVP"
+          "status": "implemented",
+          "method": "mkProgrVP",
+          "evidence": "Russian RGL defines ProgrVP as identity (vp = vp); the constructor preserves the VP unchanged for realization."
         },
         {
           "kind": "fun",
@@ -3362,8 +3364,9 @@
           "kind": "fun",
           "name": "AAnter",
           "signature": "Ant",
-          "status": "partial",
-          "method": "mkAnteriority"
+          "status": "implemented",
+          "method": "mkAnteriority",
+          "evidence": "AAnter creates the typed anteriority value consumed by TTAnt; the temporal mapping itself remains partial and is tracked on TTAnt."
         }
       ],
       "nativeStatus": "partial",

@@ -1177,9 +1177,16 @@
   function mkComplSlash(slash, phrase) {
     if (slash?.category !== "VPSlash" || !phrase) return null;
     const verb = slash.verb;
+    if (verb?.category === "V2V" && slash.slashKind === "v2v-embedded-object") {
+      const completed = mkComplSlash(slash.embeddedSlash, phrase);
+      return completed ? mkVP(verb, [...(slash.complements || []), completed], {
+        adverbials: slash.adverbials || [],
+        features: slash.features || {}
+      }) : null;
+    }
     if (verb?.category === "VV") {
       const completed = mkComplSlash(slash.embeddedSlash, phrase);
-      return completed ? mkVP(verb, [completed]) : null;
+      return completed ? mkVP(verb, [completed], { adverbials: slash.adverbials || [], features: slash.features || {} }) : null;
     }
     const inserted = insertSlashComplement(slash, phrase);
     return inserted ? mkVP(verb, inserted.complements, {
@@ -1189,7 +1196,15 @@
   }
   function mkSlashV2VNP(verb, object, slash) {
     if (verb?.category !== "V2V" || object?.category !== "NP" || slash?.category !== "VPSlash") return null;
-    return node("VPSlash", { ...slash, verb, complements: Object.freeze([object, ...slash.complements]), gapIndex: (Number.isInteger(slash.gapIndex) ? slash.gapIndex : 0) + 1, slashKind: "object-and-slash" });
+    return node("VPSlash", {
+      verb, gap: slash.gap,
+      complements: Object.freeze([object]),
+      gapIndex: 1,
+      embeddedSlash: slash,
+      slashKind: "v2v-embedded-object",
+      adverbials: slash.adverbials || [],
+      features: slash.features || {}
+    });
   }
   function mkVA(verb) { return mkVerbComplementType("VA", verb, [{ category: "AP", case: "instrumental", role: "predicative" }]); }
   function mkV2V(verb, object = { case: "accusative" }) { return mkVerbComplementType("V2V", verb, [{ ...object, category: "NP" }, { category: "VP", role: "verb-complement" }]); }

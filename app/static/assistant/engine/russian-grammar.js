@@ -1486,8 +1486,13 @@ function mkDet(lemma, options = {}) {
     if (vp?.category !== "VP" || prep?.category !== "Prep") return null;
     const gapIndex = (vp.verb.complements || []).findIndex((frame, index) => {
       const phrase = vp.complements[index];
+      const expected=(Array.isArray(frame.preposition)?frame.preposition:[frame.preposition]).filter(Boolean).map(normalize);
+      const actual=normalize(prep.text);
+      const allomorph=expected.includes("в")&&actual==="во"
+        ||expected.includes("с")&&actual==="со"
+        ||expected.includes("о")&&actual==="об";
       return (frame.category || "NP") === "NP"
-        && frame.preposition === prep.text
+        && (expected.includes(actual)||allomorph)
         && frame.case === prep.grammaticalCase
         && phrase?.category === "NP"
         && (!phrase.caseExplicit || phrase.grammaticalCase === frame.case);

@@ -463,8 +463,14 @@
     const surface=t=>String(t?.normalized||t?.surface||"").toLocaleLowerCase("ru").replace(/ё/g,"е");
     const clean=items=>items.length&&items.every(t=>!t.candidates.some(c=>c.partOfSpeech==="verb"||c.partOfSpeech==="conjunction"||(c.partOfSpeech==="pronoun"&&["я","ты","он","она","оно","мы","вы","они"].includes(c.lemma)))&&!/^[,;:!?？]$/u.test(t.surface));
     const claim=(construction,cause,effect,causeStart,causeEnd,effectStart,effectEnd)=>{
-      const canon=x=>x.trim().replace(/[.!…]+\s*$/u,"").replace(/^[сС]обыти(?:е|я|ю)(?=\s|$)/u,"Событие");
-      const causeEvent=canon(source.slice(causeStart,causeEnd)),effectEvent=canon(source.slice(effectStart,effectEnd));
+      const canon=(value,token)=> {
+        if (!marked) {
+          const lemma=token.candidates.find(item=>item.partOfSpeech==="noun"&&item.lexicalCategory==="event")?.lemma;
+          if (lemma) return lemma.charAt(0).toLocaleUpperCase("ru")+lemma.slice(1);
+        }
+        return value.trim().replace(/[.!…]+\s*$/u,"").replace(/^[сС]обыти(?:е|я|ю)(?=\s|$)/u,"Событие");
+      };
+      const causeEvent=canon(source.slice(causeStart,causeEnd),cause),effectEvent=canon(source.slice(effectStart,effectEnd),effect);
       if(causeEvent.length<2||effectEvent.length<2||causeEvent.length>300||effectEvent.length>300)return null;
       return {predicate:"causes",construction,causeEvent,effectEvent,sourceText:source,verification:"unverified",predicateLemma:predicate.lemma,sourceSpans:{cause:{start:causeStart,end:causeEnd},predicate:{...predicateToken.span},effect:{start:effectStart,end:effectEnd}}};
     };

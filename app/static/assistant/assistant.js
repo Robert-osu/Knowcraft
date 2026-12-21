@@ -754,8 +754,22 @@
         responseDecision: "knowledge_gap",
         answer: null
       });
-      respond(root.factRealizer?.buildKnowledgeGapAnswer(correctedText)
-        || "Я пока не нашла подтверждённых сведений, чтобы ответить на этот вопрос.");
+      const conversationalGap = root.conversationalResponseGenerator?.generateKnowledgeGap?.(
+        analysis, dialogueContext, result
+      ) || null;
+      updateDiagnostic({
+        responseDecision: "knowledge_gap",
+        responseDecisionReason: responsePlan.reason,
+        answerSource: conversationalGap ? "dialogue-gap-strategy" : "generic-knowledge-gap",
+        knowledgeGapStrategy: conversationalGap?.strategy || "generic-fallback",
+        knowledgeGapFocus: conversationalGap?.focus || []
+      });
+      respond(conversationalGap?.text
+        || root.factRealizer?.buildKnowledgeGapAnswer(correctedText)
+        || "Я пока не нашла подтверждённых сведений, чтобы ответить на этот вопрос.", {
+          act: conversationalGap ? "question" : "answer",
+          topic: dialogueContext.topic || "knowledge-gap"
+        });
       return;
     }
 

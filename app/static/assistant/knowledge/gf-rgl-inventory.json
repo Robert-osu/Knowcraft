@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 172,
+  "version": 173,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3523,7 +3523,7 @@
       "id": "verb-conjugation-classes",
       "label": "Классы спряжения и личные формы глагола",
       "status": "partial",
-      "evidence": "morphology-engine.js: explicit I/I'/II principal-part endings and six GF special classes; validated six-person present/future and imperative/past tables. Added licensed simple-future paradigms for сказать, спросить and прийти. Complete Zaliznyak class families and broad lexical coverage remain partial. Package 168 ports two GF class-specific paths: conjugation type 3 with degree alternation now derives the correct zero-l/short past stem from -ну; type 13 imperatives use the infinitive stem rather than the present plural stem. conjugationType 1–16 and pastAlternation No/Ast/Deg are now validated."
+      "evidence": "morphology-engine.js: explicit I/I'/II principal-part endings and six GF special classes; validated six-person present/future and imperative/past tables. Added licensed simple-future paradigms for сказать, спросить and прийти. Complete Zaliznyak class families and broad lexical coverage remain partial. Package 168 ports two GF class-specific paths: conjugation type 3 with degree alternation now derives the correct zero-l/short past stem from -ну; type 13 imperatives use the infinitive stem rather than the present plural stem. conjugationType 1–16 and pastAlternation No/Ast/Deg are now validated. Package 169 ports GF makeVerbImp fallback derivation: imperative stem selection now uses conjugation I/I'/II, class 13 infinitive stem, class 11 -ей, stress class and phonological ending rules when no explicit imperative override exists."
     },
     {
       "id": "verb-stem-alternations",
@@ -5230,6 +5230,17 @@
     {
       "version": 168,
       "correction": "QA correction: restored ч to the consonant-final infinitive stem set in gfPastStems; type-3 Deg branch remains separately handled."
+    },
+    {
+      "version": 169,
+      "modules": [
+        "GF imperative formation",
+        "Verb conjugation classes"
+      ],
+      "summary": "Ported the general makeVerbImp stem-selection path for verbs without explicit imperative forms, including class 13, class 11 -ей, conjugation-dependent stems and stress-conditioned -й/-и/-ь endings.",
+      "limitations": [
+        "Stress-dependent imperative variants still require a licensed imperativeStress/verb stress schema; explicit imperative forms take precedence."
+      ]
     }
   ]
 }

@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 2;
+  const VERSION = 3;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;

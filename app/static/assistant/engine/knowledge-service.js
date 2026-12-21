@@ -1483,7 +1483,76 @@
         selectedFactIds: questionSelection.facts.map(fact => fact.id)
       });
     }
-    if (!selectedFacts.length) return null;
+    if (!selectedFacts.length) {
+      // Preserve directly relevant verified facts even when the graph cannot
+      // answer the full question intent. This is a partial answer, not a guess.
+      const directlyMatchedFacts = facts
+        .filter(fact => matched.has(fact.subject.id) || matched.has(fact.object.id))
+        .sort((left, right) => {
+          const score = fact => (matched.has(fact.subject.id) ? 4 : 0)
+            + (matched.has(fact.object.id) ? 2 : 0);
+          return score(right) - score(left);
+        })
+        .slice(0, 3);
+      const partialClauses = [];
+      const partialFacts = [];
+      for (const fact of directlyMatchedFacts) {
+        const objectText = await realizeGraphObject(fact.object, graph);
+        if (!objectText) continue;
+        const subjectNode = nodes.get(fact.subject.id) || fact.subject;
+        const realized = await realizeRelation(
+          String(fact.predicate || ""),
+          subjectNode.name || "Сущность",
+          objectText,
+          subjectNode.id === "semantic:assistant" || subjectNode.metadata?.perspective === "first_person"
+        );
+        if (!realized?.text) continue;
+        partialClauses.push(realized.text);
+        partialFacts.push(fact);
+      }
+      if (!partialFacts.length) return null;
+      const partialFactIds = [...new Set(partialFacts.map(fact => fact.id))];
+      return {
+        entry: null,
+        knowledgeAnswer: {
+          text: partialClauses.join(" "),
+          generated: true,
+          generationMethod: "graph-grounded-partial-answer",
+          questionType: questionIntent?.id || "partial-knowledge",
+          knownParts: partialFacts.length,
+          unknownParts: 1,
+          partial: true,
+          epistemicStatus: "supported",
+          answerPlan: {
+            type: "partial-graph-assertions",
+            assertions: partialFacts.map(fact => ({
+              factId: fact.id,
+              predicate: fact.predicate,
+              subjectNodeId: fact.subject.id,
+              objectNodeId: fact.object.id,
+              epistemicStatus: "verified",
+              role: "known-context"
+            })),
+            unresolvedQuestionIntent: questionIntent?.id || null,
+            deferredRealization: false
+          },
+          factProvenance: partialFactIds,
+          validation: {
+            status: "verified",
+            reason: "partial-answer-contains-only-directly-matched-verified-graph-facts",
+            checkedAssertions: partialFactIds.length
+          }
+        },
+        knowledgeEvidence: {
+          decision: "unknown",
+          confidence: null,
+          reason: "partial-known-facts-without-complete-question-answer",
+          level: "partial"
+        },
+        method: "knowledge-graph-grounded-partial-answer",
+        graphSelectedFacts: partialFactIds
+      };
+    }
 
     const conflictResolution = resolveFactConflicts(facts, relationRegistry);
     const selectedSubjects = new Set(selectedFacts.map(fact => fact.subject?.id).filter(Boolean));

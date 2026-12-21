@@ -345,7 +345,15 @@
     if (activeRequestId !== requestId) return;
     const correctedText = String(analysis?.source?.text || "").trim();
     const dialogueContext = root.conversationMemory?.getContext?.(correctedText) || {};
-    const plan = root.utterancePlanner?.buildCommunicativePlan?.(analysis, dialogueContext);
+    let communicativeKnowledge = null;
+    try {
+      communicativeKnowledge = await root.knowledgeService?.loadKnowledge?.() || null;
+    } catch (error) {
+      console.warn("[Knowcraft communicative response] Knowledge grounding unavailable:", error);
+    }
+    const plan = root.utterancePlanner?.buildCommunicativePlan?.(
+      analysis, dialogueContext, communicativeKnowledge
+    );
     const realized = plan
       ? await root.utterancePlanner?.realizeCommunicativePlan?.(plan)
       : null;

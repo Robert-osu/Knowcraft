@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 76,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=61",
+  "version": 77,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=62",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 138,
-      "partial": 211,
+      "implemented": 152,
+      "partial": 197,
       "missing": 0,
-      "weightedPercent": 69.77
+      "weightedPercent": 71.78
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 138,
-    "partial": 211,
+    "implemented": 152,
+    "partial": 197,
     "missing": 0,
-    "weightedPercent": 69.77
+    "weightedPercent": 71.78
   },
   "modules": {
     "total": 15,
@@ -800,6 +800,13 @@
         "Adverb"
       ],
       "summary": "Completed prepositional adverbials, degree-modified adverbs, subordinate adverbials and adnominal comparative markers. Adjective-derived adverbs remain partial where explicit short neuter forms are required."
+    },
+    {
+      "version": 77,
+      "modules": [
+        "Sentence"
+      ],
+      "summary": "Completed the core finite-clause, imperative, embedded-complement, tense/polarity, sentence-adverbial, subordinator and relative-sentence paths. Clause-level slash extraction remains partial because SSlash realization and nested extraction are not yet complete."
     }
   ]
 }

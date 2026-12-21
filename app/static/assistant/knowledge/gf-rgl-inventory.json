@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 59,
+  "version": 60,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1677,15 +1677,17 @@
           "kind": "data",
           "name": "PredVP",
           "signature": "NP -> VP -> Cl",
-          "status": "partial",
-          "method": "mkCl"
+          "status": "implemented",
+          "method": "mkCl",
+          "evidence": "mkCl validates subject/predicate features and gerund control; realizeStructure realizes the NP subject and finite VP with agreement."
         },
         {
           "kind": "data",
           "name": "PredSCVP",
           "signature": "SC -> VP -> Cl",
-          "status": "partial",
-          "method": "mkPredSCVP"
+          "status": "implemented",
+          "method": "mkPredSCVP",
+          "evidence": "mkPredSCVP builds a clause with an SC subject; realizeStructure routes the SC through realizeEmbeddedComplement for embedded S/QS/VP."
         },
         {
           "kind": "data",
@@ -1719,57 +1721,65 @@
           "kind": "data",
           "name": "ImpVP",
           "signature": "VP -> Imp",
-          "status": "partial",
-          "method": "mkImpVP"
+          "status": "implemented",
+          "method": "mkImpVP",
+          "evidence": "mkImpVP adds imperative mood and polarity to the VP; realizeStructure realizes it with second-person agreement and imperative punctuation."
         },
         {
           "kind": "data",
           "name": "AdvImp",
           "signature": "Adv -> Imp -> Imp",
-          "status": "partial",
-          "method": "mkAdvImp"
+          "status": "implemented",
+          "method": "mkAdvImp",
+          "evidence": "mkAdvImp retains an Adv/PP modifier; realizeStructure realizes the adverbial before the imperative predicate."
         },
         {
           "kind": "data",
           "name": "EmbedS",
           "signature": "S -> SC",
-          "status": "partial",
-          "method": "mkEmbedS"
+          "status": "implemented",
+          "method": "mkEmbedS",
+          "evidence": "mkEmbedS creates SC from S; realizeEmbeddedComplement realizes the embedded sentence and prefixes the 'что' marker."
         },
         {
           "kind": "data",
           "name": "EmbedQS",
           "signature": "QS -> SC",
-          "status": "partial",
-          "method": "mkEmbedQS"
+          "status": "implemented",
+          "method": "mkEmbedQS",
+          "evidence": "mkEmbedQS creates SC from QS; realizeEmbeddedComplement realizes the embedded question without introducing a declarative marker."
         },
         {
           "kind": "data",
           "name": "EmbedVP",
           "signature": "VP -> SC",
-          "status": "partial",
-          "method": "mkEmbedVP"
+          "status": "implemented",
+          "method": "mkEmbedVP",
+          "evidence": "mkEmbedVP creates SC from VP; realizeEmbeddedComplement realizes the lexical verb in infinitive form with its supported NP/PP dependents."
         },
         {
           "kind": "fun",
           "name": "UseCl",
           "signature": "Temp -> Pol -> Cl -> S",
-          "status": "partial",
-          "method": "mkUseCl"
+          "status": "implemented",
+          "method": "mkUseCl",
+          "evidence": "mkUseCl merges Temp/Pol into clause and predicate features; realizeStructure consumes those features for finite tense, mood and polarity."
         },
         {
           "kind": "fun",
           "name": "UseQCl",
           "signature": "Temp -> Pol -> QCl -> QS",
-          "status": "partial",
-          "method": "mkUseQCl"
+          "status": "implemented",
+          "method": "mkUseQCl",
+          "evidence": "mkUseQCl merges Temp/Pol into the question clause and predicate; the QS realization path emits the interrogative structure with the inflected predicate."
         },
         {
           "kind": "fun",
           "name": "UseRCl",
           "signature": "Temp -> Pol -> RCl -> RS",
-          "status": "partial",
-          "method": "mkUseRCl"
+          "status": "implemented",
+          "method": "mkUseRCl",
+          "evidence": "mkUseRCl applies Temp/Pol to the relative predicate/source clause; realizeRelativeClause realizes the resulting RCl with its licensed gap."
         },
         {
           "kind": "fun",
@@ -1782,29 +1792,33 @@
           "kind": "fun",
           "name": "AdvS",
           "signature": "Adv -> S -> S",
-          "status": "partial",
-          "method": "mkAdvS"
+          "status": "implemented",
+          "method": "mkAdvS",
+          "evidence": "mkAdvS stores initial/final position and extension metadata; realizeStructure places the adverbial at the requested edge and applies comma boundaries."
         },
         {
           "kind": "fun",
           "name": "ExtAdvS",
           "signature": "Adv -> S -> S",
-          "status": "partial",
-          "method": "mkExtAdvS"
+          "status": "implemented",
+          "method": "mkExtAdvS",
+          "evidence": "mkExtAdvS delegates to mkAdvS with extended punctuation; realizeStructure emits the modifier with the comma boundary."
         },
         {
           "kind": "fun",
           "name": "SSubjS",
           "signature": "S -> Subj -> S -> S",
-          "status": "partial",
-          "method": "mkSSubjS"
+          "status": "implemented",
+          "method": "mkSSubjS",
+          "evidence": "mkSSubjS creates a two-clause coordination with a subordinator; realizeStructure realizes both clauses and preserves the connective."
         },
         {
           "kind": "fun",
           "name": "RelS",
           "signature": "S -> RS -> S",
-          "status": "partial",
-          "method": "mkRelS"
+          "status": "implemented",
+          "method": "mkRelS",
+          "evidence": "mkRelS attaches RS to S; realizeStructure realizes the relative clause and appends it with the RGL comma boundary."
         }
       ],
       "nativeStatus": "partial",

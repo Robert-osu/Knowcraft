@@ -360,7 +360,7 @@
     const factProvenance = [...new Set([...shared, ...different].flatMap(item => item.factIds))];
     if (!factProvenance.length) return null;
     return {
-      text: "", generated: false, knownParts: shared.length + different.length,
+      text: "", generated: true, knownParts: shared.length + different.length,
       unknownParts: comparison.unknown.length ? 1 : 0, partial: comparison.unknown.length > 0,
       questionType: "concept-comparison", factProvenance,
       answerPlan: {

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 92,
+  "version": 93,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3576,14 +3576,14 @@
     {
       "id": "pronoun-declension",
       "label": "Склонение личных местоимений",
-      "status": "partial",
-      "evidence": "russian-grammar.js"
+      "status": "implemented",
+      "evidence": "morphology-engine.js validates, generates, indexes and analyzes complete six-case paradigms for all eight personal pronouns; third-person after-preposition allomorphs are separately licensed. russian-grammar.js realization uses the same case forms."
     },
     {
       "id": "demonstrative-determiners",
       "label": "Указательные и определительные детерминативы",
       "status": "partial",
-      "evidence": "russian-grammar.js"
+      "evidence": "Explicit full paradigms added for такой, весь, каждый, любой and сам; этот/тот retain dedicated complete tables. Remaining closed-class determiners and interrogative overlaps are tracked separately."
     },
     {
       "id": "numeral-formation",
@@ -3912,8 +3912,8 @@
     {
       "id": "noun-possessive-quantifier",
       "label": "PossPron: притяжательное местоимение в роли Quant",
-      "status": "partial",
-      "evidence": "Местоимения сопоставляются с притяжательными основами; нерегулярные формы требуют лексических таблиц."
+      "status": "implemented",
+      "evidence": "mkPossPron covers all eight personal pronouns; мой/твой/наш/ваш use explicit full adjective paradigms and его/её/их remain indeclinable lexical Quant forms. Agreement, case and animacy are realized through the shared adjective/determiner path."
     },
     {
       "id": "noun-mass-np-construction",
@@ -4526,6 +4526,18 @@
       "summary": "Derived participle indexing now covers animate and inanimate accusative forms and featuresForForm; added explicit active-past, passive-past, short passive and perfective gerund forms for six verbs.",
       "limitations": [
         "Finite lexical overrides do not complete all productive participle/gerund classes; passive derivation still requires explicit validated class/valency evidence."
+      ]
+    },
+    {
+      "version": 109,
+      "modules": [
+        "Personal pronouns",
+        "Possessive quantifiers",
+        "Demonstrative and determinative adjectives"
+      ],
+      "summary": "Added pronoun support to the morphology API, including separate after-preposition forms; added eight personal pronoun paradigms and eight full closed-class adjective paradigms for possessives/demonstratives.",
+      "limitations": [
+        "This closes personal-pronoun inflection and possessive-quantifier realization, not every demonstrative, interrogative or indefinite determiner in the full GF lexicon."
       ]
     }
   ]

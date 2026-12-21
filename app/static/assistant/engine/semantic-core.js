@@ -59,7 +59,7 @@
     for (const token of lexicalAnalysis.tokens) {
       const candidates = [];
       for (const reading of token.readings) {
-        const lexical = await root.morphologyEngine.getLexicalEntry(reading.lemma);
+        const lexical = await root.morphologyEngine.getLexicalEntry(reading.lemma, reading.partOfSpeech);
         const grammarNode = buildLexicalNode(reading, lexical);
         candidates.push({
           lemma: reading.lemma,

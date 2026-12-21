@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 115,
+  "version": 116,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3649,7 +3649,7 @@
       "id": "question-constructions",
       "label": "Общие, специальные и косвенные вопросы",
       "status": "partial",
-      "evidence": "syntax-parser.js: parses wh-subject, wh-object, wh-adverb and common preposition+IP questions; VQ embedded wh questions now use QS complements; PP-wh and V3 gaps remain incomplete."
+      "evidence": "syntax-parser.js parses wh-subject, V2 object, V3 object gaps (both theme/recipient positions), wh-adverb, common preposition+IP questions and embedded VQ/QS complements. Prepositional wh gaps that fill a required lexical PP complement remain incomplete; these must not be confused with free adverbial PPs."
     },
     {
       "id": "proper-name-inflection",
@@ -3673,7 +3673,7 @@
       "id": "full-syntactic-parser",
       "label": "Синтаксический разбор дерева из LexicalLattice",
       "status": "partial",
-      "evidence": "syntax-parser.js: parses simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements and wh-questions; long-distance dependencies remain partial."
+      "evidence": "syntax-parser.js supports simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements, wh-subject/object/adverb questions, V3 theme/recipient gaps and selected PP-wh patterns; long-distance dependencies and required PP gaps remain partial."
     },
     {
       "id": "shared-explicit-paradigm-tables",
@@ -4749,6 +4749,17 @@
       "summary": "Completed the full current StructuralRus preposition set: by8agent_Prep now realizes an instrumental agent without an added preposition, part_Prep realizes из + genitive; the shared government validator and allomorphy cover the complete current structural inventory.",
       "limitations": [
         "Unlisted user-defined prepositions still require an explicit case; lexical polysemy must be resolved by the caller."
+      ]
+    },
+    {
+      "version": 127,
+      "modules": [
+        "Question parsing",
+        "V3 valency and slash dependencies"
+      ],
+      "summary": "Extended wh-object parsing to V3 verbs: the parser now identifies which theme/recipient complement is missing, requires the other typed complement, and builds Slash2V3/Slash3V3 before QuestSlash.",
+      "limitations": [
+        "Prepositional wh expressions are currently parsed as interrogative adverbials; extracting a required lexical PP complement is still pending."
       ]
     }
   ]

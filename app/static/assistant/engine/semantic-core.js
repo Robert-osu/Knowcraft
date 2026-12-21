@@ -1129,7 +1129,7 @@
       outcomes: {
         actions: contextualIntent.execution ? [{
           id: contextualIntent.id,
-          contextualIntent,
+          intent: contextualIntent,
           execution: contextualIntent.execution,
           status: "planned"
         }] : [],

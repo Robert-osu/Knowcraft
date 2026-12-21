@@ -215,8 +215,12 @@
       }
     }
     const claims = [...byFact.values()];
+    const verifiedProofFactIds = [...new Set(proofClaims
+      .filter(claim => claim.epistemicStatus === "verified" && claim.factId)
+      .map(claim => claim.factId))];
     const propositions = proofClaims
       .filter(claim => claim.epistemicStatus === "verified"
+        && claim.factId
         && claim.subject && typeof claim.subject === "object"
         && claim.object && typeof claim.object === "object"
         && claim.subject.id && claim.subject.name
@@ -230,6 +234,14 @@
         polarity: "positive",
         factId: claim.factId
       }));
+    const representedFactIds = [...new Set(propositions.map(item => item.factId))];
+    const propositionCoverage = {
+      expectedFactIds: verifiedProofFactIds,
+      representedFactIds,
+      complete: verifiedProofFactIds.length > 0
+        && verifiedProofFactIds.length === representedFactIds.length
+        && verifiedProofFactIds.every(id => representedFactIds.includes(id))
+    };
     if (comparisonPlan) {
       for (const item of [...(comparisonPlan.shared || []), ...(comparisonPlan.different || [])]) {
         for (const factId of item.factIds || []) byFact.set(factId, {
@@ -292,6 +304,7 @@
         kind: contentKind,
         claims,
         propositions,
+        propositionCoverage,
         sourceType: dialogueClaim ? (dialogueClaim.source?.type || "dialogue-user-claim")
           : verifiedEntrySource ? "verified-knowledge-entry"
             : verifiedRuntimeSource ? "live-runtime-snapshot" : "knowledge-graph-or-registry",

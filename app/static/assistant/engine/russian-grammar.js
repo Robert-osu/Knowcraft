@@ -205,7 +205,76 @@
     if (rest) parts.push(renderUnder1000(rest, gender));
     return parts.join(" ");
   }
-  function numeralAgreement(value){const n=Math.abs(Number(value))%100,last=n%10;return n>=11&&n<=14?"plural":last===1?"singular":"plural";}
+    const CARDINAL_WORD_FORMS = Object.freeze({
+    "ноль":{genitive:"нуля",dative:"нулю",accusative:"ноль",instrumental:"нулём",prepositional:"нуле"},
+    "один":{genitive:"одного",dative:"одному",accusativeInanimate:"один",accusativeAnimate:"одного",instrumental:"одним",prepositional:"одном"},
+    "одна":{genitive:"одной",dative:"одной",accusative:"одну",instrumental:"одной",prepositional:"одной"},
+    "одно":{genitive:"одного",dative:"одному",accusative:"одно",instrumental:"одним",prepositional:"одном"},
+    "одни":{genitive:"одних",dative:"одним",accusativeInanimate:"одни",accusativeAnimate:"одних",instrumental:"одними",prepositional:"одних"},
+    "два":{genitive:"двух",dative:"двум",accusativeInanimate:"два",accusativeAnimate:"двух",instrumental:"двумя",prepositional:"двух"},
+    "две":{genitive:"двух",dative:"двум",accusativeInanimate:"две",accusativeAnimate:"двух",instrumental:"двумя",prepositional:"двух"},
+    "три":{genitive:"трёх",dative:"трём",accusativeInanimate:"три",accusativeAnimate:"трёх",instrumental:"тремя",prepositional:"трёх"},
+    "четыре":{genitive:"четырёх",dative:"четырём",accusativeInanimate:"четыре",accusativeAnimate:"четырёх",instrumental:"четырьмя",prepositional:"четырёх"},
+    "пять":{genitive:"пяти",dative:"пяти",accusative:"пять",instrumental:"пятью",prepositional:"пяти"},
+    "шесть":{genitive:"шести",dative:"шести",accusative:"шесть",instrumental:"шестью",prepositional:"шести"},
+    "семь":{genitive:"семи",dative:"семи",accusative:"семь",instrumental:"семью",prepositional:"семи"},
+    "восемь":{genitive:"восьми",dative:"восьми",accusative:"восемь",instrumental:"восемью",prepositional:"восьми"},
+    "девять":{genitive:"девяти",dative:"девяти",accusative:"девять",instrumental:"девятью",prepositional:"девяти"},
+    "десять":{genitive:"десяти",dative:"десяти",accusative:"десять",instrumental:"десятью",prepositional:"десяти"},
+    "одиннадцать":{genitive:"одиннадцати",dative:"одиннадцати",accusative:"одиннадцать",instrumental:"одиннадцатью",prepositional:"одиннадцати"},
+    "двенадцать":{genitive:"двенадцати",dative:"двенадцати",accusative:"двенадцать",instrumental:"двенадцатью",prepositional:"двенадцати"},
+    "тринадцать":{genitive:"тринадцати",dative:"тринадцати",accusative:"тринадцать",instrumental:"тринадцатью",prepositional:"тринадцати"},
+    "четырнадцать":{genitive:"четырнадцати",dative:"четырнадцати",accusative:"четырнадцать",instrumental:"четырнадцатью",prepositional:"четырнадцати"},
+    "пятнадцать":{genitive:"пятнадцати",dative:"пятнадцати",accusative:"пятнадцать",instrumental:"пятнадцатью",prepositional:"пятнадцати"},
+    "шестнадцать":{genitive:"шестнадцати",dative:"шестнадцати",accusative:"шестнадцать",instrumental:"шестнадцатью",prepositional:"шестнадцати"},
+    "семнадцать":{genitive:"семнадцати",dative:"семнадцати",accusative:"семнадцать",instrumental:"семнадцатью",prepositional:"семнадцати"},
+    "восемнадцать":{genitive:"восемнадцати",dative:"восемнадцати",accusative:"восемнадцать",instrumental:"восемнадцатью",prepositional:"восемнадцати"},
+    "девятнадцать":{genitive:"девятнадцати",dative:"девятнадцати",accusative:"девятнадцать",instrumental:"девятнадцатью",prepositional:"девятнадцати"},
+    "двадцать":{genitive:"двадцати",dative:"двадцати",accusative:"двадцать",instrumental:"двадцатью",prepositional:"двадцати"},
+    "тридцать":{genitive:"тридцати",dative:"тридцати",accusative:"тридцать",instrumental:"тридцатью",prepositional:"тридцати"},
+    "сорок":{genitive:"сорока",dative:"сорока",accusative:"сорок",instrumental:"сорока",prepositional:"сорока"},
+    "пятьдесят":{genitive:"пятидесяти",dative:"пятидесяти",accusative:"пятьдесят",instrumental:"пятьюдесятью",prepositional:"пятидесяти"},
+    "шестьдесят":{genitive:"шестидесяти",dative:"шестидесяти",accusative:"шестьдесят",instrumental:"шестьюдесятью",prepositional:"шестидесяти"},
+    "семьдесят":{genitive:"семидесяти",dative:"семидесяти",accusative:"семьдесят",instrumental:"семьюдесятью",prepositional:"семидесяти"},
+    "восемьдесят":{genitive:"восьмидесяти",dative:"восьмидесяти",accusative:"восемьдесят",instrumental:"восьмьюдесятью",prepositional:"восьмидесяти"},
+    "девяносто":{genitive:"девяноста",dative:"девяноста",accusative:"девяносто",instrumental:"девяноста",prepositional:"девяноста"},
+    "сто":{genitive:"ста",dative:"ста",accusative:"сто",instrumental:"ста",prepositional:"ста"},
+    "двести":{genitive:"двухсот",dative:"двумстам",accusative:"двести",instrumental:"двумястами",prepositional:"двухстах"},
+    "триста":{genitive:"трёхсот",dative:"трёмстам",accusative:"триста",instrumental:"тремястами",prepositional:"трёхстах"},
+    "четыреста":{genitive:"четырёхсот",dative:"четырёмстам",accusative:"четыреста",instrumental:"четырьмястами",prepositional:"четырёхстах"},
+    "пятьсот":{genitive:"пятисот",dative:"пятистам",accusative:"пятьсот",instrumental:"пятьюстами",prepositional:"пятистах"},
+    "шестьсот":{genitive:"шестисот",dative:"шестистам",accusative:"шестьсот",instrumental:"шестьюстами",prepositional:"шестистах"},
+    "семьсот":{genitive:"семисот",dative:"семистам",accusative:"семьсот",instrumental:"семьюстами",prepositional:"семистах"},
+    "восемьсот":{genitive:"восьмисот",dative:"восьмистам",accusative:"восемьсот",instrumental:"восьмьюстами",prepositional:"восьмистах"},
+    "девятьсот":{genitive:"девятисот",dative:"девятистам",accusative:"девятьсот",instrumental:"девятьюстами",prepositional:"девятистах"},
+    "тысяча":{genitive:"тысячи",dative:"тысяче",accusative:"тысячу",instrumental:"тысячей",prepositional:"тысяче"},
+    "тысячи":{genitive:"тысяч",dative:"тысячам",accusative:"тысячи",instrumental:"тысячами",prepositional:"тысячах"},
+    "тысяч":{genitive:"тысяч",dative:"тысячам",accusative:"тысяч",instrumental:"тысячами",prepositional:"тысячах"},
+    "миллиард":{genitive:"миллиарда",dative:"миллиарду",accusative:"миллиард",instrumental:"миллиардом",prepositional:"миллиарде"},
+    "миллиарда":{genitive:"миллиардов",dative:"миллиардам",accusative:"миллиарда",instrumental:"миллиардами",prepositional:"миллиардах"},
+    "миллиардов":{genitive:"миллиардов",dative:"миллиардам",accusative:"миллиардов",instrumental:"миллиардами",prepositional:"миллиардах"},
+    "миллион":{genitive:"миллиона",dative:"миллиону",accusative:"миллион",instrumental:"миллионом",prepositional:"миллионе"},
+    "миллиона":{genitive:"миллионов",dative:"миллионам",accusative:"миллиона",instrumental:"миллионами",prepositional:"миллионах"},
+    "миллионов":{genitive:"миллионов",dative:"миллионам",accusative:"миллионов",instrumental:"миллионами",prepositional:"миллионах"}
+  });
+  function renderRussianCardinalInflected(value, gender="masculine", grammaticalCase="nominative", animate=false) {
+    const base=renderRussianCardinal(value,gender);
+    if(!base)return null;
+    if(grammaticalCase==="nominative")return base;
+    const words=base.split(/\s+/u),result=[];
+    for(const word of words){
+      const forms=CARDINAL_WORD_FORMS[word];
+      if(!forms)return null;
+      const form=grammaticalCase==="accusative"
+        ? (animate?forms.accusativeAnimate||forms.accusative:forms.accusativeInanimate||forms.accusative)
+        : forms[grammaticalCase];
+      if(!form)return null;
+      result.push(form);
+    }
+    return result.join(" ");
+  }
+
+function numeralAgreement(value){const n=Math.abs(Number(value))%100,last=n%10;return n>=11&&n<=14?"plural":last===1?"singular":"plural";}
   function mkNum(value) { const number=Number(value);return Number.isSafeInteger(number)&&number>=0&&number<=999999999999?node("Num",{value:number,number:numeralAgreement(number),surface:renderRussianCardinal(number)}):null; }
   const ORDINAL_LEMMAS = Object.freeze({
     1:"первый",2:"второй",3:"третий",4:"четвёртый",5:"пятый",6:"шестой",7:"седьмой",8:"восьмой",9:"девятый",10:"десятый",
@@ -285,18 +354,32 @@
 
   async function realizeNumeralCN(cn, agreement, grammaticalCase, animate) {
     const value=Number(cn.numeral.value),gender=agreement.gender||cn.head.gender||"masculine",animated=grammaticalCase==="accusative"&&animate;
-    const forms={1:{nominative:CARDINALS[1][gender]||"один",genitive:gender==="feminine"?"одной":"одного",dative:gender==="feminine"?"одной":"одному",accusative:gender==="feminine"?"одну":animated?"одного":CARDINALS[1][gender]||"один",instrumental:gender==="feminine"?"одной":"одним",prepositional:gender==="feminine"?"одной":"одном"},2:{nominative:CARDINALS[2][gender]||"два",genitive:"двух",dative:"двум",accusative:animated?"двух":CARDINALS[2][gender]||"два",instrumental:"двумя",prepositional:"двух"},3:{nominative:"три",genitive:"трёх",dative:"трём",accusative:animated?"трёх":"три",instrumental:"тремя",prepositional:"трёх"},4:{nominative:"четыре",genitive:"четырёх",dative:"четырём",accusative:animated?"четырёх":"четыре",instrumental:"четырьмя",prepositional:"четырёх"},5:{nominative:"пять",genitive:"пяти",dative:"пяти",accusative:"пять",instrumental:"пятью",prepositional:"пяти"},6:{nominative:"шесть",genitive:"шести",dative:"шести",accusative:"шесть",instrumental:"шестью",prepositional:"шести"},7:{nominative:"семь",genitive:"семи",dative:"семи",accusative:"семь",instrumental:"семью",prepositional:"семи"},8:{nominative:"восемь",genitive:"восьми",dative:"восьми",accusative:"восемь",instrumental:"восемью",prepositional:"восьми"},9:{nominative:"девять",genitive:"девяти",dative:"девяти",accusative:"девять",instrumental:"девятью",prepositional:"девяти"},10:{nominative:"десять",genitive:"десяти",dative:"десяти",accusative:"десять",instrumental:"десятью",prepositional:"десяти"}};
-    const generated=renderRussianCardinal(value,gender),custom=cn.numeral.surface&&cn.numeral.surface!==generated?cn.numeral.surface:null,numeral=custom||forms[value]?.[grammaticalCase]||cn.numeral.forms?.[grammaticalCase]||(["nominative","accusative"].includes(grammaticalCase)?generated:null);
+    const generated=renderRussianCardinal(value,gender),masculineGenerated=renderRussianCardinal(value,"masculine");
+    const surface=cn.numeral.surface,custom=surface&&surface!==generated&&surface!==masculineGenerated?surface:null;
+    const explicit=cn.numeral.forms?.[grammaticalCase];
+    let numeral=explicit||null;
+    if(!numeral&&custom){
+      if(/^\d+(?:[.,]\d+)?$/u.test(custom))numeral=custom;
+      else if(["nominative","accusative"].includes(grammaticalCase))numeral=custom;
+      else return null;
+    }
+    if(!numeral)numeral=renderRussianCardinalInflected(value,gender,grammaticalCase,animated);
     if(!numeral)return null;
-    const lastTwo=value%100,last=value%10,one=last===1&&lastTwo!==11,small=last>=2&&last<=4&&!(lastTwo>=12&&lastTwo<=14),oblique=!["nominative","accusative"].includes(grammaticalCase),nounNumber=oblique?"plural":one||small?"singular":"plural",nounCase=oblique?grammaticalCase:one?grammaticalCase:"genitive",morphology=root.morphologyEngine;
+    const lastTwo=value%100,last=value%10,one=last===1&&lastTwo!==11,small=last>=2&&last<=4&&!(lastTwo>=12&&lastTwo<=14),oblique=!["nominative","accusative"].includes(grammaticalCase);
+    const nounNumber=oblique?"plural":one?"singular":small&&!animated?"singular":"plural";
+    const nounCase=oblique?grammaticalCase:one?(animated?"genitive":grammaticalCase):"genitive";
+    const adjectiveNumber=oblique?"plural":one?"singular":"plural";
+    const adjectiveCase=oblique?grammaticalCase:one?(animated?"genitive":grammaticalCase):"genitive";
+    const morphology=root.morphologyEngine;
     if(typeof morphology?.realizePhrase!=="function")return null;
-    const headIndex=cn.modifiers.length,features=oblique?{case:grammaticalCase,number:"plural",gender,animate:animated}:one?{case:grammaticalCase,number:"singular",gender,animate:animated}:{case:"genitive",number:"plural",gender,animate:animated};
-    const parts=cn.modifiers.map(modifier=>({lemma:modifier.lemma,partOfSpeech:"adjective",agreeWith:headIndex,features}));
+    const headIndex=cn.modifiers.length,adjectiveFeatures={case:adjectiveCase,number:adjectiveNumber,gender,animate:animated};
+    const parts=cn.modifiers.map(modifier=>({lemma:modifier.lemma,partOfSpeech:"adjective",agreeWith:headIndex,features:adjectiveFeatures}));
     parts.push({lemma:cn.head.lemma,partOfSpeech:"noun",features:{case:nounCase,number:nounNumber,animate:animated}});
-    const noun=String(await morphology.realizePhrase(parts)||"").trim();return noun?numeral+" "+noun:null;
+    const noun=String(await morphology.realizePhrase(parts)||"").trim();
+    return noun?numeral+" "+noun:null;
   }
 
-  function mkDet(lemma, options = {}) {
+function mkDet(lemma, options = {}) {
     const normalized = normalize(lemma);
     return normalized ? node("Det", { lemma: normalized, number: options.number || null, forms: options.forms ? Object.freeze({ ...options.forms }) : null }) : null;
   }
@@ -535,13 +618,13 @@
       const numeral = determiner.numeral;
       const ordinal = determiner.ordinal;
       const pieces = [];
-      if (numeral?.surface) pieces.push(numeral.surface);
-      else if (numeral?.value != null) {
-        const value = Number(numeral.value);
-        const forms = CARDINALS[value];
-        if (forms) pieces.push(forms[gender] || forms.plural);
-        else return null;
-      }
+      if (numeral?.value != null) {
+        const value=Number(numeral.value),generated=renderRussianCardinal(value,gender),masculineGenerated=renderRussianCardinal(value,"masculine");
+        const custom=numeral.surface&&numeral.surface!==generated&&numeral.surface!==masculineGenerated?numeral.surface:null;
+        const form=numeral.forms?.[grammaticalCase]||(custom&&/^\d+(?:[.,]\d+)?$/u.test(custom)?custom:custom&&["nominative","accusative"].includes(grammaticalCase)?custom:custom?null:renderRussianCardinalInflected(value,gender,grammaticalCase,animate&&grammaticalCase==="accusative"));
+        if(!form)return null;
+        pieces.push(form);
+      } else if (numeral?.surface) pieces.push(numeral.surface);
       if (quant.kind !== "definite-article" && quant.kind !== "indefinite-article") {
         const form = quant.forms?.[number === "plural" ? "plural" : gender]
           || quant.forms?.[gender] || quant.forms?.default;

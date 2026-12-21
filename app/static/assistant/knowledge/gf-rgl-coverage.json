@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 159,
+  "version": 160,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1327,6 +1327,10 @@
     {
       "version": 150,
       "summary": "Fixed SSlash feature loss in base-clause reconstruction; sentence-slashvs and parser mechanisms remain partial, so completion ratio unchanged."
+    },
+    {
+      "version": 150,
+      "correction": "SlashVS source adverbials are distributed recursively to every nested VP member during reconstruction."
     }
   ]
 }

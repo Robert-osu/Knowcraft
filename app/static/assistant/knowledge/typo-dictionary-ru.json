@@ -1,5 +1,5 @@
 {
-  "version": 72,
+  "version": 73,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -4824,6 +4824,137 @@
       "partOfSpeech": "adjective",
       "category": "ordinal",
       "adjectiveClass": "hard"
+    },
+    {
+      "lemma": "дело",
+      "category": "general",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-o",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "копия",
+      "category": "general",
+      "partOfSpeech": "noun",
+      "gender": "feminine",
+      "nounClass": "feminine-ya",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "кто",
+      "category": "interrogative",
+      "partOfSpeech": "pronoun",
+      "person": 3,
+      "number": "singular",
+      "gender": null,
+      "paradigm": {
+        "pronoun": {
+          "nominative": "кто",
+          "genitive": "кого",
+          "dative": "кому",
+          "accusative": "кого",
+          "instrumental": "кем",
+          "prepositional": "ком"
+        }
+      }
+    },
+    {
+      "lemma": "что",
+      "category": "interrogative",
+      "partOfSpeech": "pronoun",
+      "person": 3,
+      "number": "singular",
+      "gender": "neuter",
+      "paradigm": {
+        "pronoun": {
+          "nominative": "что",
+          "genitive": "чего",
+          "dative": "чему",
+          "accusative": "что",
+          "instrumental": "чем",
+          "prepositional": "чём"
+        }
+      }
+    },
+    {
+      "lemma": "как",
+      "category": "interrogative",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "как"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "туда",
+      "category": "direction",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "туда"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "домой",
+      "category": "direction",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "домой"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "вернуться",
+      "category": "movement",
+      "partOfSpeech": "verb",
+      "reflexive": true,
+      "valency": {
+        "category": "V"
+      },
+      "paradigm": {
+        "verb": {
+          "infinitive": "вернуться",
+          "aspect": "perfective",
+          "future": {
+            "1-singular": "вернусь",
+            "2-singular": "вернёшься",
+            "3-singular": "вернётся",
+            "1-plural": "вернёмся",
+            "2-plural": "вернётесь",
+            "3-plural": "вернутся"
+          },
+          "past": {
+            "masculine": "вернулся",
+            "feminine": "вернулась",
+            "neuter": "вернулось",
+            "plural": "вернулись"
+          },
+          "imperative": {
+            "singular": "вернись",
+            "plural": "вернитесь"
+          }
+        }
+      }
     }
   ],
   "morphologySchema": {

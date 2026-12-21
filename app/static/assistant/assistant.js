@@ -795,6 +795,11 @@
     const understoodQuestion = String(correction.text ?? receivedText).trim();
     if (!understoodQuestion) return;
 
+    // Dialogue memory also stores only the corrected canonical user turn.
+    // This keeps context retrieval aligned with the same source used by semantics.
+    root.conversationMemory?.addTurn("user", understoodQuestion);
+    recordDiagnosticTurn("user", understoodQuestion);
+
     // The corrected utterance is the only handoff to the rebuilt pipeline.
     // SemanticCore analyzes it and emits knowcraft:assistant-semantic-analysis;
     // the listener below routes questions through knowledge retrieval and
@@ -1380,8 +1385,8 @@
 
     const currentRequest = ++requestId;
     await root.conversationMemory?.ready;
-    root.conversationMemory?.addTurn("user", question);
-    recordDiagnosticTurn("user", question);
+    // Each part is recorded after correction by handleSingleQuestion().
+    // Do not persist the uncorrected compound source as a parallel input.
     latestDiagnostic = {
       receivedAt: new Date().toISOString(),
       question,

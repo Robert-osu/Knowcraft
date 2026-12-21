@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 29,
+  "version": 30,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -413,17 +413,17 @@
     {
       "name": "GN",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "SN",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "LN",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "PN",
@@ -3089,68 +3089,68 @@
           "kind": "fun",
           "name": "GivenName",
           "signature": "GN -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkGivenName"
         },
         {
           "kind": "fun",
           "name": "MaleSurname",
           "signature": "SN -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkMaleSurname"
         },
         {
           "kind": "fun",
           "name": "FemaleSurname",
           "signature": "SN -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkFemaleSurname"
         },
         {
           "kind": "fun",
           "name": "PlSurname",
           "signature": "SN -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPlSurname"
         },
         {
           "kind": "fun",
           "name": "FullName",
           "signature": "GN -> SN -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkFullName"
         },
         {
           "kind": "fun",
           "name": "UseLN",
           "signature": "LN -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkUseLN"
         },
         {
           "kind": "fun",
           "name": "PlainLN",
           "signature": "LN -> NP",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkPlainLN"
         },
         {
           "kind": "fun",
           "name": "InLN",
           "signature": "LN -> Adv",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkInLN"
         },
         {
           "kind": "fun",
           "name": "AdjLN",
           "signature": "AP -> LN -> LN",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkAdjLN"
         }
       ],
-      "nativeStatus": "missing",
-      "bridgeStatus": "missing"
+      "nativeStatus": "partial",
+      "bridgeStatus": "partial"
     }
   ],
   "mechanisms": [

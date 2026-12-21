@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 44,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=29",
+  "version": 45,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=30",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -87,7 +87,8 @@
       "Russian cardinal word rendering now covers values through 999,999,999,999, including thousands, millions and milliards; oblique inflection of compound numerals, animated accusative and complete GF numeral agreement remain partial.",
       "Typed coordination list nodes are available for all nine Conjunction-local list categories; Russian agreement and correlative determiner/adjective coordination remain partial.",
       "QVP now has explicit AST representation for multi-wh questions; multi-gap extraction and full correlative conjunction distribution remain partial.",
-      "Structural conjunction words now produce typed Conj/DConj nodes; correlative distribution remains partial."
+      "Structural conjunction words now produce typed Conj/DConj nodes; correlative distribution remains partial.",
+      "Names module constructors now use typed GN/SN/LN nodes; non-nominative proper-name forms must be supplied explicitly, and surname/location declension is not inferred."
     ]
   },
   "measurement": {
@@ -103,9 +104,9 @@
     "publicCategories": {
       "total": 74,
       "implemented": 0,
-      "partial": 60,
-      "missing": 14,
-      "weightedPercent": 40.54
+      "partial": 63,
+      "missing": 11,
+      "weightedPercent": 42.57
     },
     "moduleLocalCategories": {
       "total": 18,
@@ -125,8 +126,8 @@
     "modules": {
       "total": 15,
       "implemented": 2,
-      "partial": 11,
-      "missing": 2
+      "partial": 12,
+      "missing": 1
     },
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 25,
@@ -188,8 +189,8 @@
   "modules": {
     "total": 15,
     "implemented": 2,
-    "partial": 11,
-    "missing": 2
+    "partial": 12,
+    "missing": 1
   },
   "transferNotes": [
     {
@@ -484,6 +485,17 @@
       "limitations": [
         "QVP remains partial for multiple extracted arguments, embedded clause gaps and all GF question linearization combinations.",
         "Correlative Conj/DConj nodes are represented, but paired distribution is not yet realized by every Conj* constructor."
+      ]
+    },
+    {
+      "version": 45,
+      "modules": [
+        "Names / proper-name morphology"
+      ],
+      "summary": "Added typed GN/SN/LN records and all nine Names constructors. Given names, sex-specific and plural surnames, full names, and location names now produce NPs with explicit case forms; InLN builds a prepositional adverb and AdjLN preserves an adjective phrase on the location name.",
+      "limitations": [
+        "Inflection is data-driven: only supplied name forms are emitted outside nominative; unsupported cases return null instead of guessing.",
+        "Russian surname declension classes and all irregular geographical-name prepositions are not inferred automatically."
       ]
     }
   ]

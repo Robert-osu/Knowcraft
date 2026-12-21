@@ -338,6 +338,97 @@
     return inflectable ? mkQuant(inflectable, { kind: "possessive" })
       : mkQuant(forms.masculine, { kind: "possessive", forms });
   }
+  function nameForms(text, forms) {
+    return Object.freeze({ ...(forms || {}), nominative: forms?.nominative || String(text) });
+  }
+  function mkGN(text, options = {}) {
+    if (!text) return null;
+    const sex = options.sex || (options.gender === "feminine" ? "female" : "male");
+    if (!["male", "female"].includes(sex)) return null;
+    return node("GN", { text: String(text), sex, gender: sex === "female" ? "feminine" : "masculine", forms: nameForms(text, options.forms) });
+  }
+  function mkSN(text, options = {}) {
+    if (!text) return null;
+    return node("SN", {
+      text: String(text),
+      maleForms: nameForms(text, options.maleForms || options.forms?.male),
+      femaleForms: nameForms(text, options.femaleForms || options.forms?.female),
+      pluralForms: nameForms(text, options.pluralForms || options.forms?.plural)
+    });
+  }
+  function mkLN(text, options = {}) {
+    if (!text) return null;
+    const gender = options.gender || "masculine", number = options.number || "singular";
+    if (!["masculine", "feminine", "neuter"].includes(gender) || !["singular", "plural"].includes(number)) return null;
+    return node("LN", {
+      text: String(text), forms: nameForms(text, options.forms),
+      complementCase: options.complementCase || options.case || "prepositional",
+      preposition: options.preposition || "в",
+      gender, number, animate: Boolean(options.animate)
+    });
+  }
+  function mkGivenName(givenName) {
+    if (givenName?.category !== "GN") return null;
+    return node("NP", {
+      properName: { text: givenName.text, forms: givenName.forms },
+      grammaticalCase: "nominative", caseExplicit: false,
+      agreement: normalizeFeatures({ person: 3, number: "singular", gender: givenName.gender }),
+      animate: true
+    });
+  }
+  function mkSurnameNP(surname, sex, plural = false) {
+    if (surname?.category !== "SN") return null;
+    const forms = plural ? surname.pluralForms : sex === "female" ? surname.femaleForms : surname.maleForms;
+    const gender = plural ? null : sex === "female" ? "feminine" : "masculine";
+    return node("NP", {
+      properName: { text: surname.text, forms },
+      grammaticalCase: "nominative", caseExplicit: false,
+      agreement: normalizeFeatures({ person: 3, number: plural ? "plural" : "singular", gender }),
+      animate: true
+    });
+  }
+  function mkMaleSurname(surname) { return mkSurnameNP(surname, "male"); }
+  function mkFemaleSurname(surname) { return mkSurnameNP(surname, "female"); }
+  function mkPlSurname(surname) { return mkSurnameNP(surname, null, true); }
+  function mkFullName(givenName, surname) {
+    if (givenName?.category !== "GN" || surname?.category !== "SN") return null;
+    const surnameForms = givenName.sex === "female" ? surname.femaleForms : surname.maleForms;
+    const forms = {};
+    for (const grammaticalCase of ["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]) {
+      const first = givenName.forms?.[grammaticalCase], last = surnameForms?.[grammaticalCase];
+      if (first && last) forms[grammaticalCase] = first + " " + last;
+    }
+    return node("NP", {
+      properName: { text: givenName.text + " " + surname.text, forms: nameForms(givenName.text + " " + surname.text, forms) },
+      grammaticalCase: "nominative", caseExplicit: false,
+      agreement: normalizeFeatures({ person: 3, number: "singular", gender: givenName.gender }),
+      animate: true
+    });
+  }
+  function mkUseLN(locationName) {
+    if (locationName?.category !== "LN") return null;
+    return node("NP", {
+      properName: { text: locationName.text, forms: locationName.forms, adjectivePhrase: locationName.adjectivePhrase },
+      grammaticalCase: "nominative", caseExplicit: false,
+      agreement: normalizeFeatures({ person: 3, number: locationName.number, gender: locationName.gender }),
+      animate: locationName.animate
+    });
+  }
+  function mkPlainLN(locationName) { return mkUseLN(locationName); }
+  function mkInLN(locationName) {
+    const phrase = mkUseLN(locationName);
+    if (!phrase) return null;
+    return node("Adv", {
+      derivation: "prepositional-adverb",
+      preposition: mkPrep(locationName.preposition || "в", locationName.complementCase || "prepositional"),
+      phrase
+    });
+  }
+  function mkAdjLN(adjectivePhrase, locationName) {
+    if (adjectivePhrase?.category !== "AP" || locationName?.category !== "LN") return null;
+    return node("LN", { ...locationName, adjectivePhrase });
+  }
+
   function mkPN(text, options = {}) {
     if (!text) return null;
     return node("PN", { text: String(text), gender: options.gender || "masculine", number: options.number || "singular", animate: Boolean(options.animate), forms: options.forms ? Object.freeze({ ...options.forms }) : null });
@@ -1940,8 +2031,14 @@
     }
     if (np.properName) {
       const form = np.properName.forms?.[targetCase];
-      if (form) return finishNP(form);
-      return finishNP(targetCase === "nominative" ? np.properName.text : null);
+      const base = form || (targetCase === "nominative" ? np.properName.text : null);
+      if (!base) return null;
+      if (np.properName.adjectivePhrase) {
+        const adjective = await root.syntaxGenerator?.realizeAP?.(np.properName.adjectivePhrase, np.agreement, targetCase);
+        if (!adjective) return null;
+        return finishNP(adjective + " " + base);
+      }
+      return finishNP(base);
     }
     if (typeof np.text === "string" && np.text.trim()) return finishNP(targetCase === "nominative" || (np.caseExplicit && np.grammaticalCase === targetCase) ? np.text.trim() : null);
     if (np.quantity) {
@@ -2081,7 +2178,7 @@
     mergeFeatures,
     loadValencyLexicon,
     getVerb,
-    mkN, mkA, mkA2, mkPron, mkPN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumeralConstructor, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
+    mkN, mkA, mkA2, mkPron, mkPN, mkGN, mkSN, mkLN, mkGivenName, mkMaleSurname, mkFemaleSurname, mkPlSurname, mkFullName, mkUseLN, mkPlainLN, mkInLN, mkAdjLN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumeralConstructor, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
     mkStructuralWord, mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkUseCopula, mkVP, mkCoordinationBase, mkCoordinationCons, mkConjVP, mkConjS, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjNP, mkConjCN, mkConjDet, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
     validateGerundControl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation, interpretAdverbialClause,

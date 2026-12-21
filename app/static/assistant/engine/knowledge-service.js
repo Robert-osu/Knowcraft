@@ -358,6 +358,12 @@
       comparisons,
       weaknesses,
       missingInformation,
+      evidenceRecords: records.map(item => ({
+        id: item.id, factId: item.factId, kind: item.kind,
+        stance: item.stance, assessmentStatus: item.assessmentStatus,
+        independenceGroup: item.independenceGroup || null,
+        profile: item.profile || null
+      })),
       note: "Сравнение основано на действующей оценке свидетельств. Отсутствие найденного опровержения не доказывает отсутствие такового; перечисленные пробелы ограничены доступными записями.",
     };
   }

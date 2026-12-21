@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 172,
+  "version": 173,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1380,6 +1380,10 @@
     {
       "version": 161,
       "summary": "Promoted sentence-rels after typed sentence antecedents and case-inflected что realization were connected; mechanism ratio now 133/142."
+    },
+    {
+      "version": 162,
+      "summary": "Added nested SSlash gap insertion for VS question and relative extraction; parser and SlashVS mechanisms remain partial, overall completion ratio unchanged."
     }
   ]
 }

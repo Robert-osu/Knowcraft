@@ -1,5 +1,5 @@
 {
-  "version": 60,
+  "version": 61,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -17,7 +17,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-hard",
-      "animate": true
+      "animate": true,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "скала",
@@ -33,7 +38,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-hard",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "порода",
@@ -41,7 +51,12 @@
       "partOfSpeech": "noun",
       "gender": "feminine",
       "nounClass": "feminine-a",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "минерал",

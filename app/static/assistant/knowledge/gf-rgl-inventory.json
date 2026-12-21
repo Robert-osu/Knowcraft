@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 229,
+  "version": 230,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5838,6 +5838,16 @@
       "summary": "Pronoun-led chains containing an adverbial segment now reach the mixed-chain parser instead of being intercepted by pronoun-only branches.",
       "limitations": [
         "Existing bounded shared-antecedent and segment parsing limitations remain; runtime scenarios not verified."
+      ]
+    },
+    {
+      "version": 220,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Added source-backed fixed stem-stress schema A for робот, кристалл, порода.",
+      "limitations": [
+        "Other lexical stress annotations remain incomplete; noun-stress-patterns remains partial."
       ]
     }
   ]

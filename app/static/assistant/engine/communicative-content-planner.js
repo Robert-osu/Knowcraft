@@ -259,7 +259,8 @@
       subjectNodeId: item.subjectNodeId || null,
       objectNodeId: item.objectNodeId || null,
       role: item.role || "primary",
-      epistemicStatus: "verified"
+      epistemicStatus: item.epistemicStatus || item.status || "verified",
+      source: item.source || null
     }))]) {
       if (!claim.factId) continue;
       byFact.set(claim.factId, { ...(byFact.get(claim.factId) || {}), ...claim });
@@ -337,6 +338,13 @@
     const dialogueClaim = result?.dialogueClaim || null;
     const unverified = answer.unverified === true
       || answer.epistemicStatus === "unverified-dialogue-claim";
+    const epistemicCounts = claims.reduce((counts, claim) => {
+      const status = claim.epistemicStatus || "unknown";
+      counts[status] = (counts[status] || 0) + 1;
+      return counts;
+    }, {});
+    const hasHypotheses = Array.isArray(answerPlan.hypotheses) && answerPlan.hypotheses.length > 0;
+    const hasConflicts = Array.isArray(answerPlan.conflicts) && answerPlan.conflicts.length > 0;
     if (!claims.length && !dialogueClaim && !answerPlan.proofTree) return null;
     if (dialogueClaim && answerPlan.type === "dialogue-claim") {
       claims.push({
@@ -400,7 +408,18 @@
           different: comparisonPlan.different || [], unknown: comparisonPlan.unknown || []
         } : null,
         epistemicStatus: unverified ? "unverified"
-          : verifiedClaimCount ? "verified" : (answer.epistemicStatus || "unknown"),
+          : hasConflicts || epistemicCounts.conflicting ? "conflicting"
+            : hasHypotheses ? "hypothesis"
+              : epistemicCounts.attributed ? "attributed"
+                : epistemicCounts.supported ? "supported"
+                  : verifiedClaimCount ? "verified" : (answer.epistemicStatus || "unknown"),
+        epistemicCounts,
+        hypotheses: hasHypotheses ? answerPlan.hypotheses.map(item => ({
+          inferenceType: item.inferenceType || null,
+          basisFactIds: Array.isArray(item.basisFactIds) ? item.basisFactIds : [],
+          limitations: Array.isArray(item.limitations) ? item.limitations : []
+        })) : [],
+        conflicts: hasConflicts ? answerPlan.conflicts : [],
         sourceRecordId: dialogueClaim?.id || null,
         recordedAt: dialogueClaim?.recorded_at || answerPlan.recordedAt || null
       },
@@ -414,7 +433,10 @@
       },
       contextPolicy: {
         mayPresentAsFact: !unverified && (verifiedClaimCount > 0 || verifiedEntrySource || verifiedRuntimeSource),
-        requiresUncertaintyFraming: unverified || (verifiedClaimCount === 0 && !verifiedEntrySource && !verifiedRuntimeSource)
+        requiresUncertaintyFraming: unverified || hasHypotheses || hasConflicts
+          || epistemicCounts.supported > 0 || epistemicCounts.attributed > 0
+          || epistemicCounts.unknown > 0
+          || (verifiedClaimCount === 0 && !verifiedEntrySource && !verifiedRuntimeSource)
       }
     };
   }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 52,
+  "version": 53,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -925,8 +925,9 @@
           "kind": "data",
           "name": "ComplVA",
           "signature": "VA -> AP -> VP",
-          "status": "partial",
-          "method": "mkComplVA"
+          "status": "implemented",
+          "method": "mkComplVA",
+          "evidence": "Typed VA frame requires an AP complement in instrumental case; mkComplVA delegates to mkVP, whose validation checks the frame, and realizeVerbPhrase dispatches AP complements through realizeAP using the frame case."
         },
         {
           "kind": "data",
@@ -956,29 +957,33 @@
           "kind": "data",
           "name": "SlashV2V",
           "signature": "V2V -> VP -> VPSlash",
-          "status": "partial",
-          "method": "mkSlashV2V"
+          "status": "implemented",
+          "method": "mkSlashV2V",
+          "evidence": "The V2V slash bridge stores the infinitive VP and leaves the NP object gap; ComplSlash inserts the NP at gapIndex, and realizeVerbPhrase realizes the VP complement in infinitive mood."
         },
         {
           "kind": "data",
           "name": "SlashV2S",
           "signature": "V2S -> S -> VPSlash",
-          "status": "partial",
-          "method": "mkSlashV2S"
+          "status": "implemented",
+          "method": "mkSlashV2S",
+          "evidence": "The V2S slash bridge stores the finite S complement and leaves the NP object gap; ComplSlash restores the NP argument position and realizeVerbPhrase realizes the S complement with its conjunction."
         },
         {
           "kind": "data",
           "name": "SlashV2Q",
           "signature": "V2Q -> QS -> VPSlash",
-          "status": "partial",
-          "method": "mkSlashV2Q"
+          "status": "implemented",
+          "method": "mkSlashV2Q",
+          "evidence": "The V2Q slash bridge stores the QS complement and leaves the NP object gap; ComplSlash restores the NP argument position and realizeVerbPhrase realizes the embedded question."
         },
         {
           "kind": "data",
           "name": "SlashV2A",
           "signature": "V2A -> AP -> VPSlash",
-          "status": "partial",
-          "method": "mkSlashV2A"
+          "status": "implemented",
+          "method": "mkSlashV2A",
+          "evidence": "The V2A slash bridge stores the AP predicative complement and leaves the NP object gap; ComplSlash restores the object position and realizeVerbPhrase realizes AP with the frame's instrumental case."
         },
         {
           "kind": "data",
@@ -992,8 +997,9 @@
           "kind": "data",
           "name": "SlashVV",
           "signature": "VV -> VPSlash -> VPSlash",
-          "status": "partial",
-          "method": "mkSlashVV"
+          "status": "implemented",
+          "method": "mkSlashVV",
+          "evidence": "The modal slash bridge retains the embedded VPSlash; ComplSlash recursively fills the embedded gap, wraps the result as the VV infinitive complement, and realizeVerbPhrase realizes the nested VP in infinitive mood."
         },
         {
           "kind": "data",

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 106,
+  "version": 107,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -143,14 +143,14 @@
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
       "total": 15,
-      "implemented": 15,
-      "partial": 0,
+      "implemented": 2,
+      "partial": 13,
       "missing": 0
     },
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 43,
       "lexiconEntries": 104,
-      "lexiconVersion": 36,
+      "lexiconVersion": 37,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -196,7 +196,7 @@
         "gerund adjuncts are rejected in impersonal clauses and supported with generic or imperative implicit subjects",
         "explicit active-past and passive-present participle lemma overrides"
       ],
-      "adjectiveEntriesWithExplicitDegreeForms": 12,
+      "adjectiveEntriesWithExplicitDegreeForms": 15,
       "adjectiveDegreeParadigmVersion": 1,
       "adjectiveDegreeTypes": [
         "comparative",
@@ -215,9 +215,16 @@
         "validated lexical full-form keys for animacy-specific accusative variants",
         "explicit possessive adjective paradigms (-ин, -ов) and soft possessive -ий adjectives",
         "animate/inanimate accusative variants for singular and plural adjective agreement",
-        "full lexical form indexing preserves possessive stem alternations"
+        "full lexical form indexing preserves possessive stem alternations",
+        "explicit short neuter forms license PositAdvAdj/PositAdAAdj adverb derivation and separate derived-adverb analysis"
       ],
-      "adjectiveEntriesTotal": 29
+      "adjectiveEntriesTotal": 29,
+      "adverbDerivation": {
+        "licensedAdjectiveEntries": 15,
+        "totalAdjectiveEntries": 29,
+        "method": "explicit short neuter form only",
+        "derivedReadingIndexed": true
+      }
     }
   },
   "constructorBridge": {
@@ -1065,6 +1072,10 @@
     {
       "version": 104,
       "summary": "Lexical QA correction: normalized the feminine oblique forms of сестрин to сестриной; no coverage status changed."
+    },
+    {
+      "version": 105,
+      "summary": "Adverb derivation now uses one explicit lexical short-neuter path across generation and analysis; singular accusative adjective animacy is consistently enumerated. No mechanism status changed."
     }
   ]
 }

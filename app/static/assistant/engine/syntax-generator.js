@@ -537,22 +537,38 @@
   }
 
   async function realizeRelativeClause(relativeClause, antecedentAgreement = {}) {
+    if (relativeClause?.category === "ConjRS") {
+      const parts = [];
+      for (const member of relativeClause.members || []) {
+        const text = await realizeRelativeClause(member, antecedentAgreement);
+        if (!text) return null;
+        parts.push(text);
+      }
+      return coordinate(parts, relativeClause.conjunction);
+    }
     if (relativeClause?.category === "RS") relativeClause = relativeClause.relativeClause;
     if (relativeClause?.category !== "RCl") return null;
     const grammar = root.russianGrammar;
     if (relativeClause.kind === "relative-clause") {
+      const such = await root.morphologyEngine?.inflect?.("такой", {
+        partOfSpeech: "adjective",
+        case: antecedentAgreement.case || "nominative",
+        number: antecedentAgreement.number || "singular",
+        gender: antecedentAgreement.gender || "masculine",
+        animate: antecedentAgreement.animacy === "animate" || antecedentAgreement.animate === true
+      });
       const clause = await realizeStructure(relativeClause.sourceClause, true);
-      return clause ? "такой, что " + clause : null;
+      return such && clause ? such + ", что " + clause : null;
     }
     const objectFrame = relativeClause.kind === "relative-object" && relativeClause.complementIndex >= 0
       ? relativeClause.predicate.verb.complements[relativeClause.complementIndex] : null;
     const rp = relativeClause.relativePronoun;
     const lemma = rp?.lemma || "который";
+    const relativeCase = rp?.preposition?.grammaticalCase || objectFrame?.case || relativeClause.relativeCase || "nominative";
     const pronoun = relativeClause.kind === "relative-adverbial"
       ? relativeClause.adverb
       : await root.morphologyEngine?.inflect?.(lemma, {
-        partOfSpeech: "adjective",
-        case: objectFrame?.case || relativeClause.relativeCase || "nominative",
+        partOfSpeech: "adjective", case: relativeCase,
         number: antecedentAgreement.number || "singular",
         gender: antecedentAgreement.gender || "masculine",
         animate: antecedentAgreement.animacy === "animate" || antecedentAgreement.animate === true
@@ -560,7 +576,7 @@
     if (!pronoun) return null;
     let relativePrefix = "";
     if (rp?.prefix && rp?.preposition) {
-      const prefix = await grammar.realizeNP(rp.prefix, "genitive");
+      const prefix = await grammar.realizeNP(rp.prefix, antecedentAgreement.case || "nominative");
       if (!prefix) return null;
       relativePrefix = [prefix, rp.preposition.text, pronoun].join(" ");
     } else if (relativeClause.preposition) {
@@ -571,15 +587,13 @@
     const subject = relativeClause.kind === "relative-subject"
       ? relativePrefix : await grammar.realizeNP(relativeClause.subject, "nominative");
     if (!subject) return null;
-    const agreement = relativeClause.kind === "relative-subject"
-      ? antecedentAgreement : relativeClause.subject.agreement;
+    const agreement = relativeClause.kind === "relative-subject" ? antecedentAgreement : relativeClause.subject.agreement;
     const predicateStructure = relativeClause.kind === "relative-object" && relativeClause.complementIndex >= 0
       ? { ...relativeClause.predicate, complements: relativeClause.predicate.complements.map((item, index) => index === relativeClause.complementIndex ? null : item) }
       : relativeClause.predicate;
     const predicate = await realizeVerbPhrase(predicateStructure, agreement);
     if (!predicate) return null;
     if (relativeClause.kind === "relative-subject") return [relativePrefix, predicate].filter(Boolean).join(" ");
-    if (relativeClause.kind === "relative-object") return [relativePrefix, subject, predicate].filter(Boolean).join(" ");
     return [relativePrefix, subject, predicate].filter(Boolean).join(" ");
   }
 

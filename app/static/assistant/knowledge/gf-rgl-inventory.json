@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 73,
+  "version": 74,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -2034,8 +2034,9 @@
           "kind": "fun",
           "name": "RelCl",
           "signature": "Cl -> RCl",
-          "status": "partial",
-          "method": "mkRelCl"
+          "status": "implemented",
+          "method": "mkRelCl",
+          "evidence": "Matches Russian RGL RelCl: agreement-inflected такой + comma + что + embedded clause; antecedent case/gender/number/animacy is passed from the containing NP."
         },
         {
           "kind": "fun",
@@ -2065,8 +2066,9 @@
           "kind": "fun",
           "name": "FunRP",
           "signature": "Prep -> NP -> RP -> RP",
-          "status": "partial",
-          "method": "mkFunRP"
+          "status": "implemented",
+          "method": "mkFunRP",
+          "evidence": "Matches Russian RGL FunRP: the prefix NP is realized in the antecedent case, then the preposition and relative pronoun in the preposition's governed case."
         }
       ],
       "nativeStatus": "partial",
@@ -2092,8 +2094,9 @@
           "kind": "fun",
           "name": "ConjRS",
           "signature": "Conj -> ListRS -> RS",
-          "status": "partial",
-          "method": "mkConjRS"
+          "status": "implemented",
+          "method": "mkConjRS",
+          "evidence": "ConjRS recursively realizes each relative clause with the containing antecedent's gender, number, case and animacy, then applies the selected simple/correlative conjunction."
         },
         {
           "kind": "fun",

@@ -2164,7 +2164,7 @@
         result += (modifier.extended ? ", " : " ") + text;
       }
       for (const relativeClause of np.relativeClauses || []) {
-        const text = await root.syntaxGenerator?.realizeRelativeClause(relativeClause, { ...(np.agreement || {}), animacy: np.animate ? "animate" : "inanimate" });
+        const text = await root.syntaxGenerator?.realizeRelativeClause(relativeClause, { ...(np.agreement || {}), animacy: np.animate ? "animate" : "inanimate", case: targetCase });
         if (!text) return null;
         result += ", " + text;
       }
@@ -2315,7 +2315,7 @@
       realized += ", " + text;
     }
     for (const relativeClause of np.cn?.relativeClauses || []) {
-      const text = await root.syntaxGenerator?.realizeRelativeClause(relativeClause, { ...(np.agreement || {}), animacy: np.animate ? "animate" : "inanimate" });
+      const text = await root.syntaxGenerator?.realizeRelativeClause(relativeClause, { ...(np.agreement || {}), animacy: np.animate ? "animate" : "inanimate", case: targetCase });
       if (!text) return null;
       realized += ", " + text;
     }

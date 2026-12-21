@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 187,
+  "version": 188,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 137,
-      "partial": 5,
+      "implemented": 140,
+      "partial": 2,
       "missing": 0,
-      "weightedPercent": 98.24
+      "weightedPercent": 99.3
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1440,6 +1440,10 @@
     {
       "version": 172,
       "summary": "Promoted participle formation after all current verbs had aspect and licensed active/passive participle data; mechanism ratio now 137/142."
+    },
+    {
+      "version": 173,
+      "summary": "Promoted finite tense/aspect/polarity, UseQCl and UseRCl after completing anteriority for lexical, modal, copular and existential finite predicates; mechanism ratio now 140/142."
     }
   ]
 }

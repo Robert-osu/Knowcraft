@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 125,
+  "version": 126,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1175,6 +1175,10 @@
     {
       "version": 120,
       "summary": "Promoted explicit proper-name case tables after validation and conservative productive given-name/surname patterns; mechanism ratio now 98/142."
+    },
+    {
+      "version": 120,
+      "correction": "Corrected -ев surname stem handling and added explicit irregular forms for Павел, Лев and Пётр; mechanism counts unchanged."
     }
   ]
 }

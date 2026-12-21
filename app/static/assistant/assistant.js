@@ -496,6 +496,7 @@
       responseDecision: responsePlan.decision,
       responseDecisionReason: responsePlan.reason,
       responseEpistemicStatus: responsePlan.epistemicStatus,
+      epistemicAssessment: responsePlan.epistemicAssessment || null,
       answerGenerationMethod: answer.generationMethod || result?.method || null,
       answerQuestionType: answer.questionType || null,
       factProvenance: answer.factProvenance || [],

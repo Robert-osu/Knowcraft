@@ -906,6 +906,12 @@
         requirements: {}, history: [], evidence_count: 1,
         distinct_declared_source_groups: 1, independence_status: "unverified"
       };
+      let evidenceQuality = null;
+      try {
+        evidenceQuality = await root.knowledgeService.loadFactEvidenceQuality(prompt.target_fact_id);
+      } catch (qualityError) {
+        console.warn("[Knowcraft assistant] Evidence quality profile unavailable:", qualityError);
+      }
       const aggregateRequirements = Object.entries(evidenceSummary.requirements || {});
       const crossSourceConflicts = aggregateRequirements
         .filter(([, item]) => item.status === "cross_source_conflict").map(([name]) => name);
@@ -932,6 +938,8 @@
           stanceConflict,
           graphEvidenceSummary: evidenceSummary.graph_evidence_summary || null,
           graphEvidenceConflict,
+          evidenceQuality: evidenceQuality?.quality || null,
+          evidenceQualityRecords: evidenceQuality?.records || [],
           history: evidenceSummary.history,
           conclusionPromoted: false
         }
@@ -963,8 +971,15 @@
           ? "В истории одного и того же источника есть несовпадающие ответы по требованиям: "
             + singleSourceInconsistencies.join("; ") + ". "
           : "")
+        + (evidenceQuality?.quality
+          ? "Профили качества заполнены для "
+            + evidenceQuality.quality.profiled_records + " из "
+            + evidenceQuality.quality.assessed_records
+            + " свидетельств; остальные имеют неполные исходные данные. "
+          : "")
         + "История ответов сохранена. Независимость источников пока не установлена; "
-        + "это сопоставление свидетельств, а не проверка фактов. Статус вывода не изменён.");
+        + "качество происхождения, прямоты и метода учитывается отдельно от согласия источников. "
+        + "Это сопоставление свидетельств, а не проверка фактов. Статус вывода не изменён.");
     } catch (error) {
       console.warn("[Knowcraft assistant] Could not store human verification evidence:", error);
       respond("Не удалось сохранить свидетельство проверки. Сам вывод остался без изменений.");

@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 20;
+  const VERSION = 21;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -288,6 +288,26 @@
           construction: "lexically-licensed-standalone-discourse-act"
         },
         certainty: { level: "high", reasons: ["lexical-communicative-act"] }
+      };
+    }
+
+    if (discourse?.speechAct === "Statement" && discourse.status === "resolved") {
+      return {
+        schema: "knowcraft.intent",
+        version: 1,
+        id: "discourse-response:statement",
+        status: "resolved",
+        action: "generate_communicative_response",
+        predicate: { lemma: "statement", partOfSpeech: "discourse-act" },
+        arguments: [],
+        requiredArguments: [],
+        missingArguments: [],
+        grammar: {
+          status: "built",
+          category: "S",
+          construction: "parsed-declarative-statement"
+        },
+        certainty: { level: "high", reasons: ["parsed-declarative-speech-act"] }
       };
     }
 

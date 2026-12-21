@@ -488,33 +488,94 @@ function mkDet(lemma, options = {}) {
       : mkQuant(forms.masculine, { kind: "possessive", forms });
   }
   function nameForms(text, forms) {
+    if(forms!==undefined&&(!forms||typeof forms!=="object"||Array.isArray(forms)||Object.entries(forms).some(([grammaticalCase,value])=>!CASES.includes(grammaticalCase)||typeof value!=="string"||!value.trim())))return null;
     return Object.freeze({ ...(forms || {}), nominative: forms?.nominative || String(text) });
+  }
+  function inferGivenNameForms(text, sex) {
+    const value=String(text||""),lower=value.toLocaleLowerCase("ru"),forms={};
+    const put=(genitive,dative,accusative,instrumental,prepositional)=>Object.assign(forms,{genitive,dative,accusative,instrumental,prepositional});
+    if(sex==="male"){
+      if(lower.endsWith("ий")){
+        const stem=value.slice(0,-2);put(stem+"ия",stem+"ию",stem+"ия",stem+"ием",stem+"ии");
+      }else if(/(?:ей|ай|яй)$/u.test(lower)){
+        const stem=value.slice(0,-1);put(stem+"я",stem+"ю",stem+"я",stem+"ем",stem+"е");
+      }else if(lower.endsWith("ь")){
+        const stem=value.slice(0,-1);put(stem+"я",stem+"ю",stem+"я",stem+"ем",stem+"е");
+      }else if(lower.endsWith("а")){
+        const stem=value.slice(0,-1),soft=/[гкхжчшщ]$/iu.test(stem),ending=/[жчшщ]$/iu.test(stem)?"ей":"ой";
+        put(stem+(soft?"и":"ы"),stem+"е",stem+"у",stem+ending,stem+"е");
+      }else if(lower.endsWith("я")){
+        const stem=value.slice(0,-1);put(stem+"и",stem+"е",stem+"ю",stem+"ёй",stem+"е");
+      }else if(/[бвгджзйклмнпрстфхцчшщ]$/iu.test(lower)){
+        put(value+"а",value+"у",value+"а",value+"ом",value+"е");
+      }
+    }else{
+      if(lower.endsWith("ия")){
+        const stem=value.slice(0,-2);put(stem+"ии",stem+"ии",stem+"ию",stem+"ией",stem+"ии");
+      }else if(lower.endsWith("я")){
+        const stem=value.slice(0,-1);put(stem+"и",stem+"е",stem+"ю",stem+"ей",stem+"е");
+      }else if(lower.endsWith("а")){
+        const stem=value.slice(0,-1),soft=/[гкхжчшщ]$/iu.test(stem),ending=/[жчшщ]$/iu.test(stem)?"ей":"ой";
+        put(stem+(soft?"и":"ы"),stem+"е",stem+"у",stem+ending,stem+"е");
+      }else if(lower.endsWith("ь")){
+        const stem=value.slice(0,-1);put(stem+"и",stem+"и",value,stem+"ью",stem+"и");
+      }
+    }
+    return forms;
+  }
+  function surnameFormsForSuffix(stem, masculineSuffix, feminineSuffix, pluralSuffix, masculineCase, feminineCase) {
+    const male={nominative:stem+masculineSuffix,genitive:masculineCase.genitive,dative:masculineCase.dative,accusative:masculineCase.accusative,instrumental:masculineCase.instrumental,prepositional:masculineCase.prepositional};
+    const female={nominative:stem+feminineSuffix,genitive:feminineCase.genitive,dative:feminineCase.dative,accusative:feminineCase.accusative,instrumental:feminineCase.instrumental,prepositional:feminineCase.prepositional};
+    const plural={nominative:stem+pluralSuffix,genitive:stem+"ых",dative:stem+"ым",accusative:stem+"ых",instrumental:stem+"ыми",prepositional:stem+"ых"};
+    return{male,female,plural};
+  }
+  function inferSurnameForms(text) {
+    const value=String(text||""),lower=value.toLocaleLowerCase("ru");
+    if(/(?:ко|енко|их|ых)$/u.test(lower))return{male:{},female:{},plural:{}};
+    if(/(?:ов|ев|ин|ын)$/u.test(lower)){
+      const suffix=lower.slice(-2),stem=value.slice(0,-2),pluralSuffix=suffix==="ов"?"овы":suffix==="ев"?"евы":suffix==="ин"?"ины":"ыны";
+      const maleCase={genitive:stem+"а",dative:stem+"у",accusative:stem+"а",instrumental:stem+"ым",prepositional:stem+"е"};
+      const femaleStem=value,femaleCase={genitive:femaleStem+"ой",dative:femaleStem+"ой",accusative:femaleStem+"у",instrumental:femaleStem+"ой",prepositional:femaleStem+"ой"};
+      const plural={nominative:stem+pluralSuffix,genitive:stem+pluralSuffix.slice(0,-1)+"ых",dative:stem+pluralSuffix.slice(0,-1)+"ым",accusative:stem+pluralSuffix.slice(0,-1)+"ых",instrumental:stem+pluralSuffix.slice(0,-1)+"ыми",prepositional:stem+pluralSuffix.slice(0,-1)+"ых"};
+      return{male:{nominative:value,...maleCase},female:{nominative:value+"а",...femaleCase},plural};
+    }
+    if(lower.endsWith("ский")||lower.endsWith("цкий")){
+      const stem=value.slice(0,-2),femaleStem=stem;
+      return{male:{nominative:value,genitive:stem+"ого",dative:stem+"ому",accusative:stem+"ого",instrumental:stem+"им",prepositional:stem+"ом"},female:{nominative:femaleStem+"ая",genitive:femaleStem+"ой",dative:femaleStem+"ой",accusative:femaleStem+"ую",instrumental:femaleStem+"ой",prepositional:femaleStem+"ой"},plural:{nominative:stem+"ие",genitive:stem+"их",dative:stem+"им",accusative:stem+"их",instrumental:stem+"ими",prepositional:stem+"их"}};
+    }
+    if(lower.endsWith("ой")||lower.endsWith("ый")){
+      const ending=lower.endsWith("ой")?"ой":"ый",stem=value.slice(0,-2),femaleStem=stem;
+      return{male:{nominative:value,genitive:stem+"ого",dative:stem+"ому",accusative:stem+"ого",instrumental:stem+"ым",prepositional:stem+"ом"},female:{nominative:femaleStem+"ая",genitive:femaleStem+"ой",dative:femaleStem+"ой",accusative:femaleStem+"ую",instrumental:femaleStem+"ой",prepositional:femaleStem+"ой"},plural:{nominative:stem+"ые",genitive:stem+"ых",dative:stem+"ым",accusative:stem+"ых",instrumental:stem+"ыми",prepositional:stem+"ых"}};
+    }
+    if(lower.endsWith("ий")){
+      const stem=value.slice(0,-2);
+      return{male:{nominative:value,genitive:stem+"его",dative:stem+"ему",accusative:stem+"его",instrumental:stem+"им",prepositional:stem+"ем"},female:{nominative:stem+"яя",genitive:stem+"ей",dative:stem+"ей",accusative:stem+"юю",instrumental:stem+"ей",prepositional:stem+"ей"},plural:{nominative:stem+"ие",genitive:stem+"их",dative:stem+"им",accusative:stem+"их",instrumental:stem+"ими",prepositional:stem+"их"}};
+    }
+    return{male:{},female:{},plural:{}};
   }
   function mkGN(text, options = {}) {
     if (!text) return null;
     const sex = options.sex || (options.gender === "feminine" ? "female" : "male");
     if (!["male", "female"].includes(sex)) return null;
-    return node("GN", { text: String(text), sex, gender: sex === "female" ? "feminine" : "masculine", forms: nameForms(text, options.forms) });
+    const forms=nameForms(text,{...inferGivenNameForms(text,sex),...(options.forms||{})});
+    return forms?node("GN",{text:String(text),sex,gender:sex==="female"?"feminine":"masculine",forms}):null;
   }
   function mkSN(text, options = {}) {
     if (!text) return null;
-    return node("SN", {
-      text: String(text),
-      maleForms: nameForms(text, options.maleForms || options.forms?.male),
-      femaleForms: nameForms(text, options.femaleForms || options.forms?.female),
-      pluralForms: nameForms(text, options.pluralForms || options.forms?.plural)
-    });
+    const inferred=inferSurnameForms(text);
+    const maleForms=nameForms(text,{...inferred.male,...(options.maleForms||options.forms?.male||{})});
+    const femaleForms=nameForms(text,{...inferred.female,...(options.femaleForms||options.forms?.female||{})});
+    const pluralForms=nameForms(text,{...inferred.plural,...(options.pluralForms||options.forms?.plural||{})});
+    if(!maleForms||!femaleForms||!pluralForms)return null;
+    return node("SN",{text:String(text),maleForms,femaleForms,pluralForms});
   }
   function mkLN(text, options = {}) {
     if (!text) return null;
     const gender = options.gender || "masculine", number = options.number || "singular";
     if (!["masculine", "feminine", "neuter"].includes(gender) || !["singular", "plural"].includes(number)) return null;
-    return node("LN", {
-      text: String(text), forms: nameForms(text, options.forms),
-      complementCase: options.complementCase || options.case || "prepositional",
-      preposition: options.preposition || "в",
-      gender, number, animate: Boolean(options.animate)
-    });
+    const forms=nameForms(text,options.forms);
+    if(!forms)return null;
+    return node("LN",{text:String(text),forms,complementCase:options.complementCase||options.case||"prepositional",preposition:options.preposition||"в",gender,number,animate:Boolean(options.animate)});
   }
   function mkGivenName(givenName) {
     if (givenName?.category !== "GN") return null;
@@ -580,7 +641,9 @@ function mkDet(lemma, options = {}) {
 
   function mkPN(text, options = {}) {
     if (!text) return null;
-    return node("PN", { text: String(text), gender: options.gender || "masculine", number: options.number || "singular", animate: Boolean(options.animate), forms: options.forms ? Object.freeze({ ...options.forms }) : null });
+    const forms=options.forms?nameForms(text,options.forms):null;
+    if(options.forms&&!forms)return null;
+    return node("PN",{text:String(text),gender:options.gender||"masculine",number:options.number||"singular",animate:Boolean(options.animate),forms});
   }
   function mkUsePN(properName) {
     return properName?.category === "PN" ? node("NP", { properName, text: properName.text, grammaticalCase: "nominative", caseExplicit: false, agreement: normalizeFeatures({ person: 3, number: properName.number, gender: properName.gender }), animate: properName.animate }) : null;

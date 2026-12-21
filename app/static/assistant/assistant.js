@@ -902,6 +902,13 @@
         .filter(([, item]) => item.status === "reported_conflict").map(([name]) => name);
       const unknown = Object.entries(requirementAssessment)
         .filter(([, item]) => item.status === "unknown").map(([name]) => name);
+      const evidenceSummary = result.evidence_summary
+        || await root.knowledgeService.loadVerificationEvidenceSummary(prompt.target_fact_id);
+      const aggregateRequirements = Object.entries(evidenceSummary.requirements || {});
+      const crossSourceConflicts = aggregateRequirements
+        .filter(([, item]) => item.status === "cross_source_conflict").map(([name]) => name);
+      const singleSourceInconsistencies = aggregateRequirements
+        .filter(([, item]) => item.status === "single_source_inconsistency").map(([name]) => name);
       updateDiagnostic({
         humanVerification: {
           promptId: prompt.id,
@@ -909,6 +916,13 @@
           stance,
           evidenceStatus: result.status,
           requirementAssessment,
+          aggregateRequirements: evidenceSummary.requirements,
+          evidenceCount: evidenceSummary.evidence_count,
+          distinctDeclaredSourceGroups: evidenceSummary.distinct_declared_source_groups,
+          independenceStatus: evidenceSummary.independence_status,
+          crossSourceConflicts,
+          singleSourceInconsistencies,
+          history: evidenceSummary.history,
           conclusionPromoted: false
         }
       });
@@ -919,7 +933,16 @@
       ].filter(Boolean).join(" ");
       respond("Спасибо. Я сохранила ответ как отдельное неподтверждённое свидетельство. "
         + (summary ? summary + " " : "")
-        + "Это предварительное сопоставление формулировок, а не проверка фактов; статус вывода не изменён.");
+        + (crossSourceConflicts.length
+          ? "Между заявленными источниками расходятся сведения по требованиям: "
+            + crossSourceConflicts.join("; ") + ". "
+          : "")
+        + (singleSourceInconsistencies.length
+          ? "В истории одного и того же источника есть несовпадающие ответы по требованиям: "
+            + singleSourceInconsistencies.join("; ") + ". "
+          : "")
+        + "История ответов сохранена. Независимость источников пока не установлена; "
+        + "это сопоставление свидетельств, а не проверка фактов. Статус вывода не изменён.");
     } catch (error) {
       console.warn("[Knowcraft assistant] Could not store human verification evidence:", error);
       respond("Не удалось сохранить свидетельство проверки. Сам вывод остался без изменений.");

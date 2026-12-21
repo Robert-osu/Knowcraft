@@ -107,23 +107,21 @@
     const value = String(text || "").trim();
     if (!value) return "";
     const status = epistemic.status;
-    if (status === "hypothesis" || epistemic.validHypothesisCount > 0) {
-      return /^(?:возможно|вероятно|предположительно|одна из версий|возможное объяснение|есть несколько альтернативных гипотез)\b/iu.test(value)
-        ? value : "Возможно, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
+    let framed = value;
+    if ((status === "hypothesis" || epistemic.validHypothesisCount > 0)
+      && !/^(?:возможно|вероятно|предположительно|одна из версий|возможное объяснение|есть несколько альтернативных гипотез)\\b/iu.test(value)) {
+      framed = "Возможно, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
+    } else if ((status === "conflicting" || epistemic.hasConflictGrounding)
+      && !/^(?:есть противоречивые сведения|свидетельства расходятся)\\b/iu.test(value)) {
+      framed = "Есть противоречивые сведения: " + value;
+    } else if ((epistemic.hasPartialGrounding || epistemic.unknownParts > 0)
+      && !/^(?:известна часть|при этом известно|точно известно)\\b/iu.test(value)) {
+      framed = "Известна часть сведений: " + value;
+    } else if (status === "supported"
+      && !/^(?:судя по|имеющиеся сведения|несколько свидетельств)\\b/iu.test(value)) {
+      framed = "Судя по имеющимся сведениям, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
     }
-    if (status === "conflicting" || epistemic.hasConflictGrounding) {
-      return /^(?:есть противоречивые сведения|свидетельства расходятся)\b/iu.test(value)
-        ? value : "Есть противоречивые сведения: " + value;
-    }
-    if (epistemic.hasPartialGrounding || epistemic.unknownParts > 0) {
-      return /^(?:известна часть|при этом известно|точно известно)\b/iu.test(value)
-        ? value : "Известна часть сведений: " + value;
-    }
-    if (status === "supported") {
-      return /^(?:судя по|имеющиеся сведения|несколько свидетельств)\b/iu.test(value)
-        ? value : "Судя по имеющимся сведениям, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
-    }
-    return value + describeEvidenceQuality(evidenceQuality);
+    return framed + describeEvidenceQuality(evidenceQuality);
   }
 
   function plan(result, options = {}) {

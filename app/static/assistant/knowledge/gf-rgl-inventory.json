@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 169,
+  "version": 170,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3499,7 +3499,7 @@
       "id": "noun-stress-patterns",
       "label": "Ударение и акцентные типы склонения",
       "status": "partial",
-      "evidence": "morphology-engine.js supports a bounded set of explicit GF stressSchema patterns and selects stressed/unstressed endings; complete InflectionRus stress-schema coverage and lexical annotations remain incomplete."
+      "evidence": "morphology-engine.js supports a bounded set of explicit GF stressSchema patterns and selects stressed/unstressed endings; complete InflectionRus stress-schema coverage and lexical annotations remain incomplete. Package 167: all 13 GF StressSchema identifiers are now accepted and mapped to exact ending-stress sets (A/A'/C'/C'' are all-stem-stressed; B/B'/C/D/D'/E/F/F'/F'' use their GF case sets). Per-case stressed/unstressed endings and alternate stems are validated and applied."
     },
     {
       "id": "adjective-agreement",
@@ -5202,6 +5202,17 @@
       "summary": "Extended the conservative anteriority mapping to finite copula-only and copular-complement VPs, including already/not-yet polarity and present→past mapping.",
       "limitations": [
         "Modal anteriority and anteriority in imperative/infinitive remain unsupported; not all tense/aspect combinations are complete."
+      ]
+    },
+    {
+      "version": 167,
+      "modules": [
+        "Noun stress schemas",
+        "GF StressSchema compatibility"
+      ],
+      "summary": "Completed the full GF StressSchema identifier table, adding A, A', C' and C'' as explicit all-unstressed-ending patterns; existing B/B'/C/D/D'/E/F/F'/F'' case sets remain exact.",
+      "limitations": [
+        "Lexical stressSchema, endingVariants and stemAlternations annotations are still sparse in the current noun lexicon; unsupported mobile-stress lexemes must be explicitly annotated."
       ]
     }
   ]

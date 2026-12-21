@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 244,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=134",
+  "version": 245,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=135",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -135,9 +135,9 @@
       "missing": 0
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 124,
+      "entriesWithExplicitParadigms": 138,
       "lexiconEntries": 175,
-      "lexiconVersion": 66,
+      "lexiconVersion": 67,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -1719,6 +1719,16 @@
       "limitations": [
         "Mechanism remains partial; stress annotations do not produce accented output."
       ]
+    },
+    {
+      "version": 226,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Extended noun stress annotations for 18 lexical entries; inventory B for инвентарь, A for remaining entries.",
+      "limitations": [
+        "Лес and год remain unannotated pending mobile-stress and variant analysis. No mechanism promotion."
+      ]
     }
   ],
   "auditCorrections": [
@@ -1777,6 +1787,10 @@
     {
       "version": 204,
       "summary": "Package 225: six dictionary-backed noun stress annotations; mechanism coverage remains 140/142 (99.30% weighted)."
+    },
+    {
+      "version": 205,
+      "summary": "Package 226 extends noun stress annotations; mechanism coverage remains 140/142 (99.30% weighted)."
     }
   ]
 }

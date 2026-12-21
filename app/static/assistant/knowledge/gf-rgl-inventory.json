@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 124,
+  "version": 125,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3474,8 +3474,8 @@
     {
       "id": "noun-declension-core-cases",
       "label": "Склонение существительных в шести основных падежах",
-      "status": "partial",
-      "evidence": "morphology-engine.js; русский слой GF ResRus/ParadigmsRus"
+      "status": "implemented",
+      "evidence": "All 48 current noun lexemes have explicit gender, animacy and one of seven validated declension classes or an explicit paradigm. morphology-engine.js generates all six core cases in singular/plural, indexes the same forms in featuresForForm/analyzeWord, and selects animate/inanimate accusative endings from lexical animacy; irregular minor cases/stem alternations remain separate."
     },
     {
       "id": "noun-minor-cases",
@@ -3487,7 +3487,7 @@
       "id": "noun-gender-number-animacy",
       "label": "Род, число и одушевлённость с влиянием на согласование",
       "status": "implemented",
-      "evidence": "All 46 noun lexemes declare validated gender and explicit animacy; morphology-engine.js uses lexical animacy for singular/plural accusative generation and exposes it in featuresForForm and analyzeWord. Number restrictions are validated and applied before inflection; NP agreement receives the same metadata."
+      "evidence": "All 48 current noun lexemes declare gender and animate=true/false; mkNP and realizeNP propagate number, gender and animacy into adjective/determiner agreement, while morphology-engine.js uses lexical animacy for accusative singular/plural and preserves it in analysis features."
     },
     {
       "id": "noun-stem-alternations",
@@ -4848,6 +4848,17 @@
       "summary": "Promoted AP agreement after all 43 adjective lexemes had full paradigms and realizeAP used the same gender/number/case/animacy frame as the morphology engine.",
       "limitations": [
         "The lexicon is finite; new adjective entries must provide a valid paradigm or a supported productive class."
+      ]
+    },
+    {
+      "version": 136,
+      "modules": [
+        "Noun declension",
+        "Noun agreement features"
+      ],
+      "summary": "Promoted core noun declension and gender/number/animacy after all 48 current noun lexemes had validated class, gender and animacy metadata; six core cases are generated and analyzed through the same path.",
+      "limitations": [
+        "Irregular stem alternations, stress classes and minor locative/partitive/vocative forms remain separately partial."
       ]
     }
   ]

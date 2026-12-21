@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 119,
+  "version": 120,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -202,7 +202,7 @@
         "derived participle and gerund features exposed through featuresForForm",
         "explicit active-past, passive-past full/short and perfective gerund overrides for six verbs"
       ],
-      "adjectiveEntriesWithExplicitDegreeForms": 15,
+      "adjectiveEntriesWithExplicitDegreeForms": 12,
       "adjectiveDegreeParadigmVersion": 1,
       "adjectiveDegreeTypes": [
         "comparative",
@@ -247,7 +247,9 @@
       ],
       "nounEntriesTotal": 46,
       "nounEntriesWithExplicitAnimacy": 46,
-      "adjectiveEntriesWithShortForms": 16
+      "adjectiveEntriesWithShortForms": 16,
+      "adjectiveEntriesWithComparisonForms": 15,
+      "regularEeComparativeEntries": 3
     }
   },
   "constructorBridge": {
@@ -1147,6 +1149,10 @@
     {
       "version": 116,
       "summary": "Promoted adjective comparison after licensed regular comparative derivation and analytic superlative realization were integrated; mechanism ratio now 87/142."
+    },
+    {
+      "version": 116,
+      "correction": "Separated 12 explicit irregular/lexical degree paradigms from 3 metadata-licensed regular -ее entries; combined comparison-capable lexemes=15."
     }
   ]
 }

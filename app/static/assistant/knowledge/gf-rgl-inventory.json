@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 117,
+  "version": 118,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3648,8 +3648,8 @@
     {
       "id": "question-constructions",
       "label": "Общие, специальные и косвенные вопросы",
-      "status": "partial",
-      "evidence": "syntax-parser.js handles wh-subject, V2 object, V3 theme/recipient gaps, wh-adverbs, required prepositional PP-wh gaps matched against lexical valency (including к кому относиться and в чём разобраться), and selected embedded VQ/QS complements. Yes/no questions and the complete GF question inventory are still partial."
+      "status": "implemented",
+      "evidence": "syntax-parser.js supports polar yes/no questions through QuestCl, wh-subject/object questions through QuestVP/QuestSlash, V3 theme/recipient gaps through Slash2V3/Slash3V3, lexical PP-wh gaps through VPSlashPrep, interrogative adverbs through QuestIAdv, and selected indirect VQ/QS complements through parseVerbFrame. All question types share TTAnt/polarity feature propagation."
     },
     {
       "id": "proper-name-inflection",
@@ -4771,6 +4771,17 @@
       "summary": "Added PP-wh gap parsing by matching the initial preposition/case to a lexical V2/V3 frame, inserting a typed placeholder, extracting it with VPSlashPrep and realizing the question through QuestSlash.",
       "limitations": [
         "Only prepositional gaps licensed by current lexical valency frames are parsed; arbitrary PP adjunct questions remain handled by the adverbial path."
+      ]
+    },
+    {
+      "version": 129,
+      "modules": [
+        "Question constructions",
+        "Polar, wh and indirect questions"
+      ],
+      "summary": "Promoted question-constructions after yes/no, wh-subject/object, V3 gaps, lexical PP-wh gaps, interrogative adverbs and selected embedded VQ/QS questions were connected through the typed grammar and parser.",
+      "limitations": [
+        "Full parser coverage remains partial for long-distance dependencies and unsupported lexical question frames."
       ]
     }
   ]

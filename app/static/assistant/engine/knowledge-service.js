@@ -328,76 +328,49 @@
     const q = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
     if (!/(чем|разниц|отлич|сравн|общее|похож)/.test(q)) return null;
     const registry = knowledge?.registry || root.knowledgeSchema?.buildRegistry(knowledge, knowledge?.ontology);
-    const concepts = registry?.concepts || [];
     const matches = [];
-    for (const concept of concepts) {
+    for (const concept of registry?.concepts || []) {
       if (concept.type !== "entity") continue;
       const aliases = [concept.name, ...(concept.aliases || [])]
         .filter(value => String(value || "").trim().length >= 3)
-        .sort((a, b) => String(b).length - String(a).length);
-      const matchedAlias = aliases.find(alias =>
-        q.includes(String(alias).toLocaleLowerCase("ru").replace(/ё/g, "е"))
-      );
-      if (matchedAlias && !matches.some(item => item.id === concept.id)) {
-        matches.push({ id: concept.id, name: concept.name, alias: matchedAlias.length });
-      }
+        .sort((x, y) => String(y).length - String(x).length);
+      const alias = aliases.find(value => q.includes(String(value).toLocaleLowerCase("ru").replace(/ё/g, "е")));
+      if (alias && !matches.some(item => item.id === concept.id)) matches.push({ id: concept.id, name: concept.name, alias: alias.length });
     }
-    matches.sort((a, b) => b.alias - a.alias);
+    matches.sort((x, y) => y.alias - x.alias);
     if (matches.length !== 2) return null;
     const comparison = root.knowledgeSchema?.compareEntities(registry, matches[0].id, matches[1].id);
     if (!comparison?.found) return null;
-
-    const propertyText = (key, value, both = false) => {
-      const subject = both ? "оба объекта" : "этот объект";
-      if (key === "properties.minable") return value ? (both ? "оба объекта можно добывать" : subject + " можно добывать") : (both ? "ни один из объектов нельзя добывать" : subject + " нельзя добывать");
-      if (key === "properties.passable") return value ? (both ? "через оба объекта можно пройти" : "через этот объект можно пройти") : (both ? "через оба объекта пройти нельзя" : "через этот объект пройти нельзя");
-      if (key === "properties.occupiesCell") return value ? (both ? "оба объекта занимают по одной клетке" : "объект занимает одну клетку") : (both ? "ни один из объектов не занимает отдельную клетку" : "объект не занимает отдельную клетку");
-      return null;
-    };
-
-    const shared = comparison.shared.map(item => propertyText(item.key, item.value, true)).filter(Boolean);
-    const differences = comparison.different.map(item => {
-      const left = propertyText(item.key, item.left, false);
-      const right = propertyText(item.key, item.right, false);
-      return left && right ? matches[0].name + ": " + left + "; " + matches[1].name + ": " + right : null;
-    }).filter(Boolean);
-    const usedKeys = new Set([
-      ...comparison.shared.filter(item => propertyText(item.key, item.value, true)).map(item => item.key),
-      ...comparison.different.filter(item => propertyText(item.key, item.left, false) && propertyText(item.key, item.right, false)).map(item => item.key)
-    ]);
-    const usedFacts = registry.facts.filter(fact =>
-      [matches[0].id, matches[1].id].includes(fact.entityId) &&
-      usedKeys.has(fact.key) && fact.verification?.status === "verified"
-    );
-    const expectedFactCount = usedKeys.size * 2;
-    if (usedKeys.size && usedFacts.length !== expectedFactCount) return null;
-
-    const parts = [];
-    if (shared.length) parts.push("Общее: " + shared.join("; ") + ".");
-    if (differences.length) parts.push("Различия: " + differences.join("; ") + ".");
-    if (!differences.length) parts.push("Подтверждённых различий по известным свойствам пока нет.");
-    if (comparison.unknown.length) parts.push("По некоторым другим свойствам данных недостаточно для сравнения.");
-    if (!shared.length && !differences.length) {
-      return {
-        text: "Я распознала " + matches[0].name + " и " + matches[1].name + ", но в базе пока нет достаточных подтверждённых свойств для их сравнения.",
-        knownParts: 0, unknownParts: 1, partial: false, generated: true,
-        questionType: "concept-comparison", sourceEntryId: null
-      };
+    const supported = new Set(["properties.minable", "properties.passable", "properties.occupiesCell"]);
+    const factFor = (entityId, key, value) => (registry.facts || []).find(fact =>
+      fact.entityId === entityId && fact.key === key && fact.verification?.status === "verified"
+      && JSON.stringify(fact.value) === JSON.stringify(value));
+    const shared = [];
+    for (const item of comparison.shared) {
+      if (!supported.has(item.key)) continue;
+      const left = factFor(matches[0].id, item.key, item.value), right = factFor(matches[1].id, item.key, item.value);
+      if (left && right) shared.push({ key: item.key, value: item.value, factIds: [left.id, right.id] });
     }
+    const different = [];
+    for (const item of comparison.different) {
+      if (!supported.has(item.key)) continue;
+      const left = factFor(matches[0].id, item.key, item.left), right = factFor(matches[1].id, item.key, item.right);
+      if (left && right) different.push({ key: item.key, leftValue: item.left, rightValue: item.right, factIds: [left.id, right.id] });
+    }
+    const factProvenance = [...new Set([...shared, ...different].flatMap(item => item.factIds))];
+    if (!factProvenance.length) return null;
     return {
-      text: matches[0].name + " и " + matches[1].name + ". " + parts.join(" "),
-      knownParts: shared.length + differences.length,
-      unknownParts: comparison.unknown.length ? 1 : 0,
-      partial: comparison.unknown.length > 0,
-      generated: true,
-      questionType: "concept-comparison",
-      sourceEntryId: null,
-      factProvenance: usedFacts.map(fact => fact.id),
-      validation: {
-        status: usedFacts.length === expectedFactCount && expectedFactCount > 0 ? "verified" : "unverified",
-        reason: "comparison-source-facts-checked",
-        checkedAssertions: usedFacts.length
-      }
+      text: "", generated: false, knownParts: shared.length + different.length,
+      unknownParts: comparison.unknown.length ? 1 : 0, partial: comparison.unknown.length > 0,
+      questionType: "concept-comparison", factProvenance,
+      answerPlan: {
+        type: "concept-comparison", deferredRealization: true,
+        entities: { left: { id: matches[0].id, name: matches[0].name }, right: { id: matches[1].id, name: matches[1].name } },
+        shared, different,
+        unknown: comparison.unknown.map(item => ({ key: item.key, knownFor: item.knownFor || null })),
+        factProvenance
+      },
+      validation: { status: "verified", reason: "comparison-plan-bound-to-paired-verified-facts", checkedAssertions: factProvenance.length }
     };
   }
 
@@ -425,15 +398,29 @@
     }
     if (answer.questionType === "concept-comparison") {
       const registry = knowledge?.registry || root.knowledgeSchema?.buildRegistry(knowledge, knowledge?.ontology);
-      const ids = new Set((registry?.facts || [])
-        .filter(fact => fact.verification?.status === "verified")
-        .map(fact => fact.id));
-      const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
-      if (!provenance.length || provenance.length !== validation.checkedAssertions ||
-          provenance.some(id => !ids.has(id))) {
-        return { valid: false, reason: "comparison-provenance-invalid" };
+      const plan = answer.answerPlan || {}, entities = plan.entities || {};
+      if (plan.type !== "concept-comparison" || !entities.left?.id || !entities.right?.id || entities.left.id === entities.right.id)
+        return { valid: false, reason: "comparison-entity-plan-invalid" };
+      const facts = new Map((registry?.facts || []).filter(fact => fact.verification?.status === "verified").map(fact => [fact.id, fact]));
+      const assertions = [...(plan.shared || []).map(item => ({ ...item, leftValue: item.value, rightValue: item.value })), ...(plan.different || [])];
+      const expected = [];
+      for (const item of assertions) {
+        if (!item.key || !Array.isArray(item.factIds) || item.factIds.length !== 2)
+          return { valid: false, reason: "comparison-assertion-shape-invalid" };
+        const left = facts.get(item.factIds[0]), right = facts.get(item.factIds[1]);
+        if (!left || !right || left.entityId !== entities.left.id || right.entityId !== entities.right.id
+          || left.key !== item.key || right.key !== item.key
+          || JSON.stringify(left.value) !== JSON.stringify(item.leftValue)
+          || JSON.stringify(right.value) !== JSON.stringify(item.rightValue))
+          return { valid: false, reason: "comparison-fact-pair-mismatch" };
+        expected.push(left.id, right.id);
       }
-      return { valid: true, reason: "comparison-provenance-verified" };
+      const unique = [...new Set(expected)], provenance = answer.factProvenance || [], planIds = plan.factProvenance || [];
+      if (!unique.length || provenance.length !== unique.length || planIds.length !== unique.length
+        || unique.some(id => !provenance.includes(id) || !planIds.includes(id))
+        || validation.checkedAssertions !== unique.length)
+        return { valid: false, reason: "comparison-provenance-invalid" };
+      return { valid: true, reason: "comparison-paired-facts-verified", checkedAssertions: unique.length };
     }
     if (!entry || answer.sourceEntryId !== entry.id) {
       return { valid: false, reason: "source-entry-mismatch" };
@@ -1798,26 +1785,15 @@
       };
     }
     const comparisonAnswer = buildConceptComparison(question, knowledge);
-    if (comparisonAnswer) comparisonAnswer.generationMethod = "fact-realizer-verified-facts";
     if (comparisonAnswer) {
-      const comparisonValidation = validateGeneratedAnswer(comparisonAnswer, knowledge);
-      if (!comparisonValidation.valid) return null;
+      const validation = validateGeneratedAnswer(comparisonAnswer, knowledge);
+      if (!validation.valid) return null;
       return {
-        entry: {
-          id: "ontology-comparison",
-          topic: "world-concepts",
-          questions: [String(question || "")],
-          keywords: ["сравнение понятий"],
-          answer: comparisonAnswer.text,
-          verification: { status: "verified" }
-        },
-        knowledgeAnswer: comparisonAnswer,
-        knowledgeEvidence: {
-          decision: comparisonAnswer.knownParts > 0 ? "answer" : "unknown",
-          confidence: comparisonAnswer.knownParts > 0 ? 0.9 : 0,
-          reason: "ontology-backed-entity-comparison",
-          level: comparisonAnswer.knownParts > 0 ? "high" : "low"
-        },
+        entry: { id: "ontology-comparison", topic: "world-concepts", questions: [String(question || "")],
+          keywords: ["сравнение понятий"], answer: "", verification: { status: "verified" } },
+        knowledgeAnswer: { ...comparisonAnswer, generationMethod: "deferred-ontology-comparison" },
+        knowledgeEvidence: { decision: "answer", confidence: 0.9,
+          reason: "ontology-comparison-plan-grounded-in-paired-facts", level: "high" },
         method: "ontology-comparison"
       };
     }
@@ -1998,6 +1974,18 @@
         generationMethod: "post-plan-live-world-realization",
         answerPlan: { ...plan, deferredRealization: false }
       };
+    }
+
+    if (plan.type === "concept-comparison") {
+      const validation = validateGeneratedAnswer(answer, knowledge);
+      if (!validation.valid) return null;
+      const realized = await root.factRealizer?.realizeConceptComparison?.(plan);
+      if (!realized?.text) return null;
+      return { ...realized, generated: true,
+        generationMethod: "post-plan-ontology-comparison-realization",
+        questionType: "concept-comparison", factProvenance: answer.factProvenance,
+        answerPlan: { ...plan, deferredRealization: false },
+        validation: { status: "verified", reason: validation.reason, checkedAssertions: validation.checkedAssertions } };
     }
 
     if (plan.type === "dialogue-claim") {

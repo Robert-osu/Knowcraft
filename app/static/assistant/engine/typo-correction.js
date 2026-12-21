@@ -3,7 +3,7 @@
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const DICTIONARY_URL = "/static/assistant/knowledge/frequency-dictionary-ru.txt";
-  const PROJECT_DICTIONARY_URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=76";
+  const PROJECT_DICTIONARY_URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=77";
   const MAX_DICTIONARY_WORDS = 40000;
   const MIN_WORD_LENGTH = 3;
   const MAX_CORRECTIONS_PER_MESSAGE = 2;

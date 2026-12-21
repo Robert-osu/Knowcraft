@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 154,
+  "version": 155,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3655,7 +3655,7 @@
       "id": "proper-name-inflection",
       "label": "Склонение личных имён, фамилий и географических названий",
       "status": "partial",
-      "evidence": "russian-grammar.js derives common masculine/feminine given names and surname classes; -ов/-ев/-ин/-ын forms preserve full surname stems (e.g. Сергеев → Сергеева), and common irregular given names Павел/Лев/Пётр have explicit overrides. Explicit forms override inference; foreign indeclinables and geographical names remain explicit-only. Added productive feminine surname patterns -ова/-ева/-ина/-ына and adjectival -ая/-яя, including plural family forms; unsupported/indeclinable endings remain explicit-only."
+      "evidence": "russian-grammar.js derives common masculine/feminine given names and surname classes; -ов/-ев/-ин/-ын forms preserve full surname stems (e.g. Сергеев → Сергеева), and common irregular given names Павел/Лев/Пётр have explicit overrides. Explicit forms override inference; foreign indeclinables and geographical names remain explicit-only. Added productive feminine surname patterns -ова/-ева/-ина/-ына and adjectival -ая/-яя, including plural family forms; unsupported/indeclinable endings remain explicit-only. Added a dedicated masculine patronymic/name ending -ич/-ыч pattern with instrumental -ем (Ивановичем, Ильичем), avoiding the hard-consonant -ом default."
     },
     {
       "id": "utterance-and-vocative",
@@ -5050,6 +5050,17 @@
       "summary": "Promoted passive-reflexive-constructions after PassV2 and ReflVP both had complete typed construction and realization paths, including instrumental agent for PassV2 and case-inflected себя/себе for ReflVP.",
       "limitations": [
         "Participial passive voice remains partial under the dedicated participle-passive-past-gf mechanism."
+      ]
+    },
+    {
+      "version": 154,
+      "modules": [
+        "Proper names",
+        "Masculine patronymics"
+      ],
+      "summary": "Added a dedicated -ич/-ыч masculine name/patronymic inflection branch; instrumental forms now use -ем rather than the generic hard-consonant -ом.",
+      "limitations": [
+        "Unusual patronymics and foreign names still require explicit forms."
       ]
     }
   ]

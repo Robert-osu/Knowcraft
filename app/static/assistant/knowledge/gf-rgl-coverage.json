@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 235,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=125",
+  "version": 236,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=126",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1629,6 +1629,16 @@
         "Mixed-chain support currently requires an adverbial relative marker as the first segment.",
         "Pronoun-led mixed chains, free relatives and full antecedent ambiguity remain partial."
       ]
+    },
+    {
+      "version": 217,
+      "modules": [
+        "Russian syntax / relative clauses"
+      ],
+      "summary": "Extended pronoun-led relative chains to include subject, object/prepositional-object and relative-adverbial segments with per-clause TAM/polarity and compatible shared-antecedent checks.",
+      "limitations": [
+        "Antecedent ambiguity remains heuristic; chain length, recursion and alternatives are bounded."
+      ]
     }
   ],
   "auditCorrections": [
@@ -1651,6 +1661,10 @@
     {
       "version": 195,
       "summary": "Recorded package 216 mixed relative-clause chains; full-syntactic-parser remains partial and mechanism coverage remains 140 implemented and 2 partial (99.30% weighted)."
+    },
+    {
+      "version": 196,
+      "summary": "Recorded package 217 pronoun-led mixed relative chains; full-syntactic-parser remains partial and mechanism coverage remains 140/142 (99.30% weighted)."
     }
   ]
 }

@@ -78,8 +78,9 @@
     }
     const grammar = root.russianGrammar;
     const morphology = root.morphologyEngine;
-    if (vp?.category !== "VP" || typeof morphology?.inflect !== "function") return null;
-    if(vp.features?.anteriority==="anterior")return null;
+    if(vp?.category!=="VP"||typeof morphology?.inflect!=="function")return null;
+    const requestedAnteriority=vp.features?.anteriority==="anterior";
+    if(requestedAnteriority&&(vp.copulaOnly||vp.modalLemma||vp.copularComplement))return null;
     if (vp.copulaOnly) {
       const tense=vp.features?.tense||"present",mood=vp.features?.mood||"indicative",negative=vp.features?.polarity==="negative";
       const number=agreement.number||"singular",person=Number(agreement.person||3);
@@ -172,10 +173,13 @@
       ? grammar.normalizeFeatures(inherited)
       : inherited;
     if (!features) return null;
-    const number = features.number || "singular";
-    const person = Number(features.person || 3);
-    let finiteVerb = null;
-    let auxiliary = "";
+    const number=features.number||"singular";
+    const person=Number(features.person||3);
+    const anteriority=features.anteriority==="anterior";
+    if(anteriority&&(features.aspect!=="perfective"||["imperative","infinitive"].includes(features.mood)))return null;
+    const realizationTense=anteriority&&features.tense==="present"?"past":features.tense;
+    let finiteVerb=null;
+    let auxiliary="";
 
     if (features.mood === "infinitive") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, { form: "infinitive" });
@@ -188,12 +192,12 @@
         tense: "past", number,
         ...(number === "singular" ? { gender: features.gender || agreement.gender || "masculine" } : {})
       });
-    } else if (features.tense === "past") {
+    } else if (realizationTense === "past") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, {
         tense: "past", number,
         ...(number === "singular" ? { gender: features.gender || agreement.gender || "masculine" } : {})
       });
-    } else if (features.tense === "future") {
+    } else if (realizationTense === "future") {
       if (features.aspect === "perfective") {
         finiteVerb = await morphology.inflect(lexicalVerb.lemma, { tense: "present", person, number });
       } else if (features.aspect === "imperfective") {
@@ -204,7 +208,7 @@
         auxiliary = forms[person + "-" + number] || "";
         finiteVerb = await morphology.inflect(lexicalVerb.lemma, { form: "infinitive" });
       }
-    } else if (features.tense === "present") {
+    } else if (realizationTense === "present") {
       finiteVerb = await morphology.inflect(lexicalVerb.lemma, { tense: "present", person, number });
     }
 
@@ -237,8 +241,9 @@
       else adverbials.push(clean(text));
     }
 
-    const verbParts = [];
-    if (features.polarity === "negative") verbParts.push("не");
+    const verbParts=[];
+    if(anteriority)verbParts.push(features.polarity==="negative"?"ещё":"уже");
+    if(features.polarity==="negative")verbParts.push("не");
     if (auxiliary) verbParts.push(auxiliary);
     else if (features.mood === "conditional") verbParts.push(finiteVerb, "бы");
     else verbParts.push(finiteVerb);

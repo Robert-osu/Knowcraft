@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 12
+  const VERSION = 13;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -811,7 +811,7 @@
     }
 
     await root.morphologyEngine.loadLexicon();
-    const lexicalAnalysis = await root.morphologyEngine.analyzeSentence(text, { parse: false });
+    const lexicalAnalysis = await root.morphologyEngine.analyzeSentence(text, { parse: true });
     const tokens = [];
 
     for (const token of lexicalAnalysis.tokens) {
@@ -845,6 +845,41 @@
       });
     }
 
+    // The parser consumes the same corrected-text lattice as lexical analysis.
+    // Keep alternatives: a lexical reading is not itself a semantic ambiguity.
+    const parsedSyntax = lexicalAnalysis.syntax || null;
+    const parses = Array.isArray(parsedSyntax?.parses) ? parsedSyntax.parses : [];
+    const fullParses = parses.filter(p => !(p.unconsumedTokenIndexes || []).length);
+    const ranked = fullParses.length ? fullParses : parses;
+    const bestScore = ranked.length ? Math.max(...ranked.map(p => Number(p.score) || 0)) : null;
+    const bestParses = ranked.filter(p => (Number(p.score) || 0) === bestScore);
+    const syntaxRoles = bestParses.length ? (bestParses[0].roles || []) : [];
+    // Only resolve a token when every best parse agrees on its grammatical role
+    // and that role licenses a unique reading. Preserve the original lattice.
+    const resolution = tokens.map(token => {
+      const roleSets = bestParses.map(p => (p.roles || []).filter(r =>
+        r.tokenStart >= 0 && r.tokenStart <= token.index && r.tokenEnd >= token.index
+      ).map(r => r.role).sort().join("|"));
+      const role = roleSets.length && roleSets.every(r => r === roleSets[0]) ? roleSets[0] : "";
+      const candidates = token.candidates.filter(c => {
+        if (role === "predicate") return c.partOfSpeech === "verb";
+        if (role === "subject") return ["noun", "pronoun"].includes(c.partOfSpeech)
+          && ((c.features?.cases || [c.features?.case]).includes("nominative"));
+        return true;
+      });
+      return { index: token.index, role: role || null,
+        candidateIndexes: candidates.map(c => token.candidates.indexOf(c)),
+        status: candidates.length === 1 ? "resolved" : candidates.length ? "alternatives" : "unresolved" };
+    });
+    const parsedStructure = bestParses.length ? {
+      status: fullParses.length ? "built" : "partial",
+      scope: "sentence-parser", construction: "sentence." + (bestParses[0].tree?.category || "unknown"),
+      category: bestParses[0].tree?.category || null,
+      parses: bestParses, roles: syntaxRoles, resolution,
+      diagnostics: parsedSyntax?.diagnostics || []
+    } : { status: "unsupported", scope: "sentence-parser",
+      reason: "No supported sentence construction; this is a coverage gap, not proof of misunderstanding.",
+      diagnostics: parsedSyntax?.diagnostics || [], resolution };
     const causalClaim = await detectExplicitCausalClaim(tokens, text);
     const stopDirective = detectStandaloneStopDirective(tokens);
     const isStandaloneGreeting = !stopDirective && tokens.length === 1
@@ -887,7 +922,9 @@
               source: questionWord ? "interrogative-lexeme" : "question-punctuation",
               questionWord
             }
-          : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." };
+          : parsedStructure.status === "built"
+            ? { speechAct: "Statement", status: "resolved", source: "sentence-parser" }
+            : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." };
     const baseIntent = await buildIntentContract(tokens, imperativeSyntax, discourse, gameDirective, stopDirective);
     const intent = causalClaim ? {
       ...baseIntent,
@@ -1004,12 +1041,10 @@
           { role: "cause_event", required: true },
           { role: "effect_event", required: true }
         ]
-      } : imperativeSyntax || {
-        status: "not-built",
-        reason: "No compatible sentence-level construction was found in the current grammar coverage."
-      },
+      } : imperativeSyntax || parsedStructure,
       discourse,
       intent,
+      resolution,
       causalClaim
     };
 

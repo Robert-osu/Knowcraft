@@ -1001,7 +1001,10 @@
         if(matches(mainTree?.clause?.subject))return{kind:"subject",index:-1,np:mainTree.clause.subject};
         return null;
       };
-      const mainParse=(mainResult.parses||[]).find(candidate=>findTarget(candidate.tree));
+      const mainParse=(mainResult.parses||[]).filter(candidate=>findTarget(candidate.tree))
+        .sort((left,right)=>Number(!(left.unconsumedTokenIndexes||[]).length)-Number(!(right.unconsumedTokenIndexes||[]).length)
+          ||(right.score||0)-(left.score||0)
+          ||(right.consumedTokenIndexes||[]).length-(left.consumedTokenIndexes||[]).length)[0];
       const mainTree=mainParse?.tree,mainVP=mainTree?.clause?.predicate,target=findTarget(mainTree);
       if(target){
         const segments=[];
@@ -1032,9 +1035,11 @@
           if(!syntheticSubject)break;
           const relativeLattice=sliceLattice(lattice,segment.segmentStart,segment.segmentEnd);
           const relativeResult=await parseSingle(relativeLattice,{...options,syntheticSubject});
-          const relativeParse=(relativeResult?.parses||[]).find(candidate=>candidate.tree?.category==="S"
+          const relativeParse=(relativeResult?.parses||[]).filter(candidate=>candidate.tree?.category==="S"
             &&candidate.tree.clause?.subject?.syntheticRelativeSubject
-            &&!(candidate.unconsumedTokenIndexes||[]).length);
+            &&!(candidate.unconsumedTokenIndexes||[]).length)
+            .sort((left,right)=>(right.score||0)-(left.score||0)
+              ||(right.consumedTokenIndexes||[]).length-(left.consumedTokenIndexes||[]).length)[0];
           const relativeTree=relativeParse?.tree;
           if(!relativeTree)break;
           const relativeClause=grammar.mkRCl(null,relativeTree.clause.predicate,{kind:"relative-subject"});

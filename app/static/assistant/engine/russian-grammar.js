@@ -1771,7 +1771,10 @@
     if (slash?.category !== "VPSlash" || interrogative?.category !== "IP" || (slash.gap?.category || "NP") !== "NP") return null;
     const placeholder = node("IP", { ...interrogative, grammaticalCase: slash.gap.case || "accusative" });
     const inserted = insertSlashComplement(slash, placeholder);
-    const predicate = inserted ? mkVP(slash.verb, inserted.complements, { adverbials: slash.adverbials || [] }) : null;
+    const predicate = inserted ? mkVP(slash.verb, inserted.complements, {
+      adverbials: slash.adverbials || [],
+      features: slash.features || {}
+    }) : null;
     return predicate ? node("QVP", { predicate, question: placeholder, complementIndex: inserted.index, adverbials: Object.freeze([]) }) : null;
   }
   function mkAdvQVP(predicate, interrogativeAdverb) {
@@ -1808,7 +1811,7 @@
     }
     if (!result) return null;
     for (const modifier of adverb.modifiers || []) {
-      const text = modifier.category === "PP" ? await realizePP(modifier) : modifier.text;
+      const text = modifier.category === "PP" ? await realizePP(modifier) : await realizeAdverb(modifier);
       if (!text) return null;
       result += " " + text;
     }
@@ -1842,7 +1845,8 @@
     if (!result) return null;
     if (phrase.adverbModifier) {
       const modifier = phrase.adverbModifier.category === "PP"
-        ? await realizePP(phrase.adverbModifier) : phrase.adverbModifier.text;
+        ? await realizePP(phrase.adverbModifier)
+        : await root.syntaxGenerator?.realizeAdverb?.(phrase.adverbModifier);
       if (!modifier) return null;
       result += " " + modifier;
     }
@@ -1964,7 +1968,10 @@
     const slash = clauseSlash.slash;
     const placeholder = node("IP", { ...interrogative, grammaticalCase: slash.gap.case || "accusative" });
     const inserted = insertSlashComplement(slash, placeholder);
-    const predicate = inserted && mkVP(slash.verb, inserted.complements, { adverbials: [...(slash.adverbials || []), ...(clauseSlash.adverbials || [])] });
+    const predicate = inserted && mkVP(slash.verb, inserted.complements, {
+      adverbials: [...(slash.adverbials || []), ...(clauseSlash.adverbials || [])],
+      features: slash.features || clauseSlash.features || {}
+    });
     if (!predicate) return null;
     return node("QCl", { kind: "wh-object", question: placeholder, subject: clauseSlash.subject, predicate, complementIndex: inserted.index, preposition: slash.gap.preposition || null });
   }

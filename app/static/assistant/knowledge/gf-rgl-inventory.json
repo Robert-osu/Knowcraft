@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 60,
+  "version": 61,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1836,36 +1836,41 @@
           "kind": "fun",
           "name": "QuestCl",
           "signature": "Cl -> QCl",
-          "status": "partial",
-          "method": "mkQuestCl"
+          "status": "implemented",
+          "method": "mkQuestCl",
+          "evidence": "The polar QCl retains the finite clause subject and VP; realizeStructure emits the subject and inflected predicate with question punctuation."
         },
         {
           "kind": "fun",
           "name": "QuestVP",
           "signature": "IP -> VP -> QCl",
-          "status": "partial",
-          "method": "mkQuestVP"
+          "status": "implemented",
+          "method": "mkQuestVP",
+          "evidence": "The wh-subject QCl uses the interrogative IP as subject and its agreement for finite predicate realization."
         },
         {
           "kind": "fun",
           "name": "QuestSlash",
           "signature": "IP -> ClSlash -> QCl",
-          "status": "partial",
-          "method": "mkQuestSlash"
+          "status": "implemented",
+          "method": "mkQuestSlash",
+          "evidence": "The wh-object QCl fills the typed slash gap with an IP placeholder, retains its case/preposition and realizes the remaining predicate; reconstruction now also preserves tense/mood/polarity."
         },
         {
           "kind": "fun",
           "name": "QuestIAdv",
           "signature": "IAdv -> Cl -> QCl",
-          "status": "partial",
-          "method": "mkQuestIAdv"
+          "status": "implemented",
+          "method": "mkQuestIAdv",
+          "evidence": "The wh-adverb QCl retains IAdv, subject and VP; realizeStructure realizes the interrogative adverb and finite clause."
         },
         {
           "kind": "fun",
           "name": "QuestIComp",
           "signature": "IComp -> NP -> QCl",
-          "status": "partial",
-          "method": "mkQuestIComp"
+          "status": "implemented",
+          "method": "mkQuestIComp",
+          "evidence": "The wh-complement QCl retains IComp and NP; realizeStructure realizes either interrogative IP or IAdv before the NP."
         },
         {
           "kind": "fun",
@@ -1899,57 +1904,65 @@
           "kind": "fun",
           "name": "PrepIP",
           "signature": "Prep -> IP -> IAdv",
-          "status": "partial",
-          "method": "mkPrepIP"
+          "status": "implemented",
+          "method": "mkPrepIP",
+          "evidence": "PrepIP creates typed IAdv; realizeIAdv realizes the IP in the preposition's governed case and prefixes the preposition."
         },
         {
           "kind": "fun",
           "name": "AdvIAdv",
           "signature": "IAdv -> Adv -> IAdv",
-          "status": "partial",
-          "method": "mkAdvIAdv"
+          "status": "implemented",
+          "method": "mkAdvIAdv",
+          "evidence": "AdvIAdv stores typed Adv/PP modifiers; realizeIAdv now realizes PP through realizePP and all other modifiers through realizeAdverb."
         },
         {
           "kind": "fun",
           "name": "CompIAdv",
           "signature": "IAdv -> IComp",
-          "status": "partial",
-          "method": "mkCompIAdv"
+          "status": "implemented",
+          "method": "mkCompIAdv",
+          "evidence": "CompIAdv wraps IAdv as IComp; QuestIComp consumes and realizes that interrogative-adverb complement."
         },
         {
           "kind": "fun",
           "name": "CompIP",
           "signature": "IP -> IComp",
-          "status": "partial",
-          "method": "mkCompIP"
+          "status": "implemented",
+          "method": "mkCompIP",
+          "evidence": "CompIP wraps IP as IComp; QuestIComp consumes and realizes the interrogative pronoun with its requested case."
         },
         {
           "kind": "fun",
           "name": "ComplSlashIP",
           "signature": "VPSlash -> IP -> QVP",
-          "status": "partial",
-          "method": "mkComplSlashIP"
+          "status": "implemented",
+          "method": "mkComplSlashIP",
+          "evidence": "ComplSlashIP inserts the interrogative IP into the typed NP gap and builds QVP; it now preserves slash tense/mood/polarity."
         },
         {
           "kind": "fun",
           "name": "AdvQVP",
           "signature": "VP -> IAdv -> QVP",
-          "status": "partial",
-          "method": "mkAdvQVP"
+          "status": "implemented",
+          "method": "mkAdvQVP",
+          "evidence": "AdvQVP stores an IAdv modifier on QVP; the multi-wh realization path emits all stored interrogative adverbials."
         },
         {
           "kind": "fun",
           "name": "AddAdvQVP",
           "signature": "QVP -> IAdv -> QVP",
-          "status": "partial",
-          "method": "mkAddAdvQVP"
+          "status": "implemented",
+          "method": "mkAddAdvQVP",
+          "evidence": "AddAdvQVP appends another IAdv to QVP; the multi-wh realization path realizes the complete ordered list."
         },
         {
           "kind": "fun",
           "name": "QuestQVP",
           "signature": "IP -> QVP -> QCl",
-          "status": "partial",
-          "method": "mkQuestQVP"
+          "status": "implemented",
+          "method": "mkQuestQVP",
+          "evidence": "QuestQVP creates a multi-wh QCl; realizeStructure emits primary and secondary interrogatives, finite predicate and all interrogative adverbials."
         }
       ],
       "nativeStatus": "partial",

@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 77,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=62",
+  "version": 78,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=63",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 152,
-      "partial": 197,
+      "implemented": 165,
+      "partial": 184,
       "missing": 0,
-      "weightedPercent": 71.78
+      "weightedPercent": 73.64
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 152,
-    "partial": 197,
+    "implemented": 165,
+    "partial": 184,
     "missing": 0,
-    "weightedPercent": 71.78
+    "weightedPercent": 73.64
   },
   "modules": {
     "total": 15,
@@ -807,6 +807,13 @@
         "Sentence"
       ],
       "summary": "Completed the core finite-clause, imperative, embedded-complement, tense/polarity, sentence-adverbial, subordinator and relative-sentence paths. Clause-level slash extraction remains partial because SSlash realization and nested extraction are not yet complete."
+    },
+    {
+      "version": 78,
+      "modules": [
+        "Question"
+      ],
+      "summary": "Completed polar/wh question constructors, interrogative complements, prepositional and adverbial interrogatives, and multi-wh QVP. Fixed structured Adv realization in IP/IAdv and preserved tense/mood/polarity when slash questions rebuild their predicate."
     }
   ]
 }

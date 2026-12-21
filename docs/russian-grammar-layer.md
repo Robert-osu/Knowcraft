@@ -479,3 +479,11 @@ Coordinated NP animacy now remains animate when at least one conjunct is animate
 - Переведены в implemented `PredVP`, `PredSCVP`, `ImpVP`, `AdvImp`, `EmbedS`, `EmbedQS`, `EmbedVP`, `UseCl`, `UseQCl`, `UseRCl`, `AdvS`, `ExtAdvS`, `SSubjS`, `RelS`.
 - Для них прослежена реализация от AST до конечной формы: согласование субъекта, Temp/Pol, инфинитивные/изъяснительные дополнения, императив, позиция обстоятельств, пунктуация и относительная часть.
 - `SlashVP`, `AdvSlash`, `SlashPrep`, `SlashVS`, `UseSlash` оставлены частичными: общий путь SSlash и вложенное извлечение пока не завершены.
+
+
+### Пакет 78 — вопросительные конструкции и множественные wh-группы
+
+- Завершены `QuestCl`, `QuestVP`, `QuestSlash`, `QuestIAdv`, `QuestIComp`, `PrepIP`, `AdvIAdv`, `CompIAdv`, `CompIP`, `ComplSlashIP`, `AdvQVP`, `AddAdvQVP`, `QuestQVP`.
+- Исправлена реализация структурированных наречных модификаторов в `IP` и `IAdv`: теперь они проходят через общий реализатор наречий, а не требуют заранее заполненного текстового поля.
+- Восстановление VP в вопросительных slash-конструкциях сохраняет время, наклонение и полярность.
+- `IdetCN`, `IdetIP`, `IdetQuant`, `AdvIP` остаются частичными из-за неполной морфологии закрытого вопросительного класса и необходимости дальнейшей проверки модификаторов.

@@ -179,8 +179,18 @@
       .map(item => missingLabels[item.kind]).filter(Boolean))];
     if (missing.length) parts.push("чего не хватает: " + missing.join(", "));
     if (evidenceQuality.research?.attempted) {
-      parts.push("выполнен дополнительный поиск по связанным понятиям в базе знаний; найдено новых фактов: "
-        + Number(evidenceQuality.research.addedFactCount || 0));
+      const steps = Array.isArray(evidenceQuality.research.steps)
+        ? evidenceQuality.research.steps : [];
+      const completed = steps.filter(step => step.status === "completed"
+        || step.stage === "evidence-facets" && step.discoveredFactIds);
+      const hypothesisCount = steps.reduce((count, step) =>
+        count + (Array.isArray(step.researchQuestions) ? step.researchQuestions.length : 0), 0);
+      parts.push("проведено последовательных поисковых этапов: " + completed.length
+        + "; сформулировано проверочных направлений: " + hypothesisCount
+        + "; найдено новых фактов: " + Number(evidenceQuality.research.addedFactCount || 0));
+      if (steps.some(step => step.status === "failed")) {
+        parts.push("часть поисковых этапов завершилась ошибкой");
+      }
     }
     if (!parts.length) return "";
     const followUp = buildEvidenceFollowUp(evidenceQuality);

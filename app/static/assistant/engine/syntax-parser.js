@@ -1348,7 +1348,7 @@
                 &&(!genders.length||!np.agreement?.gender||genders.includes(np.agreement.gender));
             }
             const expected=expectedHeadsByType[relativeAdverbTypes[info.marker]];
-            return !expected||expected.has(np.cn?.head?.lemma);
+            return true; // Lexical head lists rank preferred antecedents; they must not veto grammatically possible attachments.
           });
           targets.sort((left,right)=>{
             const score=target=>relativeInfos.reduce((sum,info)=>{

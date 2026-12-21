@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 252,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=243",
+  "version": 253,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=244",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1750,6 +1750,17 @@
       "limitations": [
         "Parser remains bounded; full syntactic parsing is not complete."
       ]
+    },
+    {
+      "version": 234,
+      "modules": [
+        "Russian syntax / relative clauses",
+        "Full syntactic parser"
+      ],
+      "summary": "Adverbial relative markers (где, куда, когда, почему, зачем, как and related forms) no longer reject antecedents solely because their lexical head is absent from a hand-maintained whitelist. The existing head inventory remains a ranking preference, while grammatical candidate attachments are preserved as alternatives.",
+      "limitations": [
+        "Antecedent compatibility still depends on the bounded NP/PP structures and relative-clause constructions recognized by the parser. This does not complete unrestricted long-distance dependencies, free relatives, or the full Russian word-order space."
+      ]
     }
   ],
   "auditCorrections": [
@@ -1840,6 +1851,10 @@
     {
       "version": 212,
       "summary": "Package 233 corrects the question-mark matcher introduced with discourse-prefixed wh-question dispatch; weighted mechanism coverage remains 140/142 (99.30%)."
+    },
+    {
+      "version": 213,
+      "summary": "Package 234 removes lexical-head whitelists as hard constraints for adverbial relative-clause attachment. Existing semantic head matches remain ranking preferences; compatible NP antecedents are retained as alternatives, improving ambiguity preservation without claiming unrestricted parsing. Mechanism coverage remains 140/142 (99.30%)."
     }
   ]
 }

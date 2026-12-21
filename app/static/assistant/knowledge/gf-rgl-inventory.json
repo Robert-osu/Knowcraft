@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 243,
+  "version": 244,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5981,6 +5981,17 @@
       "summary": "Corrected the source-level question-mark matcher in discourse-prefixed wh dispatch so the clause-final punctuation guard recognizes whitespace before the terminal question mark.",
       "limitations": [
         "The supported discourse-particle inventory and broader parser limitations remain unchanged."
+      ]
+    },
+    {
+      "version": 234,
+      "modules": [
+        "Russian syntax / relative clauses",
+        "Full syntactic parser"
+      ],
+      "summary": "Removed lexical-head whitelists as hard attachment constraints for adverbial relative clauses. Lexical head matches continue to rank candidates, but compatible antecedents are no longer discarded solely for being absent from the lists.",
+      "limitations": [
+        "The parser remains bounded to its existing clause, NP/PP, and relative-marker inventory."
       ]
     }
   ]

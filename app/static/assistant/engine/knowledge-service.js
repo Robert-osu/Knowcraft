@@ -1862,10 +1862,10 @@
       if (!hypothesisGroups.has(key)) hypothesisGroups.set(key, []);
       hypothesisGroups.get(key).push(item);
     }
-    const selectedGroup = [...hypothesisGroups.values()]
+    const selectedHypothesisGroup = [...hypothesisGroups.values()]
       .sort((left, right) => right.length - left.length)[0] || [];
-    const distinctConclusions = new Set(selectedGroup.map(item => item.objectNodeId));
-    const selectedHypotheses = selectedGroup.slice(0, 3);
+    const distinctConclusions = new Set(selectedHypothesisGroup.map(item => item.objectNodeId));
+    const selectedHypotheses = selectedHypothesisGroup.slice(0, 3);
     const hypothesisBasisIds = [...new Set(selectedHypotheses.flatMap(item => item.basisFactIds))];
     const verifiedAnswerText = logicalComposition?.text || clauses.join(" ");
     const competingAlternatives = selectedHypotheses.length > 1 && distinctConclusions.size > 1;
@@ -1951,7 +1951,7 @@
           checkedAssertions: uniqueFacts.length
         },
         graphEvidence: {
-          subjectNodeId: selectedGroup.subject.id,
+          subjectNodeId: selectedHypothesisGroup.subject.id,
           questionIntent: questionIntent?.id || null,
           primaryFactIds: selectedFacts.map(fact => fact.id),
           supportingFactIds: composition.supportingFactIds,

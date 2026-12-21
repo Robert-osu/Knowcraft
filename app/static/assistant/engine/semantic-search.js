@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const WORKER_URL = "/static/assistant/engine/embedding-worker.js";
+  const WORKER_URL = "/static/assistant/engine/embedding-worker.js?v=embedding-worker-1";
   let worker = null;
   let nextRequestId = 0;
   const pending = new Map();

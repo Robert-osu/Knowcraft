@@ -155,7 +155,7 @@
       "morphologyEngine", "gfRglAdapter", "commandExecutor"
     ];
     const moduleStatus = Object.fromEntries(moduleNames.map(name => [
-      name, Boolean(root[name] || (name === "gfRglAdapter" && root.gfRglAdapterReady))
+      name, Boolean(root[name])
     ]));
     const environment = {
       online: typeof navigator !== "undefined" ? navigator.onLine : null,

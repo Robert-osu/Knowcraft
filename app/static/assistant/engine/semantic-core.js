@@ -123,9 +123,9 @@
       return {
         schema: "knowcraft.intent",
         version: 1,
-        id: "knowledge-query",
+        id: "discourse-response:greeting",
         status: "resolved",
-        action: "retrieve_knowledge",
+        action: "generate_communicative_response",
         predicate: { lemma: "greeting", partOfSpeech: "discourse-act" },
         arguments: [],
         requiredArguments: [],

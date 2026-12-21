@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 96,
+  "version": 97,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3612,8 +3612,8 @@
     {
       "id": "copula-and-zero-copula",
       "label": "Связка быть и нулевая связка в настоящем времени",
-      "status": "partial",
-      "evidence": "russian-grammar.js; syntax-generator.js"
+      "status": "implemented",
+      "evidence": "russian-grammar.js and syntax-generator.js: present zero-copula predicates, explicit быть, past/future copula agreement, negative existential нет/не было, and conditional past copula + бы are realized. Unsupported anteriority is retained and rejected rather than silently dropped."
     },
     {
       "id": "tense-aspect-polarity",
@@ -4564,6 +4564,18 @@
       "summary": "Added token-level declension of cardinal numerals across units, teens, tens, hundreds and scale nouns; applied it to DetQuant and numeral CN realization, correcting animate accusative agreement.",
       "limitations": [
         "Decimal and digit-string numeral declension remain separately represented; ordinal formation and all rare numerical lexical variants are outside this mechanism."
+      ]
+    },
+    {
+      "version": 112,
+      "modules": [
+        "Tense/Anteriority/Polarity",
+        "Copula and zero copula",
+        "Conditional mood"
+      ],
+      "summary": "TTAnt now propagates anteriority and conditional mood through sentenceFeatures into VP/QCl realization. Copula-only predicates now handle negative, imperative and conditional forms; unsupported anteriority is explicitly rejected.",
+      "limitations": [
+        "AAnter has no licensed Russian realization strategy yet; it is preserved in the typed features and realization returns null instead of silently losing the meaning. Conditional clause mood consistency remains partially constrained."
       ]
     }
   ]

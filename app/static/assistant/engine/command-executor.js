@@ -87,11 +87,16 @@
           const task = gameAgent.submitTask("mine", { types });
           activeTaskId = task.taskId;
           activeRequestId = currentRequest;
-          const targetLabel = types.length === 1
-            ? (types[0] === "crystal" ? "кристалл" : "скалу")
-            : "ближайший подходящий ресурс";
           // Acknowledge only after the bridge accepted the task and returned its task id.
-          respond("Приняла. Ищу " + targetLabel + " и начинаю добычу.");
+          const responsePlan = context.planResponse?.({
+            accepted: true,
+            task,
+            command
+          });
+          respond(responsePlan?.text || "Приняла команду. Игровая задача поставлена в очередь.", {
+            act: responsePlan?.act || "action-acknowledgement",
+            topic: "gameplay"
+          });
           if (context.compoundPart) {
             await waitForCompoundTask(gameAgent, task, currentRequest, context.isCurrentRequest);
           }

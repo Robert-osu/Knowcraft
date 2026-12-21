@@ -432,7 +432,9 @@
       answer: realized?.text || null,
       responseDecision: realized ? "generated" : "unsupported-communicative-construction",
       knowledgeGapStrategy: dialogueFallback?.strategy || null,
-      knowledgeGapFocus: dialogueFallback?.focus || []
+      knowledgeGapFocus: dialogueFallback?.focus || [],
+      knowledgeGapSourceEntryIds: dialogueFallback?.sourceEntryIds || [],
+      knowledgeGapSourceFactIds: dialogueFallback?.sourceFactIds || []
     });
     if (realized?.text) {
       respond(realized.text);
@@ -778,7 +780,9 @@
         responseDecisionReason: responsePlan.reason,
         answerSource: conversationalGap ? "dialogue-gap-strategy" : "generic-knowledge-gap",
         knowledgeGapStrategy: conversationalGap?.strategy || "generic-fallback",
-        knowledgeGapFocus: conversationalGap?.focus || []
+        knowledgeGapFocus: conversationalGap?.focus || [],
+        knowledgeGapSourceEntryIds: conversationalGap?.sourceEntryIds || [],
+        knowledgeGapSourceFactIds: conversationalGap?.sourceFactIds || []
       });
       respond(conversationalGap?.text
         || root.factRealizer?.buildKnowledgeGapAnswer(correctedText)

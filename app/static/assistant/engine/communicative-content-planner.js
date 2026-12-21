@@ -131,6 +131,17 @@
         factId, structure: "source-fact-reference", epistemicStatus: answer.epistemicStatus || "supported"
       });
     }
+    if (answerPlan.type === "verified-entry" && result?.entry?.verification?.status === "verified") {
+      const sourceId = answerPlan.sourceEntryId || result.entry.id;
+      if (sourceId === result.entry.id) {
+        byFact.set(sourceId, {
+          factId: sourceId,
+          structure: "verified-knowledge-entry",
+          epistemicStatus: "verified",
+          sourceEntryId: sourceId
+        });
+      }
+    }
     const claims = [...byFact.values()];
     const dialogueClaim = result?.dialogueClaim || null;
     const unverified = answer.unverified === true
@@ -140,9 +151,13 @@
     const verifiedClaimCount = claims.filter(claim =>
       claim.epistemicStatus === "verified" || claim.epistemicStatus === "true"
     ).length;
+    const verifiedEntrySource = answerPlan.type === "verified-entry"
+      && result?.entry?.verification?.status === "verified"
+      && answerPlan.sourceEntryId === result.entry.id;
     const contentKind = dialogueClaim ? "attributed-dialogue-claim"
-      : claims.some(claim => claim.predicate || claim.subject || claim.subjectNodeId)
-        ? "grounded-proposition-set" : "source-fact-reference-set";
+      : answerPlan.type === "verified-entry" ? "verified-knowledge-entry"
+        : claims.some(claim => claim.predicate || claim.subject || claim.subjectNodeId)
+          ? "grounded-proposition-set" : "source-fact-reference-set";
     const factIds = [...new Set([
       ...claims.map(claim => claim.factId).filter(Boolean),
       ...provenance
@@ -167,9 +182,9 @@
         kind: contentKind,
         claims,
         sourceType: dialogueClaim ? (dialogueClaim.source?.type || "dialogue-user-claim") : "knowledge-graph-or-registry",
-        answerPlanType: answerPlan.proofTree ? "logical-proof"
+        answerPlanType: answerPlan.type || (answerPlan.proofTree ? "logical-proof"
           : assertions.length ? "graph-assertions"
-            : answerPlan.epistemicStatus ? "epistemic-claim" : "fact-references",
+            : answerPlan.epistemicStatus ? "epistemic-claim" : "fact-references"),
         epistemicStatus: unverified ? "unverified"
           : verifiedClaimCount ? "verified" : (answer.epistemicStatus || "unknown"),
         sourceRecordId: dialogueClaim?.id || null,
@@ -177,15 +192,15 @@
       },
       grounding: {
         status: unverified ? "unverified"
-          : verifiedClaimCount ? "verified"
+          : (verifiedClaimCount || verifiedEntrySource) ? "verified"
             : factIds.length ? "referenced-only" : "not-available",
         factIds,
         provenance: provenance.slice(),
         validation: answer.validation || null
       },
       contextPolicy: {
-        mayPresentAsFact: !unverified && verifiedClaimCount > 0,
-        requiresUncertaintyFraming: unverified || verifiedClaimCount === 0
+        mayPresentAsFact: !unverified && (verifiedClaimCount > 0 || verifiedEntrySource),
+        requiresUncertaintyFraming: unverified || (verifiedClaimCount === 0 && !verifiedEntrySource)
       }
     };
   }

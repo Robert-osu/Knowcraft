@@ -172,6 +172,10 @@
   // GF InflectionRus stress schemas select which ending variant is stressed.
   // Stress is metadata: ordinary Russian output does not add accent marks.
   const NOUN_STRESS_FORMS = Object.freeze({
+    A:[],
+    "A'":[],
+    "C'":[],
+    "C''":[],
     B:["singular.nominative","singular.genitive","singular.dative","singular.accusative","singular.instrumental","singular.prepositional","plural.nominative","plural.genitive","plural.dative","plural.instrumental","plural.prepositional"],
     C:["plural.nominative","plural.genitive","plural.dative","plural.instrumental","plural.prepositional"],
     D:["singular.nominative","singular.genitive","singular.dative","singular.accusative","singular.instrumental","singular.prepositional"],

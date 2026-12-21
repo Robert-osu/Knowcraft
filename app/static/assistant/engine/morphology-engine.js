@@ -115,6 +115,8 @@
     }
     if(entry.partOfSpeech==="adjective"){
       const adjective=entry.paradigm?.adjective||{};
+      const comparisonClass=adjective.comparisonClass??entry.comparisonClass;
+      if(comparisonClass!==undefined&&comparisonClass!=="regular-ee")return{valid:false,reason:"invalid-adjective-comparison-class"};
       for(const field of ["comparative","superlative"]){
         const value=adjective[field]??entry[field];
         if(value!==undefined&&(typeof value!=="string"||!value.trim()))return{valid:false,reason:"invalid-adjective-"+field};

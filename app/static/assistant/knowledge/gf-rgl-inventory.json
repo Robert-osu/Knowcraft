@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 245,
+  "version": 246,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -6003,6 +6003,17 @@
       "summary": "Mixed relative-clause chains now preserve a successfully parsed prefix when a later segment cannot be parsed or exceeds maxRelativeClauses. The parsed prefix is attached to the antecedent and remaining source tokens stay explicitly unconsumed, yielding a partial parse instead of discarding the entire structure.",
       "limitations": [
         "The parser still processes at most maxRelativeClauses (default 4, capped at 6) and does not claim complete analysis of unsupported later segments."
+      ]
+    },
+    {
+      "version": 236,
+      "modules": [
+        "Russian syntax / relative clauses",
+        "Full syntactic parser"
+      ],
+      "summary": "When mixed relative-chain parsing finds no attachable relative segment or no compatible antecedent, the parser now returns the valid main-clause analysis as a partial parse and leaves all relative-chain tokens unconsumed. This preserves useful syntactic structure without falsely claiming the relative clause was understood.",
+      "limitations": [
+        "Unsupported relative material remains unparsed and is explicitly represented by unconsumed source-token indexes."
       ]
     }
   ]

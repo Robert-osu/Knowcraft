@@ -1394,6 +1394,18 @@
           if(alternatives.length>=maxParses*4)break;
         }
       }
+      if(!alternatives.length){
+        // Keep a valid main-clause analysis when a following mixed relative chain
+        // cannot be attached; the untouched relative material remains unconsumed.
+        for(const mainParse of mainParses.slice(0,maxParses)){
+          const consumed=[...new Set(mainParse.consumedTokenIndexes||[])].sort((a,b)=>a-b);
+          const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.includes(index));
+          const surface=await root.syntaxGenerator?.realizeStructure?.(mainParse.tree);
+          alternatives.push({id:"relative-mixed-chain-unresolved-"+relativeCommaIndex+"-"+alternatives.length,
+            score:mainParse.score||0,tree:mainParse.tree,surface:surface||null,
+            roles:[...(mainParse.roles||[])],consumedTokenIndexes:consumed,unconsumedTokenIndexes:unconsumed});
+        }
+      }
       if(alternatives.length){
         alternatives.sort((left,right)=>right.score-left.score);
         const parses=alternatives.slice(0,maxParses);

@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 254,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=245",
+  "version": 255,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=246",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1859,6 +1859,10 @@
     {
       "version": 214,
       "summary": "Package 235 allows the mixed relative-clause parser to return a partial parse when a later relative segment is unsupported or the configured chain limit is reached. Successfully parsed prefix clauses remain attached; unconsumed later segments are retained in the parse result. Weighted mechanism coverage remains 140/142 (99.30%)."
+    },
+    {
+      "version": 215,
+      "summary": "Package 236 preserves a main-clause partial analysis when a detected mixed relative chain cannot be parsed or attached to an antecedent. Relative-chain tokens remain unconsumed instead of causing the valid main clause to disappear. Weighted mechanism coverage remains 140/142 (99.30%)."
     }
   ]
 }

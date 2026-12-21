@@ -442,3 +442,12 @@ The bounded dialogue argument structure now groups verified causal claims that r
 For each recorded alternative, the structure retains its causal fact ID, cause/effect event IDs, event-premise fact IDs, and explicit support/refutation/contradiction references. The alternatives are represented as alternatives in the knowledge base, not as mutually exclusive explanations: multiple causes may coexist. Their comparison reports whether explicit support, explicit challenge, both, or neither were found. It does not rank explanations by a fabricated score or select a winner from missing evidence.
 
 The comparison is bounded to four alternatives per effect event and to the verified records currently available in the retrieved knowledge base. Its outcome distinguishes insufficient comparative evidence, mixed explicit evidence, and some explicit support without an exclusive winner. The user-facing response states the limits; diagnostics expose the full structure under `knowledgeGapArgumentation.alternativeExplanations` and the separate `knowledgeGapAlternativeExplanations` field. No causal alternative is inferred from temporal order, shared entities, or co-occurrence.
+
+
+### Targeted research plans for alternative explanations
+
+Alternative comparison now produces a bounded research plan alongside the current argument map. For each recorded causal alternative, it identifies missing explicit support, missing counterevidence, and source/method/date metadata that still needs review. It generates concrete research questions and search-query suggestions tied to the cause and effect labels. These are proposed directions only; they are not treated as retrieved evidence.
+
+Causal records that fail the relation's event-proof contract are tracked separately rather than silently discarded. The plan names the missing or mismatched cause/effect event-proposition facts and asks for the exact event description or identity confirmation required by the contract. Such incomplete records are not admitted into the alternative comparison.
+
+The plan is bounded to eight distinct questions and eight search suggestions per group. Diagnostics expose it as `knowledgeGapArgumentation.researchPlan` and `knowledgeGapResearchPlan`. The response may surface the first few questions to keep the conversation focused. No evidence is promoted, and no causal conclusion is inferred from missing data.

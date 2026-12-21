@@ -112,14 +112,66 @@
     };
   }
 
-  async function detectStandaloneGameDirective(tokens) {
-    if (tokens.length !== 1 || tokens[0].unknown || tokens[0].ambiguous) return null;
-    const token = tokens[0];
-    const candidates = token.candidates.filter(candidate =>
-      candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative");
-    if (candidates.length !== 1) return null;
-    const candidate = candidates[0];
+  let gameConceptsPromise = null;
+
+  async function loadGameConcepts() {
+    if (!gameConceptsPromise) {
+      gameConceptsPromise = fetch("/static/assistant/knowledge/game-concepts.json?v=semantic-frames-1", {
+        credentials: "same-origin",
+        cache: "force-cache"
+      }).then(async response => {
+        if (!response.ok) throw new Error("Не удалось загрузить семантические концепции игрового мира.");
+        const data = await response.json();
+        return Array.isArray(data.concepts) ? data.concepts : [];
+      }).catch(error => {
+        gameConceptsPromise = null;
+        throw error;
+      });
+    }
+    return gameConceptsPromise;
+  }
+
+  function semanticFrameMatches(lexicalFrames, conceptFrame) {
+    if (!Array.isArray(lexicalFrames) || !conceptFrame) return false;
+    return lexicalFrames.some(frame => {
+      const eventMatch = (conceptFrame.eventTypes || []).includes(frame.eventType);
+      const patientMatch = (conceptFrame.patientTypes || []).includes(frame.patientType);
+      return eventMatch && patientMatch;
+    });
+  }
+
+  async function resolveGameAction(candidate, token, concepts) {
     const lexical = await root.morphologyEngine.getLexicalEntry(candidate.lemma, "verb");
+    const semanticMatches = concepts.filter(concept =>
+      concept.type === "action"
+      && typeof concept.command_action === "string"
+      && semanticFrameMatches(lexical?.semanticFrames, concept.semanticFrame));
+    const distinctActions = [...new Set(semanticMatches.map(concept => concept.command_action))];
+
+    if (distinctActions.length > 1) {
+      return { ambiguous: true, lemma: candidate.lemma, actions: distinctActions };
+    }
+    if (distinctActions.length === 1) {
+      const concept = semanticMatches.find(item => item.command_action === distinctActions[0]);
+      const resourceTypes = (concept.resource_types || []).filter(type => type === "crystal" || type === "rock");
+      if (!resourceTypes.length || resourceTypes.length !== (concept.resource_types || []).length) return null;
+      return {
+        lemma: candidate.lemma,
+        surface: token.surface,
+        sourceSpan: { ...token.span },
+        action: concept.command_action,
+        target: "nearest",
+        resourceTypes,
+        resolution: {
+          method: "semantic-frame",
+          conceptId: concept.id,
+          lexicalFrames: lexical.semanticFrames,
+          conceptFrame: concept.semanticFrame
+        }
+      };
+    }
+
+    // Legacy lexical bindings remain a compatibility path during migration.
     const gameAction = lexical?.gameAction;
     if (!gameAction || typeof gameAction.action !== "string"
       || !Array.isArray(gameAction.resourceTypes) || !gameAction.resourceTypes.length) return null;
@@ -131,8 +183,29 @@
       sourceSpan: { ...token.span },
       action: gameAction.action,
       target: gameAction.target || "nearest",
-      resourceTypes
+      resourceTypes,
+      resolution: { method: "explicit-lexical-binding", lemma: candidate.lemma }
     };
+  }
+
+  async function detectStandaloneGameDirective(tokens) {
+    if (tokens.length !== 1 || tokens[0].unknown) return null;
+    const token = tokens[0];
+    const candidates = token.candidates.filter(candidate =>
+      candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative");
+    if (!candidates.length) return null;
+    const concepts = await loadGameConcepts();
+    const resolved = [];
+    for (const candidate of candidates) {
+      const match = await resolveGameAction(candidate, token, concepts);
+      if (match?.ambiguous) return { ambiguous: true, candidates: [match] };
+      if (match) resolved.push(match);
+    }
+    const actions = [...new Set(resolved.map(item => item.action))];
+    if (actions.length !== 1) return null;
+    const matches = resolved.filter(item => item.action === actions[0]);
+    if (matches.length !== 1) return null;
+    return matches[0];
   }
 
   async function buildIntentContract(tokens, syntax, discourse, gameDirective) {
@@ -216,11 +289,11 @@
         grammar: {
           status: "partial",
           category: null,
-          construction: "licensed-standalone-game-imperative"
+          construction: gameDirective.resolution?.method === "semantic-frame" ? "semantic-frame-licensed-game-imperative" : "licensed-standalone-game-imperative"
         },
         certainty: {
           level: "high",
-          reasons: ["explicit-lexical-game-action"]
+          reasons: [gameDirective.resolution?.method === "semantic-frame" ? "semantic-frame-match" : "explicit-lexical-game-action"]
         }
       };
     }

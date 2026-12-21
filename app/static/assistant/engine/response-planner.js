@@ -119,6 +119,26 @@
       : "";
   }
 
+  function buildEvidenceFollowUp(evidenceQuality) {
+    const kinds = new Set((evidenceQuality?.missingInformation || []).map(item => item.kind));
+    if (kinds.has("collection_method_not_documented")) {
+      return "Как именно были получены или проверены эти данные?";
+    }
+    if (kinds.has("directness_not_documented")) {
+      return "Это было непосредственное наблюдение или сведения получены от другого источника?";
+    }
+    if (kinds.has("source_traceability_incomplete")) {
+      return "Можно ли указать первичный источник или документ, по которому это можно проверить?";
+    }
+    if (kinds.has("pending_evidence_requires_review")) {
+      return "Есть ли дополнительные сведения, которые помогут проверить ожидающие рассмотрения свидетельства?";
+    }
+    if (kinds.has("no_accepted_counterevidence_found")) {
+      return "Известны ли контрсвидетельства или источники, которые могли бы опровергнуть это утверждение?";
+    }
+    return "";
+  }
+
   function describeArgumentation(evidenceQuality) {
     if (!evidenceQuality) return "";
     const parts = [];
@@ -158,8 +178,14 @@
     const missing = [...new Set((evidenceQuality.missingInformation || [])
       .map(item => missingLabels[item.kind]).filter(Boolean))];
     if (missing.length) parts.push("чего не хватает: " + missing.join(", "));
+    if (evidenceQuality.research?.attempted) {
+      parts.push("выполнен дополнительный поиск по связанным понятиям в базе знаний; найдено новых фактов: "
+        + Number(evidenceQuality.research.addedFactCount || 0));
+    }
     if (!parts.length) return "";
+    const followUp = buildEvidenceFollowUp(evidenceQuality);
     return " Проверка аргументации: " + parts.join("; ")
+      + (followUp ? " Для уточнения: " + followUp : "")
       + ". Это анализ доступной базы свидетельств, а не доказательство полноты поиска.";
   }
 

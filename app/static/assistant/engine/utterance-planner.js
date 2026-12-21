@@ -376,12 +376,12 @@
         const entry = await morphology.getLexicalEntry?.("идти", "verb");
         const verb = entry && grammar.mkV(entry.lemma, entry);
         const action = verb && grammar.mkVP(verb, []);
-        const modal = action && grammar.mkModalVP(value ? "можно" : "нельзя", action);
-        const clause = modal && grammar.mkImpersCl(modal);
-        const sentence = clause && grammar.mkS(clause);
         const preposition = grammar.mkPrep("через", "accusative");
         const phrase = preposition && grammar.mkPrepNP(preposition, entityPhrase);
-        return sentence && phrase ? grammar.mkAdvS(phrase, sentence, { position: "initial" }) : null;
+        const modal = action && grammar.mkModalVP(value ? "можно" : "нельзя", action);
+        const modifiedModal = modal && phrase ? { ...modal, adverbials: Object.freeze([phrase]) } : null;
+        const clause = modifiedModal && grammar.mkImpersCl(modifiedModal);
+        return clause ? grammar.mkS(clause) : null;
       }
       return null;
     };

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "status": "draft",
+  "description": "Граф доступности этапов эволюции. История выборов хранится отдельно от текущего положения в графе.",
+  "entry_policy": "starting_form",
+  "nodes": [
+    {
+      "id": "round-robot-stage-1",
+      "file": "choices/stages/round-robot-stage-1.json",
+      "level": 1,
+      "entry_forms": ["current-explorer"],
+      "unlock_policy": "entry"
+    },
+    {
+      "id": "square-robot-stage-1",
+      "file": "choices/stages/square-robot-stage-1.json",
+      "level": 1,
+      "entry_forms": ["cube-robot"],
+      "unlock_policy": "entry"
+    },
+    {
+      "id": "robot-stage-2",
+      "file": "choices/stages/robot-stage-2.json",
+      "level": 2,
+      "unlock_policy": "any_parent_completed",
+      "requirements": {
+        "type": "evolution_level_at_least",
+        "level": 1
+      }
+    }
+  ],
+  "edges": [
+    { "from": "round-robot-stage-1", "to": "robot-stage-2" },
+    { "from": "square-robot-stage-1", "to": "robot-stage-2" }
+  ],
+  "notes": [
+    "Общий узел может иметь несколько входящих связей.",
+    "Для открытия общего узла достаточно завершить любой из его родительских узлов, если requirements не задаёт дополнительных условий.",
+    "Сложные комбинации прошлых выборов задаются через all, any и not и проверяются по полной истории.",
+    "Новые узлы и связи добавляются в этот файл без необходимости дублировать общие стадии для каждой формы."
+  ]
+}

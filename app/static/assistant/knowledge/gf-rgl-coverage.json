@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 148,
+  "version": 149,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 122,
-      "partial": 20,
+      "implemented": 123,
+      "partial": 19,
       "missing": 0,
-      "weightedPercent": 92.96
+      "weightedPercent": 93.31
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -150,7 +150,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 74,
       "lexiconEntries": 175,
-      "lexiconVersion": 54,
+      "lexiconVersion": 55,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -269,7 +269,9 @@
       "vocativeEntries": 4,
       "ordinalAdjectiveEntries": 39,
       "adjectiveEntriesWithExplicitFullParadigms": 43,
-      "adjectiveEntriesWithProductiveClass": 37
+      "adjectiveEntriesWithProductiveClass": 37,
+      "perfectiveVerbEntries": 9,
+      "perfectiveGerundEntries": 9
     }
   },
   "constructorBridge": {
@@ -1281,6 +1283,10 @@
     {
       "version": 139,
       "correction": "Separated explicit full adjective paradigms (43) from class-generated ordinal adjectives (37); total adjective entries=80. Mechanism ratio unchanged."
+    },
+    {
+      "version": 140,
+      "summary": "Promoted perfective gerund formation after all nine current perfective verbs had exact licensed gerund forms or explicit null; mechanism ratio now 123/142."
     }
   ]
 }

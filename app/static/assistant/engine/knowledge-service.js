@@ -1888,6 +1888,122 @@
     };
   }
 
+  function buildArgumentationMap(answer, retrieval) {
+    const graph = retrieval?.graph || {};
+    const answerPlan = answer?.answerPlan || {};
+    const provenance = new Set((answer?.factProvenance || []).filter(Boolean));
+    const facts = (graph.facts || []).filter(fact => fact?.id);
+    const factById = new Map(facts.map(fact => [fact.id, fact]));
+    const nodes = [];
+    const edges = [];
+    const nodeIds = new Set();
+    const edgeIds = new Set();
+    const addNode = node => {
+      if (!node?.id || nodeIds.has(node.id) || nodes.length >= 80) return;
+      nodeIds.add(node.id);
+      nodes.push(node);
+    };
+    const addEdge = edge => {
+      if (!edge?.id || edgeIds.has(edge.id) || edges.length >= 160
+        || !nodeIds.has(edge.from) || !nodeIds.has(edge.to)) return;
+      edgeIds.add(edge.id);
+      edges.push(edge);
+    };
+    const conceptNodeId = id => "concept:" + id;
+    const addConcept = (id, name) => addNode({
+      id: conceptNodeId(id), type: "concept", label: String(name || id),
+      sourceId: id
+    });
+    const addFact = fact => {
+      if (!fact?.id) return;
+      addNode({
+        id: "claim:" + fact.id, type: "claim",
+        label: [fact.subject?.name || fact.subject?.id, fact.predicate,
+          fact.object?.name || fact.object?.id].filter(Boolean).join(" "),
+        factId: fact.id, status: fact.status || "unknown",
+        selectedForAnswer: provenance.has(fact.id)
+      });
+      if (fact.subject?.id) {
+        addConcept(fact.subject.id, fact.subject.name);
+        addEdge({ id: "subject:" + fact.id, from: conceptNodeId(fact.subject.id),
+          to: "claim:" + fact.id, type: "subject" });
+      }
+      if (fact.object?.id) {
+        addConcept(fact.object.id, fact.object.name);
+        addEdge({ id: "object:" + fact.id, from: "claim:" + fact.id,
+          to: conceptNodeId(fact.object.id), type: "object" });
+      }
+    };
+    for (const fact of facts) addFact(fact);
+    for (const id of provenance) {
+      if (!factById.has(id)) addNode({
+        id: "claim:" + id, type: "claim", label: "Утверждение " + id,
+        factId: id, status: "referenced", selectedForAnswer: true
+      });
+    }
+    const hypotheses = Array.isArray(answerPlan.hypotheses) ? answerPlan.hypotheses : [];
+    hypotheses.forEach((hypothesis, index) => {
+      const id = "hypothesis:" + (hypothesis.derivedFactId || index);
+      addNode({
+        id, type: "hypothesis", label: hypothesis.text || "Гипотеза",
+        status: "unverified", alternativeGroup: hypothesis.alternativeGroup || null
+      });
+      for (const premiseId of hypothesis.basisFactIds || []) {
+        const premiseNodeId = "claim:" + premiseId;
+        if (!nodeIds.has(premiseNodeId)) {
+          const premise = factById.get(premiseId);
+          if (premise) addFact(premise);
+          else addNode({ id: premiseNodeId, type: "claim", label: "Основание " + premiseId,
+            factId: premiseId, status: "referenced" });
+        }
+        addEdge({ id: "premise:" + premiseId + ":" + id,
+          from: premiseNodeId, to: id, type: "premise" });
+      }
+    });
+    const groupedHypotheses = new Map();
+    for (const node of nodes.filter(item => item.type === "hypothesis" && item.alternativeGroup)) {
+      if (!groupedHypotheses.has(node.alternativeGroup)) groupedHypotheses.set(node.alternativeGroup, []);
+      groupedHypotheses.get(node.alternativeGroup).push(node);
+    }
+    for (const group of groupedHypotheses.values()) {
+      for (let index = 1; index < group.length; index += 1) {
+        addEdge({ id: "alternative:" + group[0].id + ":" + group[index].id,
+          from: group[0].id, to: group[index].id, type: "alternative" });
+      }
+    }
+    for (const conflict of answerPlan.conflicts || []) {
+      const ids = conflict.factIds || [];
+      for (let index = 1; index < ids.length; index += 1) {
+        addEdge({ id: "conflict:" + ids[0] + ":" + ids[index],
+          from: "claim:" + ids[0], to: "claim:" + ids[index], type: "contradiction" });
+      }
+    }
+    for (const relation of graph.relations || []) {
+      if (relation.status !== "verified") continue;
+      const source = "concept:" + relation.source_node_id;
+      const target = "concept:" + relation.target_node_id;
+      if (!nodeIds.has(source) || !nodeIds.has(target)) continue;
+      const type = /caus/u.test(String(relation.type || "")) ? "causal"
+        : /alternative|contradict|oppos/u.test(String(relation.type || "")) ? "alternative"
+          : "graph-relation";
+      addEdge({ id: "relation:" + relation.id, from: source, to: target,
+        type, relationId: relation.id });
+    }
+    const selectedIds = [...provenance];
+    return {
+      schema: "knowcraft.argumentation-map",
+      version: 1,
+      nodes,
+      edges,
+      answerFactIds: selectedIds,
+      researchHistory: retrieval?.research?.steps || [],
+      limits: {
+        nodeLimit: 80, edgeLimit: 160,
+        note: "Структурная карта связей в доступном графе; ребро не является самостоятельным доказательством."
+      }
+    };
+  }
+
   async function buildGraphCandidateAnswer(question, retrieval, context = {}) {
     const graph = retrieval?.graph;
     if (!graph?.facts?.length) return null;
@@ -2476,6 +2592,9 @@
     if (graphAnswer) {
       if (graphAnswer.knowledgeAnswer) {
         graphAnswer.knowledgeAnswer.research = graphRetrieval?.research || null;
+        graphAnswer.knowledgeAnswer.argumentationMap = buildArgumentationMap(
+          graphAnswer.knowledgeAnswer, graphRetrieval
+        );
       }
       return graphAnswer;
     }

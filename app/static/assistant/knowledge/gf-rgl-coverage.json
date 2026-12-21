@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 98,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=85",
+  "version": 99,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 348,
-      "partial": 1,
+      "implemented": 349,
+      "partial": 0,
       "missing": 0,
-      "weightedPercent": 99.86
+      "weightedPercent": 100
     },
     "publicCategories": {
       "total": 74,
@@ -143,8 +143,8 @@
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
       "total": 15,
-      "implemented": 6,
-      "partial": 9,
+      "implemented": 15,
+      "partial": 0,
       "missing": 0
     },
     "lexicalParadigms": {
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 348,
-    "partial": 1,
+    "implemented": 349,
+    "partial": 0,
     "missing": 0,
-    "weightedPercent": 99.86
+    "weightedPercent": 100
   },
   "modules": {
     "total": 15,
@@ -966,6 +966,14 @@
         "Sentence"
       ],
       "summary": "Implemented nested sentence-complement slash: SSlash retains its inner NP gap, SlashVS embeds the incomplete clause as an S complement, and QuestSlash/RelSlash expose the original gap without losing its governed case."
+    },
+    {
+      "version": 99,
+      "modules": [
+        "Tense",
+        "Adapter / coverage"
+      ],
+      "summary": "Completed TTAnt according to the Russian RGL concrete: tense and anteriority are combined in Temp, while Russian sentence realization intentionally ignores the anteriority marker. Synchronized all 349 implemented constructor bridges with the runtime adapter."
     }
   ]
 }

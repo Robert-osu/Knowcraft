@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 81,
+  "version": 82,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -883,7 +883,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Verb",
@@ -1127,7 +1127,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Adjective",
@@ -1723,7 +1723,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Sentence",
@@ -1887,7 +1887,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Question",
@@ -2087,7 +2087,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Conjunction",
@@ -2171,7 +2171,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Phrase",
@@ -3175,7 +3175,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Idiom",
@@ -3299,7 +3299,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Tense",
@@ -3313,8 +3313,9 @@
           "kind": "fun",
           "name": "TTAnt",
           "signature": "Tense -> Ant -> Temp",
-          "status": "partial",
-          "method": "mkTTAnt"
+          "status": "implemented",
+          "method": "mkTTAnt",
+          "evidence": "Matches Russian RGL TTAnt: combines the selected tense with the selected anteriority marker in a typed Temp. The Russian SentenceRus realization consumes temp.t and intentionally ignores temp.a in verbEnvAgr, so retaining but not surfacing anteriority is the upstream concrete behavior."
         },
         {
           "kind": "fun",
@@ -3382,7 +3383,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "partial"
+      "bridgeStatus": "implemented"
     },
     {
       "name": "Names",

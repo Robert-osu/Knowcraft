@@ -241,6 +241,27 @@
     return response.json();
   }
 
+  async function loadFactEvidenceQuality(factId) {
+    if (!factId) return null;
+    const response = await fetch(
+      "/api/knowledge-graph/facts/" + encodeURIComponent(factId) + "/reliability",
+      { credentials: "same-origin" }
+    );
+    if (!response.ok) throw new Error("Не удалось загрузить профили качества свидетельств.");
+    const payload = await response.json();
+    return {
+      quality: payload.evidence_quality || null,
+      records: (payload.evidence_records || []).map(item => ({
+        id: item.id,
+        kind: item.kind || "graph_evidence",
+        stance: item.stance,
+        assessmentStatus: item.assessment_status,
+        independenceGroup: item.independence_group || null,
+        profile: item.quality_profile || null
+      }))
+    };
+  }
+
   async function loadVerificationPrompt(promptId) {
     const response = await fetch(
       "/api/knowledge-graph/verification/prompts/" + encodeURIComponent(promptId),
@@ -2535,6 +2556,7 @@
     skipVerificationPrompt,
     loadVerificationPrompt,
     loadVerificationEvidenceSummary,
+    loadFactEvidenceQuality,
     searchDialogueClaims,
     loadSkillDefinitions,
     loadPlayerSkills,

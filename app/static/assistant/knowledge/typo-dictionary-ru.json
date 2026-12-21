@@ -1,5 +1,5 @@
 {
-  "version": 30,
+  "version": 31,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -1262,6 +1262,306 @@
               "instrumental": "третьими",
               "prepositional": "третьих"
             }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "большой",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "comparative": "больше",
+      "superlative": "наибольший",
+      "shortForms": {
+        "masculine": "велик",
+        "feminine": "велика",
+        "neuter": "велико",
+        "plural": "велики"
+      },
+      "paradigm": {
+        "adjective": {
+          "comparative": "больше",
+          "superlative": "наибольший",
+          "short": {
+            "masculine": "велик",
+            "feminine": "велика",
+            "neuter": "велико",
+            "plural": "велики"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "маленький",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "comparative": "меньше",
+      "superlative": "наименьший",
+      "shortForms": {
+        "masculine": "мал",
+        "feminine": "мала",
+        "neuter": "мало",
+        "plural": "малы"
+      },
+      "paradigm": {
+        "adjective": {
+          "comparative": "меньше",
+          "superlative": "наименьший",
+          "short": {
+            "masculine": "мал",
+            "feminine": "мала",
+            "neuter": "мало",
+            "plural": "малы"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "хороший",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "comparative": "лучше",
+      "superlative": "наилучший",
+      "shortForms": {
+        "masculine": "хорош",
+        "feminine": "хороша",
+        "neuter": "хорошо",
+        "plural": "хороши"
+      },
+      "paradigm": {
+        "adjective": {
+          "comparative": "лучше",
+          "superlative": "наилучший",
+          "short": {
+            "masculine": "хорош",
+            "feminine": "хороша",
+            "neuter": "хорошо",
+            "plural": "хороши"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "плохой",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "comparative": "хуже",
+      "superlative": "наихудший",
+      "shortForms": {
+        "masculine": "плох",
+        "feminine": "плоха",
+        "neuter": "плохо",
+        "plural": "плохи"
+      },
+      "paradigm": {
+        "adjective": {
+          "comparative": "хуже",
+          "superlative": "наихудший",
+          "short": {
+            "masculine": "плох",
+            "feminine": "плоха",
+            "neuter": "плохо",
+            "plural": "плохи"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "высокий",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "comparative": "выше",
+      "superlative": "наивысший",
+      "shortForms": {
+        "masculine": "высок",
+        "feminine": "высока",
+        "neuter": "высоко",
+        "plural": "высоки"
+      },
+      "paradigm": {
+        "adjective": {
+          "comparative": "выше",
+          "superlative": "наивысший",
+          "short": {
+            "masculine": "высок",
+            "feminine": "высока",
+            "neuter": "высоко",
+            "plural": "высоки"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "быстрый",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "comparative": "быстрее",
+      "superlative": "самый быстрый",
+      "shortForms": {
+        "masculine": "быстр",
+        "feminine": "быстра",
+        "neuter": "быстро",
+        "plural": "быстры"
+      },
+      "paradigm": {
+        "adjective": {
+          "comparative": "быстрее",
+          "superlative": "самый быстрый",
+          "short": {
+            "masculine": "быстр",
+            "feminine": "быстра",
+            "neuter": "быстро",
+            "plural": "быстры"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "важный",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "comparative": "важнее",
+      "superlative": "самый важный",
+      "shortForms": {
+        "masculine": "важен",
+        "feminine": "важна",
+        "neuter": "важно",
+        "plural": "важны"
+      },
+      "paradigm": {
+        "adjective": {
+          "comparative": "важнее",
+          "superlative": "самый важный",
+          "short": {
+            "masculine": "важен",
+            "feminine": "важна",
+            "neuter": "важно",
+            "plural": "важны"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "сложный",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "comparative": "сложнее",
+      "superlative": "самый сложный",
+      "shortForms": {
+        "masculine": "сложен",
+        "feminine": "сложна",
+        "neuter": "сложно",
+        "plural": "сложны"
+      },
+      "paradigm": {
+        "adjective": {
+          "comparative": "сложнее",
+          "superlative": "самый сложный",
+          "short": {
+            "masculine": "сложен",
+            "feminine": "сложна",
+            "neuter": "сложно",
+            "plural": "сложны"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "простой",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "comparative": "проще",
+      "superlative": "самый простой",
+      "shortForms": {
+        "masculine": "прост",
+        "feminine": "проста",
+        "neuter": "просто",
+        "plural": "просты"
+      },
+      "paradigm": {
+        "adjective": {
+          "comparative": "проще",
+          "superlative": "самый простой",
+          "short": {
+            "masculine": "прост",
+            "feminine": "проста",
+            "neuter": "просто",
+            "plural": "просты"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "сильный",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "comparative": "сильнее",
+      "superlative": "самый сильный",
+      "shortForms": {
+        "masculine": "силён",
+        "feminine": "сильна",
+        "neuter": "сильно",
+        "plural": "сильны"
+      },
+      "paradigm": {
+        "adjective": {
+          "comparative": "сильнее",
+          "superlative": "самый сильный",
+          "short": {
+            "masculine": "силён",
+            "feminine": "сильна",
+            "neuter": "сильно",
+            "plural": "сильны"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "слабый",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "comparative": "слабее",
+      "superlative": "самый слабый",
+      "shortForms": {
+        "masculine": "слаб",
+        "feminine": "слаба",
+        "neuter": "слабо",
+        "plural": "слабы"
+      },
+      "paradigm": {
+        "adjective": {
+          "comparative": "слабее",
+          "superlative": "самый слабый",
+          "short": {
+            "masculine": "слаб",
+            "feminine": "слаба",
+            "neuter": "слабо",
+            "plural": "слабы"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "умный",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "comparative": "умнее",
+      "superlative": "самый умный",
+      "shortForms": {
+        "masculine": "умён",
+        "feminine": "умна",
+        "neuter": "умно",
+        "plural": "умны"
+      },
+      "paradigm": {
+        "adjective": {
+          "comparative": "умнее",
+          "superlative": "самый умный",
+          "short": {
+            "masculine": "умён",
+            "feminine": "умна",
+            "neuter": "умно",
+            "plural": "умны"
           }
         }
       }

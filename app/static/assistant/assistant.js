@@ -336,9 +336,11 @@
     return { skipped: true, reason: "handled-by-knowledge-response-pipeline" };
   }, { label: "устаревший обработчик приветствий", minimumCertainty: "medium" });
 
+  const argumentationThreadIds = new Map();
+
   function buildArgumentationThreadId(topic) {
     const normalized = String(topic || "").normalize("NFKC").toLocaleLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 1000);
+      .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().slice(0, 1000);
     let first = 2166136261;
     let second = 0x9e3779b9;
     for (const character of normalized) {
@@ -346,8 +348,32 @@
       first = Math.imul(first ^ code, 16777619);
       second = Math.imul(second ^ code, 2246822519);
     }
-    return (first >>> 0).toString(16).padStart(8, "0")
+    const topicKey = (first >>> 0).toString(16).padStart(8, "0")
       + (second >>> 0).toString(16).padStart(8, "0");
+    const storageKey = "knowcraft.argumentation.thread." + topicKey;
+    if (argumentationThreadIds.has(topicKey)) return argumentationThreadIds.get(topicKey);
+    try {
+      const existing = window.localStorage.getItem(storageKey);
+      if (/^[a-f0-9]{32}$/.test(existing || "")) {
+        argumentationThreadIds.set(topicKey, existing);
+        return existing;
+      }
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Topic thread storage unavailable:", error);
+    }
+    const bytes = new Uint8Array(16);
+    if (!window.crypto?.getRandomValues) {
+      throw new Error("Для сохранения истории требуется безопасный генератор случайных идентификаторов.");
+    }
+    window.crypto.getRandomValues(bytes);
+    const threadId = [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
+    argumentationThreadIds.set(topicKey, threadId);
+    try {
+      window.localStorage.setItem(storageKey, threadId);
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Topic thread ID will not survive a reload:", error);
+    }
+    return threadId;
   }
 
   function reportUnknownLexicalTokens(analysis) {

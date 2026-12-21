@@ -892,7 +892,7 @@
                   rule_id: rule.rule_id || null,
                   question_context: "current-graph-retrieval"
                 },
-                verification_question: rule.verification_question || undefined,
+                verification_question: buildRuleVerificationQuestion(rule),
                 verification_rationale: buildRuleVerificationRationale(
                   rule, "Проверка вывода, полученного сопоставлением отношений графа."
                 )
@@ -959,7 +959,7 @@
               rule_id: rule.rule_id || null,
               question_context: "current-graph-retrieval"
             },
-            verification_question: rule.verification_question || undefined,
+            verification_question: buildRuleVerificationQuestion(rule),
             verification_rationale: buildRuleVerificationRationale(
               rule, "Проверка наблюдением одной из предпосылок логического вывода."
             )

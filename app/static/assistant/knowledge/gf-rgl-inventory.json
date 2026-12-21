@@ -5325,6 +5325,10 @@
         "This expands subject-level ambiguity retention only. Verb-frame complement selection is still greedy, and wh-question, coordination, subordinate-clause and relative-clause branches still have paths that return only their first analysis.",
         "The parser remains partial for unrestricted free word order, ellipsis, broad lexical coverage, nested mixed-category dependencies and punctuation-sensitive ambiguity; this package does not promote full-syntactic-parser."
       ]
+    },
+    {
+      "version": 175,
+      "correction": "Subject-relative attachment now selects the nearest matching NP antecedent from the main VP complements before falling back to the main subject; object-relative detection also includes inanimate accusative homonyms который/которое/которые."
     }
   ]
 }

@@ -191,6 +191,26 @@
     };
   }
 
+  function detectStandaloneStopDirective(tokens) {
+    if (tokens.length !== 1 || tokens[0].unknown || tokens[0].ambiguous) return null;
+    const token = tokens[0];
+    const matches = token.candidates.filter(candidate =>
+      candidate.communicative?.responseActs?.includes("stop-current-action"));
+    if (matches.length !== 1) return null;
+    const candidate = matches[0];
+    return {
+      lemma: candidate.lemma,
+      surface: token.surface,
+      sourceSpan: { ...token.span },
+      action: "stop_current_action",
+      resolution: {
+        method: "explicit-lexical-communicative-act",
+        responseAct: "stop-current-action",
+        lemma: candidate.lemma
+      }
+    };
+  }
+
   async function detectStandaloneGameDirective(tokens) {
     if (tokens.length !== 1 || tokens[0].unknown) return null;
     const token = tokens[0];
@@ -216,7 +236,7 @@
     return matches[0];
   }
 
-  async function buildIntentContract(tokens, syntax, discourse, gameDirective) {
+  async function buildIntentContract(tokens, syntax, discourse, gameDirective, stopDirective) {
     const unknownTokens = tokens.filter(token => token.unknown);
     const ambiguousTokens = tokens.filter(token => token.ambiguous);
     const reasons = [];
@@ -270,6 +290,34 @@
           level: unknownTokens.length ? "low" : ambiguousTokens.length ? "medium" : "high",
           reasons
         }
+      };
+    }
+
+    if (stopDirective) {
+      return {
+        schema: "knowcraft.intent",
+        version: 1,
+        id: "directive:stop-current-action",
+        status: "resolved",
+        action: "stop_current_action",
+        predicate: {
+          lemma: stopDirective.lemma,
+          partOfSpeech: "interjection",
+          mood: "directive",
+          surface: stopDirective.surface,
+          sourceSpan: { ...stopDirective.sourceSpan }
+        },
+        arguments: [],
+        requiredArguments: [],
+        missingArguments: [],
+        execution: { action: "stop_current_action", args: {} },
+        grammar: {
+          status: "partial",
+          category: "Utt",
+          construction: "lexically-licensed-standalone-control-directive"
+        },
+        semanticResolution: stopDirective.resolution,
+        certainty: { level: "high", reasons: ["explicit-lexical-stop-act"] }
       };
     }
 
@@ -444,7 +492,7 @@
     const isStandaloneGreeting = tokens.length === 1
       && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection");
     const imperativeSyntax = await buildImperativeObjectUtterance(tokens);
-    const gameDirective = await detectStandaloneGameDirective(tokens);
+    const gameDirective = stopDirective ? null : await detectStandaloneGameDirective(tokens);
 
     const interrogativeWords = new Set([
       "кто", "что", "где", "куда", "откуда", "когда", "почему", "зачем",
@@ -468,7 +516,7 @@
       ? {
           speechAct: "Directive",
           status: "resolved",
-          source: gameDirective ? "licensed-standalone-game-imperative" : "imperative-transitive-construction"
+          source: stopDirective ? "licensed-standalone-stop-directive" : gameDirective ? "licensed-standalone-game-imperative" : "imperative-transitive-construction"
         }
       : isStandaloneGreeting
         ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection", responseAct: "reciprocal-greeting" }
@@ -480,7 +528,7 @@
               questionWord
             }
           : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." };
-    const intent = await buildIntentContract(tokens, imperativeSyntax, discourse, gameDirective);
+    const intent = await buildIntentContract(tokens, imperativeSyntax, discourse, gameDirective, stopDirective);
     const semanticMessage = root.semanticMessage?.create ? root.semanticMessage.create({
       id: options.turnId || null,
       source: {

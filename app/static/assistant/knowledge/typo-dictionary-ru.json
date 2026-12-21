@@ -1,5 +1,5 @@
 {
-  "version": 45,
+  "version": 46,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -563,7 +563,8 @@
             "neuter": "виртуально",
             "plural": "виртуальны"
           },
-          "comparisonClass": "regular-ee"
+          "comparisonClass": "regular-ee",
+          "adverbDerivable": true
         }
       }
     },
@@ -614,7 +615,8 @@
             "neuter": "персонально",
             "plural": "персональны"
           },
-          "comparisonClass": "regular-ee"
+          "comparisonClass": "regular-ee",
+          "adverbDerivable": true
         }
       }
     },
@@ -853,7 +855,8 @@
             "feminine": "выполнена",
             "neuter": "выполнено",
             "plural": "выполнены"
-          }
+          },
+          "adverbDerivable": false
         }
       }
     },
@@ -904,7 +907,8 @@
             "neuter": "ново",
             "plural": "новы"
           },
-          "comparisonClass": "regular-ee"
+          "comparisonClass": "regular-ee",
+          "adverbDerivable": true
         }
       }
     },
@@ -1769,7 +1773,8 @@
               "instrumental": "большими",
               "prepositional": "больших"
             }
-          }
+          },
+          "adverbDerivable": true
         }
       }
     },
@@ -1829,7 +1834,8 @@
               "instrumental": "маленькими",
               "prepositional": "маленьких"
             }
-          }
+          },
+          "adverbDerivable": true
         }
       }
     },
@@ -1889,7 +1895,8 @@
               "instrumental": "хорошими",
               "prepositional": "хороших"
             }
-          }
+          },
+          "adverbDerivable": true
         }
       }
     },
@@ -1949,7 +1956,8 @@
               "instrumental": "плохими",
               "prepositional": "плохих"
             }
-          }
+          },
+          "adverbDerivable": true
         }
       }
     },
@@ -2009,7 +2017,8 @@
               "instrumental": "высокими",
               "prepositional": "высоких"
             }
-          }
+          },
+          "adverbDerivable": true
         }
       }
     },
@@ -2069,7 +2078,8 @@
               "instrumental": "быстрыми",
               "prepositional": "быстрых"
             }
-          }
+          },
+          "adverbDerivable": true
         }
       }
     },
@@ -2129,7 +2139,8 @@
               "instrumental": "важными",
               "prepositional": "важных"
             }
-          }
+          },
+          "adverbDerivable": true
         }
       }
     },
@@ -2189,7 +2200,8 @@
               "instrumental": "сложными",
               "prepositional": "сложных"
             }
-          }
+          },
+          "adverbDerivable": true
         }
       }
     },
@@ -2249,7 +2261,8 @@
               "instrumental": "простыми",
               "prepositional": "простых"
             }
-          }
+          },
+          "adverbDerivable": true
         }
       }
     },
@@ -2309,7 +2322,8 @@
               "instrumental": "сильными",
               "prepositional": "сильных"
             }
-          }
+          },
+          "adverbDerivable": true
         }
       }
     },
@@ -2369,7 +2383,8 @@
               "instrumental": "слабыми",
               "prepositional": "слабых"
             }
-          }
+          },
+          "adverbDerivable": true
         }
       }
     },
@@ -2429,7 +2444,8 @@
               "instrumental": "умными",
               "prepositional": "умных"
             }
-          }
+          },
+          "adverbDerivable": true
         }
       }
     },

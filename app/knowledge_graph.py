@@ -2393,10 +2393,26 @@ def create_explicit_causal_claim(payload: ExplicitCausalClaimCreate, db: Session
                 "name": name, "node_type": "event", "metadata": metadata,
             })
         else:
-            event_node.name = name
-            event_node.node_type = "event"
-            event_node.metadata_json = dump_json({**load_json(event_node.metadata_json, {}), **metadata})
-            event_node.updated_at = timestamp
+            previous_state = {
+                "name": event_node.name,
+                "node_type": event_node.node_type,
+                "metadata": load_json(event_node.metadata_json, {}),
+            }
+            next_metadata = {**previous_state["metadata"], **metadata}
+            if (
+                event_node.name != name or event_node.node_type != "event"
+                or previous_state["metadata"] != next_metadata
+            ):
+                event_node.name = name
+                event_node.node_type = "event"
+                event_node.metadata_json = dump_json(next_metadata)
+                event_node.updated_at = timestamp
+                record_revision(db, "node", event_id, "update_explicit_event_claim", {
+                    "previous": previous_state,
+                    "name": name,
+                    "node_type": "event",
+                    "metadata": next_metadata,
+                }, "user_submission")
 
         logical_key = "conversation:" + claim_key + ":event:" + role + ":description"
         fact = db.scalar(select(GraphFact).where(
@@ -2426,9 +2442,41 @@ def create_explicit_causal_claim(payload: ExplicitCausalClaimCreate, db: Session
             fact.context_json = dump_json(context)
             fact.recorded_at = timestamp
         event_metadata = load_json(event_node.metadata_json, {})
-        event_metadata["event_proposition_fact_id"] = fact.id
-        event_node.metadata_json = dump_json(event_metadata)
-        event_node.updated_at = timestamp
+        if event_metadata.get("event_proposition_fact_id") != fact.id:
+            previous_metadata = dict(event_metadata)
+            event_metadata["event_proposition_fact_id"] = fact.id
+            event_node.metadata_json = dump_json(event_metadata)
+            event_node.updated_at = timestamp
+            record_revision(db, "node", event_node.id, "link_event_proposition", {
+                "previous_metadata": previous_metadata,
+                "event_proposition_fact_id": fact.id,
+            }, "user_submission")
+
+        event_relation_key = logical_key + ":relation"
+        event_relation = db.scalar(select(GraphRelation).where(
+            GraphRelation.logical_key == event_relation_key,
+            GraphRelation.valid_to.is_(None),
+        ).order_by(GraphRelation.recorded_at.desc()))
+        if event_relation is None:
+            event_relation = GraphRelation(
+                logical_key=event_relation_key, source_node_id=event_node.id,
+                target_node_id=event_class_id, relation_type="is_a",
+                status="unverified", confidence=0.0,
+                source_json=dump_json(source), recorded_at=timestamp,
+            )
+            db.add(event_relation)
+            record_revision(db, "relation", event_relation_key, "create_explicit_event_claim", {
+                "source_node_id": event_node.id, "target_node_id": event_class_id,
+                "relation_type": "is_a", "status": "unverified",
+            }, "user_submission")
+        else:
+            event_relation.source_node_id = event_node.id
+            event_relation.target_node_id = event_class_id
+            event_relation.relation_type = "is_a"
+            event_relation.status = "unverified"
+            event_relation.confidence = 0.0
+            event_relation.source_json = dump_json(source)
+            event_relation.recorded_at = timestamp
         return event_node, fact
 
     cause_node, cause_fact = ensure_event("cause", cause_name)

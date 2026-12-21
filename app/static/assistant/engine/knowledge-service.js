@@ -1376,6 +1376,11 @@
         type: "causal", truth: "true",
         reason: "explicit-verified-causal-graph-relation",
         fact_id: causalFact.id,
+        fact_evidence: {
+          fact_id: causalFact.id, subject: causalFact.subject, predicate: causalFact.predicate,
+          object: causalFact.object, value: causalFact.value, status: causalFact.status,
+          confidence: causalFact.confidence, source: causalFact.source
+        },
         cause: buildGraphFactProofAtom(causeFact),
         effect: buildGraphFactProofAtom(effectFact)
       };

@@ -1026,7 +1026,7 @@
     const grammar=root.russianGrammar;
     // Russian discourse particles may precede a fronted wh-phrase ("А где робот?").
     // Parse the interrogative clause without the particle, then restore its source span.
-    if(/[?？]\\s*$/u.test(lattice.source||"")){
+    if(/[?？]\s*$/u.test(lattice.source||"")){
       const discourseParticles=new Set(["а","ну","вот","тогда"]);
       let prefixLength=0;
       while(prefixLength<tokens.length&&discourseParticles.has(words[prefixLength])){

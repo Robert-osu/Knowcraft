@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 242,
+  "version": 243,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5971,6 +5971,16 @@
       "summary": "Wh-question dispatch now recognizes fronted interrogatives after leading discourse particles а, ну, вот and тогда (including an optional following comma). It parses the clause body recursively, then restores the particle/punctuation token span and role in every retained alternative.",
       "limitations": [
         "This is a bounded clause-initial particle inventory; arbitrary discourse-marker sequences, parentheticals and particle scope are not modeled. Full syntactic parsing remains partial."
+      ]
+    },
+    {
+      "version": 233,
+      "modules": [
+        "Russian syntax / interrogative clauses"
+      ],
+      "summary": "Corrected the source-level question-mark matcher in discourse-prefixed wh dispatch so the clause-final punctuation guard recognizes whitespace before the terminal question mark.",
+      "limitations": [
+        "The supported discourse-particle inventory and broader parser limitations remain unchanged."
       ]
     }
   ]

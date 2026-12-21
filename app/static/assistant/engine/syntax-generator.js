@@ -592,16 +592,23 @@
     const lemma = rp?.lemma || "который";
     const relativeCase = rp?.preposition?.grammaticalCase || objectFrame?.case || relativeClause.relativeCase || "nominative";
     const sentenceRelativeForms={nominative:"что",genitive:"чего",dative:"чему",accusative:"что",instrumental:"чем",prepositional:"чём"};
+    const antecedentNumber=antecedentAgreement.number||"singular";
+    const antecedentGender=antecedentNumber==="plural"?"plural":antecedentAgreement.gender||"masculine";
+    const antecedentAnimate=antecedentAgreement.animacy==="animate"||antecedentAgreement.animate===true;
+    const relativeForms={
+      masculine:{nominative:"который",genitive:"которого",dative:"которому",accusative:antecedentAnimate?"которого":"который",instrumental:"которым",prepositional:"котором"},
+      feminine:{nominative:"которая",genitive:"которой",dative:"которой",accusative:"которую",instrumental:"которой",prepositional:"которой"},
+      neuter:{nominative:"которое",genitive:"которого",dative:"которому",accusative:"которое",instrumental:"которым",prepositional:"котором"},
+      plural:{nominative:"которые",genitive:"которых",dative:"которым",accusative:antecedentAnimate?"которых":"которые",instrumental:"которыми",prepositional:"которых"}
+    };
     const pronoun=relativeClause.kind==="relative-adverbial"
       ? relativeClause.adverb
       : antecedentAgreement.antecedentType==="sentence"
         ? sentenceRelativeForms[relativeCase]||null
         : await root.morphologyEngine?.inflect?.(lemma,{
-          partOfSpeech:"adjective",case:relativeCase,
-          number:antecedentAgreement.number||"singular",
-          gender:antecedentAgreement.gender||"masculine",
-          animate:antecedentAgreement.animacy==="animate"||antecedentAgreement.animate===true
-        });
+          partOfSpeech:"adjective",case:relativeCase,number:antecedentNumber,
+          gender:antecedentAgreement.gender||"masculine",animate:antecedentAnimate
+        })||relativeForms[antecedentGender]?.[relativeCase]||null;
     if (!pronoun) return null;
     let relativePrefix = "";
     if (rp?.prefix && rp?.preposition) {

@@ -404,9 +404,23 @@
     const plan = await root.communicativeContentPlanner?.plan?.(
       analysis, dialogueContext, communicativeKnowledge
     );
-    const realized = plan
+    let realized = plan
       ? await root.utterancePlanner?.realizeCommunicativePlan?.(plan)
       : null;
+    let dialogueFallback = null;
+    if (!realized?.text && analysis?.discourse?.speechAct === "Question") {
+      dialogueFallback = root.conversationalResponseGenerator?.generateKnowledgeGap?.(
+        analysis, dialogueContext, null
+      ) || null;
+      if (dialogueFallback?.text) {
+        realized = {
+          text: dialogueFallback.text,
+          generated: true,
+          generationMethod: "contextual-dialogue-gap-strategy",
+          strategy: dialogueFallback.strategy
+        };
+      }
+    }
     if (activeRequestId !== requestId) return;
     updateDiagnostic({
       stage: realized ? "communicative-response-generated" : "communicative-generation-gap",
@@ -416,7 +430,9 @@
       communicativePlan: plan,
       answerGenerationMethod: realized?.generationMethod || null,
       answer: realized?.text || null,
-      responseDecision: realized ? "generated" : "unsupported-communicative-construction"
+      responseDecision: realized ? "generated" : "unsupported-communicative-construction",
+      knowledgeGapStrategy: dialogueFallback?.strategy || null,
+      knowledgeGapFocus: dialogueFallback?.focus || []
     });
     if (realized?.text) {
       respond(realized.text);

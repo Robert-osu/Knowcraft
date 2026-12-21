@@ -1,5 +1,5 @@
 {
-  "version": 55,
+  "version": 56,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -1422,6 +1422,13 @@
           "imperative": {
             "singular": "читай",
             "plural": "читайте"
+          },
+          "principalParts": {
+            "derivatives": {
+              "activePresentLemma": "читающий",
+              "activePastLemma": "читавший",
+              "passivePresentLemma": "читаемый"
+            }
           }
         }
       },
@@ -1452,6 +1459,12 @@
           "imperative": {
             "singular": "знай",
             "plural": "знайте"
+          },
+          "principalParts": {
+            "derivatives": {
+              "activePresentLemma": "знающий",
+              "activePastLemma": "знавший"
+            }
           }
         }
       },
@@ -1482,6 +1495,12 @@
           "imperative": {
             "singular": "думай",
             "plural": "думайте"
+          },
+          "principalParts": {
+            "derivatives": {
+              "activePresentLemma": "думающий",
+              "activePastLemma": "думавший"
+            }
           }
         }
       },
@@ -1512,6 +1531,12 @@
           "imperative": {
             "singular": "говори",
             "plural": "говорите"
+          },
+          "principalParts": {
+            "derivatives": {
+              "activePresentLemma": "говорящий",
+              "activePastLemma": "говоривший"
+            }
           }
         }
       },
@@ -1542,6 +1567,13 @@
           "imperative": {
             "singular": "понимай",
             "plural": "понимайте"
+          },
+          "principalParts": {
+            "derivatives": {
+              "activePresentLemma": "понимающий",
+              "activePastLemma": "понимавший",
+              "passivePresentLemma": "понимаемый"
+            }
           }
         }
       },
@@ -1748,6 +1780,13 @@
           "imperative": {
             "singular": "спрашивай",
             "plural": "спрашивайте"
+          },
+          "principalParts": {
+            "derivatives": {
+              "activePresentLemma": "спрашивающий",
+              "activePastLemma": "спрашивавший",
+              "passivePresentLemma": "спрашиваемый"
+            }
           }
         }
       },

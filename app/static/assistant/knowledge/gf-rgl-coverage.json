@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 128,
+  "version": 129,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 101,
-      "partial": 41,
+      "implemented": 102,
+      "partial": 40,
       "missing": 0,
-      "weightedPercent": 85.56
+      "weightedPercent": 85.92
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -150,7 +150,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 66,
       "lexiconEntries": 128,
-      "lexiconVersion": 47,
+      "lexiconVersion": 48,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -257,7 +257,8 @@
         "adjectival -ский/-цкий/-ой/-ый/-ий surnames"
       ],
       "valencyEntries": 35,
-      "verbEntriesWithImperativePairs": 35
+      "verbEntriesWithImperativePairs": 35,
+      "reflexiveVerbEntries": 4
     }
   },
   "constructorBridge": {
@@ -1189,6 +1190,10 @@
     {
       "version": 122,
       "summary": "Promoted imperative formation after all 35 current verbs received validated singular/plural pairs; mechanism ratio now 101/142."
+    },
+    {
+      "version": 123,
+      "summary": "Promoted reflexive verb morphology after all seven current reflexive verbs had validated metadata and analysis preserved reflexivity across forms; mechanism ratio now 102/142."
     }
   ]
 }

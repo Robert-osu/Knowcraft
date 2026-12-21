@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 118,
+  "version": 119,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 86,
-      "partial": 56,
+      "implemented": 87,
+      "partial": 55,
       "missing": 0,
-      "weightedPercent": 80.28
+      "weightedPercent": 80.63
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -148,9 +148,9 @@
       "missing": 0
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 65,
-      "lexiconEntries": 127,
-      "lexiconVersion": 44,
+      "entriesWithExplicitParadigms": 66,
+      "lexiconEntries": 128,
+      "lexiconVersion": 45,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -225,10 +225,10 @@
         "explicit short neuter forms license PositAdvAdj/PositAdAAdj adverb derivation and separate derived-adverb analysis",
         "explicit full paradigms for possessive determiners мой/твой/наш/ваш and demonstrative/definitive adjectives такой/весь/каждый/любой/сам"
       ],
-      "adjectiveEntriesTotal": 38,
+      "adjectiveEntriesTotal": 39,
       "adverbDerivation": {
         "licensedAdjectiveEntries": 16,
-        "totalAdjectiveEntries": 38,
+        "totalAdjectiveEntries": 39,
         "method": "explicit short neuter form only",
         "derivedReadingIndexed": true
       },
@@ -1143,6 +1143,10 @@
     {
       "version": 115,
       "summary": "Promoted short adjective form realization after complete validation, generation and analysis of all four licensed agreement forms; mechanism ratio now 86/142."
+    },
+    {
+      "version": 116,
+      "summary": "Promoted adjective comparison after licensed regular comparative derivation and analytic superlative realization were integrated; mechanism ratio now 87/142."
     }
   ]
 }

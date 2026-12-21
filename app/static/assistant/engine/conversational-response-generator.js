@@ -471,7 +471,6 @@
             inferentialForce: "none"
           });
         }
-        const selectedFactById = new Map(selected.map(item => [item.fact.id, item]));
         const queryRelevantFacts = selected.map(item => {
           const factTerms = new Set([
             item.fact.subject?.name,
@@ -539,6 +538,22 @@
             "Это тезис-кандидат для обсуждения, а не автоматически подтверждённый ответ на вопрос."
           ]
         } : null;
+        if (thesisAssessment) {
+          const thesisNode = argumentNodes.find(node => node.factId === thesisAssessment.factId);
+          if (thesisNode) thesisNode.argumentRole = "candidate-thesis";
+          for (const factId of thesisAssessment.supportFactIds) {
+            const node = argumentNodes.find(item => item.factId === factId);
+            if (node) node.argumentRole = "supporting-premise";
+          }
+          for (const factId of thesisAssessment.refutationFactIds) {
+            const node = argumentNodes.find(item => item.factId === factId);
+            if (node) node.argumentRole = "counterargument";
+          }
+          for (const factId of thesisAssessment.contradictionFactIds) {
+            const node = argumentNodes.find(item => item.factId === factId);
+            if (node) node.argumentRole = "contradictory-claim";
+          }
+        }
         const explicitCausalClaims = selected.filter(item =>
           item.fact.predicate === "causes"
           && relationDefinitions.causes?.meaning === "causal_relation"

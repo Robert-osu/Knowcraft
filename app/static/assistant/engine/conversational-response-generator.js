@@ -233,12 +233,18 @@
           if (realizedFacts.length >= 3) break;
           if (!fact?.id || !fact.subject || !fact.object || !fact.predicate) continue;
           if (typeof root.utterancePlanner?.realizeRelation !== "function") break;
-          const sentence = await root.utterancePlanner.realizeRelation({
-            predicate: fact.predicate,
-            subject: fact.subject,
-            object: fact.object,
-            punctuation: "."
-          });
+          let sentence = null;
+          try {
+            sentence = await root.utterancePlanner.realizeRelation({
+              predicate: fact.predicate,
+              subject: fact.subject,
+              object: fact.object,
+              punctuation: "."
+            });
+          } catch (error) {
+            console.warn("[Knowcraft assistant] Adjacent fact realization unavailable:", error);
+            continue;
+          }
           const text = String(sentence || "").trim();
           if (!text) continue;
           realizedFacts.push({ id: fact.id, text: text.replace(/[.!?]+$/u, "") });

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.russian-verb-valency",
-  "version": 5,
+  "version": 6,
   "language": "ru",
   "source": {
     "model": "Grammatical Framework Resource Grammar Library",
@@ -274,6 +274,102 @@
         {
           "category": "QS",
           "role": "question"
+        }
+      ]
+    },
+    {
+      "lemma": "перемещаться",
+      "category": "V",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "освоиться",
+      "category": "V",
+      "aspect": "perfective",
+      "complements": []
+    },
+    {
+      "lemma": "жечь",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "иметь",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "бежать",
+      "category": "V",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "есть",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "быть",
+      "category": "V",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "идти",
+      "category": "V",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "добыть",
+      "category": "V2",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "писать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "любить",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
         }
       ]
     }

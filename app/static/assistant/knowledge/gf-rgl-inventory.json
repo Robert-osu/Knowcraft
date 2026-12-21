@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 173,
+  "version": 174,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5241,6 +5241,10 @@
       "limitations": [
         "Stress-dependent imperative variants still require a licensed imperativeStress/verb stress schema; explicit imperative forms take precedence."
       ]
+    },
+    {
+      "version": 169,
+      "correction": "QA correction: included х and ч in the second position of the two-consonant imperative stem cluster rule, matching the full GF consonant class."
     }
   ]
 }

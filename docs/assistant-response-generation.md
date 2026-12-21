@@ -44,6 +44,12 @@ The next implementation work belongs in the response-generation layer, integrati
 
 This document records the architectural constraint; it does not claim that the complete pipeline is already implemented.
 
+## Communicative response route
+
+Resolved standalone greetings now receive the semantic action `generate_communicative_response`, not `retrieve_knowledge`. The semantic-analysis event handler sends that action to `utterancePlanner.buildCommunicativePlan()` and `realizeCommunicativePlan()`, then through the existing syntax generator. The first supported construction uses the recognized interjection as a typed GF/RGL utterance and realizes a reciprocal greeting without a canned response string.
+
+This is an initial vertical slice, not yet an open-ended dialogue generator: it currently supports the standalone interjection construction and uses lexical reciprocity. Broader response-content selection must be driven by dialogue context and graph-backed communicative knowledge, while surface wording remains the responsibility of grammar realization. Unsupported communicative acts must remain explicit coverage gaps rather than falling back to fixed phrases.
+
 ## Connected knowledge-answer route
 
 The question path is now wired in this order:
@@ -59,4 +65,4 @@ The game startup check now requires the modules used by this route, and the scri
 
 ## Current coverage limits
 
-This is a connected question-to-knowledge-to-response route, not a claim that all Russian questions are fully parsed or all answers are generated through one universal GF/RGL construction. The semantic core currently recognizes interrogative speech acts using interrogative lexical cues or question punctuation; richer sentence-level parsing and argument extraction remain incremental work. The current response planner is a disclosure gate and runs after the knowledge service has already realized its candidate; separating content planning from wording and moving realization strictly after that plan remains a required next architectural step. Some older knowledge-entry fact realizers still assemble parts of their output directly and should be migrated toward structured utterance plans. The greeting compatibility handler also remains transitional and is not part of factual knowledge answering.
+This is a connected question-to-knowledge-to-response route, not a claim that all Russian questions are fully parsed or all answers are generated through one universal GF/RGL construction. The semantic core currently recognizes interrogative speech acts using interrogative lexical cues or question punctuation; richer sentence-level parsing and argument extraction remain incremental work. The current response planner is a disclosure gate and runs after the knowledge service has already realized its candidate; separating content planning from wording and moving realization strictly after that plan remains a required next architectural step. Some older knowledge-entry fact realizers still assemble parts of their output directly and should be migrated toward structured utterance plans. The greeting route is now separated from factual knowledge answering and uses a structured GF/RGL realization path; its current lexical-reciprocity coverage remains intentionally narrow.

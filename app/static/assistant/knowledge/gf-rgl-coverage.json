@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 165,
+  "version": 166,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1351,6 +1351,10 @@
     {
       "version": 155,
       "summary": "Added explicit-class geographic-name declension; proper-name mechanism remains partial and completion ratio unchanged."
+    },
+    {
+      "version": 155,
+      "correction": "Corrected masculine-hard toponym form object to contain only valid case keys."
     }
   ]
 }

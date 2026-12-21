@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 146,
+  "version": 147,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3907,7 +3907,7 @@
       "id": "noun-determiner-quantifier-composition",
       "label": "DetQuant: Quant + Num",
       "status": "partial",
-      "evidence": "Детерминативы и числовые компоненты типизированы; сложные числительные ещё ограничены."
+      "evidence": "DetQuant/DetQuantOrd realization inflects quantifier, cardinal numeral and ordinal components for the target NP case, number, gender and animacy; quantifier now precedes the numeral in Russian surface order (e.g. все три ...), and numeral inflection remains case-sensitive. Complex compound numerals remain a separate limitation."
     },
     {
       "id": "noun-possessive-quantifier",
@@ -4967,6 +4967,17 @@
       "summary": "Introduced a shared recursive feature application path for VP and ConjVP; UseCl, UseQCl and UseRCl now propagate tense/polarity to every coordinated predicate member, including nested question and relative clauses.",
       "limitations": [
         "Unsupported anteriority combinations remain intentionally rejected by realization; this package fixes propagation, not the remaining Russian aspect/tense inventory."
+      ]
+    },
+    {
+      "version": 147,
+      "modules": [
+        "DetQuant",
+        "Quant + Num composition"
+      ],
+      "summary": "Corrected Russian surface order in DetQuant: quantifier is realized before cardinal numeral, followed by ordinal material; inflection remains governed by the target NP features.",
+      "limitations": [
+        "Complex compound numeral declension and lexicalized quantifier exceptions remain incomplete; mechanism stays partial."
       ]
     }
   ]

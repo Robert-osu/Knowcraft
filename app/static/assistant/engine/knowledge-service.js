@@ -3276,6 +3276,8 @@
         note: "Поддержка и опровержение засчитываются только при явной ссылке найденного факта на ID причинного утверждения. Тематическая близость не является аргументом."
       });
     }
+    const normalizeSource = value => String(value || "").trim().toLocaleLowerCase("ru")
+      .replace(/^https?:\/\//u, "").replace(/^www\./u, "").replace(/\/$/u, "");
     const crossSourceContradictions = [];
     const retrievedFactList = [...discoveredFacts.values()];
     for (let index = 0; index < retrievedFactList.length; index++) {
@@ -3319,8 +3321,6 @@
           error: String(error?.message || "quality-profile-unavailable") };
       }
     }));
-    const normalizeSource = value => String(value || "").trim().toLocaleLowerCase("ru")
-      .replace(/^https?:\/\//u, "").replace(/^www\./u, "").replace(/\/$/u, "");
     const evidenceQualityByFact = new Map(evidenceProfiles.map(item => [item.factId, item]));
     const sourceReviews = assessments.map(assessment => {
       const linkedIds = [...new Set([...assessment.supportFactIds, ...assessment.refutationFactIds])];

@@ -69,7 +69,7 @@
       if(pp.conjugation!==undefined&& !["I","I'","II"].includes(pp.conjugation))return{valid:false,reason:"invalid-verb-conjugation"};
       if(pp.conjugationType!==undefined&&(!Number.isInteger(Number(pp.conjugationType))||Number(pp.conjugationType)<1||Number(pp.conjugationType)>16))return{valid:false,reason:"invalid-verb-conjugation-type"};
       if(pp.pastAlternation!==undefined&&!["No","Ast","Deg"].includes(pp.pastAlternation))return{valid:false,reason:"invalid-verb-past-alternation"};
-      if(pp.imperativeStress!==undefined&&!["A","B","C"].includes(pp.imperativeStress))return{valid:false,reason:"invalid-verb-imperative-stress"};
+      if(pp.imperativeStress!==undefined&&!["A","B","C","C'","C''"].includes(pp.imperativeStress))return{valid:false,reason:"invalid-verb-imperative-stress"};
       const validKeys=["1-singular","2-singular","3-singular","1-plural","2-plural","3-plural"];
       for(const field of ["presentForms","presentStems"]){
         const values=pp[field];

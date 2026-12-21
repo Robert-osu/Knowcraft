@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 179,
+  "version": 180,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3673,7 +3673,7 @@
       "id": "full-syntactic-parser",
       "label": "Синтаксический разбор дерева из LexicalLattice",
       "status": "partial",
-      "evidence": "syntax-parser.js supports simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements, wh-subject/object/adverb questions, V3 theme/recipient gaps, and required PP-wh gaps resolved through lexical valency; long-distance dependencies and full yes/no/relative coverage remain partial. Package 150: buildEmbeddedSlashSentence now merges SSlash Temp/Pol into the reconstructed base-clause predicate and clause, recursively including ConjVP; source adverbials are retained during reconstruction. Package 162: mkSlashVS retains the inner SSlash source and gap index; QuestSlash and RelSlash now insert the wh/relative placeholder into the nested embedded clause before realization, including recursive baseClause paths."
+      "evidence": "syntax-parser.js supports simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements, wh-subject/object/adverb questions, V3 theme/recipient gaps, and required PP-wh gaps resolved through lexical valency; long-distance dependencies and full yes/no/relative coverage remain partial. Package 150: buildEmbeddedSlashSentence now merges SSlash Temp/Pol into the reconstructed base-clause predicate and clause, recursively including ConjVP; source adverbials are retained during reconstruction. Package 162: mkSlashVS retains the inner SSlash source and gap index; QuestSlash and RelSlash now insert the wh/relative placeholder into the nested embedded clause before realization, including recursive baseClause paths. Package 174 adds subject-relative clause parsing for NP antecedents: validates nominative который/которая/которое/которые agreement, parses the finite relative predicate with a synthetic agreement subject, constructs RCl→RS and attaches via RelNP. Object/oblique relative pronouns and non-final/multiple relative clauses remain partial."
     },
     {
       "id": "shared-explicit-paradigm-tables",
@@ -5295,6 +5295,17 @@
       "summary": "Completed finite anteriority across lexical, modal, copular and existential predicates; removed the perfective-only restriction and added modal already/not-yet realization. UseQCl and UseRCl now receive and realize finite Temp/Pol features through all supported QCl/RCl paths.",
       "limitations": [
         "Anteriority is intentionally unsupported on non-finite infinitives and imperatives; parser completeness remains a separate mechanism."
+      ]
+    },
+    {
+      "version": 174,
+      "modules": [
+        "Relative clause parsing",
+        "Subject-relative NP attachment"
+      ],
+      "summary": "Added a typed parser path for sentence-final subject relatives: validates relative pronoun gender/number against the main-clause subject, parses the relative VP using a synthetic agreement subject, then constructs RCl/RS and attaches it to the antecedent NP.",
+      "limitations": [
+        "Currently supports nominative subject relatives modifying the main subject, with one comma and a final relative clause; object/oblique relatives, object antecedents and multiple/interpolated relatives remain unsupported."
       ]
     }
   ]

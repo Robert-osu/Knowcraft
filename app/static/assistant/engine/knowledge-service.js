@@ -1940,13 +1940,19 @@
           to: conceptNodeId(fact.object.id), type: "object" });
       }
     };
-    for (const fact of facts) addFact(fact);
     for (const id of provenance) {
-      if (!factById.has(id)) addNode({
-        id: "claim:" + id, type: "claim", label: "Утверждение " + id,
-        factId: id, status: "referenced", selectedForAnswer: true
+      const fact = factById.get(id);
+      addNode({
+        id: "claim:" + id, type: "claim",
+        label: fact
+          ? [fact.subject?.name || fact.subject?.id, fact.predicate,
+            fact.object?.name || fact.object?.id].filter(Boolean).join(" ")
+          : "Утверждение " + id,
+        factId: id, status: fact?.status || "referenced",
+        selectedForAnswer: true
       });
     }
+    for (const fact of facts) addFact(fact);
     const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
     for (const assertion of assertions) {
       const claim = nodes.find(item => item.id === "claim:" + assertion.factId);
@@ -2049,7 +2055,7 @@
       answerFactIds: selectedIds,
       researchHistory: retrieval?.research?.steps || [],
       limits: {
-        nodeLimit: 80, edgeLimit: 160,
+        nodeLimit: 160, edgeLimit: 320,
         note: "Структурная карта связей в доступном графе; ребро не является самостоятельным доказательством."
       }
     };

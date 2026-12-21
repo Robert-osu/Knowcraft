@@ -1935,13 +1935,17 @@
 
     if (plan.type === "logical-proof") {
       if (communicativePlan?.content?.propositions?.length
+        && communicativePlan.content.propositionCoverage?.complete === true
         && communicativePlan.grounding?.status === "verified"
         && communicativePlan.contextPolicy?.mayPresentAsFact === true) {
         const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
-        const expectedFactIds = new Set(Array.isArray(answer.factProvenance) ? answer.factProvenance : []);
+        const expectedFactIds = new Set(
+          communicativePlan.content.propositionCoverage.expectedFactIds || []
+        );
         const realizedFactIds = Array.isArray(realized?.validation?.factIds)
           ? realized.validation.factIds : [];
         if (realized?.text && realizedFactIds.length
+          && realizedFactIds.length === expectedFactIds.size
           && realizedFactIds.every(id => expectedFactIds.has(id))) {
           return {
             ...realized,

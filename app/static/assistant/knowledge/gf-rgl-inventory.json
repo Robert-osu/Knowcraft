@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 121,
+  "version": 122,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4074,14 +4074,14 @@
     {
       "id": "adverb-comparative-numeral",
       "label": "AdnCAdv: сравнительная рамка для числительного",
-      "status": "partial",
-      "evidence": "CAdv хранит сравнительный маркер и предлог; числовое окружение ещё ограничено."
+      "status": "implemented",
+      "evidence": "mkAdnCAdv converts CAdv to AdN with an explicit no-comma numeric-comparison marker; mkAdNum combines that AdN with a Card into a complete surface such as более чем пять, preserving the numeric card. Ordinary textual adverb modifiers remain supported."
     },
     {
       "id": "adverb-comparison-punctuation",
       "label": "Пунктуация сравнительных оборотов",
-      "status": "partial",
-      "evidence": "Для NP-сравнения добавляется обособление; синтаксические контексты требуют дальнейшего уточнения."
+      "status": "implemented",
+      "evidence": "CAdv carries an explicit punctuation policy: NP/S comparison constructions default to comma separation before чем; AdnCAdv/AdNum numeric thresholds explicitly suppress the comma (более чем пять). realizeAP and realizeAdverb apply the same policy, including embedded comparison sentences."
     },
     {
       "id": "sentence-predscvp",
@@ -4815,6 +4815,17 @@
       "summary": "Audited every marker in SUBORDINATORS against temporal, conditional, discourse, purpose, comparison and result relation tables, and confirmed content/manner complements use the typed VS/VQ path. Promoted subordinate-clause-relations.",
       "limitations": [
         "The relation labels do not infer unsupported causal facts or unstated comparison bases; factuality and comparison basis remain explicit/unknown."
+      ]
+    },
+    {
+      "version": 133,
+      "modules": [
+        "Comparative adverb + numeral",
+        "Comparative punctuation"
+      ],
+      "summary": "Connected AdnCAdv to AdNum/Card realization and made comparative punctuation a typed property: clause/NP comparisons are comma-separated by default, numeric threshold phrases suppress the comma. Promoted both adverb-comparative-numeral and adverb-comparison-punctuation.",
+      "limitations": [
+        "Punctuation policy is explicit at the comparative constructor; lexicalized exceptions should set punctuation:false when needed."
       ]
     }
   ]

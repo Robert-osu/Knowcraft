@@ -372,7 +372,7 @@
       responseAct: "reciprocal-greeting",
       sourceSpeechAct: speechAct,
       context: {
-        hasDialogueHistory: Boolean(context?.recent?.length),
+        hasDialogueHistory: Boolean(context?.lastAssistant || context?.recent?.some(turn => turn.role === "assistant")),
         topic: context?.topic || null,
         previousAssistantAct: context?.lastAssistant?.act || null
       },

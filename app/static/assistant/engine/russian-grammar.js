@@ -323,7 +323,16 @@
   function mkOrdNumeral(value) { return mkOrd("numeral", value); }
   function mkOrdSuperl(adjective) { return adjective?.category === "A" ? mkOrd("superlative", adjective) : null; }
   function mkOrdNumeralSuperl(numeral, adjective) {
-    return adjective?.category === "A" ? mkOrd("numeral-superlative", adjective, numeral?.surface || numeral?.text || null) : null;
+    if (numeral?.category !== "Numeral" || adjective?.category !== "A") return null;
+    return node("Ord", {
+      kind: "numeral-superlative",
+      value: adjective.lemma,
+      numeral: Object.freeze({
+        value: numeral.value,
+        surface: numeral.surface || numeral.text || null,
+        ordinalForms: numeral.ordinalForms || null
+      })
+    });
   }
   function mkIndefArt() { return mkQuant(null, { kind: "indefinite-article" }); }
   function mkDefArt() { return mkQuant(null, { kind: "definite-article" }); }
@@ -498,11 +507,26 @@
       if (ordinal) {
         if (ordinal.surface) pieces.push(ordinal.surface);
         else if (ordinal.kind === "superlative" && ordinal.value) {
-          const value = await root.morphologyEngine?.inflect?.(String(ordinal.value), {
-            partOfSpeech: "adjective", degree: "superlative", case: grammaticalCase, number, gender, animate
+          const most = await root.morphologyEngine?.inflect?.("самый", {
+            partOfSpeech: "adjective", case: grammaticalCase, number, gender, animate
           });
-          if (!value) return null;
-          pieces.push(value);
+          const adjective = await root.morphologyEngine?.inflect?.(String(ordinal.value), {
+            partOfSpeech: "adjective", case: grammaticalCase, number, gender, animate
+          });
+          if (!most || !adjective) return null;
+          pieces.push(most, adjective);
+        } else if (ordinal.kind === "numeral-superlative" && ordinal.value) {
+          const forms = ordinal.numeral?.ordinalForms;
+          const ordinalForm = forms?.[number === "plural" ? "plural" : gender]?.[grammaticalCase]
+            || forms?.[grammaticalCase] || null;
+          const most = await root.morphologyEngine?.inflect?.("самый", {
+            partOfSpeech: "adjective", case: grammaticalCase, number, gender, animate
+          });
+          const adjective = await root.morphologyEngine?.inflect?.(String(ordinal.value), {
+            partOfSpeech: "adjective", case: grammaticalCase, number, gender, animate
+          });
+          if (!ordinalForm || !most || !adjective) return null;
+          pieces.push(ordinalForm, most, adjective);
         } else return null;
       }
       return pieces.join(" ");

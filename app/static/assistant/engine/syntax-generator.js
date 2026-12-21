@@ -337,9 +337,23 @@
       if (member.category === "AP") {
         parts.push(await realizeAP(member, agreement, grammaticalCase));
       } else if (member.category === "Ord") {
-        const form = member.surface || await morphology?.inflect?.(String(member.value), {
-          partOfSpeech: "adjective", ...features, degree: "superlative"
-        });
+        let form = member.surface || null;
+        if (!form && member.kind === "superlative") {
+          const most = await morphology?.inflect?.("самый", { partOfSpeech: "adjective", ...features });
+          const adjective = await morphology?.inflect?.(String(member.value), { partOfSpeech: "adjective", ...features });
+          form = most && adjective ? most + " " + adjective : null;
+        } else if (!form && member.kind === "numeral-superlative") {
+          const forms = member.numeral?.ordinalForms;
+          const ordinal = forms?.[features.number === "plural" ? "plural" : features.gender]?.[grammaticalCase]
+            || forms?.[grammaticalCase] || null;
+          const most = await morphology?.inflect?.("самый", { partOfSpeech: "adjective", ...features });
+          const adjective = await morphology?.inflect?.(String(member.value), { partOfSpeech: "adjective", ...features });
+          form = ordinal && most && adjective ? [ordinal, most, adjective].join(" ") : null;
+        } else if (!form) {
+          form = await morphology?.inflect?.(String(member.value), {
+            partOfSpeech: "adjective", ...features, degree: "superlative"
+          });
+        }
         if (!form) return null;
         parts.push(form);
       } else if (["A", "A2"].includes(member.category)) {

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 56,
+  "version": 57,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -701,8 +701,9 @@
           "kind": "fun",
           "name": "OrdSuperl",
           "signature": "A -> Ord",
-          "status": "partial",
-          "method": "mkOrdSuperl"
+          "status": "implemented",
+          "method": "mkOrdSuperl",
+          "evidence": "Matches Russian RGL long_superlative: realization prepends the agreement-inflected adjective 'самый' to the positive adjective lemma. The same path is used both in AP and DetQuantOrd realization; it no longer incorrectly requests a synthetic superlative lexical form."
         },
         {
           "kind": "fun",

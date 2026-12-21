@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 182,
+  "version": 183,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1420,6 +1420,10 @@
     {
       "version": 169,
       "summary": "Added GF imperative stem derivation for current class metadata; verb conjugation remains partial, overall ratio unchanged."
+    },
+    {
+      "version": 169,
+      "correction": "Restored х and ч to the generic two-consonant imperative cluster check."
     }
   ]
 }

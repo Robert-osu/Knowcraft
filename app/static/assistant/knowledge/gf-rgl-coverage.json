@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 219,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=109",
+  "version": 220,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=110",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1551,6 +1551,10 @@
     {
       "version": 200,
       "summary": "Relative-object antecedent resolution now includes PP-adverbial NP phrases; arbitrary attachment sites and aggregate mechanism coverage remain unchanged."
+    },
+    {
+      "version": 201,
+      "summary": "Relative-object attachment now retains bounded main/relative clause alternatives and compatible antecedent positions rather than choosing the first pair; gap discovery and global attachment ambiguity remain limited."
     }
   ],
   "auditCorrections": [

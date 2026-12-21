@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
   "version": 190,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=87",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",

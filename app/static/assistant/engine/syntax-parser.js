@@ -447,9 +447,11 @@
             if(leftAfter!==rightAfter)return leftAfter?-1:1;
             return Math.abs(left-verbIndex)-Math.abs(right-verbIndex);
           });
-        for (const adjectiveIndex of adjectiveIndexes) {
-          const adjectiveReadings = candidateSets[adjectiveIndex].filter(item => item.partOfSpeech === "adjective");
-          for (const adjective of adjectiveReadings) {
+        for(const adjectiveIndex of adjectiveIndexes){
+          const adjectiveReadings=candidateSets[adjectiveIndex].filter(item=>item.partOfSpeech==="adjective"
+            &&(!subject||matchesAgreement(item,item.features?.case||"nominative",
+              subject.number||"singular",subject.gender||"masculine")));
+          for(const adjective of adjectiveReadings){
             const ap = grammar.mkAP(grammar.mkA(adjective.lemma));
             if (!ap) continue;
             const nextConsumed = new Set(consumed); nextConsumed.add(adjectiveIndex);

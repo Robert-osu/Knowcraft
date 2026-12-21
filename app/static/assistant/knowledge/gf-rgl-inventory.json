@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 68,
+  "version": 69,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1146,8 +1146,9 @@
           "kind": "fun",
           "name": "ComparA",
           "signature": "A -> NP -> AP",
-          "status": "partial",
-          "method": "mkComparA"
+          "status": "implemented",
+          "method": "mkComparA",
+          "evidence": "ComparA stores the A comparative degree and genitive comparison NP; realizeAP requests the explicit lexical comparative form and realizes the comparison NP in genitive."
         },
         {
           "kind": "fun",
@@ -1177,8 +1178,9 @@
           "kind": "fun",
           "name": "UseComparA",
           "signature": "A -> AP",
-          "status": "partial",
-          "method": "mkUseComparA"
+          "status": "implemented",
+          "method": "mkUseComparA",
+          "evidence": "UseComparA stores the comparative degree without a comparison phrase; realizeAP requests the explicit lexical comparative form and returns unknown if the lexicon lacks it."
         },
         {
           "kind": "fun",
@@ -1236,8 +1238,9 @@
           "kind": "fun",
           "name": "PositAdvAdj",
           "signature": "A -> Adv",
-          "status": "partial",
-          "method": "mkPositAdvAdj"
+          "status": "implemented",
+          "method": "mkPositAdvAdj",
+          "evidence": "PositAdvAdj stores the source adjective; realizeAdverb derives the Russian adverb from its explicit short neuter form and does not guess when that form is absent."
         },
         {
           "kind": "fun",
@@ -1251,15 +1254,17 @@
           "kind": "fun",
           "name": "ComparAdvAdj",
           "signature": "CAdv -> A -> NP -> Adv",
-          "status": "partial",
-          "method": "mkComparAdvAdj"
+          "status": "implemented",
+          "method": "mkComparAdvAdj",
+          "evidence": "ComparAdvAdj stores CAdv, adjective and comparison NP; realizeAdverb uses the adjective's explicit short neuter form and realizes the NP comparison in the licensed order."
         },
         {
           "kind": "fun",
           "name": "ComparAdvAdjS",
           "signature": "CAdv -> A -> S -> Adv",
-          "status": "partial",
-          "method": "mkComparAdvAdjS"
+          "status": "implemented",
+          "method": "mkComparAdvAdjS",
+          "evidence": "ComparAdvAdjS stores CAdv, adjective and finite S; realizeAdverb uses the explicit short neuter adjective form and realizes the finite comparison clause."
         },
         {
           "kind": "fun",
@@ -1273,8 +1278,9 @@
           "kind": "fun",
           "name": "PositAdAAdj",
           "signature": "A -> AdA",
-          "status": "partial",
-          "method": "mkPositAdAAdj"
+          "status": "implemented",
+          "method": "mkPositAdAAdj",
+          "evidence": "PositAdAAdj stores the source adjective as AdA; realizeAdAdjective derives its modifier from the explicit short neuter form."
         },
         {
           "kind": "fun",

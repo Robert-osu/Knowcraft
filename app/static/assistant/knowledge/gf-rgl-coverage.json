@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 85,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=71",
+  "version": 86,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=72",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 297,
-      "partial": 52,
+      "implemented": 303,
+      "partial": 46,
       "missing": 0,
-      "weightedPercent": 92.55
+      "weightedPercent": 93.41
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 297,
-    "partial": 52,
+    "implemented": 303,
+    "partial": 46,
     "missing": 0,
-    "weightedPercent": 92.55
+    "weightedPercent": 93.41
   },
   "modules": {
     "total": 15,
@@ -863,6 +863,14 @@
         "Names"
       ],
       "summary": "Completed the data-driven proper-name and location-name constructors. The bridge preserves supplied declension paradigms and refuses to invent missing oblique forms."
+    },
+    {
+      "version": 86,
+      "modules": [
+        "Adjective",
+        "Adverb"
+      ],
+      "summary": "Completed comparative adjective and adjective-derived adverb bridges. These constructors use explicit comparative/short-neuter lexical forms; missing lexical forms remain unknown rather than being fabricated."
     }
   ]
 }

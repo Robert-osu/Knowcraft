@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 245,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=135",
+  "version": 246,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=136",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -137,7 +137,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 138,
       "lexiconEntries": 175,
-      "lexiconVersion": 67,
+      "lexiconVersion": 68,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -1729,6 +1729,16 @@
       "limitations": [
         "Лес and год remain unannotated pending mobile-stress and variant analysis. No mechanism promotion."
       ]
+    },
+    {
+      "version": 227,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Added mobile stress C for лес; retained explicit locative and partitive.",
+      "limitations": [
+        "Год has competing plural paradigms and suppletive лет; stress annotation remains unresolved."
+      ]
     }
   ],
   "auditCorrections": [
@@ -1791,6 +1801,10 @@
     {
       "version": 205,
       "summary": "Package 226 extends noun stress annotations; mechanism coverage remains 140/142 (99.30% weighted)."
+    },
+    {
+      "version": 206,
+      "summary": "Package 227 annotates лес with C; 140/142 mechanisms remain implemented."
     }
   ]
 }

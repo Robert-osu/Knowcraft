@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 79,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=64",
+  "version": 80,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=65",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 168,
-      "partial": 181,
+      "implemented": 174,
+      "partial": 175,
       "missing": 0,
-      "weightedPercent": 74.07
+      "weightedPercent": 74.93
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 168,
-    "partial": 181,
+    "implemented": 174,
+    "partial": 175,
     "missing": 0,
-    "weightedPercent": 74.07
+    "weightedPercent": 74.93
   },
   "modules": {
     "total": 15,
@@ -821,6 +821,13 @@
         "Relative"
       ],
       "summary": "Completed canonical relative pronoun, subject-gap relative clause and object-gap relative clause realization. Relative slash reconstruction preserves the source tense/mood/polarity; FunRP and generic RelCl remain partial pending exact prepositional/prosodic equivalence."
+    },
+    {
+      "version": 80,
+      "modules": [
+        "Conjunction"
+      ],
+      "summary": "Completed sentence, adjective, adverb, adverbial and determiner coordination realization. Coordinated NP/CN and relative-sentence agreement remain partial pending full Russian agreement/animacy tables."
     }
   ]
 }

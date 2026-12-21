@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 62,
+  "version": 63,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -2030,8 +2030,9 @@
           "kind": "fun",
           "name": "ConjS",
           "signature": "Conj -> ListS -> S",
-          "status": "partial",
-          "method": "mkConjS"
+          "status": "implemented",
+          "method": "mkConjS",
+          "evidence": "The typed ConjS node is consumed by realizeStructure, which realizes each sentence in embedded mode and joins them with the stored conjunction and clause punctuation."
         },
         {
           "kind": "fun",
@@ -2044,8 +2045,9 @@
           "kind": "fun",
           "name": "ConjAP",
           "signature": "Conj -> ListAP -> AP",
-          "status": "partial",
-          "method": "mkConjAP"
+          "status": "implemented",
+          "method": "mkConjAP",
+          "evidence": "The typed AP member list is consumed by realizeAP, which realizes each adjective phrase with the same agreement/case and coordinates the resulting forms."
         },
         {
           "kind": "fun",
@@ -2058,22 +2060,25 @@
           "kind": "fun",
           "name": "ConjAdv",
           "signature": "Conj -> ListAdv -> Adv",
-          "status": "partial",
-          "method": "mkConjAdv"
+          "status": "implemented",
+          "method": "mkConjAdv",
+          "evidence": "The coordinated Adv node is consumed by realizeAdverb, which recursively realizes members and joins them with the stored conjunction."
         },
         {
           "kind": "fun",
           "name": "ConjAdV",
           "signature": "Conj -> ListAdV -> AdV",
-          "status": "partial",
-          "method": "mkConjAdV"
+          "status": "implemented",
+          "method": "mkConjAdV",
+          "evidence": "The coordinated AdV node uses the same recursive adverb realization path and preserves the selected conjunction."
         },
         {
           "kind": "fun",
           "name": "ConjIAdv",
           "signature": "Conj -> ListIAdv -> IAdv",
-          "status": "partial",
-          "method": "mkConjIAdv"
+          "status": "implemented",
+          "method": "mkConjIAdv",
+          "evidence": "The coordinated IAdv node is consumed by realizeIAdv, which recursively realizes each interrogative adverbial and joins the members."
         },
         {
           "kind": "fun",
@@ -2086,8 +2091,9 @@
           "kind": "fun",
           "name": "ConjDet",
           "signature": "Conj -> ListDAP -> Det",
-          "status": "partial",
-          "method": "mkConjDet"
+          "status": "implemented",
+          "method": "mkConjDet",
+          "evidence": "ConjDet produces Det with DAP members; realizeDeterminer realizes each determiner and its attached adjective under the target agreement/case."
         }
       ],
       "nativeStatus": "partial",

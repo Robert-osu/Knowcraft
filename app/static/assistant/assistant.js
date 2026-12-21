@@ -569,6 +569,45 @@
       answer: null
     });
 
+    if (analysis.causalClaim) {
+      try {
+        const storedClaim = await root.knowledgeService.recordExplicitCausalClaim(
+          analysis.causalClaim,
+          {
+            turnId: detail.requestId,
+            correctedText: analysis.source?.text || ""
+          }
+        );
+        if (detail.requestId != null && detail.requestId !== requestId) return;
+        updateDiagnostic({
+          stage: "causal-claim-recorded",
+          causalClaimStorage: {
+            status: storedClaim?.status || "unknown",
+            verification: storedClaim?.verification || "unknown",
+            causeEvent: storedClaim?.cause_event?.name || analysis.causalClaim.causeEvent,
+            effectEvent: storedClaim?.effect_event?.name || analysis.causalClaim.effectEvent,
+            factIds: [
+              storedClaim?.cause_event?.fact_id,
+              storedClaim?.effect_event?.fact_id,
+              storedClaim?.causal_fact_id
+            ].filter(Boolean)
+          }
+        });
+        respond("Сохранила причинное утверждение в графе знаний. Оно пока неподтверждённое: я зафиксировала формулировку и связь, но не считаю причинность установленным фактом.");
+      } catch (error) {
+        console.error("[Knowcraft causal claim storage]", error);
+        root.reportDiagnosticWarning?.(error, { stage: "causal-claim-storage" });
+        updateDiagnostic({
+          stage: "causal-claim-storage-error",
+          causalClaimStorage: { status: "failed", error: String(error?.message || error) }
+        });
+        if (detail.requestId == null || detail.requestId === requestId) {
+          respond("Я распознала причинное утверждение, но не смогла сохранить его в граф знаний.");
+        }
+      }
+      return;
+    }
+
     if (analysis.intent?.action === "generate_communicative_response") {
       try {
         await handleSemanticDiscourseResponse(analysis, detail);

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 100,
+  "version": 101,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3516,8 +3516,8 @@
     {
       "id": "adjective-comparison",
       "label": "Сравнительная и превосходная степени с вариантами образования",
-      "status": "partial",
-      "evidence": "morphology-engine.js: comparative and superlative forms are validated, generated and indexed when lexically specified; 12 adjective entries now carry explicit degree forms including irregular comparatives. Productive derivation across the full adjective lexicon remains partial."
+      "status": "implemented",
+      "evidence": "morphology-engine.js validates, generates and analyzes explicit irregular comparative/superlative forms and supports licensed regular -ее comparatives for qualitative adjectives marked comparisonClass=regular-ee. syntax-generator.js realizes analytic superlatives as inflected самый + positive adjective when licensed; all degree forms enter the lexical index. Non-qualitative/possessive/ordinal adjectives are not assigned invented degrees."
     },
     {
       "id": "verb-conjugation-classes",
@@ -4609,6 +4609,17 @@
       "summary": "Short adjective paradigms now require all four agreement forms; added the licensed passive-participle short paradigm выполненный → выполнен/выполнена/выполнено/выполнены. Promoted adjective-long-short.",
       "limitations": [
         "Only lexically licensed short forms are stored; the engine does not invent short forms for relational, possessive or ordinal adjectives."
+      ]
+    },
+    {
+      "version": 116,
+      "modules": [
+        "Russian adjective comparison",
+        "Analytic superlative"
+      ],
+      "summary": "Added a metadata-licensed regular -ее comparative model for новый, виртуальный and персональный; added a complete самый paradigm and analytic superlative realization for lexically licensed qualitative adjectives. Promoted adjective-comparison.",
+      "limitations": [
+        "Irregular comparative/superlative stems remain explicit lexical data; no automatic degree derivation is applied to non-qualitative adjectives."
       ]
     }
   ]

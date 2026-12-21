@@ -116,10 +116,30 @@
         resourceTypes: types,
         taskId,
         proposition: {
+          kind: "verbal-proposition",
           predicate: alreadyActive ? "currently-performing" : "accepted-for-execution",
-          agent: "robot",
-          action: "mine",
-          patient: target
+          subject: {
+            name: "я",
+            agreement: { person: 1, number: "singular", gender: "feminine" }
+          },
+          verb: {
+            lemma: "добывать",
+            aspect: "imperfective"
+          },
+          object: {
+            name: target === "crystal" ? "кристалл"
+              : target === "rock" ? "скала" : "ресурс"
+          },
+          features: {
+            tense: alreadyActive ? "present" : "future",
+            mood: "indicative",
+            polarity: "positive"
+          },
+          semanticRoles: {
+            agent: "assistant",
+            action: "mine",
+            patient: target
+          }
         }
       },
       grounding: {

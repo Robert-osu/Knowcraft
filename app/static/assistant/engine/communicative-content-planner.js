@@ -83,5 +83,112 @@
     };
   }
 
-  root.communicativeContentPlanner = Object.freeze({ plan });
+
+  function collectProofClaims(node, output = []) {
+    if (!node || typeof node !== "object") return output;
+    if (node.type === "atom") {
+      const evidence = node.evidence || {};
+      const factId = node.fact_id || evidence.fact_id || null;
+      if (factId) output.push({
+        factId,
+        predicate: evidence.predicate || null,
+        subject: evidence.subject || null,
+        object: evidence.object || null,
+        value: evidence.value ?? null,
+        epistemicStatus: evidence.status || (node.truth === "true" ? "verified" : "unknown"),
+        source: evidence.source || null
+      });
+      return output;
+    }
+    for (const child of Array.isArray(node.children) ? node.children : []) {
+      collectProofClaims(child, output);
+    }
+    return output;
+  }
+
+  function planKnowledgeResponse(analysis, context = {}, result = null) {
+    if (analysis?.discourse?.speechAct !== "Question"
+      || analysis?.intent?.action !== "retrieve_knowledge") return null;
+    const answer = result?.knowledgeAnswer || {};
+    const answerPlan = answer.answerPlan || {};
+    const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
+    const proofClaims = collectProofClaims(answerPlan.proofTree);
+    const byFact = new Map();
+    for (const claim of [...proofClaims, ...assertions.map(item => ({
+      factId: item.factId || null,
+      predicate: item.predicate || null,
+      subjectNodeId: item.subjectNodeId || null,
+      objectNodeId: item.objectNodeId || null,
+      role: item.role || "primary",
+      epistemicStatus: "verified"
+    }))]) {
+      if (!claim.factId) continue;
+      byFact.set(claim.factId, { ...(byFact.get(claim.factId) || {}), ...claim });
+    }
+    const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
+    for (const factId of provenance) {
+      if (!byFact.has(factId)) byFact.set(factId, {
+        factId, structure: "source-fact-reference", epistemicStatus: answer.epistemicStatus || "supported"
+      });
+    }
+    const claims = [...byFact.values()];
+    const dialogueClaim = result?.dialogueClaim || null;
+    const unverified = answer.unverified === true
+      || answer.epistemicStatus === "unverified-dialogue-claim";
+    if (!claims.length && !dialogueClaim && !answerPlan.proofTree) return null;
+
+    const verifiedClaimCount = claims.filter(claim =>
+      claim.epistemicStatus === "verified" || claim.epistemicStatus === "true"
+    ).length;
+    const contentKind = dialogueClaim ? "attributed-dialogue-claim"
+      : claims.some(claim => claim.predicate || claim.subject || claim.subjectNodeId)
+        ? "grounded-proposition-set" : "source-fact-reference-set";
+    const factIds = [...new Set([
+      ...claims.map(claim => claim.factId).filter(Boolean),
+      ...provenance
+    ])];
+    return {
+      schema: "knowcraft.communicative-content-plan",
+      version: 1,
+      communicativeGoal: "answer-information-request",
+      responseAct: "answer",
+      sourceSpeechAct: analysis.discourse.speechAct,
+      intent: {
+        id: analysis.intent.id || "knowledge-query",
+        action: analysis.intent.action,
+        predicate: analysis.intent.predicate || null
+      },
+      context: {
+        topic: context?.topic || null,
+        hasDialogueHistory: Boolean(context?.recent?.length),
+        previousAssistantAct: context?.lastAssistant?.act || null
+      },
+      content: {
+        kind: contentKind,
+        claims,
+        sourceType: dialogueClaim ? (dialogueClaim.source?.type || "dialogue-user-claim") : "knowledge-graph-or-registry",
+        answerPlanType: answerPlan.proofTree ? "logical-proof"
+          : assertions.length ? "graph-assertions"
+            : answerPlan.epistemicStatus ? "epistemic-claim" : "fact-references",
+        epistemicStatus: unverified ? "unverified"
+          : verifiedClaimCount ? "verified" : (answer.epistemicStatus || "unknown"),
+        sourceRecordId: dialogueClaim?.id || null,
+        recordedAt: dialogueClaim?.recorded_at || answerPlan.recordedAt || null
+      },
+      grounding: {
+        status: unverified ? "unverified"
+          : verifiedClaimCount ? "verified"
+            : factIds.length ? "referenced-only" : "not-available",
+        factIds,
+        provenance: provenance.slice(),
+        validation: answer.validation || null
+      },
+      contextPolicy: {
+        mayPresentAsFact: !unverified && verifiedClaimCount > 0,
+        requiresUncertaintyFraming: unverified || verifiedClaimCount === 0
+      }
+    };
+  }
+
+  root.communicativeContentPlanner = Object.freeze({ plan, planKnowledgeResponse });
 })();

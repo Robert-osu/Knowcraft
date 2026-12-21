@@ -1993,7 +1993,10 @@
     const slash = clauseSlash.slash;
     const placeholder = node("RP", { ...relativePronoun, grammaticalCase: slash.gap.case || "accusative" });
     const inserted = insertSlashComplement(slash, placeholder);
-    const predicate = inserted && mkVP(slash.verb, inserted.complements, { adverbials: [...(slash.adverbials || []), ...(clauseSlash.adverbials || [])] });
+    const predicate = inserted && mkVP(slash.verb, inserted.complements, {
+      adverbials: [...(slash.adverbials || []), ...(clauseSlash.adverbials || [])],
+      features: slash.features || clauseSlash.features || {}
+    });
     return predicate ? node("RCl", { kind: "relative-object", subject: clauseSlash.subject, predicate, complementIndex: inserted.index, relativePronoun: placeholder, relativeCase: slash.gap.case || "accusative", preposition: slash.gap.preposition || null }) : null;
   }
   function mkFunRP(preposition, nounPhrase, relativePronoun) {

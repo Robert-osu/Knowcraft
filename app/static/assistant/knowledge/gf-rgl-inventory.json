@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 61,
+  "version": 62,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1987,22 +1987,25 @@
           "kind": "fun",
           "name": "RelVP",
           "signature": "RP -> VP -> RCl",
-          "status": "partial",
-          "method": "mkRelVP"
+          "status": "implemented",
+          "method": "mkRelVP",
+          "evidence": "RelVP stores RP and VP as a subject-gap relative clause; realizeRelativeClause inflects the relative pronoun by antecedent agreement and realizes the VP with matching subject agreement."
         },
         {
           "kind": "fun",
           "name": "RelSlash",
           "signature": "RP -> ClSlash -> RCl",
-          "status": "partial",
-          "method": "mkRelSlash"
+          "status": "implemented",
+          "method": "mkRelSlash",
+          "evidence": "RelSlash inserts the relative RP into the typed NP gap, retains the gap case/preposition and removes the filled placeholder during realization; reconstruction now preserves slash tense/mood/polarity."
         },
         {
           "kind": "fun",
           "name": "IdRP",
           "signature": "RP",
-          "status": "partial",
-          "method": "mkRP"
+          "status": "implemented",
+          "method": "mkRP",
+          "evidence": "IdRP creates the canonical RP lemma 'который'; realizeRelativeClause inflects it by the antecedent's gender/number and the licensed relative case."
         },
         {
           "kind": "fun",

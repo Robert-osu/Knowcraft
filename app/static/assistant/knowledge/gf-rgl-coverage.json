@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 78,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=63",
+  "version": 79,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=64",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 165,
-      "partial": 184,
+      "implemented": 168,
+      "partial": 181,
       "missing": 0,
-      "weightedPercent": 73.64
+      "weightedPercent": 74.07
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 165,
-    "partial": 184,
+    "implemented": 168,
+    "partial": 181,
     "missing": 0,
-    "weightedPercent": 73.64
+    "weightedPercent": 74.07
   },
   "modules": {
     "total": 15,
@@ -814,6 +814,13 @@
         "Question"
       ],
       "summary": "Completed polar/wh question constructors, interrogative complements, prepositional and adverbial interrogatives, and multi-wh QVP. Fixed structured Adv realization in IP/IAdv and preserved tense/mood/polarity when slash questions rebuild their predicate."
+    },
+    {
+      "version": 79,
+      "modules": [
+        "Relative"
+      ],
+      "summary": "Completed canonical relative pronoun, subject-gap relative clause and object-gap relative clause realization. Relative slash reconstruction preserves the source tense/mood/polarity; FunRP and generic RelCl remain partial pending exact prepositional/prosodic equivalence."
     }
   ]
 }

@@ -789,6 +789,21 @@
     const currentIds = new Set(currentFacts.map(fact => fact.id));
     const derived = [];
     retrieval.hypotheses = Array.isArray(retrieval.hypotheses) ? retrieval.hypotheses : [];
+    function buildRuleVerificationQuestion(rule) {
+      if (typeof rule?.verification_question === "string" && rule.verification_question.trim()) {
+        return rule.verification_question.trim().slice(0, 600);
+      }
+      const requirements = Array.isArray(rule?.verification_requirements)
+        ? [...new Set(rule.verification_requirements.filter(item =>
+          typeof item === "string" && item.trim()
+        ).map(item => item.trim()))].slice(0, 2)
+        : [];
+      return requirements.length
+        ? ("Чтобы проверить этот вывод, уточни, пожалуйста: "
+          + requirements.join("; ") + ". Есть ли такие сведения?")
+        : undefined;
+    }
+
     function buildRuleVerificationRationale(rule, fallback) {
       return JSON.stringify({
         rationale: String(rule?.verification_rationale || fallback || "").slice(0, 1000),

@@ -186,7 +186,7 @@
 
   root.getDiagnosticReport = function getDiagnosticReport() {
     const moduleNames = [
-      "semanticMessage", "knowledgeService", "semanticCore", "syntaxGenerator",
+      "semanticMessage", "knowledgeService", "semanticCore", "intentDispatcher", "syntaxGenerator",
       "morphologyEngine", "gfRglAdapter", "commandExecutor"
     ];
     const missingModules = moduleNames.filter(name => !root[name]);

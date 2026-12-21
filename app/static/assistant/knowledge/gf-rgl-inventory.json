@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 103,
+  "version": 104,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3642,8 +3642,8 @@
     {
       "id": "coordination-agreement",
       "label": "Согласование при координации именных и предикативных групп",
-      "status": "partial",
-      "evidence": "russian-grammar.js + syntax-generator.js: согласование лица/числа, реализация координированных NP/CN, учёт одушевлённости хотя бы одного участника, реализация ConjVP/ConjS/ConjRS/Adv и IAdv. Полное смешанное родовое и семантическое согласование остаётся частичным."
+      "status": "implemented",
+      "evidence": "russian-grammar.js: coordinated NP agreement uses person precedence (1 > 2 > 3), plural agreement for conjunction, nearest-conjunct agreement for disjunction, feminine only when all conjuncts are feminine and masculine for mixed gender; group animacy is true only when every conjunct is animate. CN agreement follows the same conjunctive/disjunctive distinction. mkConjVP now accepts the same validated simple and correlative conjunction specs as NP/CN/S coordination; syntax-generator realizes coordinated VP/AP/CN/NP/S structures."
     },
     {
       "id": "question-constructions",
@@ -4635,6 +4635,17 @@
       "summary": "Adverb derivation now requires explicit per-lexeme adverbDerivable=true and a complete short neuter form; the passive participle выполненный is explicitly excluded. Promoted PositAdvAdj and PositAdAAdj.",
       "limitations": [
         "Only 15 qualitative adjective lexemes currently license adverb derivation; expanding the qualitative lexicon is separate from implementing the construction."
+      ]
+    },
+    {
+      "version": 118,
+      "modules": [
+        "Coordination",
+        "Coordinated verb phrases"
+      ],
+      "summary": "Unified ConjVP with the shared validated coordination-conjunction model, including correlative conjunctions; documented exact person/gender/animacy agreement semantics for coordinated NP/CN.",
+      "limitations": [
+        "Mixed animate/inanimate coordinated groups retain conjunct-level realization; the group-level animate flag is true only when all conjuncts are animate."
       ]
     }
   ]

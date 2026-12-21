@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "language": "ru",
   "default": {
     "meaning": "unspecified_relation",
@@ -109,9 +109,50 @@
       "questionFocus": [
         "purpose"
       ]
+    },
+    "causes": {
+      "meaning": "causal_relation",
+      "subjectRole": "cause_event",
+      "objectRole": "effect_event",
+      "questionFocus": [
+        "causal"
+      ],
+      "realization": {
+        "strategy": "causal-proposition",
+        "marker": "потому что"
+      },
+      "proofContract": {
+        "subjectMetadataField": "event_proposition_fact_id",
+        "objectMetadataField": "event_proposition_fact_id",
+        "requiresVerifiedEventFacts": true,
+        "eventFactSubjectMustMatchEventNode": true
+      }
     }
   },
   "questionIntents": [
+    {
+      "id": "causal",
+      "patterns": [
+        "почему",
+        "по какой причине",
+        "из-за чего",
+        "вследствие чего",
+        "что стало причиной",
+        "чем вызвано"
+      ],
+      "preferredMeanings": [
+        "causal_relation"
+      ],
+      "preferredRoles": [
+        "cause_event",
+        "effect_event"
+      ],
+      "examples": [
+        "Почему произошло это событие?",
+        "По какой причине возникло это состояние?",
+        "Что стало причиной изменения?"
+      ]
+    },
     {
       "id": "creator",
       "patterns": [

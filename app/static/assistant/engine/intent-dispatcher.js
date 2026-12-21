@@ -14,6 +14,8 @@
       ? options.onUnresolved : () => {};
     const onUnsupported = typeof options.onUnsupported === "function"
       ? options.onUnsupported : () => {};
+    const onRoute = typeof options.onRoute === "function"
+      ? options.onRoute : () => {};
 
     function register(action, handler, config = {}) {
       const key = String(action || "").trim();
@@ -22,6 +24,7 @@
       }
       handlers.set(key, {
         run: handler,
+        label: String(config.label || key),
         minimumCertainty: config.minimumCertainty || "high"
       });
       return () => handlers.delete(key);
@@ -59,8 +62,13 @@
         return { route: "clarification", handled: true, result };
       }
 
+      await onRoute({
+        action: intent.action,
+        label: handler.label,
+        intent
+      }, context);
       const result = await handler.run(intent, context);
-      return { route: "handler", action: intent.action, handled: true, result };
+      return { route: "handler", action: intent.action, target: handler.label, handled: true, result };
     }
 
     return Object.freeze({

@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 210,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=100",
+  "version": 211,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=101",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1515,6 +1515,10 @@
     {
       "version": 191,
       "summary": "Slash extraction now applies the same modeled preposition allomorph equivalence as parser-side valency matching, removing a parser/constructor mismatch; aggregate mechanism coverage is unchanged."
+    },
+    {
+      "version": 192,
+      "summary": "Expanded the curated prepositional-wh phrase inventory and aligned parser/grammar government for за and accusative обо; this increases supported question patterns but does not change aggregate mechanism coverage."
     }
   ],
   "auditCorrections": [

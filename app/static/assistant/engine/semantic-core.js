@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 1;
+  const VERSION = 2;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -79,10 +79,112 @@
     return {
       status: "built",
       scope: "transitive-imperative-with-direct-object",
+      construction: "imperative.transitive.direct-object",
       category: "Utt",
       value: utterance.value,
-      predicate: { lemma: verbReading.lemma, mood: "imperative" },
-      object: { lemma: objectReading.lemma, grammaticalCase: valency.complements[0].case }
+      predicate: { lemma: verbReading.lemma, partOfSpeech: "verb", mood: "imperative" },
+      object: {
+        lemma: objectReading.lemma,
+        surface: objectToken.surface,
+        partOfSpeech: objectReading.partOfSpeech,
+        grammaticalCase: valency.complements[0].case,
+        span: { ...objectToken.span }
+      },
+      arguments: [{
+        role: valency.complements[0].role || "object",
+        value: {
+          lemma: objectReading.lemma,
+          surface: objectToken.surface,
+          partOfSpeech: objectReading.partOfSpeech
+        },
+        grammaticalCase: valency.complements[0].case,
+        sourceSpan: { ...objectToken.span }
+      }],
+      requiredArguments: [{
+        role: valency.complements[0].role || "object",
+        grammaticalCase: valency.complements[0].case,
+        required: true
+      }]
+    };
+  }
+
+  function buildIntentContract(tokens, syntax, discourse) {
+    const unknownTokens = tokens.filter(token => token.unknown);
+    const ambiguousTokens = tokens.filter(token => token.ambiguous);
+    const reasons = [];
+    if (unknownTokens.length) reasons.push("unknown-lexical-items");
+    if (ambiguousTokens.length) reasons.push("ambiguous-lexical-items");
+
+    if (discourse?.speechAct === "Greeting" && discourse.status === "resolved") {
+      const token = tokens[0];
+      const candidate = token?.candidates.find(item => item.partOfSpeech === "interjection");
+      return {
+        schema: "knowcraft.intent",
+        version: 1,
+        id: "greeting",
+        status: "resolved",
+        action: "respond_with_greeting",
+        predicate: { lemma: candidate?.lemma || null, partOfSpeech: "interjection" },
+        arguments: [],
+        requiredArguments: [],
+        missingArguments: [],
+        grammar: {
+          status: candidate?.gfStatus === "constructed" ? "built" : "partial",
+          category: candidate?.gf?.category || "Utt",
+          construction: "standalone.interjection"
+        },
+        certainty: {
+          level: ambiguousTokens.length || unknownTokens.length ? "medium" : "high",
+          reasons
+        }
+      };
+    }
+
+    if (syntax?.status === "built" && syntax.predicate?.lemma) {
+      const requiredArguments = Array.isArray(syntax.requiredArguments)
+        ? syntax.requiredArguments.map(item => ({ ...item }))
+        : [];
+      const argumentsList = Array.isArray(syntax.arguments)
+        ? syntax.arguments.map(item => ({ ...item }))
+        : [];
+      const suppliedRoles = new Set(argumentsList.map(item => item.role));
+      const missingArguments = requiredArguments.filter(item => item.required !== false
+        && !suppliedRoles.has(item.role));
+      return {
+        schema: "knowcraft.intent",
+        version: 1,
+        id: "directive:" + syntax.predicate.lemma,
+        status: missingArguments.length ? "incomplete" : "resolved",
+        action: syntax.predicate.lemma,
+        predicate: { ...syntax.predicate },
+        arguments: argumentsList,
+        requiredArguments,
+        missingArguments,
+        grammar: {
+          status: "built",
+          category: syntax.category || null,
+          construction: syntax.construction || syntax.scope || null
+        },
+        certainty: {
+          level: unknownTokens.length ? "low" : ambiguousTokens.length ? "medium" : "high",
+          reasons
+        }
+      };
+    }
+
+    if (!reasons.length) reasons.push("no-supported-intent-construction");
+    return {
+      schema: "knowcraft.intent",
+      version: 1,
+      id: null,
+      status: "unresolved",
+      action: null,
+      predicate: null,
+      arguments: [],
+      requiredArguments: [],
+      missingArguments: [],
+      grammar: { status: "not-built", category: null, construction: null },
+      certainty: { level: "low", reasons }
     };
   }
 
@@ -129,6 +231,13 @@
       && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection");
     const imperativeSyntax = await buildImperativeObjectUtterance(tokens);
 
+    const discourse = imperativeSyntax
+      ? { speechAct: "Directive", status: "resolved", source: "imperative-transitive-construction" }
+      : isStandaloneGreeting
+        ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection" }
+        : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." };
+    const intent = buildIntentContract(tokens, imperativeSyntax, discourse);
+
     const result = {
       schema: "knowcraft.semantic-analysis",
       version: VERSION,
@@ -149,11 +258,8 @@
         status: "not-built",
         reason: "No compatible sentence-level construction was found in the current grammar coverage."
       },
-      discourse: imperativeSyntax
-        ? { speechAct: "Directive", status: "resolved", source: "imperative-transitive-construction" }
-        : isStandaloneGreeting
-          ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection" }
-          : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." }
+      discourse,
+      intent
     };
 
     if (options.includeLattice !== false) result.lexical.lattice = lexicalAnalysis.lattice;

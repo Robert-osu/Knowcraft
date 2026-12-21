@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 181,
+  "version": 182,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1416,6 +1416,10 @@
     {
       "version": 168,
       "correction": "Restored ч in the consonant-final stem class after adding type-3 Deg handling."
+    },
+    {
+      "version": 169,
+      "summary": "Added GF imperative stem derivation for current class metadata; verb conjugation remains partial, overall ratio unchanged."
     }
   ]
 }

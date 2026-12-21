@@ -984,7 +984,10 @@
     const tokens = lattice.tokens.slice(start, end);
     return {
       type: "LexicalLattice", version: lattice.version,
-      source: tokens.map(token => token.surface).join(" "),
+      source: tokens.length ? String(lattice.source || "").slice(
+        tokenSpans(lattice)[start]?.start ?? 0,
+        end >= lattice.tokens.length ? undefined : (tokenSpans(lattice)[end]?.start ?? String(lattice.source || "").length)
+      ).trim() : "",
       tokens
     };
   }

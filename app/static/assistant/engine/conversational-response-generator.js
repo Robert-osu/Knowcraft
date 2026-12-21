@@ -171,6 +171,12 @@
 
     const verifiedEntries = (Array.isArray(knowledge?.entries) ? knowledge.entries : [])
       .filter(entry => entry?.verification?.status === "verified");
+    const ignoredTerms = new Set([
+      "какой", "какая", "какие", "какое", "когда", "почему", "зачем",
+      "можно", "нужно", "есть", "быть", "этот", "эта", "это", "эти",
+      "мне", "меня", "тебя", "твой", "твоя", "твое", "такой", "такая",
+      "такое", "расскажи", "объясни", "покажи", "скажи", "сделай"
+    ]);
     const contentTokens = new Set(tokens
       .filter(token => !token?.unknown)
       .flatMap(token => [
@@ -179,12 +185,7 @@
         ...(Array.isArray(token.candidates) ? token.candidates.map(candidate => candidate.lemma) : [])
       ])
       .map(normalize)
-      .filter(value => value.length >= 4 && !new Set([
-        "какой", "какая", "какие", "какое", "когда", "почему", "зачем",
-        "можно", "нужно", "есть", "быть", "этот", "эта", "это", "эти",
-        "мне", "меня", "тебя", "твой", "твоя", "твое", "такой", "такая",
-        "такое", "расскажи", "объясни", "покажи", "скажи", "сделай"
-      ]).has(value));
+      .filter(value => value.length >= 4 && !ignoredTerms.has(value)));
     const normalizedTopic = normalize(meaningfulTopic);
     const adjacent = verifiedEntries.map(entry => {
       const searchable = [

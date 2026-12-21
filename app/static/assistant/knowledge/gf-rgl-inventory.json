@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 28,
+  "version": 29,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -318,7 +318,7 @@
     {
       "name": "Conj",
       "sourceModule": "Cat",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "Subj",
@@ -480,7 +480,7 @@
     {
       "name": "QVP",
       "sourceModule": "Question",
-      "status": "missing"
+      "status": "partial"
     },
     {
       "name": "ListS",

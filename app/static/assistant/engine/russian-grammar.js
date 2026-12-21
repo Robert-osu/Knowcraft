@@ -709,6 +709,19 @@
     if(category==="Prep")return text?mkPrep(text,grammaticalCase):node("Prep",{text:"",grammaticalCase});
     if(category==="Adv")return mkAdv(text);
     if(category==="AdV")return mkAdV(text);
+    if (category === "Conj") {
+      const pair = text.split("…");
+      return node("Conj", {
+        text, s1: pair.length > 1 ? pair[0] : "",
+        s2: pair.length > 1 ? pair[1] : text,
+        number: name === "or_Conj" ? "singular" : "plural",
+        correlative: pair.length > 1
+      });
+    }
+    if (category === "DConj") {
+      const pair = text.split("…");
+      return node("DConj", { text, first: pair[0] || text, second: pair[1] || "", correlative: true });
+    }
     if(["AdA","AdN","Subj","IAdv","PConj","Voc"].includes(category))return node(category,{text});
     if(category==="Utt")return node("Utt",{sourceCategory:"Interj",value:node("Interj",{text})});
     if(category==="Predet")return mkPredet(text);

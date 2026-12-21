@@ -281,6 +281,11 @@
                   : "утверждения имеют общее понятие"
         };
       };
+      const factRecords = verifiedEntries.flatMap(entry =>
+        (Array.isArray(entry.atomicFacts) ? entry.atomicFacts : [])
+          .filter(fact => fact?.id && fact.subject?.id && fact.object?.id && fact.predicate)
+          .map(fact => ({ entry, fact }))
+      );
       const competingValues = [];
       for (let i = 0; i < factRecords.length; i++) {
         for (let j = i + 1; j < factRecords.length; j++) {
@@ -302,11 +307,6 @@
           });
         }
       }
-      const factRecords = verifiedEntries.flatMap(entry =>
-        (Array.isArray(entry.atomicFacts) ? entry.atomicFacts : [])
-          .filter(fact => fact?.id && fact.subject?.id && fact.object?.id && fact.predicate)
-          .map(fact => ({ entry, fact }))
-      );
       const getConceptLabel = (fact, conceptId) => {
         for (const side of ["subject", "object"]) {
           const concept = fact?.[side];

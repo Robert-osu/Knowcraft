@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 155,
+  "version": 156,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1311,6 +1311,10 @@
     {
       "version": 146,
       "summary": "Unified recursive feature propagation across declarative, question and relative clauses. Mechanism statuses remain partial; completion ratio unchanged."
+    },
+    {
+      "version": 147,
+      "summary": "Corrected DetQuant component order for Russian; mechanism remains partial and completion ratio is unchanged."
     }
   ]
 }

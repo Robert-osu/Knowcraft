@@ -52,7 +52,7 @@
   versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=compl-vv-1");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-49");
   versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=concept-comparison-3");
-  versionedScripts.push("/static/assistant/engine/communicative-content-planner.js?v=content-first-4");
+  versionedScripts.push("/static/assistant/engine/communicative-content-planner.js?v=action-content-1");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-41");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-6");

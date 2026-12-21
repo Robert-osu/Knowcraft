@@ -1109,8 +1109,20 @@ def set_event_proposition_reference(db: Session, event_node: GraphNode,
     if fact.predicate == "causes":
         return
     metadata = load_json(event_node.metadata_json, {})
-    if metadata.get("event_proposition_fact_id") == fact.id:
+    current_fact_id = metadata.get("event_proposition_fact_id")
+    if current_fact_id == fact.id:
         return
+    if isinstance(current_fact_id, str):
+        current_fact = db.get(GraphFact, current_fact_id)
+        if (
+            current_fact is not None and current_fact.valid_to is None
+            and current_fact.subject_id == event_node.id
+            and (
+                current_fact.status == "verified"
+                or fact.status != "verified"
+            )
+        ):
+            return
     previous = dict(metadata)
     metadata["event_proposition_fact_id"] = fact.id
     event_node.metadata_json = dump_json(metadata)
@@ -1119,6 +1131,40 @@ def set_event_proposition_reference(db: Session, event_node: GraphNode,
         "previous_metadata": previous,
         "event_proposition_fact_id": fact.id,
     })
+
+
+def downgrade_imported_causal_fact(db: Session, logical_key: str,
+                                   source_id: str, target_id: str,
+                                   timestamp: str) -> None:
+    """Make a previously imported causal edge unusable when its event contract breaks."""
+    fact = db.scalar(select(GraphFact).where(
+        GraphFact.logical_key == logical_key,
+        GraphFact.valid_to.is_(None),
+    ).order_by(GraphFact.recorded_at.desc()))
+    if fact is not None and fact.predicate == "causes":
+        source = load_json(fact.source_json, {})
+        if source.get("type") == "knowledge-base" and fact.status != "unverified":
+            previous_status = fact.status
+            fact.status = "unverified"
+            fact.confidence = 0.0
+            fact.recorded_at = timestamp
+            record_revision(db, "fact", logical_key, "downgrade_invalid_causal_contract", {
+                "previous_status": previous_status,
+                "status": "unverified",
+                "reason": "missing-or-unverified-event-proposition",
+            })
+    relation_key = logical_key + ":relation"
+    relation = db.scalar(select(GraphRelation).where(
+        GraphRelation.logical_key == relation_key,
+        GraphRelation.valid_to.is_(None),
+    ).order_by(GraphRelation.recorded_at.desc()))
+    if relation is not None:
+        source = load_json(relation.source_json, {})
+        if source.get("type") == "knowledge-base":
+            ensure_semantic_relation(
+                db, relation_key, source_id, target_id, "causes",
+                "unverified", source, timestamp,
+            )
 
 
 def verified_event_proposition(db: Session, event_node: GraphNode) -> GraphFact | None:
@@ -1334,6 +1380,9 @@ def initialize_knowledge_graph() -> None:
                         cause_fact is None or effect_fact is None
                         or cause_fact.id == effect_fact.id
                     ):
+                        downgrade_imported_causal_fact(
+                            db, logical_key, subject_node.id, object_node.id, timestamp,
+                        )
                         continue
                 provenance = {"type": "knowledge-base", "entry_id": entry.get("id"),
                               "atomic_fact_id": atomic_id}

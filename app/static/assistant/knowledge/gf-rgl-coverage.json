@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 68,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=53",
+  "version": 69,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=54",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 113,
-      "partial": 236,
+      "implemented": 115,
+      "partial": 234,
       "missing": 0,
-      "weightedPercent": 66.19
+      "weightedPercent": 66.48
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 113,
-    "partial": 236,
+    "implemented": 115,
+    "partial": 234,
     "missing": 0,
-    "weightedPercent": 66.19
+    "weightedPercent": 66.48
   },
   "modules": {
     "total": 15,
@@ -741,6 +741,13 @@
         "Noun"
       ],
       "summary": "Completed the determiner-adjective phrase path: AdjDAP and DetDAP now have verified typed construction and downstream realization through coordinated determiners, preserving adjective agreement and case."
+    },
+    {
+      "version": 69,
+      "modules": [
+        "Verb"
+      ],
+      "summary": "Corrected V3 slash argument order to match Russian RGL: Slash2V3 inserts the first object and leaves the second gap; Slash3V3 inserts the second object and leaves the first gap. Both bridges now preserve argument position through slash completion."
     }
   ]
 }

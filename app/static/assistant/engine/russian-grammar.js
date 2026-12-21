@@ -1088,12 +1088,14 @@
     return node("VPSlash", { verb, gap: Object.freeze({ ...verb.complements[0], category: "NP" }), complements: Object.freeze([]), gapIndex: 0, slashKind: "object" });
   }
   function mkSlash2V3(verb, insertedNP) {
-    if (verb?.category !== "V3" || insertedNP?.category !== "NP") return null;
-    return node("VPSlash", { verb, gap: Object.freeze({ ...verb.complements[0], category: "NP" }), complements: Object.freeze([insertedNP]), gapIndex: 0, slashKind: "first-object" });
+    if (verb?.category !== "V3" || insertedNP?.category !== "NP" || !verb.complements?.[1]) return null;
+    // GF Slash2V3 inserts the first object and leaves the second object as the gap.
+    return node("VPSlash", { verb, gap: Object.freeze({ ...verb.complements[1], category: "NP" }), complements: Object.freeze([insertedNP]), gapIndex: 1, slashKind: "second-object" });
   }
   function mkSlash3V3(verb, insertedNP) {
-    if (verb?.category !== "V3" || insertedNP?.category !== "NP") return null;
-    return node("VPSlash", { verb, gap: Object.freeze({ ...verb.complements[1], category: "NP" }), complements: Object.freeze([insertedNP]), gapIndex: 1, slashKind: "second-object" });
+    if (verb?.category !== "V3" || insertedNP?.category !== "NP" || !verb.complements?.[0]) return null;
+    // GF Slash3V3 inserts the second object and leaves the first object as the gap.
+    return node("VPSlash", { verb, gap: Object.freeze({ ...verb.complements[0], category: "NP" }), complements: Object.freeze([insertedNP]), gapIndex: 0, slashKind: "first-object" });
   }
   function mkSlashV2V(verb, vp) {
     if (verb?.category !== "V2V" || vp?.category !== "VP") return null;

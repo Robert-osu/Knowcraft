@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 51,
+  "version": 52,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -940,15 +940,17 @@
           "kind": "data",
           "name": "Slash2V3",
           "signature": "V3 -> NP -> VPSlash",
-          "status": "partial",
-          "method": "mkSlash2V3"
+          "status": "implemented",
+          "method": "mkSlash2V3",
+          "evidence": "Verified against Russian RGL VerbRus: Slash2V3 inserts object 1 and leaves object 2 as the gap; Slash3V3 inserts object 2 and leaves object 1. The typed gap index is then consumed by insertSlashComplement and mkComplSlash to restore the original V3 argument order."
         },
         {
           "kind": "data",
           "name": "Slash3V3",
           "signature": "V3 -> NP -> VPSlash",
-          "status": "partial",
-          "method": "mkSlash3V3"
+          "status": "implemented",
+          "method": "mkSlash3V3",
+          "evidence": "Verified against Russian RGL VerbRus: Slash2V3 inserts object 1 and leaves object 2 as the gap; Slash3V3 inserts object 2 and leaves object 1. The typed gap index is then consumed by insertSlashComplement and mkComplSlash to restore the original V3 argument order."
         },
         {
           "kind": "data",

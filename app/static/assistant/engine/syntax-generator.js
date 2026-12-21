@@ -368,12 +368,21 @@
         if (!form) return null;
         parts.push(form);
       } else if (["A", "A2"].includes(member.category)) {
-        const form = await morphology?.inflect?.(member.lemma, {
-          partOfSpeech: "adjective", ...features,
-          ...(ap.degree === "comparative" ? { degree: "comparative" } : {}),
-          ...(ap.degree === "superlative" ? { degree: "superlative" } : {})
+        let form=await morphology?.inflect?.(member.lemma,{
+          partOfSpeech:"adjective",...features,
+          ...(ap.degree==="comparative"?{degree:"comparative"}:{}),
+          ...(ap.degree==="superlative"?{degree:"superlative"}:{})
         });
-        if (!form) return null;
+        if(!form&&ap.degree==="superlative"){
+          const entry=await morphology?.getLexicalEntry?.(member.lemma);
+          const licensed=entry?.paradigm?.adjective?.comparisonClass==="regular-ee"||entry?.paradigm?.adjective?.comparative||entry?.comparative;
+          if(licensed){
+            const most=await morphology?.inflect?.("самый",{partOfSpeech:"adjective",...features});
+            const positive=await morphology?.inflect?.(member.lemma,{partOfSpeech:"adjective",...features});
+            if(most&&positive)form=most+" "+positive;
+          }
+        }
+        if(!form)return null;
         parts.push(form);
       } else return null;
     }

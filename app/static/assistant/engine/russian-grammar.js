@@ -2655,6 +2655,16 @@ function mkDet(lemma, options = {}) {
       const unit = np.unit.text || np.unit.lemma || "";
       return finishNP(value && unit ? value + " " + unit : null);
     }
+    if(np.relativePronoun){
+      const number=np.agreement?.number||"singular",gender=number==="plural"?"plural":np.agreement?.gender||"masculine",animate=Boolean(np.animate);
+      const forms={
+        masculine:{nominative:"который",genitive:"которого",dative:"которому",accusative:animate?"которого":"который",instrumental:"которым",prepositional:"котором"},
+        feminine:{nominative:"которая",genitive:"которой",dative:"которой",accusative:"которую",instrumental:"которой",prepositional:"которой"},
+        neuter:{nominative:"которое",genitive:"которого",dative:"которому",accusative:"которое",instrumental:"которым",prepositional:"котором"},
+        plural:{nominative:"которые",genitive:"которых",dative:"которым",accusative:animate?"которых":"которые",instrumental:"которыми",prepositional:"которых"}
+      };
+      return finishNP(forms[gender]?.[targetCase]||null);
+    }
     if (np.reflexivePronoun) {
       return finishNP(({ nominative: "себя", genitive: "себя", dative: "себе", accusative: "себя", instrumental: "собой", prepositional: "себе" })[targetCase] || null);
     }

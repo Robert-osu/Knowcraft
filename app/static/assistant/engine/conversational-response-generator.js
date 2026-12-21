@@ -624,6 +624,8 @@
                 entryId: record.entry.id,
                 causeEventId: record.fact.subject?.id || null,
                 effectEventId: record.fact.object?.id || null,
+                causeEventLabel: record.fact.subject?.name || record.fact.subject?.label || record.fact.subject?.id || "событие-причина",
+                effectEventLabel: record.fact.object?.name || record.fact.object?.label || record.fact.object?.id || "событие-следствие",
                 causeEventFactId: causeFactId || null,
                 effectEventFactId: effectFactId || null,
                 missingRequirements
@@ -864,15 +866,20 @@
             requirements,
             questions: [...new Set(questions)].slice(0, 8),
             searchQueries: [...new Set(candidates.flatMap(item => [
-              item.causeEventId, item.effectEventId
-            ]).filter(Boolean).map(value => String(value) + " описание события проверенный факт"))].slice(0, 8),
+              item.causeEventLabel, item.effectEventLabel
+            ]).filter(Boolean).map(value => String(value) + " описание события проверенный факт")))].slice(0, 8),
             note: "Причинная версия не включается в сравнение альтернатив, пока не выполнен контракт доказательства событий."
           });
         }
         const verifiedCausalCount = explicitCausalClaims.filter(item =>
           item.status === "verified-explicit-causal-chain"
         ).length;
-        const incompleteCausalCount = explicitCausalClaims.length - verifiedCausalCount;
+        const incompleteCausalFactIds = new Set([
+          ...incompleteCausalCandidates.map(item => item.factId),
+          ...explicitCausalClaims.filter(item => item.status !== "verified-explicit-causal-chain")
+            .map(item => item.factId)
+        ]);
+        const incompleteCausalCount = incompleteCausalFactIds.size;
         const argumentation = {
           schema: "knowcraft.dialogue-argument-structure",
           version: 1,

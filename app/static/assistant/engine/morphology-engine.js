@@ -838,10 +838,13 @@
     const cases=[...new Set(features.flatMap(item=>item.cases|| (item.case?[item.case]:[])))];
     const numbers=[...new Set(features.map(item=>item.number).filter(Boolean))];
     const genders=[...new Set(features.map(item=>item.gender).filter(Boolean))];
+    const animacies=[...new Set(features.map(item=>item.animate).filter(value=>typeof value==="boolean"))];
     if(cases.length){merged.cases=cases;if(cases.length===1)merged.case=cases[0];else delete merged.case;}
     if(numbers.length>1){merged.numbers=numbers;delete merged.number;}
     if(genders.length>1){merged.genders=genders;delete merged.gender;}
-    if(features.length>1)merged.ambiguous=true;
+    if(animacies.length>1){merged.animacies=animacies;delete merged.animate;}
+    else if(animacies.length===1)merged.animate=animacies[0];
+    if(features.length>1||animacies.length>1)merged.ambiguous=true;
     return merged;
   }
 
@@ -895,7 +898,10 @@
         const genders=[...new Set([...(current.genders||[]),...(current.gender?[current.gender]:[]),...(features.genders||[]),...(features.gender?[features.gender]:[])])];
         if(genders.length>1){merged.genders=genders;delete merged.gender;merged.ambiguous=true;}
         else if(genders.length===1)merged.gender=genders[0];
-        if(cases.length>1||numbers.length>1||genders.length>1)merged.ambiguous=true;
+        const animacies=[...new Set([...(current.animacies||[]),...(typeof current.animate==="boolean"?[current.animate]:[]),...(features.animacies||[]),...(typeof features.animate==="boolean"?[features.animate]:[])])];
+        if(animacies.length>1){merged.animacies=animacies;delete merged.animate;merged.ambiguous=true;}
+        else if(animacies.length===1)merged.animate=animacies[0];
+        if(cases.length>1||numbers.length>1||genders.length>1||animacies.length>1)merged.ambiguous=true;
         analyses.set(key,merged);
       };
       add(entry.lemma,entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"]}:{});

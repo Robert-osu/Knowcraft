@@ -2433,6 +2433,12 @@ def create_explicit_causal_claim(payload: ExplicitCausalClaimCreate, db: Session
                 "value": {"object_node_id": event_class_id}, "status": "unverified",
             }, "user_submission")
         else:
+            previous_fact = {
+                "subject_id": fact.subject_id,
+                "predicate": fact.predicate,
+                "value": load_json(fact.value_json, {}),
+                "status": fact.status,
+            }
             fact.subject_id = event_id
             fact.predicate = "is_a"
             fact.value_json = dump_json({"object_node_id": event_class_id})
@@ -2441,6 +2447,14 @@ def create_explicit_causal_claim(payload: ExplicitCausalClaimCreate, db: Session
             fact.source_json = dump_json(source)
             fact.context_json = dump_json(context)
             fact.recorded_at = timestamp
+            record_revision(db, "fact", logical_key, "update_explicit_event_claim", {
+                "previous": previous_fact,
+                "fact_id": fact.id,
+                "subject_id": event_id,
+                "predicate": "is_a",
+                "value": {"object_node_id": event_class_id},
+                "status": "unverified",
+            }, "user_submission")
         event_metadata = load_json(event_node.metadata_json, {})
         if event_metadata.get("event_proposition_fact_id") != fact.id:
             previous_metadata = dict(event_metadata)
@@ -2470,6 +2484,12 @@ def create_explicit_causal_claim(payload: ExplicitCausalClaimCreate, db: Session
                 "relation_type": "is_a", "status": "unverified",
             }, "user_submission")
         else:
+            previous_relation = {
+                "source_node_id": event_relation.source_node_id,
+                "target_node_id": event_relation.target_node_id,
+                "relation_type": event_relation.relation_type,
+                "status": event_relation.status,
+            }
             event_relation.source_node_id = event_node.id
             event_relation.target_node_id = event_class_id
             event_relation.relation_type = "is_a"
@@ -2477,6 +2497,13 @@ def create_explicit_causal_claim(payload: ExplicitCausalClaimCreate, db: Session
             event_relation.confidence = 0.0
             event_relation.source_json = dump_json(source)
             event_relation.recorded_at = timestamp
+            record_revision(db, "relation", event_relation_key, "update_explicit_event_claim", {
+                "previous": previous_relation,
+                "source_node_id": event_node.id,
+                "target_node_id": event_class_id,
+                "relation_type": "is_a",
+                "status": "unverified",
+            }, "user_submission")
         return event_node, fact
 
     cause_node, cause_fact = ensure_event("cause", cause_name)

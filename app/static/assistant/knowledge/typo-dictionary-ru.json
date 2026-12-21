@@ -1,5 +1,5 @@
 {
-  "version": 76,
+  "version": 77,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -5144,6 +5144,44 @@
           "imperative": {
             "singular": "сохрани",
             "plural": "сохраните"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "копать",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "копа",
+      "pastStem": "копа",
+      "imperativeStem": "копай",
+      "reflexive": false,
+      "gameAction": {
+        "action": "mine",
+        "target": "nearest",
+        "resourceTypes": [
+          "crystal",
+          "rock"
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "principalParts": {
+            "present1sg": "копаю",
+            "present3sg": "копает",
+            "conjugation": "I",
+            "pastStem": "копа",
+            "imperativeStem": "копай",
+            "derivatives": {
+              "gerundImperfective": "копая",
+              "activePastLemma": "копавший"
+            }
+          },
+          "imperative": {
+            "singular": "копай",
+            "plural": "копайте"
           }
         }
       }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 228,
+  "version": 229,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5828,6 +5828,16 @@
       "summary": "Polar yes/no question parsing now supports finite clauses without an overt nominative NP by constructing a synthetic pronoun from verb person/number/gender features. The QCl marks the subject implicit; realization omits the pronoun but retains its agreement features for predicate inflection.",
       "limitations": [
         "Subject inference depends on available finite verb features and is attempted only when no compatible nominative NP candidate exists. Subjectless questions with insufficient agreement metadata, predicate ellipsis and intonation-only questions remain unsupported. full-syntactic-parser remains partial."
+      ]
+    },
+    {
+      "version": 219,
+      "modules": [
+        "Russian syntax / mixed relative chains"
+      ],
+      "summary": "Pronoun-led chains containing an adverbial segment now reach the mixed-chain parser instead of being intercepted by pronoun-only branches.",
+      "limitations": [
+        "Existing bounded shared-antecedent and segment parsing limitations remain; runtime scenarios not verified."
       ]
     }
   ]

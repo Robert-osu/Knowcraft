@@ -1044,7 +1044,13 @@
       "которою":{gender:"feminine",number:"singular",case:"oblique"}
     };
     const relativeObjectForms=new Set(Object.keys(relativeForms));
-    if(relativeCommaIndex>0&&relativeCommaIndex+2<tokens.length&&relativeForms[words[relativeCommaIndex+1]]?.case==="nominative"){
+    // A chain containing an adverbial must use the mixed-chain parser.
+    // The older pronoun-only paths otherwise return a partial result before it runs.
+    const hasRelativeAdverbialSegment=tokens.some((token,index)=>index>=relativeCommaIndex
+      &&String(token.surface||token.normalized||"").trim()===","
+      &&["где","куда","откуда","когда","почему","зачем","как"].includes(words[index+1]));
+
+    if(!hasRelativeAdverbialSegment&&relativeCommaIndex>0&&relativeCommaIndex+2<tokens.length&&relativeForms[words[relativeCommaIndex+1]]?.case==="nominative"){
       const mainLattice=sliceLattice(lattice,0,relativeCommaIndex);
       const mainResult=await parse(mainLattice,nestedOptions);
       const firstRelativeForm=relativeForms[words[relativeCommaIndex+1]];
@@ -1191,7 +1197,7 @@
       }
       relativeSegments.push({markerIndex,segmentStart,segmentEnd:tokens.length,commaBefore});
     }
-    if(relativeSegments.length&&relativeAdverbTypes[words[relativeCommaIndex+1]]){
+    if(relativeSegments.length&&(relativeAdverbTypes[words[relativeCommaIndex+1]]||hasRelativeAdverbialSegment)){
       const mainLattice=sliceLattice(lattice,0,relativeCommaIndex);
       const mainResult=await parse(mainLattice,nestedOptions);
       const mainParses=(mainResult.parses||[]).filter(candidate=>candidate.tree?.category==="S");
@@ -1359,7 +1365,7 @@
           diagnostics:status==="parsed"?[]:["relative-mixed-chain-partial"],latticeVersion:lattice.version};
       }
     }
-    if(relativeCommaIndex>0&&relativeCommaIndex+1<tokens.length&&relativeObjectForms.has(words[relativeCommaIndex+1])){
+    if(!hasRelativeAdverbialSegment&&relativeCommaIndex>0&&relativeCommaIndex+1<tokens.length&&relativeObjectForms.has(words[relativeCommaIndex+1])){
       const mainLattice=sliceLattice(lattice,0,relativeCommaIndex);
       const mainResult=await parse(mainLattice,nestedOptions);
       const mainParses=(mainResult?.parses||[]).filter(candidate=>candidate.tree?.category==="S");

@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 237,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=127",
+  "version": 238,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=128",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1649,6 +1649,16 @@
       "limitations": [
         "This corrects the object-gap token path; full parser behavior still requires runtime validation, and the mechanism remains partial."
       ]
+    },
+    {
+      "version": 219,
+      "modules": [
+        "Russian syntax / mixed relative chains"
+      ],
+      "summary": "Corrected dispatch for pronoun-led chains containing relative adverbials; full-syntactic-parser remains partial.",
+      "limitations": [
+        "Runtime scenarios not verified; mechanism coverage unchanged."
+      ]
     }
   ],
   "auditCorrections": [
@@ -1679,6 +1689,10 @@
     {
       "version": 197,
       "summary": "Package 218 repairs the marker-exclusion defect in mixed object-relative segments; full-syntactic-parser remains partial and mechanism coverage remains 140/142 (99.30% weighted)."
+    },
+    {
+      "version": 198,
+      "summary": "Package 219 routes mixed pronoun/adverbial chains to the common handler before pronoun-only paths can return a partial result."
     }
   ]
 }

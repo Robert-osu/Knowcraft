@@ -1373,6 +1373,9 @@ def initialize_knowledge_graph() -> None:
                         or object_node.node_type != "event"
                         or is_event_proposition
                     ):
+                        downgrade_imported_causal_fact(
+                            db, logical_key, subject_node.id, object_node.id, timestamp,
+                        )
                         continue
                     cause_fact = verified_event_proposition(db, subject_node)
                     effect_fact = verified_event_proposition(db, object_node)

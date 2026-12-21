@@ -494,8 +494,6 @@
     let attachmentCursor = head.index + 1;
     const surface = token => String(token?.surface || token?.normalized || "")
       .toLocaleLowerCase("ru").replace(/ё/g, "е");
-    const caseOf = candidate => candidate.features?.case
-      || (candidate.features?.cases?.length === 1 ? candidate.features.cases[0] : null);
 
     while (attachmentCursor < tokens.length) {
       const prepToken = tokens.find(item => item.index === attachmentCursor);

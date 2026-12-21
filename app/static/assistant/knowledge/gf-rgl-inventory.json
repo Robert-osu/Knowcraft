@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 155,
+  "version": 156,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3655,7 +3655,7 @@
       "id": "proper-name-inflection",
       "label": "Склонение личных имён, фамилий и географических названий",
       "status": "partial",
-      "evidence": "russian-grammar.js derives common masculine/feminine given names and surname classes; -ов/-ев/-ин/-ын forms preserve full surname stems (e.g. Сергеев → Сергеева), and common irregular given names Павел/Лев/Пётр have explicit overrides. Explicit forms override inference; foreign indeclinables and geographical names remain explicit-only. Added productive feminine surname patterns -ова/-ева/-ина/-ына and adjectival -ая/-яя, including plural family forms; unsupported/indeclinable endings remain explicit-only. Added a dedicated masculine patronymic/name ending -ич/-ыч pattern with instrumental -ем (Ивановичем, Ильичем), avoiding the hard-consonant -ом default."
+      "evidence": "russian-grammar.js derives common masculine/feminine given names and surname classes; -ов/-ев/-ин/-ын forms preserve full surname stems (e.g. Сергеев → Сергеева), and common irregular given names Павел/Лев/Пётр have explicit overrides. Explicit forms override inference; foreign indeclinables and geographical names remain explicit-only. Added productive feminine surname patterns -ова/-ева/-ина/-ына and adjectival -ая/-яя, including plural family forms; unsupported/indeclinable endings remain explicit-only. Added a dedicated masculine patronymic/name ending -ич/-ыч pattern with instrumental -ем (Ивановичем, Ильичем), avoiding the hard-consonant -ом default. Added explicit-class geographical name declension for masculine hard/soft, feminine -а/-я, neuter -ово/-ево/-ино/-ыно and indeclinable toponyms; the caller must specify declensionClass, so the engine does not guess from an ambiguous place-name suffix."
     },
     {
       "id": "utterance-and-vocative",
@@ -5061,6 +5061,17 @@
       "summary": "Added a dedicated -ич/-ыч masculine name/patronymic inflection branch; instrumental forms now use -ем rather than the generic hard-consonant -ом.",
       "limitations": [
         "Unusual patronymics and foreign names still require explicit forms."
+      ]
+    },
+    {
+      "version": 155,
+      "modules": [
+        "Proper names",
+        "Geographical name declension"
+      ],
+      "summary": "Added opt-in declension classes for geographical names: masculine hard/soft, feminine -а/-я, neuter -ово/-ево/-ино/-ыно and indeclinable. Class selection is explicit to avoid overgeneralizing ambiguous toponyms.",
+      "limitations": [
+        "Foreign, irregular and ambiguous geographical names still require explicit forms or a manually selected declensionClass."
       ]
     }
   ]

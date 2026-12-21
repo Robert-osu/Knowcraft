@@ -180,6 +180,11 @@
       return output;
     }
     if (node.type === "not") return collectProofClaims(node.child, output);
+    if (node.type === "causal") {
+      collectProofClaims(node.cause, output);
+      collectProofClaims(node.effect, output);
+      return output;
+    }
     for (const child of selectedProofChildren(node)) collectProofClaims(child, output);
     return output;
   }
@@ -206,11 +211,19 @@
       const child = buildTypedProofTree(node.child, claimsById);
       return child ? { kind: "negation-proposition", child } : null;
     }
+    if (node.type === "causal") {
+      const cause = buildTypedProofTree(node.cause, claimsById);
+      const effect = buildTypedProofTree(node.effect, claimsById);
+      return cause && effect
+        ? { kind: "causal-proposition", cause, effect, marker: "потому что" }
+        : null;
+    }
     if (node.type !== "and" && node.type !== "or") return null;
     const children = selectedProofChildren(node);
     if (!children.length) return null;
     const realizedChildren = children.map(child => buildTypedProofTree(child, claimsById));
     if (realizedChildren.some(child => !child)) return null;
+    if (realizedChildren.length === 1) return realizedChildren[0];
     return {
       kind: "coordination-proposition",
       operator: node.type,

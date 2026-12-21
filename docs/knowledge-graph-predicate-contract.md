@@ -104,3 +104,16 @@ The assistant sends the recognized structure to `POST /api/knowledge-graph/causa
 
 All facts and relations created from a conversational assertion are forced to `unverified` with zero confidence. The user message is evidence that the claim was made, not evidence that the causal relationship is true. This ingestion path does not promote claims, infer missing event descriptions, or make them eligible for verified causal answers.
 
+
+
+### Capturing causal claims from lexically typed event nouns
+
+The semantic layer accepts a limited marker-free set when both event mentions are nouns explicitly tagged with lexical category `event`:
+
+```text
+Пожар привел к наводнению.
+Наводнение произошло из-за пожара.
+Пожар вызывает наводнение.
+```
+
+The parser requires exactly two lexically typed event nouns, one supported finite causal predicate, the construction's required case roles, and its explicit preposition where applicable. Arbitrary nouns are not treated as events; eventhood is not inferred from context. The initial event vocabulary is intentionally limited to `пожар`, `наводнение`, `землетрясение`, and `авария`; extending it requires reviewed lexical entries with complete inflection paradigms. Conversational claims remain unverified with zero confidence.

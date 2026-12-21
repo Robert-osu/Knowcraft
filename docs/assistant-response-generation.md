@@ -305,3 +305,12 @@ For a graph-grounded candidate answer, retrieval performs a bounded second pass 
 The answer's evidence assessment is loaded after this retrieval and uses the exact fact IDs in the resulting answer provenance. Therefore newly discovered facts can affect the argumentation summary only if they are actually selected into the answer and its provenance. Diagnostics record whether the second pass ran, how many records it added, and whether focused retrieval failed. A failed or empty second pass is not described as a successful search.
 
 When metadata gaps remain, the response planner can ask one targeted follow-up question about the highest-priority documented gap (method, directness, traceability, pending review, or possible counterevidence). The question is grounded in the missing metadata category; it does not imply that the requested information exists. The assistant does not ask the user to provide data already available in accepted evidence. Search scope remains limited to the accessible knowledge graph, and the answer explicitly avoids claiming that the search was exhaustive.
+
+
+### Sequential research questions and candidate hypotheses
+
+The active research pass is now a bounded sequence rather than a single broad expansion. After the initial query and evidence-facet pass, it performs up to two further graph queries with distinct scopes: alternative explanations/counterevidence, then causal conditions/consequences/context. Each step records its stage, query, seed concept IDs, matched concept IDs, newly discovered fact/relation IDs, and explicit research questions.
+
+Each research question carries a candidate hypothesis describing what might be present in the accessible graph. The hypothesis is a search proposition, not a factual assertion. Its status is limited to `evidence_retrieved_for_review` or `no_evidence_found_in_accessible_graph`; an empty result never marks the hypothesis false. The assistant retains the ordered research steps and final graph fact/relation IDs in diagnostics so the search path can be inspected. The process is capped at two iterative rounds to bound latency and avoid unbounded query expansion.
+
+Only verified graph records are retrieved. Newly discovered records are not automatically treated as answer evidence: the answer builder still selects facts, and evidence-quality assessment still uses the exact fact IDs included in answer provenance. Search history is preserved separately from evidence provenance, and no candidate hypothesis or newly found record can promote an unverified conclusion.

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 184,
+  "version": 185,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5358,6 +5358,10 @@
         "The bounded search enumerates NP complement assignments, but VP infinitive, sentential S/QS and AP frame branches are still first-result or locally bounded; adverbial PP attachment remains greedy.",
         "Legacy wh-question and selected question paths still consume only the best verb-frame candidate. Free word order, ellipsis, broad lexical coverage and unrestricted nested mixed-category composition remain incomplete; full-syntactic-parser stays partial."
       ]
+    },
+    {
+      "version": 176,
+      "correction": "PP valency parsing is wired into the finite VP frame-expansion path (not only infinitival VP parsing); preposed governed PPs are matched by case and preposition."
     }
   ]
 }

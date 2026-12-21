@@ -124,3 +124,11 @@ Ontology comparison retrieval remains in `knowledge-service.js`: it resolves the
 Surface realization now belongs to `utterance-planner.realizeConceptComparison()`. It converts the validated comparison assertions into typed noun phrases, verb phrases, impersonal modal clauses, prepositional phrases, and coordinated sentences using `russian-grammar.js`, then realizes those structures through `syntax-generator.js`. Supported properties are occupancy, minability, and passability. The passability construction uses the licensed lexeme `идти`; if a required lexical item or grammatical construction is unavailable, realization returns no answer rather than reverting to template wording.
 
 The previous `factRealizer.realizeConceptComparison()` template implementation has been removed. `knowledge-service.js` no longer calls it. The structured comparison plan and paired-fact provenance remain unchanged; the new realization result carries the same validated fact IDs and validation metadata. This migration does not claim that every possible comparison relation or property is supported.
+
+## Совместное выполнение команды и диалог
+
+Исправленный текст проходит один семантический маршрут: коррекция → Semantic Core → SemanticMessage v1 → Intent Dispatcher. Для лексически лицензированной игровой директивы SemanticMessage хранит два связанных результата: запланированное действие и коммуникативный акт подтверждения. Это не два независимых распознавателя.
+
+Игровое действие запускается через публичный WorldAgentBridge API `submitTask`. Подтверждение планируется только после того, как мост принял задачу и вернул её идентификатор. Завершение или ошибка задачи возвращаются отдельным сообщением и сохраняются в Conversation Memory как ход игрового диалога. Ввод игрока по-прежнему прерывает автономную задачу через существующий механизм отмены.
+
+Для формы «Копай» лексикон явно связывает императив `копать` с действием добычи ближайшего доступного ресурса (кристалл или скала). Это узкое лексическое разрешение, а не эвристика по совпадению слова или общая догадка о любом повелительном наклонении.

@@ -1,5 +1,5 @@
-// TODO(audit 2026-12-21): Расширять прагматическую модель beyond lexical markers;
-// verified/mayPresentAsFact не означают абсолютную истинность.
+// TODO(audit 2026-12-21): Расширять прагматическую модель за пределы лексических
+// маркеров; verified/mayPresentAsFact не означают абсолютную истинность.
 
 (() => {
   "use strict";

@@ -333,10 +333,56 @@
     };
   }
 
+  function buildCommunicativePlan(analysis, context = {}) {
+    const speechAct = analysis?.discourse?.speechAct;
+    if (speechAct !== "Greeting") return null;
+    const tokens = analysis?.lexical?.tokens || [];
+    const interjection = tokens.length === 1
+      ? tokens[0].candidates?.find(candidate =>
+          candidate.partOfSpeech === "interjection"
+          && candidate.gf?.category === "Utt"
+          && candidate.gf.value?.category === "Utt"
+          && candidate.gf.value.sourceCategory === "Interj")
+      : null;
+    if (!interjection) return null;
+    return {
+      schema: "knowcraft.communicative-plan",
+      version: 1,
+      communicativeGoal: "maintain-social-contact",
+      responseAct: "reciprocal-greeting",
+      sourceSpeechAct: speechAct,
+      context: {
+        hasDialogueHistory: Boolean(context?.recent?.length),
+        topic: context?.topic || null
+      },
+      utterance: interjection.gf.value,
+      realization: {
+        method: "gf-rgl-structured-utterance",
+        status: "planned"
+      }
+    };
+  }
+
+  async function realizeCommunicativePlan(plan) {
+    if (plan?.schema !== "knowcraft.communicative-plan" || !plan.utterance) return null;
+    const realized = await root.syntaxGenerator?.realizeStructure?.(plan.utterance);
+    if (!realized) return null;
+    const text = String(realized).trim();
+    if (!text) return null;
+    return {
+      text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + "!",
+      generated: true,
+      generationMethod: "gf-rgl-structured-communicative-utterance",
+      communicativePlan: plan
+    };
+  }
+
   root.utterancePlanner = Object.freeze({
     buildSentencePlan,
     realizeRelation,
     realizeMeaning,
-    realizeConcept
+    realizeConcept,
+    buildCommunicativePlan,
+    realizeCommunicativePlan
   });
 })();

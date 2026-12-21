@@ -105,7 +105,7 @@
           await assistant.gfRglAdapterReady;
           const requiredModules = [
             "semanticMessage", "knowledgeService", "semanticCore", "intentDispatcher",
-            "responsePlanner", "factRealizer", "responseRealizer",
+            "responsePlanner", "factRealizer", "responseRealizer", "conversationalResponseGenerator",
             "utterancePlanner", "syntaxGenerator", "russianGrammar",
             "morphologyEngine", "gfRglAdapter", "commandExecutor"
           ];

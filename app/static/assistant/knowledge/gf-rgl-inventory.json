@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 129,
+  "version": 130,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3780,8 +3780,8 @@
     {
       "id": "gerund-past-gf",
       "label": "Деепричастия совершенного вида GF",
-      "status": "partial",
-      "evidence": "Past transgressive forms use the GF -вши/-ши selection and may be overridden by exact lexical data; explicit perfective gerunds added for six verbs. Type-7 and other exceptional past stems remain incomplete."
+      "status": "implemented",
+      "evidence": "All nine current perfective verbs have exact licensed gerundPerfective forms in principalParts.derivatives (including irregular идти→null, прийти→придя and reflexive разобраться→разобравшись, освоиться→освоившись). deriveVerbMorphology uses these overrides before GF -в/-ши fallback; addDerivedVerbForms indexes the same form for generation and lexical analysis."
     },
     {
       "id": "passive-reflexive-constructions",
@@ -4897,6 +4897,17 @@
     {
       "version": 139,
       "correction": "Updated adjective coverage evidence after adding 37 class-based ordinal adjective entries: total 80 adjectives = 43 explicit full paradigms + 37 validated productive hard-class ordinals."
+    },
+    {
+      "version": 140,
+      "modules": [
+        "Perfective gerund formation",
+        "Irregular and reflexive transgressives"
+      ],
+      "summary": "Added exact perfective gerund forms for the two remaining reflexive perfective verbs; all nine current perfective verbs now have explicit gerundPerfective values or explicit null where no licensed form exists. Promoted gerund-past-gf.",
+      "limitations": [
+        "New perfective verbs require a licensed explicit form or a supported productive stem class; no form is inferred for идти."
+      ]
     }
   ]
 }

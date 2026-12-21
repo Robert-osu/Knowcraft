@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 163,
+  "version": 164,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3673,7 +3673,7 @@
       "id": "full-syntactic-parser",
       "label": "Синтаксический разбор дерева из LexicalLattice",
       "status": "partial",
-      "evidence": "syntax-parser.js supports simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements, wh-subject/object/adverb questions, V3 theme/recipient gaps, and required PP-wh gaps resolved through lexical valency; long-distance dependencies and full yes/no/relative coverage remain partial. Package 150: buildEmbeddedSlashSentence now merges SSlash Temp/Pol into the reconstructed base-clause predicate and clause, recursively including ConjVP; source adverbials are retained during reconstruction."
+      "evidence": "syntax-parser.js supports simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements, wh-subject/object/adverb questions, V3 theme/recipient gaps, and required PP-wh gaps resolved through lexical valency; long-distance dependencies and full yes/no/relative coverage remain partial. Package 150: buildEmbeddedSlashSentence now merges SSlash Temp/Pol into the reconstructed base-clause predicate and clause, recursively including ConjVP; source adverbials are retained during reconstruction. Package 162: mkSlashVS retains the inner SSlash source and gap index; QuestSlash and RelSlash now insert the wh/relative placeholder into the nested embedded clause before realization, including recursive baseClause paths."
     },
     {
       "id": "shared-explicit-paradigm-tables",
@@ -4111,7 +4111,7 @@
       "id": "sentence-slashvs",
       "label": "SlashVS: извлечение из изъяснительного дополнения",
       "status": "partial",
-      "evidence": "Типизированная структура сохраняет VS и SSlash; полная линейная реализация не подтверждена. Package 150: buildEmbeddedSlashSentence now merges SSlash Temp/Pol into the reconstructed base-clause predicate and clause, recursively including ConjVP; source adverbials are retained during reconstruction."
+      "evidence": "Типизированная структура сохраняет VS и SSlash; полная линейная реализация не подтверждена. Package 150: buildEmbeddedSlashSentence now merges SSlash Temp/Pol into the reconstructed base-clause predicate and clause, recursively including ConjVP; source adverbials are retained during reconstruction. Package 162: mkSlashVS retains the inner SSlash source and gap index; QuestSlash and RelSlash now insert the wh/relative placeholder into the nested embedded clause before realization, including recursive baseClause paths."
     },
     {
       "id": "sentence-impvp",
@@ -5143,6 +5143,17 @@
       "summary": "Completed RelS antecedent handling: relative clauses attached to a sentence now receive antecedentType=sentence and use the Russian что paradigm, including case forms for object/prepositional gaps; entity antecedents retain который agreement.",
       "limitations": [
         "Long-distance extraction and parser coverage remain separately partial under full-syntactic-parser; this completes RelS surface realization for supported RCl shapes."
+      ]
+    },
+    {
+      "version": 162,
+      "modules": [
+        "SlashVS",
+        "Nested wh/relative extraction"
+      ],
+      "summary": "Implemented nested gap filling for SlashVS: mkSlashVS retains the source SSlash; QuestSlash/RelSlash insert IP/RP into the original embedded gap, recursively reconstructing nested baseClause paths and preserving clause features/adverbials.",
+      "limitations": [
+        "Deeply nested mixed-category long-distance dependencies beyond the typed SSlash→VS path remain partial; unsupported gap categories are rejected."
       ]
     }
   ]

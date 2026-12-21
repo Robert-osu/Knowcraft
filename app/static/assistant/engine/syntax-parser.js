@@ -307,7 +307,7 @@
           const nextConsumed = new Set(consumed);
           for (const tokenIndex of nested.consumed) nextConsumed.add(tokenIndex);
           await expand(frameIndex + 1, [...complements, nested.tree], nextConsumed);
-          if (variants.length >= maxCandidates) break;
+          if (resultGroups.length >= maxCandidates) break;
         }
         return;
       }
@@ -335,7 +335,7 @@
           if (!ap) continue;
           const nextConsumed = new Set(consumed); nextConsumed.add(adjectiveIndex);
           await expand(frameIndex + 1, [...complements, ap], nextConsumed);
-          if (variants.length >= maxCandidates) break;
+          if (resultGroups.length >= maxCandidates) break;
         }
         return;
       }
@@ -360,7 +360,7 @@
         for (let index = selected.start; index <= selected.end; index++) nextConsumed.add(index);
         if (frame.preposition) nextConsumed.add(selected.start - 1);
         await expand(frameIndex + 1, [...complements, selected.tree], nextConsumed);
-        if (variants.length >= maxCandidates) break;
+        if (resultGroups.length >= maxCandidates) break;
       }
     }
 

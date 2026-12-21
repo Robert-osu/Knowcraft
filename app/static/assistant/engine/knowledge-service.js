@@ -386,6 +386,8 @@
         stance: item.stance,
         assessmentStatus: item.assessment_status,
         independenceGroup: item.independence_group || null,
+        source: item.source && typeof item.source === "object" ? item.source : {},
+        details: item.details && typeof item.details === "object" ? item.details : {},
         profile: item.quality_profile || null
       }))
     };
@@ -3322,12 +3324,148 @@
       }
     }));
     const evidenceQualityByFact = new Map(evidenceProfiles.map(item => [item.factId, item]));
+    const lineageValues = (record, keys) => keys.flatMap(key => {
+      const value = record.source?.[key] ?? record.details?.[key];
+      const values = Array.isArray(value) ? value : value ? [value] : [];
+      return values.map(item => {
+        if (typeof item === "string" || typeof item === "number") return String(item).trim();
+        if (item && typeof item === "object") {
+          return String(item.id || item.url || item.doi || item.identifier || item.name || "").trim();
+        }
+        return "";
+      }).filter(Boolean);
+    });
+    const lineageIdentity = record => {
+      const source = record.source || {};
+      const details = record.details || {};
+      const canonical = [
+        source.source_id, source.document_ref, source.doi, source.url,
+        details.source_id, details.document_ref, details.doi, details.url
+      ].find(value => typeof value === "string" && value.trim());
+      return canonical ? normalizeSource(canonical) : "";
+    };
+    const sourceLineageGraph = { version: 1, nodes: [], edges: [], comparisons: [] };
+    const lineageNodeByKey = new Map();
+    const lineageEdgeKeys = new Set();
+    const addLineageNode = (key, type, label, metadata = {}) => {
+      if (!key) return null;
+      if (!lineageNodeByKey.has(key)) {
+        const node = { id: key, type, label: String(label || key).slice(0, 240), ...metadata };
+        lineageNodeByKey.set(key, node);
+        sourceLineageGraph.nodes.push(node);
+      }
+      return lineageNodeByKey.get(key);
+    };
+    const addLineageEdge = (from, to, type, evidenceRecordId) => {
+      if (!from || !to || from === to) return;
+      const key = [from, to, type].join("|");
+      if (lineageEdgeKeys.has(key)) return;
+      lineageEdgeKeys.add(key);
+      sourceLineageGraph.edges.push({ from, to, type, evidenceRecordId: evidenceRecordId || null });
+    };
+    for (const profile of evidenceProfiles) {
+      for (const record of profile.records || []) {
+        const evidenceKey = "evidence:" + record.id;
+        const identity = lineageIdentity(record);
+        const origin = normalizeSource(record.source?.origin || record.profile?.provenance?.origin);
+        const sourceKey = identity ? "source:" + identity : origin ? "origin:" + origin : "";
+        addLineageNode(evidenceKey, "evidence-record", record.id, {
+          factId: profile.factId, assessmentStatus: record.assessmentStatus
+        });
+        if (sourceKey) {
+          addLineageNode(sourceKey, identity ? "publication-or-document" : "declared-origin",
+            identity || origin, { origin: origin || null });
+          addLineageEdge(evidenceKey, sourceKey, "derived-from-source-record", record.id);
+        }
+        const citationRefs = lineageValues(record, [
+          "cites", "cited_sources", "cited_source_ids", "references",
+          "reference_ids", "derived_from", "primary_source_ids", "source_references"
+        ]);
+        const datasetRefs = lineageValues(record, [
+          "dataset_id", "dataset_ids", "datasets", "data_source_id",
+          "data_source_ids", "shared_dataset_ids", "study_id", "study_ids"
+        ]);
+        for (const reference of citationRefs) {
+          const refKey = "source-ref:" + normalizeSource(reference);
+          addLineageNode(refKey, "referenced-source", reference);
+          addLineageEdge(sourceKey || evidenceKey, refKey, "cites-or-derives-from", record.id);
+        }
+        for (const dataset of datasetRefs) {
+          const datasetKey = "dataset:" + normalizeSource(dataset);
+          addLineageNode(datasetKey, "dataset-or-study", dataset);
+          addLineageEdge(evidenceKey, datasetKey, "uses-dataset-or-study", record.id);
+        }
+      }
+    }
+    const lineageEvidence = evidenceProfiles.flatMap(profile => (profile.records || []).map(record => ({
+      ...record, factId: profile.factId,
+      identity: lineageIdentity(record),
+      origin: normalizeSource(record.source?.origin || record.profile?.provenance?.origin),
+      citations: lineageValues(record, [
+        "cites", "cited_sources", "cited_source_ids", "references",
+        "reference_ids", "derived_from", "primary_source_ids", "source_references"
+      ]).map(normalizeSource),
+      datasets: lineageValues(record, [
+        "dataset_id", "dataset_ids", "datasets", "data_source_id",
+        "data_source_ids", "shared_dataset_ids", "study_id", "study_ids"
+      ]).map(normalizeSource)
+    })));
+    for (let i = 0; i < lineageEvidence.length; i++) {
+      for (let j = i + 1; j < lineageEvidence.length; j++) {
+        const left = lineageEvidence[i], right = lineageEvidence[j];
+        const sharedCitations = left.citations.filter(value => right.citations.includes(value));
+        const sharedDatasets = left.datasets.filter(value => right.datasets.includes(value));
+        const citationDependency = Boolean(
+          (left.identity && right.citations.includes(left.identity))
+          || (right.identity && left.citations.includes(right.identity))
+          || (left.citations.some(value => right.citations.includes(value)))
+        );
+        const sameIdentity = Boolean(left.identity && left.identity === right.identity);
+        const sameOrigin = Boolean(left.origin && right.origin && left.origin === right.origin);
+        const sharedGroup = Boolean(left.independenceGroup
+          && left.independenceGroup === right.independenceGroup);
+        const reasons = [];
+        if (sameIdentity) reasons.push("same-publication-or-document");
+        if (citationDependency) reasons.push("citation-or-derivation-dependency");
+        if (sharedCitations.length) reasons.push("shared-referenced-source");
+        if (sharedDatasets.length) reasons.push("shared-dataset-or-study");
+        if (sameOrigin) reasons.push("same-declared-origin");
+        if (sharedGroup) reasons.push("same-declared-independence-group");
+        const dependent = reasons.some(reason => [
+          "same-publication-or-document", "citation-or-derivation-dependency",
+          "shared-referenced-source", "shared-dataset-or-study"
+        ].includes(reason));
+        sourceLineageGraph.comparisons.push({
+          leftEvidenceRecordId: left.id, rightEvidenceRecordId: right.id,
+          leftFactId: left.factId, rightFactId: right.factId,
+          relationship: dependent ? "documented-dependency"
+            : reasons.length ? "shared-origin-or-group-dependency-possible"
+              : "lineage-unknown",
+          reasons,
+          sharedCitations, sharedDatasets,
+          independenceEstablished: false,
+          note: dependent
+            ? "Общая публикация, явная ссылка или набор данных указывает на зависимость этих записей, но не оценивает истинность утверждения."
+            : "Отсутствие найденной связи в метаданных не доказывает независимость источников."
+        });
+      }
+    }
+    sourceLineageGraph.nodes = sourceLineageGraph.nodes.slice(0, 240);
+    sourceLineageGraph.edges = sourceLineageGraph.edges.slice(0, 480);
+    sourceLineageGraph.comparisons = sourceLineageGraph.comparisons.slice(0, 120);
+    const lineageByEvidenceId = new Map(sourceLineageGraph.comparisons.flatMap(item => [
+      [item.leftEvidenceRecordId, item], [item.rightEvidenceRecordId, item]
+    ]));
     const sourceReviews = assessments.map(assessment => {
       const linkedIds = [...new Set([...assessment.supportFactIds, ...assessment.refutationFactIds])];
       const records = linkedIds.flatMap(factId => {
         const profile = evidenceQualityByFact.get(factId);
         return (profile?.records || []).map(record => ({
-          ...record, factId, sourceOrigin: normalizeSource(record.profile?.provenance?.origin),
+          ...record, factId, sourceOrigin: normalizeSource(record.source?.origin || record.profile?.provenance?.origin),
+          sourceIdentity: lineageIdentity(record),
+          lineageRelationships: sourceLineageGraph.comparisons.filter(item =>
+            item.leftEvidenceRecordId === record.id || item.rightEvidenceRecordId === record.id
+          ),
           methodStatus: record.profile?.method?.status || "unknown",
           reproducibilityStatus: record.profile?.method?.reproducibility || "unknown",
           directness: record.profile?.directness?.status || "unknown",
@@ -3403,6 +3541,7 @@
       discoveredFactIds: [...discoveredFacts.keys()],
       assessments,
       sourceReviews,
+      sourceLineageGraph,
       retrievedPolarityContradictions,
       evidenceQualityProfiles: evidenceProfiles.map(item => ({
         factId: item.factId,

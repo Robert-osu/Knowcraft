@@ -1,5 +1,5 @@
 {
-  "version": 59,
+  "version": 60,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -323,7 +323,12 @@
       "partOfSpeech": "noun",
       "gender": "feminine",
       "nounClass": "feminine-a",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "занимать",
@@ -402,7 +407,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-hard",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "C"
+        }
+      }
     },
     {
       "lemma": "игра",
@@ -1779,7 +1789,12 @@
       "category": "general",
       "gender": "neuter",
       "nounClass": "neuter-o",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "D"
+        }
+      }
     },
     {
       "lemma": "спросить",
@@ -1907,7 +1922,12 @@
       "gender": "neuter",
       "nounClass": "neuter-o",
       "category": "collective",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "B"
+        }
+      }
     },
     {
       "lemma": "третий",
@@ -3109,7 +3129,8 @@
             "locative": {
               "singular": "дому"
             }
-          }
+          },
+          "stressSchema": "C"
         }
       },
       "partOfSpeech": "noun"
@@ -3175,7 +3196,8 @@
             "locative": {
               "singular": "саду"
             }
-          }
+          },
+          "stressSchema": "C"
         }
       },
       "partOfSpeech": "noun"
@@ -3211,7 +3233,8 @@
             "partitive": {
               "singular": "снегу"
             }
-          }
+          },
+          "stressSchema": "C"
         }
       },
       "partOfSpeech": "noun"
@@ -3244,7 +3267,8 @@
             "locative": {
               "singular": "берегу"
             }
-          }
+          },
+          "stressSchema": "C"
         }
       },
       "partOfSpeech": "noun"
@@ -4056,7 +4080,12 @@
       "partOfSpeech": "noun",
       "gender": "feminine",
       "animate": false,
-      "nounClass": "feminine-a"
+      "nounClass": "feminine-a",
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "обмен",
@@ -4157,7 +4186,8 @@
             "vocative": {
               "singular": "друже"
             }
-          }
+          },
+          "stressSchema": "C"
         }
       }
     },

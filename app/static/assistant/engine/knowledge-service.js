@@ -3276,12 +3276,107 @@
         note: "Поддержка и опровержение засчитываются только при явной ссылке найденного факта на ID причинного утверждения. Тематическая близость не является аргументом."
       });
     }
+    const evidenceFactIds = [...new Set(assessments.flatMap(item => [
+      ...item.supportFactIds, ...item.refutationFactIds
+    ]))].slice(0, 16);
+    const evidenceProfiles = await Promise.all(evidenceFactIds.map(async factId => {
+      try {
+        return { factId, ...(await loadFactEvidenceQuality(factId)) };
+      } catch (error) {
+        return { factId, quality: null, assessment: null, records: [],
+          error: String(error?.message || "quality-profile-unavailable") };
+      }
+    }));
+    const normalizeSource = value => String(value || "").trim().toLocaleLowerCase("ru")
+      .replace(/^https?:\\/\\//u, "").replace(/^www\\./u, "").replace(/\\/$/u, "");
+    const evidenceQualityByFact = new Map(evidenceProfiles.map(item => [item.factId, item]));
+    const sourceReviews = assessments.map(assessment => {
+      const linkedIds = [...new Set([...assessment.supportFactIds, ...assessment.refutationFactIds])];
+      const records = linkedIds.flatMap(factId => {
+        const profile = evidenceQualityByFact.get(factId);
+        return (profile?.records || []).map(record => ({
+          ...record, factId, sourceOrigin: normalizeSource(record.profile?.provenance?.origin),
+          methodStatus: record.profile?.method?.status || "unknown",
+          reproducibilityStatus: record.profile?.method?.reproducibility || "unknown",
+          directness: record.profile?.directness?.status || "unknown",
+          traceability: record.profile?.provenance?.status || "incomplete"
+        }));
+      });
+      const accepted = records.filter(record => record.assessmentStatus === "accepted"
+        && ["supports", "refutes"].includes(String(record.stance || "").toLowerCase()));
+      const supportRecords = accepted.filter(record => String(record.stance).toLowerCase() === "supports");
+      const refutationRecords = accepted.filter(record => String(record.stance).toLowerCase() === "refutes");
+      const groupsFor = items => [...new Set(items.map(item => item.independenceGroup).filter(Boolean))];
+      const originsFor = items => [...new Set(items.map(item => item.sourceOrigin).filter(Boolean))];
+      const supportGroups = groupsFor(supportRecords), refutationGroups = groupsFor(refutationRecords);
+      const allGroups = [...new Set([...supportGroups, ...refutationGroups])];
+      const allOrigins = originsFor(accepted);
+      const sameGroupOpposition = supportGroups.some(group => refutationGroups.includes(group));
+      const sourceConflict = supportRecords.length && refutationRecords.length
+        ? sameGroupOpposition ? "opposing-reports-within-declared-source-group"
+          : allGroups.length > 1 ? "opposing-reports-across-declared-groups-independence-unverified"
+            : "opposing-reports-independence-unknown"
+        : "no-reviewed-cross-stance-conflict-found";
+      const methodMissing = accepted.filter(item => item.methodStatus !== "specified").length;
+      const reproducibilityMissing = accepted.filter(item => item.reproducibilityStatus !== "described").length;
+      const directnessUnknown = accepted.filter(item => item.directness === "unknown").length;
+      const untraceable = accepted.filter(item => item.traceability !== "traceable").length;
+      const independence = allOrigins.length < 2
+        ? allOrigins.length === 0 ? "origin-metadata-missing"
+          : "single-declared-origin"
+        : "multiple-declared-origins-independence-unverified";
+      return {
+        alternativeFactId: assessment.alternativeFactId,
+        reviewedEvidenceFactIds: linkedIds,
+        evidenceRecordCount: records.length,
+        acceptedEvidenceRecordCount: accepted.length,
+        pendingEvidenceRecordCount: records.filter(item => item.assessmentStatus === "pending").length,
+        rejectedEvidenceRecordCount: records.filter(item => item.assessmentStatus === "rejected").length,
+        conflict: {
+          status: sourceConflict,
+          supportSourceGroups: supportGroups,
+          refutationSourceGroups: refutationGroups,
+          independenceEstablished: false
+        },
+        sourceIndependence: {
+          status: independence,
+          declaredSourceGroupCount: allGroups.length,
+          declaredOriginCount: allOrigins.length,
+          origins: allOrigins,
+          independenceEstablished: false,
+          note: "Группы и происхождение взяты из заявленных метаданных; разные группы или домены сами по себе не доказывают независимость."
+        },
+        methodQuality: {
+          specifiedCount: accepted.length - methodMissing,
+          missingMethodCount: methodMissing,
+          reproducibilityDescribedCount: accepted.length - reproducibilityMissing,
+          missingReproducibilityCount: reproducibilityMissing,
+          unknownDirectnessCount: directnessUnknown,
+          incompleteTraceabilityCount: untraceable,
+          limitations: [
+            "Оцениваются только явно записанные метаданные метода и происхождения.",
+            "Наличие описания метода не подтверждает корректность его применения.",
+            "Неизвестные характеристики не трактуются как отрицательное свидетельство."
+          ]
+        },
+        qualityProfilesUnavailable: evidenceProfiles.filter(item => item.error).map(item => ({
+          factId: item.factId, reason: item.error
+        }))
+      };
+    });
     const result = {
       attempted: true,
       queryCount: steps.length,
       steps,
       discoveredFactIds: [...discoveredFacts.keys()],
       assessments,
+      sourceReviews,
+      evidenceQualityProfiles: evidenceProfiles.map(item => ({
+        factId: item.factId,
+        quality: item.quality || null,
+        assessment: item.assessment || null,
+        available: !item.error
+      })),
       provenanceUnchanged: true,
       conclusionPromoted: false
     };

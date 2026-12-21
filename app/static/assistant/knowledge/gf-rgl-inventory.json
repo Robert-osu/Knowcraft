@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 131,
+  "version": 132,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4098,8 +4098,8 @@
     {
       "id": "sentence-advslash",
       "label": "AdvSlash: модификатор клаузы с пропуском",
-      "status": "partial",
-      "evidence": "Модификатор сохраняется в slash-структуре и передаётся при сборке вопроса/относительной клаузы."
+      "status": "implemented",
+      "evidence": "mkAdvSlash stores Adv/PP modifiers on ClSlash; buildEmbeddedSlashSentence now transfers those modifiers into the reconstructed VP for both baseClause and VPSlash paths, so the modifier survives UseSlash, question and relative-clause filling."
     },
     {
       "id": "sentence-slashprep",
@@ -4146,8 +4146,8 @@
     {
       "id": "sentence-useslash",
       "label": "UseSlash: предложение с незаполненной валентностью",
-      "status": "partial",
-      "evidence": "SSlash сохраняет источник и признаки, но не реализуется как самостоятельная законченная фраза."
+      "status": "implemented",
+      "evidence": "mkUseSlash returns typed SSlash with source ClSlash and TTAnt features; buildEmbeddedSlashSentence reconstructs the incomplete S while preserving the exact gap index, remaining complements, features and slash adverbials. SSlash intentionally has no standalone complete surface form until its gap is filled."
     },
     {
       "id": "sentence-advs",
@@ -4164,8 +4164,8 @@
     {
       "id": "sentence-ssubjs",
       "label": "SSubjS: подчинённое предложение",
-      "status": "partial",
-      "evidence": "Сохраняется порядок главной и придаточной частей и маркер подчинения; пунктуация требует контекстной модели."
+      "status": "implemented",
+      "evidence": "mkSSubjS now stores a typed subordinateClause on the matrix S rather than misusing generic coordination; syntax-generator realizes matrix and subordinate S recursively with the selected Subj marker and Russian comma separation."
     },
     {
       "id": "sentence-rels",
@@ -4918,6 +4918,18 @@
       "summary": "Promoted FunRP after complete который inflection, typed preposition government and antecedent agreement were connected in relative-clause realization.",
       "limitations": [
         "Relative clause extraction and long-distance gaps remain separately tracked under sentence-rels/full-syntactic-parser."
+      ]
+    },
+    {
+      "version": 142,
+      "modules": [
+        "Slash adverbials",
+        "UseSlash reconstruction",
+        "SSubjS subordinate clauses"
+      ],
+      "summary": "Fixed AdvSlash modifier loss during slash reconstruction, retained source adverbials for both ClSlash paths, and changed SSubjS from generic coordination to a typed subordinate clause realized with comma + subordinator. Promoted sentence-advslash, sentence-useslash and sentence-ssubjs.",
+      "limitations": [
+        "Nested SlashVS extraction remains a separate dependency-path issue; SSlash is intentionally not linearized as a complete sentence before its gap is filled."
       ]
     }
   ]

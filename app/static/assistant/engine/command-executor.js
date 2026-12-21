@@ -155,7 +155,7 @@
         const taskRequestId = activeRequestId;
         clearActiveTask();
         const diagnostic = root.reportDiagnosticFailure?.(new Error(failure.message || "Task failed"), {
-          stage: "command-task", action: result?.action || null
+          stage: "command-task", action: failure.action || null
         });
         respondForTask(taskRequestId, diagnostic
           ? diagnostic.summary + " " + diagnostic.userInstruction + " Код: " + diagnostic.code + "."

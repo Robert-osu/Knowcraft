@@ -1,5 +1,5 @@
 {
-  "version": 57,
+  "version": 58,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -800,7 +800,8 @@
             "pastStem": "разобра",
             "imperativeStem": "разберись",
             "derivatives": {
-              "gerundPerfective": "разобравшись"
+              "gerundPerfective": "разобравшись",
+              "gerundImperfective": null
             }
           },
           "imperative": {
@@ -828,7 +829,8 @@
             "pastStem": "освои",
             "imperativeStem": "освойся",
             "derivatives": {
-              "gerundPerfective": "освоившись"
+              "gerundPerfective": "освоившись",
+              "gerundImperfective": null
             }
           },
           "imperative": {
@@ -863,7 +865,8 @@
                 "neuter": "сделано",
                 "plural": "сделаны"
               },
-              "gerundPerfective": "сделав"
+              "gerundPerfective": "сделав",
+              "gerundImperfective": null
             }
           },
           "aspect": "perfective",
@@ -1066,7 +1069,6 @@
             "specialClass": "dat6",
             "specialStem": "да",
             "derivatives": {
-              "gerundImperfective": "давая",
               "gerundPerfective": "дав",
               "activePresentLemma": "дающий",
               "passivePastLemma": "данный",
@@ -1126,7 +1128,8 @@
                 "neuter": "создано",
                 "plural": "созданы"
               },
-              "gerundPerfective": "создав"
+              "gerundPerfective": "создав",
+              "gerundImperfective": null
             }
           }
         }
@@ -1311,7 +1314,8 @@
                 "neuter": "добыто",
                 "plural": "добыты"
               },
-              "gerundPerfective": "добыв"
+              "gerundPerfective": "добыв",
+              "gerundImperfective": null
             }
           }
         }
@@ -1416,7 +1420,8 @@
               "plural": "жгли"
             },
             "derivatives": {
-              "gerundImperfective": null
+              "gerundImperfective": null,
+              "gerundPerfective": null
             }
           },
           "imperative": {
@@ -1649,7 +1654,8 @@
                 "neuter": "сказано",
                 "plural": "сказаны"
               },
-              "gerundPerfective": "сказав"
+              "gerundPerfective": "сказав",
+              "gerundImperfective": null
             }
           }
         }
@@ -1681,6 +1687,12 @@
           "imperative": {
             "singular": "моги",
             "plural": "могите"
+          },
+          "principalParts": {
+            "derivatives": {
+              "gerundImperfective": null,
+              "gerundPerfective": null
+            }
           }
         }
       },
@@ -1715,7 +1727,8 @@
           "principalParts": {
             "derivatives": {
               "activePastLemma": "пришедший",
-              "gerundPerfective": "придя"
+              "gerundPerfective": "придя",
+              "gerundImperfective": null
             }
           }
         }
@@ -1782,7 +1795,8 @@
                 "neuter": "спрошено",
                 "plural": "спрошены"
               },
-              "gerundPerfective": "спросив"
+              "gerundPerfective": "спросив",
+              "gerundImperfective": null
             }
           }
         }
@@ -1852,6 +1866,12 @@
           "imperative": {
             "singular": "имей",
             "plural": "имейте"
+          },
+          "principalParts": {
+            "derivatives": {
+              "gerundImperfective": "имея",
+              "gerundPerfective": "имев"
+            }
           }
         }
       },

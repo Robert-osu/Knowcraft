@@ -1002,7 +1002,7 @@
         return null;
       };
       const mainParse=(mainResult.parses||[]).filter(candidate=>findTarget(candidate.tree))
-        .sort((left,right)=>Number(!(left.unconsumedTokenIndexes||[]).length)-Number(!(right.unconsumedTokenIndexes||[]).length)
+        .sort((left,right)=>Number(!(right.unconsumedTokenIndexes||[]).length)-Number(!(left.unconsumedTokenIndexes||[]).length)
           ||(right.score||0)-(left.score||0)
           ||(right.consumedTokenIndexes||[]).length-(left.consumedTokenIndexes||[]).length)[0];
       const mainTree=mainParse?.tree,mainVP=mainTree?.clause?.predicate,target=findTarget(mainTree);

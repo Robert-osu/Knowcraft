@@ -61,12 +61,13 @@
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-13");
-  versionedScripts.push("/static/assistant/engine/semantic-core.js?v=event-groups-17");
+  versionedScripts.push("/static/assistant/engine/syntax-parser.js?v=semantic-integration-1");
+  versionedScripts.push("/static/assistant/engine/semantic-core.js?v=semantic-integration-1");
   versionedScripts.push("/static/assistant/engine/intent-dispatcher.js?v=compound-actions-1");
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=concept-comparison-removed-1");
-  versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=alternative-research-plan-10");
+  versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=semantic-integration-1");
   versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=source-lineage-graph-3");
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=dialogue-gap-behavior-1");

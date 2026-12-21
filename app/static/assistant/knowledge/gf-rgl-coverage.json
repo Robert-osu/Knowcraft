@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 192,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=88",
+  "version": 193,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=89",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -91,7 +91,7 @@
       "Structural conjunction words produce typed Conj/DConj nodes; full correlative distribution remains incomplete.",
       "Names constructors use typed GN/SN/LN nodes. Declension covers common Russian names and selected surname/toponym patterns; foreign and irregular names require explicit forms.",
       "Idiom constructors include selected cleft, existential, let-imperative and emphatic constructions. Negative existential and prosodic variants remain partial.",
-      "The syntax parser consumes LexicalLattice and returns typed parses for a bounded subset: simple clauses, selected complements, wh questions, coordination, adverbial subordination and selected relative clauses. Finite-clause parsing now retains multiple viable subject analyses through a bounded candidate search (default 12, maximum 24), but complement selection and several question/coordination/subordination/relative branches remain greedy or first-result. Free word order, broad lexical coverage, ellipsis, nested mixed-category composition and punctuation-sensitive ambiguity remain incomplete.",
+      "The syntax parser consumes LexicalLattice and returns typed parses for a bounded subset: simple clauses, selected complements, wh questions, coordination, adverbial subordination and selected relative clauses. Finite clauses preserve multiple subject candidates (default 12, maximum 24) and now enumerate compatible NP complement assignments (default 8, maximum 24), rejecting overlapping token spans and ranking distinct VP analyses. Infinitive and sentential complement branches still use first-result paths, AP alternatives are bounded, adverbial PP attachment remains greedy, and legacy wh/question branches use only the best verb-frame candidate. Free word order, broad lexical coverage, ellipsis, unrestricted nested mixed-category composition and punctuation-sensitive ambiguity remain incomplete.",
       "Full-syntactic-parser and noun-stress-patterns are the two remaining partial mechanisms in the 142-item mechanism inventory. They represent different gaps: parser coverage versus lexical stress annotation."
     ]
   },
@@ -1456,6 +1456,10 @@
     {
       "version": 191,
       "summary": "Recorded bounded subject-alternative search in full-syntactic-parser. The parser now keeps viable subject candidates for ranking instead of terminating at the first successful subject. This is an internal parser-quality improvement only; the mechanism remains partial and overall mechanism coverage stays 140/142 (99.30% weighted)."
+    },
+    {
+      "version": 193,
+      "summary": "Recorded bounded recursive NP-complement assignment search in finite verb frames. This improves ambiguity retention without promoting full-syntactic-parser; mechanism counts remain 140 implemented and 2 partial (99.30% weighted). Inventory reference advanced to v89."
     }
   ]
 }

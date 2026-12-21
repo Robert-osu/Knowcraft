@@ -79,6 +79,17 @@
     const grammar = root.russianGrammar;
     const morphology = root.morphologyEngine;
     if(vp?.category!=="VP"||typeof morphology?.inflect!=="function")return null;
+    if (vp.impersonalModal) {
+      // Only present indicative is supported; never silently discard tense or polarity.
+      const f = vp.features || {};
+      if (f.tense !== "present" || f.mood !== "indicative" || f.polarity !== "positive" || f.anteriority === "anterior") return null;
+      const complement = vp.complements?.[0];
+      if (complement?.category !== "VP" || !["можно", "нельзя"].includes(vp.impersonalModal)) return null;
+      const infinitive = await realizeVerbPhrase({
+        ...complement, features: { ...(complement.features || {}), mood: "infinitive" }
+      }, agreement);
+      return infinitive ? vp.impersonalModal + " " + infinitive : null;
+    }
     const requestedAnteriority=vp.features?.anteriority==="anterior";
     if(vp.copulaOnly){
       const tense=vp.features?.tense||"present",mood=vp.features?.mood||"indicative",negative=vp.features?.polarity==="negative";

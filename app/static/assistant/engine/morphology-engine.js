@@ -73,6 +73,19 @@
       const pastStems=pp.pastStems;
       if(pastStems!==undefined&&(!pastStems||typeof pastStems!=="object"||Array.isArray(pastStems)))return{valid:false,reason:"invalid-pastStems"};
       if(pastStems&&Object.entries(pastStems).some(([key,value])=>!["masculine","common"].includes(key)||typeof value!=="string"||!value.trim()))return{valid:false,reason:"invalid-pastStems"};
+      const verbParadigm=entry.paradigm?.verb||{};
+      const tableKeys={present:validKeys,future:validKeys,imperative:["singular","plural"],past:["masculine","feminine","neuter","plural"]};
+      for(const [field,keys] of Object.entries(tableKeys)){
+        const values=verbParadigm[field];
+        if(values!==undefined&&(!values||typeof values!=="object"||Array.isArray(values)||Object.entries(values).some(([key,value])=>!keys.includes(key)||typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-verb-"+field};
+      }
+      for(const field of ["present1sg","present3sg","present3sgStem","infinitiveStem","pastStem","pastMasculineStem","imperativeBase","imperativeStem","specialStem"]){
+        if(pp[field]!==undefined&&(typeof pp[field]!=="string"||!pp[field].trim()))return{valid:false,reason:"invalid-principal-part-"+field};
+      }
+      if(pp.specialClass!==undefined&&!["khotet6","bezhat6","est","dat6","byt6","jti"].includes(pp.specialClass))return{valid:false,reason:"invalid-verb-special-class"};
+      if(pp.imperative!==undefined&&(!pp.imperative||typeof pp.imperative!=="object"||Array.isArray(pp.imperative)||Object.entries(pp.imperative).some(([number,value])=>!["singular","plural"].includes(number)||typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-principal-part-imperative"};
+      if(pp.past!==undefined&&(!pp.past||typeof pp.past!=="object"||Array.isArray(pp.past)||Object.entries(pp.past).some(([gender,value])=>!["masculine","feminine","neuter","plural"].includes(gender)||typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-principal-part-past"};
+      if(pp.imperativeStress!==undefined&&!["A","B","C"].includes(pp.imperativeStress))return{valid:false,reason:"invalid-imperative-stress"};
       const derivatives=pp.derivatives;
       if(derivatives!==undefined&&(!derivatives||typeof derivatives!=="object"||Array.isArray(derivatives)))return{valid:false,reason:"invalid-derivatives"};
       if(derivatives){
@@ -777,6 +790,9 @@
       }
       for(const gender of ["masculine","feminine","neuter"]){
         if(norm(verb(entry,{gender,number:"singular",tense:"past"}))===surface)features.push({gender,number:"singular",tense:"past"});
+      }
+      for(const person of [1,2,3])for(const number of ["singular","plural"]){
+        if(norm(verb(entry,{person,number,tense:"future"}))===surface)features.push({person,number,tense:"future"});
       }
       if(norm(verb(entry,{number:"plural",tense:"past"}))===surface)features.push({number:"plural",tense:"past"});
       for(const number of ["singular","plural"]){

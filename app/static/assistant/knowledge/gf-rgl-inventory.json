@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 132,
+  "version": 133,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4931,6 +4931,10 @@
       "limitations": [
         "Nested SlashVS extraction remains a separate dependency-path issue; SSlash is intentionally not linearized as a complete sentence before its gap is filled."
       ]
+    },
+    {
+      "version": 142,
+      "correction": "Coverage QA found the manually maintained mechanism counter was two higher than the actual inventory statuses. Reconciled coverage to the authoritative mechanism list: 125 implemented, 17 partial, 0 missing; constructors remain 349/349. Weighted formula = (implemented + 0.5×partial)/total."
     }
   ]
 }

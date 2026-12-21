@@ -146,7 +146,8 @@
     const claims = [...byFact.values()];
     if (comparisonPlan) {
       for (const item of [...(comparisonPlan.shared || []), ...(comparisonPlan.different || [])]) {
-        for (const factId of item.factIds || []) if (!byFact.has(factId)) byFact.set(factId, {
+        for (const factId of item.factIds || []) byFact.set(factId, {
+          ...(byFact.get(factId) || {}),
           factId, structure: "paired-comparison-assertion", propertyKey: item.key, epistemicStatus: "verified"
         });
       }

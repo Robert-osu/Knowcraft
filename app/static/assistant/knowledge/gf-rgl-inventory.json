@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 170,
+  "version": 171,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3523,13 +3523,13 @@
       "id": "verb-conjugation-classes",
       "label": "Классы спряжения и личные формы глагола",
       "status": "partial",
-      "evidence": "morphology-engine.js: explicit I/I'/II principal-part endings and six GF special classes; validated six-person present/future and imperative/past tables. Added licensed simple-future paradigms for сказать, спросить and прийти. Complete Zaliznyak class families and broad lexical coverage remain partial."
+      "evidence": "morphology-engine.js: explicit I/I'/II principal-part endings and six GF special classes; validated six-person present/future and imperative/past tables. Added licensed simple-future paradigms for сказать, спросить and прийти. Complete Zaliznyak class families and broad lexical coverage remain partial. Package 168 ports two GF class-specific paths: conjugation type 3 with degree alternation now derives the correct zero-l/short past stem from -ну; type 13 imperatives use the infinitive stem rather than the present plural stem. conjugationType 1–16 and pastAlternation No/Ast/Deg are now validated."
     },
     {
       "id": "verb-stem-alternations",
       "label": "Чередования основ и орфографические изменения при спряжении",
       "status": "partial",
-      "evidence": "Six GF irregular verb classes are separately tracked and implemented; other InflectionRus conjugation/alternation families and stress variants remain."
+      "evidence": "Six GF irregular verb classes are separately tracked and implemented; other InflectionRus conjugation/alternation families and stress variants remain. Package 168 ports two GF class-specific paths: conjugation type 3 with degree alternation now derives the correct zero-l/short past stem from -ну; type 13 imperatives use the infinitive stem rather than the present plural stem. conjugationType 1–16 and pastAlternation No/Ast/Deg are now validated."
     },
     {
       "id": "verb-stress-patterns",
@@ -5213,6 +5213,18 @@
       "summary": "Completed the full GF StressSchema identifier table, adding A, A', C' and C'' as explicit all-unstressed-ending patterns; existing B/B'/C/D/D'/E/F/F'/F'' case sets remain exact.",
       "limitations": [
         "Lexical stressSchema, endingVariants and stemAlternations annotations are still sparse in the current noun lexicon; unsupported mobile-stress lexemes must be explicitly annotated."
+      ]
+    },
+    {
+      "version": 168,
+      "modules": [
+        "Verb conjugation type 3",
+        "Verb conjugation type 13",
+        "Past stem and imperative alternations"
+      ],
+      "summary": "Ported GF makeVerbPast type-3 Deg alternation for -ну verbs and makeVerbImp type-13 imperative stem selection; added strict validation for conjugationType 1–16 and pastAlternation No/Ast/Deg.",
+      "limitations": [
+        "Other class-specific GF alternations and the full 16-class lexical coverage remain partial; no automatic class assignment by spelling is introduced."
       ]
     }
   ]

@@ -71,8 +71,10 @@ class ThoughtScheduler:
             del self.pending[task.key]
             try:
                 complete = task.step()
-            except Exception:
-                # Preserve work for explicit retry; propagate failure to caller.
+            except Exception as error:
+                # Preserve work for explicit retry and retain the exact failing task in the traceback.
+                if hasattr(error, "add_note"):
+                    error.add_note(f"ThoughtScheduler task_key={task.key!r} priority={task.priority}")
                 if task.key not in self.pending:
                     self.pending[task.key] = task
                 raise

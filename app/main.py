@@ -56,6 +56,33 @@ app.include_router(knowledge_graph_router)
 app.include_router(dialogue_router)
 
 
+@app.middleware("http")
+async def request_diagnostics(request, call_next):
+    """Attach a stable request ID and log unexpected endpoint failures with traceback."""
+    request_id = request.headers.get("X-Request-ID", "").strip()
+    if not request_id or len(request_id) > 100 or any(ord(char) < 33 or ord(char) > 126 for char in request_id):
+        request_id = str(uuid.uuid4())
+    request.state.request_id = request_id
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception(
+            "Unhandled request failure request_id=%s method=%s path=%s",
+            request_id, request.method, request.url.path,
+        )
+        response = Response(
+            content=json.dumps({
+                "detail": "Внутренняя ошибка сервера. Передай request_id для диагностики.",
+                "code": "internal_server_error",
+                "request_id": request_id,
+            }, ensure_ascii=False),
+            status_code=500,
+            media_type="application/json",
+        )
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
 class SkillProgressUpdate(BaseModel):
     level: int = Field(ge=1)
     current_xp: int = Field(ge=0)

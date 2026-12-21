@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 168,
+  "version": 169,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -150,7 +150,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 74,
       "lexiconEntries": 175,
-      "lexiconVersion": 56,
+      "lexiconVersion": 57,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -271,7 +271,8 @@
       "adjectiveEntriesWithExplicitFullParadigms": 43,
       "adjectiveEntriesWithProductiveClass": 37,
       "perfectiveVerbEntries": 9,
-      "perfectiveGerundEntries": 9
+      "perfectiveGerundEntries": 9,
+      "verbsWithExplicitImperfectiveGerunds": 21
     }
   },
   "constructorBridge": {
@@ -1363,6 +1364,10 @@
     {
       "version": 157,
       "summary": "Promoted DetQuant after compound cardinal and case/animacy-sensitive numeral composition coverage; mechanism ratio now 130/142."
+    },
+    {
+      "version": 158,
+      "summary": "Added 21 explicit imperfective gerund lexemes; gerund mechanism remains partial, overall mechanism ratio unchanged."
     }
   ]
 }

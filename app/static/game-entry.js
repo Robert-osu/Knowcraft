@@ -49,7 +49,7 @@
 
   versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
   versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=lexicon-74");
-  versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=interrogative-pronouns-1");
+  versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=api-ready-1");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-49");
   versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=concept-comparison-3");
   versionedScripts.push("/static/assistant/engine/communicative-content-planner.js?v=content-first-4");
@@ -74,7 +74,7 @@
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-4");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
-  versionedScripts.push("/static/assistant/assistant.js?v=content-first-4");
+  versionedScripts.push("/static/assistant/assistant.js?v=gf-api-ready-1");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-2");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

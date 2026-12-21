@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 111,
+  "version": 112,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4212,14 +4212,14 @@
     {
       "id": "question-idet-cn",
       "label": "IdetCN: вопросительный детерминатив с CN",
-      "status": "partial",
-      "evidence": "Согласование и числительное структурированы; падежные парадигмы прилагательных/числительных зависят от морфологии."
+      "status": "implemented",
+      "evidence": "mkIQuant/mkIDet/mkIdetCN create typed interrogative determiner + CN IP; какой and который have complete six-case, gender/number/animacy paradigms, сколько uses its dedicated case table, and numeral components decline through the shared cardinal inflector."
     },
     {
       "id": "question-idet-ip",
       "label": "IdetIP: вопросительный детерминатив без CN",
-      "status": "partial",
-      "evidence": "Структура поддержана; редкие и нерегулярные формы требуют расширения лексикона."
+      "status": "implemented",
+      "evidence": "mkIdetIP realizes typed interrogative determiners without CN; какой/который use full adjective paradigms, сколько uses dedicated forms, and numeral case forms use the same shared inflector."
     },
     {
       "id": "question-advip",
@@ -4230,8 +4230,8 @@
     {
       "id": "question-idetquant",
       "label": "IdetQuant: вопросительный Quant с Num",
-      "status": "partial",
-      "evidence": "Связка IQuant + Num типизирована; сложные числительные пока ограничены."
+      "status": "implemented",
+      "evidence": "mkIQuant + mkIDet validates the IQuant/Num composition; realizeIP inflects the interrogative quantifier and numeral consistently for case, gender, number and animacy, with dedicated сколько + genitive plural behavior."
     },
     {
       "id": "question-prepip",
@@ -4713,6 +4713,18 @@
     {
       "version": 123,
       "correction": "QA correction: the current verb lexicon has four reflexive lemmas (not seven); all 35 verbs now explicitly declare reflexive=true/false, and the coverage counter distinguishes total metadata coverage from reflexive lexeme count."
+    },
+    {
+      "version": 124,
+      "modules": [
+        "Question",
+        "Interrogative determiners",
+        "Numeral inflection"
+      ],
+      "summary": "Added complete interrogative adjective paradigms for какой/который and routed interrogative numeral phrases through shared cardinal case inflection; completed IdetCN, IdetIP and IQuant+Num realization.",
+      "limitations": [
+        "General question parsing still has unresolved PP-wh and V3 gap patterns; these are separate from determiner realization."
+      ]
     }
   ]
 }

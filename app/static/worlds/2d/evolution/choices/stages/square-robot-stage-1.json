@@ -12,7 +12,7 @@
       "status": "КОНЦЕПЦИЯ",
       "available": true,
       "target_evolution_id": "square-reinforced-eye",
-      "shared_direction_id": "mining_power"
+      "shared_direction_id": "power"
     },
     {
       "id": "square-beam-stabilizer",
@@ -23,7 +23,7 @@
       "status": "КОНЦЕПЦИЯ",
       "available": true,
       "target_evolution_id": "square-beam-stabilizer",
-      "shared_direction_id": "mining_efficiency"
+      "shared_direction_id": "efficiency"
     }
   ],
   "selection_limit": 1,

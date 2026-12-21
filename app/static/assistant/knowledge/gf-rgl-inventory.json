@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 158,
+  "version": 159,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3906,8 +3906,8 @@
     {
       "id": "noun-determiner-quantifier-composition",
       "label": "DetQuant: Quant + Num",
-      "status": "partial",
-      "evidence": "DetQuant/DetQuantOrd realization inflects quantifier, cardinal numeral and ordinal components for the target NP case, number, gender and animacy; quantifier now precedes the numeral in Russian surface order (e.g. все три ...), and numeral inflection remains case-sensitive. Complex compound numerals remain a separate limitation."
+      "status": "implemented",
+      "evidence": "russian-grammar.js: DetQuant and DetQuantOrd compose inflected quantifier, cardinal numeral and ordinal material in Russian order; case/gender/number/animacy flow into quantifier and numeral morphology. Cardinal rendering and oblique inflection cover integer values 0–999,999,999,999, including compound thousand/million/billion groups; NP numeral agreement selects singular/plural/genitive patterns for 1, 2–4 and 5+."
     },
     {
       "id": "noun-possessive-quantifier",
@@ -5087,6 +5087,18 @@
       "summary": "Promoted proper-name-inflection after covering common Russian given-name, surname, patronymic and explicit-class toponym paradigms; explicit lexical forms remain the escape hatch for foreign/irregular names.",
       "limitations": [
         "Foreign names and exceptional declension patterns require explicit forms or an explicitly selected class; no unrestricted suffix guessing is performed."
+      ]
+    },
+    {
+      "version": 157,
+      "modules": [
+        "DetQuant",
+        "Quant + Num",
+        "Compound cardinal numerals"
+      ],
+      "summary": "Promoted DetQuant composition after quantifier-before-numeral order, case-sensitive inflection, animacy-sensitive accusative and compound cardinal rendering through billion groups were covered.",
+      "limitations": [
+        "Values outside the supported integer range 0–999,999,999,999 and arbitrary lexical numeral surfaces require explicit forms; unsupported values return no form."
       ]
     }
   ]

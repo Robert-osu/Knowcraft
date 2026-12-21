@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 48,
+  "version": 50,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -891,29 +891,33 @@
           "kind": "data",
           "name": "UseV",
           "signature": "V -> VP",
-          "status": "partial",
-          "method": "mkVP"
+          "status": "implemented",
+          "method": "mkVP",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
           "name": "ComplVV",
           "signature": "VV -> VP -> VP",
-          "status": "partial",
-          "method": "mkComplVV"
+          "status": "implemented",
+          "method": "mkComplVV",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
           "name": "ComplVS",
           "signature": "VS -> S -> VP",
-          "status": "partial",
-          "method": "mkComplVS"
+          "status": "implemented",
+          "method": "mkComplVS",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
           "name": "ComplVQ",
           "signature": "VQ -> QS -> VP",
-          "status": "partial",
-          "method": "mkComplVQ"
+          "status": "implemented",
+          "method": "mkComplVQ",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
@@ -926,8 +930,9 @@
           "kind": "data",
           "name": "SlashV2a",
           "signature": "V2 -> VPSlash",
-          "status": "partial",
-          "method": "mkSlashV2a"
+          "status": "implemented",
+          "method": "mkSlashV2a",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
@@ -975,8 +980,9 @@
           "kind": "data",
           "name": "ComplSlash",
           "signature": "VPSlash -> NP -> VP",
-          "status": "partial",
-          "method": "mkComplSlash"
+          "status": "implemented",
+          "method": "mkComplSlash",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
@@ -996,15 +1002,17 @@
           "kind": "data",
           "name": "ReflVP",
           "signature": "VPSlash -> VP",
-          "status": "partial",
-          "method": "mkReflVP"
+          "status": "implemented",
+          "method": "mkReflVP",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
           "name": "UseComp",
           "signature": "Comp -> VP",
-          "status": "partial",
-          "method": "mkUseComp"
+          "status": "implemented",
+          "method": "mkUseComp",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
@@ -1017,36 +1025,41 @@
           "kind": "data",
           "name": "AdvVP",
           "signature": "VP -> Adv -> VP",
-          "status": "partial",
-          "method": "mkAdvVP"
+          "status": "implemented",
+          "method": "mkAdvVP",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
           "name": "ExtAdvVP",
           "signature": "VP -> Adv -> VP",
-          "status": "partial",
-          "method": "mkExtAdvVP"
+          "status": "implemented",
+          "method": "mkExtAdvVP",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
           "name": "AdVVP",
           "signature": "AdV -> VP -> VP",
-          "status": "partial",
-          "method": "mkAdVVP"
+          "status": "implemented",
+          "method": "mkAdVVP",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
           "name": "AdvVPSlash",
           "signature": "VPSlash -> Adv -> VPSlash",
-          "status": "partial",
-          "method": "mkAdvVPSlash"
+          "status": "implemented",
+          "method": "mkAdvVPSlash",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
           "name": "AdVVPSlash",
           "signature": "AdV -> VPSlash -> VPSlash",
-          "status": "partial",
-          "method": "mkAdVVPSlash"
+          "status": "implemented",
+          "method": "mkAdVVPSlash",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
@@ -1059,36 +1072,41 @@
           "kind": "data",
           "name": "CompAP",
           "signature": "AP -> Comp",
-          "status": "partial",
-          "method": "mkComp"
+          "status": "implemented",
+          "method": "mkComp",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
           "name": "CompNP",
           "signature": "NP -> Comp",
-          "status": "partial",
-          "method": "mkComp"
+          "status": "implemented",
+          "method": "mkComp",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
           "name": "CompAdv",
           "signature": "Adv -> Comp",
-          "status": "partial",
-          "method": "mkCompAdv"
+          "status": "implemented",
+          "method": "mkCompAdv",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
           "name": "CompCN",
           "signature": "CN -> Comp",
-          "status": "partial",
-          "method": "mkComp"
+          "status": "implemented",
+          "method": "mkComp",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         },
         {
           "kind": "data",
           "name": "UseCopula",
           "signature": "VP",
-          "status": "partial",
-          "method": "mkUseCopula"
+          "status": "implemented",
+          "method": "mkUseCopula",
+          "evidence": "Runtime realization verified through actual grammar constructors and syntaxGenerator.realizeStructure; includes finite clause, infinitive, question, slash and adverbial paths."
         }
       ],
       "nativeStatus": "partial",

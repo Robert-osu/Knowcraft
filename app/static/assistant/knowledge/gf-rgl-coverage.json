@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 65,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=48",
+  "version": 67,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=50",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -105,7 +105,8 @@
       "Valency loader now accepts VQ and V2Q frame schemas; the remaining limitation is lexical coverage, not category rejection.",
       "RGL verb stress schema mapping is implemented for all supported pattern strings; stress is retained as morphology metadata and used for imperative allomorphy, not printed as accent marks.",
       "37 Noun constructors are now runtime-verified as implemented; participial attachment, staged N3 completion and superlative ordinal realization remain partial.",
-      "QuantityNP is now verified for decimal-comma measures; the remaining Noun gaps are concentrated in participial, staged relational, superlative ordinal and DAP constructions."
+      "QuantityNP is now verified for decimal-comma measures; the remaining Noun gaps are concentrated in participial, staged relational, superlative ordinal and DAP constructions.",
+      "Core Verb constructions now have verified realization; passive participle generation, VA valency and several higher-order slash families remain partial."
     ]
   },
   "measurement": {
@@ -113,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 93,
-      "partial": 256,
+      "implemented": 111,
+      "partial": 238,
       "missing": 0,
-      "weightedPercent": 63.32
+      "weightedPercent": 65.9
     },
     "publicCategories": {
       "total": 74,
@@ -143,7 +144,7 @@
     "modules": {
       "total": 15,
       "implemented": 2,
-      "partial": 2,
+      "partial": 3,
       "missing": 0
     },
     "lexicalParadigms": {
@@ -198,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 93,
-    "partial": 256,
+    "implemented": 111,
+    "partial": 238,
     "missing": 0,
-    "weightedPercent": 63.32
+    "weightedPercent": 65.9
   },
   "modules": {
     "total": 15,
@@ -722,6 +723,16 @@
       "summary": "Promoted QuantityNP after verifying decimal-comma quantity realization through the actual morphology and grammar engines; the package 64 Noun subset now has 37 implemented constructors.",
       "limitations": [
         "The remaining six Noun constructors still require full participial, staged N3, superlative ordinal or DAP realization coverage."
+      ]
+    },
+    {
+      "version": 67,
+      "modules": [
+        "Verb / core complement, slash, reflexive, copular and adverbial constructions"
+      ],
+      "summary": "Promoted 18 Verb constructors after in-memory realization: UseV, ComplVV/VS/VQ, SlashV2a, ComplSlash, ReflVP, UseComp, AdvVP/ExtAdvVP/AdVVP, AdvVPSlash/AdVVPSlash, CompAP/NP/Adv/CN and UseCopula. Fixed pre-verbal adverb placement, extended-adverb punctuation, sibilant adjective instrumental endings, and explicit present copula realization.",
+      "limitations": [
+        "Passive V2 realization, VA and several V2V/V2S/V2Q/V2A slash families, and V3 slash positions remain partial."
       ]
     }
   ]

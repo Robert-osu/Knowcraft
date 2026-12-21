@@ -525,8 +525,9 @@
     const tokens = lattice.tokens;
     if (!tokens.length) return { type: "SyntaxParse", version: 1, status: "unparsed", parses: [], diagnostics: ["empty-token-sequence"] };
     const candidateSets = tokens.map(tokenCandidates);
-    const nps = await nounPhrases(tokens, candidateSets, grammar, morphology);
-    const whParse = await parseWhQuestion(lattice, candidateSets, nps, grammar, morphology, options);
+    const nps=await nounPhrases(tokens,candidateSets,grammar,morphology);
+    if(options.syntheticSubject?.tree?.category==="NP")nps.push(options.syntheticSubject);
+    const whParse=await parseWhQuestion(lattice,candidateSets,nps,grammar,morphology,options);
     if (whParse) return whParse;
     const parses = [];
     for (let verbIndex = 0; verbIndex < tokens.length; verbIndex++) {
@@ -629,8 +630,63 @@
   async function parse(lattice, options = {}) {
     if (lattice?.type !== "LexicalLattice" || !Array.isArray(lattice.tokens)) return parseSingle(lattice, options);
     const tokens = lattice.tokens;
-    const words = tokens.map(token => normalize(token.normalized || token.surface));
-    const grammar = root.russianGrammar;
+    const words=tokens.map(token=>normalize(token.normalized||token.surface));
+    const grammar=root.russianGrammar;
+    const commaIndex=tokens.findIndex(token=>String(token.surface||token.normalized||"").trim()===",");
+    const relativeForms={
+      "который":{gender:"masculine",number:"singular"},
+      "которая":{gender:"feminine",number:"singular"},
+      "которое":{gender:"neuter",number:"singular"},
+      "которые":{number:"plural"}
+    };
+    if(commaIndex>0&&commaIndex+2<tokens.length&&relativeForms[words[commaIndex+1]]){
+      const mainLattice=sliceLattice(lattice,0,commaIndex);
+      const mainResult=await parseSingle(mainLattice,options);
+      const mainParse=mainResult.parses?.[0],mainTree=mainParse?.tree;
+      const antecedent=mainTree?.clause?.subject,agreement=antecedent?.agreement||{};
+      const relativeForm=relativeForms[words[commaIndex+1]];
+      const agreementMatches=antecedent?.category==="NP"
+        &&(agreement.number||"singular")===relativeForm.number
+        &&(relativeForm.number==="plural"||agreement.gender===relativeForm.gender);
+      if(agreementMatches){
+        const pronounLemma=relativeForm.number==="plural"?"они":relativeForm.gender==="feminine"?"она":relativeForm.gender==="neuter"?"оно":"он";
+        const syntheticTree=grammar.mkNP(grammar.mkPron(pronounLemma),{grammaticalCase:"nominative"});
+        const syntheticSubject=syntheticTree?{
+          category:"NP",start:-1,end:-1,grammaticalCase:"nominative",
+          number:relativeForm.number,gender:relativeForm.gender||agreement.gender||"masculine",
+          animate:true,tree:{...syntheticTree,syntheticRelativeSubject:true},score:3
+        }:null;
+        const relativeLattice=sliceLattice(lattice,commaIndex+2,tokens.length);
+        const relativeResult=syntheticSubject?await parseSingle(relativeLattice,{...options,syntheticSubject}):null;
+        const relativeParse=relativeResult?.parses?.[0],relativeTree=relativeParse?.tree;
+        if(relativeTree?.category==="S"&&relativeTree.clause?.subject?.syntheticRelativeSubject){
+          const relativeClause=grammar.mkRCl(null,relativeTree.clause.predicate,{kind:"relative-subject"});
+          const features=relativeTree.features||{};
+          const tenseName=features.mood==="conditional"?"TCond":features.tense==="past"?"TPast":features.tense==="future"?"TFut":"TPres";
+          const temp=grammar.mkTTAnt(grammar.mkTense(tenseName),grammar.mkAnteriority(features.anteriority==="anterior"?"AAnter":"ASimul"));
+          const polarity=grammar.mkPolarity(features.polarity==="negative"?"PNeg":"PPos");
+          const relativeSentence=relativeClause&&temp&&polarity?grammar.mkUseRCl(temp,polarity,relativeClause):null;
+          const enrichedSubject=relativeSentence?grammar.mkRelNP(antecedent,relativeSentence):null;
+          if(enrichedSubject){
+            const tree={...mainTree,clause:{...mainTree.clause,subject:enrichedSubject}};
+            const consumed=[...(mainParse.consumedTokenIndexes||[]),commaIndex,commaIndex+1,...(relativeParse.consumedTokenIndexes||[]).map(index=>index+commaIndex+2)];
+            const uniqueConsumed=[...new Set(consumed)].sort((a,b)=>a-b);
+            const unconsumed=tokens.map((_,index)=>index).filter(index=>!uniqueConsumed.includes(index));
+            const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
+            const status=unconsumed.length||mainResult.status!=="parsed"||relativeResult.status!=="parsed"?"partial":"parsed";
+            return{
+              type:"SyntaxParse",version:1,status,
+              parses:[{id:"relative-subject-"+commaIndex,score:Math.round(((mainParse.score||0)+(relativeParse.score||0))*500)/1000,
+                tree,surface:surface||null,
+                roles:[...(mainParse.roles||[]),{role:"relative-subject",tokenStart:commaIndex+1,tokenEnd:commaIndex+1,lemma:"который"},
+                  ...(relativeParse.roles||[]).filter(role=>role.role!=="subject").map(role=>({...role,tokenStart:role.tokenStart+commaIndex+2,tokenEnd:role.tokenEnd+commaIndex+2}))],
+                consumedTokenIndexes:uniqueConsumed,unconsumedTokenIndexes:unconsumed}],
+              diagnostics:status==="parsed"?[]:["relative-clause-partial"],latticeVersion:lattice.version
+            };
+          }
+        }
+      }
+    }
     const subordinators = [
       "несмотря на то что", "для того чтобы", "перед тем как", "после того как",
       "до того как", "в то время как", "как только", "потому что", "так как",

@@ -410,7 +410,7 @@
     let dialogueFallback = null;
     if (!realized?.text && analysis?.discourse?.speechAct === "Question") {
       dialogueFallback = root.conversationalResponseGenerator?.generateKnowledgeGap?.(
-        analysis, dialogueContext, null
+        analysis, dialogueContext, null, communicativeKnowledge
       ) || null;
       if (dialogueFallback?.text) {
         realized = {
@@ -771,7 +771,7 @@
         answer: null
       });
       const conversationalGap = root.conversationalResponseGenerator?.generateKnowledgeGap?.(
-        analysis, dialogueContext, result
+        analysis, dialogueContext, result, knowledge
       ) || null;
       updateDiagnostic({
         responseDecision: "knowledge_gap",

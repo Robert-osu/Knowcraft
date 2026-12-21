@@ -2042,10 +2042,41 @@
     const slash = mkVPSlashPrep(clause.predicate, preposition);
     return slash ? node("ClSlash", { subject: clause.subject, slash, features: clause.features, slashKind: "prepositional" }) : null;
   }
+  function buildEmbeddedSlashSentence(sentenceSlash) {
+    const source = sentenceSlash?.source;
+    if (source?.category !== "ClSlash") return null;
+    if (source.baseClause?.category === "Cl") {
+      return node("S", { clause: source.baseClause, features: sentenceSlash.features || {} });
+    }
+    const slash = source.slash;
+    if (!source.subject || !slash?.verb) return null;
+    const frames = slash.verb.complements || [];
+    const gapIndex = Number.isInteger(slash.gapIndex) ? slash.gapIndex : 0;
+    if (gapIndex < 0 || gapIndex >= frames.length) return null;
+    const complements = Array.from({ length: frames.length }, (_, index) => slash.complements?.[index] || null);
+    complements[gapIndex] = null;
+    const features = sentenceSlash.features || slash.features || {};
+    const predicate = node("VP", {
+      verb: slash.verb, complements: Object.freeze(complements),
+      adverbials: Object.freeze([...(slash.adverbials || [])]),
+      features
+    });
+    const clause = node("Cl", { subject: source.subject, predicate, features });
+    return node("S", { clause, features });
+  }
   function mkSlashVS(subject, verb, sentenceSlash) {
     if (subject?.category !== "NP" || verb?.category !== "VS" || sentenceSlash?.category !== "SSlash") return null;
-    const slash = node("VPSlash", { verb, gap: Object.freeze({ category: "S" }), complements: Object.freeze([sentenceSlash.source]), slashKind: "sentence-complement" });
-    return node("ClSlash", { subject, slash });
+    const embedded = buildEmbeddedSlashSentence(sentenceSlash);
+    if (!embedded) return null;
+    const predicate = mkVP(verb, [embedded]);
+    if (!predicate) return null;
+    const innerGap = sentenceSlash.source?.gap || sentenceSlash.source?.slash?.gap || {};
+    const baseClause = node("Cl", { subject, predicate });
+    return node("ClSlash", {
+      baseClause,
+      gap: Object.freeze({ category: innerGap.category || "NP", case: innerGap.case || "accusative", preposition: innerGap.preposition || null }),
+      slashKind: "sentence-complement"
+    });
   }
 
   function mkQuestCl(clause) {

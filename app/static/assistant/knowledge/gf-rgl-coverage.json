@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 97,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=84",
+  "version": 98,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=85",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 346,
-      "partial": 3,
+      "implemented": 348,
+      "partial": 1,
       "missing": 0,
-      "weightedPercent": 99.57
+      "weightedPercent": 99.86
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 346,
-    "partial": 3,
+    "implemented": 348,
+    "partial": 1,
     "missing": 0,
-    "weightedPercent": 99.57
+    "weightedPercent": 99.86
   },
   "modules": {
     "total": 15,
@@ -959,6 +959,13 @@
         "Morphology / Adjective"
       ],
       "summary": "Completed OrdNumeralSuperl with compositional ordinal numeral prefixes and inflected ordinal adjective forms; added the irregular third ordinal paradigm. Unsupported numeric ordinal compositions return unknown."
+    },
+    {
+      "version": 98,
+      "modules": [
+        "Sentence"
+      ],
+      "summary": "Implemented nested sentence-complement slash: SSlash retains its inner NP gap, SlashVS embeds the incomplete clause as an S complement, and QuestSlash/RelSlash expose the original gap without losing its governed case."
     }
   ]
 }

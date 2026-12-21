@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 80,
+  "version": 81,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1777,8 +1777,9 @@
           "kind": "data",
           "name": "SlashVS",
           "signature": "NP -> VS -> SSlash -> ClSlash",
-          "status": "partial",
-          "method": "mkSlashVS"
+          "status": "implemented",
+          "method": "mkSlashVS",
+          "evidence": "SlashVS now embeds an SSlash as a finite S complement of VS while preserving the inner NP gap and its governed case/preposition. QuestSlash and RelSlash expose that gap at the outer clause level and the embedded sentence is realized with the gap unfilled."
         },
         {
           "kind": "data",
@@ -1848,8 +1849,9 @@
           "kind": "fun",
           "name": "UseSlash",
           "signature": "Temp -> Pol -> ClSlash -> SSlash",
-          "status": "partial",
-          "method": "mkUseSlash"
+          "status": "implemented",
+          "method": "mkUseSlash",
+          "evidence": "UseSlash constructs the typed SSlash with source ClSlash and tense/polarity features; SlashVS consumes it to build a finite embedded S with its original gap preserved."
         },
         {
           "kind": "fun",

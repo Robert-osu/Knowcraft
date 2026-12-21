@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 115,
+  "version": 116,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 83,
-      "partial": 59,
+      "implemented": 84,
+      "partial": 58,
       "missing": 0,
-      "weightedPercent": 79.23
+      "weightedPercent": 79.58
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1129,6 +1129,10 @@
     {
       "version": 112,
       "summary": "Promoted copula/zero-copula realization after tense, polarity and conditional agreement were completed; anteriority is preserved but deliberately unsupported in surface realization."
+    },
+    {
+      "version": 113,
+      "summary": "Promoted adjective agreement after complete current-lexicon paradigms and ambiguity-safe animacy analysis; mechanism ratio now 84/142."
     }
   ]
 }

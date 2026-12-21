@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 53,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=38",
+  "version": 54,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=39",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -96,7 +96,8 @@
       "A bounded local syntax parser now consumes LexicalLattice and returns typed parses; free word order, subordinate clauses, broad coordination, ellipsis and full lexical coverage remain partial.",
       "The local parser now supports basic postverbal nominative subjects and gender alternatives for first/second-person past forms; long-distance free word order remains partial.",
       "Syntax parsing now preserves lexical verb aspect/voice and avoids assigning arbitrary gender to я/ты outside past-tense agreement.",
-      "The parser now composes basic coordinated and adverbial subordinate clauses; complement clauses, relative clauses, nested subordination and punctuation-sensitive segmentation remain partial."
+      "The parser now composes basic coordinated and adverbial subordinate clauses; complement clauses, relative clauses, nested subordination and punctuation-sensitive segmentation remain partial.",
+      "Subordinate-first clause segmentation now uses comma/token spans and correctly offsets syntactic roles; nested clauses and punctuation-free ambiguous boundaries remain partial."
     ]
   },
   "measurement": {
@@ -600,6 +601,17 @@
       "limitations": [
         "Complement clauses such as 'я знаю, что он пришёл' and relative clauses are not yet composed by the parser.",
         "Multiword conjunction segmentation is bounded to listed markers; punctuation-sensitive clause boundaries and nested subordination are incomplete."
+      ]
+    },
+    {
+      "version": 54,
+      "modules": [
+        "Syntax parser / clause segmentation and subordinate-first order"
+      ],
+      "summary": "Corrected subordinate-first segmentation using source punctuation/token spans, fixed role offsets, and supported forms such as 'Когда я пришёл, он ушёл'. The parser retains separate global token spans when combining clauses.",
+      "limitations": [
+        "Subordinate-first segmentation without a comma uses a conservative finite-verb boundary and can leave postverbal material unattached.",
+        "Nested and complement clauses are not yet parsed recursively; punctuation and discourse attachment remain partial."
       ]
     }
   ]

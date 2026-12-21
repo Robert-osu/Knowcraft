@@ -326,6 +326,18 @@
       roles: item.roles.map(role => ({ ...role, tokenStart: role.tokenStart + offset, tokenEnd: role.tokenEnd + offset }))
     };
   }
+  function tokenSpans(lattice) {
+    const source = String(lattice.source || "");
+    let cursor = 0;
+    return lattice.tokens.map(token => {
+      const surface = String(token.surface || "");
+      let start = source.toLocaleLowerCase("ru").indexOf(surface.toLocaleLowerCase("ru"), cursor);
+      if (start < 0) start = cursor;
+      const end = start + surface.length;
+      cursor = end;
+      return { start, end };
+    });
+  }
   async function parse(lattice, options = {}) {
     if (lattice?.type !== "LexicalLattice" || !Array.isArray(lattice.tokens)) return parseSingle(lattice, options);
     const tokens = lattice.tokens;
@@ -338,6 +350,7 @@
       "если бы", "когда", "пока", "прежде чем", "едва", "поскольку", "ибо",
       "если", "хотя", "пусть", "пускай", "чтобы", "будто", "словно", "так что"
     ].sort((left, right) => right.split(" ").length - left.split(" ").length);
+    const spans = tokenSpans(lattice);
     for (let index = 0; index < words.length; index++) {
       const marker = subordinators.find(value => {
         const parts = value.split(" ");
@@ -345,14 +358,34 @@
       });
       if (!marker) continue;
       const markerLength = marker.split(" ").length;
-      const before = index, after = index + markerLength;
-      if (before === 0 || after === tokens.length) continue;
-      const left = sliceLattice(lattice, 0, before);
-      const right = sliceLattice(lattice, after, tokens.length);
-      if (!hasFiniteVerb(left.tokens) || !hasFiniteVerb(right.tokens)) continue;
-      const subordinateFirst = before <= 1;
-      const subordinateLattice = subordinateFirst ? left : right;
-      const mainLattice = subordinateFirst ? right : left;
+      const after = index + markerLength;
+      if (after >= tokens.length) continue;
+      let subordinateFirst = index === 0;
+      let subordinateStart = after, subordinateEnd = tokens.length;
+      let mainStart = 0, mainEnd = index;
+      if (subordinateFirst) {
+        const markerEnd = spans[after - 1]?.end || 0;
+        const comma = String(lattice.source || "").indexOf(",", markerEnd);
+        let splitIndex = comma >= 0
+          ? spans.findIndex((span, tokenIndex) => tokenIndex >= after && span.start > comma)
+          : -1;
+        if (splitIndex < 0) {
+          const finiteIndexes = [];
+          for (let tokenIndex = after; tokenIndex < tokens.length; tokenIndex++) {
+            if (hasFiniteVerb([tokens[tokenIndex]])) finiteIndexes.push(tokenIndex);
+          }
+          if (finiteIndexes.length >= 2) splitIndex = finiteIndexes[0] + 1;
+        }
+        if (splitIndex <= after || splitIndex >= tokens.length) continue;
+        subordinateEnd = splitIndex;
+        mainStart = splitIndex;
+        mainEnd = tokens.length;
+      } else {
+        if (index === 0 || index >= tokens.length - 1) continue;
+      }
+      const subordinateLattice = sliceLattice(lattice, subordinateStart, subordinateEnd);
+      const mainLattice = sliceLattice(lattice, mainStart, mainEnd);
+      if (!hasFiniteVerb(subordinateLattice.tokens) || !hasFiniteVerb(mainLattice.tokens)) continue;
       const subordinateResult = await parseSingle(subordinateLattice, options);
       const mainResult = await parseSingle(mainLattice, options);
       const subordinate = subordinateResult.parses?.[0], main = mainResult.parses?.[0];
@@ -362,13 +395,12 @@
         position: subordinateFirst ? "initial" : "final"
       });
       if (!tree) continue;
-      const subordinateOffset = subordinateFirst ? after : 0;
-      const mainOffset = subordinateFirst ? after : 0;
-      const leftParse = offsetParse(subordinateFirst ? subordinateResult : mainResult, 0);
-      const rightParse = offsetParse(subordinateFirst ? mainResult : subordinateResult, after);
-      const consumed = [...(leftParse?.consumedTokenIndexes || []), index,
-        ...(markerLength > 1 ? Array.from({ length: markerLength - 1 }, (_, n) => index + n + 1) : []),
-        ...(rightParse?.consumedTokenIndexes || [])].sort((x, y) => x - y);
+      const subordinateOffset = subordinateStart;
+      const mainOffset = mainStart;
+      const subordinateConsumed = (subordinate.consumedTokenIndexes || []).map(tokenIndex => tokenIndex + subordinateOffset);
+      const mainConsumed = (main.consumedTokenIndexes || []).map(tokenIndex => tokenIndex + mainOffset);
+      const markerIndexes = Array.from({ length: markerLength }, (_, offset) => index + offset);
+      const consumed = [...subordinateConsumed, ...mainConsumed, ...markerIndexes].sort((x, y) => x - y);
       const uniqueConsumed = [...new Set(consumed)];
       const unconsumed = tokens.map((_, tokenIndex) => tokenIndex).filter(tokenIndex => !uniqueConsumed.includes(tokenIndex));
       const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
@@ -379,8 +411,10 @@
           id: "subordinate-" + marker + "-" + index,
           score: Math.round(((subordinate.score || 0) + (main.score || 0)) * 500) / 1000,
           tree, surface: surface || null,
-          roles: [...(subordinate.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + (subordinateFirst ? after : 0), tokenEnd: role.tokenEnd + (subordinateFirst ? after : 0) })),
-            ...(main.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + (subordinateFirst ? after : 0), tokenEnd: role.tokenEnd + (subordinateFirst ? after : 0) }))],
+          roles: [
+            ...(subordinate.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + subordinateOffset, tokenEnd: role.tokenEnd + subordinateOffset })),
+            ...(main.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + mainOffset, tokenEnd: role.tokenEnd + mainOffset }))
+          ],
           consumedTokenIndexes: uniqueConsumed, unconsumedTokenIndexes: unconsumed
         }],
         diagnostics: status === "parsed" ? [] : ["subordinate-clause-partial"],

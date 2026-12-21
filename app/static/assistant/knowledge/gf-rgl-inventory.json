@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 38,
+  "version": 39,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3356,7 +3356,7 @@
       "id": "full-syntactic-parser",
       "label": "Синтаксический разбор дерева из LexicalLattice",
       "status": "partial",
-      "evidence": "syntax-parser.js: parses simple clauses and combines coordinated clauses with и/или and adverbial subordinate clauses with supported subordinator inventory; incomplete long-distance dependencies and complement clauses."
+      "evidence": "syntax-parser.js: parses simple clauses, subject-after-verb variants, coordinated clauses with и/или, and adverbial subordinate clauses with listed multiword conjunctions; complement/relative clauses and nesting remain incomplete."
     },
     {
       "id": "shared-explicit-paradigm-tables",

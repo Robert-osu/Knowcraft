@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 166,
+  "version": 167,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 128,
-      "partial": 14,
+      "implemented": 129,
+      "partial": 13,
       "missing": 0,
-      "weightedPercent": 95.07
+      "weightedPercent": 95.42
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1355,6 +1355,10 @@
     {
       "version": 155,
       "correction": "Corrected masculine-hard toponym form object to contain only valid case keys."
+    },
+    {
+      "version": 156,
+      "summary": "Promoted proper-name-inflection after common Russian name/surname/patronymic and opt-in toponym classes were covered; mechanism ratio now 129/142."
     }
   ]
 }

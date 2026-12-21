@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 122,
+  "version": 123,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3666,8 +3666,8 @@
     {
       "id": "text-and-punctuation",
       "label": "Сборка многофразового текста и пунктуация",
-      "status": "partial",
-      "evidence": "TextRus.gf"
+      "status": "implemented",
+      "evidence": "syntax-generator.js realizeText recursively assembles Text sequences, realizes PhrUtt phrases, capitalizes each sentence, and selects period/question/exclamation punctuation from the typed text kind. Empty Text is preserved without an invented sentence mark; the Text module's four constructors are fully mapped and realized."
     },
     {
       "id": "full-syntactic-parser",
@@ -4826,6 +4826,17 @@
       "summary": "Connected AdnCAdv to AdNum/Card realization and made comparative punctuation a typed property: clause/NP comparisons are comma-separated by default, numeric threshold phrases suppress the comma. Promoted both adverb-comparative-numeral and adverb-comparison-punctuation.",
       "limitations": [
         "Punctuation policy is explicit at the comparative constructor; lexicalized exceptions should set punctuation:false when needed."
+      ]
+    },
+    {
+      "version": 134,
+      "modules": [
+        "Text",
+        "Phrase and punctuation"
+      ],
+      "summary": "Promoted text-and-punctuation after verifying all Text constructors and recursive multi-sentence realization, including capitalization, period/question/exclamation marks and empty Text.",
+      "limitations": [
+        "Context-specific comma placement remains tracked by coordination/comparison mechanisms, not the sentence-ending Text layer."
       ]
     }
   ]

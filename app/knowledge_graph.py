@@ -2188,7 +2188,7 @@ def record_verification_response(
         if not isinstance(key, str) or len(key) > 300 or not isinstance(item, dict):
             raise HTTPException(status_code=422, detail="Некорректная оценка требования.")
         status = item.get("status")
-        if status not in {"reported_present", "reported_absent", "unknown"}:
+        if status not in {"reported_consistent", "reported_conflict", "unknown"}:
             raise HTTPException(status_code=422, detail="Недопустимый статус требования.")
         normalized_assessment[key] = {
             "status": status,

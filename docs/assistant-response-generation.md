@@ -364,3 +364,19 @@ Argumentation revisions are stored append-only in SQLite through the knowledge-g
 For each planned response, the assistant persists the conclusion text, decision and epistemic status, answer fact IDs, answer plan, argumentation map, remaining gaps and research log. The API assigns a monotonically increasing revision number per topic key and retains every server-side revision. The client loads the latest twelve revisions before retrieval and passes the most recent revision containing unresolved gaps into the next targeted research cycle, even if a later map happens to contain no new structural gaps. Repeated queries count only genuinely new map records as research progress, so rediscovering the same records does not advance the map revision.
 
 The history endpoint returns snapshots in chronological order. Snapshots are append-only and do not overwrite graph facts or promote evidence. The client records persistence success/failure in diagnostics; a storage failure does not invalidate an otherwise grounded answer. The topic key is a continuity identifier, not authentication: deployments exposed to multiple users must scope these records to an authenticated owner before treating the endpoint as multi-user private storage.
+
+
+### Contextual dialogue behavior when knowledge is insufficient
+
+When the answer planner returns `knowledge_gap`, the assistant no longer defaults immediately to a generic "I do not know" sentence. The conversational response generator receives only the corrected semantic analysis, current dialogue context, and the knowledge retrieval result. It selects a bounded follow-up strategy from the actual gap signals:
+
+- an unknown lexical item prompts the user to clarify that term;
+- an ambiguous lexical item prompts clarification of its intended meaning;
+- an incomplete semantic structure asks for a rephrasing, optionally naming the recognized elements;
+- an existing conversation topic is used to keep the follow-up connected to the dialogue;
+- a question with insufficient grounding asks which aspect should be explored first;
+- common phatic questions are handled as social conversation rather than being mistaken for unknown vocabulary.
+
+The selected strategy and its focus terms are exposed in diagnostics as `knowledgeGapStrategy` and `knowledgeGapFocus`. This path does not create facts, promote unverified claims, or pretend that adjacent information answers the original question. Existing grounded partial answers, hypotheses, and evidence-qualified answers remain handled by the normal response planner and do not enter this fallback.
+
+The strategy set is intentionally bounded and conservative. It is an initial conversational layer, not an open-ended language generator; unsupported cases retain the generic fallback. The input is always `analysis.source.text`, the corrected semantic text, never the raw user message.

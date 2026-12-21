@@ -5430,6 +5430,103 @@
           }
         }
       }
+    },
+    {
+      "lemma": "событие",
+      "category": "event-marker",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "animate": false,
+      "nounClass": "neuter-e",
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "вызывать",
+      "category": "causation",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "вызыва",
+      "pastStem": "вызыва",
+      "imperativeStem": "вызыва",
+      "reflexive": false,
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "role": "effect_event",
+            "case": "accusative"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "present": {
+            "1-singular": "вызываю",
+            "2-singular": "вызываешь",
+            "3-singular": "вызывает",
+            "1-plural": "вызываем",
+            "2-plural": "вызываете",
+            "3-plural": "вызывают"
+          },
+          "past": {
+            "masculine": "вызывал",
+            "feminine": "вызывала",
+            "neuter": "вызывало",
+            "plural": "вызывали"
+          },
+          "imperative": {
+            "singular": "вызывай",
+            "plural": "вызывайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "вызвать",
+      "category": "causation",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "вызва",
+      "pastStem": "вызва",
+      "imperativeStem": "вызва",
+      "reflexive": false,
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "role": "effect_event",
+            "case": "accusative"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "aspect": "perfective",
+          "future": {
+            "1-singular": "вызову",
+            "2-singular": "вызовешь",
+            "3-singular": "вызовет",
+            "1-plural": "вызовем",
+            "2-plural": "вызовете",
+            "3-plural": "вызовут"
+          },
+          "past": {
+            "masculine": "вызвал",
+            "feminine": "вызвала",
+            "neuter": "вызвало",
+            "plural": "вызвали"
+          },
+          "imperative": {
+            "singular": "вызови",
+            "plural": "вызовите"
+          }
+        }
+      }
     }
   ],
   "morphologySchema": {

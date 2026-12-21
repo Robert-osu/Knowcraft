@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 55,
+  "version": 56,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -763,8 +763,9 @@
           "kind": "fun",
           "name": "ComplN3",
           "signature": "N3 -> NP -> N2",
-          "status": "partial",
-          "method": "mkComplN3"
+          "status": "implemented",
+          "method": "mkComplN3",
+          "evidence": "The complete two-stage N3 path is represented: mkN3 stores two independently governed complement frames; mkComplN3 consumes the first NP and returns N2 with the second frame retained; mkComplN2 consumes the second NP and realizeNP emits both relational complements in order using each frame's case and preposition."
         },
         {
           "kind": "fun",

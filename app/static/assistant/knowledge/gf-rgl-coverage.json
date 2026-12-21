@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 72,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=57",
+  "version": 73,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=58",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 123,
-      "partial": 226,
+      "implemented": 124,
+      "partial": 225,
       "missing": 0,
-      "weightedPercent": 67.62
+      "weightedPercent": 67.77
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 123,
-    "partial": 226,
+    "implemented": 124,
+    "partial": 225,
     "missing": 0,
-    "weightedPercent": 67.62
+    "weightedPercent": 67.77
   },
   "modules": {
     "total": 15,
@@ -770,6 +770,13 @@
         "Russian morphology / participles"
       ],
       "summary": "Aligned PPartNP with Russian RGL: it now realizes a short past passive participle without a comma, using source-verb short-form morphology and agreement."
+    },
+    {
+      "version": 73,
+      "modules": [
+        "Noun"
+      ],
+      "summary": "Completed the two-stage N3 relational noun path: the first governed NP is attached by ComplN3, the second frame remains on N2 and is consumed by ComplN2, then both are realized in order."
     }
   ]
 }

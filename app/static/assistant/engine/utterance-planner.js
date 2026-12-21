@@ -594,8 +594,9 @@
       if (!supplied) return null;
       const suppliedRole = supplied.role || null;
       if (suppliedRole && frame.role && suppliedRole !== frame.role) return null;
-      const value = supplied.value && typeof supplied.value === "object"
-        ? supplied.value : supplied;
+      const hasWrappedValue = Object.prototype.hasOwnProperty.call(supplied, "value");
+      const rawValue = hasWrappedValue ? supplied.value : supplied;
+      const value = typeof rawValue === "string" ? { name: rawValue } : rawValue;
       const grammaticalCase = frame.case || "accusative";
       const complement = await realizeConcept(value, grammaticalCase);
       if (!complement) return null;

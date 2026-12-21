@@ -314,6 +314,12 @@
       respond("Передаю запрос: " + destination.label + ".");
     }
   });
+  // TEMPORARY FIXED REPLY — DO NOT ADD OR EXPAND CANNED CONVERSATIONAL ANSWERS HERE.
+  // Keep this route only as a compatibility placeholder until greeting generation is
+  // handled by the semantic response pipeline. Implement it in
+  // engine/conversational-response-generator.js using the semantic act/context,
+  // then realize the utterance through engine/utterance-planner.js and
+  // engine/syntax-generator.js (GF/RGL). See docs/assistant-response-generation.md.
   intentDispatcher.register("respond_with_greeting", (_intent, context) => {
     if (context.isCurrentRequest?.(context.requestId) === false) return { skipped: true };
     respond("Привет! Чем могу помочь?", { act: "greeting", topic: "greeting" });
@@ -1049,6 +1055,11 @@
         logicalProofTree: result?.knowledgeAnswer?.answerPlan?.proofTree || null
       });
 
+      // Transitional conversational fallback. Do not add canned phrases or intent-to-string
+      // branches here. Move conversational content generation into the semantic response
+      // pipeline: use semantic intent/context, retrieve facts from the knowledge graph when
+      // relevant, build an utterance plan, and realize it with GF/RGL. See
+      // docs/assistant-response-generation.md.
       const conversationalResponse = (!result?.entry && !result?.knowledgeAnswer
         && result?.knowledgeEvidence?.decision !== "answer")
         ? root.conversationalResponseGenerator?.generate(

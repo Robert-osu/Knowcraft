@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 112,
+  "version": 113,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -149,8 +149,8 @@
     },
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 65,
-      "lexiconEntries": 118,
-      "lexiconVersion": 41,
+      "lexiconEntries": 127,
+      "lexiconVersion": 42,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -165,8 +165,8 @@
         "neuter-o"
       ],
       "verbAspects": {
-        "annotated": 34,
-        "total": 34,
+        "annotated": 35,
+        "total": 35,
         "values": [
           "imperfective",
           "perfective"
@@ -225,10 +225,10 @@
         "explicit short neuter forms license PositAdvAdj/PositAdAAdj adverb derivation and separate derived-adverb analysis",
         "explicit full paradigms for possessive determiners мой/твой/наш/ваш and demonstrative/definitive adjectives такой/весь/каждый/любой/сам"
       ],
-      "adjectiveEntriesTotal": 37,
+      "adjectiveEntriesTotal": 38,
       "adverbDerivation": {
         "licensedAdjectiveEntries": 15,
-        "totalAdjectiveEntries": 29,
+        "totalAdjectiveEntries": 38,
         "method": "explicit short neuter form only",
         "derivedReadingIndexed": true
       },
@@ -244,7 +244,8 @@
         "eight complete personal-pronoun six-case paradigms",
         "separate after-preposition allomorphs for third-person pronouns",
         "generation, lexical indexing and feature analysis of pronoun forms"
-      ]
+      ],
+      "nounEntriesTotal": 46
     }
   },
   "constructorBridge": {
@@ -1116,6 +1117,10 @@
     {
       "version": 110,
       "summary": "Core preposition government and contextual allomorphy strengthened; mechanism remains partial due lexical and semantic exceptions."
+    },
+    {
+      "version": 106,
+      "correction": "Corrected six package-106 noun entries to declare the noun part of speech; synchronized lexical counts. The entries now participate in noun generation, feature indexing and analysis."
     }
   ]
 }

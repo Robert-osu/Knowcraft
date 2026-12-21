@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 97,
+  "version": 98,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3504,8 +3504,8 @@
     {
       "id": "adjective-agreement",
       "label": "Согласование прилагательного по роду, числу и падежу",
-      "status": "partial",
-      "evidence": "morphology-engine.js: productive hard, hard-i, soft and mixed classes; explicit full paradigms include 29 adjectives, including possessive -ин/-ов/-ий stem alternations. Singular and plural accusative forms distinguish animate/inanimate agreement."
+      "status": "implemented",
+      "evidence": "morphology-engine.js: four productive declension classes plus explicit full paradigms for all 38 adjective lexemes; agreement covers gender, number, six cases and distinct animate/inanimate accusative forms. Generation, featuresForForm and analyzeWord share the same agreement path; syncretic accusative readings now preserve both animacy values instead of overwriting one."
     },
     {
       "id": "adjective-long-short",
@@ -4576,6 +4576,17 @@
       "summary": "TTAnt now propagates anteriority and conditional mood through sentenceFeatures into VP/QCl realization. Copula-only predicates now handle negative, imperative and conditional forms; unsupported anteriority is explicitly rejected.",
       "limitations": [
         "AAnter has no licensed Russian realization strategy yet; it is preserved in the typed features and realization returns null instead of silently losing the meaning. Conditional clause mood consistency remains partially constrained."
+      ]
+    },
+    {
+      "version": 113,
+      "modules": [
+        "Russian adjective morphology",
+        "Adjective form analysis"
+      ],
+      "summary": "Unified ambiguous animate/inanimate feature merging for adjective forms and promoted adjective-agreement after all current adjective lexemes had explicit full paradigms and productive declension classes.",
+      "limitations": [
+        "AP-level composition, short forms and degree formation remain separately partial; promotion applies to adjective inflection/agreement itself."
       ]
     }
   ]

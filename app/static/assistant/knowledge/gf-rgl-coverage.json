@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 217,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=107",
+  "version": 218,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=108",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1543,6 +1543,10 @@
     {
       "version": 198,
       "summary": "Subject-relative parsing now supports bounded comma-linked chains sharing one antecedent and fixes synthetic-subject gender lookup; mixed relative chains remain partial and aggregate mechanism coverage is unchanged."
+    },
+    {
+      "version": 199,
+      "summary": "Synthetic relative-subject animacy now follows the antecedent NP, correcting agreement context without changing aggregate mechanism coverage."
     }
   ],
   "auditCorrections": [

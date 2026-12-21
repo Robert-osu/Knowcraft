@@ -333,29 +333,58 @@
     };
   }
 
-  function buildCommunicativePlan(analysis, context = {}) {
+  async function buildCommunicativePlan(analysis, context = {}) {
     const speechAct = analysis?.discourse?.speechAct;
     if (speechAct !== "Greeting") return null;
     const tokens = analysis?.lexical?.tokens || [];
-    const interjection = tokens.length === 1
-      ? tokens[0].candidates?.find(candidate =>
-          candidate.partOfSpeech === "interjection"
-          && candidate.gf?.category === "Utt"
-          && candidate.gf.value?.category === "Utt"
-          && candidate.gf.value.sourceCategory === "Interj")
-      : null;
-    if (!interjection) return null;
+    if (tokens.length !== 1) return null;
+    const incoming = tokens[0].candidates?.find(candidate => candidate.partOfSpeech === "interjection");
+    if (!incoming) return null;
+
+    const morphology = root.morphologyEngine;
+    const grammar = root.russianGrammar;
+    const adapter = root.gfRglAdapter;
+    if (typeof morphology?.getLexicalEntries !== "function" || !grammar || !adapter) return null;
+
+    const incomingLexical = await morphology.getLexicalEntry(incoming.lemma, "interjection");
+    const register = incomingLexical?.communicative?.register || "informal";
+    const candidates = await morphology.getLexicalEntries({
+      partOfSpeech: "interjection",
+      responseAct: "reciprocal-greeting",
+      register
+    });
+    if (!candidates.length) return null;
+
+    // Select response content independently from the incoming lexical item.
+    const alternatives = candidates.filter(candidate => candidate.lemma !== incoming.lemma);
+    const selected = (alternatives.length ? alternatives : candidates)
+      .slice()
+      .sort((left, right) => left.lemma.localeCompare(right.lemma, "ru"))[0];
+    const surface = selected.paradigm?.interjection?.forms?.[0] || selected.lemma;
+    const interjection = grammar.mkInterj(surface);
+    const utterance = interjection && adapter.construct("UttInterj", interjection);
+    if (!utterance?.ok) return null;
+
     return {
       schema: "knowcraft.communicative-plan",
-      version: 1,
+      version: 2,
       communicativeGoal: "maintain-social-contact",
       responseAct: "reciprocal-greeting",
       sourceSpeechAct: speechAct,
       context: {
         hasDialogueHistory: Boolean(context?.recent?.length),
-        topic: context?.topic || null
+        topic: context?.topic || null,
+        previousAssistantAct: context?.lastAssistant?.act || null
       },
-      utterance: interjection.gf.value,
+      content: {
+        kind: "lexical-discourse-act",
+        category: "interjection",
+        lemma: selected.lemma,
+        register,
+        source: "communicative-lexicon",
+        independentOfInput: selected.lemma !== incoming.lemma
+      },
+      utterance,
       realization: {
         method: "gf-rgl-structured-utterance",
         status: "planned"
@@ -372,7 +401,7 @@
     return {
       text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + "!",
       generated: true,
-      generationMethod: "gf-rgl-structured-communicative-utterance",
+      generationMethod: "gf-rgl-communicative-content-selection",
       communicativePlan: plan
     };
   }

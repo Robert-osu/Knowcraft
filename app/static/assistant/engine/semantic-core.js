@@ -449,6 +449,61 @@
     };
   }
 
+  function detectExplicitCausalClaim(tokens, text) {
+    const source = String(text || "");
+    const normalized = source.toLocaleLowerCase("ru").replace(/ё/g, "е");
+    if (!source.trim() || /[?？]/u.test(source) || /(?:^|\\s)(?:не|ни)(?:\\s|$)/u.test(normalized)
+      || /[,;:]/u.test(source)) return null;
+
+    const eventMarkers = tokens.filter(token => token.candidates.some(candidate =>
+      candidate.partOfSpeech === "noun" && candidate.lemma === "событие"
+    ));
+    const causalVerbs = tokens.flatMap(token => token.candidates
+      .filter(candidate => candidate.partOfSpeech === "verb"
+        && ["вызывать", "вызвать"].includes(candidate.lemma)
+        && ["present", "past", "future"].includes(candidate.features?.tense)
+        && candidate.features?.form !== "imperative")
+      .map(candidate => ({ token, candidate })));
+    if (eventMarkers.length !== 2 || causalVerbs.length !== 1) return null;
+
+    const [causeMarker, effectMarker] = eventMarkers;
+    const { token: predicateToken, candidate: predicate } = causalVerbs[0];
+    if (!(causeMarker.index < predicateToken.index && predicateToken.index < effectMarker.index)) return null;
+    if (causeMarker.index !== 0) return null;
+
+    const causeTokens = tokens.filter(item =>
+      item.index > causeMarker.index && item.index < predicateToken.index
+    );
+    const effectTokens = tokens.filter(item => item.index > effectMarker.index);
+    if (!causeTokens.length || !effectTokens.length) return null;
+    const phraseHasUnsupportedSyntax = items => items.some(item =>
+      item.candidates.some(candidate =>
+        candidate.partOfSpeech === "verb" || candidate.partOfSpeech === "pronoun"
+          && ["я", "ты", "он", "она", "оно", "мы", "вы", "они"].includes(candidate.lemma)
+      ) || /^[,;:!?？]$/u.test(item.surface)
+    );
+    if (phraseHasUnsupportedSyntax(causeTokens) || phraseHasUnsupportedSyntax(effectTokens)) return null;
+
+    const causeEvent = source.slice(causeMarker.span.start, predicateToken.span.start).trim();
+    const effectEvent = source.slice(effectMarker.span.start).replace(/[.!…]+\\s*$/u, "").trim();
+    if (causeEvent.length < 4 || effectEvent.length < 4 || causeEvent.length > 300 || effectEvent.length > 300) return null;
+
+    return {
+      predicate: "causes",
+      construction: "explicit-event-event-active-causative",
+      causeEvent,
+      effectEvent,
+      sourceText: source,
+      verification: "unverified",
+      predicateLemma: predicate.lemma,
+      sourceSpans: {
+        cause: { start: causeMarker.span.start, end: predicateToken.span.start },
+        predicate: { ...predicateToken.span },
+        effect: { start: effectMarker.span.start, end: source.length }
+      }
+    };
+  }
+
   async function analyze(correctedText, options = {}) {
     const text = String(correctedText ?? "");
     if (!text.trim()) throw new TypeError("SemanticCore requires corrected text.");
@@ -489,6 +544,7 @@
       });
     }
 
+    const causalClaim = detectExplicitCausalClaim(tokens, text);
     const stopDirective = detectStandaloneStopDirective(tokens);
     const isStandaloneGreeting = !stopDirective && tokens.length === 1
       && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection");
@@ -513,7 +569,9 @@
           .toLocaleLowerCase("ru").replace(/ё/g, "е")
       : null;
 
-    const discourse = stopDirective || imperativeSyntax || gameDirective
+    const discourse = causalClaim
+      ? { speechAct: "Statement", status: "resolved", source: "explicit-event-event-causative-construction" }
+      : stopDirective || imperativeSyntax || gameDirective
       ? {
           speechAct: "Directive",
           status: "resolved",
@@ -543,11 +601,38 @@
         }
       },
       interpretation: {
-        intent: intent.action || null,
+        intent: causalClaim ? "record_knowledge_claim" : intent.action || null,
         speechAct: discourse.speechAct || null,
         mode: intent.execution ? "action" : discourse.speechAct ? "conversation" : "unknown",
         method: "semantic-core"
       },
+      meaning: causalClaim ? {
+        entities: [
+          { name: causalClaim.causeEvent, type: "event", role: "cause_event", sourceSpan: causalClaim.sourceSpans.cause },
+          { name: causalClaim.effectEvent, type: "event", role: "effect_event", sourceSpan: causalClaim.sourceSpans.effect }
+        ],
+        relations: [{
+          predicate: "causes",
+          subject: causalClaim.causeEvent,
+          object: causalClaim.effectEvent,
+          polarity: "positive",
+          status: "unverified",
+          construction: causalClaim.construction
+        }],
+        claims: [{
+          type: "causal",
+          predicate: "causes",
+          causeEvent: causalClaim.causeEvent,
+          effectEvent: causalClaim.effectEvent,
+          status: "unverified",
+          provenance: {
+            origin: "conversation",
+            speaker: "user",
+            turnId: options.turnId || null,
+            correctedText: text
+          }
+        }]
+      } : {},
       outcomes: {
         actions: intent.execution ? [{
           id: intent.id,
@@ -583,7 +668,8 @@
         reason: "No compatible sentence-level construction was found in the current grammar coverage."
       },
       discourse,
-      intent
+      intent,
+      causalClaim
     };
 
     if (options.includeLattice !== false) result.lexical.lattice = lexicalAnalysis.lattice;

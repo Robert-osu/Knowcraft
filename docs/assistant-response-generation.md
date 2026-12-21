@@ -471,3 +471,19 @@ For each causal alternative, the review preserves accepted, pending and rejected
 Method quality is assessed dimensionally from the existing evidence profiles: whether a method is described, whether reproducibility is documented, whether the evidence is direct or indirect, and whether provenance is traceable. Missing method or reproducibility metadata is a research gap, not an automatic rejection. A described method is not assumed valid merely because it is documented. Source identity, publisher reputation, and the number of repeated reports do not create an automatic reliability score.
 
 The result is exposed as researchExecution.sourceReviews and researchExecution.retrievedPolarityContradictions, with assistant diagnostics knowledgeGapSourceReviews and knowledgeGapRetrievedPolarityContradictions. The review is bounded to at most 24 linked/retrieved fact IDs per research cycle. It does not alter original answer provenance, accept or reject evidence, promote hypotheses, or establish source independence. A conflict means that the currently reviewed accepted records point in opposing directions; it does not by itself decide which side is correct.
+
+
+### Evidence source-lineage graph
+
+Alternative research now builds a bounded `sourceLineageGraph` from the source and details metadata already attached to evidence records. It creates nodes for evidence records, declared publications/documents or origins, referenced sources, and datasets/studies. Edges distinguish evidence-to-source provenance, citation/derivation references, and dataset/study use.
+
+The lineage reader accepts explicit identifiers from the top-level `source` / `details` objects and their nested `lineage` objects. Recognized fields include source/document IDs, DOI, URL, cited-source/reference lists, primary-source references, derivation references, and dataset/data-source/study IDs. Document identifiers preserve URL paths so two different publications on one publisher domain are not collapsed into one document. Domain-level origin is retained separately.
+
+Pairwise comparisons distinguish:
+- `documented-dependency`: same publication/document, an explicit citation/derivation link, a shared referenced source, or a shared dataset/study;
+- `shared-origin-or-group-dependency-possible`: same declared origin or independence group without an explicit citation/data dependency;
+- `lineage-unknown`: no relationship was discoverable from the available metadata.
+
+A shared domain or declared independence group is not itself proof that two records depend on one another. Conversely, different domains do not establish independence. Every pair keeps `independenceEstablished=false`; only explicit shared publication, citation, derivation, or dataset metadata is reported as a documented dependency. Missing lineage metadata remains unknown, never independent.
+
+The graph is bounded to 64 evidence records, 240 nodes, 480 edges, and 120 pair comparisons per research cycle. It is returned as `researchExecution.sourceLineageGraph`, attached to each relevant alternative's evidence review through `lineageRelationships`, and exposed in assistant diagnostics as `knowledgeGapSourceLineageGraph`. It is reconstructed from stored evidence metadata during research and does not mutate evidence, source groups, fact status, or answer provenance. Metadata not recorded in the graph cannot be inferred.

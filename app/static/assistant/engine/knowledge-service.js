@@ -2076,8 +2076,11 @@
 
 
   async function researchArgumentationGaps(argumentationMap, gapAnalysis, research, question, answerSnapshot = null, priorHistory = []) {
+    const priorGapCount = priorHistory.length
+      ? (priorHistory[priorHistory.length - 1]?.snapshot?.gapAnalysis?.gaps || []).length : 0;
     if (argumentationMap?.schema !== "knowcraft.argumentation-map"
-      || !Array.isArray(gapAnalysis?.gaps) || !gapAnalysis.gaps.length || typeof fetch !== "function") {
+      || !Array.isArray(gapAnalysis?.gaps)
+      || (!gapAnalysis.gaps.length && !priorGapCount) || typeof fetch !== "function") {
       return { attempted: false, reason: "no-actionable-argumentation-gaps", steps: [] };
     }
     const previousRevisions = Array.isArray(argumentationMap.revisionHistory) ? argumentationMap.revisionHistory : [];

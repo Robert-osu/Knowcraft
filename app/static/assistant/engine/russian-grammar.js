@@ -2333,9 +2333,16 @@ function mkDet(lemma, options = {}) {
     if (source?.category !== "ClSlash") return null;
     if(source.baseClause?.category==="Cl"){
       const base=source.baseClause,predicate=base.predicate;
+      const features=sentenceSlash.features||{};
       const adverbials=[...(predicate?.adverbials||[]),...(source.adverbials||[])];
-      const nextPredicate=predicate?.category==="VP"?{...predicate,adverbials:Object.freeze(adverbials)}:predicate;
-      return node("S",{clause:{...base,...(nextPredicate?{predicate:nextPredicate}:{})},features:sentenceSlash.features||base.features||{}});
+      let nextPredicate=predicate;
+      if(["VP","ConjVP"].includes(predicate?.category))nextPredicate=applyClauseFeatures(predicate,features);
+      if(["VP","ConjVP"].includes(predicate?.category)&&!nextPredicate)return null;
+      if(nextPredicate?.category==="VP")nextPredicate={...nextPredicate,adverbials:Object.freeze(adverbials)};
+      else if(nextPredicate?.category==="ConjVP")nextPredicate={...nextPredicate,members:Object.freeze(nextPredicate.members.map(member=>({...member,adverbials:Object.freeze([...(member.adverbials||[]),...(source.adverbials||[])])})))};
+      const clauseFeatures=mergeFeatures(base.features||{},features);
+      if(!clauseFeatures)return null;
+      return node("S",{clause:{...base,predicate:nextPredicate,features:clauseFeatures},features:clauseFeatures});
     }
     const slash = source.slash;
     if (!source.subject || !slash?.verb) return null;

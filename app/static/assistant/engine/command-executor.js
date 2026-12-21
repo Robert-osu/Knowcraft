@@ -10,10 +10,12 @@
     const onInterrupted = typeof options.onInterrupted === "function"
       ? options.onInterrupted : () => {};
     let activeTaskId = null;
+    let activeTaskAction = null;
     let activeRequestId = null;
 
     function clearActiveTask() {
       activeTaskId = null;
+      activeTaskAction = null;
       activeRequestId = null;
     }
 
@@ -46,6 +48,7 @@
           }
           const task = gameAgent.saveLocation(command.args?.name);
           activeTaskId = task.taskId;
+          activeTaskAction = command.action;
           activeRequestId = currentRequest;
           respond("Сохраняю текущие координаты под именем «" + command.args.name + "»…");
           if (context.compoundPart) {
@@ -59,6 +62,7 @@
           if (!context.isCurrentRequest(currentRequest)) return;
           const task = gameAgent.submitTask(command.action, command.args || {});
           activeTaskId = task.taskId;
+          activeTaskAction = command.action;
           activeRequestId = currentRequest;
           if (command.action === "move_to") {
             respond("Прокладываю путь к координатам " + command.args.x + ", " + command.args.y + "…");
@@ -72,6 +76,13 @@
         }
 
         if (command.action === "mine") {
+          const runtimeStatus = gameAgent.getStatus?.() || {};
+          const miningAlreadyActive = (activeTaskId != null && activeTaskAction === "mine")
+            || runtimeStatus.activeTask?.action === "mine";
+          if (miningAlreadyActive) {
+            respond("Я уже добываю ресурс. Продолжаю выполнение задачи.");
+            return;
+          }
           if (typeof gameAgent.submitTask !== "function") {
             respond("Команда добычи пока недоступна: игровой исполнитель не принимает задачи.");
             return;
@@ -87,6 +98,7 @@
           }
           const task = gameAgent.submitTask("mine", { types });
           activeTaskId = task.taskId;
+          activeTaskAction = "mine";
           activeRequestId = currentRequest;
           // Acknowledge only after the bridge accepted the task and returned its task id.
           const responsePlan = context.planResponse?.({

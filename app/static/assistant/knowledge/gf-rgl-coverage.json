@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 205,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=95",
+  "version": 206,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=96",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1495,6 +1495,10 @@
     {
       "version": 186,
       "summary": "Finite VP parsing now enumerates governed PP complement candidates rather than selecting the first; this extends ambiguity retention under the existing bounded search without changing aggregate mechanism coverage."
+    },
+    {
+      "version": 187,
+      "summary": "Finite VP AP complements now retain all adjective lexical readings per candidate token under the bounded frame expansion; aggregate mechanism coverage is unchanged."
     }
   ],
   "auditCorrections": [

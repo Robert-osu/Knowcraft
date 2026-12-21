@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 193,
+  "version": 194,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=89",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1446,6 +1446,10 @@
     {
       "version": 176,
       "summary": "Added governed PP valency and PP-gap relative reconstruction; full parser remains partial, overall ratio unchanged."
+    },
+    {
+      "version": 176,
+      "correction": "Connected governed PP frame expansion to finite VP parsing so oblique relative clauses can be recognized."
     }
   ],
   "auditCorrections": [

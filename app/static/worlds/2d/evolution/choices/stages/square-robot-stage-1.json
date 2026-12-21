@@ -1,29 +1,32 @@
 {
   "id": "square-robot-stage-1",
   "title": "Первая эволюция квадратного робота",
-  "description": "Слегка усовершенствуйте исходный корпус: улучшите энергетический глаз или добавьте компактный модуль стабилизации луча.",
+  "description": "Выберите одно из двух общих направлений развития: повысьте мощность добывающего луча или улучшите его энергоэффективность. Реализация улучшения зависит от формы робота.",
   "options": [
     {
       "id": "square-reinforced-eye",
       "name": "Усиленный глаз",
-      "description": "Небольшое улучшение энергетического глаза повышает мощность луча и помогает быстрее разрушать породу.",
+      "description": "Небольшое усиление энергетического глаза повышает мощность луча и помогает эффективнее разрушать более прочную породу.",
       "image": null,
       "image_alt": "Квадратный робот с немного усовершенствованным ярким голубым энергетическим глазом",
       "status": "КОНЦЕПЦИЯ",
       "available": true,
-      "target_evolution_id": "square-reinforced-eye"
+      "target_evolution_id": "square-reinforced-eye",
+      "shared_direction_id": "mining_power"
     },
     {
       "id": "square-beam-stabilizer",
       "name": "Стабилизатор",
-      "description": "Компактный модуль рядом с глазом стабилизирует луч и помогает снизить расход энергии при добыче.",
+      "description": "Компактный стабилизатор рядом с глазом выравнивает подачу энергии и снижает её расход во время добычи.",
       "image": null,
       "image_alt": "Квадратный робот с небольшим компактным модулем стабилизации рядом с голубым энергетическим глазом",
       "status": "КОНЦЕПЦИЯ",
       "available": true,
-      "target_evolution_id": "square-beam-stabilizer"
+      "target_evolution_id": "square-beam-stabilizer",
+      "shared_direction_id": "mining_efficiency"
     }
   ],
   "selection_limit": 1,
-  "confirm_label": "Подтвердить выбор"
+  "confirm_label": "Подтвердить выбор",
+  "shared_stage_id": "robot-stage-1"
 }

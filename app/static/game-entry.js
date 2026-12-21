@@ -49,7 +49,7 @@
 
   versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
   versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=lexicon-74");
-  versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=api-ready-1");
+  versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=compl-vv-1");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-49");
   versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=concept-comparison-3");
   versionedScripts.push("/static/assistant/engine/communicative-content-planner.js?v=content-first-4");

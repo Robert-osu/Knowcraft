@@ -399,7 +399,7 @@
         else if(Number(pp.conjugationType)===4&&stress==="A"&&/^вы/u.test(stem)&&/[аеёиоуыэюя]$/u.test(stem))base=stem+"и";
         else if(Number(pp.conjugationType)===11&&/ь$/u.test(p3Stem))base=p3Stem.slice(0,-1)+"ей";
         else if(/[аеёиоуыэюя]$/u.test(stem))base=stem+"й";
-        else if(["B","C"].includes(stress)||stress==="A"&&(/^вы/u.test(stem)||/щ$/u.test(stem)||/[бвгджзклмнпрстфхцчшщ][бвгджзклмнпрстфцшщ]$/u.test(stem)))base=stem+"и";
+        else if(["B","C"].includes(stress)||stress==="A"&&(/^вы/u.test(stem)||/щ$/u.test(stem)||/[бвгджзклмнпрстфхцчшщ][бвгджзклмнпрстфхцчшщ]$/u.test(stem)))base=stem+"и";
         else base=stem+"ь";
       }else if(pp.imperativeStem){
         // Legacy metadata stores a complete singular imperative, sometimes including the reflexive particle.
@@ -409,7 +409,7 @@
         if(!stem)return null;
         if(Number(pp.conjugationType)===11&&/ь$/u.test(p3Stem))base=p3Stem.slice(0,-1)+"ей";
         else if(/[аеёиоуыэюя]$/u.test(stem))base=stem+"й";
-        else if(["B","C"].includes(stress)||stress==="A"&&(/^вы/u.test(stem)||/щ$/u.test(stem)||/[бвгджзклмнпрстфхцчшщ][бвгджзклмнпрстфцшщ]$/u.test(stem)))base=stem+"и";
+        else if(["B","C"].includes(stress)||stress==="A"&&(/^вы/u.test(stem)||/щ$/u.test(stem)||/[бвгджзклмнпрстфхцчшщ][бвгджзклмнпрстфхцчшщ]$/u.test(stem)))base=stem+"и";
         else base=stem+"ь";
       }
       if(!base)return null;

@@ -139,6 +139,108 @@
     return "";
   }
 
+  function analyzeArgumentationMap(argumentationMap) {
+    if (argumentationMap?.schema !== "knowcraft.argumentation-map") return null;
+    const nodes = Array.isArray(argumentationMap.nodes) ? argumentationMap.nodes : [];
+    const edges = Array.isArray(argumentationMap.edges) ? argumentationMap.edges : [];
+    const nodeById = new Map(nodes.map(node => [node.id, node]));
+    const gaps = [];
+    const addGap = (kind, severity, nodeIds, detail) => {
+      const ids = [...new Set((nodeIds || []).filter(Boolean))];
+      gaps.push({ id: kind + ":" + ids.join(":"), kind, severity, nodeIds: ids, detail });
+    };
+    const answerIds = [...new Set(argumentationMap.answerFactIds || [])];
+    for (const factId of answerIds) {
+      const claim = nodeById.get("claim:" + factId);
+      if (!claim) {
+        addGap("answer-claim-missing-from-map", "high", ["claim:" + factId],
+          "Факт из provenance отсутствует среди узлов карты.");
+      } else if (claim.status !== "verified") {
+        addGap("answer-claim-not-marked-verified", "high", [claim.id],
+          "Утверждение ответа не помечено как подтверждённое в текущем графе.");
+      }
+    }
+
+    const operators = nodes.filter(node => node.type === "logical-operator");
+    if (operators.length) {
+      const proofEdges = edges.filter(edge => edge.type === "proof-premise");
+      const reachableClaims = new Set();
+      for (const edge of proofEdges) {
+        const from = nodeById.get(edge.from);
+        if (from?.type === "claim") reachableClaims.add(from.factId);
+      }
+      for (const factId of answerIds) {
+        if (!reachableClaims.has(factId)) {
+          addGap("answer-claim-outside-proof-tree", "medium", ["claim:" + factId],
+            "Утверждение включено в ответ, но не связано с отображёнными логическими предпосылками.");
+        }
+      }
+      for (const operator of operators) {
+        if (!proofEdges.some(edge => edge.to === operator.id)) {
+          addGap("logical-operator-without-premises", "high", [operator.id],
+            "У логического узла нет входящих связей-предпосылок.");
+        }
+      }
+    }
+
+    const hypotheses = nodes.filter(node => node.type === "hypothesis");
+    for (const hypothesis of hypotheses) {
+      const premiseEdges = edges.filter(edge =>
+        edge.type === "premise" && edge.to === hypothesis.id
+      );
+      const premiseIds = [...new Set(premiseEdges.map(edge => edge.from))];
+      if (premiseIds.length < 2) {
+        addGap("hypothesis-insufficient-premises", "high", [hypothesis.id, ...premiseIds],
+          "Для гипотезы в карте отображено меньше двух различных оснований.");
+      }
+      for (const premiseId of premiseIds) {
+        const premise = nodeById.get(premiseId);
+        if (!premise || premise.type !== "claim" || premise.status !== "verified") {
+          addGap("hypothesis-premise-not-verified", "high", [hypothesis.id, premiseId],
+            "Одно из оснований гипотезы отсутствует или не помечено как подтверждённое.");
+        }
+      }
+    }
+
+    const causalEdges = edges.filter(edge =>
+      edge.type === "cause-premise" || edge.type === "effect-premise"
+    );
+    const causalTargets = [...new Set(causalEdges.map(edge => edge.to))];
+    for (const targetId of causalTargets) {
+      const target = nodeById.get(targetId);
+      const related = causalEdges.filter(edge => edge.to === targetId);
+      const hasCause = related.some(edge => edge.type === "cause-premise");
+      const hasEffect = related.some(edge => edge.type === "effect-premise");
+      if (!hasCause || !hasEffect) {
+        addGap("causal-chain-incomplete", "high", [targetId, ...related.map(edge => edge.from)],
+          "В причинной структуре не отображена одна из обязательных сторон: причина или следствие.");
+      }
+      if (!target || target.type !== "claim") {
+        addGap("causal-link-node-missing", "high", [targetId],
+          "У причинных предпосылок отсутствует узел факта причинной связи.");
+      }
+    }
+
+    const danglingEdges = edges.filter(edge => !nodeById.has(edge.from) || !nodeById.has(edge.to));
+    for (const edge of danglingEdges.slice(0, 10)) {
+      addGap("dangling-map-edge", "medium", [edge.from, edge.to],
+        "Связь ссылается на отсутствующий узел карты.");
+    }
+
+    const severityCounts = gaps.reduce((counts, gap) => {
+      counts[gap.severity] = (counts[gap.severity] || 0) + 1;
+      return counts;
+    }, {});
+    return {
+      schema: "knowcraft.argumentation-gaps",
+      version: 1,
+      status: gaps.length ? "gaps-detected" : "no-structural-gaps-detected",
+      gaps,
+      severityCounts,
+      scope: "Проверяется только внутренняя структура отображённой карты; отсутствие найденного разрыва не доказывает истинность вывода или полноту аргументации."
+    };
+  }
+
   function describeArgumentation(evidenceQuality) {
     if (!evidenceQuality) return "";
     const parts = [];
@@ -180,6 +282,22 @@
     if (missing.length) parts.push("чего не хватает: " + missing.join(", "));
     const argumentationMap = evidenceQuality.argumentationMap;
     if (argumentationMap?.schema === "knowcraft.argumentation-map") {
+      const gapAnalysis = argumentationMap.gapAnalysis;
+      if (gapAnalysis?.gaps?.length) {
+        const gapLabels = {
+          "answer-claim-missing-from-map": "часть provenance не представлена в карте",
+          "answer-claim-not-marked-verified": "есть утверждение ответа без статуса verified",
+          "answer-claim-outside-proof-tree": "часть утверждений не связана с логическими предпосылками",
+          "logical-operator-without-premises": "логический узел не имеет отображённых оснований",
+          "hypothesis-insufficient-premises": "у гипотезы недостаточно отображённых оснований",
+          "hypothesis-premise-not-verified": "основание гипотезы не подтверждено или отсутствует",
+          "causal-chain-incomplete": "причинная цепочка отображена не полностью",
+          "causal-link-node-missing": "отсутствует узел причинной связи",
+          "dangling-map-edge": "есть связь с отсутствующим узлом"
+        };
+        const labels = [...new Set(gapAnalysis.gaps.map(gap => gapLabels[gap.kind]).filter(Boolean))];
+        if (labels.length) parts.push("структурные пробелы карты: " + labels.join(", "));
+      }
       const mapNodes = argumentationMap.nodes || [];
       const mapEdges = argumentationMap.edges || [];
       const counts = mapNodes.reduce((result, node) => {
@@ -372,5 +490,5 @@
     };
   }
 
-  root.responsePlanner = Object.freeze({ plan, planActionOutcome });
+  root.responsePlanner = Object.freeze({ plan, planActionOutcome, analyzeArgumentationMap });
 })();

@@ -184,16 +184,18 @@
   }
 
   root.classifyIntent = async function classifyIntent(value, options = {}) {
+    // Contract: value is the canonical, corrected utterance. The untouched
+    // original is supplied separately and is used only for command authorization.
     const text = normalizeText(value);
-    if (isMemoryRecallRequest(value)) {
+    const originalValue = String(options.originalText ?? value);
+    if (isMemoryRecallRequest(text)) {
       return { intent: "memory_recall", mode: "conversation", score: 1, margin: 1, method: "explicit-memory-recall" };
     }
-    // Resolve speech act and game concepts before legacy phrase rules.
-    // A modal ability question is never treated as permission to execute.
-    const ontologyRequest = await commandRouter.resolveOntologyMiningRequest(value);
+    // Action detection must use the untouched input: typo correction may help
+    // understand a request, but must never grant permission to execute it.
+    const ontologyRequest = await commandRouter.resolveOntologyMiningRequest(originalValue);
     if (ontologyRequest) return ontologyRequest;
-    // A modal question about an action is not consent to execute it.
-    const ambiguousAction = commandRouter.parseAmbiguousActionRequest(value);
+    const ambiguousAction = commandRouter.parseAmbiguousActionRequest(originalValue);
     if (ambiguousAction) {
       return {
         intent: "ambiguous_action",
@@ -207,13 +209,13 @@
     const informationRequest = /^(?:как|где|когда|почему|зачем|сколько|что|какой|какая|какие|какими|какое|кто|чем|кем|куда|откуда|можно ли|можешь ли|можешь|сможешь ли|сможешь|нужно ли|есть ли|умеешь ли|ты умеешь|ты можешь|расскажи|объясни|подскажи|хочу узнать|мне интересно)(?=$|\s)/u.test(text);
     // Recognize exact commands before correction so coordinates, saved names,
     // and resource terms are never rewritten unnecessarily.
-    const rawMovement = commandRouter.parseMovementCommand(value);
+    const rawMovement = commandRouter.parseMovementCommand(originalValue);
     if (rawMovement) return { intent: "command", mode: "action", command: rawMovement, score: 1, margin: 1, method: "command" };
 
-    const rawSaveLocation = commandRouter.parseSaveLocationCommand(value);
+    const rawSaveLocation = commandRouter.parseSaveLocationCommand(originalValue);
     if (rawSaveLocation) return { intent: "command", mode: "action", command: rawSaveLocation, score: 1, margin: 1, method: "command" };
 
-    const professionCommand = informationRequest ? null : await commandRouter.resolveProfessionAction(value);
+    const professionCommand = informationRequest ? null : await commandRouter.resolveProfessionAction(originalValue);
     if (professionCommand) {
       return {
         intent: "command",
@@ -225,7 +227,7 @@
       };
     }
 
-    const rawGameCommand = informationRequest ? null : commandRouter.parseGameCommand(value);
+    const rawGameCommand = informationRequest ? null : commandRouter.parseGameCommand(originalValue);
     if (rawGameCommand) {
       return {
         intent: "command",
@@ -237,12 +239,10 @@
       };
     }
 
-    // Correct likely misspellings locally before semantic intent classification.
-    // The original user message remains untouched in the conversation UI.
-    const correction = options.correction || (typeof root.correctAssistantText === "function"
-      ? await root.correctAssistantText(value)
-      : { text: value, corrections: [] });
-    const classificationText = options.contextText || correction.text || value;
+    // The caller has already corrected the message. Do not run a second
+    // correction pass or let a raw-text fallback override the canonical input.
+    const correction = options.correction || { text: value, corrections: [] };
+    const classificationText = options.contextText || value;
     const classifiedText = normalizeText(classificationText);
     const morphology = typeof root.analyzeRussianText === "function"
       ? await root.analyzeRussianText(classificationText).catch(error => {
@@ -274,8 +274,8 @@
       };
     }
 
-    const directIntent = findDirectIntent(text) || findDirectIntent(classifiedText) || findDirectIntent(morphologyText)
-       || (isAssistantActivityQuestion(text) ? "small_talk" : null);
+    const directIntent = findDirectIntent(classifiedText) || findDirectIntent(morphologyText)
+       || (isAssistantActivityQuestion(classifiedText) ? "small_talk" : null);
     if (directIntent) {
       return {
         intent: directIntent,

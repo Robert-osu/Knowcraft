@@ -517,10 +517,10 @@
 
     // A pending human-verification question accepts only an explicit answer;
     // unrelated questions and commands continue through normal intent routing.
-    if (await handlePendingVerificationReply(question)) return;
+    if (await handlePendingVerificationReply(understoodQuestion)) return;
 
     // Consent applies only to the immediately preceding unverified result.
-    if (handlePendingUnverifiedReply(question)) return;
+    if (handlePendingUnverifiedReply(understoodQuestion)) return;
 
 
     const contextStartedAt = monotonicNow();
@@ -568,7 +568,10 @@
       const classificationStartedAt = monotonicNow();
       // Classify only the user's corrected utterance. Dialogue context is
       // carried separately and is never converted into replacement wording.
-      let classification = await root.classifyIntent(question, { correction });
+      let classification = await root.classifyIntent(understoodQuestion, {
+        originalText: question,
+        correction
+      });
       const contextualFollowUp = Boolean(memoryContext || (isContextualFollowUp(understoodQuestion) && root.conversationMemory?.getKnowledgeContext?.()));
       if (classification?.intent === "unknown" && contextualFollowUp) {
         classification = {

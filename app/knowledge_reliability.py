@@ -106,6 +106,25 @@ def assess_evidence_quality(
         ),
     }
 
+    credibility = {
+        "expertise_basis": (
+            "declared" if isinstance(source.get("expertise_basis"), str)
+            and source.get("expertise_basis").strip() else "unknown"
+        ),
+        "editorial_review": (
+            "declared" if isinstance(source.get("editorial_review"), str)
+            and source.get("editorial_review").strip() else "unknown"
+        ),
+        "track_record": (
+            "described" if isinstance(source.get("track_record"), str)
+            and source.get("track_record").strip() else "unknown"
+        ),
+        "conflict_of_interest": (
+            "disclosed" if "conflict_of_interest" in source else "unknown"
+        ),
+        "note": "Компетентность, редакционная проверка и конфликт интересов учитываются только при явном описании; название источника не служит оценкой.",
+    }
+
     observed = _parse_time(evidence.get("observed_at"), "observed_at")
     review_after = _parse_time(evidence.get("review_after"), "review_after")
     valid_from = _parse_time(evidence.get("valid_from"), "valid_from")
@@ -133,6 +152,7 @@ def assess_evidence_quality(
         "provenance": provenance,
         "directness": directness,
         "method": method,
+        "source_credibility_context": credibility,
         "temporal_currency": temporal,
         "overall": "insufficient_metadata" if (
             provenance["status"] == "incomplete"

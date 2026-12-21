@@ -427,7 +427,8 @@
       intent: analysis.intent?.id || "knowledge-query",
       questionText: correctedText,
       dialogueContext: dialogueContext.topic || "",
-      semanticAnalysis: analysis
+      semanticAnalysis: analysis,
+      deferRealization: true
     });
     recordStageTiming("knowledgeSearchTotal", searchStartedAt);
     if (!isCurrent()) return;
@@ -443,6 +444,33 @@
       reason: "response-planner-unavailable",
       epistemicStatus: "unknown"
     };
+
+    if (responsePlan.decision === "realize") {
+      updateDiagnostic({
+        stage: "surface-realization",
+        responseDecision: "realize",
+        responseDecisionReason: responsePlan.reason
+      });
+      const realizationStartedAt = monotonicNow();
+      const realizedAnswer = await root.knowledgeService.realizePlannedAnswer(
+        result, correctedText, knowledge
+      );
+      recordStageTiming("postPlanRealization", realizationStartedAt);
+      if (!isCurrent()) return;
+      if (realizedAnswer?.text && String(realizedAnswer.text).trim()) {
+        result.knowledgeAnswer = realizedAnswer;
+        responsePlan.decision = "answer";
+        responsePlan.answerText = realizedAnswer.text;
+        responsePlan.provenance = realizedAnswer.factProvenance || responsePlan.provenance || [];
+        responsePlan.epistemicStatus = realizedAnswer.epistemicStatus || "verified";
+        responsePlan.reason = "verified-content-plan-realized";
+      } else {
+        responsePlan.decision = "knowledge_gap";
+        responsePlan.answerText = "";
+        responsePlan.reason = "planned-content-could-not-be-realized";
+      }
+    }
+
     const answer = result?.knowledgeAnswer || {};
     updateDiagnostic({
       stage: "response-planned",

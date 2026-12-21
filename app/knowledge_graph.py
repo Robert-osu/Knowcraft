@@ -6,6 +6,7 @@ GraphRevision keeps an audit trail of changes without temporal fact versioning.
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -138,6 +139,20 @@ class GraphRevision(Base):
     operation: Mapped[str] = mapped_column(String(24), nullable=False)
     payload_json: Mapped[str] = mapped_column(Text, nullable=False)
     actor: Mapped[str] = mapped_column(String(120), nullable=False, default="system")
+    recorded_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+
+
+class GraphArgumentationRevision(Base):
+    __tablename__ = "knowledge_graph_argumentation_revisions"
+    __table_args__ = (
+        UniqueConstraint("thread_id", "revision_number", name="uq_argumentation_thread_revision"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    thread_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    revision_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    snapshot_json: Mapped[str] = mapped_column(Text, nullable=False)
     recorded_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
 
 
@@ -292,6 +307,12 @@ class VerificationResponseCreate(BaseModel):
 
 class VerificationPromptClaim(BaseModel):
     relevant_fact_ids: list[str] = Field(min_length=1, max_length=100)
+
+
+class ArgumentationRevisionCreate(BaseModel):
+    thread_id: str = Field(pattern="^[a-f0-9]{16,64}$")
+    question: str = Field(default="", max_length=1000)
+    snapshot: dict[str, Any]
 
 
 class GraphQuery(BaseModel):
@@ -3324,6 +3345,53 @@ def create_relation(payload: RelationCreate, db: Session = Depends(get_db)):
             "source_node_id": relation.source_node_id, "target_node_id": relation.target_node_id,
             "relation_type": relation.relation_type, "status": relation.status,
             "confidence": relation.confidence, "recorded_at": relation.recorded_at}
+
+
+@router.post("/argumentation/revisions")
+def save_argumentation_revision(payload: ArgumentationRevisionCreate, db: Session = Depends(get_db)):
+    snapshot_json = dump_json(payload.snapshot)
+    if len(snapshot_json.encode("utf-8")) > 750_000:
+        raise HTTPException(status_code=413, detail="Снимок аргументации превышает допустимый размер.")
+    previous = db.scalar(select(GraphArgumentationRevision).where(
+        GraphArgumentationRevision.thread_id == payload.thread_id
+    ).order_by(GraphArgumentationRevision.revision_number.desc()).limit(1))
+    revision_number = (previous.revision_number if previous else 0) + 1
+    revision = GraphArgumentationRevision(
+        thread_id=payload.thread_id, revision_number=revision_number,
+        question=payload.question, snapshot_json=snapshot_json, recorded_at=now_iso(),
+    )
+    db.add(revision)
+    record_revision(db, "argumentation", payload.thread_id, "snapshot", {
+        "revision_number": revision_number, "question": payload.question,
+        "snapshot_bytes": len(snapshot_json.encode("utf-8")),
+    }, "assistant")
+    db.commit()
+    db.refresh(revision)
+    return {
+        "thread_id": revision.thread_id, "revision_number": revision.revision_number,
+        "question": revision.question, "snapshot": load_json(revision.snapshot_json, {}),
+        "recorded_at": revision.recorded_at,
+    }
+
+
+@router.get("/argumentation/history/{thread_id}")
+def load_argumentation_history(
+    thread_id: str, limit: int = Query(default=12, ge=1, le=50),
+    db: Session = Depends(get_db),
+):
+    if not re.fullmatch(r"[a-f0-9]{16,64}", thread_id):
+        raise HTTPException(status_code=422, detail="Некорректный идентификатор исследовательской темы.")
+    revisions = db.scalars(select(GraphArgumentationRevision).where(
+        GraphArgumentationRevision.thread_id == thread_id
+    ).order_by(GraphArgumentationRevision.revision_number.desc()).limit(limit)).all()
+    revisions.reverse()
+    return {
+        "thread_id": thread_id,
+        "revisions": [{
+            "revision_number": item.revision_number, "question": item.question,
+            "snapshot": load_json(item.snapshot_json, {}), "recorded_at": item.recorded_at,
+        } for item in revisions],
+    }
 
 
 @router.post("/query")

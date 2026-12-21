@@ -2238,6 +2238,7 @@ def build_human_evidence_summary(db: Session, target_fact_id: str) -> dict[str, 
     ).all()
     requirement_reports: dict[str, list[dict[str, Any]]] = {}
     declared_sources: set[str] = set()
+    stance_reports: list[dict[str, Any]] = []
     history = []
     for item in evidence_rows:
         source = load_json(item.source_json, {})
@@ -2245,6 +2246,12 @@ def build_human_evidence_summary(db: Session, target_fact_id: str) -> dict[str, 
         source_group = ("respondent:" + item.respondent_key
                         if item.respondent_key else "anonymous-human")
         declared_sources.add(source_group)
+        stance_reports.append({
+            "evidence_id": item.id,
+            "source_group": source_group,
+            "stance": item.stance,
+            "recorded_at": item.recorded_at,
+        })
         history.append({
             "evidence_id": item.id,
             "prompt_id": item.prompt_id,
@@ -2290,12 +2297,30 @@ def build_human_evidence_summary(db: Session, target_fact_id: str) -> dict[str, 
             "distinct_declared_source_groups": len(groups),
             "independence": "unverified",
         }
+    substantive_stances = [item for item in stance_reports
+                           if item["stance"] in {"supports", "refutes"}]
+    stance_values = {item["stance"] for item in substantive_stances}
+    stance_groups = {item["source_group"] for item in substantive_stances}
+    if len(stance_values) > 1:
+        stance_status = ("cross_source_conflict" if len(stance_groups) > 1
+                         else "single_source_inconsistency")
+    elif stance_values == {"supports"}:
+        stance_status = "supporting_reports"
+    elif stance_values == {"refutes"}:
+        stance_status = "refuting_reports"
+    else:
+        stance_status = "unknown"
     return {
         "target_fact_id": target_fact_id,
         "evidence_count": len(evidence_rows),
         "distinct_declared_source_groups": len(declared_sources),
         "independent_source_count": 0,
         "independence_status": "unverified",
+        "stance_summary": {
+            "status": stance_status,
+            "reports": stance_reports,
+            "distinct_declared_source_groups": len(stance_groups),
+        },
         "requirements": aggregate,
         "history": history,
         "conclusion_promoted": False,

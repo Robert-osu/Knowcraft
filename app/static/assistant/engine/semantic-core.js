@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 11
+  const VERSION = 12
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -516,29 +516,45 @@
           && ["находиться", "располагаться", "граничить", "примыкать"].includes(candidate.lemma)
           && ["present", "past"].includes(candidate.features?.tense));
         if (!relativeVerbToken || relativeVerbs?.length !== 1) return null;
-        const verbReading = relativeVerbs[0], verbFeatures = verbReading.features || {};
-        if ((verbFeatures.number || "singular") !== (antecedent.number || "singular")
-          || (verbFeatures.tense === "past" && antecedent.gender && verbFeatures.gender
-            && antecedent.gender !== verbFeatures.gender)) return null;
 
-        let relation = null, complementPrep = null, complementCase = null, complementCursor = attachmentCursor + 2;
-        if (verbReading.lemma === "граничить") {
-          relation = "boundary"; complementPrep = "с"; complementCase = "instrumental";
-        } else if (verbReading.lemma === "примыкать") {
-          relation = "adjacency"; complementPrep = "к"; complementCase = "dative";
-        } else {
-          const nearby = tokens.find(item => item.index === complementCursor);
-          if (surface(nearby) === "рядом") {
-            const nearbyReading = nearby.candidates.filter(candidate => candidate.partOfSpeech === "adverb" && candidate.lemma === "рядом");
-            const prep = tokens.find(item => item.index === complementCursor + 1);
-            if (nearbyReading.length !== 1 || surface(prep) !== "с") return null;
-            relation = "proximity"; complementPrep = "с"; complementCase = "instrumental";
-            complementCursor += 2;
+        const spatialRelations = [];
+        let clauseVerbToken = relativeVerbToken;
+        let clauseVerb = relativeVerbs[0];
+        let clauseCursor = attachmentCursor + 1;
+        let firstPredicate = null;
+        while (true) {
+          const verbFeatures = clauseVerb.features || {};
+          if ((verbFeatures.number || "singular") !== (antecedent.number || "singular")
+            || (verbFeatures.tense === "past" && antecedent.gender && verbFeatures.gender
+              && antecedent.gender !== verbFeatures.gender)) return null;
+          if (!firstPredicate) firstPredicate = {
+            lemma: clauseVerb.lemma, surface: clauseVerbToken.surface, sourceSpan: { ...clauseVerbToken.span }
+          };
+
+          let relation = null, complementPrep = null, complementCase = null;
+          let complementCursor = clauseCursor + 1;
+          if (clauseVerb.lemma === "граничить") {
+            relation = "boundary"; complementPrep = "с"; complementCase = "instrumental";
+          } else if (clauseVerb.lemma === "примыкать") {
+            relation = "adjacency"; complementPrep = "к"; complementCase = "dative";
+          } else {
+            const nearby = tokens.find(item => item.index === complementCursor);
+            if (surface(nearby) === "рядом") {
+              const nearbyReading = nearby.candidates.filter(candidate =>
+                candidate.partOfSpeech === "adverb" && candidate.lemma === "рядом");
+              const prep = tokens.find(item => item.index === complementCursor + 1);
+              if (nearbyReading.length !== 1 || surface(prep) !== "с") return null;
+              relation = "proximity"; complementPrep = "с"; complementCase = "instrumental";
+              complementCursor += 2;
+            }
           }
-        }
 
-        let relationTarget = null;
-        if (relation) {
+          if (!relation) {
+            if (spatialRelations.length) return null;
+            attachmentCursor = clauseCursor + 1;
+            break;
+          }
+
           const prepToken = tokens.find(item => item.index === complementCursor);
           if (surface(prepToken) !== complementPrep) return null;
           let targetCursor = complementCursor + 1;
@@ -557,7 +573,8 @@
           const targetHead = tokens.find(item => item.index === targetCursor);
           const targetCandidates = targetHead?.candidates?.filter(candidate => {
             const features = candidate.features || {}, cases = features.cases || (features.case ? [features.case] : []);
-            return candidate.partOfSpeech === "noun" && candidate.lexicalCategory === "location" && cases.includes(complementCase);
+            return candidate.partOfSpeech === "noun" && candidate.lexicalCategory === "location"
+              && cases.includes(complementCase);
           });
           if (!targetHead || targetCandidates?.length !== 1) return null;
           const targetNoun = targetCandidates[0], targetFeatures = targetNoun.features || {};
@@ -567,6 +584,7 @@
             return (features.number || "singular") !== targetNumber
               || Boolean(targetGender && features.gender && features.gender !== targetGender);
           })) return null;
+
           const targetForms = [];
           for (const item of targetModifiers) {
             const form = await root.morphologyEngine.inflect(item.candidate.lemma, {
@@ -580,28 +598,53 @@
             partOfSpeech: "noun", case: complementCase, number: targetNumber
           });
           if (!targetForm) return null;
-          relationTarget = {
+
+          const target = {
             lemma: targetNoun.lemma, surface: targetHead.surface, grammaticalCase: complementCase,
-            modifiers: targetModifiers.map(item => ({ lemma: item.candidate.lemma, surface: item.token.surface, sourceSpan: { ...item.token.span } })),
+            canonical: [...targetForms, targetForm].join(" "),
+            modifiers: targetModifiers.map(item => ({
+              lemma: item.candidate.lemma, surface: item.token.surface, sourceSpan: { ...item.token.span }
+            })),
             sourceSpan: { start: prepToken.span.start, end: targetHead.span.end }
           };
+          const relationRecord = {
+            type: relation, predicate: clauseVerb.lemma, predicateSurface: clauseVerbToken.surface,
+            predicateSourceSpan: { ...clauseVerbToken.span },
+            preposition: complementPrep, grammaticalCase: complementCase, target,
+            sourceSpan: { start: clauseVerbToken.span.start, end: targetHead.span.end },
+            direction: "antecedent-to-target"
+          };
+          spatialRelations.push(relationRecord);
           endOffset = targetHead.span.end;
-          attachmentCursor = targetCursor + 1;
-        } else {
-          attachmentCursor += 2;
+          clauseCursor = targetCursor + 1;
+
+          const conjunction = tokens.find(item => item.index === clauseCursor);
+          if (!conjunction || surface(conjunction) !== "и") {
+            attachmentCursor = clauseCursor;
+            break;
+          }
+          const nextVerbToken = tokens.find(item => item.index === clauseCursor + 1);
+          const nextVerbs = nextVerbToken?.candidates?.filter(candidate =>
+            candidate.partOfSpeech === "verb"
+            && ["находиться", "располагаться", "граничить", "примыкать"].includes(candidate.lemma)
+            && ["present", "past"].includes(candidate.features?.tense));
+          if (!nextVerbToken || nextVerbs?.length !== 1) return null;
+          clauseVerbToken = nextVerbToken;
+          clauseVerb = nextVerbs[0];
+          clauseCursor += 1;
         }
 
         previousLocationAttachment.relativeClause = {
           type: "locative-relative-clause",
           pronoun: { lemma: "который", surface: relativeToken.surface, sourceSpan: { ...relativeToken.span } },
-          predicate: { lemma: verbReading.lemma, surface: relativeVerbToken.surface, sourceSpan: { ...relativeVerbToken.span } },
+          predicate: firstPredicate,
+          predicates: spatialRelations.map(item => ({
+            lemma: item.predicate, surface: item.predicateSurface, sourceSpan: item.predicateSourceSpan
+          })),
           antecedent: { lemma: antecedent.lemma, sourceSpan: { ...antecedent.sourceSpan } },
-          spatialRelation: relation ? {
-            type: relation, preposition: complementPrep, grammaticalCase: complementCase,
-            target: relationTarget, sourceSpan: { start: relativeVerbToken.span.start, end: relationTarget.sourceSpan.end },
-            direction: "antecedent-to-target"
-          } : null,
-          attachmentBasis: "relative-pronoun-and-predicate-agreement-with-lexically-governed-spatial-complement"
+          spatialRelations,
+          spatialRelation: spatialRelations[0] || null,
+          attachmentBasis: "relative-pronoun-and-predicate-agreement-with-explicit-governed-spatial-relations"
         };
         continue;
       }

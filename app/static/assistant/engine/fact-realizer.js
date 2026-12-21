@@ -777,41 +777,9 @@
     return root.morphologyEngine.realizePhrase(parts);
   }
 
-  async function realizeConceptComparison(plan) {
-    if (plan?.type !== "concept-comparison" || !plan.entities?.left?.name || !plan.entities?.right?.name) return null;
-    const propertyText = (key, value, both = false) => {
-      const subject = both ? "оба объекта" : "этот объект";
-      if (key === "properties.minable") return value
-        ? (both ? "оба объекта можно добывать" : subject + " можно добывать")
-        : (both ? "ни один из объектов нельзя добывать" : subject + " нельзя добывать");
-      if (key === "properties.passable") return value
-        ? (both ? "через оба объекта можно пройти" : "через этот объект можно пройти")
-        : (both ? "через оба объекта пройти нельзя" : "через этот объект пройти нельзя");
-      if (key === "properties.occupiesCell") return value
-        ? (both ? "оба объекта занимают по одной клетке" : "объект занимает одну клетку")
-        : (both ? "ни один из объектов не занимает отдельную клетку" : "объект не занимает отдельную клетку");
-      return null;
-    };
-    const shared = (plan.shared || []).map(item => propertyText(item.key, item.value, true)).filter(Boolean);
-    const differences = (plan.different || []).map(item => {
-      const left = propertyText(item.key, item.leftValue), right = propertyText(item.key, item.rightValue);
-      return left && right ? plan.entities.left.name + ": " + left + "; " + plan.entities.right.name + ": " + right : null;
-    }).filter(Boolean);
-    const parts = [];
-    if (shared.length) parts.push("Общее: " + shared.join("; ") + ".");
-    if (differences.length) parts.push("Различия: " + differences.join("; ") + ".");
-    if (!differences.length) parts.push("Подтверждённых различий по известным свойствам пока нет.");
-    if ((plan.unknown || []).length) parts.push("По некоторым другим свойствам данных недостаточно для сравнения.");
-    if (!shared.length && !differences.length) return null;
-    return { text: plan.entities.left.name + " и " + plan.entities.right.name + ". " + parts.join(" "),
-      knownParts: shared.length + differences.length, unknownParts: (plan.unknown || []).length ? 1 : 0,
-      partial: (plan.unknown || []).length > 0 };
-  }
-
-
   function buildKnowledgeGapAnswer() {
     return "Я пока не знаю ответа на этот вопрос.";
   }
 
-  root.factRealizer = Object.freeze({ buildFactAnswer, buildLiveWorldAnswer, buildUnverifiedCandidate, frameEpistemicClaim, realizePhrase, realizeConceptComparison, buildKnowledgeGapAnswer });
+  root.factRealizer = Object.freeze({ buildFactAnswer, buildLiveWorldAnswer, buildUnverifiedCandidate, frameEpistemicClaim, realizePhrase, buildKnowledgeGapAnswer });
 })();

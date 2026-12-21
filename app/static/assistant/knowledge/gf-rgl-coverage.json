@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 147,
+  "version": 148,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -267,7 +267,9 @@
       "locativeEntries": 6,
       "partitiveEntries": 2,
       "vocativeEntries": 4,
-      "ordinalAdjectiveEntries": 39
+      "ordinalAdjectiveEntries": 39,
+      "adjectiveEntriesWithExplicitFullParadigms": 43,
+      "adjectiveEntriesWithProductiveClass": 37
     }
   },
   "constructorBridge": {
@@ -1275,6 +1277,10 @@
     {
       "version": 139,
       "summary": "Promoted adjective-superlative-ordinal after numeric ordinal decomposition, full current ordinal lemma set, inflection and comparison licensing were connected; mechanism ratio now 122/142."
+    },
+    {
+      "version": 139,
+      "correction": "Separated explicit full adjective paradigms (43) from class-generated ordinal adjectives (37); total adjective entries=80. Mechanism ratio unchanged."
     }
   ]
 }

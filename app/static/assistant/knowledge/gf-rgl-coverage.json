@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 131,
+  "version": 132,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1203,6 +1203,10 @@
     {
       "version": 124,
       "summary": "Promoted three interrogative determiner mechanisms after complete какой/который paradigms and shared numeral case inflection were added; mechanism ratio now 105/142."
+    },
+    {
+      "version": 124,
+      "correction": "Corrected сколько oblique-case government and NumSg/NumPl handling; mechanism totals unchanged."
     }
   ]
 }

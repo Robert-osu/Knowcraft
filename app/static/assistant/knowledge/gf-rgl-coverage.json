@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 94,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=81",
+  "version": 95,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=82",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 336,
-      "partial": 13,
+      "implemented": 338,
+      "partial": 11,
       "missing": 0,
-      "weightedPercent": 98.14
+      "weightedPercent": 98.42
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 336,
-    "partial": 13,
+    "implemented": 338,
+    "partial": 11,
     "missing": 0,
-    "weightedPercent": 98.14
+    "weightedPercent": 98.42
   },
   "modules": {
     "total": 15,
@@ -934,6 +934,15 @@
         "Tense"
       ],
       "summary": "Completed nested V2V slash composition, ProgrVP identity (matching Russian RGL), and the typed AAnter constructor. TTAnt temporal realization remains partial."
+    },
+    {
+      "version": 95,
+      "modules": [
+        "Structural",
+        "Noun / NP",
+        "Morphology"
+      ],
+      "summary": "Implemented collective most_Predet as declinable большинство + genitive plural CN, and much_Det as много + genitive singular/plural based on noun countability; added the noun paradigm for большинство."
     }
   ]
 }

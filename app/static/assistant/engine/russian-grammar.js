@@ -257,13 +257,16 @@
 
   function mkDetCN(determiner, nounPhrase) {
     if (determiner?.category !== "Det" || nounPhrase?.category !== "CN") return null;
+    const collectiveQuantity = determiner.lemma === "много";
     return node("CN", {
       ...nounPhrase,
       determiner,
       numeral: determiner.numeral?.value != null
         ? Object.freeze({ value: Number(determiner.numeral.value), surface: determiner.numeral.surface || null })
         : nounPhrase.numeral || null,
-      agreement: determiner.agreement || nounPhrase.agreement
+      agreement: collectiveQuantity
+        ? Object.freeze({ person: 3, number: "singular", gender: "neuter" })
+        : determiner.agreement || nounPhrase.agreement
     });
   }
   function mkQuant(lemma, options = {}) {
@@ -622,6 +625,14 @@
   }
   function mkPredetNP(predeterminer, nounPhrase) {
     if (predeterminer?.category !== "Predet" || nounPhrase?.category !== "NP") return null;
+    if (predeterminer.collective) {
+      if (!nounPhrase.cn) return null;
+      return node("NP", {
+        ...nounPhrase, collectiveQuantifier: predeterminer,
+        agreement: Object.freeze({ person: 3, number: "singular", gender: "neuter" }),
+        animate: false
+      });
+    }
     return node("NP", { ...nounPhrase, predeterminers: Object.freeze([...(nounPhrase.predeterminers || []), predeterminer]) });
   }
   function mkAdvNP(nounPhrase, adverb) {
@@ -836,6 +847,7 @@
     if(category==="Utt")return node("Utt",{sourceCategory:"Interj",value:node("Interj",{text})});
     if(category==="Predet"){
       if(name==="only_Predet"||name==="not_Predet")return node("Predet",{lemma:text,fixed:true});
+      if(name==="most_Predet")return node("Predet",{lemma:"большинство",collective:true});
       if(name==="all_Predet")return node("Predet",{lemma:text,forms:{
         singular:{
           masculine:{nominative:"весь",genitive:"всего",dative:"всему",accusative:{animate:"всего",inanimate:"весь"},instrumental:"всем",prepositional:"всём"},
@@ -2232,6 +2244,32 @@
       const members=[];
       for(const member of np.cn.members){const phrase=await realizeNP(mkNP(member,{grammaticalCase:targetCase}),targetCase);if(!phrase)return null;members.push(phrase);}
       return finishNP(formatCoordination(members,np.cn.conjunction||"и"));
+    }
+    if (np.collectiveQuantifier && np.cn) {
+      const collective = await root.morphologyEngine?.inflect?.(np.collectiveQuantifier.lemma, {
+        partOfSpeech: "noun", case: targetCase, number: "singular", gender: "neuter"
+      });
+      const headAgreement = { person: 3, number: "plural", gender: np.cn.head?.gender || "masculine" };
+      const headNP = node("NP", {
+        ...np, collectiveQuantifier: null, cn: node("CN", { ...np.cn }),
+        agreement: headAgreement, grammaticalCase: "genitive", caseExplicit: true,
+        predeterminers: Object.freeze([]), postModifiers: Object.freeze([]),
+        relativeClauses: Object.freeze([]), selfEmphasis: false
+      });
+      const head = await realizeNP(headNP, "genitive");
+      return collective && head ? finishNP(collective + " " + head) : null;
+    }
+    if (np.cn?.determiner?.lemma === "много") {
+      const number = np.cn.head?.numberRestriction === "singular" || np.cn.head?.countability === "mass" ? "singular" : "plural";
+      const headAgreement = { person: 3, number, gender: np.cn.head?.gender || "masculine" };
+      const headNP = node("NP", {
+        ...np, cn: node("CN", { ...np.cn, determiner: null }),
+        agreement: headAgreement, grammaticalCase: "genitive", caseExplicit: true,
+        predeterminers: Object.freeze([]), postModifiers: Object.freeze([]),
+        relativeClauses: Object.freeze([]), selfEmphasis: false
+      });
+      const head = await realizeNP(headNP, "genitive");
+      return head ? finishNP("много " + head) : null;
     }
     if (np.cn?.numeral) {
       const phrase = await realizeNumeralCN(np.cn, np.agreement, targetCase, np.animate);

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 77,
+  "version": 78,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -2692,15 +2692,17 @@
           "kind": "fun",
           "name": "most_Predet",
           "signature": "Predet",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Most_Predet is represented as the collective noun большинство; mkPredetNP assigns neuter singular agreement, and realizeNP inflects большинство by the phrase case while realizing its CN head in genitive plural."
         },
         {
           "kind": "fun",
           "name": "much_Det",
           "signature": "Det",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Much_Det realizes invariant много and governs genitive singular for explicitly mass/singular-only nouns or genitive plural for count nouns; the quantified phrase has neuter singular agreement."
         },
         {
           "kind": "fun",

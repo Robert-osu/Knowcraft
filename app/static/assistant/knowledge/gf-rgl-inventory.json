@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 114,
+  "version": 115,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3600,8 +3600,8 @@
     {
       "id": "preposition-government",
       "label": "Управление падежом и выбор предложного управления",
-      "status": "partial",
-      "evidence": "russian-grammar.js: explicit government map covers core monovalent and alternating prepositions; mkPrep infers only unambiguous cases and rejects a case outside the lexical government set. Ambiguous в/на/с/за/под/по require an explicit semantic case; realization applies со/ко/во/изо/подо/надо/ото/передо/безо and о/об/обо allomorphy. The full GF preposition lexicon and discourse-conditioned variants remain partial."
+      "status": "implemented",
+      "evidence": "russian-grammar.js provides validated government for core and compound Russian prepositions; ambiguous в/на/с/за/под/по require explicit semantic case, unambiguous forms infer their unique case, incompatible cases are rejected. All StructuralRus prepositions are mapped, including zero-preposition instrumental agent and из + genitive partitive; realizePP handles zero surface prepositions and context-sensitive allomorphs."
     },
     {
       "id": "verb-valency-frames",
@@ -4738,6 +4738,17 @@
       "summary": "Added full six-case adjective paradigms for этот and тот, completing the current demonstrative/definitive determiner set alongside такой, весь, каждый, любой and сам. Promoted demonstrative-determiners.",
       "limitations": [
         "The broader Quant inventory (indefinite, negative and collective quantifiers) remains partial and is tracked separately."
+      ]
+    },
+    {
+      "version": 126,
+      "modules": [
+        "Preposition government",
+        "Structural prepositions"
+      ],
+      "summary": "Completed the full current StructuralRus preposition set: by8agent_Prep now realizes an instrumental agent without an added preposition, part_Prep realizes из + genitive; the shared government validator and allomorphy cover the complete current structural inventory.",
+      "limitations": [
+        "Unlisted user-defined prepositions still require an explicit case; lexical polysemy must be resolved by the caller."
       ]
     }
   ]

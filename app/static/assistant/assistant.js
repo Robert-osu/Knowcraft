@@ -449,6 +449,9 @@
         .assessAnswerEvidenceQuality(answerFactIds);
       if (!isCurrent()) return;
     }
+    if (result?.knowledgeAnswer?.evidenceQuality) {
+      result.knowledgeAnswer.evidenceQuality.research = result.knowledgeAnswer.research || null;
+    }
 
     const communicativePlan = root.communicativeContentPlanner?.planKnowledgeResponse?.(
       analysis, dialogueContext, result

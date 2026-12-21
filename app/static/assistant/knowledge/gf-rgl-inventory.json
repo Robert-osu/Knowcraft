@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 83,
+  "version": 84,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3511,13 +3511,13 @@
       "id": "adjective-long-short",
       "label": "Полные и краткие формы прилагательных",
       "status": "partial",
-      "evidence": "ResRus.gf; ParadigmsRus.gf"
+      "evidence": "morphology-engine.js: validated explicit short adjective paradigms (masculine/feminine/neuter/plural) and common agreement/inflection path; 12 lexical entries currently carry licensed short forms. Coverage remains lexical rather than universal."
     },
     {
       "id": "adjective-comparison",
       "label": "Сравнительная и превосходная степени с вариантами образования",
       "status": "partial",
-      "evidence": "ParadigmsRus.gf; AdjectiveRus.gf"
+      "evidence": "morphology-engine.js: comparative and superlative forms are validated, generated and indexed when lexically specified; 12 adjective entries now carry explicit degree forms including irregular comparatives. Productive derivation across the full adjective lexicon remains partial."
     },
     {
       "id": "verb-conjugation-classes",
@@ -4433,6 +4433,13 @@
         "Russian morphology / participle paradigms"
       ],
       "summary": "Added exact active-past and passive-present lemma support, shared adjective agreement, and lexical-analysis indexing; productive derivation remains partial."
+    },
+    {
+      "version": 101,
+      "modules": [
+        "Russian adjective morphology"
+      ],
+      "summary": "Added validated comparative/superlative and short-form metadata for 12 common adjectives; all forms are included in generation and analysis. Productive derivation remains partial."
     }
   ]
 }

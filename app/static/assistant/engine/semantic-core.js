@@ -633,7 +633,7 @@
     if(["вызывать","вызвать"].includes(predicate.lemma)&&["present","past","future"].includes(predicate.features?.tense)
       &&first.index<predicateToken.index&&predicateToken.index<second.index&&hasCase(first,"nominative")&&hasCase(second,"accusative")
       &&clean(tokens.filter(t=>t.index>=first.index&&t.index<predicateToken.index))&&clean(tokens.filter(t=>t.index>=second.index))){
-      const causePhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative"),effectPhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"accusative");
+      const causePhrase=marked?null:await buildLexicalEventPhrase(first,tokens,"nominative",predicateToken.index),effectPhrase=marked?null:await buildLexicalEventPhrase(second,tokens,"accusative",tokens.length);
       if(marked||(causePhrase&&effectPhrase))return claim(marked?"explicit-event-event-active-causative":"lexically-typed-event-active-causative",first,second,first.span.start,predicateToken.span.start,second.span.start,source.length,causePhrase,effectPhrase);
     }
     return null;

@@ -1246,7 +1246,7 @@
       const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
       const alternatives=[];
       for(const mainParse of mainParses){
-        const mainTree=mainParse.tree,mainVP=mainTree.clause.predicate,targets=[];
+        const mainTree=mainParse.tree,mainVP=mainTree.clause.predicate,targets=[],relativeInfos=[];
         for(const relativeSegment of segments.slice(0,maxRelativeClauses)){
           const relativeLattice=sliceLattice(lattice,relativeSegment.segmentStart,relativeSegment.segmentEnd);
           const relativeResult=await parse(relativeLattice,{...options,_clauseDepth:(Number(options._clauseDepth)||0)+1});

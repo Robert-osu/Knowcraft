@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 223,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=113",
+  "version": 224,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=114",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1567,6 +1567,10 @@
     {
       "version": 204,
       "summary": "Subject-relative antecedent resolution now includes NP phrases inside main-VP PP adverbials; selection remains first-match and aggregate mechanism coverage is unchanged."
+    },
+    {
+      "version": 205,
+      "summary": "Added bounded parsing of explicit-punctuation polar yes/no questions with finite subject–predicate structure and limited negation propagation; elliptical and intonation-only forms remain incomplete."
     }
   ],
   "auditCorrections": [

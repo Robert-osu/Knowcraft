@@ -448,15 +448,6 @@
         }
       }
     });
-    updateDiagnostic({
-      inputMessage: {
-        id: incomingMessage.id,
-        language: incomingMessage.language,
-        originalLength: originalText.length,
-        normalizedLength: question.length,
-        receivedAt
-      }
-    });
     currentTurnAllowsResponse = !isTrainingModeEnabled()
       || isDirectQuestion(question) || isOperationalCommand(question);
 
@@ -481,7 +472,14 @@
       handlerInvocation: ++handlerInvocation,
       requestId: null,
       earlyGreetingChecked: false,
-      earlyGreetingMatched: false
+      earlyGreetingMatched: false,
+      inputMessage: {
+        id: incomingMessage.id,
+        language: incomingMessage.language,
+        originalLength: originalText.length,
+        normalizedLength: question.length,
+        receivedAt
+      }
     };
     const currentRequest = Number.isInteger(event.detail?.requestId)
       ? event.detail.requestId

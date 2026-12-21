@@ -483,6 +483,12 @@
     }));
     return;
 
+    // УСТАРЕВШАЯ LEGACY-ЦЕПОЧКА (недостижимый код).
+    // Этот участок находится после return в обработчике corrected-message.
+    // Не удалять/не подключать обратно по частям: здесь старый маршрут
+    // SemanticMessage -> intent-classifier -> command-router/memory/response.
+    // Новая обработка должна продолжаться отдельными последовательными
+    // этапами от события knowcraft:assistant-corrected-message через semantic-core.
     if (!root.semanticMessage?.create) {
       throw new Error("SemanticMessage module is not loaded.");
     }

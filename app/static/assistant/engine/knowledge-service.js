@@ -825,6 +825,8 @@
         scope: ruleText(rule.scope),
         conditions: ruleList(rule.conditions),
         exceptions: ruleList(rule.exceptions),
+        verificationQuestion: ruleText(rule.verification_question),
+        verificationRequirements: ruleList(rule.verification_requirements),
         limitations: [
           "Вывод получен применением правила, но его заключение ещё не подтверждено отдельно.",
           ...ruleList(rule.limitations)
@@ -1483,6 +1485,30 @@
     return null;
   }
 
+  function buildHypothesisVerificationPlan(hypotheses) {
+    const items = Array.isArray(hypotheses) ? hypotheses : [];
+    const unique = values => [...new Set(values.filter(value =>
+      typeof value === "string" && value.trim()
+    ).map(value => value.trim()))];
+    const requirements = unique(items.flatMap(item =>
+      Array.isArray(item.verificationRequirements) ? item.verificationRequirements : []
+    )).slice(0, 4);
+    const suppliedQuestions = unique(items.map(item => item.verificationQuestion || ""));
+    let question = suppliedQuestions[0] || "";
+    if (!question && requirements.length) {
+      question = "Чтобы проверить это объяснение, нужно уточнить: "
+        + requirements.slice(0, 2).join("; ") + ". Есть ли такие сведения?";
+    }
+    if (question && !/[?？]$/u.test(question)) question += "?";
+    return {
+      missingInformation: requirements,
+      followUpQuestions: question ? [question] : [],
+      questionBasis: question
+        ? (suppliedQuestions.length ? "verified-rule-verification-question" : "explicit-rule-verification-requirements")
+        : null
+    };
+  }
+
   async function buildGraphCandidateAnswer(question, retrieval, context = {}) {
     const graph = retrieval?.graph;
     if (!graph?.facts?.length) return null;
@@ -1556,6 +1582,7 @@
         const competingAlternatives = selectedHypotheses.length > 1
           && new Set(selectedHypotheses.map(item => item.objectNodeId)).size > 1;
         const basisFactIds = [...new Set(selectedHypotheses.flatMap(item => item.basisFactIds))];
+        const verificationPlan = buildHypothesisVerificationPlan(selectedHypotheses);
         const hypothesisText = (competingAlternatives
           ? "Есть несколько альтернативных гипотез; имеющихся оснований недостаточно, чтобы выбрать одну: "
           : "Возможное объяснение, которое пока не подтверждено отдельно: ")
@@ -1567,7 +1594,12 @@
               item.exceptions?.length ? "Исключения: " + item.exceptions.join("; ") : ""
             ].filter(Boolean);
             return item.text + (details.length ? " " + details.join(". ") + "." : "");
-          }).join(" ");
+          }).join(" ")
+          + (verificationPlan.followUpQuestions.length
+            ? " Для проверки нужно уточнить: " + verificationPlan.missingInformation.join("; ")
+              + (verificationPlan.missingInformation.length ? ". " : " ")
+              + verificationPlan.followUpQuestions[0]
+            : "");
         return {
           entry: null,
           knowledgeAnswer: {
@@ -1590,10 +1622,13 @@
                 scope: item.scope || null,
                 conditions: item.conditions || [],
                 exceptions: item.exceptions || [],
+                verificationQuestion: item.verificationQuestion || null,
+                verificationRequirements: item.verificationRequirements || [],
                 alternativeGroup: competingAlternatives
                   ? String(item.subjectNodeId) + ":" + String(item.predicate) : null
               })),
               assertions: [],
+              verification: verificationPlan,
               deferredRealization: false
             },
             factProvenance: basisFactIds,
@@ -1795,6 +1830,7 @@
     const hypothesisBasisIds = [...new Set(selectedHypotheses.flatMap(item => item.basisFactIds))];
     const verifiedAnswerText = logicalComposition?.text || clauses.join(" ");
     const competingAlternatives = selectedHypotheses.length > 1 && distinctConclusions.size > 1;
+    const verificationPlan = buildHypothesisVerificationPlan(selectedHypotheses);
     const hypothesisText = selectedHypotheses.length
       ? (competingAlternatives
         ? "Есть несколько альтернативных гипотез; имеющихся оснований недостаточно, чтобы выбрать одну: "
@@ -1808,6 +1844,11 @@
           ].filter(Boolean);
           return item.text + (details.length ? " " + details.join(". ") + "." : "");
         }).join(" ")
+        + (verificationPlan.followUpQuestions.length
+          ? " Для проверки нужно уточнить: " + verificationPlan.missingInformation.join("; ")
+            + (verificationPlan.missingInformation.length ? ". " : " ")
+            + verificationPlan.followUpQuestions[0]
+          : "")
       : "";
     const answerText = [verifiedAnswerText, hypothesisText].filter(Boolean).join(" ");
     const answerProvenance = [...new Set([
@@ -1840,9 +1881,12 @@
             scope: item.scope || null,
             conditions: item.conditions || [],
             exceptions: item.exceptions || [],
+            verificationQuestion: item.verificationQuestion || null,
+            verificationRequirements: item.verificationRequirements || [],
             alternativeGroup: competingAlternatives
               ? String(item.subjectNodeId) + ":" + String(item.predicate) : null
           })),
+          verification: verificationPlan,
           deferredRealization: context.deferRealization === true,
           realizationMode: "fact-composition",
           assertions: uniqueFacts.map(fact => ({

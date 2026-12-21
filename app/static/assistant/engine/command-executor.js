@@ -71,8 +71,8 @@
         }
 
         if (command.action === "mine") {
-          if (typeof gameAgent.mineNearest !== "function") {
-            respond("Команда добычи пока недоступна.");
+          if (typeof gameAgent.submitTask !== "function") {
+            respond("Команда добычи пока недоступна: игровой исполнитель не принимает задачи.");
             return;
           }
           // Replace the previous autonomous task before submitting another one.
@@ -81,17 +81,16 @@
           const types = command.args?.types;
           if (!Array.isArray(types) || !types.length
             || types.some(type => type !== "crystal" && type !== "rock")) {
-            respond("Не поняла, какой ресурс нужно добывать. Уточни команду: «добудь кристалл» или «добудь скалу».");
+            respond("Не удалось определить допустимые типы ресурсов для добычи.");
             return;
           }
-          // Do not submit a mining task until its resource target is explicit.
-          const task = gameAgent.mineNearest(types);
+          const task = gameAgent.submitTask("mine", { types });
           activeTaskId = task.taskId;
           activeRequestId = currentRequest;
-          const target = command.args?.types || [];
-          const targetLabel = target.length === 1
-            ? (target[0] === "crystal" ? "кристалл" : "скалу")
-            : "ближайшие ресурсы";
+          const targetLabel = types.length === 1
+            ? (types[0] === "crystal" ? "кристалл" : "скалу")
+            : "ближайший подходящий ресурс";
+          // Acknowledge only after the bridge accepted the task and returned its task id.
           respond("Приняла. Ищу " + targetLabel + " и начинаю добычу.");
           if (context.compoundPart) {
             await waitForCompoundTask(gameAgent, task, currentRequest, context.isCurrentRequest);

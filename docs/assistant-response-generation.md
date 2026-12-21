@@ -214,6 +214,18 @@ The previous `factRealizer.realizeConceptComparison()` template implementation h
 Для дерева доказательства учитываются только `relevant_children`, выбранные логическим решателем. Типизированная реализация всего сообщения разрешается только при полном покрытии выбранных подтверждённых атомов и точном совпадении множества provenance ID. Неизвестные операторы, неподдерживаемые отрицания и неполные причинные структуры возвращают управление прежнему генератору логического объяснения. Причинная связь не выводится из простого соседства фактов.
 
 
+### Multidimensional evidence quality profiles
+
+The knowledge graph exposes a separate quality profile for each `GraphEvidence` record and each human verification reply. The profile describes, without assigning a composite score:
+
+- **Provenance:** whether the source is identified and whether a traceable reference (message ID, source ID, URL, document or archive reference) is present.
+- **Directness:** explicitly declared direct observation, measurement, experiment, first-hand report, second-hand report, inference or hearsay. Missing declarations remain unknown.
+- **Method:** whether the collection or analysis method is described, and whether reproducibility is described.
+- **Source context:** declared expertise basis, editorial review, track record and conflict-of-interest disclosure. A source name or publisher is never trusted automatically.
+- **Temporal currency:** observed date, age in days, validity interval and explicit review deadline. No universal age-decay threshold is invented; domain-specific time sensitivity and `review_after` remain authoritative.
+
+The API returns these profiles alongside the existing evidence reliability assessment. They do not change evidence strength, acceptance status, independence grouping, fact confidence or truth status. A complete profile means only that metadata was supplied, not that its claims were independently validated. Missing metadata is reported as unknown or incomplete, never silently filled in.
+
 ### Aggregating verification evidence and source independence
 
 Human replies are append-only records linked to the derived fact through their verification prompts. The evidence summary groups reports by declared respondent identity; replies without an identity are conservatively placed in one anonymous group. Repeated reports from the same group are not counted as independent sources.

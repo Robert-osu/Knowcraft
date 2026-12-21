@@ -280,6 +280,64 @@
       && Object.entries(item.profile.source_credibility_context)
         .some(([key, value]) => key !== "note" && value !== "unknown")
     ).length;
+    const comparisons = profiles.map(item => {
+      const assessment = item.assessment || {};
+      const support = assessment.support || {};
+      const refutation = assessment.refutation || {};
+      return {
+        factId: item.factId,
+        level: assessment.level || "unknown",
+        support: {
+          independentGroups: Number(support.independent_groups || 0),
+          assessedStrength: Number(support.weighted_strength || 0)
+        },
+        refutation: {
+          independentGroups: Number(refutation.independent_groups || 0),
+          assessedStrength: Number(refutation.weighted_strength || 0)
+        },
+        balance: Number.isFinite(Number(assessment.balance)) ? Number(assessment.balance) : null,
+        freshness: assessment.freshness || "unknown",
+        reviewDue: assessment.review_due === true
+      };
+    });
+    const weaknesses = [];
+    const missingInformation = [];
+    for (const item of profiles) {
+      const assessment = item.assessment || {};
+      const comparison = comparisons.find(value => value.factId === item.factId);
+      if (!comparison || !assessment.counts) {
+        weaknesses.push({ factId: item.factId, kind: "assessment_unavailable" });
+        continue;
+      }
+      if (!comparison.support.independentGroups) {
+        weaknesses.push({ factId: item.factId, kind: "no_accepted_support" });
+      }
+      if (!comparison.refutation.independentGroups) {
+        missingInformation.push({ factId: item.factId, kind: "no_accepted_counterevidence_found" });
+      }
+      if (comparison.reviewDue || assessment.freshness === "stale") {
+        weaknesses.push({ factId: item.factId, kind: "review_or_freshness_due" });
+      }
+      if (Number(assessment.counts.pending || 0) > 0) {
+        missingInformation.push({ factId: item.factId, kind: "pending_evidence_requires_review" });
+      }
+      if (Number(assessment.counts.expired || 0) > 0) {
+        weaknesses.push({ factId: item.factId, kind: "expired_evidence" });
+      }
+      if (Number(assessment.counts.not_yet_valid || 0) > 0) {
+        weaknesses.push({ factId: item.factId, kind: "evidence_not_yet_valid" });
+      }
+      const profilesForFact = item.records.filter(record => record.assessmentStatus === "accepted");
+      if (profilesForFact.some(record => record.profile?.directness?.status === "unknown")) {
+        missingInformation.push({ factId: item.factId, kind: "directness_not_documented" });
+      }
+      if (profilesForFact.some(record => record.profile?.method?.status !== "specified")) {
+        missingInformation.push({ factId: item.factId, kind: "collection_method_not_documented" });
+      }
+      if (profilesForFact.some(record => record.profile?.provenance?.status !== "traceable")) {
+        missingInformation.push({ factId: item.factId, kind: "source_traceability_incomplete" });
+      }
+    }
     return {
       factIds: ids,
       evidenceRecordCount: records.length,
@@ -294,7 +352,10 @@
       incompleteProfileCount: accepted.filter(item =>
         item.profile?.overall !== "profiled_not_validated"
       ).length,
-      note: "Профили описывают метаданные свидетельств; они не доказывают истинность и не заменяют оценку факта."
+      comparisons,
+      weaknesses,
+      missingInformation,
+      note: "Сравнение основано на действующей оценке свидетельств. Отсутствие найденного опровержения не доказывает отсутствие такового; перечисленные пробелы ограничены доступными записями.",
     };
   }
 
@@ -308,6 +369,8 @@
     const payload = await response.json();
     return {
       quality: payload.evidence_quality || null,
+      assessment: payload.assessment || null,
+      sourceAssessment: payload.source_assessment || null,
       records: (payload.evidence_records || []).map(item => ({
         id: item.id,
         kind: item.kind || "graph_evidence",

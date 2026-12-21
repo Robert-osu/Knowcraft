@@ -520,7 +520,10 @@
       knownParts: answer.knownParts ?? 0,
       unknownParts: answer.unknownParts ?? 0,
       partialKnowledgeAnswer: Boolean(answer.partial),
-      evidenceQuality: answer.evidenceQuality || null
+      evidenceQuality: answer.evidenceQuality || null,
+      researchHistory: answer.research?.steps || [],
+      researchFactIds: answer.research?.finalFactIds || [],
+      researchRelationIds: answer.research?.finalRelationIds || []
     });
 
     if (responsePlan.decision === "request_unverified_consent") {

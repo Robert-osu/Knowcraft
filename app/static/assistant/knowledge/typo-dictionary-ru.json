@@ -1,5 +1,5 @@
 {
-  "version": 52,
+  "version": 53,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -3940,6 +3940,134 @@
       "gender": "masculine",
       "animate": false,
       "nounClass": "masculine-hard"
+    },
+    {
+      "lemma": "мама",
+      "partOfSpeech": "noun",
+      "gender": "feminine",
+      "nounClass": "feminine-a",
+      "animate": true,
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "мама",
+            "genitive": "мамы",
+            "dative": "маме",
+            "accusative": "маму",
+            "instrumental": "мамой",
+            "prepositional": "маме"
+          },
+          "plural": {
+            "nominative": "мамы",
+            "genitive": "мам",
+            "dative": "мамам",
+            "accusative": "мам",
+            "instrumental": "мамами",
+            "prepositional": "мамах"
+          },
+          "minor": {
+            "vocative": {
+              "singular": "мам"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "папа",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "feminine-a",
+      "animate": true,
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "папа",
+            "genitive": "папы",
+            "dative": "папе",
+            "accusative": "папу",
+            "instrumental": "папой",
+            "prepositional": "папе"
+          },
+          "plural": {
+            "nominative": "папы",
+            "genitive": "пап",
+            "dative": "папам",
+            "accusative": "пап",
+            "instrumental": "папами",
+            "prepositional": "папах"
+          },
+          "minor": {
+            "vocative": {
+              "singular": "пап"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "друг",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard",
+      "animate": true,
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "друг",
+            "genitive": "друга",
+            "dative": "другу",
+            "accusative": "друга",
+            "instrumental": "другом",
+            "prepositional": "друге"
+          },
+          "plural": {
+            "nominative": "друзья",
+            "genitive": "друзей",
+            "dative": "друзьям",
+            "accusative": "друзей",
+            "instrumental": "друзьями",
+            "prepositional": "друзьях"
+          },
+          "minor": {
+            "vocative": {
+              "singular": "друже"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "Бог",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard",
+      "animate": true,
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "Бог",
+            "genitive": "Бога",
+            "dative": "Богу",
+            "accusative": "Бога",
+            "instrumental": "Богом",
+            "prepositional": "Боге"
+          },
+          "plural": {
+            "nominative": "боги",
+            "genitive": "богов",
+            "dative": "богам",
+            "accusative": "богов",
+            "instrumental": "богами",
+            "prepositional": "богах"
+          },
+          "minor": {
+            "vocative": {
+              "singular": "Боже"
+            }
+          }
+        }
+      }
     }
   ],
   "morphologySchema": {

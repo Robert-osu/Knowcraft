@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 180,
+  "version": 181,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5311,6 +5311,20 @@
     {
       "version": 180,
       "summary": "Reconciled inventory measurement against all 349 declaration statuses and 142 mechanism statuses: all 349 constructor bridges are implemented; 140 mechanisms implemented and two remain partial. Native module completeness and category availability remain separately measured."
+    },
+    {
+      "version": 181,
+      "modules": [
+        "Sentence",
+        "Question",
+        "Relative",
+        "full-syntactic-parser"
+      ],
+      "summary": "The finite-clause parser now preserves multiple viable subject analyses instead of stopping at the first successful subject candidate. Candidate search is bounded and configurable through maxSubjectCandidates (default 12, hard cap 24); parse ranking and maxParses remain the output controls.",
+      "limitations": [
+        "This expands subject-level ambiguity retention only. Verb-frame complement selection is still greedy, and wh-question, coordination, subordinate-clause and relative-clause branches still have paths that return only their first analysis.",
+        "The parser remains partial for unrestricted free word order, ellipsis, broad lexical coverage, nested mixed-category dependencies and punctuation-sensitive ambiguity; this package does not promote full-syntactic-parser."
+      ]
     }
   ]
 }

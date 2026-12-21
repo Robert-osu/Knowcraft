@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 234,
+  "version": 235,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5888,6 +5888,16 @@
       "summary": "Added fixed stem stress A for помощник, инструмент, помощь from dictionary paradigms.",
       "limitations": [
         "Other lexical stress annotations remain incomplete."
+      ]
+    },
+    {
+      "version": 225,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Added noun stress schemas B for игрок, C for игра and A for развитие, действие, выполнение, обучение.",
+      "limitations": [
+        "Mechanism remains partial; stress annotations do not produce accented output."
       ]
     }
   ]

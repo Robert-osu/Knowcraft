@@ -798,12 +798,62 @@
     return true;
   }
 
+  function parseVerificationRequirements(prompt) {
+    try {
+      const metadata = JSON.parse(String(prompt?.rationale || ""));
+      return Array.isArray(metadata.requirements)
+        ? [...new Set(metadata.requirements.filter(item =>
+          typeof item === "string" && item.trim()
+        ).map(item => item.trim()))].slice(0, 12)
+        : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function assessVerificationRequirements(requirements, responseText) {
+    const tokenize = value => String(value || "").toLocaleLowerCase("ru")
+      .replace(/ё/g, "е").match(/[а-яa-z0-9]+/giu) || [];
+    const responseTokens = tokenize(responseText);
+    const negationTerms = new Set([
+      "не", "нет", "без", "отсутствие", "отсутствия",
+      "отсутствует", "отсутствуют", "отсутствовал", "отсутствовала"
+    ]);
+    const responseNegationIndexes = responseTokens
+      .map((token, index) => negationTerms.has(token) ? index : -1)
+      .filter(index => index >= 0);
+    const assessment = {};
+    for (const requirement of requirements) {
+      const requirementTokens = [...new Set(tokenize(requirement)
+        .filter(token => token.length >= 3 && !negationTerms.has(token)))];
+      const matchedTerms = requirementTokens.filter(token => responseTokens.includes(token));
+      if (!matchedTerms.length) {
+        assessment[requirement] = { status: "unknown", matched_terms: [] };
+        continue;
+      }
+      const expectedAbsence = tokenize(requirement).some(token => negationTerms.has(token));
+      const reportedAbsence = responseTokens.some((token, index) =>
+        negationTerms.has(token)
+        && matchedTerms.some(term => {
+          const termIndex = responseTokens.indexOf(term);
+          return Math.abs(index - termIndex) <= 3;
+        })
+      );
+      assessment[requirement] = {
+        status: expectedAbsence === reportedAbsence
+          ? "reported_consistent" : "reported_conflict",
+        matched_terms: matchedTerms.slice(0, 12)
+      };
+    }
+    return assessment;
+  }
+
   function classifyVerificationReply(value) {
     const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
     if (!text || text.length > 3000 || /[?？]$/.test(text)) return null;
     if (/^(?:да|верно|точно|именно|подтверждаю|это так|все верно)(?:$|[, .!])/u.test(text)) return "supports";
     if (/^(?:нет|неверно|не так|неправда|не подтверждаю|это не так|ошибка)(?:$|[, .!])/u.test(text)) return "refutes";
-    if (/\b(?:по моему опыту|на практике|я видел|я наблюдал|я проверял|я пробовал|кажется|вроде|не уверен|не знаю)\b/u.test(text)) return "unclear";
+    if (/\\b(?:по моему опыту|на практике|я видел|я наблюдал|я проверял|я пробовал|кажется|вроде|не уверен|не знаю)\\b/u.test(text)) return "unclear";
     return null;
   }
 
@@ -811,7 +861,7 @@
     if (!pendingVerificationPrompt) return false;
     const text = String(value || "").trim();
     const normalized = text.toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
+      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\\s+/g, " ");
     const prompt = pendingVerificationPrompt;
     if (/^(?:пропустить|не хочу отвечать|позже|отмена)$/u.test(normalized)) {
       pendingVerificationPrompt = null;
@@ -823,7 +873,11 @@
       respond("Хорошо, не буду настаивать.");
       return true;
     }
-    const stance = classifyVerificationReply(text);
+    const requirements = parseVerificationRequirements(prompt);
+    const requirementAssessment = assessVerificationRequirements(requirements, text);
+    const hasRequirementMatch = Object.values(requirementAssessment)
+      .some(item => item.status !== "unknown");
+    const stance = classifyVerificationReply(text) || (hasRequirementMatch ? "unclear" : null);
     if (!stance) {
       // Do not misattribute a new question, command, or unrelated message to the pending check.
       pendingVerificationPrompt = null;
@@ -831,17 +885,33 @@
     }
     pendingVerificationPrompt = null;
     try {
-      const result = await root.knowledgeService.submitVerificationResponse(prompt.id, text, stance);
+      const result = await root.knowledgeService.submitVerificationResponse(
+        prompt.id, text, stance, requirementAssessment
+      );
+      const consistent = Object.entries(requirementAssessment)
+        .filter(([, item]) => item.status === "reported_consistent").map(([name]) => name);
+      const conflicting = Object.entries(requirementAssessment)
+        .filter(([, item]) => item.status === "reported_conflict").map(([name]) => name);
+      const unknown = Object.entries(requirementAssessment)
+        .filter(([, item]) => item.status === "unknown").map(([name]) => name);
       updateDiagnostic({
         humanVerification: {
           promptId: prompt.id,
           evidenceId: result.evidence_id,
           stance,
           evidenceStatus: result.status,
+          requirementAssessment,
           conclusionPromoted: false
         }
       });
-      respond("Спасибо. Я сохранила это как отдельное свидетельство. Сам по себе ответ не делает вывод достоверным — я сопоставлю его с другими источниками.");
+      const summary = [
+        consistent.length ? "По ответу пользователя согласуются требования: " + consistent.join("; ") + "." : "",
+        conflicting.length ? "Есть возможное расхождение с требованиями: " + conflicting.join("; ") + "." : "",
+        unknown.length ? "Остались неуточнёнными: " + unknown.join("; ") + "." : ""
+      ].filter(Boolean).join(" ");
+      respond("Спасибо. Я сохранила ответ как отдельное неподтверждённое свидетельство. "
+        + (summary ? summary + " " : "")
+        + "Это предварительное сопоставление формулировок, а не проверка фактов; статус вывода не изменён.");
     } catch (error) {
       console.warn("[Knowcraft assistant] Could not store human verification evidence:", error);
       respond("Не удалось сохранить свидетельство проверки. Сам вывод остался без изменений.");
@@ -853,12 +923,18 @@
     if (isTrainingModeEnabled() || responseCollector || pendingVerificationPrompt) return;
     verifiedAnswerTurnCount += 1;
     // Keep corroboration conversational: at most one prompt per four substantive answers.
-    if (verifiedAnswerTurnCount - lastVerificationPromptTurn < 4) return;
+    const hasCurrentHypothesisPrompt = hypothesisFacts.length > 0;
+    if (!hasCurrentHypothesisPrompt
+      && verifiedAnswerTurnCount - lastVerificationPromptTurn < 4) return;
     const answer = answerResult?.knowledgeAnswer || {};
+    const hypothesisFacts = (answer.answerPlan?.hypotheses || [])
+      .map(item => item?.derivedFactId)
+      .filter(value => typeof value === "string" && value);
     const relevantFactIds = [...new Set([
       ...(Array.isArray(answer.factProvenance) ? answer.factProvenance : []),
       ...(Array.isArray(answer.answerPlan?.factProvenance) ? answer.answerPlan.factProvenance : []),
-      ...(Array.isArray(answer.graphSelectedFacts) ? answer.graphSelectedFacts : [])
+      ...(Array.isArray(answer.graphSelectedFacts) ? answer.graphSelectedFacts : []),
+      ...hypothesisFacts
     ].filter(value => typeof value === "string" && value))];
     if (!relevantFactIds.length) return;
     try {

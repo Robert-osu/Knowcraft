@@ -450,7 +450,49 @@
       if (!isCurrent()) return;
     }
     if (result?.knowledgeAnswer?.evidenceQuality) {
-      result.knowledgeAnswer.evidenceQuality.research = result.knowledgeAnswer.research || null;
+      const quality = result.knowledgeAnswer.evidenceQuality;
+      quality.research = result.knowledgeAnswer.research || null;
+      const map = result.knowledgeAnswer.argumentationMap;
+      if (map?.schema === "knowcraft.argumentation-map") {
+        const nodes = Array.isArray(map.nodes) ? map.nodes : (map.nodes = []);
+        const edges = Array.isArray(map.edges) ? map.edges : (map.edges = []);
+        const knownNodes = new Set(nodes.map(item => item.id));
+        const knownEdges = new Set(edges.map(item => item.id));
+        const explicitStances = {
+          support: "support", supports: "support", for: "support", confirms: "support",
+          refute: "refutation", refutes: "refutation", against: "refutation",
+          contradicts: "refutation"
+        };
+        for (const record of quality.evidenceRecords || []) {
+          const evidenceId = "evidence:" + record.id;
+          const claimId = "claim:" + record.factId;
+          if (!knownNodes.has(evidenceId)) {
+            nodes.push({
+              id: evidenceId, type: "evidence",
+              label: "Свидетельство " + record.id,
+              status: record.assessmentStatus || "unknown",
+              stance: explicitStances[String(record.stance || "").toLowerCase()] || "unknown",
+              independenceGroup: record.independenceGroup || null,
+              qualityProfile: record.profile || null
+            });
+            knownNodes.add(evidenceId);
+          }
+          if (knownNodes.has(claimId)) {
+            const stance = explicitStances[String(record.stance || "").toLowerCase()] || "context";
+            const edgeId = "evidence-link:" + record.id;
+            if (!knownEdges.has(edgeId)) {
+              edges.push({ id: edgeId, from: evidenceId, to: claimId, type: stance });
+              knownEdges.add(edgeId);
+            }
+          }
+        }
+        map.evidenceRecordCount = (quality.evidenceRecords || []).length;
+        map.evidenceCoverage = {
+          accepted: quality.acceptedCount || 0,
+          pending: quality.pendingCount || 0,
+          rejected: quality.rejectedCount || 0
+        };
+      }
     }
 
     const communicativePlan = root.communicativeContentPlanner?.planKnowledgeResponse?.(
@@ -523,7 +565,8 @@
       evidenceQuality: answer.evidenceQuality || null,
       researchHistory: answer.research?.steps || [],
       researchFactIds: answer.research?.finalFactIds || [],
-      researchRelationIds: answer.research?.finalRelationIds || []
+      researchRelationIds: answer.research?.finalRelationIds || [],
+      argumentationMap: answer.argumentationMap || null
     });
 
     if (responsePlan.decision === "request_unverified_consent") {

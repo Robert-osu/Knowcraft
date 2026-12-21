@@ -457,6 +457,7 @@
     for (let index = head.index - 1; index >= 0; index--) {
       const token = tokens.find(item => item.index === index);
       if (!token) break;
+      if (token.unknown || token.candidates.some(candidate => candidate.partOfSpeech === "adverb")) return null;
       const candidates = token.candidates.filter(candidate => candidate.partOfSpeech === "adjective");
       if (!candidates.length) break;
       const matching = candidates.filter(candidate => {

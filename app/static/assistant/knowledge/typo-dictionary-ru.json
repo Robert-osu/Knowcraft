@@ -1,5 +1,5 @@
 {
-  "version": 44,
+  "version": 45,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -562,7 +562,8 @@
             "feminine": "виртуальна",
             "neuter": "виртуально",
             "plural": "виртуальны"
-          }
+          },
+          "comparisonClass": "regular-ee"
         }
       }
     },
@@ -612,7 +613,8 @@
             "feminine": "персональна",
             "neuter": "персонально",
             "plural": "персональны"
-          }
+          },
+          "comparisonClass": "regular-ee"
         }
       }
     },
@@ -901,7 +903,8 @@
             "feminine": "нова",
             "neuter": "ново",
             "plural": "новы"
-          }
+          },
+          "comparisonClass": "regular-ee"
         }
       }
     },
@@ -3566,6 +3569,51 @@
               "accusativeInanimate": "сами",
               "instrumental": "самими",
               "prepositional": "самих"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "самый",
+      "partOfSpeech": "adjective",
+      "category": "closed-class",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "самый",
+              "genitive": "самого",
+              "dative": "самому",
+              "accusativeAnimate": "самого",
+              "accusativeInanimate": "самый",
+              "instrumental": "самым",
+              "prepositional": "самом"
+            },
+            "feminine": {
+              "nominative": "самая",
+              "genitive": "самой",
+              "dative": "самой",
+              "accusative": "самую",
+              "instrumental": "самой",
+              "prepositional": "самой"
+            },
+            "neuter": {
+              "nominative": "самое",
+              "genitive": "самого",
+              "dative": "самому",
+              "accusative": "самое",
+              "instrumental": "самым",
+              "prepositional": "самом"
+            },
+            "plural": {
+              "nominative": "самые",
+              "genitive": "самых",
+              "dative": "самым",
+              "accusativeAnimate": "самых",
+              "accusativeInanimate": "самые",
+              "instrumental": "самыми",
+              "prepositional": "самых"
             }
           }
         }

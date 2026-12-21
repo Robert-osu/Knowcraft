@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 145,
+  "version": 146,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3619,7 +3619,7 @@
       "id": "tense-aspect-polarity",
       "label": "Комбинации времени, вида, полярности и anteriority",
       "status": "partial",
-      "evidence": "russian-grammar.js; syntax-generator.js"
+      "evidence": "russian-grammar.js; syntax-generator.js Package 145: shared applyClauseFeatures now recursively merges Temp/Pol into every VP member of ConjVP for UseCl, UseQCl, and UseRCl; incompatible feature merges reject the structure instead of silently dropping tense/polarity."
     },
     {
       "id": "conditional-mood",
@@ -4135,13 +4135,13 @@
       "id": "sentence-useqcl-tense-polarity",
       "label": "UseQCl: время и полярность вопроса",
       "status": "partial",
-      "evidence": "mkUseQCl normalizes Temp/Pol and propagates them into direct VP predicates, nested QVP predicates (including multi-wh questions), and QCl-level features for existential questions. syntax-generator reads the resulting QCl features for existential copulas and the nested VP features for multi-wh realization. Anteriority remains explicitly unsupported where Russian realization is not licensed."
+      "evidence": "mkUseQCl normalizes Temp/Pol and propagates them into direct VP predicates, nested QVP predicates (including multi-wh questions), and QCl-level features for existential questions. syntax-generator reads the resulting QCl features for existential copulas and the nested VP features for multi-wh realization. Anteriority remains explicitly unsupported where Russian realization is not licensed. Package 145: shared applyClauseFeatures now recursively merges Temp/Pol into every VP member of ConjVP for UseCl, UseQCl, and UseRCl; incompatible feature merges reject the structure instead of silently dropping tense/polarity."
     },
     {
       "id": "sentence-usercl",
       "label": "UseRCl: время и полярность относительного предложения",
       "status": "partial",
-      "evidence": "Признаки передаются в VP относительной клаузы; не все GF Temp/Pol комбинации покрыты."
+      "evidence": "Признаки передаются в VP относительной клаузы; не все GF Temp/Pol комбинации покрыты. Package 145: shared applyClauseFeatures now recursively merges Temp/Pol into every VP member of ConjVP for UseCl, UseQCl, and UseRCl; incompatible feature merges reject the structure instead of silently dropping tense/polarity."
     },
     {
       "id": "sentence-useslash",
@@ -4956,6 +4956,17 @@
       "summary": "Fixed a nested feature propagation gap: UseQCl previously attached tense/polarity to QVP wrapper while the realized inner VP remained unchanged. It now merges features into QVP.predicate and rejects incompatible merges.",
       "limitations": [
         "Anteriority remains unsupported for constructions whose Russian realization has no licensed anterior form; this package does not promote the full UseQCl mechanism."
+      ]
+    },
+    {
+      "version": 146,
+      "modules": [
+        "Clause feature propagation",
+        "ConjVP in declarative, question and relative clauses"
+      ],
+      "summary": "Introduced a shared recursive feature application path for VP and ConjVP; UseCl, UseQCl and UseRCl now propagate tense/polarity to every coordinated predicate member, including nested question and relative clauses.",
+      "limitations": [
+        "Unsupported anteriority combinations remain intentionally rejected by realization; this package fixes propagation, not the remaining Russian aspect/tense inventory."
       ]
     }
   ]

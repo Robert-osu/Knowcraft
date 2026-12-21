@@ -3325,7 +3325,8 @@
     }));
     const evidenceQualityByFact = new Map(evidenceProfiles.map(item => [item.factId, item]));
     const lineageValues = (record, keys) => keys.flatMap(key => {
-      const value = record.source?.[key] ?? record.details?.[key];
+      const value = record.source?.[key] ?? record.source?.lineage?.[key]
+        ?? record.details?.[key] ?? record.details?.lineage?.[key];
       const values = Array.isArray(value) ? value : value ? [value] : [];
       return values.map(item => {
         if (typeof item === "string" || typeof item === "number") return String(item).trim();
@@ -3335,14 +3336,19 @@
         return "";
       }).filter(Boolean);
     });
+    const normalizeLineageRef = value => String(value || "").trim().toLocaleLowerCase("ru")
+      .replace(/^https?:\/\//u, "").replace(/^www\./u, "").split(/[?#]/u, 1)[0]
+      .replace(/\/$/u, "");
     const lineageIdentity = record => {
       const source = record.source || {};
       const details = record.details || {};
+      const lineage = source.lineage || details.lineage || {};
       const canonical = [
         source.source_id, source.document_ref, source.doi, source.url,
-        details.source_id, details.document_ref, details.doi, details.url
+        details.source_id, details.document_ref, details.doi, details.url,
+        lineage.source_id, lineage.document_ref, lineage.doi, lineage.url
       ].find(value => typeof value === "string" && value.trim());
-      return canonical ? normalizeSource(canonical) : "";
+      return canonical ? normalizeLineageRef(canonical) : "";
     };
     const sourceLineageGraph = { version: 1, nodes: [], edges: [], comparisons: [] };
     const lineageNodeByKey = new Map();
@@ -3404,11 +3410,11 @@
       citations: lineageValues(record, [
         "cites", "cited_sources", "cited_source_ids", "references",
         "reference_ids", "derived_from", "primary_source_ids", "source_references"
-      ]).map(normalizeSource),
+      ]).map(normalizeLineageRef),
       datasets: lineageValues(record, [
         "dataset_id", "dataset_ids", "datasets", "data_source_id",
         "data_source_ids", "shared_dataset_ids", "study_id", "study_ids"
-      ]).map(normalizeSource)
+      ]).map(normalizeLineageRef)
     })));
     for (let i = 0; i < lineageEvidence.length; i++) {
       for (let j = i + 1; j < lineageEvidence.length; j++) {

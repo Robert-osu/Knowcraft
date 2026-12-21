@@ -1,5 +1,5 @@
 {
-  "version": 86,
+  "version": 87,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -5939,6 +5939,50 @@
             "prepositional": "пунктах"
           },
           "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "небольшой",
+      "partOfSpeech": "adjective",
+      "category": "general",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "небольшой",
+              "genitive": "небольшого",
+              "dative": "небольшому",
+              "accusative": "небольшой",
+              "instrumental": "небольшим",
+              "prepositional": "небольшом"
+            },
+            "feminine": {
+              "nominative": "небольшая",
+              "genitive": "небольшой",
+              "dative": "небольшой",
+              "accusative": "небольшую",
+              "instrumental": "небольшой",
+              "prepositional": "небольшой"
+            },
+            "neuter": {
+              "nominative": "небольшое",
+              "genitive": "небольшого",
+              "dative": "небольшому",
+              "accusative": "небольшое",
+              "instrumental": "небольшим",
+              "prepositional": "небольшом"
+            },
+            "plural": {
+              "nominative": "небольшие",
+              "genitive": "небольших",
+              "dative": "небольшим",
+              "accusativeInanimate": "небольшие",
+              "accusativeAnimate": "небольших",
+              "instrumental": "небольшими",
+              "prepositional": "небольших"
+            }
+          }
         }
       }
     }

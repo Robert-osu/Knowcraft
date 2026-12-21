@@ -1984,6 +1984,33 @@
           from: premiseNodeId, to: id, type: "premise" });
       }
     });
+    let proofNodeIndex = 0;
+    const addProofStructure = (tree, parentId = null) => {
+      if (!tree || typeof tree !== "object") return;
+      let currentId = null;
+      if (tree.type === "atom" && tree.fact_id) {
+        currentId = "claim:" + tree.fact_id;
+        if (!nodeIds.has(currentId)) {
+          const fact = factById.get(tree.fact_id);
+          if (fact) addFact(fact);
+          else addNode({ id: currentId, type: "claim", label: "Утверждение " + tree.fact_id,
+            factId: tree.fact_id, status: tree.truth || "unknown" });
+        }
+      } else {
+        currentId = "proof:" + (++proofNodeIndex);
+        addNode({ id: currentId, type: "logical-operator",
+          label: String(tree.type || "proof"), truth: tree.truth || "unknown" });
+      }
+      if (parentId && currentId) {
+        addEdge({ id: "proof-edge:" + currentId + ":" + parentId,
+          from: currentId, to: parentId, type: "proof-premise" });
+      }
+      for (const child of tree.children || []) addProofStructure(child, currentId);
+      for (const child of tree.relevant_children || []) {
+        if (typeof child === "object") addProofStructure(child, currentId);
+      }
+    };
+    if (answerPlan.proofTree) addProofStructure(answerPlan.proofTree);
     const groupedHypotheses = new Map();
     for (const node of nodes.filter(item => item.type === "hypothesis" && item.alternativeGroup)) {
       if (!groupedHypotheses.has(node.alternativeGroup)) groupedHypotheses.set(node.alternativeGroup, []);
@@ -2572,7 +2599,14 @@
                 unknownParts: questionProof.truth === "unknown" ? 1 : 0,
                 partial: questionProof.truth === "unknown",
                 factProvenance: provenance,
-                answerPlan: { type: "logical-proof", deferredRealization: true, proofTree: questionProof, parsedQuestionLogic }
+                answerPlan: {
+                  type: "logical-proof", deferredRealization: true,
+                  proofTree: questionProof, parsedQuestionLogic
+                },
+                argumentationMap: buildArgumentationMap({
+                  factProvenance: provenance,
+                  answerPlan: { proofTree: questionProof }
+                }, graphRetrieval)
               },
               knowledgeEvidence: {
                 decision: questionProof.truth === "true" || questionProof.truth === "false" ? "answer" : "unknown",
@@ -2594,7 +2628,10 @@
                 knowledgeAnswer: {
                   ...proofAnswer,
                   generationMethod: "question-logic-proof-from-verified-graph-facts",
-                  answerPlan: { ...proofAnswer.answerPlan, parsedQuestionLogic, proofTree: questionProof }
+                  answerPlan: { ...proofAnswer.answerPlan, parsedQuestionLogic, proofTree: questionProof },
+                  argumentationMap: buildArgumentationMap({
+                    ...proofAnswer, answerPlan: { ...proofAnswer.answerPlan, proofTree: questionProof }
+                  }, graphRetrieval)
                 },
                 knowledgeEvidence: {
                   decision: proofAnswer.reliability?.score == null ? "unknown" : "answer",

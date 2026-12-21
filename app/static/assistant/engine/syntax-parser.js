@@ -971,7 +971,7 @@
           const syntheticTree=grammar.mkNP(grammar.mkPron(pronounLemma),{grammaticalCase:"nominative"});
           const syntheticSubject=syntheticTree?{
             category:"NP",start:-1,end:-1,grammaticalCase:"nominative",
-            number:relativeForm.number,gender:relativeForm.gender||agreement.gender||"masculine",
+            number:relativeForm.number,gender:relativeForm.gender||target.np.agreement?.gender||"masculine",
             animate:true,tree:{...syntheticTree,syntheticRelativeSubject:true},score:3
           }:null;
           if(!syntheticSubject)break;

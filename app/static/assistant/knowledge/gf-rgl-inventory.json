@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 238,
+  "version": 239,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5929,6 +5929,16 @@
       "summary": "Preserve comma tokens in lexical lattice and original source punctuation in clause slices.",
       "limitations": [
         "Parser remains bounded; full syntactic parsing is not complete."
+      ]
+    },
+    {
+      "version": 229,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Separate explicit minor-case stress from regular noun stress schemas; annotate locatives and partitives.",
+      "limitations": [
+        "Year plural variants and full accent rendering remain unresolved."
       ]
     }
   ]

@@ -3273,7 +3273,15 @@
               "singular": "лесу"
             }
           },
-          "stressSchema": "C"
+          "stressSchema": "C",
+          "minorStress": {
+            "locative": {
+              "singular": "ending"
+            },
+            "partitive": {
+              "singular": "ending"
+            }
+          }
         }
       },
       "partOfSpeech": "noun"
@@ -3307,7 +3315,12 @@
               "singular": "дому"
             }
           },
-          "stressSchema": "C"
+          "stressSchema": "C",
+          "minorStress": {
+            "locative": {
+              "singular": "ending"
+            }
+          }
         }
       },
       "partOfSpeech": "noun"
@@ -3339,6 +3352,11 @@
           "minor": {
             "locative": {
               "singular": "году"
+            }
+          },
+          "minorStress": {
+            "locative": {
+              "singular": "ending"
             }
           }
         }
@@ -3374,7 +3392,12 @@
               "singular": "саду"
             }
           },
-          "stressSchema": "C"
+          "stressSchema": "C",
+          "minorStress": {
+            "locative": {
+              "singular": "ending"
+            }
+          }
         }
       },
       "partOfSpeech": "noun"
@@ -3411,7 +3434,15 @@
               "singular": "снегу"
             }
           },
-          "stressSchema": "C"
+          "stressSchema": "C",
+          "minorStress": {
+            "locative": {
+              "singular": "ending"
+            },
+            "partitive": {
+              "singular": "ending"
+            }
+          }
         }
       },
       "partOfSpeech": "noun"
@@ -3445,7 +3476,12 @@
               "singular": "берегу"
             }
           },
-          "stressSchema": "C"
+          "stressSchema": "C",
+          "minorStress": {
+            "locative": {
+              "singular": "ending"
+            }
+          }
         }
       },
       "partOfSpeech": "noun"

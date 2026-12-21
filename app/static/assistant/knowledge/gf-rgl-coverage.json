@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 247,
+  "version": 248,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=137",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1820,6 +1820,10 @@
     {
       "version": 207,
       "summary": "Package 228 fixes missing comma tokens at the morphology/parser boundary; mechanism coverage remains 140/142."
+    },
+    {
+      "version": 208,
+      "summary": "Package 229 separates minor-case stress metadata from regular paradigms. Mechanism coverage unchanged: 140/142 (99.30% weighted)."
     }
   ]
 }

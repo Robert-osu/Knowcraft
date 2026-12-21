@@ -836,7 +836,7 @@
       }
       for(const grammaticalCase of MINOR_CASES)for(const number of ["singular","plural"]){
         if(noun(entry,{case:grammaticalCase,number})===surface)
-          features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase],animate:Boolean(entry.animate),...stressFeatures(grammaticalCase,number)});
+          features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase],animate:Boolean(entry.animate),...(entry.paradigm?.noun?.minorStress?.[grammaticalCase]?.[number] ? {stressPosition:entry.paradigm.noun.minorStress[grammaticalCase][number]} : {})});
       }
     } else if(entry.partOfSpeech==="pronoun"){
       for(const [grammaticalCase,value] of Object.entries(entry.paradigm?.pronoun||{}))if(grammaticalCase!=="afterPreposition"&&norm(value)===surface)features.push({partOfSpeech:"pronoun",case:grammaticalCase,person:entry.person,number:entry.number,gender:entry.gender});

@@ -34,7 +34,11 @@
     }
 
     function waitUntilResourceRemoved(target, expectedId, signal, revision) {
-      const startedAt = Date.now();
+      // Measure the timeout in active simulation time. requestAnimationFrame is
+      // suspended in background tabs; wall-clock time must not expire mining
+      // while the world simulation itself is not advancing.
+      let elapsedActiveMs = 0;
+      let previousFrameTime = null;
       return new Promise((resolve, reject) => {
         let frameId = 0;
         let settled = false;
@@ -55,7 +59,7 @@
           error.name = "AbortError";
           finish(error);
         };
-        const tick = () => {
+        const tick = timestamp => {
           if (settled) return;
           try {
             assertActive(signal, revision);
@@ -68,7 +72,13 @@
             finish(null, { destroyed: true, target });
             return;
           }
-          if (Date.now() - startedAt >= timeoutMs) {
+          if (previousFrameTime !== null) {
+            // Match the world's own frame-delta cap so background/throttled
+            // frames cannot consume the mining timeout without simulation work.
+            elapsedActiveMs += Math.max(0, Math.min(timestamp - previousFrameTime, 50));
+          }
+          previousFrameTime = timestamp;
+          if (elapsedActiveMs >= timeoutMs) {
             finish(new Error("Mining timed out; the resource is still present"));
             return;
           }

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 104,
+  "version": 105,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -148,9 +148,9 @@
       "missing": 0
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 35,
-      "lexiconEntries": 96,
-      "lexiconVersion": 34,
+      "entriesWithExplicitParadigms": 43,
+      "lexiconEntries": 104,
+      "lexiconVersion": 35,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -212,9 +212,12 @@
         "animate/inanimate accusative plural forms are generated and indexed separately",
         "explicit full adjective case paradigms for all 21 adjective lexemes",
         "separate explicit accusative plural forms for animate and inanimate agreement",
-        "validated lexical full-form keys for animacy-specific accusative variants"
+        "validated lexical full-form keys for animacy-specific accusative variants",
+        "explicit possessive adjective paradigms (-ин, -ов) and soft possessive -ий adjectives",
+        "animate/inanimate accusative variants for singular and plural adjective agreement",
+        "full lexical form indexing preserves possessive stem alternations"
       ],
-      "adjectiveEntriesTotal": 21
+      "adjectiveEntriesTotal": 29
     }
   },
   "constructorBridge": {
@@ -1044,6 +1047,19 @@
       "limitations": [
         "Explicit adjective forms cover the current lexical inventory, not every Russian adjective; new lemmas still rely on the productive class rules or explicit overrides.",
         "Comparative and short forms remain separately licensed lexical data."
+      ]
+    },
+    {
+      "version": 104,
+      "modules": [
+        "Russian adjective morphology",
+        "Russian adjective lexical paradigms",
+        "Russian adjective form analysis"
+      ],
+      "summary": "Extended animacy-sensitive accusative generation and analysis to singular as well as plural; added eight explicit possessive adjective paradigms covering -ин, -ов and soft possessive -ий stems.",
+      "limitations": [
+        "Possessive patterns are represented by explicit lexical paradigms, not generalized into a universal productive rule; unlisted possessive lexemes still need entries.",
+        "No universal adjective mechanism was promoted based on a finite lexical sample."
       ]
     }
   ]

@@ -51,7 +51,7 @@
   versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=lexicon-80");
   versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=compl-vv-1");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-49");
-  versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=action-state-1");
+  versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=action-state-2");
   versionedScripts.push("/static/assistant/engine/communicative-content-planner.js?v=action-content-1");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-41");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");

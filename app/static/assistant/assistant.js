@@ -425,6 +425,8 @@
           ).length;
           const sourceReviews = execution.sourceReviews || [];
           const explicitContradictions = (execution.retrievedPolarityContradictions || []).length;
+          const documentedDependencyPairs = (execution.sourceLineageGraph?.comparisons || [])
+            .filter(item => item.relationship === "documented-dependency").length;
           const sourceConflicts = sourceReviews.filter(item =>
             item.conflict?.status !== "no-reviewed-cross-stance-conflict-found"
             && item.acceptedEvidenceRecordCount > 0
@@ -442,13 +444,17 @@
                 + " причинных версий найдены факты с явными ссылками поддержки или опровержения. Это требует отдельной оценки, а не автоматически доказывает вывод."
               : " Я выполнила дополнительный поиск по " + execution.queryCount
                 + " направлениям. Среди найденных проверенных записей пока нет явных ссылок, которые подтверждали бы или опровергали эти причинные версии.";
-            if (sourceConflicts || methodGaps || distinctOrigins || explicitContradictions) {
+            if (sourceConflicts || methodGaps || distinctOrigins || explicitContradictions || documentedDependencyPairs) {
               dialogueFallback.text += " При проверке источников обнаружено: "
                 + explicitContradictions + " пар утверждений с противоположной полярностью, "
                 + sourceConflicts + " версий с разнонаправленными принятыми свидетельствами, "
                 + methodGaps + " пробелов в описании метода или воспроизводимости и "
                 + distinctOrigins + " случаев с разными заявленными происхождениями. "
                 + "Независимость источников пока не доказана.";
+              if (documentedDependencyPairs) {
+                dialogueFallback.text += " Граф происхождения выявил "
+                  + documentedDependencyPairs + " пар свидетельств с явной общей зависимостью.";
+              }
             }
           }
         } catch (error) {

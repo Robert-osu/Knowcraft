@@ -155,6 +155,14 @@
     };
   }
 
+  function selectedProofChildren(node) {
+    const children = Array.isArray(node?.children) ? node.children : [];
+    const indexes = Array.isArray(node?.relevant_children)
+      ? node.relevant_children : children.map((_, index) => index);
+    return indexes.filter(index => Number.isInteger(index) && index >= 0 && index < children.length)
+      .map(index => children[index]);
+  }
+
   function collectProofClaims(node, output = []) {
     if (!node || typeof node !== "object") return output;
     if (node.type === "atom") {
@@ -171,10 +179,43 @@
       });
       return output;
     }
-    for (const child of Array.isArray(node.children) ? node.children : []) {
-      collectProofClaims(child, output);
-    }
+    if (node.type === "not") return collectProofClaims(node.child, output);
+    for (const child of selectedProofChildren(node)) collectProofClaims(child, output);
     return output;
+  }
+
+  function buildTypedProofTree(node, claimsById) {
+    if (!node || typeof node !== "object") return null;
+    if (node.type === "atom") {
+      const factId = node.fact_id || node.evidence?.fact_id || null;
+      const claim = factId ? claimsById.get(factId) : null;
+      if (!claim || claim.epistemicStatus !== "verified"
+        || !claim.subject?.id || !claim.subject?.name
+        || !claim.object?.id || !claim.object?.name
+        || typeof claim.predicate !== "string" || !claim.predicate) return null;
+      return {
+        kind: "relation-proposition",
+        predicate: claim.predicate,
+        subject: { id: claim.subject.id, name: claim.subject.name },
+        object: { id: claim.object.id, name: claim.object.name },
+        polarity: "positive",
+        factId
+      };
+    }
+    if (node.type === "not") {
+      const child = buildTypedProofTree(node.child, claimsById);
+      return child ? { kind: "negation-proposition", child } : null;
+    }
+    if (node.type !== "and" && node.type !== "or") return null;
+    const children = selectedProofChildren(node);
+    if (!children.length) return null;
+    const realizedChildren = children.map(child => buildTypedProofTree(child, claimsById));
+    if (realizedChildren.some(child => !child)) return null;
+    return {
+      kind: "coordination-proposition",
+      operator: node.type,
+      children: realizedChildren
+    };
   }
 
   function planKnowledgeResponse(analysis, context = {}, result = null) {
@@ -218,6 +259,8 @@
     const verifiedProofFactIds = [...new Set(proofClaims
       .filter(claim => claim.epistemicStatus === "verified" && claim.factId)
       .map(claim => claim.factId))];
+    const claimsById = new Map(proofClaims.map(claim => [claim.factId, claim]));
+    const propositionTree = buildTypedProofTree(answerPlan.proofTree, claimsById);
     const propositions = proofClaims
       .filter(claim => claim.epistemicStatus === "verified"
         && claim.factId
@@ -238,7 +281,8 @@
     const propositionCoverage = {
       expectedFactIds: verifiedProofFactIds,
       representedFactIds,
-      complete: verifiedProofFactIds.length > 0
+      complete: Boolean(propositionTree)
+        && verifiedProofFactIds.length > 0
         && verifiedProofFactIds.length === representedFactIds.length
         && verifiedProofFactIds.every(id => representedFactIds.includes(id))
     };
@@ -304,6 +348,7 @@
         kind: contentKind,
         claims,
         propositions,
+        propositionTree,
         propositionCoverage,
         sourceType: dialogueClaim ? (dialogueClaim.source?.type || "dialogue-user-claim")
           : verifiedEntrySource ? "verified-knowledge-entry"

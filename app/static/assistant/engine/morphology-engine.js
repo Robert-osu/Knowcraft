@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=43";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=44";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -45,6 +45,10 @@
       if(entry.numberRestriction&&!["singular","plural"].includes(entry.numberRestriction))return{valid:false,reason:"invalid-number-restriction"};
       if(entry.nounClass&&!["masculine-hard","masculine-soft","feminine-a","feminine-ya","feminine-soft","neuter-e","neuter-o","mya","indeclinable"].includes(entry.nounClass))return{valid:false,reason:"invalid-noun-class"};
       if(!entry.nounClass&&!entry.paradigm?.noun)return{valid:false,reason:"noun-paradigm-required"};
+      if(!["masculine","feminine","neuter"].includes(entry.gender))return{valid:false,reason:"noun-gender-required"};
+      if(entry.animate!==undefined&&typeof entry.animate!=="boolean")return{valid:false,reason:"invalid-noun-animacy"};
+      if(entry.numberRestriction!==undefined&&!["singular","plural"].includes(entry.numberRestriction))return{valid:false,reason:"invalid-noun-number-restriction"};
+
       const nounParadigm=entry.paradigm?.noun;
       if(nounParadigm!==undefined&&(!nounParadigm||typeof nounParadigm!=="object"||Array.isArray(nounParadigm)))return{valid:false,reason:"invalid-noun-paradigm"};
       if(nounParadigm){
@@ -772,11 +776,11 @@
     if(entry.partOfSpeech==="noun"&&(entry.nounClass||entry.paradigm?.noun)){
       for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
         if(noun(entry,{case:grammaticalCase,number})===surface)
-          features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
+          features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase],animate:Boolean(entry.animate)});
       }
       for(const grammaticalCase of MINOR_CASES)for(const number of ["singular","plural"]){
         if(noun(entry,{case:grammaticalCase,number})===surface)
-          features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
+          features.push({gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase],animate:Boolean(entry.animate)});
       }
     } else if(entry.partOfSpeech==="pronoun"){
       for(const [grammaticalCase,value] of Object.entries(entry.paradigm?.pronoun||{}))if(grammaticalCase!=="afterPreposition"&&norm(value)===surface)features.push({partOfSpeech:"pronoun",case:grammaticalCase,person:entry.person,number:entry.number,gender:entry.gender});
@@ -904,15 +908,15 @@
         if(cases.length>1||numbers.length>1||genders.length>1||animacies.length>1)merged.ambiguous=true;
         analyses.set(key,merged);
       };
-      add(entry.lemma,entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"]}:{});
+      add(entry.lemma,entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"],animate:Boolean(entry.animate)}:{});
       if(entry.partOfSpeech==="noun"&&(entry.nounClass||entry.paradigm?.noun)){
         for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
           const form=noun(entry,{case:grammaticalCase,number});
-          add(form,{gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
+          add(form,{gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase],animate:Boolean(entry.animate)});
         }
         for(const grammaticalCase of MINOR_CASES)for(const number of ["singular","plural"]){
           const form=noun(entry,{case:grammaticalCase,number});
-          add(form,{gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase]});
+          add(form,{gender:entry.gender||"masculine",number,case:grammaticalCase,cases:[grammaticalCase],animate:Boolean(entry.animate)});
         }
       }
       if(entry.partOfSpeech==="pronoun"){

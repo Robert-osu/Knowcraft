@@ -53,12 +53,22 @@
       if(nounParadigm!==undefined&&(!nounParadigm||typeof nounParadigm!=="object"||Array.isArray(nounParadigm)))return{valid:false,reason:"invalid-noun-paradigm"};
       const stressSchema=nounParadigm?.stressSchema??entry.stressSchema;
       if(stressSchema!==undefined&&!Object.prototype.hasOwnProperty.call(NOUN_STRESS_FORMS,stressSchema))return{valid:false,reason:"invalid-noun-stress-schema"};
-      const validStressMap=(map,kind)=>map===undefined||!!map&&typeof map==="object"&&!Array.isArray(map)
-        &&Object.entries(map).every(([number,forms])=>["singular","plural"].includes(number)&&!!forms&&typeof forms==="object"&&!Array.isArray(forms)
-          &&Object.entries(forms).every(([grammaticalCase,value])=>CASES.includes(grammaticalCase)
-            &&(kind==="stem"?typeof value==="string"&&value.trim():!!value&&typeof value==="object"&&!Array.isArray(value)
-              &&Object.keys(value).every(key=>["stressed","unstressed"].includes(key))
-              &&Object.values(value).every(form=>typeof form==="string"&&form.trim())));
+      const validStressMap=(map,kind)=>{
+        if(map===undefined)return true;
+        if(!map||typeof map!=="object"||Array.isArray(map))return false;
+        for(const [number,forms] of Object.entries(map)){
+          if(!["singular","plural"].includes(number)||!forms||typeof forms!=="object"||Array.isArray(forms))return false;
+          for(const [grammaticalCase,value] of Object.entries(forms)){
+            if(!CASES.includes(grammaticalCase))return false;
+            if(kind==="stem"){
+              if(typeof value!=="string"||!value.trim())return false;
+            }else if(!value||typeof value!=="object"||Array.isArray(value)
+              ||Object.keys(value).some(key=>!["stressed","unstressed"].includes(key))
+              ||Object.values(value).some(form=>typeof form!=="string"||!form.trim()))return false;
+          }
+        }
+        return true;
+      };
       if(!validStressMap(nounParadigm?.stemAlternations,"stem")||!validStressMap(nounParadigm?.endingVariants,"ending"))return{valid:false,reason:"invalid-noun-stress-variants"};
       if(nounParadigm){
         const minor=nounParadigm.minor;

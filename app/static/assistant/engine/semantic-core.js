@@ -43,6 +43,49 @@
     }
   }
 
+  async function buildImperativeObjectUtterance(tokens) {
+    if (tokens.length !== 2) return null;
+    const verbToken = tokens[0], objectToken = tokens[1];
+    const verbReading = verbToken.candidates.find(candidate =>
+      candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative");
+    if (!verbReading) return null;
+    const lexicalVerb = await root.morphologyEngine.getLexicalEntry(verbReading.lemma, "verb");
+    const valency = lexicalVerb?.valency;
+    if (valency?.category !== "V2" || !Array.isArray(valency.complements)
+      || valency.complements.length !== 1) return null;
+    const objectReading = objectToken.candidates.find(candidate =>
+      candidate.partOfSpeech === "noun"
+      && candidate.gf?.category === "CN"
+      && (candidate.features?.cases || []).includes(valency.complements[0].case));
+    if (!objectReading) return null;
+
+    const grammar = root.russianGrammar, adapter = root.gfRglAdapter;
+    const verb = grammar.mkV(verbReading.lemma, {
+      aspect: lexicalVerb.aspect || lexicalVerb.paradigm?.verb?.aspect || "unknown",
+      reflexive: Boolean(lexicalVerb.reflexive)
+    });
+    const transitiveVerb = verb && grammar.mkV2(verb, valency.complements[0]);
+    const object = grammar.mkNP(objectReading.gf.value, {
+      grammaticalCase: valency.complements[0].case
+    });
+    const phrase = transitiveVerb && object
+      ? grammar.mkVP(transitiveVerb, [object], { features: { mood: "imperative" } })
+      : null;
+    const imperative = phrase && grammar.mkImpVP(phrase, { number: "singular" });
+    const utterance = imperative
+      ? adapter.construct("UttImpSg", "positive", imperative)
+      : null;
+    if (!utterance?.ok) return null;
+    return {
+      status: "built",
+      scope: "transitive-imperative-with-direct-object",
+      category: "Utt",
+      value: utterance.value,
+      predicate: { lemma: verbReading.lemma, mood: "imperative" },
+      object: { lemma: objectReading.lemma, grammaticalCase: valency.complements[0].case }
+    };
+  }
+
   async function analyze(correctedText, options = {}) {
     const text = String(correctedText ?? "");
     if (!text.trim()) throw new TypeError("SemanticCore requires corrected text.");
@@ -84,6 +127,7 @@
 
     const isStandaloneGreeting = tokens.length === 1
       && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection");
+    const imperativeSyntax = await buildImperativeObjectUtterance(tokens);
 
     const result = {
       schema: "knowcraft.semantic-analysis",
@@ -101,13 +145,15 @@
         ambiguousTokenCount: tokens.filter(token => token.ambiguous).length,
         tokens
       },
-      syntax: {
+      syntax: imperativeSyntax || {
         status: "not-built",
-        reason: "No sentence-level parser is connected to the semantic core yet."
+        reason: "No compatible sentence-level construction was found in the current grammar coverage."
       },
-      discourse: isStandaloneGreeting
-        ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection" }
-        : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." }
+      discourse: imperativeSyntax
+        ? { speechAct: "Directive", status: "resolved", source: "imperative-transitive-construction" }
+        : isStandaloneGreeting
+          ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection" }
+          : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." }
     };
 
     if (options.includeLattice !== false) result.lexical.lattice = lexicalAnalysis.lattice;

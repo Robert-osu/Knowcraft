@@ -214,9 +214,10 @@
         ...factText,
         entry.topic
       ].map(normalize).filter(Boolean);
-      const matchedTerms = [...contentTokens].filter(term =>
-        searchable.some(value => value.includes(term))
-      );
+      const searchableTerms = new Set(searchable.flatMap(value =>
+        value.split(/[^а-яa-z0-9]+/giu).filter(Boolean)
+      ));
+      const matchedTerms = [...contentTokens].filter(term => searchableTerms.has(term));
       const topicMatch = normalizedTopic && searchable.some(value =>
         value === normalizedTopic || value.includes(normalizedTopic) || normalizedTopic.includes(value)
       );
@@ -225,49 +226,127 @@
       .sort((left, right) => right.score - left.score || String(left.entry.id).localeCompare(String(right.entry.id)))
       .slice(0, 2);
     if (adjacent.length) {
-      const continuations = [];
-      for (const { entry, matchedTerms } of adjacent) {
-        const atomicFacts = Array.isArray(entry.atomicFacts) ? entry.atomicFacts : [];
-        const realizedFacts = [];
-        for (const fact of atomicFacts) {
-          if (realizedFacts.length >= 3) break;
-          if (!fact?.id || !fact.subject || !fact.object || !fact.predicate) continue;
-          if (typeof root.utterancePlanner?.realizeRelation !== "function") break;
-          let sentence = null;
-          try {
-            sentence = await root.utterancePlanner.realizeRelation({
-              predicate: fact.predicate,
-              subject: fact.subject,
-              object: fact.object,
-              punctuation: "."
-            });
-          } catch (error) {
-            console.warn("[Knowcraft assistant] Adjacent fact realization unavailable:", error);
-            continue;
+      const factRecords = verifiedEntries.flatMap(entry =>
+        (Array.isArray(entry.atomicFacts) ? entry.atomicFacts : [])
+          .filter(fact => fact?.id && fact.subject?.id && fact.object?.id && fact.predicate)
+          .map(fact => ({ entry, fact }))
+      );
+      const getConceptLabel = (fact, conceptId) => {
+        for (const side of ["subject", "object"]) {
+          const concept = fact?.[side];
+          if (concept?.id === conceptId) {
+            const label = String(concept.name || concept.label || concept.head?.lemma || concept.lemma || "").trim();
+            if (label) return label;
           }
-          const text = String(sentence || "").trim();
-          if (!text) continue;
-          realizedFacts.push({ id: fact.id, text: text.replace(/[.!?]+$/u, "") });
         }
-        if (realizedFacts.length) {
-          continuations.push({
-            entryId: entry.id,
-            topic: String(entry.facts?.name || entry.facts?.subject || entry.topic || "").trim(),
-            factIds: realizedFacts.map(item => item.id),
-            text: realizedFacts.map(item => item.text).join(". ") + ".",
-            matchedTerms
+        return conceptId;
+      };
+      const realizedByFactId = new Map();
+      const realizeRecord = async record => {
+        if (realizedByFactId.has(record.fact.id)) return realizedByFactId.get(record.fact.id);
+        if (typeof root.utterancePlanner?.realizeRelation !== "function") return null;
+        let sentence = null;
+        try {
+          sentence = await root.utterancePlanner.realizeRelation({
+            predicate: record.fact.predicate,
+            subject: record.fact.subject,
+            object: record.fact.object,
+            punctuation: "."
           });
+        } catch (error) {
+          console.warn("[Knowcraft assistant] Linked fact realization unavailable:", error);
         }
+        const text = String(sentence || "").trim().replace(/[.!?]+$/u, "");
+        const realized = text ? { ...record, text } : null;
+        realizedByFactId.set(record.fact.id, realized);
+        return realized;
+      };
+
+      for (const seed of adjacent) {
+        const seedFacts = factRecords.filter(record => record.entry.id === seed.entry.id);
+        const seedRealized = [];
+        for (const record of seedFacts) {
+          if (seedRealized.length >= 2) break;
+          const realized = await realizeRecord(record);
+          if (realized) seedRealized.push(realized);
+        }
+        if (!seedRealized.length) continue;
+
+        const selected = [...seedRealized];
+        const usedFactIds = new Set(selected.map(item => item.fact.id));
+        const usedEntryIds = new Set([seed.entry.id]);
+        const links = [];
+        let frontier = [...seedRealized];
+        while (selected.length < 3 && frontier.length) {
+          const nextFrontier = [];
+          for (const current of frontier) {
+            const currentIds = new Set([current.fact.subject.id, current.fact.object.id]);
+            const neighbors = factRecords.filter(record =>
+              !usedFactIds.has(record.fact.id)
+              && !usedEntryIds.has(record.entry.id)
+              && [record.fact.subject.id, record.fact.object.id].some(id => currentIds.has(id))
+            );
+            for (const neighbor of neighbors) {
+              if (selected.length >= 3) break;
+              const sharedConceptId = [neighbor.fact.subject.id, neighbor.fact.object.id]
+                .find(id => currentIds.has(id));
+              const realized = await realizeRecord(neighbor);
+              if (!realized) continue;
+              usedFactIds.add(neighbor.fact.id);
+              usedEntryIds.add(neighbor.entry.id);
+              selected.push(realized);
+              nextFrontier.push(realized);
+              links.push({
+                fromFactId: current.fact.id,
+                toFactId: neighbor.fact.id,
+                sharedConceptId,
+                sharedConcept: getConceptLabel(current.fact, sharedConceptId)
+              });
+              break;
+            }
+          }
+          frontier = nextFrontier;
+        }
+
+        const hasCrossEntryLink = links.some(link =>
+          selected.some(item => item.entry.id !== seed.entry.id)
+        );
+        if (!hasCrossEntryLink) continue;
+        const linkedFacts = selected.map(item => item.text + ".");
+        const linkText = links[0]?.sharedConcept
+          ? "Эти сведения связаны через понятие «" + links[0].sharedConcept + "»."
+          : "";
+        return {
+          text: "Точного ответа на твой вопрос у меня пока нет. Но есть несколько подтверждённых сведений, связанных с близкой темой. "
+            + linkedFacts.join(" ") + (linkText ? " " + linkText : "")
+            + " Можем продолжить и разобрать эту связь подробнее.",
+          strategy: "cross-entry-verified-fact-chain",
+          focus: [...usedEntryIds],
+          sourceEntryIds: [...usedEntryIds],
+          sourceFactIds: selected.map(item => item.fact.id),
+          relationLinks: links,
+          epistemicStatus: "verified-adjacent-context"
+        };
       }
-      if (continuations.length) {
-        const selected = continuations[0];
+
+      const selected = adjacent[0];
+      const atomicFacts = Array.isArray(selected.entry.atomicFacts) ? selected.entry.atomicFacts : [];
+      const realizedFacts = [];
+      for (const fact of atomicFacts) {
+        if (realizedFacts.length >= 3) break;
+        if (!fact?.id || !fact.subject || !fact.object || !fact.predicate) continue;
+        const realized = await realizeRecord({ entry: selected.entry, fact });
+        if (realized) realizedFacts.push(realized);
+      }
+      if (realizedFacts.length) {
         return {
           text: "Точного ответа на твой вопрос у меня пока нет. Но я могу поделиться тем, что знаю по близкой теме. "
-            + selected.text + " Если хочешь, можем подробнее разобрать эту тему.",
+            + realizedFacts.map(item => item.text + ".").join(" ")
+            + " Если хочешь, можем подробнее разобрать эту тему.",
           strategy: "adjacent-verified-fact-chain",
-          focus: [selected.entryId],
-          sourceEntryIds: [selected.entryId],
-          sourceFactIds: selected.factIds,
+          focus: [selected.entry.id],
+          sourceEntryIds: [selected.entry.id],
+          sourceFactIds: realizedFacts.map(item => item.fact.id),
           epistemicStatus: "verified-adjacent-context"
         };
       }

@@ -3458,7 +3458,10 @@
       }
     }
     sourceLineageGraph.nodes = sourceLineageGraph.nodes.slice(0, 240);
-    sourceLineageGraph.edges = sourceLineageGraph.edges.slice(0, 480);
+    const retainedLineageNodeIds = new Set(sourceLineageGraph.nodes.map(item => item.id));
+    sourceLineageGraph.edges = sourceLineageGraph.edges
+      .filter(item => retainedLineageNodeIds.has(item.from) && retainedLineageNodeIds.has(item.to))
+      .slice(0, 480);
     sourceLineageGraph.comparisons = sourceLineageGraph.comparisons.slice(0, 120);
     const sourceReviews = assessments.map(assessment => {
       const linkedIds = [...new Set([...assessment.supportFactIds, ...assessment.refutationFactIds])];

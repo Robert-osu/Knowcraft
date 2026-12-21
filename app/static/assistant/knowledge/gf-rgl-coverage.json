@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 154,
+  "version": 155,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1307,6 +1307,10 @@
     {
       "version": 145,
       "summary": "Fixed nested QVP tense/polarity propagation; mechanism status remains partial, so overall completion ratio is unchanged."
+    },
+    {
+      "version": 146,
+      "summary": "Unified recursive feature propagation across declarative, question and relative clauses. Mechanism statuses remain partial; completion ratio unchanged."
     }
   ]
 }

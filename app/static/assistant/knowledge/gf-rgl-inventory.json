@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 66,
+  "version": 67,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1315,176 +1315,201 @@
           "kind": "data",
           "name": "n2",
           "signature": "Digit",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "n3",
           "signature": "Digit",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "n4",
           "signature": "Digit",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "n5",
           "signature": "Digit",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "n6",
           "signature": "Digit",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "n7",
           "signature": "Digit",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "n8",
           "signature": "Digit",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "n9",
           "signature": "Digit",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot01",
           "signature": "Sub10",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot0",
           "signature": "Digit -> Sub10",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot0as1",
           "signature": "Sub10 -> Sub100",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot110",
           "signature": "Sub100",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot111",
           "signature": "Sub100",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot1to19",
           "signature": "Digit -> Sub100",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot1",
           "signature": "Digit -> Sub100",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot1plus",
           "signature": "Digit -> Sub10 -> Sub100",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot1as2",
           "signature": "Sub100 -> Sub1000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot21",
           "signature": "Sub1000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot2",
           "signature": "Sub10 -> Sub1000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot2plus",
           "signature": "Sub10 -> Sub100 -> Sub1000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot2as3",
           "signature": "Sub1000 -> Sub1000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot31",
           "signature": "Sub1000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot3",
           "signature": "Sub1000 -> Sub1000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot3plus",
           "signature": "Sub1000 -> Sub1000 -> Sub1000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot3as4",
           "signature": "Sub1000000 -> Sub1000000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
@@ -1497,29 +1522,33 @@
           "kind": "data",
           "name": "pot41",
           "signature": "Sub1000000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot4",
           "signature": "Sub1000 -> Sub1000000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot4plus",
           "signature": "Sub1000 -> Sub1000000 -> Sub1000000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot4as5",
           "signature": "Sub1000000000 -> Sub1000000000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
@@ -1532,22 +1561,25 @@
           "kind": "data",
           "name": "pot51",
           "signature": "Sub1000000000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot5",
           "signature": "Sub1000 -> Sub1000000000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "pot5plus",
           "signature": "Sub1000 -> Sub1000000000 -> Sub1000000000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
@@ -1560,85 +1592,97 @@
           "kind": "data",
           "name": "IDig",
           "signature": "Dig -> Digits",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "IIDig",
           "signature": "Dig -> Digits -> Digits",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "D_0",
           "signature": "Dig",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "D_1",
           "signature": "Dig",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "D_2",
           "signature": "Dig",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "D_3",
           "signature": "Dig",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "D_4",
           "signature": "Dig",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "D_5",
           "signature": "Dig",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "D_6",
           "signature": "Dig",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "D_7",
           "signature": "Dig",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "D_8",
           "signature": "Dig",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",
           "name": "D_9",
           "signature": "Dig",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "mkNumeralConstructor maps this GF integer-cardinal constructor to a typed numeric value and Russian cardinal surface, with checked magnitude arithmetic through 10^12; the resulting value/surface is consumed by Num/Card realization. Case inflection of numeral+noun phrases is tracked separately."
         },
         {
           "kind": "data",

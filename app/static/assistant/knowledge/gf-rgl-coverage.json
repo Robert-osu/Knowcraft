@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 83,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=69",
+  "version": 84,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=70",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 244,
-      "partial": 105,
+      "implemented": 288,
+      "partial": 61,
       "missing": 0,
-      "weightedPercent": 84.96
+      "weightedPercent": 91.26
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 244,
-    "partial": 105,
+    "implemented": 288,
+    "partial": 61,
     "missing": 0,
-    "weightedPercent": 84.96
+    "weightedPercent": 91.26
   },
   "modules": {
     "total": 15,
@@ -849,6 +849,13 @@
         "Tense"
       ],
       "summary": "Completed direct tense, conditional mood, simultaneity and polarity bridges. TTAnt/AAnter remains partial because Russian anteriority needs aspect-sensitive temporal realization, not just a feature label."
+    },
+    {
+      "version": 84,
+      "modules": [
+        "Numeral"
+      ],
+      "summary": "Completed integer cardinal numeral constructors from digits through compound magnitudes up to 999,999,999,999. Decimal-scale constructors and decimal-to-Numeral conversion remain partial; oblique numeral+noun inflection remains a separate morphology limitation."
     }
   ]
 }

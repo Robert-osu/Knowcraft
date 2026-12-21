@@ -1,3 +1,6 @@
+// TODO(audit 2026-12-21): Несколько морфологических разборов не равны смысловой
+// неоднозначности. Сохранять кандидатов для контекстного разрешения в semantic-core.
+
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};

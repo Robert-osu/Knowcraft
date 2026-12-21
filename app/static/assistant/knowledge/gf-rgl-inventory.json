@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 144,
+  "version": 145,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -4135,7 +4135,7 @@
       "id": "sentence-useqcl-tense-polarity",
       "label": "UseQCl: время и полярность вопроса",
       "status": "partial",
-      "evidence": "Признаки сохраняются в QCl; полный набор временных и аспектуальных сочетаний требует дальнейшей валидации."
+      "evidence": "mkUseQCl normalizes Temp/Pol and propagates them into direct VP predicates, nested QVP predicates (including multi-wh questions), and QCl-level features for existential questions. syntax-generator reads the resulting QCl features for existential copulas and the nested VP features for multi-wh realization. Anteriority remains explicitly unsupported where Russian realization is not licensed."
     },
     {
       "id": "sentence-usercl",
@@ -4945,6 +4945,17 @@
       "summary": "Fixed Phr realization to request vocative rather than nominative; grammar case validation now accepts vocative and phrase realization rejects malformed Phr/Utt/Voc structures. Utterance source categories and phrase composition are covered.",
       "limitations": [
         "Marked vocative forms remain explicitly lexical: мама→мам, папа→пап, друг→друже, Бог→Боже; other nouns use nominative-syncretic address forms rather than guessed vocative endings."
+      ]
+    },
+    {
+      "version": 145,
+      "modules": [
+        "UseQCl",
+        "Multi-wh question tense/polarity"
+      ],
+      "summary": "Fixed a nested feature propagation gap: UseQCl previously attached tense/polarity to QVP wrapper while the realized inner VP remained unchanged. It now merges features into QVP.predicate and rejects incompatible merges.",
+      "limitations": [
+        "Anteriority remains unsupported for constructions whose Russian realization has no licensed anterior form; this package does not promote the full UseQCl mechanism."
       ]
     }
   ]

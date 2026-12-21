@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 183,
+  "version": 184,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5343,6 +5343,20 @@
       "summary": "Added PP complement parsing for verb frames and PP-gap relative-object reconstruction, enabling governed oblique relatives such as в котором/с которым/о котором.",
       "limitations": [
         "PP relative parsing still requires a lexical PP valency frame and an explicit relative-clause subject; ambiguous/multiple PP frames and nested relatives remain partial."
+      ]
+    },
+    {
+      "version": 177,
+      "modules": [
+        "Sentence",
+        "Verb valency",
+        "NP complements",
+        "full-syntactic-parser"
+      ],
+      "summary": "Finite verb-frame parsing now enumerates compatible assignments for NP complements instead of greedily taking the nearest candidate for each frame. It performs bounded recursive assignment search, rejects overlapping token spans, preserves distinct VP analyses for the main finite-clause ranking, and exposes maxComplementCandidates (default 8, hard cap 24).",
+      "limitations": [
+        "The bounded search enumerates NP complement assignments, but VP infinitive, sentential S/QS and AP frame branches are still first-result or locally bounded; adverbial PP attachment remains greedy.",
+        "Legacy wh-question and selected question paths still consume only the best verb-frame candidate. Free word order, ellipsis, broad lexical coverage and unrestricted nested mixed-category composition remain incomplete; full-syntactic-parser stays partial."
       ]
     }
   ]

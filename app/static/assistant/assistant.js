@@ -336,6 +336,20 @@
     return { skipped: true, reason: "handled-by-knowledge-response-pipeline" };
   }, { label: "устаревший обработчик приветствий", minimumCertainty: "medium" });
 
+  function buildArgumentationThreadId(topic) {
+    const normalized = String(topic || "").normalize("NFKC").toLocaleLowerCase()
+      .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().slice(0, 1000);
+    let first = 2166136261;
+    let second = 0x9e3779b9;
+    for (const character of normalized) {
+      const code = character.codePointAt(0);
+      first = Math.imul(first ^ code, 16777619);
+      second = Math.imul(second ^ code, 2246822519);
+    }
+    return (first >>> 0).toString(16).padStart(8, "0")
+      + (second >>> 0).toString(16).padStart(8, "0");
+  }
+
   function reportUnknownLexicalTokens(analysis) {
     const lexical = analysis?.lexical || {};
     const tokens = Array.isArray(lexical.tokens) ? lexical.tokens : [];
@@ -418,6 +432,14 @@
     }
 
     const dialogueContext = root.conversationMemory?.getContext?.(correctedText) || {};
+    const argumentationThreadId = buildArgumentationThreadId(dialogueContext.topic || correctedText);
+    let priorArgumentationHistory = [];
+    try {
+      priorArgumentationHistory = await root.knowledgeService.loadArgumentationHistory(argumentationThreadId, 12);
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Persistent argumentation history unavailable:", error);
+    }
+    if (!isCurrent()) return;
     const liveWorldRequested = isLiveViewCountQuestion(correctedText);
     const liveWorldSnapshot = liveWorldRequested
       ? window.KnowcraftGameAgent?.getVisibleResources?.() || null
@@ -442,6 +464,10 @@
     });
     recordStageTiming("knowledgeSearchTotal", searchStartedAt);
     if (!isCurrent()) return;
+    if (result?.knowledgeAnswer) {
+      result.knowledgeAnswer.argumentationThreadId = argumentationThreadId;
+      result.knowledgeAnswer.argumentationHistory = priorArgumentationHistory;
+    }
 
     const answerFactIds = result?.knowledgeAnswer?.factProvenance || [];
     if (answerFactIds.length && root.knowledgeService?.assessAnswerEvidenceQuality) {
@@ -505,7 +531,7 @@
         const gapResearch = await root.knowledgeService.researchArgumentationGaps(
           argumentationMap, initialGapAnalysis,
           result.knowledgeAnswer.research || (result.knowledgeAnswer.research = { steps: [] }),
-          correctedText, result.knowledgeAnswer
+          correctedText, result.knowledgeAnswer, priorArgumentationHistory
         );
         if (!isCurrent()) return;
         const discoveredFactIds = gapResearch?.addedFactIds || [];
@@ -603,6 +629,37 @@
     }
 
     const answer = result?.knowledgeAnswer || {};
+    if (argumentationThreadId && root.knowledgeService?.saveArgumentationRevision) {
+      try {
+        const snapshot = {
+          responseDecision: responsePlan.decision,
+          responseDecisionReason: responsePlan.reason,
+          answerText: String(responsePlan.answerText || answer.text || ""),
+          answerFactIds: [...(answer.factProvenance || [])],
+          answerPlan: answer.answerPlan || null,
+          epistemicStatus: responsePlan.epistemicStatus || answer.epistemicStatus || "unknown",
+          gapAnalysis: answer.argumentationMap?.gapAnalysis || null,
+          argumentationMap: answer.argumentationMap || null,
+          research: answer.research || null
+        };
+        const persistedRevision = await root.knowledgeService.saveArgumentationRevision(
+          argumentationThreadId, correctedText, snapshot
+        );
+        if (!isCurrent()) return;
+        answer.argumentationPersistence = {
+          status: "saved", threadId: argumentationThreadId,
+          revisionNumber: persistedRevision.revision_number,
+          recordedAt: persistedRevision.recorded_at,
+          loadedPreviousRevisions: priorArgumentationHistory.length
+        };
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Persistent argumentation save failed:", error);
+        answer.argumentationPersistence = {
+          status: "failed", threadId: argumentationThreadId,
+          error: String(error?.message || error)
+        };
+      }
+    }
     updateDiagnostic({
       stage: "response-planned",
       searchMethod: result?.method || null,
@@ -629,7 +686,11 @@
       researchRelationIds: answer.research?.finalRelationIds || [],
       argumentationMap: answer.argumentationMap || null,
       argumentationGaps: answer.argumentationMap?.gapAnalysis || null,
-      argumentationPaths: answer.argumentationMap?.gapAnalysis?.recoveredPaths || []
+      argumentationPaths: answer.argumentationMap?.gapAnalysis?.recoveredPaths || [],
+      argumentationPersistence: answer.argumentationPersistence || null,
+      priorArgumentationRevisions: priorArgumentationHistory.map(item => ({
+        revisionNumber: item.revision_number, question: item.question, recordedAt: item.recorded_at
+      }))
     });
 
     if (responsePlan.decision === "request_unverified_consent") {

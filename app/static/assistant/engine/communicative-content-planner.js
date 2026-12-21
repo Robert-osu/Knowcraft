@@ -147,6 +147,15 @@
     const unverified = answer.unverified === true
       || answer.epistemicStatus === "unverified-dialogue-claim";
     if (!claims.length && !dialogueClaim && !answerPlan.proofTree) return null;
+    if (dialogueClaim && answerPlan.type === "dialogue-claim") {
+      claims.push({
+        kind: "attributed-source-statement",
+        text: answerPlan.sourceText || null,
+        sourceRecordId: answerPlan.sourceRecordId || dialogueClaim.id,
+        sourceType: answerPlan.sourceType || dialogueClaim.source?.type || "dialogue-user-claim",
+        epistemicStatus: "unverified"
+      });
+    }
 
     const verifiedClaimCount = claims.filter(claim =>
       claim.epistemicStatus === "verified" || claim.epistemicStatus === "true"

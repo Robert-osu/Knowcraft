@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 216,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=106",
+  "version": 217,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=107",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1539,6 +1539,10 @@
     {
       "version": 197,
       "summary": "Added bounded relative-adverbial parsing and attachment for common Russian relative adverbs; antecedent typing is heuristic and aggregate mechanism coverage is unchanged."
+    },
+    {
+      "version": 198,
+      "summary": "Subject-relative parsing now supports bounded comma-linked chains sharing one antecedent and fixes synthetic-subject gender lookup; mixed relative chains remain partial and aggregate mechanism coverage is unchanged."
     }
   ],
   "auditCorrections": [

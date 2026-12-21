@@ -591,12 +591,11 @@
       if(!part)continue;
       for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
         const genders=number==="plural"?["masculine"]:["masculine","feminine","neuter"];
-        for(const gender of genders){
-          const features={case:grammaticalCase,number,gender};
-          const form=kind==="active-present"
-            ? inflectDerivedVerbForm(entry,kind,features)
-            : inflectDerivedVerbForm(entry,kind,features);
-          if(form)add(form,{form:"participle",participleForm:kind,case:grammaticalCase,number,...(number==="singular"?{gender}:{})});
+        const animacies=grammaticalCase==="accusative"?[false,true]:[false];
+        for(const gender of genders)for(const animate of animacies){
+          const features={case:grammaticalCase,number,gender,animate};
+          const form=inflectDerivedVerbForm(entry,kind,features);
+          if(form)add(form,{form:"participle",partOfSpeech:"participle",participleForm:kind,case:grammaticalCase,number,...(number==="singular"?{gender}:{}),...(grammaticalCase==="accusative"?{animate}:{})});
         }
       }
       if(kind==="passive-past")for(const gender of ["masculine","feminine","neuter","plural"]){
@@ -606,7 +605,7 @@
     }
     for(const aspect of ["imperfective","perfective"]){
       const form=derived.gerund[aspect];
-      if(form)add(form,{form:"gerund",aspect});
+      if(form)add(form,{form:"gerund",partOfSpeech:"gerund",aspect});
     }
   }
 
@@ -799,6 +798,7 @@
         if(norm(verb(entry,{number,form:"imperative"}))===surface)features.push({number,form:"imperative"});
       }
       if(surface===norm(entry.lemma))features.push({form:"infinitive"});
+      addDerivedVerbForms(entry,(candidate,derivedFeatures)=>{if(norm(candidate)===surface)features.push(derivedFeatures);});
     }
     if(entry.partOfSpeech==="verb"){
       const stressSchema=entryVerbStressSchema(entry);

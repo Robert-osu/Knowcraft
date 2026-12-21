@@ -2240,6 +2240,26 @@ def build_human_evidence_summary(db: Session, target_fact_id: str) -> dict[str, 
     declared_sources: set[str] = set()
     stance_reports: list[dict[str, Any]] = []
     history = []
+    graph_evidence_rows = db.scalars(
+        select(GraphEvidence)
+        .where(GraphEvidence.fact_id == target_fact_id)
+        .order_by(GraphEvidence.recorded_at.asc(), GraphEvidence.id.asc())
+    ).all()
+    graph_evidence_history = []
+    for item in graph_evidence_rows:
+        group = "declared:" + item.independence_group
+        declared_sources.add(group)
+        graph_evidence_history.append({
+            "evidence_id": item.id,
+            "source_group": group,
+            "stance": item.stance,
+            "strength": item.strength,
+            "assessment_status": item.assessment_status,
+            "source": load_json(item.source_json, {}),
+            "details": load_json(item.details_json, {}),
+            "recorded_at": item.recorded_at,
+        })
+
     for item in evidence_rows:
         source = load_json(item.source_json, {})
         assessment = source.get("requirement_assessment", {})
@@ -2297,6 +2317,26 @@ def build_human_evidence_summary(db: Session, target_fact_id: str) -> dict[str, 
             "distinct_declared_source_groups": len(groups),
             "independence": "unverified",
         }
+    accepted_graph = [item for item in graph_evidence_history
+                      if item["assessment_status"] == "accepted"
+                      and item["stance"] in {"supports", "refutes"}]
+    pending_graph = [item for item in graph_evidence_history
+                     if item["assessment_status"] == "pending"
+                     and item["stance"] in {"supports", "refutes"}]
+
+    def classify_graph_conflict(rows: list[dict[str, Any]], prefix: str) -> str | None:
+        stances = {item["stance"] for item in rows}
+        if stances != {"supports", "refutes"}:
+            return None
+        groups = {item["source_group"] for item in rows}
+        return prefix + ("cross_source_conflict" if len(groups) > 1
+                         else "same_group_conflict")
+
+    graph_conflict = (
+        classify_graph_conflict(accepted_graph, "reviewed_")
+        or classify_graph_conflict(pending_graph, "potential_")
+        or "none"
+    )
     substantive_stances = [item for item in stance_reports
                            if item["stance"] in {"supports", "refutes"}]
     stance_values = {item["stance"] for item in substantive_stances}
@@ -2312,7 +2352,9 @@ def build_human_evidence_summary(db: Session, target_fact_id: str) -> dict[str, 
         stance_status = "unknown"
     return {
         "target_fact_id": target_fact_id,
-        "evidence_count": len(evidence_rows),
+        "evidence_count": len(evidence_rows) + len(graph_evidence_history),
+        "human_evidence_count": len(evidence_rows),
+        "graph_evidence_count": len(graph_evidence_history),
         "distinct_declared_source_groups": len(declared_sources),
         "independent_source_count": 0,
         "independence_status": "unverified",
@@ -2320,6 +2362,17 @@ def build_human_evidence_summary(db: Session, target_fact_id: str) -> dict[str, 
             "status": stance_status,
             "reports": stance_reports,
             "distinct_declared_source_groups": len(stance_groups),
+        },
+        "graph_evidence_summary": {
+            "conflict_status": graph_conflict,
+            "accepted_source_groups": len({
+                item["source_group"] for item in accepted_graph
+            }),
+            "pending_source_groups": len({
+                item["source_group"] for item in pending_graph
+            }),
+            "history": graph_evidence_history,
+            "independence_status": "declared_not_independently_verified",
         },
         "requirements": aggregate,
         "history": history,

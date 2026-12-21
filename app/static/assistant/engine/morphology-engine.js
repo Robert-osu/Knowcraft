@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=41";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=42";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -239,7 +239,7 @@
       return short?.[n==="plural"?"plural":g]||null;
     }
     const fullForms=paradigm?.full?.[n==="plural"?"plural":g];
-    const explicit=n==="plural"&&c==="accusative"
+    const explicit=c==="accusative"
       ?fullForms?.[anim?"accusativeAnimate":"accusativeInanimate"]??fullForms?.accusative
       :fullForms?.[c]??paradigm?.[n==="plural"?"plural":g]?.[c];
     if(explicit)return explicit;
@@ -697,7 +697,7 @@
         for(const grammaticalCase of CASES){
           const genders=number==="plural"?["masculine"]:["masculine","feminine","neuter"];
           for(const gender of genders){
-            const animacies=number==="plural"&&grammaticalCase==="accusative"?[false,true]:[false];
+            const animacies=grammaticalCase==="accusative"?[false,true]:[false];
             for(const animate of animacies){
               const value=adjective(entry.lemma,{case:grammaticalCase,number,gender,animate},entry);
               if(value)forms.add(value);
@@ -745,7 +745,7 @@
             const animacies=number==="plural"&&grammaticalCase==="accusative"?[false,true]:[false];
             for(const animate of animacies){
               const candidate=adjective(entry.lemma,{case:grammaticalCase,number,gender,animate},entry);
-              if(candidate===surface)features.push({case:grammaticalCase,number,gender:number==="plural"?null:gender,partOfSpeech:"adjective",...(number==="plural"&&grammaticalCase==="accusative"?{animate}:{})});
+              if(candidate===surface)features.push({case:grammaticalCase,number,gender:number==="plural"?null:gender,partOfSpeech:"adjective",...(grammaticalCase==="accusative"?{animate}:{})});
             }
           }
         }

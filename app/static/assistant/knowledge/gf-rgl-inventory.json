@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 119,
+  "version": 120,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3624,8 +3624,8 @@
     {
       "id": "conditional-mood",
       "label": "Условное наклонение и согласование частей условия",
-      "status": "partial",
-      "evidence": "russian-grammar.js; syntax-generator.js"
+      "status": "implemented",
+      "evidence": "russian-grammar.js propagates conditional mood from TTAnt into VP/QCl, realizes conditional finite predicates with past form + бы, and constructs AdvCl conditions with a normalized past-indicative protasis for non-open types. mkAdvS validates the pair: open conditions allow indicative/imperative/conditional apodoses; hypothetical/counterfactual conditions require past-indicative protasis and conditional apodosis."
     },
     {
       "id": "relative-pronoun-agreement",
@@ -4793,6 +4793,17 @@
       "summary": "Added a dedicated typed Russian noun-valency lexicon with 27 N2 and 3 N3 entries, a validating loader, and getRelationalNoun API that binds frames to morphology lexemes. Added передача and обмен noun lexemes for N3 frames.",
       "limitations": [
         "The new lexicon covers current Knowcraft relational nouns; adding further relational nouns requires an explicit N2/N3 frame. No automatic case/preposition guessing is used."
+      ]
+    },
+    {
+      "version": 131,
+      "modules": [
+        "Conditional mood",
+        "Conditional clause agreement"
+      ],
+      "summary": "Moved conditional protasis normalization into mkAdvCl, made expected protasis/apodosis features explicit, and made mkAdvS reject noncanonical conditional pairs instead of merely annotating mood mismatch. Promoted conditional-mood.",
+      "limitations": [
+        "The rule covers open and past-counterfactual condition types; finer semantic distinctions between hypothetical and counterfactual readings remain lexical/contextual."
       ]
     }
   ]

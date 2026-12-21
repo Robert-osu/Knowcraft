@@ -323,3 +323,12 @@ The two iterative directions are ordered using explicit signals in the current v
 After each query, marginal yield is measured as the count of newly discovered fact IDs, relation IDs, and matched concept IDs. A zero-yield step stops the remaining sequence and records the stop reason. Failed queries are recorded as failures and are not counted as evidence of absence. The planner exposes the selected search priority and early-stop outcome while retaining the complete ordered step history.
 
 The stop rule is deliberately conservative and local: it means only that the just-completed query added no new records or matched concepts to the accessible graph. It does not establish that the topic is exhausted, that a hypothesis is false, or that further external research would be unproductive. No weighted composite score is produced, and the priority heuristic never changes fact status, confidence, or epistemic framing.
+
+
+### Argumentation map and proof trace
+
+Graph-backed answers now carry a bounded `knowcraft.argumentation-map` structure. It contains typed nodes for graph concepts, verified claims, logical operators, hypotheses, and (when evidence-quality records are available) individual evidence records. Edges distinguish subject/object structure, logical proof premises, hypothesis premises, explicit causal premises, alternatives, contradictions, and evidence stance links.
+
+Claim nodes retain their graph fact IDs, verification status, and whether the fact is part of the answer provenance. Hypotheses remain explicitly unverified and link to the verified premise fact IDs that generated them. Evidence nodes preserve assessment status, explicit stance, declared independence group, and their quality profile. A stance edge is classified as support or refutation only when the source record explicitly supplies a recognized stance; missing stance remains contextual rather than inferred.
+
+The map is diagnostic and explanatory: it shows which records and relations the current answer uses and how they connect. It does not convert graph connectivity into proof, establish causality from mere association, upgrade evidence status, or prove that the map covers all available arguments. Node and edge counts are bounded; omitted peripheral structure does not alter answer provenance. The response planner summarizes the map and the assistant exposes it in diagnostics.

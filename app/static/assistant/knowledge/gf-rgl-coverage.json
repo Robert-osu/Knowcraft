@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 228,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=118",
+  "version": 229,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=119",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1587,6 +1587,10 @@
     {
       "version": 209,
       "summary": "Finite predicate adjective alternatives now filter by subject number/gender; full predicative case/paradigm handling and infinitive AP agreement remain incomplete."
+    },
+    {
+      "version": 210,
+      "summary": "Infinitive AP complements may now precede the infinitive under outer-boundary and NP overlap guards; controlled-subject agreement remains incomplete."
     }
   ],
   "auditCorrections": [

@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 57,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=41",
+  "version": 58,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=42",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -99,7 +99,8 @@
       "The parser now composes basic coordinated and adverbial subordinate clauses; complement clauses, relative clauses, nested subordination and punctuation-sensitive segmentation remain partial.",
       "Subordinate-first clause segmentation now uses comma/token spans and correctly offsets syntactic roles; nested clauses and punctuation-free ambiguous boundaries remain partial.",
       "The parser now supports selected VS finite-clause and VV infinitive complements using explicit valency data; full verb valency coverage and control/raising semantics remain partial.",
-      "The syntax parser now handles basic wh-subject, wh-object and wh-adverb questions; prepositional wh expressions, V3 gaps and embedded wh clauses remain partial."
+      "The syntax parser now handles basic wh-subject, wh-object and wh-adverb questions; prepositional wh expressions, V3 gaps and embedded wh clauses remain partial.",
+      "The parser now recognizes common prepositional wh expressions; the full preposition × interrogative case space remains incomplete."
     ]
   },
   "measurement": {
@@ -647,6 +648,16 @@
       "limitations": [
         "Wh-object parsing currently supports V2 gaps only; prepositional wh phrases, V3 gap positions, relative clauses and embedded wh questions remain partial.",
         "The parser currently accepts one initial wh-expression and does not resolve all lexical/discourse ambiguities."
+      ]
+    },
+    {
+      "version": 58,
+      "modules": [
+        "Question / prepositional wh expressions"
+      ],
+      "summary": "Added common preposition+IP question prefixes (с кем, с чем, о ком, о чём, к кому, для кого, в чём, на чём, из чего, от кого) through PrepIP and QuestIAdv. Token spans for the full prefix are retained.",
+      "limitations": [
+        "The map is curated and does not cover every Russian preposition/case combination; multiple wh gaps and embedded prepositional questions remain partial."
       ]
     }
   ]

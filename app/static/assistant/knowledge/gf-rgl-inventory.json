@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 41,
+  "version": 42,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3332,7 +3332,7 @@
       "id": "question-constructions",
       "label": "Общие, специальные и косвенные вопросы",
       "status": "partial",
-      "evidence": "russian-grammar.js; syntax-generator.js"
+      "evidence": "syntax-parser.js and syntax-generator.js: parses wh-subject, wh-object, wh-adverb and common preposition+IP questions; V3 and embedded wh gaps remain incomplete."
     },
     {
       "id": "proper-name-inflection",

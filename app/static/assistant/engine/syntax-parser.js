@@ -293,6 +293,13 @@
     "чем": { lemma: "что", grammaticalCase: "instrumental", role: "object" }
   });
   const WH_ADVERBS = new Set(["где", "куда", "откуда", "когда", "почему", "зачем", "как", "насколько", "докуда"]);
+  const PREPOSITIONAL_WH = Object.freeze({
+    "с кем": ["с", "кто", "instrumental"], "с чем": ["с", "что", "instrumental"],
+    "о ком": ["о", "кто", "prepositional"], "о чем": ["о", "что", "prepositional"],
+    "к кому": ["к", "кто", "dative"], "для кого": ["для", "кто", "genitive"],
+    "в чем": ["в", "что", "prepositional"], "на чем": ["на", "что", "prepositional"],
+    "из чего": ["из", "что", "genitive"], "от кого": ["от", "кто", "genitive"]
+  });
   async function parseWhQuestion(lattice, candidateSets, nps, grammar, morphology, options) {
     const tokens = lattice.tokens, first = normalize(tokens[0]?.normalized || tokens[0]?.surface);
     const questionMark = /[?？]\s*$/u.test(lattice.source || "");
@@ -304,10 +311,17 @@
       const polarity = grammar.mkPolarity("PPos");
       return temp && polarity ? { temp, polarity } : null;
     };
-    if (WH_ADVERBS.has(first)) {
-      const interrogative = grammar.mkIAdv(first);
+    const second = normalize(tokens[1]?.normalized || tokens[1]?.surface);
+    const prepositionalWh = PREPOSITIONAL_WH[first + " " + second];
+    const interrogativeAdverb = prepositionalWh
+      ? grammar.mkPrepIP(grammar.mkPrep(prepositionalWh[0], prepositionalWh[2]),
+          grammar.mkIP(prepositionalWh[1], { grammaticalCase: prepositionalWh[2] }))
+      : WH_ADVERBS.has(first) ? grammar.mkIAdv(first) : null;
+    const whPrefixLength = prepositionalWh ? 2 : 1;
+    if (interrogativeAdverb) {
+      const interrogative = interrogativeAdverb;
       if (!interrogative) return null;
-      for (let verbIndex = 1; verbIndex < tokens.length; verbIndex++) {
+      for (let verbIndex = whPrefixLength; verbIndex < tokens.length; verbIndex++) {
         for (const reading of candidateSets[verbIndex]) {
           if (!finiteVerbReading(reading)) continue;
           const subjects = nps.filter(np => np.grammaticalCase === "nominative")
@@ -322,12 +336,12 @@
             const tense = tenseAndPolarity(reading.features);
             const tree = question && tense ? grammar.mkUseQCl(tense.temp, tense.polarity, question) : null;
             if (!tree) continue;
-            const consumed = new Set([...vpResult.consumed, 0]);
+            const consumed = new Set([...vpResult.consumed, ...Array.from({ length: whPrefixLength }, (_, index) => index)]);
             const unconsumed = tokens.map((_, index) => index).filter(index => !consumed.has(index));
             const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
             return { type: "SyntaxParse", version: 1, status: unconsumed.length ? "partial" : "parsed",
               parses: [{ id: "wh-adverb-" + first, score: consumed.size / tokens.length, tree, surface: surface || null,
-                roles: [{ role: "interrogative-adverb", tokenStart: 0, tokenEnd: 0 },
+                roles: [{ role: "interrogative-adverb", tokenStart: 0, tokenEnd: whPrefixLength - 1 },
                   { role: "subject", tokenStart: subject.start, tokenEnd: subject.end },
                   { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex },
                   ...[...vpResult.consumed].filter(index => index !== verbIndex && (index < subject.start || index > subject.end)).map(index => ({ role: "complement-or-adverbial", tokenStart: index, tokenEnd: index }))],

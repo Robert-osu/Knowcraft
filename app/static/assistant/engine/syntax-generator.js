@@ -631,7 +631,7 @@
           ? question.adverb.category === "PP" ? await grammar.realizePP(question.adverb) : await realizeAdverb(question.adverb)
           : "";
         if (question.adverb && !adverb) return null;
-        const text = ["есть", interrogative, adverb].filter(Boolean).join(" ");
+        const text = [interrogative, adverb, "есть"].filter(Boolean).join(" ");
         return embedded ? text : capitalize(text) + "?";
       }
       if (question.kind === "wh-complement") {
@@ -696,12 +696,14 @@
     if (clause.idiom === "cleft-np") {
       const subjectText = await grammar.realizeNP(clause.subject, "nominative");
       const relative = await realizeRelativeClause(clause.relativeClause, clause.subject.agreement || {});
-      return subjectText && relative ? "это " + subjectText + ", " + relative : null;
+      const text = subjectText && relative ? "это " + subjectText + ", " + relative : null;
+      return text ? (embedded ? text : capitalize(text) + (clause.punctuation || ".")) : null;
     }
     if (clause.idiom === "cleft-adv") {
       const adverb = clause.adverb.category === "PP" ? await grammar.realizePP(clause.adverb) : await realizeAdverb(clause.adverb);
       const sentence = await realizeStructure(clause.sentence, true);
-      return adverb && sentence ? "это " + adverb + ", " + sentence : null;
+      const text = adverb && sentence ? "это " + adverb + ", " + sentence : null;
+      return text ? (embedded ? text : capitalize(text) + (clause.punctuation || ".")) : null;
     }
     if (clause.idiom === "existential") {
       const negative = clause.features?.polarity === "negative";
@@ -714,12 +716,14 @@
         : await root.morphologyEngine?.inflect?.("быть", tense === "future"
           ? { tense: "future", person: 3, number: agreement.number || "singular" }
           : { tense: "past", number: agreement.number || "singular", ...(agreement.number !== "plural" ? { gender: agreement.gender || "masculine" } : {}) });
-      return copula ? copula + " " + noun : null;
+      const text = copula ? copula + " " + noun : null;
+      return text ? (embedded ? text : capitalize(text) + (clause.punctuation || ".")) : null;
     }
     if (clause.idiom === "existential-adverbial") {
       const noun = await grammar.realizeNP(clause.subject, "nominative");
       const adverb = clause.adverb.category === "PP" ? await grammar.realizePP(clause.adverb) : await realizeAdverb(clause.adverb);
-      return noun && adverb ? noun + " " + adverb : null;
+      const text = noun && adverb ? noun + " " + adverb : null;
+      return text ? (embedded ? text : capitalize(text) + (clause.punctuation || ".")) : null;
     }
     if (clause.idiom === "impersonal" || clause.idiom === "generic") {
       const agreement = clause.idiom === "impersonal"

@@ -3586,6 +3586,20 @@
           (group.alternatives || []).some(alternative => alternative.factId === item.alternativeFactId)
           && item.sourceIndependence?.independenceEstablished === false
         ).length,
+        documentedDependencyPairCount: sourceLineageGraph.comparisons.filter(item =>
+          item.relationship === "documented-dependency"
+          && (group.alternatives || []).some(alternative =>
+            [alternative.factId, ...(alternative.supportFactIds || []), ...(alternative.refutationFactIds || [])]
+              .some(factId => factId === item.leftFactId || factId === item.rightFactId)
+          )
+        ).length,
+        sharedDatasetPairCount: sourceLineageGraph.comparisons.filter(item =>
+          item.sharedDatasets?.length
+          && (group.alternatives || []).some(alternative =>
+            [alternative.factId, ...(alternative.supportFactIds || []), ...(alternative.refutationFactIds || [])]
+              .some(factId => factId === item.leftFactId || factId === item.rightFactId)
+          )
+        ).length,
         outcome: groupAssessments.some(item => item.supportFactIds.length || item.refutationFactIds.length)
           ? "reassessed-with-explicit-retrieved-links"
           : "no-explicit-argument-found-in-retrieved-results",

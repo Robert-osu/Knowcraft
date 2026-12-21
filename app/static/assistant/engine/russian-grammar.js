@@ -340,7 +340,7 @@ function numeralAgreement(value){const n=Math.abs(Number(value))%100,last=n%10;r
         const scaleLemma=ORDINAL_LEMMAS[scale];
         if(group===1)return{prefix:"",lemma:scaleLemma};
         const multiplier=ORDINAL_SCALE_MULTIPLIERS[group];
-        return multiplier?{prefix:"",lemma:multiplier+scaleLemma}:null;
+        return multiplier?{prefix:"",compoundPrefix:multiplier,lemma:scaleLemma}:null;
       }
       const scalePhrase=group===1
         ? ordinalScaleNoun(group,scale)
@@ -490,9 +490,11 @@ function mkDet(lemma, options = {}) {
     const modifier=normalize(typeof adverb==="string"?adverb:adverb.text||adverb.lemma||adverb.surface);
     return modifier?node("Card",{...card,surface:modifier+" "+card.surface,modifier}):null;
   }
-  function mkOrd(kind, value, surface = null) {
-    if (!["digits", "numeral", "superlative", "numeral-superlative"].includes(kind) || value == null) return null;
-    return node("Ord", { kind, value: value?.lemma || value?.value || value, surface: surface || (typeof value === "string" ? value : value?.surface || value?.text || null) });
+  function mkOrd(kind,value,surface=null) {
+    if(!["digits","numeral","superlative","numeral-superlative"].includes(kind)||value==null)return null;
+    const raw=value?.value??value,valueText=value?.lemma||raw;
+    const ordinalParts=value?.ordinalParts||(kind==="digits"||kind==="numeral"?renderRussianOrdinalParts(raw):null);
+    return node("Ord",{kind,value:valueText,...(surface?{surface:String(surface)}:{}),ordinalParts:ordinalParts||null});
   }
   function mkOrdDigits(value) { return mkOrd("digits", value); }
   function mkOrdNumeral(value) { return mkOrd("numeral", value); }

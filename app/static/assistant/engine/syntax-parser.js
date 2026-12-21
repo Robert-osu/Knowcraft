@@ -503,10 +503,27 @@
   const WH_ADVERBS = new Set(["где", "куда", "откуда", "когда", "почему", "зачем", "как", "насколько", "докуда"]);
   const PREPOSITIONAL_WH = Object.freeze({
     "с кем": ["с", "кто", "instrumental"], "с чем": ["с", "что", "instrumental"],
+    "с кого": ["с", "кто", "genitive"], "с чего": ["с", "что", "genitive"],
     "о ком": ["о", "кто", "prepositional"], "о чем": ["о", "что", "prepositional"],
-    "к кому": ["к", "кто", "dative"], "для кого": ["для", "кто", "genitive"],
-    "в чем": ["в", "что", "prepositional"], "на чем": ["на", "что", "prepositional"],
-    "из чего": ["из", "что", "genitive"], "от кого": ["от", "кто", "genitive"]
+    "обо что": ["обо", "что", "accusative"],
+    "к кому": ["к", "кто", "dative"], "к чему": ["к", "что", "dative"],
+    "для кого": ["для", "кто", "genitive"], "для чего": ["для", "что", "genitive"],
+    "в кого": ["в", "кто", "accusative"], "в ком": ["в", "кто", "prepositional"],
+    "в чем": ["в", "что", "prepositional"], "во что": ["во", "что", "accusative"],
+    "на кого": ["на", "кто", "accusative"], "на ком": ["на", "кто", "prepositional"],
+    "на чем": ["на", "что", "prepositional"], "на что": ["на", "что", "accusative"],
+    "из кого": ["из", "кто", "genitive"], "из чего": ["из", "что", "genitive"],
+    "от кого": ["от", "кто", "genitive"], "от чего": ["от", "что", "genitive"],
+    "у кого": ["у", "кто", "genitive"], "у чего": ["у", "что", "genitive"],
+    "без кого": ["без", "кто", "genitive"], "без чего": ["без", "что", "genitive"],
+    "по кому": ["по", "кто", "dative"], "по чему": ["по", "что", "dative"],
+    "за кого": ["за", "кто", "accusative"], "за что": ["за", "что", "accusative"],
+    "за кем": ["за", "кто", "instrumental"], "за чем": ["за", "что", "instrumental"],
+    "под кого": ["под", "кто", "accusative"], "под что": ["под", "что", "accusative"],
+    "под кем": ["под", "кто", "instrumental"], "под чем": ["под", "что", "instrumental"],
+    "над кем": ["над", "кто", "instrumental"], "над чем": ["над", "что", "instrumental"],
+    "перед кем": ["перед", "кто", "instrumental"], "перед чем": ["перед", "что", "instrumental"],
+    "между кем": ["между", "кто", "instrumental"], "между чем": ["между", "что", "instrumental"]
   });
   async function parseWhQuestion(lattice, candidateSets, nps, grammar, morphology, options) {
     const tokens = lattice.tokens, first = normalize(tokens[0]?.normalized || tokens[0]?.surface);

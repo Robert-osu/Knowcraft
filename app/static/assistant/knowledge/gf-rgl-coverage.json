@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 133,
+  "version": 134,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 106,
-      "partial": 36,
+      "implemented": 107,
+      "partial": 35,
       "missing": 0,
-      "weightedPercent": 87.32
+      "weightedPercent": 87.68
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1211,6 +1211,10 @@
     {
       "version": 125,
       "summary": "Promoted demonstrative determiner realization after adding validated paradigms for этот/тот; mechanism ratio now 106/142."
+    },
+    {
+      "version": 126,
+      "summary": "Promoted preposition government after every StructuralRus preposition received an explicit correct case strategy and shared validation/allomorphy; mechanism ratio now 107/142."
     }
   ]
 }

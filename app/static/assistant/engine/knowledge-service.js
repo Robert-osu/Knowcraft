@@ -3201,7 +3201,7 @@
     }
     const steps = [];
     const discoveredFacts = new Map();
-    const maxQueries = Math.min(8, Math.max(1, Number(options.maxQueries) || 6));
+    const maxQueries = Math.min(8, Math.max(1, Number(options.maxQueries) || 8));
     const queryGraph = async query => {
       const response = await fetch("/api/knowledge-graph/query", {
         method: "POST", credentials: "same-origin",
@@ -3216,7 +3216,7 @@
       return Array.isArray(value) ? value : value ? [value] : [];
     }).map(String))];
     const alternatives = (argumentation.alternativeExplanations || []).flatMap(group =>
-      (group.alternatives || []).map(item => ({ ...item, effectEventId: group.effectEventId }))
+      (group.alternatives || []).map(item => Object.assign(item, { effectEventId: group.effectEventId }))
     );
     for (const group of planGroups) {
       const queries = [...new Set((group.searchQueries || []).map(value => String(value || "").trim()).filter(Boolean))]
@@ -3249,7 +3249,7 @@
     };
     const assessments = [];
     for (const alternative of alternatives) {
-      const support = [], refutation = [], related = [];
+      const support = [...(alternative.supportFactIds || [])], refutation = [...(alternative.refutationFactIds || [])], related = [];
       for (const fact of discoveredFacts.values()) {
         if (fact.id === alternative.factId) continue;
         const supports = extractReferences(fact, evidenceFields.support);
@@ -3269,8 +3269,8 @@
       assessments.push({
         alternativeFactId: alternative.factId,
         status,
-        supportFactIds: support,
-        refutationFactIds: refutation,
+        supportFactIds: [...new Set(support)],
+        refutationFactIds: [...new Set(refutation)],
         relatedFactIds: related,
         searchedFactCount: discoveredFacts.size,
         note: "Поддержка и опровержение засчитываются только при явной ссылке найденного факта на ID причинного утверждения. Тематическая близость не является аргументом."

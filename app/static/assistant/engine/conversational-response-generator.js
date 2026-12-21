@@ -474,13 +474,29 @@
         const explicitCausalClaims = selected.filter(item =>
           item.fact.predicate === "causes"
           && relationDefinitions.causes?.meaning === "causal_relation"
-        ).map(item => ({
-          factId: item.fact.id,
-          causeEventId: item.fact.subject.id,
-          effectEventId: item.fact.object.id,
-          status: "verified-explicit-causal-claim",
-          proofContract: relationDefinitions.causes?.proofContract || null
-        }));
+        ).map(item => {
+          const contract = relationDefinitions.causes?.proofContract || {};
+          const causeFactId = item.fact.subject?.[contract.subjectMetadataField];
+          const effectFactId = item.fact.object?.[contract.objectMetadataField];
+          const causeFact = factRecords.find(record => record.fact.id === causeFactId);
+          const effectFact = factRecords.find(record => record.fact.id === effectFactId);
+          const eventFactsVerified = contract.requiresVerifiedEventFacts !== true
+            || Boolean(causeFact && effectFact
+              && (!contract.eventFactSubjectMustMatchEventNode
+                || (causeFact.fact.subject?.id === item.fact.subject.id
+                  && effectFact.fact.subject?.id === item.fact.object.id)));
+          return {
+            factId: item.fact.id,
+            causeEventId: item.fact.subject.id,
+            effectEventId: item.fact.object.id,
+            causeEventFactId: causeFactId || null,
+            effectEventFactId: effectFactId || null,
+            status: eventFactsVerified
+              ? "verified-explicit-causal-chain"
+              : "causal-relation-recorded-event-proof-incomplete",
+            proofContract: contract
+          };
+        });
         const argumentation = {
           schema: "knowcraft.dialogue-argument-structure",
           version: 1,
@@ -507,7 +523,8 @@
             refutationCount: argumentEdges.filter(edge => edge.type === "explicit-refutation").length,
             contradictionCount: argumentEdges.filter(edge => edge.type === "explicit-contradiction").length,
             competingValueCount: argumentEdges.filter(edge => edge.type === "competing-values").length,
-            causalCount: explicitCausalClaims.length,
+            causalCount: verifiedCausalCount,
+            incompleteCausalCount,
             contextLinkCount: argumentEdges.filter(edge => edge.type === "shared-concept-context").length
           }
         };
@@ -517,9 +534,16 @@
           ? "Связь между утверждениями здесь структурная: " + primaryLink.interpretation
             + " («" + primaryLink.sharedConcept + "»); это само по себе не доказывает причинность или логическое следование."
           : "";
-        const causalText = argumentation.explicitCausalClaims.length
-          ? " В найденных сведениях есть явно записанное причинное утверждение, но оно не выводится из общей сущности."
-          : "";
+        const verifiedCausalCount = argumentation.explicitCausalClaims.filter(item =>
+          item.status === "verified-explicit-causal-chain"
+        ).length;
+        const incompleteCausalCount = argumentation.explicitCausalClaims.length - verifiedCausalCount;
+        const causalText = verifiedCausalCount
+          ? " В найденных сведениях есть " + verifiedCausalCount
+            + " явно записанная причинная связь с проверенными фактами событий."
+          : incompleteCausalCount
+            ? " Найдено причинное отношение, но подтверждающие факты самих событий неполны."
+            : "";
         const argumentSummary = [];
         if (argumentation.summary.supportCount) argumentSummary.push(
           "есть " + argumentation.summary.supportCount + " явная связь поддержки"

@@ -1,5 +1,5 @@
 {
-  "version": 26,
+  "version": 27,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -1176,6 +1176,31 @@
           "imperative": {
             "singular": "спрашивай",
             "plural": "спрашивайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "иметь",
+      "partOfSpeech": "verb",
+      "aspect": "imperfective",
+      "paradigm": {
+        "verb": {
+          "infinitive": "иметь",
+          "aspect": "imperfective",
+          "present": {
+            "1-singular": "имею",
+            "2-singular": "имеешь",
+            "3-singular": "имеет",
+            "1-plural": "имеем",
+            "2-plural": "имеете",
+            "3-plural": "имеют"
+          },
+          "past": {
+            "masculine": "имел",
+            "feminine": "имела",
+            "neuter": "имело",
+            "plural": "имели"
           }
         }
       }

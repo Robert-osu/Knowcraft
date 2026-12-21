@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 92,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=79",
+  "version": 93,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=80",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 329,
-      "partial": 20,
+      "implemented": 333,
+      "partial": 16,
       "missing": 0,
-      "weightedPercent": 97.13
+      "weightedPercent": 97.71
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 329,
-    "partial": 20,
+    "implemented": 333,
+    "partial": 16,
     "missing": 0,
-    "weightedPercent": 97.13
+    "weightedPercent": 97.71
   },
   "modules": {
     "total": 15,
@@ -917,6 +917,14 @@
         "Verb"
       ],
       "summary": "Completed the simple clause slash, adverbial slash modifier, prepositional slash, and Russian reflexive passive bridges. Nested sentence-complement slash remains partial."
+    },
+    {
+      "version": 93,
+      "modules": [
+        "Structural",
+        "Morphology / Verb"
+      ],
+      "summary": "Completed can/can-know/want/have structural verb bridges; added the missing explicit imperfective paradigm for иметь and versioned the morphology lexicon."
     }
   ]
 }

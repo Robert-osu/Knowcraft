@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 75,
+  "version": 76,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -2487,15 +2487,17 @@
           "kind": "fun",
           "name": "can8know_VV",
           "signature": "VV",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural VV maps to уметь, which has an explicit imperfective verb paradigm in the morphology lexicon; the finite/infinitive realization path is now supported."
         },
         {
           "kind": "fun",
           "name": "can_VV",
           "signature": "VV",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural VV maps to мочь, which has explicit present and past forms and imperfective future support in the morphology engine."
         },
         {
           "kind": "fun",
@@ -2938,8 +2940,9 @@
           "kind": "fun",
           "name": "want_VV",
           "signature": "VV",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "The structural VV maps to хотеть, whose special khotet6 paradigm and derivatives are registered in the morphology lexicon."
         },
         {
           "kind": "fun",
@@ -3145,8 +3148,9 @@
           "kind": "fun",
           "name": "have_V2",
           "signature": "V2",
-          "status": "partial",
-          "method": "mkStructuralWord"
+          "status": "implemented",
+          "method": "mkStructuralWord",
+          "evidence": "Added an explicit imperfective paradigm for иметь (all six present forms, four past forms and infinitive); V2 object government remains accusative."
         },
         {
           "kind": "fun",

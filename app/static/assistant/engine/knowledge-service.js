@@ -1168,21 +1168,72 @@
 
   async function retrieveGraphCandidates(question, knowledge) {
     if (typeof fetch !== "function") return null;
-    try {
-      const rawQuestion = String(question || "");
-      const normalized = rawQuestion.toLocaleLowerCase("ru").replace(/ё/g, "е");
-      const identityQuestion = /(?:кто\s+ты|кто\s+такая|кто\s+такой|твоя\s+роль|твоя\s+задача)/u.test(normalized);
-      const graphQuery = identityQuestion ? rawQuestion + " Комплекс" : rawQuestion;
+    const requestGraph = async query => {
       const response = await fetch("/api/knowledge-graph/query", {
         method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          query: graphQuery, limit: 60, depth: 2, include_unverified: false
-        })
+        body: JSON.stringify({ query, limit: 60, depth: 2, include_unverified: false })
       });
       if (!response.ok) throw new Error("Knowledge graph query failed: " + response.status);
-      const graph = await response.json();
-      return { graph, matchedNodeIds: (graph.matched_nodes || []).map(node => node.id) };
+      return response.json();
+    };
+    try {
+      const rawQuestion = String(question || "").trim();
+      const normalized = rawQuestion.toLocaleLowerCase("ru").replace(/ё/g, "е");
+      const identityQuestion = /(?:кто\s+ты|кто\s+такая|кто\s+такой|твоя\s+роль|твоя\s+задача)/u.test(normalized);
+      const graphQuery = identityQuestion ? rawQuestion + " Комплекс" : rawQuestion;
+      const graph = await requestGraph(graphQuery);
+      const matchedNodes = Array.isArray(graph.matched_nodes) ? graph.matched_nodes : [];
+      const focusNames = [...new Set(matchedNodes
+        .map(node => String(node.name || "").trim())
+        .filter(Boolean))].slice(0, 4);
+      let research = {
+        attempted: false,
+        queryCount: 1,
+        focusNodeIds: matchedNodes.map(node => node.id).filter(Boolean),
+        addedFactCount: 0,
+        addedRelationCount: 0
+      };
+      if (focusNames.length) {
+        research.attempted = true;
+        const focusedQuery = [
+          ...focusNames,
+          "подтверждающие и опровергающие свидетельства",
+          "источники и происхождение",
+          "метод получения и дата"
+        ].join(" ");
+        try {
+          const additional = await requestGraph(focusedQuery);
+          research.queryCount += 1;
+          const mergeRecords = (primary, secondary, key) => {
+            const records = new Map();
+            for (const item of [...(Array.isArray(primary) ? primary : []),
+              ...(Array.isArray(secondary) ? secondary : [])]) {
+              const id = item && item[key];
+              if (id) records.set(id, item);
+            }
+            return [...records.values()];
+          };
+          const originalFactCount = (graph.facts || []).length;
+          const originalRelationCount = (graph.relations || []).length;
+          graph.nodes = mergeRecords(graph.nodes, additional.nodes, "id");
+          graph.facts = mergeRecords(graph.facts, additional.facts, "id");
+          graph.relations = mergeRecords(graph.relations, additional.relations, "id");
+          graph.matched_nodes = mergeRecords(graph.matched_nodes, additional.matched_nodes, "id");
+          research.addedFactCount = Math.max(0, graph.facts.length - originalFactCount);
+          research.addedRelationCount = Math.max(0, graph.relations.length - originalRelationCount);
+          research.additionalMatchedNodeIds = (additional.matched_nodes || [])
+            .map(node => node.id).filter(Boolean);
+        } catch (error) {
+          console.warn("[Knowcraft assistant] Focused evidence research unavailable:", error);
+          research.error = "focused-retrieval-unavailable";
+        }
+      }
+      return {
+        graph,
+        matchedNodeIds: (graph.matched_nodes || []).map(node => node.id),
+        research
+      };
     } catch (error) {
       console.warn("[Knowcraft assistant] Knowledge graph retrieval unavailable.", error);
       reportDegraded(error, "knowledge-graph-retrieval");

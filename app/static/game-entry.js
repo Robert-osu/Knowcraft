@@ -66,7 +66,7 @@
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
   versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=concept-comparison-removed-1");
-  versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=disabled-canned-replies-1");
+  versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=legacy-disabled-2");
   versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=gf-comparison-1");
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=content-first-4");
@@ -74,7 +74,7 @@
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-4");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
-  versionedScripts.push("/static/assistant/assistant.js?v=gf-api-ready-1");
+  versionedScripts.push("/static/assistant/assistant.js?v=gf-bootstrap-fix-2");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-2");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

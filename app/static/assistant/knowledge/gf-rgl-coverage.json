@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 121,
+  "version": 122,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 89,
-      "partial": 53,
+      "implemented": 90,
+      "partial": 52,
       "missing": 0,
-      "weightedPercent": 81.34
+      "weightedPercent": 81.69
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1158,6 +1158,10 @@
     {
       "version": 117,
       "summary": "Promoted adjective-derived adverb constructions after explicit lexical licensing and exclusion of participial short forms; mechanism ratio now 89/142."
+    },
+    {
+      "version": 118,
+      "summary": "Promoted coordination agreement after shared conjunction normalization and validated ConjVP support; mechanism ratio now 90/142."
     }
   ]
 }

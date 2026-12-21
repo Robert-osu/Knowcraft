@@ -590,14 +590,17 @@
     const rp = relativeClause.relativePronoun;
     const lemma = rp?.lemma || "который";
     const relativeCase = rp?.preposition?.grammaticalCase || objectFrame?.case || relativeClause.relativeCase || "nominative";
-    const pronoun = relativeClause.kind === "relative-adverbial"
+    const sentenceRelativeForms={nominative:"что",genitive:"чего",dative:"чему",accusative:"что",instrumental:"чем",prepositional:"чём"};
+    const pronoun=relativeClause.kind==="relative-adverbial"
       ? relativeClause.adverb
-      : await root.morphologyEngine?.inflect?.(lemma, {
-        partOfSpeech: "adjective", case: relativeCase,
-        number: antecedentAgreement.number || "singular",
-        gender: antecedentAgreement.gender || "masculine",
-        animate: antecedentAgreement.animacy === "animate" || antecedentAgreement.animate === true
-      });
+      : antecedentAgreement.antecedentType==="sentence"
+        ? sentenceRelativeForms[relativeCase]||null
+        : await root.morphologyEngine?.inflect?.(lemma,{
+          partOfSpeech:"adjective",case:relativeCase,
+          number:antecedentAgreement.number||"singular",
+          gender:antecedentAgreement.gender||"masculine",
+          animate:antecedentAgreement.animacy==="animate"||antecedentAgreement.animate===true
+        });
     if (!pronoun) return null;
     let relativePrefix = "";
     if (rp?.prefix && rp?.preposition) {
@@ -901,7 +904,7 @@
       for (const modifier of initialModifiers) sentence = modifier.text + (modifier.comma ? ", " : " ") + sentence;
       for (const modifier of finalModifiers) sentence += (modifier.comma ? ", " : " ") + modifier.text;
       if(structure.relativeSentence){
-        const relative=await realizeRelativeClause(structure.relativeSentence.relativeClause,{gender:"neuter",number:"singular"});
+        const relative=await realizeRelativeClause(structure.relativeSentence.relativeClause,{gender:"neuter",number:"singular",antecedentType:"sentence"});
         if(!relative)return null;
         sentence+=", "+relative;
       }

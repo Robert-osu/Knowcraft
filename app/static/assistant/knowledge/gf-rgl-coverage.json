@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 54,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=39",
+  "version": 55,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=40",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -97,7 +97,8 @@
       "The local parser now supports basic postverbal nominative subjects and gender alternatives for first/second-person past forms; long-distance free word order remains partial.",
       "Syntax parsing now preserves lexical verb aspect/voice and avoids assigning arbitrary gender to я/ты outside past-tense agreement.",
       "The parser now composes basic coordinated and adverbial subordinate clauses; complement clauses, relative clauses, nested subordination and punctuation-sensitive segmentation remain partial.",
-      "Subordinate-first clause segmentation now uses comma/token spans and correctly offsets syntactic roles; nested clauses and punctuation-free ambiguous boundaries remain partial."
+      "Subordinate-first clause segmentation now uses comma/token spans and correctly offsets syntactic roles; nested clauses and punctuation-free ambiguous boundaries remain partial.",
+      "The parser now supports selected VS finite-clause and VV infinitive complements using explicit valency data; full verb valency coverage and control/raising semantics remain partial."
     ]
   },
   "measurement": {
@@ -612,6 +613,19 @@
       "limitations": [
         "Subordinate-first segmentation without a comma uses a conservative finite-verb boundary and can leave postverbal material unattached.",
         "Nested and complement clauses are not yet parsed recursively; punctuation and discourse attachment remain partial."
+      ]
+    },
+    {
+      "version": 55,
+      "modules": [
+        "Verb / VS and VV valency",
+        "Syntax parser / embedded finite and infinitival complements",
+        "Lexicon / high-frequency clause-taking verbs"
+      ],
+      "summary": "Expanded verb valency with VS frames for знать/думать/говорить/понимать/сказать and VV frames for хотеть/мочь. The parser now recursively consumes finite S/QS complements and builds nested infinitival VPs with their own NP frames. Added explicit lexical paradigms for high-frequency verbs and common nouns to make these paths reachable from morphology analysis.",
+      "limitations": [
+        "Only listed verb frames are available; lexical valency remains a small curated subset of Russian.",
+        "Nested complement recursion is bounded; complex multiple-object infinitives, control/raising distinctions and indirect speech remain partial."
       ]
     }
   ]

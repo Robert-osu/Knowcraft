@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.russian-verb-valency",
-  "version": 1,
+  "version": 2,
   "language": "ru",
   "source": {
     "model": "Grammatical Framework Resource Grammar Library",
@@ -155,6 +155,105 @@
           "case": "prepositional"
         }
       ]
+    },
+    {
+      "lemma": "читать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "case": "accusative",
+          "role": "object"
+        }
+      ]
+    },
+    {
+      "lemma": "знать",
+      "category": "VS",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "category": "S",
+          "role": "proposition",
+          "conjunction": "что"
+        }
+      ]
+    },
+    {
+      "lemma": "думать",
+      "category": "VS",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "category": "S",
+          "role": "proposition",
+          "conjunction": "что"
+        }
+      ]
+    },
+    {
+      "lemma": "говорить",
+      "category": "VS",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "category": "S",
+          "role": "proposition",
+          "conjunction": "что"
+        }
+      ]
+    },
+    {
+      "lemma": "понимать",
+      "category": "VS",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "category": "S",
+          "role": "proposition",
+          "conjunction": "что"
+        }
+      ]
+    },
+    {
+      "lemma": "сказать",
+      "category": "VS",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "category": "S",
+          "role": "proposition",
+          "conjunction": "что"
+        }
+      ]
+    },
+    {
+      "lemma": "хотеть",
+      "category": "VV",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "category": "VP",
+          "role": "action"
+        }
+      ]
+    },
+    {
+      "lemma": "мочь",
+      "category": "VV",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "category": "VP",
+          "role": "ability"
+        }
+      ]
+    },
+    {
+      "lemma": "прийти",
+      "category": "V",
+      "aspect": "perfective",
+      "complements": []
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "version": 23,
+  "version": 24,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -877,6 +877,254 @@
           }
         }
       }
+    },
+    {
+      "lemma": "читать",
+      "partOfSpeech": "verb",
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "infinitive": "читать",
+          "present": {
+            "1-singular": "читаю",
+            "2-singular": "читаешь",
+            "3-singular": "читает",
+            "1-plural": "читаем",
+            "2-plural": "читаете",
+            "3-plural": "читают"
+          },
+          "past": {
+            "masculine": "читал",
+            "feminine": "читала",
+            "neuter": "читало",
+            "plural": "читали"
+          },
+          "imperative": {
+            "singular": "читай",
+            "plural": "читайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "знать",
+      "partOfSpeech": "verb",
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "infinitive": "знать",
+          "present": {
+            "1-singular": "знаю",
+            "2-singular": "знаешь",
+            "3-singular": "знает",
+            "1-plural": "знаем",
+            "2-plural": "знаете",
+            "3-plural": "знают"
+          },
+          "past": {
+            "masculine": "знал",
+            "feminine": "знала",
+            "neuter": "знало",
+            "plural": "знали"
+          },
+          "imperative": {
+            "singular": "знай",
+            "plural": "знайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "думать",
+      "partOfSpeech": "verb",
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "infinitive": "думать",
+          "present": {
+            "1-singular": "думаю",
+            "2-singular": "думаешь",
+            "3-singular": "думает",
+            "1-plural": "думаем",
+            "2-plural": "думаете",
+            "3-plural": "думают"
+          },
+          "past": {
+            "masculine": "думал",
+            "feminine": "думала",
+            "neuter": "думало",
+            "plural": "думали"
+          },
+          "imperative": {
+            "singular": "думай",
+            "plural": "думайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "говорить",
+      "partOfSpeech": "verb",
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "infinitive": "говорить",
+          "present": {
+            "1-singular": "говорю",
+            "2-singular": "говоришь",
+            "3-singular": "говорит",
+            "1-plural": "говорим",
+            "2-plural": "говорите",
+            "3-plural": "говорят"
+          },
+          "past": {
+            "masculine": "говорил",
+            "feminine": "говорила",
+            "neuter": "говорило",
+            "plural": "говорили"
+          },
+          "imperative": {
+            "singular": "говори",
+            "plural": "говорите"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "понимать",
+      "partOfSpeech": "verb",
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "infinitive": "понимать",
+          "present": {
+            "1-singular": "понимаю",
+            "2-singular": "понимаешь",
+            "3-singular": "понимает",
+            "1-plural": "понимаем",
+            "2-plural": "понимаете",
+            "3-plural": "понимают"
+          },
+          "past": {
+            "masculine": "понимал",
+            "feminine": "понимала",
+            "neuter": "понимало",
+            "plural": "понимали"
+          },
+          "imperative": {
+            "singular": "понимай",
+            "plural": "понимайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "сказать",
+      "partOfSpeech": "verb",
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "perfective",
+          "infinitive": "сказать",
+          "future": {
+            "1-singular": "скажу",
+            "2-singular": "скажешь",
+            "3-singular": "скажет",
+            "1-plural": "скажем",
+            "2-plural": "скажете",
+            "3-plural": "скажут"
+          },
+          "past": {
+            "masculine": "сказал",
+            "feminine": "сказала",
+            "neuter": "сказало",
+            "plural": "сказали"
+          },
+          "imperative": {
+            "singular": "скажи",
+            "plural": "скажите"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "мочь",
+      "partOfSpeech": "verb",
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "infinitive": "мочь",
+          "present": {
+            "1-singular": "могу",
+            "2-singular": "можешь",
+            "3-singular": "может",
+            "1-plural": "можем",
+            "2-plural": "можете",
+            "3-plural": "могут"
+          },
+          "past": {
+            "masculine": "мог",
+            "feminine": "могла",
+            "neuter": "могло",
+            "plural": "могли"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "прийти",
+      "partOfSpeech": "verb",
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "perfective",
+          "infinitive": "прийти",
+          "future": {
+            "1-singular": "приду",
+            "2-singular": "придёшь",
+            "3-singular": "придёт",
+            "1-plural": "придём",
+            "2-plural": "придёте",
+            "3-plural": "придут"
+          },
+          "past": {
+            "masculine": "пришёл",
+            "feminine": "пришла",
+            "neuter": "пришло",
+            "plural": "пришли"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "книга",
+      "partOfSpeech": "noun",
+      "category": "general",
+      "gender": "feminine",
+      "nounClass": "feminine-a",
+      "animate": false
+    },
+    {
+      "lemma": "студент",
+      "partOfSpeech": "noun",
+      "category": "general",
+      "gender": "masculine",
+      "nounClass": "masculine-hard",
+      "animate": true
+    },
+    {
+      "lemma": "письмо",
+      "partOfSpeech": "noun",
+      "category": "general",
+      "gender": "neuter",
+      "nounClass": "neuter-o",
+      "animate": false
     }
   ],
   "morphologySchema": {

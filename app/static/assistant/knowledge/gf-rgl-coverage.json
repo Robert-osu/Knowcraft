@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 185,
+  "version": 186,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 135,
-      "partial": 7,
+      "implemented": 136,
+      "partial": 6,
       "missing": 0,
-      "weightedPercent": 97.54
+      "weightedPercent": 97.89
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1432,6 +1432,10 @@
     {
       "version": 170,
       "summary": "Promoted verb conjugation classes after covering types 1–16 and all six GF special paradigms; mechanism ratio now 135/142."
+    },
+    {
+      "version": 171,
+      "summary": "Promoted verb stem alternations after all current verb lexemes had explicit present/future and past paradigms/principal parts or GF special-class data; mechanism ratio now 136/142."
     }
   ]
 }

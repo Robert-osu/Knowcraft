@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 196,
+  "version": 197,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=89",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -137,7 +137,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 74,
       "lexiconEntries": 175,
-      "lexiconVersion": 59,
+      "lexiconVersion": 60,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -1455,6 +1455,10 @@
     {
       "version": 178,
       "summary": "Finite VP parsing now enumerates bounded alternatives for optional adverbs and prepositional adverbials; full-syntactic-parser remains partial and the overall mechanism ratio is unchanged. Adjunct variants are interleaved across complement assignments to preserve distinct NP-frame alternatives within the shared result cap."
+    },
+    {
+      "version": 179,
+      "summary": "Added validated stress-schema metadata to ten source-matched nouns and exposed stress position in morphological analysis; noun-stress-patterns remains partial, overall ratio unchanged."
     }
   ],
   "auditCorrections": [

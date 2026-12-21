@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "language": "ru",
   "purpose": "Ручной регрессионный набор для проверки написания. Поле expected — результат коррекции текста, а не команда для выполнения.",
   "cases": [
@@ -197,6 +197,22 @@
       "expected": "Я хочу изучать минералогию.",
       "kind": "no-change",
       "category": "rare-vocabulary"
+    },
+    {
+      "id": "preserve-rare-valid-imperative-eat",
+      "input": "скушай рыбку",
+      "expected": "скушай рыбку",
+      "kind": "no-change",
+      "category": "lexical-preservation",
+      "note": "Не заменять корректное, хотя и менее частотное «скушай» на созвучное «слушай»: автокоррекция обязана сохранять намерение."
+    },
+    {
+      "id": "preserve-valid-past-eat",
+      "input": "скушал рыбку",
+      "expected": "скушал рыбку",
+      "kind": "no-change",
+      "category": "lexical-preservation",
+      "note": "Корректная словоформа не должна грубо заменяться более частотной лексемой."
     }
   ],
   "morphologyCases": [

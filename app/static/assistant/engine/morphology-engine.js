@@ -550,6 +550,7 @@
     const explicit=pp.derivatives||{};
     const reflexive=Boolean(entry.reflexive||/ся$|сь$/u.test(entry.lemma));
     const special=pp.specialClass;
+    const aspect=entry.paradigm?.verb?.aspect||entry.paradigm?.aspect||entry.aspect||"unknown";
     const derived={activePresent:null,activePast:null,passivePresent:null,passivePast:null,gerund:{imperfective:null,perfective:null}};
     if(explicit.activePresentLemma){
       derived.activePresent={lemma:explicit.activePresentLemma,reflexive};

@@ -51,6 +51,12 @@ Resolved standalone greetings now receive the semantic action `generate_communic
 
 This remains a narrow vertical slice, not an open-ended dialogue generator. It now has separate content-selection and grammatical-realization modules, keeping semantic selection out of the utterance planner and wording out of the orchestration layer. Broader response-content selection still requires graph-backed communicative knowledge and richer dialogue-state reasoning. Unsupported communicative acts remain explicit coverage gaps rather than falling back to fixed phrases.
 
+## Structured knowledge-response content plan
+
+The semantic question route now creates a typed communicative content plan after knowledge retrieval and before the disclosure decision is delivered. The plan preserves the semantic question intent, dialogue context, proposition/assertion references, proof-tree evidence, fact provenance, epistemic status, and validation metadata. It distinguishes graph-grounded proposition sets from source-fact references and attributed unverified dialogue claims. It does not copy or invent answer wording, and it does not replace the knowledge service's retrieval or verification logic.
+
+The response planner carries this content plan alongside its existing disclosure decision. This is an intermediate architectural step: the current knowledge service may still realize candidate answer text before the content plan is built. Moving all factual surface realization after content planning remains unfinished.
+
 ## Connected knowledge-answer route
 
 The question path is now wired in this order:

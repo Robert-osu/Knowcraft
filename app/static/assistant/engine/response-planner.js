@@ -178,6 +178,26 @@
     const missing = [...new Set((evidenceQuality.missingInformation || [])
       .map(item => missingLabels[item.kind]).filter(Boolean))];
     if (missing.length) parts.push("чего не хватает: " + missing.join(", "));
+    const argumentationMap = evidenceQuality.argumentationMap;
+    if (argumentationMap?.schema === "knowcraft.argumentation-map") {
+      const mapNodes = argumentationMap.nodes || [];
+      const mapEdges = argumentationMap.edges || [];
+      const counts = mapNodes.reduce((result, node) => {
+        result[node.type] = (result[node.type] || 0) + 1;
+        return result;
+      }, {});
+      const edgeCounts = mapEdges.reduce((result, edge) => {
+        result[edge.type] = (result[edge.type] || 0) + 1;
+        return result;
+      }, {});
+      parts.push("карта аргументации связывает " + (counts.claim || 0)
+        + " утверждений, " + (counts.evidence || 0) + " свидетельств и "
+        + (counts.hypothesis || 0) + " гипотез; зафиксировано "
+        + (edgeCounts.premise || 0) + " связей-оснований, "
+        + ((edgeCounts.support || 0) + (edgeCounts.refutation || 0))
+        + " явных связей поддержки или опровержения и "
+        + (edgeCounts.contradiction || 0) + " связей противоречия");
+    }
     if (evidenceQuality.research?.attempted) {
       const steps = Array.isArray(evidenceQuality.research.steps)
         ? evidenceQuality.research.steps : [];

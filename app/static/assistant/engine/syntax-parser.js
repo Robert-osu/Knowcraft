@@ -349,23 +349,26 @@
       if(frame.category==="PP"){
         const requiredCase=frame.case||"prepositional";
         const expectedValues=(Array.isArray(frame.preposition)?frame.preposition:[frame.preposition]).filter(Boolean).map(normalize);
-        const selected=nps.filter(np=>np.grammaticalCase===requiredCase
+        const choices=nps.filter(np=>np.grammaticalCase===requiredCase
           &&np.start>0
           &&![...consumed].some(tokenIndex=>overlaps(np,tokenIndex,tokenIndex))
           &&(!subject||!overlaps(np,subject.start,subject.end)))
-          .find(np=>{
+          .filter(np=>{
             const prep=normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface);
             const allowed=PREPOSITIONS[prep]||[];
             const allomorph=expectedValues.includes("в")&&prep==="во"||expectedValues.includes("с")&&prep==="со"||expectedValues.includes("о")&&prep==="об";
             return allowed.includes(requiredCase)&&(!expectedValues.length||expectedValues.includes(prep)||allomorph);
-          });
-        if(!selected)return;
-        const prepText=String(tokens[selected.start-1]?.surface||tokens[selected.start-1]?.normalized||"");
-        const prep=grammar.mkPrep(prepText,requiredCase),pp=prep&&grammar.mkPP(prep,selected.tree);
-        if(!pp)return;
-        const nextConsumed=new Set(consumed);nextConsumed.add(selected.start-1);
-        for(let index=selected.start;index<=selected.end;index++)nextConsumed.add(index);
-        await expand(frameIndex+1,[...complements,pp],nextConsumed);
+          })
+          .sort((left,right)=>Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex)||right.score-left.score);
+        for(const selected of choices){
+          const prepText=String(tokens[selected.start-1]?.surface||tokens[selected.start-1]?.normalized||"");
+          const prep=grammar.mkPrep(prepText,requiredCase),pp=prep&&grammar.mkPP(prep,selected.tree);
+          if(!pp)continue;
+          const nextConsumed=new Set(consumed);nextConsumed.add(selected.start-1);
+          for(let index=selected.start;index<=selected.end;index++)nextConsumed.add(index);
+          await expand(frameIndex+1,[...complements,pp],nextConsumed);
+          if(resultGroups.length>=maxCandidates)return;
+        }
         return;
       }
       if (frame.category === "VP") {

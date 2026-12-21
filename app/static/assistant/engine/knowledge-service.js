@@ -1593,7 +1593,8 @@
               }
             },
             knowledgeEvidence: {
-              decision: proofTree.truth === "true" || proofTree.truth === "false" ? "answer" : "unknown",
+              decision: (proofFormula?.evaluation?.truth || proofTree.truth) === "true"
+                || (proofFormula?.evaluation?.truth || proofTree.truth) === "false" ? "answer" : "unknown",
               confidence: null,
               reason: "logical-proof-preserved-for-content-first-realization",
               level: "unknown"

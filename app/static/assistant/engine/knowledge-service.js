@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=structured-facts-2";
   const skillDefinitionsUrl = "/static/worlds/2d/evolution/shared/skills.json";
-  const relationSemanticsUrl = "/static/assistant/knowledge/relation-semantics.json?v=5";
+  const relationSemanticsUrl = "/static/assistant/knowledge/relation-semantics.json?v=6";
   let knowledgePromise = null;
   let skillDefinitionsPromise = null;
   let relationSemanticsPromise = null;

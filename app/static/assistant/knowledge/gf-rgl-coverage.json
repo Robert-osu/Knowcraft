@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 111,
+  "version": 112,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1112,6 +1112,10 @@
     {
       "version": 109,
       "summary": "Promoted personal pronoun declension and possessive quantifier realization after full case paradigms were added; mechanism ratio now 81/142."
+    },
+    {
+      "version": 110,
+      "summary": "Core preposition government and contextual allomorphy strengthened; mechanism remains partial due lexical and semantic exceptions."
     }
   ]
 }

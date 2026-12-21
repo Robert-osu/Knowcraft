@@ -1447,6 +1447,11 @@ function mkDet(lemma, options = {}) {
   }
 
 
+  function mkComplVV(verb, vp) {
+    if (vp?.category !== "VP") return null;
+    const phrase = mkVP(verb, [vp]);
+    return phrase && verb?.modalLemma ? node("VP", { ...phrase, modalLemma: verb.modalLemma }) : phrase;
+  }
   function mkComplVS(verb, sentence) { return mkVP(verb, [sentence]); }
   function mkComplVQ(verb, question) { return mkVP(verb, [question]); }
   function mkComplVA(verb, ap) { return mkVP(verb, [ap]); }

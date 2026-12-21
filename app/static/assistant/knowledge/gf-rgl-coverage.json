@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 253,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=244",
+  "version": 254,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=245",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1855,6 +1855,10 @@
     {
       "version": 213,
       "summary": "Package 234 removes lexical-head whitelists as hard constraints for adverbial relative-clause attachment. Existing semantic head matches remain ranking preferences; compatible NP antecedents are retained as alternatives, improving ambiguity preservation without claiming unrestricted parsing. Mechanism coverage remains 140/142 (99.30%)."
+    },
+    {
+      "version": 214,
+      "summary": "Package 235 allows the mixed relative-clause parser to return a partial parse when a later relative segment is unsupported or the configured chain limit is reached. Successfully parsed prefix clauses remain attached; unconsumed later segments are retained in the parse result. Weighted mechanism coverage remains 140/142 (99.30%)."
     }
   ]
 }

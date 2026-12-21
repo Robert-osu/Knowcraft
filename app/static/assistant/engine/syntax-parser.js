@@ -1321,7 +1321,7 @@
         if(!rs)break;
         relativeInfos.push({segment,marker,relativeParse,relativeTree,relativeNP,relativeKind,rs});
       }
-      if(relativeInfos.length===relativeSegments.length){
+      if(relativeInfos.length>0){
         for(const mainParse of mainParses){
           const mainTree=mainParse.tree,mainVP=mainTree.clause.predicate,targets=[];
           if(mainVP?.category==="VP"){

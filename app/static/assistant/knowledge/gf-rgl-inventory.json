@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 244,
+  "version": 245,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5992,6 +5992,17 @@
       "summary": "Removed lexical-head whitelists as hard attachment constraints for adverbial relative clauses. Lexical head matches continue to rank candidates, but compatible antecedents are no longer discarded solely for being absent from the lists.",
       "limitations": [
         "The parser remains bounded to its existing clause, NP/PP, and relative-marker inventory."
+      ]
+    },
+    {
+      "version": 235,
+      "modules": [
+        "Russian syntax / relative clauses",
+        "Full syntactic parser"
+      ],
+      "summary": "Mixed relative-clause chains now preserve a successfully parsed prefix when a later segment cannot be parsed or exceeds maxRelativeClauses. The parsed prefix is attached to the antecedent and remaining source tokens stay explicitly unconsumed, yielding a partial parse instead of discarding the entire structure.",
+      "limitations": [
+        "The parser still processes at most maxRelativeClauses (default 4, capped at 6) and does not claim complete analysis of unsupported later segments."
       ]
     }
   ]

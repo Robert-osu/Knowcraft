@@ -1,5 +1,5 @@
 {
-  "version": 37,
+  "version": 38,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -2673,6 +2673,204 @@
               "accusativeAnimate": "заячьих",
               "instrumental": "заячьими",
               "prepositional": "заячьих"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "лес",
+      "gender": "masculine",
+      "animate": false,
+      "nounClass": "masculine-hard",
+      "category": "general",
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "лес",
+            "genitive": "леса",
+            "dative": "лесу",
+            "accusative": "лес",
+            "instrumental": "лесом",
+            "prepositional": "лесе"
+          },
+          "plural": {
+            "nominative": "леса",
+            "genitive": "лесов",
+            "dative": "лесам",
+            "accusative": "леса",
+            "instrumental": "лесами",
+            "prepositional": "лесах"
+          },
+          "minor": {
+            "locative": {
+              "singular": "лесу"
+            },
+            "partitive": {
+              "singular": "лесу"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "дом",
+      "gender": "masculine",
+      "animate": false,
+      "nounClass": "masculine-hard",
+      "category": "general",
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "дом",
+            "genitive": "дома",
+            "dative": "дому",
+            "accusative": "дом",
+            "instrumental": "домом",
+            "prepositional": "доме"
+          },
+          "plural": {
+            "nominative": "дома",
+            "genitive": "домов",
+            "dative": "домам",
+            "accusative": "дома",
+            "instrumental": "домами",
+            "prepositional": "домах"
+          },
+          "minor": {
+            "locative": {
+              "singular": "дому"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "год",
+      "gender": "masculine",
+      "animate": false,
+      "nounClass": "masculine-hard",
+      "category": "general",
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "год",
+            "genitive": "года",
+            "dative": "году",
+            "accusative": "год",
+            "instrumental": "годом",
+            "prepositional": "годе"
+          },
+          "plural": {
+            "nominative": "годы",
+            "genitive": "лет",
+            "dative": "годам",
+            "accusative": "годы",
+            "instrumental": "годами",
+            "prepositional": "годах"
+          },
+          "minor": {
+            "locative": {
+              "singular": "году"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "сад",
+      "gender": "masculine",
+      "animate": false,
+      "nounClass": "masculine-hard",
+      "category": "general",
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "сад",
+            "genitive": "сада",
+            "dative": "саду",
+            "accusative": "сад",
+            "instrumental": "садом",
+            "prepositional": "саде"
+          },
+          "plural": {
+            "nominative": "сады",
+            "genitive": "садов",
+            "dative": "садам",
+            "accusative": "сады",
+            "instrumental": "садами",
+            "prepositional": "садах"
+          },
+          "minor": {
+            "locative": {
+              "singular": "саду"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "снег",
+      "gender": "masculine",
+      "animate": false,
+      "nounClass": "masculine-hard",
+      "category": "general",
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "снег",
+            "genitive": "снега",
+            "dative": "снегу",
+            "accusative": "снег",
+            "instrumental": "снегом",
+            "prepositional": "снеге"
+          },
+          "plural": {
+            "nominative": "снега",
+            "genitive": "снегов",
+            "dative": "снегам",
+            "accusative": "снега",
+            "instrumental": "снегами",
+            "prepositional": "снегах"
+          },
+          "minor": {
+            "locative": {
+              "singular": "снегу"
+            },
+            "partitive": {
+              "singular": "снегу"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "берег",
+      "gender": "masculine",
+      "animate": false,
+      "nounClass": "masculine-hard",
+      "category": "general",
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "берег",
+            "genitive": "берега",
+            "dative": "берегу",
+            "accusative": "берег",
+            "instrumental": "берегом",
+            "prepositional": "береге"
+          },
+          "plural": {
+            "nominative": "берега",
+            "genitive": "берегов",
+            "dative": "берегам",
+            "accusative": "берега",
+            "instrumental": "берегами",
+            "prepositional": "берегах"
+          },
+          "minor": {
+            "locative": {
+              "singular": "берегу"
             }
           }
         }

@@ -1,5 +1,5 @@
 {
-  "version": 24,
+  "version": 25,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -1125,6 +1125,64 @@
       "gender": "neuter",
       "nounClass": "neuter-o",
       "animate": false
+    },
+    {
+      "lemma": "спросить",
+      "partOfSpeech": "verb",
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "perfective",
+          "infinitive": "спросить",
+          "future": {
+            "1-singular": "спрошу",
+            "2-singular": "спросишь",
+            "3-singular": "спросит",
+            "1-plural": "спросим",
+            "2-plural": "спросите",
+            "3-plural": "спросят"
+          },
+          "past": {
+            "masculine": "спросил",
+            "feminine": "спросила",
+            "neuter": "спросило",
+            "plural": "спросили"
+          },
+          "imperative": {
+            "singular": "спроси",
+            "plural": "спросите"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "спрашивать",
+      "partOfSpeech": "verb",
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "imperfective",
+          "infinitive": "спрашивать",
+          "present": {
+            "1-singular": "спрашиваю",
+            "2-singular": "спрашиваешь",
+            "3-singular": "спрашивает",
+            "1-plural": "спрашиваем",
+            "2-plural": "спрашиваете",
+            "3-plural": "спрашивают"
+          },
+          "past": {
+            "masculine": "спрашивал",
+            "feminine": "спрашивала",
+            "neuter": "спрашивало",
+            "plural": "спрашивали"
+          },
+          "imperative": {
+            "singular": "спрашивай",
+            "plural": "спрашивайте"
+          }
+        }
+      }
     }
   ],
   "morphologySchema": {

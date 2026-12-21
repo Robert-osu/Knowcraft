@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.russian-verb-valency",
-  "version": 4,
+  "version": 5,
   "language": "ru",
   "source": {
     "model": "Grammatical Framework Resource Grammar Library",
@@ -254,6 +254,28 @@
       "category": "V",
       "aspect": "perfective",
       "complements": []
+    },
+    {
+      "lemma": "спросить",
+      "category": "VQ",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "category": "QS",
+          "role": "question"
+        }
+      ]
+    },
+    {
+      "lemma": "спрашивать",
+      "category": "VQ",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "category": "QS",
+          "role": "question"
+        }
+      ]
     }
   ]
 }

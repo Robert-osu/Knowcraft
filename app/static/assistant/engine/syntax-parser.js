@@ -176,15 +176,17 @@
           complements.push(nested.tree);
           for (const tokenIndex of nested.consumed) consumed.add(tokenIndex);
         } else if (frame.category === "S" || frame.category === "QS") {
-          const marker = frame.conjunction || (frame.category === "S" ? "что" : "ли");
-          const markerIndex = tokens.findIndex((token, tokenIndex) => tokenIndex > index && normalize(token.normalized || token.surface) === normalize(marker));
-          if (markerIndex < 0) { valid = false; break; }
-          const sub = sliceLattice(lattice, markerIndex + 1, tokens.length);
+          const marker = frame.conjunction ? normalize(frame.conjunction) : (frame.category === "S" ? "что" : null);
+          const markerIndex = marker ? tokens.findIndex((token, tokenIndex) => tokenIndex > index && normalize(token.normalized || token.surface) === marker) : index;
+          if (marker && markerIndex < 0) { valid = false; break; }
+          const subStart = marker ? markerIndex + 1 : index + 1;
+          const sub = sliceLattice(lattice, subStart, tokens.length);
           if (frame.category === "QS") sub.source += "?";
           const result = await parse(sub, options), tree = result.parses?.[0]?.tree;
           if (!tree || tree.category !== frame.category) { valid = false; break; }
           complements.push(tree);
-          for (let tokenIndex = markerIndex; tokenIndex < tokens.length; tokenIndex++) consumed.add(tokenIndex);
+          if (marker) consumed.add(markerIndex);
+          for (let tokenIndex = subStart; tokenIndex < tokens.length; tokenIndex++) consumed.add(tokenIndex);
         } else { valid = false; break; }
       }
       if (!valid) continue;
@@ -212,15 +214,17 @@
         continue;
       }
       if (frame.category === "S" || frame.category === "QS") {
-        const marker = normalize(frame.conjunction || (frame.category === "S" ? "что" : "ли"));
-        const markerIndex = tokens.findIndex((token, index) => index > verbIndex && normalize(token.normalized || token.surface) === marker);
-        if (markerIndex < 0) return null;
-        const subordinate = sliceLattice(lattice, markerIndex + 1, tokens.length);
+        const marker = frame.conjunction ? normalize(frame.conjunction) : (frame.category === "S" ? "что" : null);
+        const markerIndex = marker ? tokens.findIndex((token, index) => index > verbIndex && normalize(token.normalized || token.surface) === marker) : verbIndex;
+        if (marker && markerIndex < 0) return null;
+        const subordinateStart = marker ? markerIndex + 1 : verbIndex + 1;
+        const subordinate = sliceLattice(lattice, subordinateStart, tokens.length);
         if (frame.category === "QS") subordinate.source += "?";
         const result = await parse(subordinate, options), tree = result.parses?.[0]?.tree;
         if (!tree || tree.category !== frame.category) return null;
         complements.push(tree);
-        for (let index = markerIndex; index < tokens.length; index++) consumed.add(index);
+        if (marker) consumed.add(markerIndex);
+        for (let index = subordinateStart; index < tokens.length; index++) consumed.add(index);
         continue;
       }
       if (frame.category === "AP") {

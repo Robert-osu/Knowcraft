@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 156,
+  "version": 157,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1315,6 +1315,10 @@
     {
       "version": 147,
       "summary": "Corrected DetQuant component order for Russian; mechanism remains partial and completion ratio is unchanged."
+    },
+    {
+      "version": 148,
+      "summary": "Expanded feminine surname class inference and family plural forms; proper-name mechanism remains partial and overall completion ratio is unchanged."
     }
   ]
 }

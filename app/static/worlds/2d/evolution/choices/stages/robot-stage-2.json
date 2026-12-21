@@ -20,8 +20,7 @@
       "target_evolution_id": "robot-defense",
       "shared_direction_id": "defence",
       "effects": [
-        "durability",
-        "environmental_resistance"
+        "durability"
       ],
       "directions": [
         "защита",

@@ -107,7 +107,7 @@
 
 
 
-  function generateKnowledgeGap(analysis, dialogueContext = {}, result = null, knowledge = null) {
+  async function generateKnowledgeGap(analysis, dialogueContext = {}, result = null, knowledge = null) {
     const correctedText = String(analysis?.source?.text || "").trim();
     if (!correctedText) return null;
     const tokens = Array.isArray(analysis?.lexical?.tokens) ? analysis.lexical.tokens : [];
@@ -225,6 +225,46 @@
       .sort((left, right) => right.score - left.score || String(left.entry.id).localeCompare(String(right.entry.id)))
       .slice(0, 2);
     if (adjacent.length) {
+      const continuations = [];
+      for (const { entry, matchedTerms } of adjacent) {
+        const atomicFacts = Array.isArray(entry.atomicFacts) ? entry.atomicFacts : [];
+        const realizedFacts = [];
+        for (const fact of atomicFacts) {
+          if (realizedFacts.length >= 3) break;
+          if (!fact?.id || !fact.subject || !fact.object || !fact.predicate) continue;
+          if (typeof root.utterancePlanner?.realizeRelation !== "function") break;
+          const sentence = await root.utterancePlanner.realizeRelation({
+            predicate: fact.predicate,
+            subject: fact.subject,
+            object: fact.object,
+            punctuation: "."
+          });
+          const text = String(sentence || "").trim();
+          if (!text) continue;
+          realizedFacts.push({ id: fact.id, text: text.replace(/[.!?]+$/u, "") });
+        }
+        if (realizedFacts.length) {
+          continuations.push({
+            entryId: entry.id,
+            topic: String(entry.facts?.name || entry.facts?.subject || entry.topic || "").trim(),
+            factIds: realizedFacts.map(item => item.id),
+            text: realizedFacts.map(item => item.text).join(". ") + ".",
+            matchedTerms
+          });
+        }
+      }
+      if (continuations.length) {
+        const selected = continuations[0];
+        return {
+          text: "Точного ответа на твой вопрос у меня пока нет. Но я могу поделиться тем, что знаю по близкой теме. "
+            + selected.text + " Если хочешь, можем подробнее разобрать эту тему.",
+          strategy: "adjacent-verified-fact-chain",
+          focus: [selected.entryId],
+          sourceEntryIds: [selected.entryId],
+          sourceFactIds: selected.factIds,
+          epistemicStatus: "verified-adjacent-context"
+        };
+      }
       const suggestions = adjacent.map(({ entry }) => {
         const subject = String(entry.facts?.name || entry.facts?.subject || entry.topic || "этой темы").trim();
         const example = (entry.questions || []).find(value => String(value || "").trim());

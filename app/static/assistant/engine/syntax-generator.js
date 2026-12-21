@@ -60,6 +60,12 @@
     return forms[number]?.[number === "plural" ? "all" : gender]?.[grammaticalCase] || null;
   }
 
+  function modalAdjectiveForm(lemma, agreement = {}) {
+    if (lemma !== "должный") return null;
+    if (agreement.number === "plural") return "должны";
+    return ({ masculine: "должен", feminine: "должна", neuter: "должно" })[agreement.gender || "masculine"] || null;
+  }
+
   async function realizeVerbPhrase(vp, agreement = { person: 3, number: "singular", gender: "masculine" }) {
     if (vp?.category === "ConjVP") {
       const parts = [];
@@ -87,6 +93,33 @@
         ? { tense: "future", person, number }
         : { tense: "past", number, ...(number !== "plural" ? { gender: agreement.gender || "masculine" } : {}) };
       return morphology.inflect("быть", features);
+    }
+    if (vp.modalLemma) {
+      const complement = vp.complements?.[0];
+      if (complement?.category !== "VP") return null;
+      const infinitiveFeatures = grammar.mergeFeatures
+        ? grammar.mergeFeatures(complement.features, { mood: "infinitive" })
+        : { ...(complement.features || {}), mood: "infinitive" };
+      const infinitive = infinitiveFeatures
+        ? await realizeVerbPhrase({ ...complement, features: infinitiveFeatures }, agreement)
+        : null;
+      const modal = modalAdjectiveForm(vp.modalLemma, agreement);
+      if (!infinitive || !modal) return null;
+      const tense = vp.features?.tense || "present";
+      let auxiliary = "";
+      if (tense === "past") {
+        auxiliary = await morphology.inflect("быть", {
+          tense: "past", number: agreement.number || "singular",
+          ...(agreement.number !== "plural" ? { gender: agreement.gender || "masculine" } : {})
+        }) || "";
+      } else if (tense === "future") {
+        auxiliary = await morphology.inflect("быть", {
+          tense: "future", person: agreement.person || 3, number: agreement.number || "singular"
+        }) || "";
+      }
+      if (["past", "future"].includes(tense) && !auxiliary) return null;
+      return [vp.features?.polarity === "negative" ? "не" : "", modal, auxiliary,
+        vp.features?.mood === "conditional" ? "бы" : "", infinitive].filter(Boolean).join(" ");
     }
     if (vp.copularComplement) {
       const complement = vp.complements?.[0];

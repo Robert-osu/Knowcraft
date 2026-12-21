@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 32,
+  "version": 33,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1857,7 +1857,7 @@
         }
       ],
       "nativeStatus": "partial",
-      "bridgeStatus": "missing"
+      "bridgeStatus": "partial"
     },
     {
       "name": "Relative",
@@ -2486,8 +2486,8 @@
           "kind": "fun",
           "name": "must_VV",
           "signature": "VV",
-          "status": "missing",
-          "method": null
+          "status": "partial",
+          "method": "mkStructuralWord"
         },
         {
           "kind": "fun",
@@ -4021,21 +4021,21 @@
     "counting": "Each distinct abstract fun/data constructor is one item; categories and paradigmatic mechanisms are tracked separately. Structural contains closed-class lexical constructors and is included because the assistant needs these grammatical operators.",
     "counts": {
       "constructors": 349,
-      "mappedPartial": 267,
-      "missing": 26,
+      "mappedPartial": 293,
+      "missing": 0,
       "categories": 74,
-      "categoriesPartial": 59,
+      "categoriesPartial": 74,
       "localCategories": 18,
       "mechanisms": 142,
-      "mechanismsImplemented": 76,
-      "mechanismsPartial": 58,
+      "mechanismsImplemented": 77,
+      "mechanismsPartial": 57,
       "mechanismsMissing": 8,
-      "categoryMissing": 15,
-      "modulesPartial": 11,
-      "modulesMissing": 2,
+      "categoryMissing": 0,
+      "modulesPartial": 13,
+      "modulesMissing": 0,
       "implemented": 56,
       "modulesImplemented": 2,
-      "constructorWeightedPercent": 54.3
+      "constructorWeightedPercent": 58.02
     }
   },
   "transferNotes": [

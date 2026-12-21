@@ -791,7 +791,7 @@
     almost_AdA:["AdA","почти"], quite_AdA:["AdA","довольно"], so_AdA:["AdA","так"], too_AdA:["AdA","слишком"], very_AdA:["AdA","очень"], always_AdV:["AdV","всегда"], almost_AdN:["AdN","почти"], at_least_AdN:["AdN","по меньшей мере"], at_most_AdN:["AdN","самое большее"],
     although_Subj:["Subj","хотя"], because_Subj:["Subj","потому что"], if_Subj:["Subj","если"], that_Subj:["Subj","что"], when_Subj:["Subj","когда"],
     how_IAdv:["IAdv","как"], how8much_IAdv:["IAdv","сколько"], when_IAdv:["IAdv","когда"], where_IAdv:["IAdv","где"], why_IAdv:["IAdv","почему"],
-    but_PConj:["PConj","но"], otherwise_PConj:["PConj","иначе"], therefore_PConj:["PConj","следовательно"], please_Voc:["Voc","пожалуйста"], yes_Utt:["Utt","да"], no_Utt:["Utt","нет"], language_title_Utt:["Utt","русский"], all_Predet:["Predet","весь"], only_Predet:["Predet","только"], most_Predet:["Predet","большинство"], not_Predet:["Predet","не"], every_Det:["Det","каждый"], few_Det:["Det","немногие"], many_Det:["Det","многие"], much_Det:["Det","много"], someSg_Det:["Det","некоторый"], somePl_Det:["Det","некоторые"], everybody_NP:["NP","все"], everything_NP:["NP","всё"], somebody_NP:["NP","кто-то"], something_NP:["NP","что-то"], nobody_NP:["NP","никто"], nothing_NP:["NP","ничто"], quite_Adv:["Adv","довольно"], less_CAdv:["CAdv","менее"], more_CAdv:["CAdv","более"], as_CAdv:["CAdv","так же"], this_Quant:["Quant","этот"], that_Quant:["Quant","тот"], no_Quant:["Quant","никакой"], which_IQuant:["IQuant","который"], how8many_IDet:["IDet","сколько"], and_Conj:["Conj","и"], or_Conj:["Conj","или"], both7and_DConj:["DConj","как…так и"], either7or_DConj:["DConj","либо…либо"], if_then_Conj:["Conj","если…то"], can_VV:["VV","мочь"], can8know_VV:["VV","уметь"], want_VV:["VV","хотеть"], have_V2:["V2","иметь"]
+    but_PConj:["PConj","но"], otherwise_PConj:["PConj","иначе"], therefore_PConj:["PConj","следовательно"], please_Voc:["Voc","пожалуйста"], yes_Utt:["Utt","да"], no_Utt:["Utt","нет"], language_title_Utt:["Utt","русский"], all_Predet:["Predet","весь"], only_Predet:["Predet","только"], most_Predet:["Predet","большинство"], not_Predet:["Predet","не"], every_Det:["Det","каждый"], few_Det:["Det","немногие"], many_Det:["Det","многие"], much_Det:["Det","много"], someSg_Det:["Det","некоторый"], somePl_Det:["Det","некоторые"], everybody_NP:["NP","все"], everything_NP:["NP","всё"], somebody_NP:["NP","кто-то"], something_NP:["NP","что-то"], nobody_NP:["NP","никто"], nothing_NP:["NP","ничто"], quite_Adv:["Adv","довольно"], less_CAdv:["CAdv","менее"], more_CAdv:["CAdv","более"], as_CAdv:["CAdv","так же"], this_Quant:["Quant","этот"], that_Quant:["Quant","тот"], no_Quant:["Quant","никакой"], which_IQuant:["IQuant","который"], how8many_IDet:["IDet","сколько"], and_Conj:["Conj","и"], or_Conj:["Conj","или"], both7and_DConj:["DConj","как…так и"], either7or_DConj:["DConj","либо…либо"], if_then_Conj:["Conj","если…то"], must_VV:["VV","должен"], can_VV:["VV","мочь"], can8know_VV:["VV","уметь"], want_VV:["VV","хотеть"], have_V2:["V2","иметь"]
   });
   const STRUCTURAL_PRONOUNS = Object.freeze({i_Pron:"я",we_Pron:"мы",youSg_Pron:"ты",youPl_Pron:"вы",youPol_Pron:"вы",he_Pron:"он",she_Pron:"она",it_Pron:"оно",they_Pron:"они"});
   const STRUCTURAL_IP = Object.freeze({whatSg_IP:["что","singular","neuter"],whatPl_IP:["что","plural","neuter"],whoSg_IP:["кто","singular","masculine"],whoPl_IP:["кто","plural","masculine"]});
@@ -827,6 +827,13 @@
     if(category==="DConj")return node("DConj",{first:text.split("…")[0],second:text.split("…")[1],distributive:true});
     if(category==="IQuant")return mkIQuant(text);
     if(category==="IDet")return node("IDet",{quantifier:mkIQuant("сколько"),numeral:mkNumPl(),surface:text});
+    if (name === "must_VV") {
+      return node("VV", {
+        verb: mkV("быть"),
+        complements: Object.freeze([{ category: "VP", role: "modal-complement" }]),
+        modalLemma: "должный"
+      });
+    }
     if(category==="VV")return mkVV(text);
     if(category==="V2")return mkV2(text);
     return null;
@@ -1050,7 +1057,10 @@
     return node(category, { verb: base, complements: Object.freeze(complements.map(item => Object.freeze({ ...item }))) });
   }
 
-  function mkComplVV(verb, vp) { return mkVP(verb, [vp]); }
+  function mkComplVV(verb, vp) {
+    const phrase = mkVP(verb, [vp]);
+    return phrase && verb?.modalLemma ? node("VP", { ...phrase, modalLemma: verb.modalLemma }) : phrase;
+  }
   function mkComplVS(verb, sentence) { return mkVP(verb, [sentence]); }
   function mkComplVQ(verb, question) { return mkVP(verb, [question]); }
   function mkComplVA(verb, ap) { return mkVP(verb, [ap]); }

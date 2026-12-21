@@ -1,0 +1,53 @@
+{
+  "id": "robot-stage-5",
+  "stage_number": 5,
+  "shared_stage_id": "robot-stage-5",
+  "applies_to_forms": [
+    "current-explorer",
+    "cube-robot"
+  ],
+  "title": "Пятая общая эволюция",
+  "description": "Выбор направления защиты от опасных факторов окружающей среды для круглого и квадратного роботов.",
+  "options": [
+    {
+      "id": "shared-aggressive-environment-protection",
+      "name": "Защита от агрессивной среды",
+      "description": "Герметизация и защитные покрытия оберегают корпус и внутренние системы от экстремального атмосферного давления, вакуума, токсичных газов, агрессивных жидкостей и пыли.",
+      "image": null,
+      "image_alt": "Концепция робота с герметичным корпусом и защитными покрытиями",
+      "status": "КОНЦЕПЦИЯ",
+      "available": true,
+      "target_evolution_id": "shared-aggressive-environment-protection",
+      "shared_direction_id": "environmental_resistance",
+      "effects": [
+        "environmental_resistance"
+      ],
+      "directions": [
+        "герметизация",
+        "химическая защита",
+        "экстремальные условия"
+      ]
+    },
+    {
+      "id": "shared-radiation-protection",
+      "name": "Радиационная защита",
+      "description": "Экранирование и защищённая электроника снижают воздействие ионизирующего излучения и радиоактивного загрязнения на внутренние системы робота.",
+      "image": null,
+      "image_alt": "Концепция робота с радиационным экранированием и защищённой электроникой",
+      "status": "КОНЦЕПЦИЯ",
+      "available": true,
+      "target_evolution_id": "shared-radiation-protection",
+      "shared_direction_id": "radiation_resistance",
+      "effects": [
+        "radiation_resistance"
+      ],
+      "directions": [
+        "радиационная защита",
+        "экранирование",
+        "защита электроники"
+      ]
+    }
+  ],
+  "selection_limit": 1,
+  "confirm_label": "Подтвердить выбор"
+}

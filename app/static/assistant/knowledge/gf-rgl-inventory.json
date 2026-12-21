@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 181,
+  "version": 182,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5329,6 +5329,10 @@
     {
       "version": 175,
       "correction": "Subject-relative attachment now selects the nearest matching NP antecedent from the main VP complements before falling back to the main subject; object-relative detection also includes inanimate accusative homonyms который/которое/которые."
+    },
+    {
+      "version": 175,
+      "correction": "Relative-object antecedent matching now checks animacy only for accusative gaps; genitive который forms remain valid with animate or inanimate antecedents. Subject-relative attachment requires a fully parsed suffix before committing, preventing an explicit relative-clause subject from being mistaken for the synthetic one."
     }
   ]
 }

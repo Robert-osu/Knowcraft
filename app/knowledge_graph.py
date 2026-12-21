@@ -207,6 +207,13 @@ class FactCreate(BaseModel):
     actor: str = "assistant"
 
 
+class ExplicitCausalClaimCreate(BaseModel):
+    cause_event: str = Field(min_length=2, max_length=300)
+    effect_event: str = Field(min_length=2, max_length=300)
+    corrected_text: str = Field(min_length=5, max_length=1200)
+    turn_id: str | None = Field(default=None, max_length=120)
+
+
 class EvidenceCreate(BaseModel):
     stance: str = Field(pattern="^(supports|refutes|unclear)$")
     strength: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -2326,6 +2333,174 @@ def create_node(payload: NodeCreate, db: Session = Depends(get_db)):
     record_revision(db, "node", node.id, "create", payload.model_dump())
     db.commit()
     return serialize_node(node)
+
+
+@router.post("/causal-claims", status_code=201)
+def create_explicit_causal_claim(payload: ExplicitCausalClaimCreate, db: Session = Depends(get_db)):
+    cause_name = " ".join(payload.cause_event.split())
+    effect_name = " ".join(payload.effect_event.split())
+    if cause_name.casefold() == effect_name.casefold():
+        raise HTTPException(status_code=422, detail="Причина и следствие должны обозначать разные события.")
+
+    identity = payload.turn_id or uuid.uuid4().hex
+    claim_key = uuid.uuid5(
+        uuid.NAMESPACE_URL, "knowcraft:explicit-causal-claim:" + identity
+    ).hex
+    timestamp = now_iso()
+    source = {
+        "type": "user-claim",
+        "origin": "conversation",
+        "speaker": "user",
+        "turn_id": payload.turn_id,
+        "corrected_text": payload.corrected_text,
+        "construction": "explicit-event-event-active-causative",
+    }
+    context = {"corrected_text": payload.corrected_text, "turn_id": payload.turn_id}
+
+    event_class_id = semantic_node_id("explicit-event-class", "conversation")
+    event_class = db.get(GraphNode, event_class_id)
+    if event_class is None:
+        event_class = GraphNode(
+            id=event_class_id, node_type="concept", name="событие",
+            aliases_json="[]", metadata_json=dump_json({"system_concept": True}),
+            created_at=timestamp, updated_at=timestamp,
+        )
+        db.add(event_class)
+        db.flush()
+        record_revision(db, "node", event_class.id, "create", {
+            "name": event_class.name, "node_type": event_class.node_type,
+            "metadata": {"system_concept": True},
+        })
+
+    def ensure_event(role: str, name: str) -> tuple[GraphNode, GraphFact]:
+        event_id = semantic_node_id(claim_key + ":" + role, "conversation-event")
+        event_node = db.get(GraphNode, event_id)
+        metadata = {
+            "conversation_claim": True,
+            "source_turn_id": payload.turn_id,
+            "event_role": role,
+            "source_text": payload.corrected_text,
+        }
+        if event_node is None:
+            event_node = GraphNode(
+                id=event_id, node_type="event", name=name,
+                aliases_json="[]", metadata_json=dump_json(metadata),
+                created_at=timestamp, updated_at=timestamp,
+            )
+            db.add(event_node)
+            db.flush()
+            record_revision(db, "node", event_id, "create_explicit_event_claim", {
+                "name": name, "node_type": "event", "metadata": metadata,
+            })
+        else:
+            event_node.name = name
+            event_node.node_type = "event"
+            event_node.metadata_json = dump_json({**load_json(event_node.metadata_json, {}), **metadata})
+            event_node.updated_at = timestamp
+
+        logical_key = "conversation:" + claim_key + ":event:" + role + ":description"
+        fact = db.scalar(select(GraphFact).where(
+            GraphFact.logical_key == logical_key, GraphFact.valid_to.is_(None)
+        ).order_by(GraphFact.recorded_at.desc()))
+        if fact is None:
+            fact = GraphFact(
+                logical_key=logical_key, subject_id=event_id, predicate="is_a",
+                value_json=dump_json({"object_node_id": event_class_id}),
+                status="unverified", confidence=0.0,
+                source_json=dump_json(source), context_json=dump_json(context),
+                recorded_at=timestamp,
+            )
+            db.add(fact)
+            db.flush()
+            record_revision(db, "fact", logical_key, "add_explicit_event_claim", {
+                "fact_id": fact.id, "subject_id": event_id, "predicate": "is_a",
+                "value": {"object_node_id": event_class_id}, "status": "unverified",
+            }, "user_submission")
+        else:
+            fact.subject_id = event_id
+            fact.predicate = "is_a"
+            fact.value_json = dump_json({"object_node_id": event_class_id})
+            fact.status = "unverified"
+            fact.confidence = 0.0
+            fact.source_json = dump_json(source)
+            fact.context_json = dump_json(context)
+            fact.recorded_at = timestamp
+        event_metadata = load_json(event_node.metadata_json, {})
+        event_metadata["event_proposition_fact_id"] = fact.id
+        event_node.metadata_json = dump_json(event_metadata)
+        event_node.updated_at = timestamp
+        return event_node, fact
+
+    cause_node, cause_fact = ensure_event("cause", cause_name)
+    effect_node, effect_fact = ensure_event("effect", effect_name)
+
+    causal_key = "conversation:" + claim_key + ":causes"
+    causal_fact = db.scalar(select(GraphFact).where(
+        GraphFact.logical_key == causal_key, GraphFact.valid_to.is_(None)
+    ).order_by(GraphFact.recorded_at.desc()))
+    if causal_fact is None:
+        causal_fact = GraphFact(
+            logical_key=causal_key, subject_id=cause_node.id, predicate="causes",
+            value_json=dump_json({"object_node_id": effect_node.id}),
+            status="unverified", confidence=0.0,
+            source_json=dump_json(source), context_json=dump_json(context),
+            recorded_at=timestamp,
+        )
+        db.add(causal_fact)
+        db.flush()
+        operation = "add_explicit_causal_claim"
+    else:
+        causal_fact.subject_id = cause_node.id
+        causal_fact.predicate = "causes"
+        causal_fact.value_json = dump_json({"object_node_id": effect_node.id})
+        causal_fact.status = "unverified"
+        causal_fact.confidence = 0.0
+        causal_fact.source_json = dump_json(source)
+        causal_fact.context_json = dump_json(context)
+        causal_fact.recorded_at = timestamp
+        operation = "update_explicit_causal_claim"
+    record_revision(db, "fact", causal_key, operation, {
+        "fact_id": causal_fact.id, "subject_id": cause_node.id,
+        "predicate": "causes", "object_node_id": effect_node.id,
+        "status": "unverified", "source": source,
+    }, "user_submission")
+
+    relation_key = causal_key + ":relation"
+    relation = db.scalar(select(GraphRelation).where(
+        GraphRelation.logical_key == relation_key, GraphRelation.valid_to.is_(None)
+    ).order_by(GraphRelation.recorded_at.desc()))
+    if relation is None:
+        relation = GraphRelation(
+            logical_key=relation_key, source_node_id=cause_node.id,
+            target_node_id=effect_node.id, relation_type="causes",
+            status="unverified", confidence=0.0,
+            source_json=dump_json(source), recorded_at=timestamp,
+        )
+        db.add(relation)
+        relation_operation = "create_explicit_causal_claim"
+    else:
+        relation.source_node_id = cause_node.id
+        relation.target_node_id = effect_node.id
+        relation.relation_type = "causes"
+        relation.status = "unverified"
+        relation.confidence = 0.0
+        relation.source_json = dump_json(source)
+        relation.recorded_at = timestamp
+        relation_operation = "update_explicit_causal_claim"
+    record_revision(db, "relation", relation_key, relation_operation, {
+        "source_node_id": cause_node.id, "target_node_id": effect_node.id,
+        "relation_type": "causes", "status": "unverified", "source": source,
+    }, "user_submission")
+
+    db.commit()
+    return {
+        "status": "recorded_unverified",
+        "cause_event": {"id": cause_node.id, "name": cause_node.name, "fact_id": cause_fact.id},
+        "effect_event": {"id": effect_node.id, "name": effect_node.name, "fact_id": effect_fact.id},
+        "causal_fact_id": causal_fact.id,
+        "relation_id": relation.id,
+        "verification": "unverified",
+    }
 
 
 @router.post("/facts")

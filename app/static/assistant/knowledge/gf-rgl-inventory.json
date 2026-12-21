@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 164,
+  "version": 165,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5155,6 +5155,10 @@
       "limitations": [
         "Deeply nested mixed-category long-distance dependencies beyond the typed SSlash→VS path remain partial; unsupported gap categories are rejected."
       ]
+    },
+    {
+      "version": 155,
+      "correction": "Added a separate feminine -ия geographical-name class (Россия→России/Россию/Россией); it is not conflated with the general feminine -я class."
     }
   ]
 }

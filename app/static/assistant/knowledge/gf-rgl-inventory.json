@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 43,
+  "version": 44,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3476,7 +3476,7 @@
       "id": "verb-question-complement-family",
       "label": "Вопросительные глагольные дополнения VQ и V2Q",
       "status": "implemented",
-      "evidence": "russian-grammar.js and syntax-generator.js; mkVQ, mkV2Q, mkComplVQ; встроенные QS реализуются как придаточные вопросительные конструкции."
+      "evidence": "russian-grammar.js valency loader now accepts VQ/QS and V2Q/NP+QS frames; mkVQ/mkV2Q/mkComplVQ and syntax-generator realize embedded QS complements; parser reaches VQ through спросить/спрашивать."
     },
     {
       "id": "verb-slash-v2-object",

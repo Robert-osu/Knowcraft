@@ -77,7 +77,7 @@
           }
           const verbs = new Map();
           for (const entry of data.verbs) {
-            const frameTypes = { V: [], V2: ["NP"], V3: ["NP", "NP"], VV: ["VP"], VS: ["S"], VA: ["AP"], V2V: ["NP", "VP"], V2S: ["NP", "S"], V2A: ["NP", "AP"] };
+            const frameTypes = { V: [], V2: ["NP"], V3: ["NP", "NP"], VV: ["VP"], VS: ["S"], VQ: ["QS"], VA: ["AP"], V2V: ["NP", "VP"], V2S: ["NP", "S"], V2Q: ["NP", "QS"], V2A: ["NP", "AP"] };
             if (!entry?.lemma || !Object.prototype.hasOwnProperty.call(frameTypes, entry.category)) continue;
             const expectedTypes = frameTypes[entry.category];
             const complements = Array.isArray(entry.complements) ? entry.complements : [];

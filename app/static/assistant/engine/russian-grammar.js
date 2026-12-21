@@ -227,7 +227,12 @@
     if(name==="PosDecimal")return node("Decimal",{value:a,surface:args[0]?.surface??String(a),negative:false});
     if(name==="NegDecimal")return node("Decimal",{value:-a,surface:"-"+String(args[0]?.surface??a),negative:true});
     if(name==="IFrac"){const left=val(args[0]),right=val(args[1]),surface=String(args[0]?.surface??left)+"."+String(args[1]?.surface??right);return node("Decimal",{value:Number(surface),surface,negative:left<0});}
-    if(name==="pot3decimal"||name==="pot4decimal"||name==="pot5decimal"){const factor=name==="pot3decimal"?1000:name==="pot4decimal"?1000000:1000000000;const scale=name==="pot3decimal"?"тысяч":name==="pot4decimal"?"миллионов":"миллиардов";const decimalSurface=String(args[0]?.surface??a)+" "+scale;return wrap(name==="pot3decimal"?"Sub1000000":name==="pot4decimal"?"Sub1000000000":"Sub1000000000000",a*factor,{decimal:true,surface:decimalSurface});}
+    if(name==="pot3decimal"||name==="pot4decimal"||name==="pot5decimal"){
+      const factor=name==="pot3decimal"?1000:name==="pot4decimal"?1000000:1000000000;
+      const scale=name==="pot3decimal"?"тысячи":name==="pot4decimal"?"миллиона":"миллиарда";
+      const decimalSurface=String(args[0]?.surface??a)+" "+scale;
+      return wrap(name==="pot3decimal"?"Sub1000000":name==="pot4decimal"?"Sub1000000000":"Sub1000000000000",a*factor,{decimal:true,surface:decimalSurface});
+    }
     if(name==="num")return wrap("Numeral",a,{surface:args[0]?.decimal?args[0]?.surface:renderRussianCardinal(a)});
     return null;
   }

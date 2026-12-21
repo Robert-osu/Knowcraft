@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 78,
+  "version": 79,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1316,8 +1316,9 @@
           "kind": "data",
           "name": "num",
           "signature": "Sub1000000 -> Numeral",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "num preserves the numeric value and Russian cardinal surface for integer Numerals and carries the exact decimal surface for Decimal input."
         },
         {
           "kind": "data",
@@ -1523,8 +1524,9 @@
           "kind": "data",
           "name": "pot3decimal",
           "signature": "Decimal -> Sub1000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "Matches Russian RGL pot3decimal: preserves the decimal digit surface and appends the genitive singular scale form 'тысячи'."
         },
         {
           "kind": "data",
@@ -1562,8 +1564,9 @@
           "kind": "data",
           "name": "pot4decimal",
           "signature": "Decimal -> Sub1000000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "Matches Russian RGL pot4decimal: preserves the decimal digit surface and appends the genitive singular scale form 'миллиона'."
         },
         {
           "kind": "data",
@@ -1593,8 +1596,9 @@
           "kind": "data",
           "name": "pot5decimal",
           "signature": "Decimal -> Sub1000000000000",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "Matches Russian RGL pot5decimal: preserves the decimal digit surface and appends the genitive singular scale form 'миллиарда'."
         },
         {
           "kind": "data",
@@ -1696,22 +1700,25 @@
           "kind": "data",
           "name": "PosDecimal",
           "signature": "Digits -> Decimal",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "PosDecimal preserves the positive digit sequence as a Decimal surface without altering the digit string."
         },
         {
           "kind": "data",
           "name": "NegDecimal",
           "signature": "Digits -> Decimal",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "NegDecimal preserves the digit sequence and prefixes the minus sign, matching the RGL numeric token representation."
         },
         {
           "kind": "data",
           "name": "IFrac",
           "signature": "Decimal -> Dig -> Decimal",
-          "status": "partial",
-          "method": "mkNumeralConstructor"
+          "status": "implemented",
+          "method": "mkNumeralConstructor",
+          "evidence": "IFrac appends the next digit group after the decimal point and preserves the decimal value/surface for Numeral coercion."
         }
       ],
       "nativeStatus": "partial",

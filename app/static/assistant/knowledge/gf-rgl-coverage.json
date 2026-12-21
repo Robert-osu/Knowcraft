@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 95,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=82",
+  "version": 96,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=83",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -114,10 +114,10 @@
     "partialWeight": 0.5,
     "constructorBridge": {
       "total": 349,
-      "implemented": 338,
-      "partial": 11,
+      "implemented": 345,
+      "partial": 4,
       "missing": 0,
-      "weightedPercent": 98.42
+      "weightedPercent": 99.43
     },
     "publicCategories": {
       "total": 74,
@@ -199,10 +199,10 @@
   },
   "constructorBridge": {
     "total": 349,
-    "implemented": 338,
-    "partial": 11,
+    "implemented": 345,
+    "partial": 4,
     "missing": 0,
-    "weightedPercent": 98.42
+    "weightedPercent": 99.43
   },
   "modules": {
     "total": 15,
@@ -943,6 +943,13 @@
         "Morphology"
       ],
       "summary": "Implemented collective most_Predet as declinable большинство + genitive plural CN, and much_Det as много + genitive singular/plural based on noun countability; added the noun paradigm for большинство."
+    },
+    {
+      "version": 96,
+      "modules": [
+        "Numeral"
+      ],
+      "summary": "Completed Decimal and fractional digit token constructors and decimal-scale coercions; corrected thousand/million/billion scale forms to the Russian RGL genitive singular."
     }
   ]
 }

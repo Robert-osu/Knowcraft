@@ -682,7 +682,48 @@
       return finishWhParses(results,"wh-question-partial");
     }
     const wh = WH_PRONOUNS[first];
-    if (!wh) return null;
+    if (!wh) {
+      const results=[],seen=new Set();
+      const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
+      for(let verbIndex=0;verbIndex<tokens.length&&results.length<maxParses*4;verbIndex++){
+        for(const reading of candidateSets[verbIndex]){
+          if(!finiteVerbReading(reading))continue;
+          const subjects=nps.filter(np=>np.grammaticalCase==="nominative")
+            .map(np=>({...np,agreement:agreementScore(np,reading.features)}))
+            .filter(np=>np.agreement>-1)
+            .sort((left,right)=>right.agreement-left.agreement
+              ||Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex));
+          for(const subject of subjects.slice(0,6)){
+            const vpResults=await parseVerbFrames(reading,verbIndex,lattice,tokens,candidateSets,nps,subject,grammar,morphology,options);
+            for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
+              const vpResult=vpResults[candidateIndex],clause=grammar.mkCl(subject.tree,vpResult.tree);
+              const question=clause&&grammar.mkQuestCl(clause),tense=tenseAndPolarity(reading.features);
+              const tree=question&&tense?grammar.mkUseQCl(tense.temp,tense.polarity,question):null;
+              if(!tree)continue;
+              const consumed=new Set([...vpResult.consumed,...Array.from({length:subject.end-subject.start+1},(_,offset)=>subject.start+offset)]);
+              const ordered=[...consumed].sort((a,b)=>a-b);
+              const key=readingIdentity(reading)+"|polar|"+verbIndex+"|"+subject.start+"|"+ordered.join(",");
+              if(seen.has(key))continue;seen.add(key);
+              const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.has(index));
+              const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
+              results.push({
+                id:"polar-question-"+verbIndex+"-"+subject.start+"-"+candidateIndex,
+                score:consumed.size/tokens.length,tree,surface:surface||null,
+                roles:[{role:"subject",tokenStart:subject.start,tokenEnd:subject.end},
+                  {role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex},
+                  ...[...vpResult.consumed].filter(index=>index!==verbIndex
+                    &&(index<subject.start||index>subject.end)).map(index=>({role:"complement-or-adverbial",tokenStart:index,tokenEnd:index}))],
+                consumedTokenIndexes:ordered,unconsumedTokenIndexes:unconsumed
+              });
+              if(results.length>=maxParses*4)break;
+            }
+            if(results.length>=maxParses*4)break;
+          }
+          if(results.length>=maxParses*4)break;
+        }
+      }
+      return finishWhParses(results,"polar-question-partial");
+    }
     const ip = grammar.mkIP(wh.lemma, { grammaticalCase: wh.grammaticalCase });
     if (!ip) return null;
     if(wh.role==="subject"||wh.allowSubject){

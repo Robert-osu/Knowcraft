@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 127,
+  "version": 128,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 100,
-      "partial": 42,
+      "implemented": 101,
+      "partial": 41,
       "missing": 0,
-      "weightedPercent": 85.21
+      "weightedPercent": 85.56
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -150,7 +150,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 66,
       "lexiconEntries": 128,
-      "lexiconVersion": 46,
+      "lexiconVersion": 47,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -256,7 +256,8 @@
         "-ов/-ев/-ин/-ын surnames",
         "adjectival -ский/-цкий/-ой/-ый/-ий surnames"
       ],
-      "valencyEntries": 35
+      "valencyEntries": 35,
+      "verbEntriesWithImperativePairs": 35
     }
   },
   "constructorBridge": {
@@ -1184,6 +1185,10 @@
     {
       "version": 121,
       "summary": "Promoted aspect and valency mechanisms after all 35 current verbs received validated aspect and typed complement frames; mechanism ratio now 100/142."
+    },
+    {
+      "version": 122,
+      "summary": "Promoted imperative formation after all 35 current verbs received validated singular/plural pairs; mechanism ratio now 101/142."
     }
   ]
 }

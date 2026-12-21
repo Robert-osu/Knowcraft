@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 190,
+  "version": 191,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=88",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1438,6 +1438,10 @@
     {
       "version": 175,
       "correction": "Extended relative antecedent selection to main-clause objects and included nominative/accusative inanimate homonyms in object-relative parsing."
+    },
+    {
+      "version": 175,
+      "correction": "Added animacy-aware accusative antecedent matching and guarded subject-relative attachment against partial parses."
     }
   ],
   "auditCorrections": [

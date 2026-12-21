@@ -3278,7 +3278,7 @@
     }
     const normalizeSource = value => String(value || "").trim().toLocaleLowerCase("ru")
       .replace(/^https?:\/\//u, "").split(/[/?#]/u, 1)[0].replace(/^www\./u, "");
-    const crossSourceContradictions = [];
+    const retrievedPolarityContradictions = [];
     const retrievedFactList = [...discoveredFacts.values()];
     for (let index = 0; index < retrievedFactList.length; index++) {
       const left = retrievedFactList[index];
@@ -3293,7 +3293,7 @@
           || fact.context?.source_origin || ""
         );
         const leftOrigin = originOf(left), rightOrigin = originOf(right);
-        crossSourceContradictions.push({
+        retrievedPolarityContradictions.push({
           leftFactId: left.id,
           rightFactId: right.id,
           subjectId: left.subject.id,
@@ -3311,7 +3311,7 @@
     }
     const evidenceFactIds = [...new Set([
       ...assessments.flatMap(item => [...item.supportFactIds, ...item.refutationFactIds]),
-      ...crossSourceContradictions.flatMap(item => [item.leftFactId, item.rightFactId])
+      ...retrievedPolarityContradictions.flatMap(item => [item.leftFactId, item.rightFactId])
     ])].slice(0, 24);
     const evidenceProfiles = await Promise.all(evidenceFactIds.map(async factId => {
       try {
@@ -3403,7 +3403,7 @@
       discoveredFactIds: [...discoveredFacts.keys()],
       assessments,
       sourceReviews,
-      crossSourceContradictions,
+      retrievedPolarityContradictions,
       evidenceQualityProfiles: evidenceProfiles.map(item => ({
         factId: item.factId,
         quality: item.quality || null,

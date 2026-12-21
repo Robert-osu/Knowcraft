@@ -824,7 +824,8 @@
       const requirementTokens = [...new Set(tokenize(requirement)
         .filter(token => token.length >= 3 && !negationTerms.has(token)))];
       const matchedTerms = requirementTokens.filter(token => responseTokens.includes(token));
-      if (!matchedTerms.length) {
+      const matchRatio = requirementTokens.length ? matchedTerms.length / requirementTokens.length : 0;
+      if (!matchedTerms.length || (requirementTokens.length > 1 && matchRatio < 0.5)) {
         assessment[requirement] = { status: "unknown", matched_terms: [] };
         continue;
       }

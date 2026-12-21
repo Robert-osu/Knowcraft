@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 150,
+  "version": 151,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5012,6 +5012,10 @@
       "limitations": [
         "Nested SlashVS extraction and complete long-distance dependency coverage remain partial."
       ]
+    },
+    {
+      "version": 150,
+      "correction": "QA correction: adverbial modifiers in SlashVS reconstruction are now applied recursively to nested ConjVP members, not attached to the coordination wrapper."
     }
   ]
 }

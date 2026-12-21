@@ -1069,7 +1069,9 @@
         }] : [],
         communication: discourse.speechAct === "Directive"
           ? { act: "acknowledge-command", status: "planned" }
-          : { act: null, status: "none" }
+          : markerAct && discourse.source === "contextual-discourse-marker"
+            ? { act: "respond-to-" + markerAct.toLowerCase(), status: "planned" }
+            : { act: null, status: "none" }
       }
     }) : null;
 
@@ -1112,6 +1114,8 @@
       } : imperativeSyntax || parsedStructure,
       discourse,
       intent,
+      // Parser coverage and lexical alternatives are diagnostics, not user errors.
+      semanticAmbiguities: [],
       resolution,
       contextResolution: { reference, unresolvedReferences },
       causalClaim

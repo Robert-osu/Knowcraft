@@ -113,6 +113,7 @@
     const answerPlan = answer.answerPlan || {};
     const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
     const proofClaims = collectProofClaims(answerPlan.proofTree);
+    const comparisonPlan = answerPlan.type === "concept-comparison" ? answerPlan : null;
     const byFact = new Map();
     for (const claim of [...proofClaims, ...assertions.map(item => ({
       factId: item.factId || null,
@@ -143,6 +144,14 @@
       }
     }
     const claims = [...byFact.values()];
+    if (comparisonPlan) {
+      for (const item of [...(comparisonPlan.shared || []), ...(comparisonPlan.different || [])]) {
+        for (const factId of item.factIds || []) if (!byFact.has(factId)) byFact.set(factId, {
+          factId, structure: "paired-comparison-assertion", propertyKey: item.key, epistemicStatus: "verified"
+        });
+      }
+      claims.splice(0, claims.length, ...byFact.values());
+    }
     const dialogueClaim = result?.dialogueClaim || null;
     const unverified = answer.unverified === true
       || answer.epistemicStatus === "unverified-dialogue-claim";
@@ -167,10 +176,11 @@
       && result?.knowledgeEvidence?.decision === "answer"
       && answerPlan.snapshot?.ready === true;
     const contentKind = dialogueClaim ? "attributed-dialogue-claim"
-      : verifiedRuntimeSource ? "verified-runtime-snapshot"
-        : answerPlan.type === "verified-entry" ? "verified-knowledge-entry"
-        : claims.some(claim => claim.predicate || claim.subject || claim.subjectNodeId)
-          ? "grounded-proposition-set" : "source-fact-reference-set";
+      : comparisonPlan ? "verified-concept-comparison"
+        : verifiedRuntimeSource ? "verified-runtime-snapshot"
+          : answerPlan.type === "verified-entry" ? "verified-knowledge-entry"
+          : claims.some(claim => claim.predicate || claim.subject || claim.subjectNodeId)
+            ? "grounded-proposition-set" : "source-fact-reference-set";
     const factIds = [...new Set([
       ...claims.map(claim => claim.factId).filter(Boolean),
       ...provenance
@@ -200,6 +210,10 @@
         answerPlanType: answerPlan.type || (answerPlan.proofTree ? "logical-proof"
           : assertions.length ? "graph-assertions"
             : answerPlan.epistemicStatus ? "epistemic-claim" : "fact-references"),
+        comparison: comparisonPlan ? {
+          entities: comparisonPlan.entities, shared: comparisonPlan.shared || [],
+          different: comparisonPlan.different || [], unknown: comparisonPlan.unknown || []
+        } : null,
         epistemicStatus: unverified ? "unverified"
           : verifiedClaimCount ? "verified" : (answer.epistemicStatus || "unknown"),
         sourceRecordId: dialogueClaim?.id || null,

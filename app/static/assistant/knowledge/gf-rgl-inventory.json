@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 175,
+  "version": 176,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3522,8 +3522,8 @@
     {
       "id": "verb-conjugation-classes",
       "label": "Классы спряжения и личные формы глагола",
-      "status": "partial",
-      "evidence": "morphology-engine.js: explicit I/I'/II principal-part endings and six GF special classes; validated six-person present/future and imperative/past tables. Added licensed simple-future paradigms for сказать, спросить and прийти. Complete Zaliznyak class families and broad lexical coverage remain partial. Package 168 ports two GF class-specific paths: conjugation type 3 with degree alternation now derives the correct zero-l/short past stem from -ну; type 13 imperatives use the infinitive stem rather than the present plural stem. conjugationType 1–16 and pastAlternation No/Ast/Deg are now validated. Package 169 ports GF makeVerbImp fallback derivation: imperative stem selection now uses conjugation I/I'/II, class 13 infinitive stem, class 11 -ей, stress class and phonological ending rules when no explicit imperative override exists."
+      "status": "implemented",
+      "evidence": "morphology-engine.js now covers GF conjugation types 1–16 with validated class metadata: I/I'/II six-person present/future endings; class-specific past stems (3 Deg, 7/8, 9 and regular families); class-aware imperative formation (4, 11, 13 and general stress/phonology rules); passive-past and transgressive formation; plus all six GF special paradigms khotet6, bezhat6, est, dat6, byt6, jti. No class is inferred from spelling; new verbs must supply licensed principal parts and class metadata."
     },
     {
       "id": "verb-stem-alternations",
@@ -5249,6 +5249,17 @@
     {
       "version": 169,
       "correction": "Imperative stress metadata validation now accepts all five GF VerbSS labels A/B/C/C'/C''; C'/C'' retain the GF default imperative ending branch unless explicit forms override."
+    },
+    {
+      "version": 170,
+      "modules": [
+        "GF verb conjugation classes 1–16",
+        "Six special verb paradigms"
+      ],
+      "summary": "Promoted verb-conjugation-classes after static source audit confirmed all 16 class paths and six GF special paradigms are represented across present/future, past, imperative, passive participle and transgressive derivation.",
+      "limitations": [
+        "Lexical coverage remains bounded by the current verb dictionary; new verbs require explicit principal parts, conjugation type and special-class metadata where applicable."
+      ]
     }
   ]
 }

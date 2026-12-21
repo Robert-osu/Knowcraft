@@ -37,9 +37,10 @@
     });
     const hasPartialGrounding = Boolean(answer.partial === true && knownParts > 0
       && provenance.length > 0 && answer.text);
-    const hasAttributedGrounding = Boolean(attributed && provenance.length > 0 && answer.text);
-    const hasConflictGrounding = Boolean(conflicting && provenance.length > 0
-      && conflicts.length > 0 && answer.text);
+    const hasAttributedGrounding = Boolean((attributed || answer.epistemicStatus === "attributed")
+      && provenance.length > 0 && answer.text);
+    const hasConflictGrounding = Boolean((conflicting || answer.epistemicStatus === "conflicting")
+      && provenance.length > 0 && conflicts.length > 0 && answer.text);
     const hasHypothesisGrounding = Boolean(validHypotheses.length && answer.text
       && validHypotheses.every(item => item.basisFactIds.every(id => provenance.includes(id))));
     const status = conflicting ? "conflicting"
@@ -57,7 +58,8 @@
       validHypothesisCount: validHypotheses.length,
       mayAnswerWithUncertainty: hasPartialGrounding || hasAttributedGrounding
         || hasConflictGrounding || hasHypothesisGrounding
-        || (supported && provenance.length > 0 && Boolean(answer.text)),
+        || ((supported || answer.epistemicStatus === "supported")
+          && provenance.length > 0 && Boolean(answer.text)),
       requiresUncertaintyFraming: status !== "verified" || unknownParts > 0
         || hasPartialGrounding || hasAttributedGrounding || hasConflictGrounding
         || hasHypothesisGrounding

@@ -189,7 +189,7 @@
   const performanceMonitorApi = window.KnowcraftTileWorld?.WorldPerformanceMonitor;
   if (!performanceMonitorApi) throw new Error("World performance monitor module must load before the game renderer");
   const performanceMonitor = performanceMonitorApi.create({
-    isPaused: () => modalPaused, isActive,
+    isPaused: () => modalPaused && miningState.mode === "off", isActive,
     isZoomed: () => zoomed, getZoomViewport: () => zoomViewport,
     renderUI: () => resizeUI()
   });
@@ -754,7 +754,8 @@
       settling = false;
       collisionReturn = null;
       collisionBlockedDirection = null;
-      stopMovementLoop();
+      if (miningState.mode === "off") stopMovementLoop();
+      else startMovementLoop();
     },
     getMiningMode: () => miningState.mode,
     toggleMiningMode: () => miningController.toggleMode(),
@@ -953,7 +954,8 @@
       trailParticles.length = 0;
       scanRipples.length = 0;
       miningEffects.length = 0;
-      stopMovementLoop();
+      if (miningState.mode === "off") stopMovementLoop();
+      else startMovementLoop();
       performanceMonitor.stop();
     } else {
       worldLoop.resetClock();

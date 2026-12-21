@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 239,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=129",
+  "version": 240,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=130",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -137,7 +137,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 74,
       "lexiconEntries": 175,
-      "lexiconVersion": 61,
+      "lexiconVersion": 62,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -1669,6 +1669,16 @@
       "limitations": [
         "Stress coverage remains partial."
       ]
+    },
+    {
+      "version": 221,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Added three source-backed fixed-stem-stress noun annotations.",
+      "limitations": [
+        "No change to mechanism coverage."
+      ]
     }
   ],
   "auditCorrections": [
@@ -1707,6 +1717,10 @@
     {
       "version": 199,
       "summary": "Package 220 adds three source-backed noun stress annotations without promoting the mechanism."
+    },
+    {
+      "version": 200,
+      "summary": "Package 221 extends lexical stress annotations for three nouns."
     }
   ]
 }

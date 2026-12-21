@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 230,
+  "version": 231,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5848,6 +5848,16 @@
       "summary": "Added source-backed fixed stem-stress schema A for робот, кристалл, порода.",
       "limitations": [
         "Other lexical stress annotations remain incomplete; noun-stress-patterns remains partial."
+      ]
+    },
+    {
+      "version": 221,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Added fixed stem-stress schema A for проект, минерал, ресурс using dictionary paradigms.",
+      "limitations": [
+        "Noun stress coverage remains partial."
       ]
     }
   ]

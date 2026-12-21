@@ -76,6 +76,17 @@
     }
     const verbAspect=entry.paradigm?.verb?.aspect||entry.paradigm?.verb?.principalParts?.aspect||entry.aspect;
     if(entry.partOfSpeech==="verb"&&verbAspect!==undefined&&!["imperfective","perfective"].includes(verbAspect))return{valid:false,reason:"invalid-verb-aspect"};
+    if(entry.partOfSpeech==="adjective"){
+      const adjective=entry.paradigm?.adjective||{};
+      for(const field of ["comparative","superlative"]){
+        const value=adjective[field]??entry[field];
+        if(value!==undefined&&(typeof value!=="string"||!value.trim()))return{valid:false,reason:"invalid-adjective-"+field};
+      }
+      const short=adjective.short??entry.shortForms;
+      if(short!==undefined&&(!short||typeof short!=="object"||Array.isArray(short)||Object.entries(short).some(([key,value])=>!["masculine","feminine","neuter","plural"].includes(key)||typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-adjective-short-forms"};
+      const full=adjective.full;
+      if(full!==undefined&&(!full||typeof full!=="object"||Array.isArray(full)||Object.entries(full).some(([gender,forms])=>!["masculine","feminine","neuter","plural"].includes(gender)||!forms||typeof forms!=="object"||Array.isArray(forms)||Object.entries(forms).some(([grammaticalCase,value])=>!CASES.includes(grammaticalCase)||typeof value!=="string"||!value.trim()))))return{valid:false,reason:"invalid-adjective-full-forms"};
+    }
     if(entry.partOfSpeech==="adjective"&&!/(?:ый|ий|ой)$/u.test(norm(entry.lemma))&&!entry.paradigm?.adjective?.full&&!entry.paradigm?.adjective?.comparative)return{valid:false,reason:"adjective-paradigm-required"};
     return{valid:true};
   }
@@ -754,7 +765,7 @@
   function form(entry,features={}) {
     if(entry.partOfSpeech==="noun") return noun(entry,features);
     if(entry.partOfSpeech==="verb"){
-      if(features.form==="participle"&&["active-present","passive-past"].includes(features.participleForm))
+      if(features.form==="participle"&&["active-present","active-past","passive-present","passive-past"].includes(features.participleForm))
         return inflectDerivedVerbForm(entry,features.participleForm,features);
       return verb(entry,features);
     }

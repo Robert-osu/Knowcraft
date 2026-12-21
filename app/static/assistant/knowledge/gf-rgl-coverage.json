@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 169,
+  "version": 170,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 130,
-      "partial": 12,
+      "implemented": 131,
+      "partial": 11,
       "missing": 0,
-      "weightedPercent": 95.77
+      "weightedPercent": 96.13
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -1368,6 +1368,10 @@
     {
       "version": 158,
       "summary": "Added 21 explicit imperfective gerund lexemes; gerund mechanism remains partial, overall mechanism ratio unchanged."
+    },
+    {
+      "version": 159,
+      "summary": "Promoted passive-past participle realization after every current transitive perfective verb had exact full and complete short paradigms; mechanism ratio now 131/142."
     }
   ]
 }

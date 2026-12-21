@@ -474,6 +474,8 @@
         responsePlan.provenance = realizedAnswer.factProvenance || responsePlan.provenance || [];
         responsePlan.epistemicStatus = realizedAnswer.epistemicStatus || "verified";
         responsePlan.reason = "verified-content-plan-realized";
+        responsePlan.requiresUncertaintyFraming = realizedAnswer.requiresUncertaintyFraming === true
+          || communicativePlan?.contextPolicy?.requiresUncertaintyFraming === true;
       } else {
         responsePlan.decision = "knowledge_gap";
         responsePlan.answerText = "";

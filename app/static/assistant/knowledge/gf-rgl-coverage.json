@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 100,
+  "version": 101,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -149,8 +149,8 @@
     },
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 35,
-      "lexiconEntries": 84,
-      "lexiconVersion": 30,
+      "lexiconEntries": 96,
+      "lexiconVersion": 31,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -158,7 +158,7 @@
         "verb"
       ],
       "sessionRegistration": true,
-      "version": 13,
+      "version": 14,
       "supportedNounClasses": [
         "mya",
         "indeclinable",
@@ -195,6 +195,19 @@
         "explicit gerund controller references must match the matrix subject",
         "gerund adjuncts are rejected in impersonal clauses and supported with generic or imperative implicit subjects",
         "explicit active-past and passive-present participle lemma overrides"
+      ],
+      "adjectiveEntriesWithExplicitDegreeForms": 12,
+      "adjectiveDegreeParadigmVersion": 1,
+      "adjectiveDegreeTypes": [
+        "comparative",
+        "superlative",
+        "short masculine/feminine/neuter/plural"
+      ],
+      "supportedAdjectiveParadigmFeatures": [
+        "explicit comparative and superlative forms",
+        "lexically licensed short forms by gender and number",
+        "full adjective inflection by case, gender, number and animacy",
+        "degree and short forms included in lexical form indexing"
       ]
     }
   },
@@ -985,6 +998,18 @@
       "limitations": [
         "Active-past and passive-present forms are explicit lexical lemmas, not productive derivation rules.",
         "The package does not claim complete participle coverage or full passive valency/agent realization."
+      ]
+    },
+    {
+      "version": 101,
+      "modules": [
+        "Russian adjective morphology",
+        "Russian participle dispatch integrity"
+      ],
+      "summary": "Added validated adjective degree/short-form metadata and 12 explicit adjective paradigms; corrected morphology dispatch so all four participle kinds exposed by package 100 are actually realizable through the public form() API.",
+      "limitations": [
+        "Short forms and comparative/superlative forms are lexically licensed; no universal derivation is claimed for non-gradable adjectives or irregular adjective classes.",
+        "Productive comparative formation and complete short-form coverage remain partial."
       ]
     }
   ]

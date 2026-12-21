@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 110,
+  "version": 111,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -135,10 +135,10 @@
     },
     "russianMechanisms": {
       "total": 142,
-      "implemented": 79,
-      "partial": 63,
+      "implemented": 81,
+      "partial": 61,
       "missing": 0,
-      "weightedPercent": 77.82
+      "weightedPercent": 78.52
     },
     "interpretation": "A partial item contributes 0.5 and an implemented item 1.0 to weighted coverage. Constructor percentages measure verified direct adapter bridges, not all latent native API functionality. Category availability means a matching Knowcraft category exists; it does not certify equivalent semantics.",
     "modules": {
@@ -148,9 +148,9 @@
       "missing": 0
     },
     "lexicalParadigms": {
-      "entriesWithExplicitParadigms": 49,
-      "lexiconEntries": 110,
-      "lexiconVersion": 40,
+      "entriesWithExplicitParadigms": 65,
+      "lexiconEntries": 118,
+      "lexiconVersion": 41,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -222,9 +222,10 @@
         "explicit possessive adjective paradigms (-ин, -ов) and soft possessive -ий adjectives",
         "animate/inanimate accusative variants for singular and plural adjective agreement",
         "full lexical form indexing preserves possessive stem alternations",
-        "explicit short neuter forms license PositAdvAdj/PositAdAAdj adverb derivation and separate derived-adverb analysis"
+        "explicit short neuter forms license PositAdvAdj/PositAdAAdj adverb derivation and separate derived-adverb analysis",
+        "explicit full paradigms for possessive determiners мой/твой/наш/ваш and demonstrative/definitive adjectives такой/весь/каждый/любой/сам"
       ],
-      "adjectiveEntriesTotal": 29,
+      "adjectiveEntriesTotal": 37,
       "adverbDerivation": {
         "licensedAdjectiveEntries": 15,
         "totalAdjectiveEntries": 29,
@@ -237,7 +238,13 @@
         "per-number/per-case stem alternations",
         "stressed/unstressed ending variants for supported stress schemas"
       ],
-      "explicitVerbDerivativeEntries": 6
+      "explicitVerbDerivativeEntries": 6,
+      "explicitPronounEntries": 8,
+      "supportedPronounParadigmFeatures": [
+        "eight complete personal-pronoun six-case paradigms",
+        "separate after-preposition allomorphs for third-person pronouns",
+        "generation, lexical indexing and feature analysis of pronoun forms"
+      ]
     }
   },
   "constructorBridge": {
@@ -1101,6 +1108,10 @@
     {
       "version": 108,
       "summary": "Extended derived-form indexing and added six exact verb derivative paradigms; mechanism statuses unchanged."
+    },
+    {
+      "version": 109,
+      "summary": "Promoted personal pronoun declension and possessive quantifier realization after full case paradigms were added; mechanism ratio now 81/142."
     }
   ]
 }

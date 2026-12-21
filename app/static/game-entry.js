@@ -48,11 +48,11 @@
   ];
 
   versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
-  versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=look-world-1");
+  versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=lexicon-72");
   versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=interjection-lexicon-1");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-48");
   versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=utterance-planner-5");
-  versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-35");
+  versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-36");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-6");
   versionedScripts.push("/static/assistant/engine/semantic-message.js?v=semantic-message-5");

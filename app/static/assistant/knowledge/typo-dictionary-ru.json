@@ -1,5 +1,5 @@
 {
-  "version": 50,
+  "version": 51,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -3832,6 +3832,96 @@
               "accusativeInanimate": "которые",
               "instrumental": "которыми",
               "prepositional": "которых"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "этот",
+      "partOfSpeech": "adjective",
+      "category": "demonstrative-determiner",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "этот",
+              "genitive": "этого",
+              "dative": "этому",
+              "accusativeAnimate": "этого",
+              "accusativeInanimate": "этот",
+              "instrumental": "этим",
+              "prepositional": "этом"
+            },
+            "feminine": {
+              "nominative": "эта",
+              "genitive": "этой",
+              "dative": "этой",
+              "accusative": "эту",
+              "instrumental": "этой",
+              "prepositional": "этой"
+            },
+            "neuter": {
+              "nominative": "это",
+              "genitive": "этого",
+              "dative": "этому",
+              "accusative": "это",
+              "instrumental": "этим",
+              "prepositional": "этом"
+            },
+            "plural": {
+              "nominative": "эти",
+              "genitive": "этих",
+              "dative": "этим",
+              "accusativeAnimate": "этих",
+              "accusativeInanimate": "эти",
+              "instrumental": "этими",
+              "prepositional": "этих"
+            }
+          }
+        }
+      }
+    },
+    {
+      "lemma": "тот",
+      "partOfSpeech": "adjective",
+      "category": "demonstrative-determiner",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "тот",
+              "genitive": "того",
+              "dative": "тому",
+              "accusativeAnimate": "того",
+              "accusativeInanimate": "тот",
+              "instrumental": "тем",
+              "prepositional": "том"
+            },
+            "feminine": {
+              "nominative": "та",
+              "genitive": "той",
+              "dative": "той",
+              "accusative": "ту",
+              "instrumental": "той",
+              "prepositional": "той"
+            },
+            "neuter": {
+              "nominative": "то",
+              "genitive": "того",
+              "dative": "тому",
+              "accusative": "то",
+              "instrumental": "тем",
+              "prepositional": "том"
+            },
+            "plural": {
+              "nominative": "те",
+              "genitive": "тех",
+              "dative": "тем",
+              "accusativeAnimate": "тех",
+              "accusativeInanimate": "те",
+              "instrumental": "теми",
+              "prepositional": "тех"
             }
           }
         }

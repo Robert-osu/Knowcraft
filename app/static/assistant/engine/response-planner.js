@@ -24,12 +24,17 @@
       ? answerText
       : String(options.unverifiedCandidate || "").trim();
 
-    if ((unverifiedEntry || unverifiedAnswer) && candidateText) {
+    const deferredDialogueClaim = answer.answerPlan?.type === "dialogue-claim"
+      && answer.answerPlan?.deferredRealization === true
+      && Boolean(result?.dialogueClaim?.id);
+    if ((unverifiedEntry || unverifiedAnswer) && (candidateText || deferredDialogueClaim)) {
       return attachContentPlan({
         decision: "request_unverified_consent",
         answerText: candidateText,
         topic: result?.entry?.topic || "Knowcraft",
-        reason: unverifiedAnswer ? "unverified-knowledge-needs-user-consent" : "unverified-entry-needs-user-consent",
+        deferredRealization: deferredDialogueClaim,
+        reason: deferredDialogueClaim ? "unverified-dialogue-claim-needs-user-consent"
+          : unverifiedAnswer ? "unverified-knowledge-needs-user-consent" : "unverified-entry-needs-user-consent",
         epistemicStatus: "unverified"
       }, options);
     }

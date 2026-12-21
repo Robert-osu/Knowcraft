@@ -1,5 +1,5 @@
 {
-  "version": 66,
+  "version": 67,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -9,7 +9,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-hard",
-      "animate": true
+      "animate": true,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "робот",
@@ -156,7 +161,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-hard",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "перемещение",
@@ -164,7 +174,12 @@
       "partOfSpeech": "noun",
       "gender": "neuter",
       "nounClass": "neuter-e",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "перемещаться",
@@ -218,7 +233,8 @@
             "accusative": "эволюции",
             "instrumental": "эволюциями",
             "prepositional": "эволюциях"
-          }
+          },
+          "stressSchema": "A"
         }
       },
       "animate": false
@@ -229,7 +245,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-soft",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "B"
+        }
+      }
     },
     {
       "lemma": "ресурс",
@@ -250,7 +271,12 @@
       "partOfSpeech": "noun",
       "gender": "feminine",
       "nounClass": "feminine-soft",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "мощность",
@@ -258,7 +284,12 @@
       "partOfSpeech": "noun",
       "gender": "feminine",
       "nounClass": "feminine-soft",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "грузоподъёмность",
@@ -266,7 +297,12 @@
       "partOfSpeech": "noun",
       "gender": "feminine",
       "nounClass": "feminine-soft",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "опыт",
@@ -274,7 +310,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-hard",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "способность",
@@ -282,7 +323,12 @@
       "partOfSpeech": "noun",
       "gender": "feminine",
       "nounClass": "feminine-soft",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "уметь",
@@ -407,7 +453,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-hard",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "помощник",
@@ -571,7 +622,12 @@
       "partOfSpeech": "noun",
       "gender": "neuter",
       "nounClass": "neuter-e",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "интерес",
@@ -579,7 +635,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-hard",
-      "animate": false
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "инструмент",
@@ -1143,7 +1204,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "nounClass": "masculine-hard",
-      "animate": true
+      "animate": true,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "передавать",
@@ -4202,7 +4268,12 @@
       "partOfSpeech": "noun",
       "gender": "masculine",
       "animate": false,
-      "nounClass": "masculine-hard"
+      "nounClass": "masculine-hard",
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
     },
     {
       "lemma": "мама",
@@ -4232,7 +4303,8 @@
             "vocative": {
               "singular": "мам"
             }
-          }
+          },
+          "stressSchema": "A"
         }
       }
     },
@@ -4264,7 +4336,8 @@
             "vocative": {
               "singular": "пап"
             }
-          }
+          },
+          "stressSchema": "A"
         }
       }
     },
@@ -4329,7 +4402,8 @@
             "vocative": {
               "singular": "Боже"
             }
-          }
+          },
+          "stressSchema": "A"
         }
       }
     },

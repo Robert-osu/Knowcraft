@@ -188,11 +188,30 @@
       .filter(value => value.length >= 4 && !ignoredTerms.has(value)));
     const normalizedTopic = normalize(meaningfulTopic);
     const adjacent = verifiedEntries.map(entry => {
+      const factText = [];
+      const collectFactText = (value, depth = 0) => {
+        if (depth > 5 || value == null) return;
+        if (typeof value === "string" || typeof value === "number") {
+          factText.push(String(value));
+          return;
+        }
+        if (Array.isArray(value)) {
+          value.slice(0, 80).forEach(item => collectFactText(item, depth + 1));
+          return;
+        }
+        if (typeof value === "object") {
+          Object.entries(value).slice(0, 80).forEach(([key, item]) => {
+            if (key === "id" || key === "source" || key === "verification") return;
+            collectFactText(item, depth + 1);
+          });
+        }
+      };
+      collectFactText(entry.facts);
+      collectFactText(entry.atomicFacts);
       const searchable = [
         ...(Array.isArray(entry.questions) ? entry.questions : []),
         entry.searchText,
-        entry.facts?.name,
-        entry.facts?.subject,
+        ...factText,
         entry.topic
       ].map(normalize).filter(Boolean);
       const matchedTerms = [...contentTokens].filter(term =>

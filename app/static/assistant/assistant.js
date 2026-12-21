@@ -340,6 +340,33 @@
     });
   }
 
+  async function handleSemanticDiscourseResponse(analysis, detail = {}) {
+    const activeRequestId = detail.requestId ?? requestId;
+    if (activeRequestId !== requestId) return;
+    const correctedText = String(analysis?.source?.text || "").trim();
+    const dialogueContext = root.conversationMemory?.getContext?.(correctedText) || {};
+    const plan = root.utterancePlanner?.buildCommunicativePlan?.(analysis, dialogueContext);
+    const realized = plan
+      ? await root.utterancePlanner?.realizeCommunicativePlan?.(plan)
+      : null;
+    if (activeRequestId !== requestId) return;
+    updateDiagnostic({
+      stage: realized ? "communicative-response-generated" : "communicative-generation-gap",
+      correctedText,
+      semanticSpeechAct: analysis?.discourse?.speechAct || null,
+      semanticIntent: analysis?.intent || null,
+      communicativePlan: plan,
+      answerGenerationMethod: realized?.generationMethod || null,
+      answer: realized?.text || null,
+      responseDecision: realized ? "generated" : "unsupported-communicative-construction"
+    });
+    if (realized?.text) {
+      respond(realized.text);
+      return;
+    }
+    respond("Я распознала коммуникативное намерение, но пока не могу построить для него грамматическую реализацию.");
+  }
+
   async function handleSemanticKnowledgeQuestion(analysis, detail = {}) {
     const correctedText = String(analysis?.source?.text || "").trim();
     if (!correctedText) throw new TypeError("Knowledge retrieval requires corrected semantic input.");
@@ -483,6 +510,25 @@
       semanticAnalysis: analysis,
       answer: null
     });
+
+    if (analysis.intent?.action === "generate_communicative_response") {
+      try {
+        await handleSemanticDiscourseResponse(analysis, detail);
+      } catch (error) {
+        console.error("[Knowcraft communicative response]", error);
+        const failure = root.reportDiagnosticFailure?.(error, {
+          stage: "communicative-response-generation"
+        }) || describeProcessingFailure(error);
+        updateDiagnostic({
+          stage: "communicative-response-error",
+          error: failure.technicalDetails
+        });
+        if (detail.requestId == null || detail.requestId === requestId) {
+          respond(failure.summary + " " + failure.userInstruction + " Код: " + failure.code + ".");
+        }
+      }
+      return;
+    }
 
     if (analysis.discourse?.speechAct !== "Directive") {
       try {

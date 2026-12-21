@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=73";
+  const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=74";
   const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
   const MINOR_CASES = ["locative","partitive","vocative"];
   const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -35,6 +35,15 @@
     }
     return entries;
   }
+  async function getLexicalEntries(filter = {}) {
+    const data = await lexicon();
+    return entriesFor(data).filter(entry =>
+      (!filter.partOfSpeech || entry.partOfSpeech === filter.partOfSpeech)
+      && (!filter.category || entry.category === filter.category)
+      && (!filter.responseAct || entry.communicative?.responseActs?.includes(filter.responseAct))
+      && (!filter.register || entry.communicative?.register === filter.register)
+    );
+  }
   function inferNounClass(lemma, gender) {
     const word=norm(lemma);
     if(/мя$/u.test(word))return gender&&gender!=="neuter"?null:"mya";
@@ -53,6 +62,12 @@
     if(entry.partOfSpeech==="interjection"){
       const forms=entry.paradigm?.interjection?.forms;
       if(forms!==undefined&&(!Array.isArray(forms)||forms.some(value=>typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-interjection-forms"};
+    }
+    if(entry.communicative!==undefined){
+      const metadata=entry.communicative;
+      if(!metadata||typeof metadata!=="object"||Array.isArray(metadata))return{valid:false,reason:"invalid-communicative-metadata"};
+      if(metadata.register!==undefined&&!["informal","neutral","polite","formal"].includes(metadata.register))return{valid:false,reason:"invalid-communicative-register"};
+      if(metadata.responseActs!==undefined&&(!Array.isArray(metadata.responseActs)||metadata.responseActs.some(value=>typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-communicative-response-acts"};
     }
     if(entry.partOfSpeech==="noun"){
       if(entry.gender&&!["masculine","feminine","neuter"].includes(entry.gender))return{valid:false,reason:"invalid-gender"};
@@ -1231,5 +1246,5 @@
       status:syntax?.status==="parsed"?"parsed":syntax?"syntax-"+syntax.status:"lexical-analysis-only"
     };
   }
-  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,parseVerbStressSchema,getVerbStressSchema:async lemma=>entryVerbStressSchema(getEntry(await lexicon(),lemma)),analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,createNounEntry,createPronounEntry,createAdjectiveEntry,createVerbEntry,validateLexicalEntry,registerLexicalEntry,unregisterLexicalEntry,deriveVerbMorphology:async lemma=>deriveVerbMorphology(getEntry(await lexicon(),lemma)),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=getEntry(await lexicon(),lemma);return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async (lemma,partOfSpeech=null)=>getEntry(await lexicon(),lemma,partOfSpeech),deriveAdverbFromAdjective:async lemma=>deriveAdverbFromAdjective(getEntry(await lexicon(),lemma))});
+  root.morphologyEngine=Object.freeze({loadLexicon:lexicon,inflect,generateForms,featuresForForm,parseVerbStressSchema,getVerbStressSchema:async lemma=>entryVerbStressSchema(getEntry(await lexicon(),lemma)),analyzeWord,analyzeText,tokenizeForAnalysis,analyzeSentence,realizePhrase,realizeCountedNoun,createNounEntry,createPronounEntry,createAdjectiveEntry,createVerbEntry,validateLexicalEntry,registerLexicalEntry,unregisterLexicalEntry,deriveVerbMorphology:async lemma=>deriveVerbMorphology(getEntry(await lexicon(),lemma)),inflectDerivedVerbForm:async(lemma,kind,features={})=>{const entry=getEntry(await lexicon(),lemma);return entry?inflectDerivedVerbForm(entry,kind,features):null;},getLexicalEntry:async (lemma,partOfSpeech=null)=>getEntry(await lexicon(),lemma,partOfSpeech),getLexicalEntries,deriveAdverbFromAdjective:async lemma=>deriveAdverbFromAdjective(getEntry(await lexicon(),lemma))});
 })();

@@ -171,6 +171,9 @@
       };
     }
 
+    // Do not bypass a defined semantic frame when it failed to resolve or conflicted.
+    if (Array.isArray(lexical?.semanticFrames) && lexical.semanticFrames.length) return null;
+
     // Legacy lexical bindings remain a compatibility path during migration.
     const gameAction = lexical?.gameAction;
     if (!gameAction || typeof gameAction.action !== "string"
@@ -194,11 +197,16 @@
     const candidates = token.candidates.filter(candidate =>
       candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative");
     if (!candidates.length) return null;
-    const concepts = await loadGameConcepts();
+    let concepts = [];
+    try {
+      concepts = await loadGameConcepts();
+    } catch (error) {
+      console.warn("[Knowcraft semantic core] Game concepts unavailable; using only explicit lexical bindings:", error);
+    }
     const resolved = [];
     for (const candidate of candidates) {
       const match = await resolveGameAction(candidate, token, concepts);
-      if (match?.ambiguous) return { ambiguous: true, candidates: [match] };
+      if (match?.ambiguous) return null;
       if (match) resolved.push(match);
     }
     const actions = [...new Set(resolved.map(item => item.action))];
@@ -291,6 +299,7 @@
           category: null,
           construction: gameDirective.resolution?.method === "semantic-frame" ? "semantic-frame-licensed-game-imperative" : "licensed-standalone-game-imperative"
         },
+        semanticResolution: gameDirective.resolution || null,
         certainty: {
           level: "high",
           reasons: [gameDirective.resolution?.method === "semantic-frame" ? "semantic-frame-match" : "explicit-lexical-game-action"]

@@ -1116,6 +1116,10 @@
             const np=mainVP.complements[i];
             if(matches(np))return{kind:"complement",index:i,np};
           }
+          for(let i=(mainVP.adverbials||[]).length-1;i>=0;i--){
+            const pp=mainVP.adverbials[i],np=pp?.category==="PP"?pp.phrase:null;
+            if(matches(np))return{kind:"adverbial",index:i,np,pp};
+          }
         }
         if(matches(mainTree?.clause?.subject))return{kind:"subject",index:-1,np:mainTree.clause.subject};
         return null;
@@ -1139,7 +1143,11 @@
           if(enriched){
             let tree;
             if(target.kind==="subject")tree={...mainTree,clause:{...mainTree.clause,subject:enriched}};
-            else{
+            else if(target.kind==="adverbial"){
+              const adverbials=(mainVP.adverbials||[]).slice();
+              adverbials[target.index]={...target.pp,phrase:enriched};
+              tree={...mainTree,clause:{...mainTree.clause,predicate:{...mainVP,adverbials:Object.freeze(adverbials)}}};
+            }else{
               const mainComplements=(mainVP.complements||[]).slice();mainComplements[target.index]=enriched;
               tree={...mainTree,clause:{...mainTree.clause,predicate:{...mainVP,complements:Object.freeze(mainComplements)}}};
             }

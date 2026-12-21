@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 240,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=130",
+  "version": 241,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=131",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -137,7 +137,7 @@
     "lexicalParadigms": {
       "entriesWithExplicitParadigms": 74,
       "lexiconEntries": 175,
-      "lexiconVersion": 62,
+      "lexiconVersion": 63,
       "paradigmApiVersion": 1,
       "paradigmBuilders": [
         "noun",
@@ -1679,6 +1679,16 @@
       "limitations": [
         "No change to mechanism coverage."
       ]
+    },
+    {
+      "version": 222,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Added three noun stress annotations, including mobile stress D for скала.",
+      "limitations": [
+        "No promotion of the partial mechanism."
+      ]
     }
   ],
   "auditCorrections": [
@@ -1721,6 +1731,10 @@
     {
       "version": 200,
       "summary": "Package 221 extends lexical stress annotations for three nouns."
+    },
+    {
+      "version": 201,
+      "summary": "Package 222 records dictionary-backed noun stress annotations."
     }
   ]
 }

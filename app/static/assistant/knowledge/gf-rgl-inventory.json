@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 231,
+  "version": 232,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -5858,6 +5858,16 @@
       "summary": "Added fixed stem-stress schema A for проект, минерал, ресурс using dictionary paradigms.",
       "limitations": [
         "Noun stress coverage remains partial."
+      ]
+    },
+    {
+      "version": 222,
+      "modules": [
+        "Russian noun stress"
+      ],
+      "summary": "Annotated rock (скала) with D and студент, сканирование with A using dictionary stress tables.",
+      "limitations": [
+        "Stress annotation remains incomplete; homographs require separate lexical entries."
       ]
     }
   ]

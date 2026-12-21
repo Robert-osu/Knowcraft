@@ -214,6 +214,17 @@ The previous `factRealizer.realizeConceptComparison()` template implementation h
 Для дерева доказательства учитываются только `relevant_children`, выбранные логическим решателем. Типизированная реализация всего сообщения разрешается только при полном покрытии выбранных подтверждённых атомов и точном совпадении множества provenance ID. Неизвестные операторы, неподдерживаемые отрицания и неполные причинные структуры возвращают управление прежнему генератору логического объяснения. Причинная связь не выводится из простого соседства фактов.
 
 
+### Argumentation gaps and evidence asymmetry
+
+For the exact fact IDs cited by an answer, the service combines the existing reliability assessment with the per-record quality profiles. The response planner can explain:
+
+- how many accepted independent source groups support or refute a fact, and the assessor's existing weighted strengths on both sides;
+- whether the available record is one-sided, has pending evidence, contains expired/not-yet-valid evidence, or is due for review;
+- whether directness, collection method or source traceability are undocumented;
+- which counterevidence or additional metadata is not present in the currently available graph.
+
+These are bounded diagnostics, not universal rules for truth. The system does not assume that a missing counterclaim means none exists, that a larger count automatically wins, or that declared source groups are genuinely independent. Weighted strengths are shown only as outputs of the existing explicit evidence assessment, not recomputed from message volume. The wording must retain the fact's existing epistemic status and explicitly state that the analysis is limited to the accessible evidence base.
+
 ### Using evidence quality when wording answers
 
 Before response planning, the assistant loads quality profiles for the exact fact IDs cited by the candidate answer. It summarizes only those records; unrelated evidence elsewhere in the graph does not affect the wording.

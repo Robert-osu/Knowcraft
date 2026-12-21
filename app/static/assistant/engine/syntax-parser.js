@@ -1106,35 +1106,48 @@
       if (!hasFiniteVerb(subordinateLattice.tokens) || !hasFiniteVerb(mainLattice.tokens)) continue;
       const subordinateResult = await parseSingle(subordinateLattice, options);
       const mainResult = await parseSingle(mainLattice, options);
-      const subordinate = subordinateResult.parses?.[0], main = mainResult.parses?.[0];
-      if (!subordinate || !main || subordinate.tree?.category !== "S" || main.tree?.category !== "S") continue;
-      const adverbialClause = grammar.mkAdvCl(marker, subordinate.tree);
-      const tree = adverbialClause && grammar.mkAdvS(adverbialClause, main.tree, {
-        position: subordinateFirst ? "initial" : "final"
-      });
-      if (!tree) continue;
-      const subordinateOffset = subordinateStart;
-      const mainOffset = mainStart;
-      const subordinateConsumed = (subordinate.consumedTokenIndexes || []).map(tokenIndex => tokenIndex + subordinateOffset);
-      const mainConsumed = (main.consumedTokenIndexes || []).map(tokenIndex => tokenIndex + mainOffset);
-      const markerIndexes = Array.from({ length: markerLength }, (_, offset) => index + offset);
-      const consumed = [...subordinateConsumed, ...mainConsumed, ...markerIndexes].sort((x, y) => x - y);
-      const uniqueConsumed = [...new Set(consumed)];
-      const unconsumed = tokens.map((_, tokenIndex) => tokenIndex).filter(tokenIndex => !uniqueConsumed.includes(tokenIndex));
-      const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
-      const status = unconsumed.length || subordinateResult.status !== "parsed" || mainResult.status !== "parsed" ? "partial" : "parsed";
+      const subordinateParses = (subordinateResult.parses || []).filter(item => item.tree?.category === "S");
+      const mainParses = (mainResult.parses || []).filter(item => item.tree?.category === "S");
+      const alternatives = [];
+      const maxParses = Math.max(1, Math.min(24, Number(options.maxParses) || 8));
+      for (const subordinate of subordinateParses) {
+        for (const main of mainParses) {
+          const adverbialClause = grammar.mkAdvCl(marker, subordinate.tree);
+          const tree = adverbialClause && grammar.mkAdvS(adverbialClause, main.tree, {
+            position: subordinateFirst ? "initial" : "final"
+          });
+          if (!tree) continue;
+          const subordinateOffset = subordinateStart;
+          const mainOffset = mainStart;
+          const subordinateConsumed = (subordinate.consumedTokenIndexes || []).map(tokenIndex => tokenIndex + subordinateOffset);
+          const mainConsumed = (main.consumedTokenIndexes || []).map(tokenIndex => tokenIndex + mainOffset);
+          const markerIndexes = Array.from({ length: markerLength }, (_, offset) => index + offset);
+          const consumed = [...subordinateConsumed, ...mainConsumed, ...markerIndexes].sort((x, y) => x - y);
+          const uniqueConsumed = [...new Set(consumed)];
+          const unconsumed = tokens.map((_, tokenIndex) => tokenIndex).filter(tokenIndex => !uniqueConsumed.includes(tokenIndex));
+          const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
+          const status = unconsumed.length || (subordinate.unconsumedTokenIndexes || []).length
+            || (main.unconsumedTokenIndexes || []).length ? "partial" : "parsed";
+          alternatives.push({
+            id: "subordinate-" + marker + "-" + index + "-" + alternatives.length,
+            score: Math.round(((subordinate.score || 0) + (main.score || 0)) * 500) / 1000,
+            tree, surface: surface || null,
+            roles: [
+              ...(subordinate.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + subordinateOffset, tokenEnd: role.tokenEnd + subordinateOffset })),
+              ...(main.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + mainOffset, tokenEnd: role.tokenEnd + mainOffset }))
+            ],
+            consumedTokenIndexes: uniqueConsumed, unconsumedTokenIndexes: unconsumed
+          });
+          if (alternatives.length >= maxParses * 4) break;
+        }
+        if (alternatives.length >= maxParses * 4) break;
+      }
+      if (!alternatives.length) continue;
+      alternatives.sort((left, right) => right.score - left.score);
+      const parses = alternatives.slice(0, maxParses);
+      const status = parses.some(item => !item.unconsumedTokenIndexes.length) ? "parsed" : "partial";
       return {
-        type: "SyntaxParse", version: 1, status,
-        parses: [{
-          id: "subordinate-" + marker + "-" + index,
-          score: Math.round(((subordinate.score || 0) + (main.score || 0)) * 500) / 1000,
-          tree, surface: surface || null,
-          roles: [
-            ...(subordinate.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + subordinateOffset, tokenEnd: role.tokenEnd + subordinateOffset })),
-            ...(main.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + mainOffset, tokenEnd: role.tokenEnd + mainOffset }))
-          ],
-          consumedTokenIndexes: uniqueConsumed, unconsumedTokenIndexes: unconsumed
-        }],
+        type: "SyntaxParse", version: 1, status, parses,
         diagnostics: status === "parsed" ? [] : ["subordinate-clause-partial"],
         latticeVersion: lattice.version
       };
@@ -1145,28 +1158,39 @@
       const left = sliceLattice(lattice, 0, index), right = sliceLattice(lattice, index + 1, tokens.length);
       if (!hasFiniteVerb(left.tokens) || !hasFiniteVerb(right.tokens)) continue;
       const leftResult = await parseSingle(left, options), rightResult = await parseSingle(right, options);
-      const leftParse = leftResult.parses?.[0], rightParse = rightResult.parses?.[0];
-      if (!leftParse || !rightParse || leftParse.tree?.category !== "S" || rightParse.tree?.category !== "S") continue;
-      const tree = grammar.mkConjS([leftParse.tree, rightParse.tree], conjunction);
-      if (!tree) continue;
-      const consumed = [
-        ...(leftParse.consumedTokenIndexes || []),
-        index,
-        ...(rightParse.consumedTokenIndexes || []).map(tokenIndex => tokenIndex + index + 1)
-      ].sort((x, y) => x - y);
-      const uniqueConsumed = [...new Set(consumed)];
-      const unconsumed = tokens.map((_, tokenIndex) => tokenIndex).filter(tokenIndex => !uniqueConsumed.includes(tokenIndex));
-      const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
-      const status = unconsumed.length || leftResult.status !== "parsed" || rightResult.status !== "parsed" ? "partial" : "parsed";
+      const leftParses = (leftResult.parses || []).filter(item => item.tree?.category === "S");
+      const rightParses = (rightResult.parses || []).filter(item => item.tree?.category === "S");
+      const alternatives = [];
+      const maxParses = Math.max(1, Math.min(24, Number(options.maxParses) || 8));
+      for (const leftParse of leftParses) {
+        for (const rightParse of rightParses) {
+          const tree = grammar.mkConjS([leftParse.tree, rightParse.tree], conjunction);
+          if (!tree) continue;
+          const consumed = [
+            ...(leftParse.consumedTokenIndexes || []),
+            index,
+            ...(rightParse.consumedTokenIndexes || []).map(tokenIndex => tokenIndex + index + 1)
+          ].sort((x, y) => x - y);
+          const uniqueConsumed = [...new Set(consumed)];
+          const unconsumed = tokens.map((_, tokenIndex) => tokenIndex).filter(tokenIndex => !uniqueConsumed.includes(tokenIndex));
+          const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
+          alternatives.push({
+            id: "coord-" + conjunction + "-" + index + "-" + alternatives.length,
+            score: Math.round(((leftParse.score || 0) + (rightParse.score || 0)) * 500) / 1000,
+            tree, surface: surface || null,
+            roles: [...(leftParse.roles || []), ...(rightParse.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + index + 1, tokenEnd: role.tokenEnd + index + 1 }))],
+            consumedTokenIndexes: uniqueConsumed, unconsumedTokenIndexes: unconsumed
+          });
+          if (alternatives.length >= maxParses * 4) break;
+        }
+        if (alternatives.length >= maxParses * 4) break;
+      }
+      if (!alternatives.length) continue;
+      alternatives.sort((left, right) => right.score - left.score);
+      const parses = alternatives.slice(0, maxParses);
+      const status = parses.some(item => !item.unconsumedTokenIndexes.length) ? "parsed" : "partial";
       return {
-        type: "SyntaxParse", version: 1, status,
-        parses: [{
-          id: "coord-" + conjunction + "-" + index,
-          score: Math.round(((leftParse.score || 0) + (rightParse.score || 0)) * 500) / 1000,
-          tree, surface: surface || null,
-          roles: [...(leftParse.roles || []), ...(rightParse.roles || []).map(role => ({ ...role, tokenStart: role.tokenStart + index + 1, tokenEnd: role.tokenEnd + index + 1 }))],
-          consumedTokenIndexes: uniqueConsumed, unconsumedTokenIndexes: unconsumed
-        }],
+        type: "SyntaxParse", version: 1, status, parses,
         diagnostics: status === "parsed" ? [] : ["coordination-partial"],
         latticeVersion: lattice.version
       };

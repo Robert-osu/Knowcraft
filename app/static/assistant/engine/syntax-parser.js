@@ -273,10 +273,20 @@
           return;
         }
 
-        if (frame.category === "AP") {
-          for (let adjectiveIndex = index + 1; adjectiveIndex < tokens.length; adjectiveIndex++) {
-            if (blocked.has(adjectiveIndex) || consumed.has(adjectiveIndex)) continue;
-            for (const adjective of candidateSets[adjectiveIndex].filter(item => item.partOfSpeech === "adjective")) {
+        if(frame.category==="AP"){
+          const adjectiveIndexes=tokens.map((_,adjectiveIndex)=>adjectiveIndex)
+            .filter(adjectiveIndex=>adjectiveIndex>complementLowerBound&&adjectiveIndex!==index
+              &&!blocked.has(adjectiveIndex)&&!consumed.has(adjectiveIndex)
+              &&(!subject||!overlaps({start:adjectiveIndex,end:adjectiveIndex},subject.start,subject.end))
+              &&!nps.some(np=>np.start<=adjectiveIndex&&np.end>=adjectiveIndex
+                &&![...blocked,...consumed].some(tokenIndex=>overlaps(np,tokenIndex,tokenIndex))))
+            .sort((left,right)=>{
+              const leftAfter=left>index,rightAfter=right>index;
+              if(leftAfter!==rightAfter)return leftAfter?-1:1;
+              return Math.abs(left-index)-Math.abs(right-index);
+            });
+          for(const adjectiveIndex of adjectiveIndexes){
+            for(const adjective of candidateSets[adjectiveIndex].filter(item=>item.partOfSpeech==="adjective")){
               const ap = grammar.mkAP(grammar.mkA(adjective.lemma));
               if (!ap) continue;
               const nextConsumed = new Set(consumed); nextConsumed.add(adjectiveIndex);

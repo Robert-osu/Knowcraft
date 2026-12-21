@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 191,
+  "version": 192,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=88",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1442,6 +1442,10 @@
     {
       "version": 175,
       "correction": "Added animacy-aware accusative antecedent matching and guarded subject-relative attachment against partial parses."
+    },
+    {
+      "version": 176,
+      "summary": "Added governed PP valency and PP-gap relative reconstruction; full parser remains partial, overall ratio unchanged."
     }
   ],
   "auditCorrections": [

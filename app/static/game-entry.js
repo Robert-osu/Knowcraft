@@ -51,7 +51,7 @@
   versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=syntax-lattice-9");
   versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=russian-grammar-66");
   versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-48");
-  versionedScripts.push("/static/assistant/engine/syntax-parser.js?v=syntax-parser-9");
+  versionedScripts.push("/static/assistant/engine/syntax-parser.js?v=syntax-parser-10");
   versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=utterance-planner-5");
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-34");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
@@ -72,9 +72,9 @@
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=response-planner-1");
   versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-2");
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-18");
-  versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-1");
+  versionedScripts.push("/static/assistant/engine/command-executor.js?v=command-executor-2");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
-  versionedScripts.push("/static/assistant/assistant.js?v=grammar-parser-69");
+  versionedScripts.push("/static/assistant/assistant.js?v=assistant-diagnostics-1");
   versionedScripts.push("/static/new-world.js?v=standalone-game-root-2");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

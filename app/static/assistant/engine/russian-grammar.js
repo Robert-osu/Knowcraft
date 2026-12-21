@@ -166,7 +166,9 @@
     оно: { person: 3, number: "singular", gender: "neuter", forms: { nominative: "оно", genitive: "его", dative: "ему", accusative: "его", instrumental: "им", prepositional: "нём" } },
     мы: { person: 1, number: "plural", gender: null, forms: { nominative: "мы", genitive: "нас", dative: "нам", accusative: "нас", instrumental: "нами", prepositional: "нас" } },
     вы: { person: 2, number: "plural", gender: null, forms: { nominative: "вы", genitive: "вас", dative: "вам", accusative: "вас", instrumental: "вами", prepositional: "вас" } },
-    они: { person: 3, number: "plural", gender: null, forms: { nominative: "они", genitive: "их", dative: "им", accusative: "их", instrumental: "ими", prepositional: "них" } }
+    они: { person: 3, number: "plural", gender: null, forms: { nominative: "они", genitive: "их", dative: "им", accusative: "их", instrumental: "ими", prepositional: "них" } },
+    кто: { person: 3, number: "singular", gender: null, forms: { nominative: "кто", genitive: "кого", dative: "кому", accusative: "кого", instrumental: "кем", prepositional: "ком" } },
+    что: { person: 3, number: "singular", gender: "neuter", forms: { nominative: "что", genitive: "чего", dative: "чему", accusative: "что", instrumental: "чем", prepositional: "чём" } }
   });
 
   function mkPron(lemma) {

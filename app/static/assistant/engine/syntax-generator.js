@@ -80,7 +80,6 @@
     const morphology = root.morphologyEngine;
     if(vp?.category!=="VP"||typeof morphology?.inflect!=="function")return null;
     const requestedAnteriority=vp.features?.anteriority==="anterior";
-    if(requestedAnteriority&&vp.modalLemma)return null;
     if(vp.copulaOnly){
       const tense=vp.features?.tense||"present",mood=vp.features?.mood||"indicative",negative=vp.features?.polarity==="negative";
       const anteriority=vp.features?.anteriority==="anterior",number=agreement.number||"singular",person=Number(agreement.person||3);
@@ -112,21 +111,19 @@
         : null;
       const modal = modalAdjectiveForm(vp.modalLemma, agreement);
       if (!infinitive || !modal) return null;
-      const tense = vp.features?.tense || "present";
-      let auxiliary = "";
-      if (tense === "past") {
-        auxiliary = await morphology.inflect("быть", {
-          tense: "past", number: agreement.number || "singular",
-          ...(agreement.number !== "plural" ? { gender: agreement.gender || "masculine" } : {})
-        }) || "";
-      } else if (tense === "future") {
-        auxiliary = await morphology.inflect("быть", {
-          tense: "future", person: agreement.person || 3, number: agreement.number || "singular"
-        }) || "";
+      const tense=vp.features?.tense||"present",mood=vp.features?.mood||"indicative",negative=vp.features?.polarity==="negative";
+      const anteriority=vp.features?.anteriority==="anterior";
+      if(anteriority&&["imperative","infinitive"].includes(mood))return null;
+      const realizationTense=anteriority&&tense==="present"?"past":tense;
+      let auxiliary="";
+      if(realizationTense==="past"){
+        auxiliary=await morphology.inflect("быть",{tense:"past",number:agreement.number||"singular",...(agreement.number!=="plural"?{gender:agreement.gender||"masculine"}:{})})||"";
+      }else if(realizationTense==="future"){
+        auxiliary=await morphology.inflect("быть",{tense:"future",person:agreement.person||3,number:agreement.number||"singular"})||"";
       }
-      if (["past", "future"].includes(tense) && !auxiliary) return null;
-      return [vp.features?.polarity === "negative" ? "не" : "", modal, auxiliary,
-        vp.features?.mood === "conditional" ? "бы" : "", infinitive].filter(Boolean).join(" ");
+      if(["past","future"].includes(realizationTense)&&!auxiliary)return null;
+      const prefix=anteriority?(negative?"ещё не":"уже"):negative?"не":"";
+      return [prefix,modal,auxiliary,mood==="conditional"?"бы":"",infinitive].filter(Boolean).join(" ");
     }
     if (vp.copularComplement) {
       const complement = vp.complements?.[0];
@@ -175,7 +172,7 @@
     const number=features.number||"singular";
     const person=Number(features.person||3);
     const anteriority=features.anteriority==="anterior";
-    if(anteriority&&(features.aspect!=="perfective"||["imperative","infinitive"].includes(features.mood)))return null;
+    if(anteriority&&["imperative","infinitive"].includes(features.mood))return null;
     const realizationTense=anteriority&&features.tense==="present"?"past":features.tense;
     let finiteVerb=null;
     let auxiliary="";

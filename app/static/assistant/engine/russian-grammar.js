@@ -261,12 +261,13 @@
     const base=renderRussianCardinal(value,gender);
     if(!base)return null;
     if(grammaticalCase==="nominative")return base;
-    const words=base.split(/\s+/u),result=[];
-    for(const word of words){
-      const forms=CARDINAL_WORD_FORMS[word];
+    const words=base.split(/\s+/u),result=[],animateableUnits=new Set(["один","одна","одно","одни","два","две","три","четыре"]);
+    for(let i=0;i<words.length;i++){
+      const word=words[i],forms=CARDINAL_WORD_FORMS[word];
       if(!forms)return null;
+      const animateUnit=animate&&i===words.length-1&&animateableUnits.has(word);
       const form=grammaticalCase==="accusative"
-        ? (animate?forms.accusativeAnimate||forms.accusative:forms.accusativeInanimate||forms.accusative)
+        ? (animateUnit?forms.accusativeAnimate||forms.accusative:forms.accusativeInanimate||forms.accusative)
         : forms[grammaticalCase];
       if(!form)return null;
       result.push(form);

@@ -199,7 +199,9 @@
     return (await response.json()).prompt || null;
   }
 
-  async function submitVerificationResponse(promptId, responseText, stance = "unclear", respondentKey = null) {
+  async function submitVerificationResponse(
+    promptId, responseText, stance = "unclear", requirementAssessment = {}, respondentKey = null
+  ) {
     const response = await fetch(
       "/api/knowledge-graph/verification/prompts/" + encodeURIComponent(promptId) + "/responses",
       {
@@ -208,6 +210,8 @@
         body: JSON.stringify({
           response_text: String(responseText || "").trim(),
           stance,
+          requirement_assessment: requirementAssessment && typeof requirementAssessment === "object"
+            ? requirementAssessment : {},
           respondent_key: respondentKey
         })
       }

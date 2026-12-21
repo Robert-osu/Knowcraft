@@ -210,6 +210,7 @@
       finiteVerb = appendReflexiveParticle(finiteVerb);
       if (!finiteVerb) return null;
     }
+    const preverbalAdverbials = [];
     const adverbials = [];
     for (const adverbial of vp.adverbials) {
       if (adverbial?.category === "AdvCl") {
@@ -228,7 +229,9 @@
         ? await grammar.realizePP(adverbial)
         : adverbial?.text || await realizePart(adverbial);
       if (!text) return null;
-      if (text) adverbials.push(clean(text));
+      if (adverbial.scope === "preverbal") preverbalAdverbials.push(clean(text));
+      else if (adverbial.extended) adverbials.push(", " + clean(text));
+      else adverbials.push(clean(text));
     }
 
     const verbParts = [];
@@ -279,7 +282,7 @@
       const text = await realizePart(modifier);
       if (text) postModifiers.push(text);
     }
-    const pieces = [...verbParts, ...complementTexts, ...adverbials, ...postModifiers];
+    const pieces = [...preverbalAdverbials, ...verbParts, ...complementTexts, ...adverbials, ...postModifiers];
     if (vp.selfEmphasis === "preverbal") {
       const self = selfAdjectiveForm(agreement, "nominative", true);
       if (!self) return null;

@@ -409,7 +409,7 @@
       : null;
     let dialogueFallback = null;
     if (!realized?.text && analysis?.discourse?.speechAct === "Question") {
-      dialogueFallback = root.conversationalResponseGenerator?.generateKnowledgeGap?.(
+      dialogueFallback = await root.conversationalResponseGenerator?.generateKnowledgeGap?.(
         analysis, dialogueContext, null, communicativeKnowledge
       ) || null;
       if (dialogueFallback?.text) {
@@ -770,7 +770,7 @@
         responseDecision: "knowledge_gap",
         answer: null
       });
-      const conversationalGap = root.conversationalResponseGenerator?.generateKnowledgeGap?.(
+      const conversationalGap = await root.conversationalResponseGenerator?.generateKnowledgeGap?.(
         analysis, dialogueContext, result, knowledge
       ) || null;
       updateDiagnostic({

@@ -480,11 +480,15 @@ function mkDet(lemma, options = {}) {
     if (!text) return null;
     return node("MU", { text: String(text), gender: options.gender || "masculine" });
   }
-  function mkAdNum(adverb, card) {
-    if (!adverb || card?.category !== "Card") return null;
-    const modifier = normalize(typeof adverb === "string" ? adverb : adverb.text || adverb.lemma || adverb.surface);
-    if (!modifier) return null;
-    return node("Card", { ...card, surface: modifier + " " + card.surface, modifier });
+  function mkAdNum(adverb,card) {
+    if(!adverb||card?.category!=="Card"||!card.surface)return null;
+    if(adverb.category==="AdN"&&adverb.comparative){
+      const comparative=Object.freeze({...adverb.comparative,punctuation:false});
+      const surface=[comparative.text,comparative.preposition,card.surface].filter(Boolean).join(" ");
+      return node("Card",{...card,surface,modifier:comparative.text,comparative});
+    }
+    const modifier=normalize(typeof adverb==="string"?adverb:adverb.text||adverb.lemma||adverb.surface);
+    return modifier?node("Card",{...card,surface:modifier+" "+card.surface,modifier}):null;
   }
   function mkOrd(kind, value, surface = null) {
     if (!["digits", "numeral", "superlative", "numeral-superlative"].includes(kind) || value == null) return null;
@@ -1952,8 +1956,9 @@ function mkDet(lemma, options = {}) {
   function mkUseComparA(adjective) {
     return adjective?.category === "A" ? node("AP", { members: Object.freeze([adjective]), degree: "comparative", conjunction: null }) : null;
   }
-  function mkCAdv(text = "более", preposition = "чем") {
-    return text ? node("CAdv", { text: String(text), preposition: String(preposition || "чем") }) : null;
+  function mkCAdv(text="более",preposition="чем",options={}) {
+    const marker=String(text||"").trim(),link=String(preposition||"чем").trim();
+    return marker&&link?node("CAdv",{text:marker,preposition:link,punctuation:options.punctuation!==false}):null;
   }
   function mkCAdvAP(comparative, adjectivePhrase, comparisonNP) {
     if (comparative?.category !== "CAdv" || adjectivePhrase?.category !== "AP" || comparisonNP?.category !== "NP") return null;
@@ -2017,7 +2022,7 @@ function mkDet(lemma, options = {}) {
     return phrase?.category === "VP" ? node("SC", { source: phrase, marker: null }) : null;
   }
   function mkAdnCAdv(comparative) {
-    return comparative?.category === "CAdv" ? node("AdN", { comparative }) : null;
+    return comparative?.category==="CAdv"?node("AdN",{comparative:Object.freeze({...comparative,punctuation:false})}):null;
   }
 
 

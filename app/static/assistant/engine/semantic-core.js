@@ -112,7 +112,30 @@
     };
   }
 
-  async function buildIntentContract(tokens, syntax, discourse) {
+  async function detectStandaloneGameDirective(tokens) {
+    if (tokens.length !== 1 || tokens[0].unknown || tokens[0].ambiguous) return null;
+    const token = tokens[0];
+    const candidates = token.candidates.filter(candidate =>
+      candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative");
+    if (candidates.length !== 1) return null;
+    const candidate = candidates[0];
+    const lexical = await root.morphologyEngine.getLexicalEntry(candidate.lemma, "verb");
+    const gameAction = lexical?.gameAction;
+    if (!gameAction || typeof gameAction.action !== "string"
+      || !Array.isArray(gameAction.resourceTypes) || !gameAction.resourceTypes.length) return null;
+    const resourceTypes = gameAction.resourceTypes.filter(type => type === "crystal" || type === "rock");
+    if (resourceTypes.length !== gameAction.resourceTypes.length) return null;
+    return {
+      lemma: candidate.lemma,
+      surface: token.surface,
+      sourceSpan: { ...token.span },
+      action: gameAction.action,
+      target: gameAction.target || "nearest",
+      resourceTypes
+    };
+  }
+
+  async function buildIntentContract(tokens, syntax, discourse, gameDirective) {
     const unknownTokens = tokens.filter(token => token.unknown);
     const ambiguousTokens = tokens.filter(token => token.ambiguous);
     const reasons = [];
@@ -165,6 +188,39 @@
         certainty: {
           level: unknownTokens.length ? "low" : ambiguousTokens.length ? "medium" : "high",
           reasons
+        }
+      };
+    }
+
+    if (gameDirective) {
+      return {
+        schema: "knowcraft.intent",
+        version: 1,
+        id: "directive:" + gameDirective.lemma,
+        status: "resolved",
+        action: gameDirective.action,
+        predicate: {
+          lemma: gameDirective.lemma,
+          partOfSpeech: "verb",
+          mood: "imperative",
+          surface: gameDirective.surface,
+          sourceSpan: { ...gameDirective.sourceSpan }
+        },
+        arguments: [{ role: "target", value: gameDirective.target }],
+        requiredArguments: [],
+        missingArguments: [],
+        execution: {
+          action: gameDirective.action,
+          args: { types: [...gameDirective.resourceTypes] }
+        },
+        grammar: {
+          status: "partial",
+          category: null,
+          construction: "licensed-standalone-game-imperative"
+        },
+        certainty: {
+          level: "high",
+          reasons: ["explicit-lexical-game-action"]
         }
       };
     }
@@ -306,6 +362,7 @@
     const isStandaloneGreeting = tokens.length === 1
       && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection");
     const imperativeSyntax = await buildImperativeObjectUtterance(tokens);
+    const gameDirective = await detectStandaloneGameDirective(tokens);
 
     const interrogativeWords = new Set([
       "кто", "что", "где", "куда", "откуда", "когда", "почему", "зачем",
@@ -325,8 +382,12 @@
           .toLocaleLowerCase("ru").replace(/ё/g, "е")
       : null;
 
-    const discourse = imperativeSyntax
-      ? { speechAct: "Directive", status: "resolved", source: "imperative-transitive-construction" }
+    const discourse = imperativeSyntax || gameDirective
+      ? {
+          speechAct: "Directive",
+          status: "resolved",
+          source: gameDirective ? "licensed-standalone-game-imperative" : "imperative-transitive-construction"
+        }
       : isStandaloneGreeting
         ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection", responseAct: "reciprocal-greeting" }
         : isQuestion
@@ -337,12 +398,43 @@
               questionWord
             }
           : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." };
-    const intent = await buildIntentContract(tokens, imperativeSyntax, discourse);
+    const intent = await buildIntentContract(tokens, imperativeSyntax, discourse, gameDirective);
+    const semanticMessage = root.semanticMessage?.create ? root.semanticMessage.create({
+      id: options.turnId || null,
+      source: {
+        text,
+        corrections: Array.isArray(options.corrections) ? options.corrections : [],
+        provenance: {
+          origin: "conversation",
+          speaker: "user",
+          turnId: options.turnId || null,
+          recordedAt: options.receivedAt || null
+        }
+      },
+      interpretation: {
+        intent: intent.action || null,
+        speechAct: discourse.speechAct || null,
+        mode: intent.execution ? "action" : discourse.speechAct ? "conversation" : "unknown",
+        method: "semantic-core"
+      },
+      outcomes: {
+        actions: intent.execution ? [{
+          id: intent.id,
+          intent,
+          execution: intent.execution,
+          status: "planned"
+        }] : [],
+        communication: discourse.speechAct === "Directive"
+          ? { act: "acknowledge-command", status: "planned" }
+          : { act: null, status: "none" }
+      }
+    }) : null;
 
     const result = {
       schema: "knowcraft.semantic-analysis",
       version: VERSION,
       source: { text, origin: "corrected-message" },
+      message: semanticMessage,
       grammar: {
         source: root.gfRglAdapter.source,
         adapterVersion: root.gfRglAdapter.version,
@@ -377,7 +469,11 @@
   window.addEventListener("knowcraft:assistant-corrected-message", async event => {
     const detail = event.detail || {};
     try {
-      const analysis = await analyze(detail.text);
+      const analysis = await analyze(detail.text, {
+        corrections: detail.corrections,
+        turnId: detail.requestId == null ? null : String(detail.requestId),
+        receivedAt: detail.receivedAt || null
+      });
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-semantic-analysis", {
         detail: {
           requestId: detail.requestId ?? null,

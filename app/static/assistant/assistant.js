@@ -475,14 +475,20 @@
       recordStageTiming("postPlanRealization", realizationStartedAt);
       if (!isCurrent()) return;
       if (realizedAnswer?.text && String(realizedAnswer.text).trim()) {
+        realizedAnswer.evidenceQuality = result.knowledgeAnswer?.evidenceQuality || null;
         result.knowledgeAnswer = realizedAnswer;
-        responsePlan.decision = "answer";
-        responsePlan.answerText = realizedAnswer.text;
-        responsePlan.provenance = realizedAnswer.factProvenance || responsePlan.provenance || [];
-        responsePlan.epistemicStatus = realizedAnswer.epistemicStatus || "verified";
-        responsePlan.reason = "verified-content-plan-realized";
-        responsePlan.requiresUncertaintyFraming = realizedAnswer.requiresUncertaintyFraming === true
-          || communicativePlan?.contextPolicy?.requiresUncertaintyFraming === true;
+        const realizedResponsePlan = root.responsePlanner?.plan?.(result, {
+          unverifiedCandidate: buildUnverifiedCandidate(result),
+          communicativePlan
+        });
+        if (realizedResponsePlan?.decision === "answer") {
+          Object.assign(responsePlan, realizedResponsePlan);
+          responsePlan.reason = "verified-content-plan-realized";
+        } else {
+          responsePlan.decision = "knowledge_gap";
+          responsePlan.answerText = "";
+          responsePlan.reason = "realized-content-failed-epistemic-replanning";
+        }
       } else {
         responsePlan.decision = "knowledge_gap";
         responsePlan.answerText = "";

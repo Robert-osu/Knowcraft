@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 148,
+  "version": 149,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3565,7 +3565,7 @@
       "id": "participle-formation",
       "label": "Образование действительных и страдательных причастий",
       "status": "partial",
-      "evidence": "morphology-engine.js: exact lexical active-past/passive-present/passive-past overrides, productive active-present path, shared adjective agreement, animate/inanimate accusative generation and analysis, and derived-form feature indexing. Added six explicit perfective verb derivative sets; full productive class and valency coverage remains partial."
+      "evidence": "morphology-engine.js: exact lexical active-past/passive-present/passive-past overrides, productive active-present path, shared adjective agreement, animate/inanimate accusative generation and analysis, and derived-form feature indexing. Added six explicit perfective verb derivative sets; full productive class and valency coverage remains partial. Package 149 adds explicit active-present/active-past participle lemmas for читать, знать, думать, говорить, понимать and спрашивать; passive-present lemmas for читать, понимать and спрашивать are also indexed and analyzed through the shared adjective agreement path."
     },
     {
       "id": "gerund-formation",
@@ -3769,7 +3769,7 @@
       "id": "participle-passive-past-gf",
       "label": "Страдательные причастия прошедшего времени GF",
       "status": "partial",
-      "evidence": "Validated exact full/short passive-past forms and shared agreement/animacy indexing; added licensed paradigms for сказать, спросить, создать, добыть and сделать. Productive class coverage and exceptions remain partial."
+      "evidence": "Validated exact full/short passive-past forms and shared agreement/animacy indexing; added licensed paradigms for сказать, спросить, создать, добыть and сделать. Productive class coverage and exceptions remain partial. Package 149 adds explicit active-present/active-past participle lemmas for читать, знать, думать, говорить, понимать and спрашивать; passive-present lemmas for читать, понимать and спрашивать are also indexed and analyzed through the shared adjective agreement path."
     },
     {
       "id": "gerund-present-gf",
@@ -4989,6 +4989,17 @@
       "summary": "Added regular feminine surname paradigms for -ова/-ева/-ина/-ына and adjectival -ая/-яя, including plural family forms; existing masculine surname and indeclinable rules remain unchanged.",
       "limitations": [
         "Foreign and irregular surnames still require explicit forms; this package does not infer geography-name paradigms."
+      ]
+    },
+    {
+      "version": 149,
+      "modules": [
+        "Active participles",
+        "Passive-present participles"
+      ],
+      "summary": "Added explicitly licensed active-present and active-past participle lemmas for six frequent imperfective verbs; added passive-present participles for читать, понимать and спрашивать. Forms use shared adjective inflection, generation and analysis.",
+      "limitations": [
+        "Passive-past participles are not inferred for these imperfective lexemes; participle class coverage remains partial."
       ]
     }
   ]

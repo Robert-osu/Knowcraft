@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 182,
+  "version": 183,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3673,7 +3673,7 @@
       "id": "full-syntactic-parser",
       "label": "Синтаксический разбор дерева из LexicalLattice",
       "status": "partial",
-      "evidence": "syntax-parser.js supports simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements, wh-subject/object/adverb questions, V3 theme/recipient gaps, and required PP-wh gaps resolved through lexical valency; long-distance dependencies and full yes/no/relative coverage remain partial. Package 150: buildEmbeddedSlashSentence now merges SSlash Temp/Pol into the reconstructed base-clause predicate and clause, recursively including ConjVP; source adverbials are retained during reconstruction. Package 162: mkSlashVS retains the inner SSlash source and gap index; QuestSlash and RelSlash now insert the wh/relative placeholder into the nested embedded clause before realization, including recursive baseClause paths. Package 174 adds subject-relative clause parsing for NP antecedents: validates nominative который/которая/которое/которые agreement, parses the finite relative predicate with a synthetic agreement subject, constructs RCl→RS and attaches via RelNP. Object/oblique relative pronouns and non-final/multiple relative clauses remain partial."
+      "evidence": "syntax-parser.js supports simple clauses, coordination, adverbial subordination, selected VS/VV/VQ complements, wh-subject/object/adverb questions, V3 theme/recipient gaps, and required PP-wh gaps resolved through lexical valency; long-distance dependencies and full yes/no/relative coverage remain partial. Package 150: buildEmbeddedSlashSentence now merges SSlash Temp/Pol into the reconstructed base-clause predicate and clause, recursively including ConjVP; source adverbials are retained during reconstruction. Package 162: mkSlashVS retains the inner SSlash source and gap index; QuestSlash and RelSlash now insert the wh/relative placeholder into the nested embedded clause before realization, including recursive baseClause paths. Package 174 adds subject-relative clause parsing for NP antecedents: validates nominative который/которая/которое/которые agreement, parses the finite relative predicate with a synthetic agreement subject, constructs RCl→RS and attaches via RelNP. Object/oblique relative pronouns and non-final/multiple relative clauses remain partial. Package 176 extends relative-object parsing to PP gaps: PP valency frames now parse governed preposition + relative NP, replace the NP with RP inside the PP, and realize the preposition with the inflected relative pronoun."
     },
     {
       "id": "shared-explicit-paradigm-tables",
@@ -5333,6 +5333,17 @@
     {
       "version": 175,
       "correction": "Relative-object antecedent matching now checks animacy only for accusative gaps; genitive который forms remain valid with animate or inanimate antecedents. Subject-relative attachment requires a fully parsed suffix before committing, preventing an explicit relative-clause subject from being mistaken for the synthetic one."
+    },
+    {
+      "version": 176,
+      "modules": [
+        "PP valency parsing",
+        "Oblique relative clauses"
+      ],
+      "summary": "Added PP complement parsing for verb frames and PP-gap relative-object reconstruction, enabling governed oblique relatives such as в котором/с которым/о котором.",
+      "limitations": [
+        "PP relative parsing still requires a lexical PP valency frame and an explicit relative-clause subject; ambiguous/multiple PP frames and nested relatives remain partial."
+      ]
     }
   ]
 }

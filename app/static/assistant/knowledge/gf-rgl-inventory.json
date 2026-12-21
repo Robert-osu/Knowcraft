@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 151,
+  "version": 152,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -3559,7 +3559,7 @@
       "id": "verb-passive-voice",
       "label": "Пассивные конструкции и выбор пассивных форм",
       "status": "partial",
-      "evidence": "VerbRus.gf PassV2 and ResRus.gf passivate: mkPassV2 builds Russian reflexive passive VP forms. Complete participial passive paradigms and agent phrases remain incomplete."
+      "evidence": "VerbRus.gf PassV2 and ResRus.gf passivate: mkPassV2 builds Russian reflexive passive VP forms. Complete participial passive paradigms and agent phrases remain incomplete. Package 151: mkPassV2 accepts a typed optional agent NP; syntax-generator realizes it in instrumental case after the reflexive passive predicate (e.g. строится рабочими). Invalid non-NP agents are rejected."
     },
     {
       "id": "participle-formation",
@@ -3787,7 +3787,7 @@
       "id": "passive-reflexive-constructions",
       "label": "Пассивный залог PassV2 и возвратное дополнение ReflVP",
       "status": "partial",
-      "evidence": "russian-grammar.js: mkPassV2 accepts only non-reflexive transitive V2; mkReflVP fills an explicitly typed VPSlash gap with a reflexive pronoun. syntax-generator.js: passive reflexive particle selection follows the final phoneme of the finite/analytic verb form (-сь after vowels, -ся after consonants), including past, imperative and analytic future forms. Full passive agent phrases and participial voice paradigms remain incomplete."
+      "evidence": "russian-grammar.js: mkPassV2 accepts only non-reflexive transitive V2; mkReflVP fills an explicitly typed VPSlash gap with a reflexive pronoun. syntax-generator.js: passive reflexive particle selection follows the final phoneme of the finite/analytic verb form (-сь after vowels, -ся after consonants), including past, imperative and analytic future forms. Full passive agent phrases and participial voice paradigms remain incomplete. Package 151: mkPassV2 accepts a typed optional agent NP; syntax-generator realizes it in instrumental case after the reflexive passive predicate (e.g. строится рабочими). Invalid non-NP agents are rejected."
     },
     {
       "id": "verb-question-complement-family",
@@ -5016,6 +5016,17 @@
     {
       "version": 150,
       "correction": "QA correction: adverbial modifiers in SlashVS reconstruction are now applied recursively to nested ConjVP members, not attached to the coordination wrapper."
+    },
+    {
+      "version": 151,
+      "modules": [
+        "Passive voice",
+        "Instrumental agent phrase"
+      ],
+      "summary": "Extended reflexive PassV2 with an optional typed agent NP and realized the agent in instrumental case after the passive predicate.",
+      "limitations": [
+        "This agent realization covers reflexive PassV2 only; passive participle voice and broader agent phrase placement remain partial."
+      ]
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "version": 81,
+  "version": 82,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -5524,6 +5524,76 @@
           "imperative": {
             "singular": "вызови",
             "plural": "вызовите"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "привести",
+      "category": "causation",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "role": "effect_event",
+            "preposition": "к",
+            "case": "dative"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "infinitive": "привести",
+          "aspect": "perfective",
+          "future": {
+            "1-singular": "приведу",
+            "2-singular": "приведешь",
+            "3-singular": "приведет",
+            "1-plural": "приведем",
+            "2-plural": "приведете",
+            "3-plural": "приведут"
+          },
+          "past": {
+            "masculine": "привел",
+            "feminine": "привела",
+            "neuter": "привело",
+            "plural": "привели"
+          },
+          "imperative": {
+            "singular": "приведи",
+            "plural": "приведите"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "произойти",
+      "category": "event",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "valency": {
+        "category": "V",
+        "complements": []
+      },
+      "paradigm": {
+        "verb": {
+          "infinitive": "произойти",
+          "aspect": "perfective",
+          "future": {
+            "1-singular": "произойду",
+            "2-singular": "произойдешь",
+            "3-singular": "произойдет",
+            "1-plural": "произойдем",
+            "2-plural": "произойдете",
+            "3-plural": "произойдут"
+          },
+          "past": {
+            "masculine": "произошел",
+            "feminine": "произошла",
+            "neuter": "произошло",
+            "plural": "произошли"
           }
         }
       }

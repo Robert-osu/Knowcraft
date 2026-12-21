@@ -800,17 +800,17 @@
         : [];
       return requirements.length
         ? ("Чтобы проверить этот вывод, уточни, пожалуйста: "
-          + requirements.join("; ") + ". Есть ли такие сведения?")
+          + requirements.join("; ") + ". Есть ли такие сведения?").slice(0, 600)
         : undefined;
     }
 
     function buildRuleVerificationRationale(rule, fallback) {
       return JSON.stringify({
-        rationale: String(rule?.verification_rationale || fallback || "").slice(0, 1000),
+        rationale: String(rule?.verification_rationale || fallback || "").slice(0, 300),
         requirements: Array.isArray(rule?.verification_requirements)
           ? [...new Set(rule.verification_requirements.filter(item =>
             typeof item === "string" && item.trim()
-          ).map(item => item.trim().slice(0, 300)))].slice(0, 12)
+           ).map(item => item.trim().slice(0, 100)))].slice(0, 4)
           : []
       });
     }

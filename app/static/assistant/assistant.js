@@ -133,6 +133,11 @@
       summary,
       userInstruction,
       technicalDetails: message,
+      sourceLocation: context.fileName ? {
+        fileName: String(context.fileName).slice(0, 500),
+        line: Number(context.line) || null,
+        column: Number(context.column) || null
+      } : null,
       occurredAt: new Date().toISOString()
     };
   }

@@ -499,6 +499,58 @@
     const argumentationMap = result?.knowledgeAnswer?.argumentationMap;
     if (argumentationMap?.schema === "knowcraft.argumentation-map"
       && root.responsePlanner?.analyzeArgumentationMap) {
+      const initialGapAnalysis = root.responsePlanner.analyzeArgumentationMap(argumentationMap);
+      argumentationMap.gapAnalysis = initialGapAnalysis;
+      if (initialGapAnalysis?.gaps?.length && root.knowledgeService?.researchArgumentationGaps) {
+        const gapResearch = await root.knowledgeService.researchArgumentationGaps(
+          argumentationMap, initialGapAnalysis,
+          result.knowledgeAnswer.research || (result.knowledgeAnswer.research = { steps: [] }),
+          correctedText
+        );
+        if (!isCurrent()) return;
+        const discoveredFactIds = gapResearch?.addedFactIds || [];
+        if (discoveredFactIds.length && root.knowledgeService?.assessAnswerEvidenceQuality) {
+          try {
+            const candidateEvidence = await root.knowledgeService.assessAnswerEvidenceQuality(discoveredFactIds);
+            if (!isCurrent()) return;
+            if (candidateEvidence) {
+              gapResearch.evidenceAssessment = {
+                factIds: candidateEvidence.factIds, acceptedCount: candidateEvidence.acceptedCount,
+                pendingCount: candidateEvidence.pendingCount, rejectedCount: candidateEvidence.rejectedCount,
+                comparisons: candidateEvidence.comparisons, weaknesses: candidateEvidence.weaknesses,
+                missingInformation: candidateEvidence.missingInformation,
+                note: "Оценка относится к исследовательским кандидатам; она не добавляет их в provenance исходного ответа."
+              };
+              const nodes = argumentationMap.nodes || (argumentationMap.nodes = []);
+              const edges = argumentationMap.edges || (argumentationMap.edges = []);
+              const nodeIds = new Set(nodes.map(node => node.id)), edgeIds = new Set(edges.map(edge => edge.id));
+              const stances = { support:"support", supports:"support", for:"support", confirms:"support",
+                refute:"refutation", refutes:"refutation", against:"refutation", contradicts:"refutation" };
+              for (const record of candidateEvidence.evidenceRecords || []) {
+                const evidenceId = "evidence:" + record.id, claimId = "claim:" + record.factId;
+                if (!nodeIds.has(evidenceId) && nodes.length < 160) {
+                  nodes.push({ id:evidenceId, type:"evidence", label:"Свидетельство " + record.id,
+                    status:record.assessmentStatus || "unknown",
+                    stance:stances[String(record.stance || "").toLowerCase()] || "unknown",
+                    independenceGroup:record.independenceGroup || null,
+                    qualityProfile:record.profile || null, researchCandidate:true });
+                  nodeIds.add(evidenceId);
+                }
+                const edgeId = "evidence-link:" + record.id;
+                if (nodeIds.has(claimId) && nodeIds.has(evidenceId) && !edgeIds.has(edgeId) && edges.length < 320) {
+                  edges.push({ id:edgeId, from:evidenceId, to:claimId,
+                    type:stances[String(record.stance || "").toLowerCase()] || "context" });
+                  edgeIds.add(edgeId);
+                }
+              }
+            }
+          } catch (error) {
+            console.warn("[Knowcraft assistant] Gap-candidate evidence assessment unavailable:", error);
+            gapResearch.evidenceAssessmentError = String(error?.message || "assessment-failed");
+          }
+        }
+        argumentationMap.gapDirectedResearch = gapResearch;
+      }
       argumentationMap.gapAnalysis = root.responsePlanner.analyzeArgumentationMap(argumentationMap);
     }
 

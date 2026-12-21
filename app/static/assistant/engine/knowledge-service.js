@@ -3385,19 +3385,20 @@
         }
         const citationRefs = lineageValues(record, [
           "cites", "cited_sources", "cited_source_ids", "references",
-          "reference_ids", "derived_from", "primary_source_ids", "source_references"
+          "reference_ids", "derived_from", "primary_source_ids", "source_references",
+          "citation_urls", "cited_urls", "primary_source", "derived_from_url"
         ]);
         const datasetRefs = lineageValues(record, [
           "dataset_id", "dataset_ids", "datasets", "data_source_id",
-          "data_source_ids", "shared_dataset_ids", "study_id", "study_ids"
+          "data_source_ids", "shared_dataset_ids", "study_id", "study_ids", "dataset"
         ]);
         for (const reference of citationRefs) {
-          const refKey = "source-ref:" + normalizeSource(reference);
+          const refKey = "source-ref:" + normalizeLineageRef(reference);
           addLineageNode(refKey, "referenced-source", reference);
           addLineageEdge(sourceKey || evidenceKey, refKey, "cites-or-derives-from", record.id);
         }
         for (const dataset of datasetRefs) {
-          const datasetKey = "dataset:" + normalizeSource(dataset);
+          const datasetKey = "dataset:" + normalizeLineageRef(dataset);
           addLineageNode(datasetKey, "dataset-or-study", dataset);
           addLineageEdge(evidenceKey, datasetKey, "uses-dataset-or-study", record.id);
         }
@@ -3459,9 +3460,6 @@
     sourceLineageGraph.nodes = sourceLineageGraph.nodes.slice(0, 240);
     sourceLineageGraph.edges = sourceLineageGraph.edges.slice(0, 480);
     sourceLineageGraph.comparisons = sourceLineageGraph.comparisons.slice(0, 120);
-    const lineageByEvidenceId = new Map(sourceLineageGraph.comparisons.flatMap(item => [
-      [item.leftEvidenceRecordId, item], [item.rightEvidenceRecordId, item]
-    ]));
     const sourceReviews = assessments.map(assessment => {
       const linkedIds = [...new Set([...assessment.supportFactIds, ...assessment.refutationFactIds])];
       const records = linkedIds.flatMap(factId => {

@@ -784,6 +784,38 @@
     const currentFacts = graph.facts.filter(fact => fact.status === "verified");
     const currentIds = new Set(currentFacts.map(fact => fact.id));
     const derived = [];
+    retrieval.hypotheses = Array.isArray(retrieval.hypotheses) ? retrieval.hypotheses : [];
+    async function retainUnverifiedRuleHypothesis(result, rule, premiseIds, ruleFactId) {
+      const fact = result?.fact;
+      if (fact?.status !== "unverified" || !fact.id) return;
+      const value = fact.value && typeof fact.value === "object" ? fact.value : {};
+      const subjectId = fact.subject_id || fact.subject?.id;
+      const objectId = value.object_node_id || fact.object?.id;
+      const subjectNode = (graph.nodes || []).find(node => node.id === subjectId);
+      const objectNode = (graph.nodes || []).find(node => node.id === objectId);
+      if (!subjectNode || !objectNode || !fact.predicate) return;
+      const objectText = await realizeGraphObject(objectNode, graph);
+      if (!objectText) return;
+      const realized = await realizeRelation(
+        String(fact.predicate),
+        subjectNode.name || "Сущность",
+        objectText,
+        subjectNode.id === "semantic:assistant" || subjectNode.metadata?.perspective === "first_person"
+      );
+      if (!realized?.text) return;
+      const basisFactIds = [...new Set([...premiseIds, ruleFactId])];
+      if (!basisFactIds.length || !basisFactIds.every(id => currentIds.has(id) || id === ruleFactId)) return;
+      retrieval.hypotheses.push({
+        text: realized.text,
+        subjectNodeId: subjectId,
+        objectNodeId: objectId,
+        inferenceType: "verified-rule-with-unverified-conclusion",
+        basisFactIds,
+        ruleFactId,
+        derivedFactId: fact.id,
+        limitations: ["Вывод получен применением правила, но его заключение ещё не подтверждено отдельно."]
+      });
+    }
     for (const record of rules) {
       const rule = record?.rule;
       const ruleFactId = record?.id;
@@ -840,6 +872,9 @@
               continue;
             }
             const result = await response.json();
+            if (result.fact?.status === "unverified") {
+              await retainUnverifiedRuleHypothesis(result, rule, premiseIds, ruleFactId);
+            }
             if (result.fact?.status === "verified") {
               const graphFact = { ...result.fact, object: objectNode };
               derived.push(graphFact);
@@ -901,6 +936,9 @@
           continue;
         }
         const result = await response.json();
+        if (result.fact?.status === "unverified") {
+          await retainUnverifiedRuleHypothesis(result, rule, premiseIds, ruleFactId);
+        }
         if (result.fact?.status === "verified") {
           const objectId = result.fact.value && typeof result.fact.value === "object"
             ? result.fact.value.object_node_id : null;
@@ -1484,6 +1522,50 @@
       });
     }
     if (!selectedFacts.length) {
+      const groundedHypotheses = (retrieval.hypotheses || []).filter(item =>
+        (matched.has(item.subjectNodeId) || matched.has(item.objectNodeId))
+        && typeof item.text === "string" && item.text.trim()
+        && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
+        && item.basisFactIds.every(id => facts.some(fact => fact.id === id)
+          || graph.facts.some(fact => fact.id === id && fact.status === "verified"))
+      );
+      if (groundedHypotheses.length) {
+        const selectedHypotheses = groundedHypotheses.slice(0, 2);
+        const basisFactIds = [...new Set(selectedHypotheses.flatMap(item => item.basisFactIds))];
+        return {
+          entry: null,
+          knowledgeAnswer: {
+            text: selectedHypotheses.map(item => item.text).join(" "),
+            generated: true,
+            generationMethod: "verified-rule-grounded-hypothesis",
+            questionType: questionIntent?.id || "hypothesis",
+            knownParts: basisFactIds.length,
+            unknownParts: 1,
+            partial: true,
+            epistemicStatus: "hypothesis",
+            answerPlan: {
+              type: "grounded-hypotheses",
+              hypotheses: selectedHypotheses,
+              assertions: [],
+              deferredRealization: false
+            },
+            factProvenance: basisFactIds,
+            validation: {
+              status: "verified",
+              reason: "hypothesis-bases-are-current-verified-premises-and-rule-facts",
+              checkedAssertions: basisFactIds.length
+            }
+          },
+          knowledgeEvidence: {
+            decision: "unknown",
+            confidence: null,
+            reason: "verified-rule-supports-unverified-hypothesis",
+            level: "hypothesis"
+          },
+          method: "knowledge-graph-grounded-hypothesis",
+          graphSelectedFacts: basisFactIds
+        };
+      }
       // Preserve directly relevant verified facts even when the graph cannot
       // answer the full question intent. This is a partial answer, not a guess.
       const directlyMatchedFacts = facts

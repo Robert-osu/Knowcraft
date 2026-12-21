@@ -286,7 +286,10 @@
       const refutation = assessment.refutation || {};
       return {
         factId: item.factId,
-        level: assessment.level || "unknown",
+        reliabilityLevel: Number.isFinite(Number(assessment.reliability_level))
+          ? Number(assessment.reliability_level) : null,
+        reliabilityLabel: assessment.reliability_label || null,
+        truthState: assessment.truth_state || "unknown",
         support: {
           independentGroups: Number(support.independent_groups || 0),
           assessedStrength: Number(support.weighted_strength || 0)

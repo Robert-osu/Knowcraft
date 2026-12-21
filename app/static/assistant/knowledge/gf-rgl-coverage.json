@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 255,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=246",
+  "version": 256,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=247",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -1863,6 +1863,10 @@
     {
       "version": 215,
       "summary": "Package 236 preserves a main-clause partial analysis when a detected mixed relative chain cannot be parsed or attached to an antecedent. Relative-chain tokens remain unconsumed instead of causing the valid main clause to disappear. Weighted mechanism coverage remains 140/142 (99.30%)."
+    },
+    {
+      "version": 216,
+      "summary": "Package 237 preserves the valid matrix-clause analysis when a simple relative-object chain has a recognized antecedent but its first relative segment cannot be parsed. Relative tokens remain unconsumed and the result is explicitly partial; weighted mechanism coverage remains 140/142 (99.30%)."
     }
   ]
 }

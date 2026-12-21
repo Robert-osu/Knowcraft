@@ -1214,6 +1214,16 @@
             id:"relative-chain-"+relativeCommaIndex,score:Math.round(((mainParse.score||0)+attached)/(attached+1)*1000)/1000,
             tree,surface:surface||null,roles,consumedTokenIndexes:uniqueConsumed,unconsumedTokenIndexes:unconsumed
           }],diagnostics:status==="parsed"?[]:["relative-clause-partial"],latticeVersion:lattice.version};
+        }else{
+          // Preserve the valid matrix clause if the first relative segment is unsupported.
+          const consumed=[...new Set(mainParse.consumedTokenIndexes||[])].sort((a,b)=>a-b);
+          const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.includes(index));
+          const surface=await root.syntaxGenerator?.realizeStructure?.(mainTree);
+          return{type:"SyntaxParse",version:1,status:"partial",parses:[{
+            id:"relative-chain-unresolved-"+relativeCommaIndex,score:mainParse.score||0,
+            tree:mainTree,surface:surface||null,roles:[...(mainParse.roles||[])],
+            consumedTokenIndexes:consumed,unconsumedTokenIndexes:unconsumed
+          }],diagnostics:["relative-clause-unresolved"],latticeVersion:lattice.version};
         }
       }
     }

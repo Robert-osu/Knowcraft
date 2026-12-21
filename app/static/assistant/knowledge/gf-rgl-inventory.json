@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 246,
+  "version": 247,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -6014,6 +6014,17 @@
       "summary": "When mixed relative-chain parsing finds no attachable relative segment or no compatible antecedent, the parser now returns the valid main-clause analysis as a partial parse and leaves all relative-chain tokens unconsumed. This preserves useful syntactic structure without falsely claiming the relative clause was understood.",
       "limitations": [
         "Unsupported relative material remains unparsed and is explicitly represented by unconsumed source-token indexes."
+      ]
+    },
+    {
+      "version": 237,
+      "modules": [
+        "Russian syntax / relative clauses",
+        "Full syntactic parser"
+      ],
+      "summary": "A simple relative-object chain now falls back to the successfully parsed matrix clause when its first relative segment cannot be analyzed. The parser returns an explicit partial result with relative-clause tokens left unconsumed instead of dropping the whole sentence analysis.",
+      "limitations": [
+        "The relative clause itself remains unresolved; the fallback preserves only the matrix clause."
       ]
     }
   ]

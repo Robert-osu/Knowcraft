@@ -1,5 +1,5 @@
 {
-  "version": 69,
+  "version": 70,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -25,6 +25,30 @@
       "paradigm": {
         "noun": {
           "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "передать",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "case": "accusative"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "infinitive": "передать",
+          "aspect": "perfective",
+          "imperative": {
+            "singular": "передай",
+            "plural": "передайте"
+          }
         }
       }
     },

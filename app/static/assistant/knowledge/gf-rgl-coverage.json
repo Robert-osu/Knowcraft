@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 164,
+  "version": 165,
   "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=86",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
@@ -1347,6 +1347,10 @@
     {
       "version": 154,
       "summary": "Corrected masculine -ич/-ыч name and patronymic instrumental forms; proper-name mechanism remains partial, overall ratio unchanged."
+    },
+    {
+      "version": 155,
+      "summary": "Added explicit-class geographic-name declension; proper-name mechanism remains partial and completion ratio unchanged."
     }
   ]
 }

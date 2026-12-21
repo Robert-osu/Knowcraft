@@ -8,6 +8,10 @@
     {
       "id": "round-robot-stage-1",
       "file": "stages/round-robot-stage-1.json"
+    },
+    {
+      "id": "robot-stage-2",
+      "file": "stages/robot-stage-2.json"
     }
   ]
 }

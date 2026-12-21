@@ -491,7 +491,9 @@
       && !/^(?:судя по|имеющиеся сведения|несколько свидетельств)\\b/iu.test(value)) {
       framed = "Судя по имеющимся сведениям, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
     }
-    return framed + describeEvidenceQuality(evidenceQuality) + describeArgumentation(evidenceQuality);
+    // Evidence diagnostics belong to the plan, not automatically to every
+    // spoken answer. Detailed provenance can be requested separately.
+    return framed;
   }
 
   function plan(result, options = {}) {
@@ -556,7 +558,8 @@
         confidence: Number.isFinite(evidence.confidence) ? evidence.confidence : null,
         provenance: epistemic.provenance,
         requiresUncertaintyFraming: epistemic.requiresUncertaintyFraming,
-        epistemicAssessment: epistemic
+        epistemicAssessment: epistemic,
+        evidenceQuality: answer.evidenceQuality || null
       }, options);
     }
 

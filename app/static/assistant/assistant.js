@@ -522,6 +522,8 @@
       if (!isCurrent()) return;
       if (realizedAnswer?.text && String(realizedAnswer.text).trim()) {
         realizedAnswer.evidenceQuality = result.knowledgeAnswer?.evidenceQuality || null;
+        realizedAnswer.argumentationMap = result.knowledgeAnswer?.argumentationMap || null;
+        realizedAnswer.research = result.knowledgeAnswer?.research || null;
         result.knowledgeAnswer = realizedAnswer;
         const realizedResponsePlan = root.responsePlanner?.plan?.(result, {
           unverifiedCandidate: buildUnverifiedCandidate(result),

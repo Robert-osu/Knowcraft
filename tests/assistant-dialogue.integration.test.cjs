@@ -424,35 +424,38 @@ test("Комплекс проводит последовательный диа�
     assert.ok(parserCalls > previousParserCalls,
       "каждая реплика должна пройти настоящий синтаксический парсер");
     const latestRetrieval = retrievalResults.at(-1);
-    const directFactAnswerProbe = latestRetrieval?.entry
-      ? await root.factRealizer.buildFactAnswer(text, latestRetrieval.entry, latestRetrieval)
-      : null;
-    const simpleRelationProbe = await root.utterancePlanner.realizeRelation({
-      predicate: "is_a", subject: { text: "Я" },
-      object: { text: "виртуальный помощник", grammaticalCase: "nominative" },
-      punctuation: "."
-    });
-    const fullRelationProbe = await root.utterancePlanner.realizeRelation({
-      predicate: "is_a", subject: { text: "Я" },
-      object: { text: "виртуальный помощник проекта Knowcraft", grammaticalCase: "nominative" },
-      punctuation: "."
-    });
+    let realizationDiagnostics = null;
+    if (responses.length !== previousResponseCount + 1) {
+      realizationDiagnostics = {
+        directFactAnswer: latestRetrieval?.entry
+          ? await root.factRealizer.buildFactAnswer(text, latestRetrieval.entry, latestRetrieval)
+          : null,
+        simpleRelation: await root.utterancePlanner.realizeRelation({
+          predicate: "is_a", subject: { text: "Я" },
+          object: { text: "виртуальный помощник", grammaticalCase: "nominative" },
+          punctuation: "."
+        }),
+        fullRelation: await root.utterancePlanner.realizeRelation({
+          predicate: "is_a", subject: { text: "Я" },
+          object: { text: "виртуальный помощник проекта Knowcraft", grammaticalCase: "nominative" },
+          punctuation: "."
+        })
+      };
+    }
     assert.equal(responses.length, previousResponseCount + 1,
       "на каждую реплику должен приходиться один ответ Комплекса; диагностика: "
         + root.getDiagnosticReport() + "; retrieval: " + JSON.stringify({
-          entryId: retrievalResults.at(-1)?.entry?.id || null,
-          method: retrievalResults.at(-1)?.method || null,
-          knowledgeEvidence: retrievalResults.at(-1)?.knowledgeEvidence || null,
-          knowledgeAnswer: retrievalResults.at(-1)?.knowledgeAnswer ? {
-            text: retrievalResults.at(-1).knowledgeAnswer.text,
-            questionType: retrievalResults.at(-1).knowledgeAnswer.questionType,
-            generationMethod: retrievalResults.at(-1).knowledgeAnswer.generationMethod,
-            answerPlan: retrievalResults.at(-1).knowledgeAnswer.answerPlan
+          entryId: latestRetrieval?.entry?.id || null,
+          method: latestRetrieval?.method || null,
+          knowledgeEvidence: latestRetrieval?.knowledgeEvidence || null,
+          knowledgeAnswer: latestRetrieval?.knowledgeAnswer ? {
+            text: latestRetrieval.knowledgeAnswer.text,
+            questionType: latestRetrieval.knowledgeAnswer.questionType,
+            generationMethod: latestRetrieval.knowledgeAnswer.generationMethod,
+            answerPlan: latestRetrieval.knowledgeAnswer.answerPlan
           } : null,
           intent: semanticAnalyses.at(-1)?.intent || null,
-          directFactAnswerProbe,
-          simpleRelationProbe,
-          fullRelationProbe
+          realizationDiagnostics
         }));
     assert.equal(completionIds.at(-1), expectedRequestId);
     assert.ok(responses.at(-1).trim().length > 0);

@@ -581,7 +581,8 @@
     const hasWhDeterminerPrefix = candidateSets[0]?.some(reading =>
       reading.partOfSpeech === "adjective"
       && ["какой", "который"].includes(normalize(reading.lemma))
-      && reading.features?.case === "nominative");
+      && (reading.features?.case === "nominative"
+        || reading.features?.cases?.includes("nominative")));
     const hasWhPrefix = Boolean(PREPOSITIONAL_WH[first + " " + second]
       || WH_ADVERBS.has(first) || WH_PRONOUNS[first] || hasWhDeterminerPrefix);
     if (!questionMark && !hasWhPrefix) return null;
@@ -758,7 +759,8 @@
       const determinerReadings = candidateSets[0].filter(reading =>
         reading.partOfSpeech === "adjective"
         && ["какой", "который"].includes(normalize(reading.lemma))
-        && reading.features?.case === "nominative");
+        && (reading.features?.case === "nominative"
+        || reading.features?.cases?.includes("nominative")));
       for (const determinerReading of determinerReadings) {
         for (const subjectPhrase of nps.filter(np => np.start === 0
           && np.grammaticalCase === "nominative" && np.tree?.cn?.head)) {

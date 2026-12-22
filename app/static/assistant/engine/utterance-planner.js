@@ -704,8 +704,6 @@
     }
     // Follow the discourse ordering, but only for parts whose fact references
     // are present in the grounded plan. Never silently drop a segment.
-    const thought = plan.content?.thought;
-    const discourse = plan.content?.discoursePlan;
     if (thought?.parts?.length && discourse?.segments?.length) {
       // Do not realize only the factual subset when the discourse plan also
       // contains hypotheses or conflicts that this surface path cannot yet

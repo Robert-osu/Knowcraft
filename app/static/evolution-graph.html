@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f5f7fb">
   <title>Knowcraft — Редактор графа эволюций</title>
   <link rel="icon" type="image/svg+xml" href="/static/knowcraft-mark.svg?v=1">
-  <link rel="stylesheet" href="/static/evolution-graph.css?v=editor-storage-2">
-  <script type="module" src="/static/evolution-graph.js?v=editor-storage-2"></script>
+  <link rel="stylesheet" href="/static/evolution-graph.css?v=root-ports-1">
+  <script type="module" src="/static/evolution-graph.js?v=root-ports-1"></script>
 </head>
 <body class="evolution-graph-page">
   <header class="editor-topbar">
@@ -51,7 +51,8 @@
             <span class="node-kicker">НАЧАЛО ГРАФА</span>
             <strong>Выбор робота</strong>
             <span class="root-lock">Фиксированный узел</span>
-            <button class="connection-handle" type="button" aria-label="Начать связь от корня"></button>
+            <button class="connection-handle" type="button" data-root-branch="round" aria-label="Начать связь в ветку круглого робота"></button>
+            <button class="connection-handle" type="button" data-root-branch="square" aria-label="Начать связь в ветку квадратного робота"></button>
           </div>
           <div class="branch-caption round-caption"><span class="branch-dot"></span><strong>Круглый робот</strong></div>
           <div class="branch-caption square-caption"><span class="branch-dot"></span><strong>Квадратный робот</strong></div>

@@ -10,8 +10,11 @@
   const facts = new Map();
   const personalEvents = new Map();
   const onceKeys = new Set();
-  let currentTopic = null, sequence = 0, lastAssistantAct = null;
+  let currentTopic = null, currentTopicTurn = null, sequence = 0, lastAssistantAct = null;
   let knowledgeContext = null;
+  let pendingPrompt = null;
+  const topicHistory = [];
+  const resolvedPrompts = [];
   const SESSION_STORAGE_KEY = "knowcraft-dialogue-session-v1";
   function getDialogueSession() {
     try {
@@ -53,11 +56,17 @@
       const turn = { role: item.role, text: clean(item.text), topic: item.topic || null, timestamp: ++sequence, createdAt: item.created_at || null };
       turns.push(turn);
       if (turn.role === "user") { extractUserFacts(turn.text, turn.timestamp); extractPersonalEvents(turn.text, turn.timestamp, turn.createdAt); }
-      if (turn.topic) currentTopic = turn.topic;
+      if (turn.topic) updateTopic(turn.topic, turn.timestamp);
+      if (turn.role === "user" && pendingPrompt && lastAssistantAct?.timestamp === pendingPrompt.turnTimestamp) {
+        pendingPrompt.candidateTurn = turn.timestamp;
+        pendingPrompt.candidateText = turn.text;
+      }
       if (turn.role === "assistant") {
+        if (pendingPrompt?.candidateTurn) pendingPrompt = null;
         const act = /можешь спросить|могу (подсказать|рассказать)|давай поговорим/i.test(turn.text)
           ? "offer" : /\?\s*$/.test(turn.text) ? "question" : "answer";
         lastAssistantAct = { act, text: turn.text, topic: turn.topic || currentTopic, timestamp: turn.timestamp };
+        if (act === "question") pendingPrompt = createPrompt(turn, lastAssistantAct);
       }
     }
     while (turns.length > MAX_TURNS) turns.shift();
@@ -66,6 +75,29 @@
     persistenceAvailable = false;
     console.error("[Knowcraft assistant] Could not restore dialogue memory:", error);
   });
+  function updateTopic(topic, sourceTurn = null) {
+    const value = clean(topic);
+    if (!value || value === currentTopic) return;
+    if (currentTopic) {
+      topicHistory.push({ topic: currentTopic, turnTimestamp: currentTopicTurn, returnedAt: null });
+      while (topicHistory.length > 12) topicHistory.shift();
+    }
+    currentTopic = value;
+    currentTopicTurn = sourceTurn;
+  }
+  function createPrompt(turn, act) {
+    const question = clean(turn.text);
+    const clarification = /уточни|уточните|какой именно|какая именно|какое именно|какие именно|что именно|куда именно|кого именно|чего именно/i.test(question)
+      || /intent-clarification/i.test(String(turn.topic || ""));
+    const expectedResponse = /куда|где|место назначения/i.test(question) ? "location"
+      : /кого|что именно|какой(?: именно)? объект|какую скалу|какой(?: именно)? кристалл/i.test(question) ? "object"
+      : /почему|зачем/i.test(question) ? "reason"
+      : /какой|какая|какое|какие|уточни|уточните/i.test(question) ? "clarification"
+      : "free-form";
+    return { id: "prompt-" + turn.timestamp, type: clarification ? "clarification" : "question",
+      question, expectedResponse, topic: act.topic || null, turnTimestamp: turn.timestamp,
+      candidateTurn: null, status: "pending" };
+  }
   function clean(value) {
     return String(value || "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
   }
@@ -238,10 +270,20 @@
     const turn = { role, text: value, topic: metadata.topic || currentTopic || null, timestamp: ++sequence, createdAt: new Date().toISOString() };
     turns.push(turn);
     persistTurn(turn);
+    if (role === "user" && pendingPrompt && lastAssistantAct?.timestamp === pendingPrompt.turnTimestamp) {
+      pendingPrompt.candidateTurn = turn.timestamp;
+      pendingPrompt.candidateText = value;
+    }
     if (role === "assistant") {
+      if (pendingPrompt?.candidateTurn) {
+        resolvedPrompts.push({ ...pendingPrompt, status: "unresolved-after-following-response" });
+        while (resolvedPrompts.length > 8) resolvedPrompts.shift();
+        pendingPrompt = null;
+      }
       const act = metadata.act || (/можешь спросить|могу (подсказать|рассказать)|давай поговорим/i.test(value)
         ? "offer" : /\?\s*$/.test(value) ? "question" : "answer");
       lastAssistantAct = { act, text: value, topic: metadata.topic || currentTopic, timestamp: turn.timestamp };
+      if (act === "question") pendingPrompt = createPrompt(turn, lastAssistantAct);
     }
     while (turns.length > MAX_TURNS) turns.shift();
     if (role === "user") {
@@ -249,7 +291,32 @@
       extractPersonalEvents(value, turn.timestamp, turn.createdAt);
       root.dialogueKnowledge?.submitDialogueClaims?.(turn, [...facts.values()], dialogueSession);
     }
-    if (metadata.topic) currentTopic = clean(metadata.topic);
+    if (metadata.topic) updateTopic(metadata.topic, turn.timestamp);
+  }
+  function resolvePendingPrompt({ promptTimestamp, responseTurn, relation = "answer" } = {}) {
+    if (!pendingPrompt || pendingPrompt.turnTimestamp !== promptTimestamp
+      || pendingPrompt.candidateTurn !== responseTurn) return false;
+    resolvedPrompts.push({ ...pendingPrompt, status: "answered", responseTurn, relation });
+    while (resolvedPrompts.length > 8) resolvedPrompts.shift();
+    pendingPrompt = null;
+    return true;
+  }
+  function resolveTopicReturn(query) {
+    const normalized = normalize(query);
+    const match = normalized.match(/^(?:а )?(?:вернемся к|возвращаемся к|возвращаясь к|снова о|снова про)\s+(.+)$/u);
+    if (!match) return null;
+    const requested = match[1];
+    const found = [...topicHistory].reverse().find(item => {
+      const topic = normalize(item.topic);
+      return topic && (requested === topic || requested.includes(topic) || topic.includes(requested));
+    });
+    if (!found) return null;
+    const previousTopic = currentTopic;
+    if (previousTopic && previousTopic !== found.topic) topicHistory.push({ topic: previousTopic, turnTimestamp: currentTopicTurn, returnedAt: null });
+    currentTopic = found.topic;
+    currentTopicTurn = found.turnTimestamp || null;
+    found.returnedAt = ++sequence;
+    return { topic: currentTopic, sourceTurn: found.turnTimestamp || null, previousTopic };
   }
   function getContext(query = "") {
     const recent = turns.slice(-8);
@@ -257,6 +324,9 @@
     const relevantFacts = [...facts.values()].slice(-12);
     return {
       topic: currentTopic, recent, facts: relevantFacts, lastUserMessage: lastUser?.text || "", lastAssistant: lastAssistantAct,
+      pendingPrompt: pendingPrompt ? { ...pendingPrompt } : null,
+      previousTopics: topicHistory.slice(-8).map(item => ({ ...item })),
+      lastResolvedPrompt: resolvedPrompts[resolvedPrompts.length - 1] || null,
       text: [
         currentTopic ? "Текущая тема: " + currentTopic : "",
         relevantFacts.length ? "Известные сведения: " + relevantFacts.map(item => "[" + item.kind + "] " + item.text).join(" | ") : "",
@@ -383,7 +453,8 @@
 
   root.conversationMemory = Object.freeze({
     ready, addTurn, getContext, getSummary, resolveFollowUp, resolveAssistantReply, recallPersonalEvent,
-    setTopic(topic) { if (topic) currentTopic = clean(topic); },
+    resolvePendingPrompt, resolveTopicReturn,
+    setTopic(topic) { if (topic) updateTopic(topic); },
     setKnowledgeContext(context) {
       knowledgeContext = context && typeof context === "object"
         ? { entryId: context.entryId || null, subject: clean(context.subject),
@@ -393,6 +464,6 @@
     getKnowledgeContext() {
       return knowledgeContext ? { ...knowledgeContext, items: [...knowledgeContext.items] } : null;
     },
-    clear() { turns.length = 0; facts.clear(); personalEvents.clear(); onceKeys.clear(); currentTopic = null; lastAssistantAct = null; knowledgeContext = null; }
+    clear() { turns.length = 0; facts.clear(); personalEvents.clear(); onceKeys.clear(); topicHistory.length = 0; resolvedPrompts.length = 0; currentTopic = null; currentTopicTurn = null; lastAssistantAct = null; pendingPrompt = null; knowledgeContext = null; }
   });
 })();

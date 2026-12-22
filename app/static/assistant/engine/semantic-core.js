@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 28;
+  const VERSION = 29;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -1245,14 +1245,17 @@
     const correctedTextKey = String(text || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
     const explicitCorrection = /^(?:(?:нет|не так)[, ]+)?(?:я имел в виду|я имела в виду|я хотел сказать|я хотела сказать|точнее|вернее|поправка)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
     const explicitTopicChange = /^(?:давай сменим тему|сменим тему|перейдем к|перейдём к|другая тема)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
+    const topicReturn = root.conversationMemory?.resolveTopicReturn?.(text) || null;
+    if (topicReturn) Object.assign(context, root.conversationMemory?.getContext?.() || {});
+    const explicitTopicReturn = Boolean(topicReturn);
     const explicitContinuation = /^(?:продолжай|продолжи|расскажи дальше|что дальше|дальше)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
     const explicitObjection = /^(?:нет|неверно|неправильно|это не так)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
     const contextualMarker = standaloneMarker || explicitCorrection || explicitTopicChange
-      || explicitContinuation || explicitObjection;
+      || explicitTopicReturn || explicitContinuation || explicitObjection;
     const markerAct = previousAssistant && contextualMarker && !isQuestion
       && !stopDirective && !gameDirective && !imperativeSyntax
       ? (explicitCorrection || ["точнее", "вернее", "поправка"].includes(first) ? "Correction"
-        : explicitTopicChange || ["кстати", "между прочим"].includes(opening)
+        : explicitTopicChange || explicitTopicReturn || ["кстати", "между прочим"].includes(opening)
           || ["сменим тему", "другая тема"].includes(opening) ? "TopicChange"
         : explicitContinuation || (["а", "и"].includes(first) && ["дальше", "еще", "потом"].includes(words[1]))
           || ["дальше", "продолжай", "продолжи", "еще"].includes(first) ? "Continuation"
@@ -1300,6 +1303,11 @@
     const opinionStatement = /^(?:я\s+(?:думаю|считаю|полагаю)|мне\s+кажется)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
     const politeRequest = /(?:^|\s)(?:пожалуйста|будьте\s+добры|не\s+мог\s+бы|не\s+могли\s+бы)(?:$|[ ,])/u.test(correctedTextKey);
     const previousQuestion = Boolean(previousAssistant && context.lastAssistant?.act === "question");
+    const pendingPrompt = context.pendingPrompt || null;
+    const pendingPromptResponse = Boolean(pendingPrompt && previousAssistant
+      && pendingPrompt.turnTimestamp === previousAssistant.timestamp
+      && !isQuestion && !stopDirective && !gameDirective && !imperativeSyntax
+      && !["Greeting", "Gratitude", "Farewell"].includes(discourse.speechAct));
     const discourseFunction = requestQuestion ? "request-information"
       : discourse.speechAct === "Directive" ? (politeRequest ? "request-action" : "command")
       : offerStatement ? "offer"
@@ -1333,9 +1341,14 @@
       : discourse.speechAct === "Directive" ? "direct" : "unspecified";
     discourse.polarity = discourse.speechAct === "Objection" ? "negative"
       : discourse.speechAct === "Agreement" ? "positive" : "neutral";
-    discourse.contextRelation = previousAssistant && markerAct ? "response-to-previous-turn"
-      : requestQuestion ? "request-directed-to-assistant" : "none";
-    discourse.linkedTurn = previousAssistant && markerAct ? previousAssistant.timestamp || null : null;
+    discourse.contextRelation = explicitTopicReturn ? "return-to-prior-topic"
+      : pendingPromptResponse ? "answer-to-pending-question"
+        : previousAssistant && markerAct ? "response-to-previous-turn"
+          : requestQuestion ? "request-directed-to-assistant" : "none";
+    discourse.linkedTurn = explicitTopicReturn ? topicReturn.sourceTurn
+      : pendingPromptResponse ? pendingPrompt.turnTimestamp
+        : previousAssistant && markerAct ? previousAssistant.timestamp || null : null;
+    if (pendingPromptResponse) discourse.evidence.push("adjacent-answer-to-pending-" + pendingPrompt.type);
     discourse.requiresResponse = ["Question", "Directive"].includes(discourse.speechAct)
       || requestQuestion || Boolean(markerAct);
     discourse.evidence = discourseEvidence;
@@ -1493,7 +1506,16 @@
         discourse: {
           relation: discourse.contextRelation || "none",
           linkedTurn: discourse.linkedTurn || null,
-          previousAssistantAct: previousAssistant ? context.lastAssistant?.act || null : null
+          previousAssistantAct: previousAssistant ? context.lastAssistant?.act || null : null,
+          dialogueState: {
+            pendingPrompt: pendingPrompt ? {
+              id: pendingPrompt.id, type: pendingPrompt.type,
+              expectedResponse: pendingPrompt.expectedResponse,
+              turnTimestamp: pendingPrompt.turnTimestamp,
+              status: pendingPromptResponse ? "answered-by-current-turn" : pendingPrompt.status
+            } : null,
+            topicReturn: topicReturn ? { topic: topicReturn.topic, sourceTurn: topicReturn.sourceTurn } : null
+          }
         },
         unresolvedReferences,
         resolution: {
@@ -1530,6 +1552,14 @@
         }
       }
     }) : null;
+
+    if (pendingPromptResponse) {
+      root.conversationMemory?.resolvePendingPrompt?.({
+        promptTimestamp: pendingPrompt.turnTimestamp,
+        responseTurn: latestTurn?.timestamp,
+        relation: discourse.contextRelation
+      });
+    }
 
     const result = {
       schema: "knowcraft.semantic-analysis",

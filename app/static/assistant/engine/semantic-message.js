@@ -101,7 +101,13 @@
         discourse: {
           relation: nullableText(context.discourse?.relation) || "none",
           linkedTurn: context.discourse?.linkedTurn ?? null,
-          previousAssistantAct: nullableText(context.discourse?.previousAssistantAct)
+          previousAssistantAct: nullableText(context.discourse?.previousAssistantAct),
+          dialogueState: {
+            pendingPrompt: context.discourse?.dialogueState?.pendingPrompt
+              ? clone(context.discourse.dialogueState.pendingPrompt) : null,
+            topicReturn: context.discourse?.dialogueState?.topicReturn
+              ? clone(context.discourse.dialogueState.topicReturn) : null
+          }
         },
         unresolvedReferences: clone(arrayOrEmpty(context.unresolvedReferences)),
         resolution: {
@@ -211,6 +217,11 @@
       errors.push("context must be an object");
     } else {
       if (!Array.isArray(message.context.relatedTurns)) errors.push("context.relatedTurns must be an array");
+      if (!message.context.discourse.dialogueState
+        || typeof message.context.discourse.dialogueState !== "object"
+        || Array.isArray(message.context.discourse.dialogueState)) {
+        errors.push("context.discourse.dialogueState must be an object");
+      }
       if (!message.context.discourse || typeof message.context.discourse !== "object"
         || Array.isArray(message.context.discourse)) errors.push("context.discourse must be an object");
       if (!Array.isArray(message.context.unresolvedReferences)) {

@@ -77,7 +77,7 @@
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
   versionedScripts.push("/static/assistant/assistant-diagnostics.js?v=diagnostics-1");
   versionedScripts.push("/static/assistant/assistant-turn-controller.js?v=turn-controller-1");
-  versionedScripts.push("/static/assistant/assistant.js?v=diagnostics-1");
+  versionedScripts.push("/static/assistant/assistant.js?v=turn-controller-1");
   versionedScripts.push("/static/new-world.js?v=mining-modal-continuity-1");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

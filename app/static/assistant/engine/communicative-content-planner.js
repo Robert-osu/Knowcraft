@@ -534,16 +534,18 @@
       },
       premises: claims.map(claim => {
         const ruleSource = ruleSourceByFact.get(claim.factId);
+        const sourceChannel = ruleSource?.channel || claim.source?.channel
+          || claim.source?.sourceChannel || null;
+        const sourceType = ruleSource?.kind || claim.source?.kind || claim.source?.type || null;
+        const sourceId = ruleSource?.id || claim.source?.id || claim.source?.sourceId || null;
         return {
           factId: claim.factId || null,
           epistemicStatus: claim.epistemicStatus || "unknown",
           sourceEntryId: claim.sourceEntryId || claim.source?.entryId || null,
           source: claim.source || null,
-          ...(ruleSource ? {
-            sourceChannel: ruleSource.channel,
-            sourceType: ruleSource.kind,
-            sourceId: ruleSource.id
-          } : {})
+          ...(sourceChannel ? { sourceChannel } : {}),
+          ...(sourceType ? { sourceType } : {}),
+          ...(sourceId ? { sourceId } : {})
         };
       }).filter(item => item.factId),
       parts: thoughtParts,

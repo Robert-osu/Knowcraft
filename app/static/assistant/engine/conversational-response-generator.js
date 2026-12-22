@@ -26,7 +26,7 @@
     return null;
   }
 
-  async function generateKnowledgeGap(analysis, dialogueContext = {}, result = null, knowledge = null) {
+  async function analyzeKnowledgeGap(analysis, dialogueContext = {}, result = null, knowledge = null) {
     const correctedText = String(analysis?.source?.text || "").trim();
     if (!correctedText) return null;
     const tokens = Array.isArray(analysis?.lexical?.tokens) ? analysis.lexical.tokens : [];
@@ -970,6 +970,15 @@
       text: "Я понимаю, о чём ты спрашиваешь, но у меня пока недостаточно оснований для точного ответа. Какую сторону вопроса лучше разобрать сначала: смысл, принцип работы или практический пример?",
       strategy: "insufficient-grounding-follow-up", focus: []
     };
+  }
+
+  // Keep diagnostic/research metadata, but never substitute a prewritten
+  // sentence for a missing communicative plan or grammatical realization.
+  async function generateKnowledgeGap(...args) {
+    const result = await analyzeKnowledgeGap(...args);
+    if (!result) return null;
+    const { text: _legacyText, ...metadata } = result;
+    return metadata;
   }
 
   root.conversationalResponseGenerator = Object.freeze({ generate, generateKnowledgeGap });

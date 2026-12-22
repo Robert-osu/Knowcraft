@@ -95,14 +95,16 @@
           if (typeof gameAgent.submitTask !== "function") {
             return { accepted: false, reason: "mining-task-unavailable" };
           }
-          // Replace the previous autonomous task before submitting another one.
-          await cancel(gameAgent);
-          if (!context.isCurrentRequest(currentRequest)) return;
+          // Validate the request before cancelling an existing task. A malformed
+          // command must never interrupt valid work already running in the world.
           const types = command.args?.types;
           if (!Array.isArray(types) || !types.length
             || types.some(type => type !== "crystal" && type !== "rock")) {
             return { accepted: false, reason: "invalid-mining-resource-types" };
           }
+          // Replace the previous autonomous task only after the new request is valid.
+          await cancel(gameAgent);
+          if (!context.isCurrentRequest(currentRequest)) return;
           const task = gameAgent.submitTask("mine", { types });
           activeTaskId = task.taskId;
           activeTaskAction = "mine";

@@ -193,6 +193,21 @@ button:disabled { cursor: not-allowed; opacity: .52; }
 .graph-node.is-selected { outline: 3px solid rgba(83,105,220,.25); border-color: #5369dc; }
 .positioned-pair { position: absolute; z-index: 2; width: 0; height: 0; transform: translateX(-50%); pointer-events: none; }
 .pair-holder { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; width: 434px; padding: 5px 6px 10px; transform: translateX(-50%); border: 2px solid #aebbd0; border-radius: 13px; background: #e9eef5; box-shadow: 0 8px 24px rgba(35,48,72,.12); pointer-events: auto; }
+.pair-holder::before {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  z-index: 4;
+  width: 12px;
+  height: 12px;
+  content: "";
+  transform: translateX(-50%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #8796ad;
+  box-shadow: 0 0 0 1px #8796ad;
+  pointer-events: none;
+}
 .pair-holder.round-node { border-color: var(--editor-blue); }
 .pair-holder.square-node { border-color: var(--editor-orange); }
 .pair-holder.is-selected { outline: 3px solid rgba(83,105,220,.25); }

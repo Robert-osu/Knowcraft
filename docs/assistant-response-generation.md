@@ -554,3 +554,8 @@ The graph is bounded to 64 evidence records, 240 nodes, 480 edges, and 120 pair 
 - [ ] **Проверка поведения:** статический аудит не подтверждает качество живого диалога. После исправлений проверить реальные реплики и регрессии маршрутизации; новых тестовых файлов не требуется.
 
 Приоритет: сначала различение отсутствующего разбора и непонимания, затем контекстная дизамбигуация и речевые акты, затем краткое планирование содержания и реализация. Эпистемические ограничения соблюдать на всех этапах. Единственный вход последующих этапов — исправленный текст. Источники знаний ограничены игровыми данными, диалогом и внесёнными знаниями; ни один канал не получает автоматической истинности.
+
+
+### Unresolved semantic alternatives (v26)
+
+Competing core-role parses and unresolved dialogue references are now preserved in `SemanticMessage.meaning.unresolved` and context resolution, rather than being available only as parser diagnostics. A reference without a grounded dialogue referent is explicitly unresolved. This does not yet implement general contextual disambiguation or automatic clarification for every ambiguous question; those remain subsequent work. Only corrected text is used for interpretation.

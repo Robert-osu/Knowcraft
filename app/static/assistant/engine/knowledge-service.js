@@ -3423,15 +3423,7 @@
           || !part.factIds?.includes(part.proposition.factId))
         || communicativePlan?.grounding?.status !== "verified"
         || expectedFactIds.some(id => !communicativePlan.grounding?.factIds?.includes(id))
-        || communicativePlan?.contextPolicy?.mayPresentAsFact !== true) {
-        console.error("[Knowcraft assistant] Verified source-part precheck failed:", JSON.stringify({
-          planType: plan.type, expectedFactIds, selectedFactIds, partFactIds,
-          grounding: communicativePlan?.grounding?.status,
-          mayPresentAsFact: communicativePlan?.contextPolicy?.mayPresentAsFact,
-          partCount: parts.length
-        }));
-        return null;
-      }
+        || communicativePlan?.contextPolicy?.mayPresentAsFact !== true) return null;
       const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
       const realizedFactIds = [...new Set(realized?.validation?.factIds || [])];
       const expectedText = sourceParts.map(part => part.text.trim()).join(" ");
@@ -3458,10 +3450,7 @@
         }
       };
       const validation = validateGeneratedAnswer(candidateAnswer, knowledge, result.entry);
-      if (!validation.valid) {
-        console.error("[Knowcraft assistant] Verified source-part answer validation failed:", JSON.stringify(validation));
-        return null;
-      }
+      if (!validation.valid) return null;
       return {
         ...candidateAnswer,
         generationMethod: "post-plan-source-text-preservation",

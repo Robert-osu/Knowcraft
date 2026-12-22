@@ -474,55 +474,6 @@
         validation: { status: "verified", reason: "verified-entry-name", checkedAssertions: 1 }
       };
     }
-    const helpQuestion = /(?:как ты помогаешь|чем ты можешь помочь|ты помогаешь|для чего ты здесь|какая у тебя задача|в чем твоя задача|что ты делаешь|чем (?:ты )?занимаешься)/u.test(q);
-    if (helpQuestion) {
-      let helpFacts = subjectFacts.filter(fact =>
-        fact.predicate === "helps" && fact.object?.type === "action"
-      );
-      if (/освоиться/u.test(q)) helpFacts = helpFacts.filter(fact => fact.object.id === "onboarding");
-      else if (/механик/u.test(q)) helpFacts = helpFacts.filter(fact => fact.object.id === "understand-mechanics");
-      else if (/первые шаги/u.test(q)) helpFacts = helpFacts.filter(fact => fact.object.id === "first-steps");
-      if (!helpFacts.length) return null;
-      const propositions = helpFacts.map(fact => {
-        const recipient = (fact.object.participants || [])
-          .find(item => item.role === "recipient")?.entity;
-        if (!recipient?.lemma || !fact.object.verb?.lemma) return null;
-        return {
-          kind: "verbal-proposition",
-          subject: subjectConcept,
-          verb: { lemma: "помогать" },
-          complements: [{
-            role: "recipient",
-            value: {
-              id: recipient.id || null,
-              name: recipient.lemma,
-              grammar: {
-                lemma: recipient.lemma,
-                number: recipient.number || "singular",
-                modifiers: recipient.modifiers || []
-              },
-              agreement: {
-                person: 3,
-                number: recipient.number || "singular",
-                gender: "masculine"
-              }
-            }
-          }],
-          infinitiveComplement: {
-            verb: { lemma: fact.object.verb.lemma },
-            complements: fact.object.complements || []
-          },
-          factId: entry.id + ":atomicFacts:" + fact.id
-        };
-      });
-      if (propositions.some(item => !item)) return null;
-      return {
-        kind: "verified-entry-help",
-        sourceEntryId: entry.id,
-        factIds: propositions.map(item => item.factId),
-        propositions
-      };
-    }
     const typeQuestion = /(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q);
     const helpQuestion = /(?:что ты делаешь|чем (?:ты )?занимаешься|как ты помогаешь|чем ты можешь помочь|ты помогаешь|для чего ты здесь|какая у тебя задача|в чем твоя задача)/u.test(q);
     const typeFact = creatorQuestion || !typeQuestion ? null : facts.find(fact => fact.predicate === "is_a");
@@ -773,6 +724,55 @@
           polarity: "positive",
           factId
         }]
+      };
+    }
+    const helpQuestion = /(?:как ты помогаешь|чем ты можешь помочь|ты помогаешь|для чего ты здесь|какая у тебя задача|в чем твоя задача|что ты делаешь|чем (?:ты )?занимаешься)/u.test(q);
+    if (helpQuestion) {
+      let helpFacts = subjectFacts.filter(fact =>
+        fact.predicate === "helps" && fact.object?.type === "action"
+      );
+      if (/освоиться/u.test(q)) helpFacts = helpFacts.filter(fact => fact.object.id === "onboarding");
+      else if (/механик/u.test(q)) helpFacts = helpFacts.filter(fact => fact.object.id === "understand-mechanics");
+      else if (/первые шаги/u.test(q)) helpFacts = helpFacts.filter(fact => fact.object.id === "first-steps");
+      if (!helpFacts.length) return null;
+      const propositions = helpFacts.map(fact => {
+        const recipient = (fact.object.participants || [])
+          .find(item => item.role === "recipient")?.entity;
+        if (!recipient?.lemma || !fact.object.verb?.lemma) return null;
+        return {
+          kind: "verbal-proposition",
+          subject: subjectConcept,
+          verb: { lemma: "помогать" },
+          complements: [{
+            role: "recipient",
+            value: {
+              id: recipient.id || null,
+              name: recipient.lemma,
+              grammar: {
+                lemma: recipient.lemma,
+                number: recipient.number || "singular",
+                modifiers: recipient.modifiers || []
+              },
+              agreement: {
+                person: 3,
+                number: recipient.number || "singular",
+                gender: "masculine"
+              }
+            }
+          }],
+          infinitiveComplement: {
+            verb: { lemma: fact.object.verb.lemma },
+            complements: fact.object.complements || []
+          },
+          factId: entry.id + ":atomicFacts:" + fact.id
+        };
+      });
+      if (propositions.some(item => !item)) return null;
+      return {
+        kind: "verified-entry-help",
+        sourceEntryId: entry.id,
+        factIds: propositions.map(item => item.factId),
+        propositions
       };
     }
     const typeQuestion = /(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q);

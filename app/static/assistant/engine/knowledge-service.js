@@ -1037,8 +1037,26 @@
         proposition: {
           kind: "relation-proposition",
           predicate: String(fact.predicate),
-          subject: { id: subjectNode.id, name: subjectNode.name || "Сущность" },
-          object: { id: objectNode.id, name: objectText },
+          subject: {
+            id: subjectNode.id,
+            name: subjectNode.id === "semantic:assistant"
+              || subjectNode.metadata?.perspective === "first_person"
+              ? "Я" : subjectNode.name || "Сущность",
+            agreement: {
+              person: subjectNode.id === "semantic:assistant"
+                || subjectNode.metadata?.perspective === "first_person" ? 1 : 3,
+              number: "singular"
+            },
+            grammar: subjectNode.grammar || subjectNode.metadata?.grammar || {},
+            number: subjectNode.number || subjectNode.metadata?.number
+          },
+          object: {
+            id: objectNode.id,
+            name: objectText,
+            grammar: objectNode.grammar || objectNode.metadata?.grammar || {},
+            agreement: objectNode.agreement || objectNode.metadata?.agreement || {},
+            number: objectNode.number || objectNode.metadata?.number
+          },
           polarity: fact.polarity || "positive",
           factId: fact.id
         },

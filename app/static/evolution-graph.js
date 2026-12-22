@@ -292,13 +292,14 @@ import {
     };
 
     scene.style.width = `${sceneWidth}px`;
-    scene.style.height = `${Math.max(560, 355 + maxLevel * 180)}px`;
+    const levelSpacing = 280;
+    scene.style.height = `${Math.max(560, 355 + maxLevel * levelSpacing)}px`;
     $("root-node").style.left = `${rootCenter}px`;
     document.querySelector(".round-caption").style.left = "40px";
     document.querySelector(".round-caption").style.width = `${roundWidth - 80}px`;
     document.querySelector(".square-caption").style.left = `${squareStart + 40}px`;
     document.querySelector(".square-caption").style.width = `${squareWidth - 80}px`;
-    connectorLayer.setAttribute("viewBox", `0 0 ${sceneWidth} ${Math.max(560, 355 + maxLevel * 180)}`);
+    connectorLayer.setAttribute("viewBox", `0 0 ${sceneWidth} ${Math.max(560, 355 + maxLevel * levelSpacing)}`);
 
     for (const branch of ["round", "square"]) {
       const center = layoutMeta.branchCenters[branch];
@@ -340,11 +341,11 @@ import {
             if (group.members.some(node => node.pairId)) {
               for (const node of group.members) {
                 const slotOffset = (node.pairSlot ?? 0) === 0 ? -104.5 : 104.5;
-                layout.set(node.id, { x: groupX + slotOffset, y: 330 + (row.level - 1) * 180, level: row.level, groupX, groupWidth: group.width });
+                layout.set(node.id, { x: groupX + slotOffset, y: 330 + (row.level - 1) * levelSpacing, level: row.level, groupX, groupWidth: group.width });
               }
             } else {
               const node = group.members[0];
-              layout.set(node.id, { x: groupX, y: 330 + (row.level - 1) * 180, level: row.level, groupX, groupWidth: group.width });
+              layout.set(node.id, { x: groupX, y: 330 + (row.level - 1) * levelSpacing, level: row.level, groupX, groupWidth: group.width });
             }
           }
         }

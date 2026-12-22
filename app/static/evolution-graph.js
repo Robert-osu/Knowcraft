@@ -1,4 +1,5 @@
 import { createGraphInteractionController } from "./evolution-graph-interactions.js";
+import { createGraphCreationController } from "./evolution-graph-creation.js";
 import { createGraphPropertiesController } from "./evolution-graph-properties.js";
 import { createGraphRenderer } from "./evolution-graph-renderer.js";
 import { createLibraryDataController } from "./evolution-graph-library-data.js";
@@ -136,82 +137,28 @@ import {
     $("check-graph").disabled = false;
   }
 
-  function createPair(branch, from, outcome) {
-    const pairId = `pair-${crypto.randomUUID()}`;
-    for (let slot = 0; slot < 2; slot++) {
-      const node = createNode(graph, { id: makeId(), type: "card", branch, title: "" });
-      node.pairId = pairId;
-      node.pairSlot = slot;
-      node.pairTitle = "";
-      node.createdFrom = from;
-      node.createdOutcome = outcome || null;
-    }
-    return pairId;
-  }
-  function createConditional(branch, from, outcome) {
-    const node = createNode(graph, { id: makeId(), type: "conditional", branch, title: "", condition: "" });
-    node.createdFrom = from;
-    node.createdOutcome = outcome || null;
-    return node;
-  }
-
-  function insertionCellsMarkup() {
-    const cells = [];
-    const activeRootId = getRootNodeId(activeBranch);
-    const rootOccupied = graph.edges.some(edge => edge.from === activeRootId)
-      || graph.nodes.some(node => node.createdFrom === activeRootId);
-    if (!rootOccupied) {
-      const x = layoutMeta.rootCenter;
-      cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:195px"><button class="insertion-cell ${activeBranch}" type="button" data-insert-from="${activeRootId}" data-insert-branch="${activeBranch}" aria-label="Добавить первый узел: ${BRANCHES[activeBranch].label}"><span class="insertion-plus">＋</span><span>Добавить</span></button></div>`);
-    }
-    for (const node of graph.nodes) {
-      const pos = layout.get(node.id);
-      if (!pos) continue;
-      const outputs = node.type === "conditional"
-        ? [{ outcome: "yes", label: "Да", offset: -100 }, { outcome: "no", label: "Нет", offset: 100 }]
-        : [{ outcome: "", label: "Добавить", offset: 0 }];
-      for (const output of outputs) {
-        const alreadyHasCreatedChild = graph.nodes.some(child =>
-          child.createdFrom === node.id && (child.createdOutcome || null) === (output.outcome || null)
-        );
-        if (alreadyHasCreatedChild) continue;
-        if (output.outcome && graph.edges.some(edge => edge.from === node.id && edge.outcome === output.outcome)) continue;
-        const x = layoutMeta.insertionPositions.get(node.id + ":" + output.outcome) ?? pos.x + output.offset;
-        const label = output.outcome ? `${output.label} — добавить` : output.label;
-        cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:${pos.y + 180}px"><button class="insertion-cell ${node.branch}" type="button" data-insert-from="${esc(node.id)}" data-insert-branch="${node.branch}" data-insert-outcome="${output.outcome}" aria-label="${label}"><span class="insertion-plus">＋</span><span>${label}</span></button></div>`);
-      }
-    }
-    return cells.join("");
-  }
-
-  nodeLayer.addEventListener("click", event => {
-    const insertionCell = event.target.closest("[data-insert-from]");
-    if (!insertionCell) return;
-    pendingCreate = {
-      from: insertionCell.dataset.insertFrom,
-      branch: insertionCell.dataset.insertBranch,
-      outcome: insertionCell.dataset.insertOutcome || null,
-    };
-    $("create-dialog-title").textContent = `Добавить узел — ${BRANCHES[pendingCreate.branch].label}`;
-    createDialog.showModal();
+  const graphCreationController = createGraphCreationController({
+    getGraph: () => graph,
+    getActiveBranch: () => activeBranch,
+    getLayout: () => layout,
+    getLayoutMeta: () => layoutMeta,
+    getRootNodeId,
+    getBranches: () => BRANCHES,
+    createNode,
+    makeId,
+    esc,
+    createDialog,
+    createForm,
+    getElement: $,
+    setSelectedId: value => { selectedId = value; },
+    markChanged,
+    render,
+    GraphModelError,
   });
+  function insertionCellsMarkup() { return graphCreationController.insertionCellsMarkup(); }
 
-  createForm.addEventListener("click", event => {
-    const action = event.target.closest("[data-create]")?.dataset.create;
-    if (!action || !pendingCreate) return;
-    const { from, branch, outcome } = pendingCreate;
-    try {
-      if (action === "pair") createPair(branch, from, outcome);
-      else createConditional(branch, from, outcome);
-      pendingCreate = null;
-      selectedId = null;
-      createDialog.close();
-      markChanged();
-      render();
-    } catch (error) {
-      alert(error instanceof GraphModelError ? error.message : "Не удалось добавить узел.");
-    }
-  });
+  nodeLayer.addEventListener("click", event => graphCreationController.handleInsertionClick(event));
+  createForm.addEventListener("click", event => graphCreationController.handleCreateClick(event));
 
   nodeLayer.addEventListener("input", event => {
     const titleInput = event.target.closest("[data-pair-title]");

@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 26;
+  const VERSION = 27;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -842,6 +842,170 @@
     return null;
   }
 
+
+  function normalizeCoreRoleAssignment(parse, sourceTokens) {
+    const roles = [];
+    const canonicalRole = role => ({
+      "wh-subject": "subject",
+      "wh-object": "object",
+      "relative-object": "object"
+    }[role] || role);
+    for (const raw of parse?.roles || []) {
+      const role = canonicalRole(raw.role);
+      if (!["subject", "predicate", "object"].includes(role)) continue;
+      const start = Number(raw.tokenStart), end = Number(raw.tokenEnd);
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) continue;
+      const indexes = [];
+      for (let index = start; index <= end; index++) indexes.push(index);
+      const isVerb = role === "predicate";
+      const allowed = isVerb ? ["verb"] : ["noun", "pronoun"];
+      const searchIndexes = isVerb ? indexes : [...indexes].reverse();
+      let head = null, reading = null;
+      for (const index of searchIndexes) {
+        head = sourceTokens.find(token => Number(token.index) === index) || null;
+        const readings = head?.candidates || head?.readings || [];
+        const matches = readings.filter(item => allowed.includes(item.partOfSpeech));
+        if (!matches.length) continue;
+        const exact = raw.lemma
+          ? matches.filter(item => String(item.lemma || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
+            === String(raw.lemma).toLocaleLowerCase("ru").replace(/ё/g, "е"))
+          : matches;
+        if (exact.length === 1) { reading = exact[0]; break; }
+        if (!raw.lemma && matches.length === 1) { reading = matches[0]; break; }
+      }
+      const lemma = raw.lemma || reading?.lemma || null;
+      roles.push({
+        role,
+        lemma: lemma ? String(lemma).toLocaleLowerCase("ru").replace(/ё/g, "е") : null,
+        tokenStart: start,
+        tokenEnd: end,
+        grammaticalCase: raw.grammaticalCase || reading?.features?.case || null,
+        surface: head?.surface || null,
+        sourceSpan: head?.span ? { ...head.span } : null
+      });
+    }
+    const unique = new Map();
+    for (const role of roles) {
+      const key = role.role + ":" + role.tokenStart + ":" + role.tokenEnd;
+      if (!unique.has(key)) unique.set(key, role);
+    }
+    return [...unique.values()].sort((a, b) =>
+      ["subject", "predicate", "object"].indexOf(a.role)
+      - ["subject", "predicate", "object"].indexOf(b.role));
+  }
+
+  function coreRoleSignature(roles) {
+    const byRole = new Map((roles || []).map(role => [role.role, role]));
+    if (!["subject", "predicate", "object"].every(role => byRole.get(role)?.lemma)) return null;
+    return JSON.stringify(["subject", "predicate", "object"].map(role => ({
+      role, lemma: byRole.get(role).lemma
+    })));
+  }
+
+  async function resolveContextualParseAlternatives(parses, tokens, correctedText, context) {
+    if (!Array.isArray(parses) || parses.length < 2) {
+      return { parses, status: "not-needed", method: null, alternatives: [], evidence: [] };
+    }
+    const candidates = parses.map(parse => {
+      const roles = normalizeCoreRoleAssignment(parse, tokens);
+      return { parse, roles, signature: coreRoleSignature(roles) };
+    }).filter(item => item.signature);
+    const signatures = [...new Set(candidates.map(item => item.signature))];
+    if (signatures.length < 2) {
+      return { parses, status: "not-needed", method: null, alternatives: [], evidence: [] };
+    }
+
+    const normalizeText = value => String(value || "").toLocaleLowerCase("ru")
+      .replace(/ё/g, "е").replace(/[^\p{L}\p{N}-]+/gu, " ").trim().replace(/\s+/gu, " ");
+    const current = normalizeText(correctedText);
+    const recentTurns = [...(context?.recent || [])];
+    // The current corrected message is already in memory by the time the
+    // semantic event runs. Remove only its newest matching turn; an older
+    // identical utterance remains legitimate dialogue evidence.
+    for (let index = recentTurns.length - 1; index >= 0; index--) {
+      if (normalizeText(recentTurns[index]?.text) === current) {
+        recentTurns.splice(index, 1);
+        break;
+      }
+    }
+    const recent = recentTurns.filter(turn =>
+      typeof turn?.text === "string" && normalizeText(turn.text)
+    ).slice(-6);
+    const support = new Map(signatures.map(signature => [signature, []]));
+    // Only explicitly verified, structured relations may contribute direct
+    // fact evidence. Ordinary dialogue-memory summaries are not proof.
+    for (const fact of context?.facts || []) {
+      const relation = fact?.semanticRelation || fact?.relation
+        || (fact?.subject && fact?.predicate && fact?.object ? fact : null);
+      const status = relation?.status || fact?.epistemicStatus || fact?.status;
+      if (status !== "verified" || !relation?.subject || !relation?.predicate || !relation?.object) continue;
+      const signature = JSON.stringify([
+        { role: "subject", lemma: normalizeText(relation.subject) },
+        { role: "predicate", lemma: normalizeText(relation.predicate) },
+        { role: "object", lemma: normalizeText(relation.object) }
+      ]);
+      if (support.has(signature)) support.get(signature).push({
+        role: "verified-memory-fact",
+        timestamp: fact.sourceTurn || relation.sourceTurn || null,
+        basis: "explicit-verified-subject-predicate-object"
+      });
+    }
+    for (const turn of recent) {
+      try {
+        const previous = await root.morphologyEngine.analyzeSentence(turn.text, { parse: true });
+        const previousParses = Array.isArray(previous?.syntax?.parses) ? previous.syntax.parses : [];
+        const full = previousParses.filter(parse => !(parse.unconsumedTokenIndexes || []).length);
+        const pool = full.length ? full : previousParses;
+        if (!pool.length) continue;
+        const score = Math.max(...pool.map(parse => Number(parse.score) || 0));
+        const top = pool.filter(parse => (Number(parse.score) || 0) === score);
+        const previousSignatures = new Set(top.map(parse =>
+          coreRoleSignature(normalizeCoreRoleAssignment(parse, previous.tokens || []))
+        ).filter(Boolean));
+        for (const signature of previousSignatures) {
+          if (support.has(signature)) support.get(signature).push({
+            role: turn.role || "dialogue",
+            timestamp: turn.timestamp || null,
+            basis: "matching-subject-predicate-object"
+          });
+        }
+      } catch (error) {
+        // A prior turn that cannot be parsed is not evidence for either reading.
+      }
+    }
+
+    const ranked = candidates.map(item => ({
+      ...item,
+      support: support.get(item.signature) || []
+    })).sort((a, b) => b.support.length - a.support.length);
+    const best = ranked[0], second = ranked[1];
+    const alternatives = signatures.map(signature => ({
+      signature,
+      roles: candidates.find(item => item.signature === signature)?.roles || [],
+      supportingTurns: (support.get(signature) || []).length
+    }));
+    if (best?.support.length && (!second || best.support.length > second.support.length)) {
+      return {
+        parses: [best.parse],
+        status: "resolved",
+        method: "matching-prior-dialogue-role-assignment",
+        selectedRoles: best.roles,
+        selectedSignature: best.signature,
+        alternatives,
+        topicContext: context?.topic || null,
+        evidence: best.support
+      };
+    }
+    return {
+      parses,
+      status: "unresolved",
+      method: "dialogue-evidence-insufficient-or-tied",
+      alternatives,
+      topicContext: context?.topic || null,
+      evidence: []
+    };
+  }
+
   async function analyze(correctedText, options = {}) {
     const text = String(correctedText ?? "");
     if (!text.trim()) throw new TypeError("SemanticCore requires corrected text.");
@@ -893,8 +1057,17 @@
     const fullParses = parses.filter(p => !(p.unconsumedTokenIndexes || []).length);
     const ranked = fullParses.length ? fullParses : parses;
     const bestScore = ranked.length ? Math.max(...ranked.map(p => Number(p.score) || 0)) : null;
-    const bestParses = ranked.filter(p => (Number(p.score) || 0) === bestScore);
+    let bestParses = ranked.filter(p => (Number(p.score) || 0) === bestScore);
+    const dialogueContext = root.conversationMemory?.getContext?.() || {};
+    const contextualParseResolution = await resolveContextualParseAlternatives(
+      bestParses, tokens, text, dialogueContext
+    );
+    if (contextualParseResolution.status === "resolved") bestParses = contextualParseResolution.parses;
     const syntaxRoles = bestParses.length ? (bestParses[0].roles || []) : [];
+    const normalizedSemanticRoles = bestParses.length === 1
+      ? (contextualParseResolution.selectedRoles
+        || normalizeCoreRoleAssignment(bestParses[0], tokens))
+      : [];
     // Only resolve a token when every best parse agrees on its grammatical role
     // and that role licenses a unique reading. Preserve the original lattice.
     const resolution = [];
@@ -989,7 +1162,8 @@
       status: fullParses.length ? "built" : "partial",
       scope: "sentence-parser", construction: "sentence." + (bestParses[0].tree?.category || "unknown"),
       category: bestParses[0].tree?.category || null,
-      parses: bestParses, roles: syntaxRoles, resolution,
+      parses: bestParses, roles: syntaxRoles, semanticRoles: normalizedSemanticRoles,
+      parseResolution: contextualParseResolution, resolution,
       diagnostics: parsedSyntax?.diagnostics || []
     } : { status: "unsupported", scope: "sentence-parser",
       reason: "No supported sentence construction; this is a coverage gap, not proof of misunderstanding.",
@@ -1223,18 +1397,40 @@
             correctedText: text
           }
         }]
-      } : { unresolved: [
-        ...semanticAmbiguities,
-        ...unresolvedReferences.map(item => ({ type: "dialogue-reference", ...item }))
-      ] },
+      } : {
+        entities: normalizedSemanticRoles.filter(role => role.lemma).map(role => ({
+          name: role.lemma,
+          type: role.role === "predicate" ? "event-predicate" : "entity",
+          role: role.role,
+          sourceSpan: role.sourceSpan
+        })),
+        relations: normalizedSemanticRoles.length === 3
+          ? [{
+              predicate: normalizedSemanticRoles.find(role => role.role === "predicate")?.lemma || null,
+              subject: normalizedSemanticRoles.find(role => role.role === "subject")?.lemma || null,
+              object: normalizedSemanticRoles.find(role => role.role === "object")?.lemma || null,
+              status: "semantic-candidate",
+              evidence: "normalized-syntax-roles"
+            }]
+          : [],
+        unresolved: [
+          ...semanticAmbiguities,
+          ...unresolvedReferences.map(item => ({ type: "dialogue-reference", ...item }))
+        ]
+      },
       context: {
         topic: context.topic || null,
         relatedTurns,
         unresolvedReferences,
         resolution: {
-          status: unresolvedReferences.length || semanticAmbiguities.length ? "ambiguous" : reference ? "resolved" : markerAct ? "contextual" : "none",
-          strategy: semanticAmbiguities.length ? "competing-syntactic-parses" : reference || unresolvedReferences.length ? "dialogue-memory" : markerAct ? "discourse-marker" : null,
+          status: unresolvedReferences.length || semanticAmbiguities.length ? "ambiguous"
+            : contextualParseResolution.status === "resolved" || reference ? "resolved"
+            : markerAct ? "contextual" : "none",
+          strategy: semanticAmbiguities.length ? "competing-syntactic-parses"
+            : contextualParseResolution.status === "resolved" ? contextualParseResolution.method
+            : reference || unresolvedReferences.length ? "dialogue-memory" : markerAct ? "discourse-marker" : null,
           references: reference ? [reference] : [],
+          parse: contextualParseResolution,
           unresolved: [...semanticAmbiguities, ...unresolvedReferences]
         }
       },
@@ -1300,7 +1496,8 @@
       // Parser coverage and lexical alternatives are diagnostics, not user errors.
       semanticAmbiguities,
       resolution,
-      contextResolution: { reference, unresolvedReferences },
+      contextResolution: { reference, unresolvedReferences, parse: contextualParseResolution },
+      semanticRoles: normalizedSemanticRoles,
       causalClaim
     };
 

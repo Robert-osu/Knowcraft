@@ -564,3 +564,11 @@ Competing core-role parses and unresolved dialogue references are now preserved 
 ### Contextual clarification
 
 Explicit unresolved dialogue references and competing core-role assignments now request clarification before routing to knowledge retrieval or game execution. Missing grammar coverage alone does not trigger clarification. Russian reference and ordinal matching uses whitespace boundaries rather than ASCII-only JavaScript word boundaries; previous-answer evidence is required to resolve a reference. This is conservative clarification, not a general contextual parse ranker. No new test files were added.
+
+### Пакет контекстного разрешения синтаксических альтернатив — 2026-12-22
+
+- Семантическое ядро нормализует основные роли subject/predicate/object, включая wh-subject, wh-object и relative-object, к единому представлению с леммой, диапазоном токенов, падежом и исходным фрагментом.
+- Если у текущего сообщения есть несколько равных полных разборов с разными тройками субъект–предикат–объект, ядро проверяет последние шесть реплик диалога тем же морфологическим и синтаксическим анализатором. Текущая реплика исключается из свидетельств. Явные структурированные отношения из памяти учитываются только при статусе `verified`; обычные пользовательские высказывания и краткие сводки не считаются доказательством. Текущая тема сохраняется как контекст, но сама по себе не выбирает направление отношения.
+- Выбор разрешён только при точном совпадении полной тройки с предыдущим разбором и единственном лидирующем варианте. При отсутствии совпадения или равенстве поддержки альтернативы остаются неразрешёнными. Контекст не меняет исправленный текст и не создаёт самостоятельного намерения.
+- Нормализованные роли и отношение со статусом `semantic-candidate` передаются в SemanticMessage v1; контекстное основание выбора сохраняется в `context.resolution.parse`. Такой кандидат не является подтверждённым фактом.
+- Обновлены semantic core и cache-busting версия. Проверен синтаксис JavaScript; новые тестовые файлы не добавлялись. Поведение в браузере не проверялось.

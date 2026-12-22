@@ -394,7 +394,10 @@
         && typeof item.inferenceType === "string" && item.inferenceType.trim()
         && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
         && item.basisFactIds.every(id => provenance.includes(id))
-        && (!item.ruleFactId || (provenance.includes(item.ruleFactId)
+        && (!item.ruleFactId || (item.ruleFactVerified === true
+          && item.ruleFactSource?.channel === "preloaded-knowledge"
+          && item.ruleFactSource?.id === item.ruleFactId
+          && provenance.includes(item.ruleFactId)
           && item.basisFactIds.includes(item.ruleFactId)))
         && (!item.derivedFactId || !provenance.includes(item.derivedFactId)));
     const hasHypotheses = validHypotheses.length > 0;
@@ -494,6 +497,9 @@
       epistemicStatus: "verified"
     }));
     const proofFactIds = collectTypedTreeFactIds(propositionTree);
+    const ruleSourceByFact = new Map(validHypotheses
+      .filter(item => item.ruleFactId && item.ruleFactSource)
+      .map(item => [item.ruleFactId, item.ruleFactSource]));
     const thought = {
       schema: "knowcraft.thought",
       version: 1,
@@ -505,11 +511,20 @@
         predicate: analysis.intent.predicate || null,
         correctedText: analysis.source?.text || null
       },
-      premises: claims.map(claim => ({
-        factId: claim.factId || null,
-        epistemicStatus: claim.epistemicStatus || "unknown",
-        sourceEntryId: claim.sourceEntryId || claim.source?.entryId || null
-      })).filter(item => item.factId),
+      premises: claims.map(claim => {
+        const ruleSource = ruleSourceByFact.get(claim.factId);
+        return {
+          factId: claim.factId || null,
+          epistemicStatus: claim.epistemicStatus || "unknown",
+          sourceEntryId: claim.sourceEntryId || claim.source?.entryId || null,
+          source: claim.source || null,
+          ...(ruleSource ? {
+            sourceChannel: ruleSource.channel,
+            sourceType: ruleSource.kind,
+            sourceId: ruleSource.id
+          } : {})
+        };
+      }).filter(item => item.factId),
       parts: thoughtParts,
       logicalStructure: propositionTree ? {
         kind: propositionTree.kind,
@@ -529,6 +544,8 @@
           status: "hypothesis",
           basisFactIds: [...new Set(item.basisFactIds)],
           ruleFactId: item.ruleFactId || null,
+          ruleFactVerified: item.ruleFactVerified === true,
+          ruleFactSource: item.ruleFactSource || null,
           derivedFactId: item.derivedFactId || null,
           derivationId: item.derivationId || null,
           verificationPromptId: item.verificationPromptId || null,
@@ -697,6 +714,9 @@
         epistemicCounts,
         hypotheses: hasHypotheses ? validHypotheses.map(item => ({
           inferenceType: item.inferenceType || null,
+          ruleFactId: item.ruleFactId || null,
+          ruleFactVerified: item.ruleFactVerified === true,
+          ruleFactSource: item.ruleFactSource || null,
           basisFactIds: Array.isArray(item.basisFactIds) ? item.basisFactIds : [],
           limitations: Array.isArray(item.limitations) ? item.limitations : [],
           verificationQuestion: item.verificationQuestion || null,

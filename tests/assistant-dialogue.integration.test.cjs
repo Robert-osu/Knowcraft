@@ -201,7 +201,7 @@ test("Комплекс проводит последовательный диа�
   assert.equal(assistantContentPlan.content.thought.parts.length, 1);
   assert.ok(assistantContentPlan.content.thought.premises.every(
     premise => premise.sourceChannel === "preloaded-knowledge"
-  ));
+  ), JSON.stringify(assistantContentPlan.content.thought.premises));
   assert.deepEqual(
     JSON.parse(JSON.stringify(assistantContentPlan.content.thought.parts[0].factIds)),
     JSON.parse(JSON.stringify(assistantContentPlan.content.selectedFactIds))

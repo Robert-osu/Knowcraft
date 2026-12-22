@@ -697,8 +697,12 @@
         item.text.charAt(0).toLocaleLowerCase("ru") + item.text.slice(1)
       );
       const factIds = [...new Set(realizedHypotheses.flatMap(item => item.basisFactIds))];
+      const verificationQuestion = (plan.content?.verification?.followUpQuestions || [])
+        .find(item => typeof item === "string" && item.trim()) || null;
+      const verificationPrompt = verificationQuestion
+        ? " Для проверки нужно уточнить: " + verificationQuestion : "";
       return {
-        text: intro + statements.join(" "),
+        text: intro + statements.join(" ") + verificationPrompt,
         generated: true,
         generationMethod: "gf-rgl-grounded-hypothesis-realization",
         communicativePlan: plan,
@@ -707,7 +711,8 @@
           status: "hypothesis",
           factIds,
           inferenceIds: realizedHypotheses.map(item => item.id),
-          derivedFactIds: realizedHypotheses.map(item => item.derivedFactId)
+          derivedFactIds: realizedHypotheses.map(item => item.derivedFactId),
+          verificationQuestion
         }
       };
     }

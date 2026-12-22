@@ -346,6 +346,13 @@ import {
         for (const pool of pools) {
           for (let index = pool.start; index <= pool.end; index += 1) centers[index] = pool.value + offsets[index];
         }
+        // Центрируем весь уровень как единое целое после расчёта всех
+        // карточек, пар и точек добавления. Раскладка не зависит от порядка вставки.
+        if (centers.length) {
+          const levelCenter = (centers[0] + centers[centers.length - 1]) / 2;
+          const shift = center - levelCenter;
+          for (let index = 0; index < centers.length; index += 1) centers[index] += shift;
+        }
         for (let index = 0; index < ordered.length; index += 1) {
           const item = ordered[index];
           if (item.kind === "insertion") {
@@ -395,9 +402,6 @@ import {
   function renderEdges() {
     const paths = [];
     for (const edge of graph.edges) {
-      // Виртуальный корень больше не является узлом графа: первые узлы веток
-      // не получают входящих линий.
-      if (edge.from === ROOT_NODE_ID) continue;
       const edgeBranch = graph.nodes.find(node => node.id === edge.to || node.pairId === edge.to)?.branch;
       if (edgeBranch !== activeBranch) continue;
       const targetNodes = graph.nodes.filter(node => node.pairId === edge.to);
@@ -415,7 +419,7 @@ import {
           }
         : null;
       const sourceNode = graph.nodes.find(node => node.id === edge.from);
-      const source = edge.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (targetNode?.branch === "round" ? -55 : 55), y: 0 } : layout.get(edge.from);
+      const source = edge.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (targetNode?.branch === "round" ? -55 : 55), y: 133 } : layout.get(edge.from);
       if (!source || !target) continue;
       const sx = source.x, sy = edge.from === ROOT_NODE_ID ? source.y : source.y + (sourceNode?.pairId ? 74 : 65);
       const tx = target.x, ty = target.y - (target.isPair ? 105 : targetNode?.type === "conditional" ? 8 : 65);
@@ -426,7 +430,7 @@ import {
       }
     }
     if (connectionPointer) {
-      const source = connectionPointer.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (connectionPointer.rootBranch === "round" ? -55 : 55), y: 0 } : layout.get(connectionPointer.from);
+      const source = connectionPointer.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (connectionPointer.rootBranch === "round" ? -55 : 55), y: 133 } : layout.get(connectionPointer.from);
       if (source) {
         const activeSourceNode = graph.nodes.find(node => node.id === connectionPointer.from);
         const sy = connectionPointer.from === ROOT_NODE_ID ? source.y : source.y + (activeSourceNode?.pairId ? 74 : activeSourceNode?.type === "conditional" ? 165 : 65);
@@ -477,6 +481,12 @@ import {
     document.querySelector(".editor-layout").classList.toggle("has-selection", hasSelectedNode);
     computeLayout();
     const renderedPairs = new Set();
+    const root = graph.root || { id: ROOT_NODE_ID, title: "Выбор робота" };
+    const rootMarkupHtml = `<article class="graph-node root-node" data-node-id="${esc(ROOT_NODE_ID)}">
+      <div class="node-main"><span class="node-type">СТАРТ</span><strong>${esc(root.title || "Выбор робота")}</strong><small>Выберите направление развития</small></div>
+      <button class="connection-handle" data-root-branch="round" type="button" aria-label="Выход к круглому роботу"></button>
+      <button class="connection-handle" data-root-branch="square" type="button" aria-label="Выход к квадратному роботу"></button>
+    </article>`;
     const nodeMarkupHtml = graph.nodes.filter(node => node.branch === activeBranch).map(node => {
       const pos = layout.get(node.id);
       if (node.pairId) {
@@ -497,7 +507,7 @@ import {
       }
       return `<div class="positioned-node" style="left:${pos.x}px;top:${pos.y}px">${nodeMarkup(node)}</div>`;
     }).join("");
-    nodeLayer.innerHTML = nodeMarkupHtml + insertionCellsMarkup();
+    nodeLayer.innerHTML = rootMarkupHtml + nodeMarkupHtml + insertionCellsMarkup();
     renderEdges();
     renderProperties();
     for (const tab of document.querySelectorAll("[data-graph-branch]")) {

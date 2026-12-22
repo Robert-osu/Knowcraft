@@ -8,7 +8,7 @@
     node, CASES, normalizeFeatures, mkPrep
   }) {
       function nameForms(text, forms) {
-        if(forms!==undefined&&(!forms||typeof forms!=="object"||Array.isArray(forms)||Object.entries(forms).some(([grammaticalCase,value])=>!CASES.includes(grammaticalCase)||typeof value!=="string"||!value.trim())))return null;
+        if(forms!==undefined&&(!forms||typeof forms!=="object"||Array.isArray(forms)||Object.entries(forms).some(([grammaticalCase,value])=>!CASES.has(grammaticalCase)||typeof value!=="string"||!value.trim())))return null;
         return Object.freeze({ ...(forms || {}), nominative: forms?.nominative || String(text) });
       }
       function inferGivenNameForms(text, sex) {

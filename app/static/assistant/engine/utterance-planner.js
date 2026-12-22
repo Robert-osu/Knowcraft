@@ -535,6 +535,30 @@
   }
 
   async function realizeProposition(proposition, plan = null) {
+    if (proposition?.kind === "quantity-proposition") {
+      if (typeof proposition.lemma !== "string" || !proposition.lemma.trim()
+        || !Number.isSafeInteger(proposition.value) || proposition.value < 0
+        || typeof proposition.factId !== "string" || !proposition.factId) return null;
+      const countedPhrase = await root.morphologyEngine?.realizeCountedNoun?.(
+        proposition.lemma,
+        proposition.value,
+        proposition.adjective ? { adjective: proposition.adjective } : {}
+      );
+      if (!countedPhrase) return null;
+      return {
+        text: countedPhrase.charAt(0).toLocaleUpperCase("ru") + countedPhrase.slice(1) + ".",
+        generated: true,
+        generationMethod: "gf-rgl-typed-quantity-proposition",
+        communicativePlan: plan,
+        validation: {
+          status: "typed-syntax-realized",
+          propositionKind: proposition.kind,
+          lemma: proposition.lemma,
+          value: proposition.value,
+          factId: proposition.factId
+        }
+      };
+    }
     if (proposition?.kind === "relation-proposition") {
       if (!proposition.predicate || !proposition.subject || !proposition.object) return null;
       const relationConfig = await loadRelationConfig();

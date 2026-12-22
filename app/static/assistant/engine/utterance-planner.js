@@ -657,11 +657,15 @@
     if (proposition?.kind !== "verbal-proposition") return null;
     const grammar = root.russianGrammar;
     if (proposition.infinitiveComplement) {
+      const fail = reason => {
+        console.error("[Knowcraft utterance] infinitive action realization failed:", reason);
+        return null;
+      };
       const syntax = root.syntaxGenerator;
       const morphology = root.morphologyEngine;
-      if (!grammar || !syntax || !morphology) return null;
+      if (!grammar || !syntax || !morphology) return fail("missing-grammar-runtime");
       const mainVerbRecord = await grammar.getVerb(proposition.verb?.lemma);
-      if (!mainVerbRecord) return null;
+      if (!mainVerbRecord) return fail("main-verb-not-found");
       const mainVerb = mainVerbRecord.category === "V"
         ? mainVerbRecord : mainVerbRecord.verb || mainVerbRecord;
       const recipientFrame = mainVerbRecord.complements?.find(frame =>
@@ -672,32 +676,33 @@
       const recipientValue = suppliedRecipient?.value || suppliedRecipient;
       const recipient = recipientValue
         ? await realizeConcept(recipientValue, recipientFrame.case || "dative") : null;
-      if (!mainVV || !recipient) return null;
+      if (!mainVV) return fail("main-v2v-construction-failed");
+      if (!recipient) return fail("recipient-np-realization-failed");
 
       const action = proposition.infinitiveComplement;
       const actionVerb = await grammar.getVerb(action.verb?.lemma);
-      if (!actionVerb) return null;
+      if (!actionVerb) return fail("infinitive-verb-not-found");
       const actionFrames = Array.isArray(actionVerb.complements) ? actionVerb.complements : [];
       const actionComplements = Array.isArray(action.complements) ? action.complements : [];
-      if (actionFrames.length > actionComplements.length) return null;
+      if (actionFrames.length > actionComplements.length) return fail("missing-action-valency-complement");
       const realizedComplements = [];
       for (let index = 0; index < actionFrames.length; index += 1) {
         const source = actionComplements[index];
-        if (!Array.isArray(source?.phrase) || !source.phrase.length) return null;
+        if (!Array.isArray(source?.phrase) || !source.phrase.length) return fail("missing-action-complement-phrase-" + index);
         const phrase = await morphology.realizePhrase?.(source.phrase);
-        if (!phrase) return null;
+        if (!phrase) return fail("action-complement-morphology-failed-" + index);
         const grammaticalCase = actionFrames[index].case || "accusative";
         const complement = fallbackNP(phrase, grammaticalCase, {
           person: 3, number: "singular", gender: "masculine", alreadyInflected: true
         });
-        if (!complement) return null;
+        if (!complement) return fail("action-complement-np-failed-" + index);
         realizedComplements.push(complement);
       }
       const adverbials = [];
       for (const source of actionComplements.slice(actionFrames.length)) {
-        if (!source.preposition || !Array.isArray(source.phrase) || !source.phrase.length) return null;
+        if (!source.preposition || !Array.isArray(source.phrase) || !source.phrase.length) return fail("unsupported-extra-action-complement");
         const phrase = await morphology.realizePhrase?.(source.phrase);
-        if (!phrase) return null;
+        if (!phrase) return fail("extra-action-complement-morphology-failed");
         const grammaticalCase = source.phrase.find(part => part.features?.case)?.features.case
           || "prepositional";
         const complement = fallbackNP(phrase, grammaticalCase, {
@@ -705,7 +710,7 @@
         });
         const preposition = grammar.mkPrep(source.preposition, grammaticalCase);
         const pp = complement && preposition && grammar.mkPP(preposition, complement);
-        if (!pp) return null;
+        if (!pp) return fail("extra-action-complement-pp-failed");
         adverbials.push(pp);
       }
       const infinitiveVP = grammar.mkVP(actionVerb, realizedComplements, {
@@ -724,9 +729,9 @@
         punctuation: proposition.punctuation || "."
       });
       const structure = clause && grammar.mkS(clause);
-      if (!structure) return null;
+      if (!structure) return fail("main-infinitive-clause-construction-failed");
       const realized = String(await syntax.realizeStructure(structure) || "").trim();
-      if (!realized) return null;
+      if (!realized) return fail("gf-rgl-syntax-realization-failed");
       return {
         text: realized.charAt(0).toLocaleUpperCase("ru") + realized.slice(1).replace(/[.!?]+$/u, "") + ".",
         generated: true,

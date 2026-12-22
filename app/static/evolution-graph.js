@@ -289,6 +289,7 @@ import {
       rootCenter,
       branchCenters: { round: roundCenter, square: squareCenter },
       branchStarts: { round: 0, square: squareStart },
+      insertionPositions: new Map(),
     };
 
     scene.style.width = `${sceneWidth}px`;
@@ -306,75 +307,72 @@ import {
       for (const row of branchRows[branch]) {
         const groups = row.groups;
         const gap = 70;
-        const desired = groups.map(group => {
+        const ordered = groups.map(group => {
           const incoming = layoutEdges.filter(edge => edge.to === group.key);
           const parentXs = incoming.map(edge => edge.from === ROOT_NODE_ID
             ? center
             : layout.get(edge.from)?.x
           ).filter(Number.isFinite);
-          return parentXs.length
+          return { kind: "node", group, width: group.width, desired: parentXs.length
             ? parentXs.reduce((sum, value) => sum + value, 0) / parentXs.length
-            : center;
+            : center };
         });
 
-        // Раскладываем блоки по родительским выходам, затем раздвигаем
-        // соседние пары на полную ширину, чтобы карточки разных пар не накладывались.
-        const ordered = groups.map((group, index) => ({ group, desired: desired[index] }))
-          .sort((a, b) => a.desired - b.desired);
-        // Минимально сдвигаем блоки от желаемых родительских позиций,
-        // одновременно соблюдая зазор между их фактическими границами.
-        // PAVA (изотоническая регрессия) распределяет необходимый сдвиг
-        // в обе стороны, а не сталкивает все последующие блоки вправо.
+        // Точки «Добавить» участвуют в раскладке как элементы уровня.
+        for (const parent of graph.nodes.filter(node =>
+          node.branch === branch && (levels.get(node.id) ?? 1) + 1 === row.level
+        )) {
+          const outputs = parent.type === "conditional" ? ["yes", "no"] : [""];
+          for (const outcome of outputs) {
+            const hasCreatedChild = graph.nodes.some(child =>
+              child.createdFrom === parent.id && (child.createdOutcome || "") === outcome
+            );
+            const hasConnectedChild = graph.edges.some(edge =>
+              edge.from === parent.id && (edge.outcome || "") === outcome
+            );
+            if (hasCreatedChild || hasConnectedChild) continue;
+            const parentX = layout.get(parent.id)?.x;
+            if (!Number.isFinite(parentX)) continue;
+            ordered.push({ kind: "insertion", parentId: parent.id, outcome, width: 164,
+              desired: parentX + (outcome === "yes" ? -100 : outcome === "no" ? 100 : 0) });
+          }
+        }
+
+        ordered.sort((a, b) => a.desired - b.desired);
         const offsets = [0];
         for (let index = 1; index < ordered.length; index += 1) {
-          offsets[index] = offsets[index - 1]
-            + ordered[index - 1].group.width / 2
-            + gap
-            + ordered[index].group.width / 2;
+          offsets[index] = offsets[index - 1] + ordered[index - 1].width / 2 + gap + ordered[index].width / 2;
         }
-        const packed = ordered.map((item, index) => ({
-          value: item.desired - offsets[index],
-          weight: 1,
-          start: index,
-          end: index,
-        }));
         const pools = [];
-        for (const item of packed) {
-          pools.push({ ...item });
+        for (let index = 0; index < ordered.length; index += 1) {
+          pools.push({ value: ordered[index].desired - offsets[index], weight: 1, start: index, end: index });
           while (pools.length > 1 && pools[pools.length - 2].value > pools[pools.length - 1].value) {
             const right = pools.pop();
             const left = pools.pop();
             const weight = left.weight + right.weight;
-            pools.push({
-              value: (left.value * left.weight + right.value * right.weight) / weight,
-              weight,
-              start: left.start,
-              end: right.end,
-            });
+            pools.push({ value: (left.value * left.weight + right.value * right.weight) / weight,
+              weight, start: left.start, end: right.end });
           }
         }
         const centers = new Array(ordered.length);
         for (const pool of pools) {
-          for (let index = pool.start; index <= pool.end; index += 1) {
-            centers[index] = pool.value + offsets[index];
-          }
+          for (let index = pool.start; index <= pool.end; index += 1) centers[index] = pool.value + offsets[index];
         }
-        if (ordered.length) {
-          // Сохраняем рассчитанные позиции относительно родителей: не центрируем
-          // весь уровень повторно, иначе единственный новый узел смещается
-          // в центр ветки вместо места под кнопкой «Добавить».
-          for (let index = 0; index < ordered.length; index += 1) {
-            const { group } = ordered[index];
-            const groupX = centers[index];
-            if (group.members.some(node => node.pairId)) {
-              for (const node of group.members) {
-                const slotOffset = (node.pairSlot ?? 0) === 0 ? -104.5 : 104.5;
-                layout.set(node.id, { x: groupX + slotOffset, y: 330 + (row.level - 1) * levelSpacing, level: row.level, groupX, groupWidth: group.width });
-              }
-            } else {
-              const node = group.members[0];
-              layout.set(node.id, { x: groupX, y: 330 + (row.level - 1) * levelSpacing, level: row.level, groupX, groupWidth: group.width });
+        for (let index = 0; index < ordered.length; index += 1) {
+          const item = ordered[index];
+          if (item.kind === "insertion") {
+            layoutMeta.insertionPositions.set(item.parentId + ":" + item.outcome, centers[index]);
+            continue;
+          }
+          const groupX = centers[index];
+          if (item.group.members.some(node => node.pairId)) {
+            for (const node of item.group.members) {
+              const slotOffset = (node.pairSlot ?? 0) === 0 ? -104.5 : 104.5;
+              layout.set(node.id, { x: groupX + slotOffset, y: 330 + (row.level - 1) * levelSpacing, level: row.level, groupX, groupWidth: item.group.width });
             }
+          } else {
+            const node = item.group.members[0];
+            layout.set(node.id, { x: groupX, y: 330 + (row.level - 1) * levelSpacing, level: row.level, groupX, groupWidth: item.group.width });
           }
         }
       }
@@ -555,7 +553,7 @@ import {
         );
         if (alreadyHasCreatedChild) continue;
         if (output.outcome && graph.edges.some(edge => edge.from === node.id && edge.outcome === output.outcome)) continue;
-        const x = pos.x + output.offset;
+        const x = layoutMeta.insertionPositions.get(node.id + ":" + output.outcome) ?? pos.x + output.offset;
         const label = output.outcome ? `${output.label} — добавить` : output.label;
         cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:${pos.y + 180}px"><button class="insertion-cell ${node.branch}" type="button" data-insert-from="${esc(node.id)}" data-insert-branch="${node.branch}" data-insert-outcome="${output.outcome}" aria-label="${label}"><span class="insertion-plus">＋</span><span>${label}</span></button></div>`);
       }

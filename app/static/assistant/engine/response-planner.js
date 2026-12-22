@@ -54,7 +54,8 @@
       && provenance.length > 0 && answer.text);
     const hasConflictGrounding = Boolean(validConflicts.length > 0
       && provenance.length > 0 && answer.text);
-    const hasHypothesisGrounding = Boolean(validHypotheses.length && answer.text
+    const hasHypothesisGrounding = Boolean(validHypotheses.length
+      && (answer.text || answer.answerPlan?.deferredRealization === true)
       && validHypotheses.every(item => item.basisFactIds.every(id => provenance.includes(id))));
     const status = conflicting ? "conflicting"
       : hasHypothesisGrounding ? "hypothesis"
@@ -543,6 +544,24 @@
     // planner being able to express the entry as a relation tree: knowledgeParts
     // and other entry facts are validated against that exact verified entry
     // after realization.
+    const deferredHypotheses = answer.answerPlan?.type === "grounded-hypotheses"
+      && answer.answerPlan?.deferredRealization === true
+      && epistemic.validHypothesisCount > 0
+      && epistemic.mayAnswerWithUncertainty
+      && options.communicativePlan?.grounding?.status === "hypothesis-grounded"
+      && options.communicativePlan?.contextPolicy?.requiresUncertaintyFraming === true
+      && options.communicativePlan?.contextPolicy?.mayPresentAsFact === false;
+    if (evidence.decision !== "answer" && deferredHypotheses) {
+      return attachContentPlan({
+        decision: "realize",
+        answerText: "",
+        reason: "grounded-hypotheses-ready-for-gf-rgl-realization",
+        epistemicStatus: "hypothesis",
+        provenance: epistemic.provenance,
+        epistemicAssessment: epistemic
+      }, options);
+    }
+
     const deferredVerifiedEntry = answer.answerPlan?.type === "verified-entry"
       && answer.answerPlan?.deferredRealization === true
       && result?.entry?.verification?.status === "verified"

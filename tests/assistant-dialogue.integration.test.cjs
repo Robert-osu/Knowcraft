@@ -91,6 +91,7 @@ test("Комплекс проводит последовательный диа�
     readyState: "loading",
     visibilityState: "visible",
     addEventListener() {},
+    removeEventListener() {},
     createElement: () => ({})
   };
   const quietConsole = { info() {}, warn() {}, error() {}, debug() {} };

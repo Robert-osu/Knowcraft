@@ -9,7 +9,7 @@
 | IN-01 | Коррекция и нормализация ввода | `typo-correction`, словари коррекции | Исправленный текст как единственный канонический вход; устойчивость к опечаткам; готовность словарей |
 | IN-02 | Составные сообщения | `compound-query`, conversation runtime | Разделение составных вопросов/команд и сохранение порядка частей |
 | IN-03 | Лексика и морфология | `morphology-engine`, словарь и парадигмы | Все чтения, признаки, валентность и морфологическая неоднозначность |
-| IN-04 | Грамматические конструкции | `russian-grammar`, `grammar/russian-names`, `grammar/russian-numerals`, `syntax-parser`, GF/RGL adapter, valency data | Деревья, альтернативы, роли, непоглощённые токены, статусы и диагностика разбора |
+| IN-04 | Грамматические конструкции | `russian-grammar`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `syntax-parser`, GF/RGL adapter, valency data | Деревья, альтернативы, роли, непоглощённые токены, статусы и диагностика разбора |
 | IN-05 | Семантическая интерпретация | `semantic-core`, `semantic-message` | Речевой акт, намерение, сущности, предикаты, аргументы, контекст и происхождение |
 | IN-06 | Диспетчеризация | `intent-dispatcher`, session bindings | Один выбранный маршрут; обработка unresolved/incomplete/unsupported; порог уверенности |
 | IN-07 | Игровые действия | `command-executor`, `assistant-action-bindings`, game agent bridge | Параметры действий, состояние, отмена, ошибки и честный результат выполнения |

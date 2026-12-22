@@ -45,7 +45,10 @@
       return typeof item.text === "string" && item.text.trim()
         && typeof item.inferenceType === "string" && item.inferenceType.trim()
         && basis.length > 0 && basis.every(id => provenance.includes(id))
-        && (!item.ruleFactId || (provenance.includes(item.ruleFactId)
+        && (!item.ruleFactId || (item.ruleFactVerified === true
+          && item.ruleFactSource?.channel === "preloaded-knowledge"
+          && item.ruleFactSource?.id === item.ruleFactId
+          && provenance.includes(item.ruleFactId)
           && basis.includes(item.ruleFactId)))
         && (!item.derivedFactId || !provenance.includes(item.derivedFactId));
     });

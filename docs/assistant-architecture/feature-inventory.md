@@ -500,3 +500,14 @@
 | Унифицированная форма | тот же модуль | Диспетчеризация noun/pronoun/adjective/verb/interjection/preposition |
 | Инфлексия | тот же модуль | Публичный lemma + features → surface form через существующий лексикон |
 | Совместимость | `engine/morphology-engine` | Сохраняет generateForms/featuresForForm/inflect и derived-adverb API |
+
+
+### IN-21 — анализ отдельных слов и агрегация признаков
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Поиск по лексикону | `engine/morphology-word-analysis` | Сопоставление нормализованной surface form со всеми лексическими записями |
+| Генерация кандидатов | тот же модуль | Проверка noun/pronoun/adjective/verb/interjection/adverb/preposition форм и исключений |
+| Агрегация признаков | тот же модуль | Объединение case/number/gender/animacy и сохранение несовместимых вариантов как alternatives |
+| Производные чтения | тот же модуль | Возврат adjective-derived adverb с явной derivation metadata |
+| Совместимость | `engine/morphology-engine` | Сохраняет analyzeWord output shape и порядок кандидатов |

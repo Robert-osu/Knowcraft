@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  root.createRussianSentenceConstructions = ({ node, normalizeFeatures, mergeFeatures, validateGerundControl, mkV }) => {
+  root.createRussianSentenceConstructions = ({ node, normalizeFeatures, mergeFeatures, mkV, mkVP, mkVPSlashPrep }) => {
   const GF_TENSES = Object.freeze({ TPres: "present", TPast: "past", TFut: "future", TCond: "conditional" });
   function mkTense(name) { return Object.prototype.hasOwnProperty.call(GF_TENSES,name) ? node("Tense",{name,tense:GF_TENSES[name]}) : null; }
   function mkAnteriority(name) { return ["ASimul","AAnter"].includes(name) ? node("Ant",{name,anteriority:name==="AAnter"?"anterior":"simultaneous"}) : null; }
@@ -35,10 +35,224 @@
   function mkImpersCl(vp) { return vp?.category==="VP"&&validateGerundControl(vp,null,{idiom:"impersonal"}) ? node("Cl",{idiom:"impersonal",subject:null,predicate:vp,features:mergeFeatures(vp.features,{person:3,number:"singular",gender:"neuter"})}) : null; }
   function mkGenericCl(vp) { return vp?.category==="VP"&&validateGerundControl(vp,null,{idiom:"generic"}) ? node("Cl",{idiom:"generic",subject:null,predicate:vp,features:mergeFeatures(vp.features,{person:2,number:"singular",gender:"masculine"})}) : null; }
   function mkProgrVP(vp) { return vp?.category==="VP" ? node("VP",{...vp,progressive:true,progressiveStrategy:"russian-imperfective-present"}) : null; }
+  function mkPrepNP(preposition, nounPhrase) {
+    if (preposition?.category !== "Prep" || nounPhrase?.category !== "NP") return null;
+    return node("Adv", { preposition, phrase: nounPhrase, derivation: "prepositional-adverb" });
+  }
+  function mkSubj(text) {
+    return text ? node("Subj", { text: String(text) }) : null;
+  }
+  function mkSubjS(subordinator, sentence) {
+    if (subordinator?.category !== "Subj" || sentence?.category !== "S") return null;
+    return node("Adv", { subordinator, sentence, derivation: "subordinate-adverbial" });
+  }
+  function mkEmbedS(sentence) {
+    return sentence?.category === "S" ? node("SC", { source: sentence, marker: "что" }) : null;
+  }
+    function mkEmbedVP(phrase) {
+    return phrase?.category === "VP" ? node("SC", { source: phrase, marker: null }) : null;
+  }
+
+
+  
+  
+
+  function sentenceFeatures(temp, polarity) {
+    const source=typeof temp==="object"?(temp.features||temp):{};
+    const tense=typeof temp==="string"?temp:temp?.tense||source.tense;
+    const mood=source.mood||temp?.mood||null;
+    const anteriority=source.anteriority||temp?.anteriority||null;
+    const polarityValue=typeof polarity==="string"?polarity:polarity?.polarity;
+    const normalizedTense=({Pres:"present",Past:"past",Fut:"future",Cond:"past"})[tense]||tense;
+    const normalizedPolarity=({Pos:"positive",Neg:"negative"})[polarityValue]||polarityValue;
+    return mergeFeatures({
+      ...(normalizedTense?{tense:normalizedTense}:{}),
+      ...(mood?{mood}:{}),
+      ...(anteriority?{anteriority}:{}),
+      ...(normalizedPolarity?{polarity:normalizedPolarity}:{})
+    });
+  }
+
+  function applyClauseFeatures(predicate, features) {
+    if(!predicate)return null;
+    if(predicate.category==="VP"){
+      const merged=mergeFeatures(predicate.features||{},features);
+      return merged?{...predicate,features:merged}:null;
+    }
+    if(predicate.category==="ConjVP"){
+      const members=(predicate.members||[]).map(member=>applyClauseFeatures(member,features));
+      if(!members.length||members.some(member=>!member))return null;
+      const wrapperFeatures=mergeFeatures(predicate.features||{},features);
+      return {...predicate,members:Object.freeze(members),...(wrapperFeatures?{features:wrapperFeatures}:{})};
+    }
+    return predicate;
+  }
+
+  function applyClauseAdverbials(predicate, adverbials) {
+    if(predicate?.category==="VP")return {...predicate,adverbials:Object.freeze([...(predicate.adverbials||[]),...adverbials])};
+    if(predicate?.category==="ConjVP"){
+      const members=(predicate.members||[]).map(member=>applyClauseAdverbials(member,adverbials));
+      return {...predicate,members:Object.freeze(members)};
+    }
+    return predicate;
+  }
+
+  function mkImpVP(predicate, options = {}) {
+    if (predicate?.category !== "VP") return null;
+    const features = mergeFeatures(predicate.features, { mood: "imperative", polarity: options.polarity || "positive" });
+    return features ? node("Imp", { predicate: { ...predicate, features }, number: options.number || "singular" }) : null;
+  }
+  function mkPredSCVP(sentenceComplement, predicate) {
+    if (sentenceComplement?.category !== "SC" || predicate?.category !== "VP") return null;
+    return mkCl(sentenceComplement, predicate);
+  }
+
+  function mkUseCl(temp, polarity, clause) {
+    if(clause?.category!=="Cl")return null;
+    const features=sentenceFeatures(temp,polarity);
+    if(!features)return null;
+    const predicate=applyClauseFeatures(clause.predicate,features);
+    if(["VP","ConjVP"].includes(clause.predicate?.category)&&!predicate)return null;
+    const clauseFeatures=mergeFeatures(clause.features||{},features);
+    if(!clauseFeatures)return null;
+    return node("S",{clause:{...clause,predicate,features:clauseFeatures}});
+  }
+
+  
+  function mkSSubjS(first,subordinator,second) {
+    if(first?.category!=="S"||subordinator?.category!=="Subj"||second?.category!=="S"||!String(subordinator.text||"").trim())return null;
+    return node("S",{...first,subordinateClause:Object.freeze({sentence:second,subordinator:subordinator.text})});
+  }
+
+  
+  function mkSlashVP(subject, slash) {
+    if (subject?.category !== "NP" || slash?.category !== "VPSlash") return null;
+    return node("ClSlash", { subject, slash, predicate: null });
+  }
+  function mkSlashPrep(clause, preposition) {
+    if (clause?.category !== "Cl" || preposition?.category !== "Prep" || clause.subject?.category !== "NP" || clause.predicate?.category !== "VP") return null;
+    const slash = mkVPSlashPrep(clause.predicate, preposition);
+    return slash ? node("ClSlash", { subject: clause.subject, slash, features: clause.features, slashKind: "prepositional" }) : null;
+  }
+  function buildEmbeddedSlashSentence(sentenceSlash,gapFill=null) {
+    const source=sentenceSlash?.source;
+    if(source?.category!=="ClSlash")return null;
+    if(source.baseClause?.category==="Cl"){
+      const base=source.baseClause,predicate=base.predicate,features=sentenceSlash.features||{};
+      let nextPredicate=predicate;
+      if(source.embeddedSentenceSlash){
+        const embedded=buildEmbeddedSlashSentence(source.embeddedSentenceSlash,gapFill);
+        if(!embedded||predicate?.category!=="VP")return null;
+        const index=Number.isInteger(source.embeddedComplementIndex)?source.embeddedComplementIndex:0;
+        const complements=(predicate.complements||[]).slice();
+        if(index<0||index>=complements.length)return null;
+        complements[index]=embedded;
+        nextPredicate={...predicate,complements:Object.freeze(complements)};
+      }
+      if(["VP","ConjVP"].includes(nextPredicate?.category))nextPredicate=applyClauseFeatures(nextPredicate,features);
+      if(["VP","ConjVP"].includes(predicate?.category)&&!nextPredicate)return null;
+      if(["VP","ConjVP"].includes(nextPredicate?.category))nextPredicate=applyClauseAdverbials(nextPredicate,source.adverbials||[]);
+      const clauseFeatures=mergeFeatures(base.features||{},features);
+      if(!clauseFeatures)return null;
+      return node("S",{clause:{...base,predicate:nextPredicate,features:clauseFeatures},features:clauseFeatures});
+    }
+    const slash=source.slash;
+    if(!source.subject||!slash?.verb)return null;
+    const frames=slash.verb.complements||[];
+    const gapIndex=Number.isInteger(slash.gapIndex)?slash.gapIndex:0;
+    if(gapIndex<0||gapIndex>=frames.length)return null;
+    const complements=Array.from({length:frames.length},(_,index)=>slash.complements?.[index]||null);
+    if(gapFill){
+      const expected=slash.gap?.category||"NP";
+      if(expected==="NP"?!["NP","IP","RP"].includes(gapFill.category):gapFill.category!==expected)return null;
+      complements[gapIndex]=gapFill;
+    }else complements[gapIndex]=null;
+    const features=sentenceSlash.features||slash.features||{};
+    const predicate=node("VP",{
+      verb:slash.verb,complements:Object.freeze(complements),
+      adverbials:Object.freeze([...(slash.adverbials||[]),...(source.adverbials||[])]),features
+    });
+    const clause=node("Cl",{subject:source.subject,predicate,features});
+    return node("S",{clause,features});
+  }
+  function mkSlashVS(subject, verb, sentenceSlash) {
+    if (subject?.category !== "NP" || verb?.category !== "VS" || sentenceSlash?.category !== "SSlash") return null;
+    const embedded = buildEmbeddedSlashSentence(sentenceSlash);
+    if (!embedded) return null;
+    const predicate = mkVP(verb, [embedded]);
+    if (!predicate) return null;
+    const innerGap = sentenceSlash.source?.gap || sentenceSlash.source?.slash?.gap || {};
+    const baseClause = node("Cl", { subject, predicate });
+    return node("ClSlash",{
+      baseClause,
+      gap:Object.freeze({category:innerGap.category||"NP",case:innerGap.case||"accusative",preposition:innerGap.preposition||null}),
+      slashKind:"sentence-complement",embeddedSentenceSlash:sentenceSlash,embeddedComplementIndex:0
+    });
+  }
+
+        
+          
+  function mkUseSlash(temp, polarity, clauseSlash) {
+    if (clauseSlash?.category !== "ClSlash") return null;
+    const features = sentenceFeatures(temp, polarity);
+    return features ? node("SSlash", { source: clauseSlash, features }) : null;
+  }
+
+  
+    function gerundsInPredicate(predicate, result = []) {
+    if (predicate?.category === "ConjVP") {
+      for (const member of predicate.members || []) gerundsInPredicate(member, result);
+    } else if (predicate?.category === "VP") {
+      for (const item of predicate.adverbials || []) if (item?.category === "Gerund") result.push(item);
+    }
+    return result;
+  }
+  function sameSyntacticSubject(left, right) {
+    if (left === right) return true;
+    if (!left || !right) return false;
+    return Boolean(left.referentId && right.referentId && left.referentId === right.referentId);
+  }
+  function validateGerundControl(predicate, subject, options = {}) {
+    const gerunds = gerundsInPredicate(predicate);
+    if (!gerunds.length) return true;
+    if (options.idiom === "impersonal") return false;
+    for (const gerund of gerunds) {
+      if (gerund.subjectControl !== "matrix-subject") return false;
+      if (gerund.controllerSubject && (!subject || !sameSyntacticSubject(gerund.controllerSubject, subject))) return false;
+      if (!subject && !["generic", "imperative"].includes(options.idiom) && options.mood !== "imperative") return false;
+    }
+    return true;
+  }
+
+  function mkCl(subject, predicate, options = {}) {
+    if (subject !== null && !["NP", "SC"].includes(subject?.category)) return null;
+    if (!["VP", "ConjVP", "Comp"].includes(predicate?.category)) return null;
+    if (predicate.category === "ConjVP" && !subject) return null;
+    if (predicate.category === "VP" && !subject && predicate.mood !== "imperative") return null;
+    const features = mergeFeatures(
+      predicate?.features,
+      options.features,
+      { polarity: options.polarity, tense: options.tense, mood: options.mood },
+      subject?.agreement
+    );
+    if (!features || !validateGerundControl(predicate, subject, { idiom: options.idiom, mood: features.mood })) return null;
+    return node("Cl", {
+      subject,
+      predicate,
+      features,
+      punctuation: options.punctuation || "."
+    });
+  }
+
+  function mkS(clause) {
+    return clause?.category === "Cl" ? node("S", { clause }) : null;
+  }
+
     return Object.freeze({
       mkTense, mkAnteriority, mkTTAnt, mkPolarity,
       mkImpersCl, mkGenericCl, mkCleftNP, mkCleftAdv,
-      mkExistNP, mkExistNPAdv, mkProgrVP
+      mkExistNP, mkExistNPAdv, mkProgrVP,
+      mkPrepNP, mkSubj, mkSubjS, mkEmbedS, mkEmbedVP, sentenceFeatures, applyClauseFeatures, applyClauseAdverbials, mkImpVP, mkPredSCVP, mkUseCl, mkSSubjS, mkSlashVP, mkSlashPrep, buildEmbeddedSlashSentence, mkSlashVS, mkUseSlash, gerundsInPredicate, sameSyntacticSubject, validateGerundControl, mkCl, mkS
     });
   };
 })();

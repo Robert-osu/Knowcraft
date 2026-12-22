@@ -547,4 +547,76 @@ test("Комплекс проводит последовательный диа�
   assert.equal(finalDialogue.recent.filter(turn => turn.role === "user").length, 3);
   assert.equal(finalDialogue.recent.filter(turn => turn.role === "assistant").length, 5);
   assert.deepEqual(completionIds, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+
+  // Capability audit: distinguish a working dialogue pipeline from genuinely
+  // autonomous formulation. This report is intentionally descriptive: missing
+  // capabilities remain visible without weakening the integration assertions.
+  const auditContext = root.conversationMemory.getContext();
+  const knowledgeContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    movementQuestion.analysis,
+    auditContext,
+    movementQuestion.retrieval
+  );
+  const discourseContentPlan = await root.communicativeContentPlanner.plan(
+    gratitude.analysis,
+    auditContext,
+    null
+  );
+  const legacyConversationalOutput = root.conversationalResponseGenerator.generate(
+    "Привет!",
+    { entries: [] },
+    "small_talk",
+    auditContext
+  );
+
+  const autonomyAudit = {
+    dialogueState: auditContext.recent.length > 0
+      && Boolean(auditContext.lastUserMessage)
+      && Boolean(auditContext.lastAssistant?.text)
+      ? "implemented" : "missing",
+    communicativeIntent: gratitude.analysis.intent?.action === "generate_communicative_response"
+      ? "implemented" : "missing",
+    contentSelection: knowledgeContentPlan
+      && knowledgeContentPlan.content?.claims?.length > 0
+      && knowledgeContentPlan.grounding?.factIds?.length > 0
+      ? "implemented" : "partial",
+    thoughtConstruction: knowledgeContentPlan
+      && (knowledgeContentPlan.content?.propositionTree
+        || knowledgeContentPlan.content?.claims?.length > 1)
+      ? "partial" : "not_implemented",
+    discoursePlanning: discourseContentPlan
+      && discourseContentPlan.context?.dialogue?.move
+      && discourseContentPlan.responseAct
+      ? "partial" : "not_implemented",
+    linguisticRealization: movementQuestion.response.trim().length > 0
+      && movementQuestion.retrieval?.knowledgeEvidence?.decision === "answer"
+      ? "implemented_for_retrieved_facts" : "partial",
+    epistemicSelfEvaluation: knowledgeContentPlan
+      && knowledgeContentPlan.grounding
+      && knowledgeContentPlan.contextPolicy
+      && typeof knowledgeContentPlan.contextPolicy.requiresUncertaintyFraming === "boolean"
+      ? "implemented_for_knowledge_plans" : "partial",
+    autonomousConversationalGeneration: legacyConversationalOutput === null
+      ? "not_implemented" : "legacy_generator_still_active"
+  };
+
+  const autonomyAuditSummary = {
+    schema: "knowcraft.autonomous-dialogue-audit",
+    version: 1,
+    measuredAt: "integration-runtime",
+    capabilities: autonomyAudit,
+    completed: Object.values(autonomyAudit).filter(status => status.startsWith("implemented")).length,
+    partial: Object.values(autonomyAudit).filter(status => status === "partial"
+      || status === "implemented_for_retrieved_facts"
+      || status === "implemented_for_knowledge_plans").length,
+    missing: Object.values(autonomyAudit).filter(status => status === "not_implemented").length,
+    limitation: "Наличие ответа на вопрос о знаниях не доказывает самостоятельную генерацию свободного диалога."
+  };
+  assert.equal(autonomyAuditSummary.schema, "knowcraft.autonomous-dialogue-audit");
+  assert.equal(autonomyAudit.autonomousConversationalGeneration, "not_implemented",
+    "отключённый conversational generator нельзя засчитывать как автономное общение");
+  assert.ok(autonomyAuditSummary.completed > 0,
+    "аудит должен фиксировать уже работающие части конвейера");
+  console.log("[AUTONOMY_AUDIT] " + JSON.stringify(autonomyAuditSummary));
+
 });

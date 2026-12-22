@@ -321,7 +321,8 @@
     // lower confidence in the greeting/thanks/farewell speech act.
     const isLexicallyResolvedInterjection = ["Greeting", "Gratitude", "Farewell"]
       .includes(discourse?.speechAct)
-      && ["standalone.interjection", "addressed.interjection"].includes(discourse?.construction);
+      && ["standalone.interjection", "addressed.interjection", "initial.interjection-clause"]
+        .includes(discourse?.construction);
     const discourseActTokens = isLexicallyResolvedInterjection
       ? []
       : tokens;
@@ -1261,13 +1262,22 @@
     // not as part of the proposition being interpreted.
     const addressedInterjection = tokens.length === 3 && tokens[1].surface === ",";
     const standaloneInterjectionShape = tokens.length === 1 || addressedInterjection;
-    const standaloneInterjection = !stopDirective && standaloneInterjectionShape
-      ? tokens[0]?.candidates.find(candidate => candidate.partOfSpeech === "interjection"
-        && (candidate.communicative?.responseActs || []).some(act =>
-          ["reciprocal-greeting", "express-gratitude", "reciprocal-farewell"].includes(act)))
+    const firstInterjection = tokens[0]?.candidates.find(candidate =>
+      candidate.partOfSpeech === "interjection");
+    const opensWithGratitude = !stopDirective
+      && firstInterjection?.communicative?.responseActs?.includes("express-gratitude")
+      && (tokens.length === 1 || tokens[1]?.surface === ",");
+    // A thanks interjection may introduce a short explanatory clause:
+    // "Спасибо, теперь понятнее!". The initial lexical act remains gratitude;
+    // the following clause must not make the act disappear.
+    const standaloneInterjection = !stopDirective && (standaloneInterjectionShape || opensWithGratitude)
+      ? firstInterjection && (firstInterjection.communicative?.responseActs || []).some(act =>
+        ["reciprocal-greeting", "express-gratitude", "reciprocal-farewell"].includes(act))
+        ? firstInterjection : null
       : null;
-    const standaloneConstruction = addressedInterjection
-      ? "addressed.interjection" : "standalone.interjection";
+    const standaloneConstruction = opensWithGratitude && tokens.length > 1
+      ? "initial.interjection-clause"
+      : addressedInterjection ? "addressed.interjection" : "standalone.interjection";
     const isStandaloneGreeting = standaloneInterjection?.communicative?.responseActs
       ?.includes("reciprocal-greeting") || false;
     const standaloneCommunicativeAct = standaloneInterjection

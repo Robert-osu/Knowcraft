@@ -24,6 +24,7 @@ import {
   let activeCollection = "common";
   let activeCategory = "all";
   let dependentOnly = false;
+  let activeBranch = "round";
 
   let graph = createInitialGraph();
   let selectedId = null;
@@ -280,32 +281,20 @@ import {
       );
     }
 
-    const branchGap = 180;
-    const roundWidth = branchWidths.round;
-    const squareWidth = branchWidths.square;
-    const sceneWidth = roundWidth + branchGap + squareWidth;
-    const roundCenter = roundWidth / 2;
-    const squareStart = roundWidth + branchGap;
-    const squareCenter = squareStart + squareWidth / 2;
+    const sceneWidth = branchWidths[activeBranch];
     const rootCenter = sceneWidth / 2;
-    layoutMeta = {
-      rootCenter,
-      branchCenters: { round: roundCenter, square: squareCenter },
-      branchStarts: { round: 0, square: squareStart },
-      insertionPositions: new Map(),
-    };
-
+    layoutMeta = { rootCenter, branchCenters: { round: rootCenter, square: rootCenter }, branchStarts: { round: 0, square: 0 }, insertionPositions: new Map() };
     scene.style.width = `${sceneWidth}px`;
     const levelSpacing = 280;
-    scene.style.height = `${Math.max(560, 355 + maxLevel * levelSpacing)}px`;
+    const sceneHeight = Math.max(560, 355 + maxLevel * levelSpacing);
+    scene.style.height = `${sceneHeight}px`;
     $("root-node").style.left = `${rootCenter}px`;
-    document.querySelector(".round-caption").style.left = "40px";
-    document.querySelector(".round-caption").style.width = `${roundWidth - 80}px`;
-    document.querySelector(".square-caption").style.left = `${squareStart + 40}px`;
-    document.querySelector(".square-caption").style.width = `${squareWidth - 80}px`;
-    connectorLayer.setAttribute("viewBox", `0 0 ${sceneWidth} ${Math.max(560, 355 + maxLevel * levelSpacing)}`);
+    for (const handle of document.querySelectorAll(".root-node .connection-handle")) {
+      handle.style.display = handle.dataset.rootBranch === activeBranch ? "block" : "none";
+    }
+    connectorLayer.setAttribute("viewBox", `0 0 ${sceneWidth} ${sceneHeight}`);
 
-    for (const branch of ["round", "square"]) {
+    for (const branch of [activeBranch]) {
       const center = layoutMeta.branchCenters[branch];
       for (const row of branchRows[branch]) {
         const groups = row.groups;
@@ -409,6 +398,8 @@ import {
   function renderEdges() {
     const paths = [];
     for (const edge of graph.edges) {
+      const edgeBranch = graph.nodes.find(node => node.id === edge.to || node.pairId === edge.to)?.branch;
+      if (edgeBranch !== activeBranch) continue;
       const targetNodes = graph.nodes.filter(node => node.pairId === edge.to);
       const targetNode = targetNodes[0] || graph.nodes.find(node => node.id === edge.to);
       const targetPositions = targetNodes.length
@@ -486,7 +477,7 @@ import {
     document.querySelector(".editor-layout").classList.toggle("has-selection", hasSelectedNode);
     computeLayout();
     const renderedPairs = new Set();
-    const nodeMarkupHtml = graph.nodes.map(node => {
+    const nodeMarkupHtml = graph.nodes.filter(node => node.branch === activeBranch).map(node => {
       const pos = layout.get(node.id);
       if (node.pairId) {
         if (renderedPairs.has(node.pairId)) return "";
@@ -508,6 +499,11 @@ import {
     nodeLayer.innerHTML = nodeMarkupHtml + insertionCellsMarkup();
     renderEdges();
     renderProperties();
+    for (const tab of document.querySelectorAll("[data-graph-branch]")) {
+      const isActive = tab.dataset.graphBranch === activeBranch;
+      tab.classList.toggle("is-active", isActive);
+      tab.setAttribute("aria-selected", String(isActive));
+    }
     $("canvas-footnote").textContent = `Узлов: ${graph.nodes.length}. Нажмите «Добавить», чтобы создать следующий узел; ПКМ + перетаскивание — перемещение графа.`;
     $("check-graph").disabled = false;
   }
@@ -539,7 +535,7 @@ import {
         .map(edge => graph.nodes.find(node => node.id === edge.to || node.pairId === edge.to)?.branch),
       ...graph.nodes.filter(node => node.createdFrom === ROOT_NODE_ID).map(node => node.branch),
     ].filter(Boolean));
-    for (const branch of ["round", "square"]) {
+    for (const branch of [activeBranch]) {
       if (occupiedRootBranches.has(branch)) continue;
       const x = layoutMeta.branchCenters[branch];
       cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:250px"><button class="insertion-cell ${branch}" type="button" data-insert-from="${ROOT_NODE_ID}" data-insert-branch="${branch}" aria-label="Добавить узел в ветку: ${BRANCHES[branch].label}"><span class="insertion-plus">＋</span><span>Добавить</span></button></div>`);
@@ -973,6 +969,14 @@ import {
     if (pair) selectLibraryCard(pair.dataset.selectPair, true);
   });
   $("close-library").addEventListener("click", () => libraryDialog.close());
+
+  document.querySelectorAll("[data-graph-branch]").forEach(tab => tab.addEventListener("click", () => {
+    if (activeBranch === tab.dataset.graphBranch) return;
+    activeBranch = tab.dataset.graphBranch;
+    selectedId = null;
+    connectionPointer = null;
+    render();
+  }));
 
   transform();
   render();

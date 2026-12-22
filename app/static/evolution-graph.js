@@ -402,10 +402,19 @@ import {
     }
     const categorySelect = $("library-category");
     if (categorySelect.options.length === 1) {
+      const knownCategories = new Set();
       for (const category of libraryData.categories) {
         const option = document.createElement("option");
         option.value = category.id;
         option.textContent = category.name;
+        categorySelect.append(option);
+        knownCategories.add(category.id);
+      }
+      const unlistedCategories = [...new Set(libraryData.cards.map(card => card.category).filter(id => id && !knownCategories.has(id)))];
+      for (const categoryId of unlistedCategories) {
+        const option = document.createElement("option");
+        option.value = categoryId;
+        option.textContent = `${categoryId} (нет в справочнике)`;
         categorySelect.append(option);
       }
     }

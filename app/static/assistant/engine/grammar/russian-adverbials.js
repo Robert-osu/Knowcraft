@@ -147,7 +147,7 @@
       }
     
     return Object.freeze({
-      getPrepositionCases, mkPrep, mkPP, realizePP, mkAdv, mkAdV,
+      getPrepositionCases, mkPrep, mkPP, realizePP, inflectPronounAfterPreposition, mkAdv, mkAdV,
       mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv,
       mkAdvImp, mkAdvS, mkExtAdvS, mkAdvSlash
     });

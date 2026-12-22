@@ -275,7 +275,7 @@
     node, normalize, validCase, realizeNP, interpretAdverbialClause
   });
   const {
-    getPrepositionCases, mkPrep, mkPP, realizePP, mkAdv, mkAdV,
+    getPrepositionCases, mkPrep, mkPP, realizePP, inflectPronounAfterPreposition, mkAdv, mkAdV,
     mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv,
     mkAdvImp, mkAdvS, mkExtAdvS, mkAdvSlash
   } = grammarAdverbials;
@@ -708,7 +708,7 @@
     node, validCase, formatCoordination, getPersonalPronounForm, mkNP,
     realizeNumeralCN, realizePP, renderRussianCardinal, renderRussianCardinalInflected,
     selfAdjectiveForm: (...args) => selfAdjectiveForm(...args),
-    inflectPronounAfterPreposition: (...args) => inflectPronounAfterPreposition(...args)
+    inflectPronounAfterPreposition
   });
 
   const russianStructuralGrammar = root.createRussianGrammarStructural({

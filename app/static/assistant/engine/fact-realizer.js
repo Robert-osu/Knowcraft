@@ -474,6 +474,35 @@
         validation: { status: "verified", reason: "verified-entry-name", checkedAssertions: 1 }
       };
     }
+    const creatorQuestion = /(?:кто создал|кто автор|кто разработчик|кто его создатель|кто создатель)/u.test(q);
+    if (creatorQuestion) {
+      const creatorFact = subjectFacts.find(fact => fact.predicate === "created_by");
+      const object = atomicFactObjectConcept(creatorFact?.object);
+      if (!creatorFact || !object) return null;
+      const factId = entry.id + ":atomicFacts:" + creatorFact.id;
+      return {
+        kind: "verified-entry-creator",
+        sourceEntryId: entry.id,
+        factIds: [factId],
+        propositions: [{
+          kind: "relation-proposition",
+          predicate: "created_by",
+          subject: {
+            id: subject.id,
+            name: subject.name,
+            agreement: {
+              person: 3,
+              number: "singular",
+              gender: subject.gender || "masculine",
+              indeclinable: subject.id === "knowcraft" || subject.name === "Knowcraft"
+            }
+          },
+          object,
+          polarity: "positive",
+          factId
+        }]
+      };
+    }
     const typeQuestion = /(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q);
     const helpQuestion = /(?:что ты делаешь|чем (?:ты )?занимаешься|как ты помогаешь|чем ты можешь помочь|ты помогаешь|для чего ты здесь|какая у тебя задача|в чем твоя задача)/u.test(q);
     const typeFact = creatorQuestion || !typeQuestion ? null : facts.find(fact => fact.predicate === "is_a");

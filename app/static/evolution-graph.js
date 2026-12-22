@@ -369,7 +369,12 @@ import {
         ? targetNodes.map(node => layout.get(node.id)).filter(Boolean)
         : [layout.get(edge.to)].filter(Boolean);
       const target = targetPositions.length
-        ? { x: targetPositions.reduce((sum, pos) => sum + pos.x, 0) / targetPositions.length, y: targetPositions[0].y }
+        ? {
+            x: targetNodes.length
+              ? targetPositions.reduce((sum, pos) => sum + (pos.groupX ?? pos.x), 0) / targetPositions.length
+              : targetPositions[0].x,
+            y: targetPositions[0].y,
+          }
         : null;
       const source = edge.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (targetNode?.branch === "round" ? -55 : 55), y: 94 } : layout.get(edge.from);
       if (!source || !target) continue;

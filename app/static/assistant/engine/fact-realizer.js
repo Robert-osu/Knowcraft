@@ -582,7 +582,6 @@
   function atomicFactObjectConcept(object, grammaticalCase = "nominative") {
     if (!object || typeof object !== "object") return null;
     if (object.type === "concept" && object.head?.lemma) {
-      if (object.purpose?.phrase?.length) return null;
       return {
         id: object.id || null,
         name: object.head.lemma,
@@ -592,7 +591,8 @@
           modifiers: (object.modifiers || []).map(modifier => ({
             lemma: modifier.lemma,
             partOfSpeech: modifier.partOfSpeech || "adjective"
-          }))
+          })),
+          purpose: object.purpose || null
         }
       };
     }

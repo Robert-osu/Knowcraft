@@ -196,9 +196,13 @@ import {
 
   async function saveAsCopy() {
     if (saving) { alert("Дождитесь завершения сохранения текущего графа."); return; }
-    if (!graphId && !dirty) markChanged();
+    const hasSavedSource = Boolean(graphId);
+    if (!hasSavedSource) {
+      if (!dirty) markChanged();
+      if (await saveGraph()) alert("Граф сохранён как новый документ. Для существующего графа можно создать отдельную копию.");
+      return;
+    }
     if (dirty && !(await saveGraph())) return;
-    if (!graphId) return;
     try {
       const copy = await apiRequest(`/api/evolution-graphs/${encodeURIComponent(graphId)}/copy`, { method: "POST" });
       await applyDocument(copy);
@@ -323,7 +327,7 @@ import {
       <h3>Эффекты</h3><p>${(card.effects || []).map(esc).join(", ") || "Не заданы"}</p>
       <h3>Предпосылки</h3><ul>${(card.prerequisites || []).map(id => `<li>${esc(getLibraryCard(id)?.name || id)}</li>`).join("") || "<li>Нет</li>"}</ul>
       ${libraryPairs.has(card.id) ? `<h3>Парная альтернатива</h3><p>${esc(getLibraryCard(libraryPairs.get(card.id))?.name || libraryPairs.get(card.id))}</p>` : ""}
-    </div>` : "";
+    </div>` : node.cardId ? `<div class="property-card-details"><h3>Описание</h3><p>${esc(node.description || "Описание не сохранено")}</p><p>Дополнительные данные карточки недоступны: библиотека не загружена.</p></div>` : "";
     properties.innerHTML = `<div class="property-form">
       <span class="property-branch ${node.branch}">${BRANCHES[node.branch].label}</span>
       <label>Название</label>

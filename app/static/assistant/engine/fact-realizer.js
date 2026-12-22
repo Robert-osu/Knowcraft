@@ -621,7 +621,7 @@
 
   function selectAtomicFactPropositions(question, entry) {
     if (entry?.verification?.status !== "verified") return null;
-    const q = normalize(question);
+    const q = normalize(question).replace(/[?!.,;:]+$/u, "").trim();
     const subjectFacts = (entry.atomicFacts || []).filter(fact =>
       fact && fact.subject?.id && fact.object && typeof fact.predicate === "string"
     );

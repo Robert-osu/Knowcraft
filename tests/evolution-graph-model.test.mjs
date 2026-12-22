@@ -43,6 +43,30 @@ test("root can connect to a node in either branch", () => {
   assert.equal(validateGraph(graph).valid, true);
 });
 
+test("each root exit can connect to only one node in its branch", () => {
+  const graph = fixture();
+  connectNodes(graph, ROOT_NODE_ID, "round-a", "round");
+  assert.throws(
+    () => connectNodes(graph, ROOT_NODE_ID, "round-b", "round"),
+    (error) => error instanceof GraphModelError && error.code === "root_output_occupied",
+  );
+  assert.throws(
+    () => connectNodes(graph, ROOT_NODE_ID, "square-a", "round"),
+    (error) => error instanceof GraphModelError && error.code === "root_port_branch_mismatch",
+  );
+  connectNodes(graph, ROOT_NODE_ID, "square-a", "square");
+  assert.equal(validateGraph(graph).valid, true);
+});
+
+test("validation catches multiple root edges in the same branch", () => {
+  const graph = fixture();
+  graph.edges.push(
+    { from: ROOT_NODE_ID, to: "round-a" },
+    { from: ROOT_NODE_ID, to: "round-b" },
+  );
+  assert.equal(validateGraph(graph).errors.some(error => error.code === "root_output_occupied"), true);
+});
+
 test("cross-branch connections are rejected", () => {
   const graph = fixture();
   assert.throws(
@@ -62,7 +86,6 @@ test("cycles, duplicate links and self-links are rejected", () => {
 test("a converging connection raises the target to a deeper level", () => {
   const graph = fixture();
   connectNodes(graph, ROOT_NODE_ID, "round-a");
-  connectNodes(graph, ROOT_NODE_ID, "round-b");
   connectNodes(graph, "round-a", "round-b");
   assert.equal(getNodeLevels(graph).get("round-a"), 1);
   assert.equal(getNodeLevels(graph).get("round-b"), 2);

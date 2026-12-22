@@ -1,5 +1,5 @@
 import {
-  BRANCHES, ROOT_NODE_ID, createInitialGraph, createNode, connectNodes,
+  BRANCHES, ROOT_NODE_IDS, getRootNodeId, isRootNodeId, normalizeGraph, createInitialGraph, createNode, connectNodes,
   removeNode, removeEdge, getNodeLevels, validateGraph, GraphModelError,
 } from "./evolution-graph-model.js";
 
@@ -120,7 +120,7 @@ import {
     saveTimer = null;
     graphId = documentData.id;
     graphName = documentData.name || "Новый граф";
-    graph = documentData.graph;
+    graph = normalizeGraph(documentData.graph);
     selectedId = null;
     dirty = false;
     changeVersion += 1;
@@ -246,7 +246,7 @@ import {
     for (const group of layoutGroups) {
       if (linkedTargets.has(group.key)) continue;
       const parentId = group.members.find(node => node.createdFrom)?.createdFrom;
-      if (parentId && (parentId === ROOT_NODE_ID || graph.nodes.some(node => node.id === parentId))) {
+      if (parentId && (isRootNodeId(parentId) || graph.nodes.some(node => node.id === parentId))) {
         layoutEdges.push({ from: parentId, to: group.key });
       }
     }
@@ -297,7 +297,7 @@ import {
         const gap = 70;
         const ordered = groups.map(group => {
           const incoming = layoutEdges.filter(edge => edge.to === group.key);
-          const parentXs = incoming.map(edge => edge.from === ROOT_NODE_ID
+          const parentXs = incoming.map(edge => isRootNodeId(edge.from)
             ? center
             : layout.get(edge.from)?.x
           ).filter(Number.isFinite);
@@ -423,9 +423,9 @@ import {
           }
         : null;
       const sourceNode = graph.nodes.find(node => node.id === edge.from);
-      const source = edge.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (targetNode?.branch === "round" ? -55 : 55), y: 133 } : layout.get(edge.from);
+      const source = isRootNodeId(edge.from) ? { x: layoutMeta.rootCenter, y: 133 } : layout.get(edge.from);
       if (!source || !target) continue;
-      const sx = source.x, sy = edge.from === ROOT_NODE_ID ? source.y : source.y + (sourceNode?.pairId ? 74 : 65);
+      const sx = source.x, sy = isRootNodeId(edge.from) ? source.y : source.y + (sourceNode?.pairId ? 74 : 65);
       const tx = target.x, ty = target.y - (target.isPair ? 105 : targetNode?.type === "conditional" ? 8 : 65);
       const mid = sy + Math.max(35, (ty - sy) / 2);
       paths.push(`<path class="graph-edge" d="M ${sx} ${sy} V ${mid} H ${tx} V ${ty}" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}"></path>`);
@@ -434,10 +434,10 @@ import {
       }
     }
     if (connectionPointer) {
-      const source = connectionPointer.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (connectionPointer.rootBranch === "round" ? -55 : 55), y: 133 } : layout.get(connectionPointer.from);
+      const source = isRootNodeId(connectionPointer.from) ? { x: layoutMeta.rootCenter, y: 133 } : layout.get(connectionPointer.from);
       if (source) {
         const activeSourceNode = graph.nodes.find(node => node.id === connectionPointer.from);
-        const sy = connectionPointer.from === ROOT_NODE_ID ? source.y : source.y + (activeSourceNode?.pairId ? 74 : activeSourceNode?.type === "conditional" ? 165 : 65);
+        const sy = isRootNodeId(connectionPointer.from) ? source.y : source.y + (activeSourceNode?.pairId ? 74 : activeSourceNode?.type === "conditional" ? 165 : 65);
         paths.push(`<path class="graph-edge is-drawing" d="M ${source.x} ${sy} L ${connectionPointer.x} ${connectionPointer.y}"></path>`);
       }
     }
@@ -485,11 +485,10 @@ import {
     document.querySelector(".editor-layout").classList.toggle("has-selection", hasSelectedNode);
     computeLayout();
     const renderedPairs = new Set();
-    const root = graph.root || { id: ROOT_NODE_ID, title: "Выбор робота" };
-    const rootMarkupHtml = `<article class="graph-node root-node" data-node-id="${esc(ROOT_NODE_ID)}" style="left:${layoutMeta.rootCenter}px">
-      <div class="node-main"><span class="node-type">СТАРТ</span><strong>${esc(root.title || "Выбор робота")}</strong><small>Выберите направление развития</small></div>
-      <button class="connection-handle" data-root-branch="round" type="button" aria-label="Выход к круглому роботу"></button>
-      <button class="connection-handle" data-root-branch="square" type="button" aria-label="Выход к квадратному роботу"></button>
+    const root = graph.roots?.[activeBranch] || { id: getRootNodeId(activeBranch), title: "Старт" };
+    const rootMarkupHtml = `<article class="graph-node root-node" data-node-id="${esc(root.id)}" style="left:${layoutMeta.rootCenter}px">
+      <div class="node-main"><span class="node-type">СТАРТ</span><strong>${esc(root.title || "Старт")}</strong><small>Начало дерева развития</small></div>
+      <button class="connection-handle" type="button" aria-label="Выход к первому узлу"></button>
     </article>`;
     const nodeMarkupHtml = graph.nodes.filter(node => node.branch === activeBranch).map(node => {
       const pos = layout.get(node.id);
@@ -544,16 +543,12 @@ import {
 
   function insertionCellsMarkup() {
     const cells = [];
-    const occupiedRootBranches = new Set([
-      ...graph.edges
-        .filter(edge => edge.from === ROOT_NODE_ID)
-        .map(edge => graph.nodes.find(node => node.id === edge.to || node.pairId === edge.to)?.branch),
-      ...graph.nodes.filter(node => node.createdFrom === ROOT_NODE_ID).map(node => node.branch),
-    ].filter(Boolean));
-    for (const branch of [activeBranch]) {
-      if (occupiedRootBranches.has(branch)) continue;
-      const x = layoutMeta.branchCenters[branch];
-      cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:195px"><button class="insertion-cell ${branch}" type="button" data-insert-from="${ROOT_NODE_ID}" data-insert-branch="${branch}" aria-label="Добавить узел в ветку: ${BRANCHES[branch].label}"><span class="insertion-plus">＋</span><span>Добавить</span></button></div>`);
+    const activeRootId = getRootNodeId(activeBranch);
+    const rootOccupied = graph.edges.some(edge => edge.from === activeRootId)
+      || graph.nodes.some(node => node.createdFrom === activeRootId);
+    if (!rootOccupied) {
+      const x = layoutMeta.rootCenter;
+      cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:195px"><button class="insertion-cell ${activeBranch}" type="button" data-insert-from="${activeRootId}" data-insert-branch="${activeBranch}" aria-label="Добавить первый узел: ${BRANCHES[activeBranch].label}"><span class="insertion-plus">＋</span><span>Добавить</span></button></div>`);
     }
     for (const node of graph.nodes) {
       const pos = layout.get(node.id);
@@ -649,7 +644,7 @@ import {
     if (!handle) return;
     event.preventDefault();
     const owner = handle.closest("[data-node-id]");
-    connectionPointer = { id: event.pointerId, from: owner?.dataset.nodeId || ROOT_NODE_ID, rootBranch: handle.dataset.rootBranch || null, outcome: handle.dataset.outcome || null, ...scenePoint(event) };
+    connectionPointer = { id: event.pointerId, from: owner?.dataset.nodeId || getRootNodeId(activeBranch), outcome: handle.dataset.outcome || null, ...scenePoint(event) };
     viewport.setPointerCapture(event.pointerId);
     renderEdges();
   });
@@ -667,16 +662,15 @@ import {
   function stopPointer(event) {
     if (connectionPointer?.id === event.pointerId) {
       const sourceId = connectionPointer.from;
-      const rootBranch = connectionPointer.rootBranch;
       const outcome = connectionPointer.outcome;
       const hit = document.elementFromPoint(event.clientX, event.clientY);
       const pairTarget = hit?.closest("[data-pair-id]")?.dataset.pairId;
       const nodeTarget = hit?.closest("[data-node-id]")?.dataset.nodeId;
       const targetId = pairTarget || nodeTarget;
       connectionPointer = null;
-      if (targetId && targetId !== ROOT_NODE_ID) {
+      if (targetId && !isRootNodeId(targetId)) {
         try {
-          connectNodes(graph, sourceId, targetId, rootBranch, outcome);
+          connectNodes(graph, sourceId, targetId, null, outcome);
           markChanged();
         } catch (error) {
           alert(error instanceof GraphModelError ? error.message : "Не удалось создать связь.");

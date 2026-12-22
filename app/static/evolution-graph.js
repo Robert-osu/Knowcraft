@@ -325,7 +325,7 @@ import {
             const groupX = centers[index] + shift;
             if (group.members.some(node => node.pairId)) {
               for (const node of group.members) {
-                const slotOffset = (node.pairSlot ?? 0) === 0 ? -112 : 112;
+                const slotOffset = (node.pairSlot ?? 0) === 0 ? -104.5 : 104.5;
                 layout.set(node.id, { x: groupX + slotOffset, y: 250 + (row.level - 1) * 180, level: row.level, groupX, groupWidth: group.width });
               }
             } else {
@@ -353,7 +353,7 @@ import {
         <button class="connection-handle" type="button" aria-label="Начать связь от узла"></button>
       </article>`;
     }
-    return `<article class="graph-node card-node ${branchClass}${selectedId === node.id ? " is-selected" : ""}" data-node-id="${esc(node.id)}">
+    return `<article class="graph-node card-node ${node.pairId ? "pair-slot-node " : ""}${branchClass}${selectedId === node.id ? " is-selected" : ""}" data-node-id="${esc(node.id)}">
       <button class="node-main" type="button"><span class="node-type">КАРТОЧКА ${node.pairId ? "· ПАРА" : ""}</span><strong>${esc(title)}</strong><small>${esc(card?.description || node.description || "Карточка ещё не выбрана")}</small></button>
       <button class="node-library-action" type="button" data-open-library="${esc(node.id)}">${card ? "Изменить карточку" : "＋ Выбрать карточку"}</button>
       <button class="connection-handle" type="button" aria-label="Начать связь от узла"></button>
@@ -374,12 +374,14 @@ import {
               ? targetPositions.reduce((sum, pos) => sum + (pos.groupX ?? pos.x), 0) / targetPositions.length
               : targetPositions[0].x,
             y: targetPositions[0].y,
+            isPair: targetNodes.length > 0,
           }
         : null;
+      const sourceNode = graph.nodes.find(node => node.id === edge.from);
       const source = edge.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (targetNode?.branch === "round" ? -55 : 55), y: 94 } : layout.get(edge.from);
       if (!source || !target) continue;
-      const sx = source.x, sy = edge.from === ROOT_NODE_ID ? source.y : source.y + 65;
-      const tx = target.x, ty = target.y - 65;
+      const sx = source.x, sy = edge.from === ROOT_NODE_ID ? source.y : source.y + (sourceNode?.pairId ? 74 : 65);
+      const tx = target.x, ty = target.y - (target.isPair ? 105 : 65);
       const mid = sy + Math.max(35, (ty - sy) / 2);
       paths.push(`<path class="graph-edge" d="M ${sx} ${sy} V ${mid} H ${tx} V ${ty}" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}"></path>`);
       if (edge.outcome) {
@@ -436,14 +438,30 @@ import {
     const hasSelectedNode = graph.nodes.some(node => node.id === selectedId);
     document.querySelector(".editor-layout").classList.toggle("has-selection", hasSelectedNode);
     computeLayout();
+    const renderedPairs = new Set();
     const nodeMarkupHtml = graph.nodes.map(node => {
       const pos = layout.get(node.id);
-      return `<div class="positioned-node" data-pair-id="${esc(node.pairId || "")}" style="left:${pos.x}px;top:${pos.y}px">${nodeMarkup(node)}</div>`;
+      if (node.pairId) {
+        if (renderedPairs.has(node.pairId)) return "";
+        renderedPairs.add(node.pairId);
+        const members = graph.nodes.filter(item => item.pairId === node.pairId)
+          .sort((a, b) => (a.pairSlot ?? 0) - (b.pairSlot ?? 0));
+        const selected = members.some(item => item.id === selectedId);
+        const title = members.find(item => item.pairTitle)?.pairTitle || "";
+        const branchClass = node.branch === "round" ? "round-node" : "square-node";
+        return `<div class="positioned-pair" data-pair-id="${esc(node.pairId)}" style="left:${pos.groupX}px;top:${pos.y - 105}px">
+          <section class="pair-holder ${branchClass}${selected ? " is-selected" : ""}">
+            <div class="pair-holder-heading"><span class="pair-holder-kicker">РАЗВИЛКА</span><input class="pair-title-input" type="text" maxlength="80" placeholder="Название развилки" aria-label="Название развилки" data-pair-title="${esc(node.pairId)}" value="${esc(title)}"></div>
+            <div class="pair-holder-slots">${members.map(nodeMarkup).join("")}</div>
+          </section>
+        </div>`;
+      }
+      return `<div class="positioned-node" style="left:${pos.x}px;top:${pos.y}px">${nodeMarkup(node)}</div>`;
     }).join("");
     nodeLayer.innerHTML = nodeMarkupHtml + insertionCellsMarkup();
     renderEdges();
     renderProperties();
-    $("canvas-footnote").textContent = `Узлов: ${graph.nodes.length}. Нажмите на пустую ячейку, чтобы добавить продолжение; ПКМ + перетаскивание — перемещение графа.`;
+    $("canvas-footnote").textContent = `Узлов: ${graph.nodes.length}. Нажмите на ячейку «Добавить продолжение»; ПКМ + перетаскивание — перемещение графа.`;
     $("check-graph").disabled = false;
   }
 
@@ -453,6 +471,7 @@ import {
       const node = createNode(graph, { id: makeId(), type: "card", branch, title: "" });
       node.pairId = pairId;
       node.pairSlot = slot;
+      node.pairTitle = "";
     }
     return pairId;
   }
@@ -513,6 +532,14 @@ import {
     } catch (error) {
       alert(error instanceof GraphModelError ? error.message : "Не удалось добавить узел.");
     }
+  });
+
+  nodeLayer.addEventListener("input", event => {
+    const titleInput = event.target.closest("[data-pair-title]");
+    if (!titleInput) return;
+    const pairId = titleInput.dataset.pairTitle;
+    for (const node of graph.nodes.filter(item => item.pairId === pairId)) node.pairTitle = titleInput.value;
+    markChanged();
   });
 
   nodeLayer.addEventListener("click", event => {

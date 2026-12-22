@@ -633,6 +633,10 @@ test("Комплекс проводит последовательный диа�
     .find(item => item.factId === "conflict-fact-one").source.channel, "game-data");
   assert.equal(conflictPlan.content.thought.premises
     .find(item => item.factId === "conflict-fact-two").source.channel, "preloaded-knowledge");
+  assert.equal(conflictPlan.content.thought.premises
+    .find(item => item.factId === "conflict-fact-one").sourceChannel, "game-data");
+  assert.equal(conflictPlan.content.thought.premises
+    .find(item => item.factId === "conflict-fact-two").sourceChannel, "preloaded-knowledge");
   const conflictDecision = root.responsePlanner.plan({
     knowledgeEvidence: { decision: "unknown", reason: "conflicting-verified-graph-facts" },
     knowledgeAnswer: conflictAnswer

@@ -390,8 +390,14 @@
     }
     const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
     const validHypotheses = (Array.isArray(answerPlan.hypotheses) ? answerPlan.hypotheses : [])
-      .filter(item => typeof item.text === "string" && item.text.trim()
-        && typeof item.inferenceType === "string" && item.inferenceType.trim()
+      .filter(item => typeof item.inferenceType === "string" && item.inferenceType.trim()
+        && item.proposition?.kind === "relation-proposition"
+        && item.proposition.factId === item.derivedFactId
+        && item.proposition.predicate === item.predicate
+        && item.proposition.subject?.id === item.subjectNodeId
+        && item.proposition.object?.id === item.objectNodeId
+        && typeof item.proposition.subject?.name === "string" && item.proposition.subject.name.trim()
+        && typeof item.proposition.object?.name === "string" && item.proposition.object.name.trim()
         && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
         && item.basisFactIds.every(id => provenance.includes(id))
         && (!item.ruleFactId || (item.ruleFactVerified === true

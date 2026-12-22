@@ -21,7 +21,7 @@
 | Языковая основа | Лексика, морфология, грамматические структуры и их реализация | `morphology-engine`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `grammar/russian-coordination`, `grammar/russian-interrogative-relative`, `russian-grammar`, `syntax-parser`, `syntax-generator` |
 | Семантика | Разбор исправленного текста, смысловые роли, SemanticMessage и намерение | `semantic-core`, `semantic-message` |
 | Маршрутизация и выполнение | Выбор зарегистрированного обработчика и исполнение игрового действия | `intent-dispatcher`, `command-executor`, `assistant-action-bindings` |
-| Знания и рассуждение | Онтология, схема знаний, поиск, вывод и происхождение свидетельств | `ontology-loader`, `knowledge-schema`, `knowledge-service`, `knowledge-logic`, `knowledge-graph-reasoning`, `knowledge-verification`, `knowledge-answer-pipeline`, `fact-inference`, `logic-engine` |
+| Знания и рассуждение | Онтология, схема знаний, поиск, вывод и происхождение свидетельств | `ontology-loader`, `knowledge-schema`, `knowledge-service`, `knowledge-logic`, `knowledge-graph-reasoning`, `knowledge-verification`, `knowledge-answer-pipeline`, `knowledge-research`, `fact-inference`, `logic-engine` |
 | Диалог и планирование | Память, контекст, планирование содержания и речевого высказывания | `conversation-memory`, `dialogue-knowledge`, `utterance-planner`, `communicative-content-planner` |
 | Ответ | Планирование и языковая реализация ответа | `response-planner`, `fact-realizer`, `response-realizer`, `conversational-response-generator` |
 | Runtime и координация | Жизненный цикл запроса, обработчики и общая сессия | `assistant-conversation-turn-runtime`, `assistant-session-coordinator` |
@@ -107,3 +107,8 @@ engine/knowledge-verification.js владеет диалогом проверк�
 ## Оркестрация ответа по знаниям
 
 engine/knowledge-answer-pipeline.js владеет поиском ответа по разрешённым источникам знаний, проверкой найденных кандидатов, построением плана и передачей его на реализацию. Модуль координирует графовый, логический, диалоговый и live-world маршруты, но не владеет хранилищем, грамматикой или происхождением фактов. Проверка provenance и статусов остаётся обязательной до генерации текста.
+
+
+## Исследование причинных утверждений и происхождения свидетельств
+
+engine/knowledge-research.js владеет регистрацией причинных утверждений, выполнением ограниченного плана поиска альтернатив и построением графа происхождения evidence-записей. Модуль работает только с доступными игровыми, диалоговыми и заранее внесёнными данными и их метаданными. Он не подключается самостоятельно к внешним публикациям и не делает вывод о независимости источников только по отсутствию общей ссылки.

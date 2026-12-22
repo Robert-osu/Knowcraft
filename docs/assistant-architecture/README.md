@@ -307,3 +307,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## GF/RGL verb phrase realization
 
 `engine/syntax-verb-realizer.js` реализует finite, copular, modal, reflexive и infinitive VP structures с учётом грамматических признаков и complements. Syntax generator сохраняет прежний фасад.
+
+
+## GF/RGL phrase realization
+
+`engine/syntax-phrase-realizer.js` реализует adjective/adverbial phrases, gerunds, participles, relative clauses и adverbial clauses. Полный dispatch по структурам остаётся в syntax-generator.

@@ -975,3 +975,17 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки finite present, negative, copular/modal and infinitive VP guards; browser runtime не проверялся.
 - Общий процент переноса не назначается: выделение VP realization не измеряет полноту GF/RGL generation.
+
+
+## Package C.65 — GF/RGL phrase realization
+
+**Статус:** AP/Adv/gerund/participle/relative/adverbial phrase realization выделена в `syntax-phrase-realizer.js`.
+
+- Перенесены adjective phrases с agreement/case/number handling и adjective degree constructions.
+- Перенесены adverb, gerund и participle realization с morphology/grammar providers.
+- Перенесены relative clauses, feature inheritance и adverbial clause preparation/realization.
+- Зависимости на grammar, morphology, VP realizer, coordinate и text helpers передаются явно.
+- `syntax-generator` сохраняет прежние phrase realization exports и использует phrase module как фасад.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки Adv/AP, gerund/participle guards and relative/adverbial feature inheritance; browser runtime не проверялся.
+- Общий процент переноса не назначается: выделение phrase realization не измеряет полноту GF/RGL generation.

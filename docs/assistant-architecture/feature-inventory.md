@@ -791,3 +791,16 @@
 | Reflexive VP | тот же модуль | Согласованное присоединение -ся/-сь после inflection |
 | Adverbial complements | тот же модуль | Реализация PP/Adv/gerund/adverbial clauses в VP |
 | Совместимость | `engine/syntax-generator` | Сохраняет realizeVerbPhrase и embedded complement behavior |
+
+
+### IN-45 — GF/RGL phrase realization
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| AP realization | `engine/syntax-phrase-realizer` | Adjective phrases, modifiers, agreement and case |
+| AdAdjective | тот же модуль | Comparative/adjective degree constructions |
+| Adverb realization | тот же модуль | Adv/IAdv and lexical adverb forms |
+| Gerund/participle | тот же модуль | Verb-derived phrase realization with aspect/tense/agreement |
+| Relative clause | тот же модуль | Relative clause agreement and nested phrase realization |
+| Adverbial clauses | тот же модуль | Clause feature inheritance and adverbial marker realization |
+| Совместимость | `engine/syntax-generator` | Сохраняет все phrase-level realization APIs |

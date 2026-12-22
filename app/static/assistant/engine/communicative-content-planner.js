@@ -379,6 +379,8 @@
       ? root.factRealizer?.selectLiveWorldQuantityPropositions?.(
         analysis.source?.text || "", answerPlan.snapshot
       ) : null;
+    const hasDerivedMeasurement = verifiedEntrySelection?.kind
+      === "verified-entry-derived-measurement";
     const sourceParts = Array.isArray(answerPlan.sourceParts) ? answerPlan.sourceParts : [];
     const sourcePartFactIds = sourceParts.map(part =>
       part.sourceEntryId + ":knowledgeParts:" + part.partIndex
@@ -492,23 +494,36 @@
       }
     }
     for (const proposition of verifiedEntrySelection?.propositions || []) {
-      byFact.set(proposition.factId, {
-        factId: proposition.factId,
-        predicate: proposition.predicate,
-        subject: proposition.subject,
-        object: proposition.object,
-        structure: "verified-entry-proposition",
-        epistemicStatus: "verified",
-        sourceEntryId: verifiedEntrySelection.sourceEntryId,
-        source: {
-          channel: "preloaded-knowledge",
-          kind: "verified-fact",
-          id: verifiedEntrySelection.sourceEntryId
-        },
-        sourceChannel: "preloaded-knowledge",
-        sourceType: "verified-fact",
-        sourceId: verifiedEntrySelection.sourceEntryId
-      });
+      const lineageIds = [...new Set([
+        proposition.factId,
+        ...(proposition.supportFactIds || []),
+        proposition.ruleFactId
+      ].filter(Boolean))];
+      for (const factId of lineageIds) {
+        const isConclusion = factId === proposition.factId;
+        const isRule = factId === proposition.ruleFactId;
+        byFact.set(factId, {
+          factId,
+          predicate: isConclusion ? (proposition.predicate || proposition.label || null) : null,
+          subject: isConclusion ? proposition.subject || null : null,
+          object: isConclusion ? proposition.object || proposition.value ?? null : null,
+          structure: isConclusion && proposition.epistemicStatus === "inferred"
+            ? "derived-measurement-conclusion" : isRule ? "verified-rule" : "verified-entry-proposition",
+          epistemicStatus: isConclusion
+            ? (proposition.epistemicStatus || "verified") : "verified",
+          sourceEntryId: verifiedEntrySelection.sourceEntryId,
+          source: {
+            channel: "preloaded-knowledge",
+            kind: isConclusion && proposition.epistemicStatus === "inferred"
+              ? "derived-conclusion" : isRule ? "verified-rule" : "verified-fact",
+            id: verifiedEntrySelection.sourceEntryId
+          },
+          sourceChannel: "preloaded-knowledge",
+          sourceType: isConclusion && proposition.epistemicStatus === "inferred"
+            ? "derived-conclusion" : isRule ? "verified-rule" : "verified-fact",
+          sourceId: verifiedEntrySelection.sourceEntryId
+        });
+      }
     }
     for (const proposition of runtimeSelection?.propositions || []) {
       byFact.set(proposition.factId, {
@@ -616,7 +631,8 @@
       proposition,
       factIds: [...new Set([
         proposition.factId,
-        ...(Array.isArray(proposition.supportFactIds) ? proposition.supportFactIds : [])
+        ...(Array.isArray(proposition.supportFactIds) ? proposition.supportFactIds : []),
+        proposition.ruleFactId
       ].filter(Boolean))],
       epistemicStatus: proposition.epistemicStatus || "verified"
     }));
@@ -699,6 +715,7 @@
         ...(hasConflicts ? ["conflicting-evidence"] : []),
         ...(hasHypotheses
           ? ["inferences-are-hypotheses-until-conclusion-is-verified"] : []),
+        ...(hasDerivedMeasurement ? ["derived-measurement-is-calculated-from-verified-inputs-and-rule"] : []),
         ...(runtimeSelection ? ["live-runtime-observation"] : []),
         ...(!propositionTree && thoughtParts.length > 1
           ? ["no-proven-logical-relation-between-facts"] : [])
@@ -859,8 +876,9 @@
             : hasHypotheses ? "hypothesis"
               : epistemicCounts.attributed ? "attributed"
                 : epistemicCounts.supported ? "supported"
-                  : verifiedClaimCount ? "verified"
-                    : runtimeSelection ? "observed" : (answer.epistemicStatus || "unknown"),
+                  : hasDerivedMeasurement ? "derived"
+                    : verifiedClaimCount ? "verified"
+                      : runtimeSelection ? "observed" : (answer.epistemicStatus || "unknown"),
         epistemicCounts,
         hypotheses: hasHypotheses ? validHypotheses.map(item => ({
           inferenceType: item.inferenceType || null,
@@ -883,8 +901,9 @@
         status: unverified ? "unverified"
           : hasConflicts ? "conflicted"
             : hasHypotheses ? "hypothesis-grounded"
-              : runtimeSelection ? "runtime-observed"
-                : (verifiedClaimCount || verifiedEntrySource || verifiedRuntimeSource) ? "verified"
+              : hasDerivedMeasurement ? "derived"
+                : runtimeSelection ? "runtime-observed"
+                  : (verifiedClaimCount || verifiedEntrySource || verifiedRuntimeSource) ? "verified"
                   : factIds.length ? "referenced-only" : "not-available",
         factIds,
         provenance: provenance.slice(),
@@ -892,8 +911,9 @@
       },
       contextPolicy: {
         mayPresentAsFact: !unverified && !hasHypotheses && !hasConflicts
+          && !hasDerivedMeasurement
           && (verifiedClaimCount > 0 || verifiedEntrySource || verifiedRuntimeSource),
-        requiresUncertaintyFraming: unverified || hasHypotheses || hasConflicts
+        requiresUncertaintyFraming: unverified || hasHypotheses || hasConflicts || hasDerivedMeasurement
           || epistemicCounts.supported > 0 || epistemicCounts.attributed > 0
           || epistemicCounts.unknown > 0
           || (verifiedClaimCount === 0 && !verifiedEntrySource && !verifiedRuntimeSource)

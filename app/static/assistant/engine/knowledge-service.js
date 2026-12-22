@@ -2482,18 +2482,60 @@
       && (selectedPredicates.has(conflict.predicate) || focusedPredicates.has(conflict.predicate))
     );
     if (relevantConflicts.length) {
+      const typedConflicts = relevantConflicts.map(conflict => {
+        const conflictFacts = conflict.factIds
+          .map(factId => facts.find(fact => fact.id === factId))
+          .filter(Boolean);
+        const subject = conflictFacts[0]?.subject || null;
+        const claims = conflictFacts.map(fact => ({
+          factId: fact.id,
+          proposition: {
+            kind: "relation-proposition",
+            predicate: fact.predicate,
+            subject: {
+              id: fact.subject?.id,
+              name: fact.subject?.id === "semantic:assistant"
+                || fact.subject?.metadata?.perspective === "first_person"
+                ? "Я" : fact.subject?.name || "Сущность",
+              grammar: fact.subject?.grammar || fact.subject?.metadata?.grammar || {},
+              agreement: fact.subject?.agreement || fact.subject?.metadata?.agreement || {},
+              number: fact.subject?.number || fact.subject?.metadata?.number
+            },
+            object: {
+              id: fact.object?.id,
+              name: fact.object?.name || fact.object?.metadata?.lemma || "",
+              grammar: fact.object?.grammar || fact.object?.metadata?.grammar || {},
+              agreement: fact.object?.agreement || fact.object?.metadata?.agreement || {},
+              number: fact.object?.number || fact.object?.metadata?.number
+            },
+            polarity: fact.polarity || "positive",
+            factId: fact.id
+          }
+        }));
+        return {
+          ...conflict,
+          subject,
+          values: conflictFacts.map(fact => fact.object?.name || fact.object?.metadata?.lemma || fact.object?.id),
+          claims
+        };
+      });
       return {
         entry: null,
         knowledgeAnswer: {
-          text: "В графе знаний найдены противоречащие друг другу подтверждённые сведения. Я не буду выбирать одно из них без дополнительной проверки.",
+          text: "",
           generated: true,
-          generationMethod: "graph-conflict-detection",
+          generationMethod: "deferred-gf-rgl-conflict-realization",
           questionType: questionIntent?.id || "conflicting-evidence",
           knownParts: 0,
           unknownParts: 1,
           partial: true,
-          answerPlan: { conflicts: relevantConflicts },
-          factProvenance: relevantConflicts.flatMap(conflict => conflict.factIds),
+          epistemicStatus: "conflicting",
+          answerPlan: {
+            type: "conflicting-evidence",
+            conflicts: typedConflicts,
+            deferredRealization: true
+          },
+          factProvenance: typedConflicts.flatMap(conflict => conflict.factIds),
           validation: { status: "conflicted", reason: "multiple-current-values-for-functional-relation" }
         },
         knowledgeEvidence: {

@@ -61,7 +61,11 @@
   }
   function validateLexicalEntry(entry) {
     if(!entry||typeof entry!=="object"||!norm(entry.lemma))return{valid:false,reason:"lemma-required"};
-    if(!["noun","adjective","verb","pronoun","interjection","adverb"].includes(entry.partOfSpeech))return{valid:false,reason:"unsupported-part-of-speech"};
+    if(!["noun","adjective","verb","pronoun","interjection","adverb","preposition"].includes(entry.partOfSpeech))return{valid:false,reason:"unsupported-part-of-speech"};
+    if(entry.partOfSpeech==="preposition"){
+      const cases=entry.paradigm?.preposition?.cases;
+      if(!Array.isArray(cases)||!cases.length||cases.some(value=>!CASES.includes(value)))return{valid:false,reason:"preposition-cases-required"};
+    }
     if(entry.partOfSpeech==="interjection"){
       const forms=entry.paradigm?.interjection?.forms;
       if(forms!==undefined&&(!Array.isArray(forms)||forms.some(value=>typeof value!=="string"||!value.trim())))return{valid:false,reason:"invalid-interjection-forms"};
@@ -901,6 +905,8 @@
       for(const [gender,value] of Object.entries(short))if(norm(value)===surface)features.push({form:"short",gender:gender==="plural"?null:gender,number:gender==="plural"?"plural":"singular",partOfSpeech:"adjective"});
       const derivedAdverb=deriveAdverbFromAdjective(entry);
       if(derivedAdverb&&norm(derivedAdverb.lemma)===surface)features.push({partOfSpeech:"adverb",form:"positive",derivation:derivedAdverb.derivation,derivedFrom:entry.lemma});
+    } else if(entry.partOfSpeech==="preposition"){
+      if(surface===norm(entry.lemma))features.push({partOfSpeech:"preposition",form:"invariant",cases:[...(entry.paradigm?.preposition?.cases||[])]});
     } else if(entry.partOfSpeech==="verb"){
       const reflexive=Boolean(entry.reflexive||/(?:ся|сь)$/u.test(entry.lemma));
       for(const person of [1,2,3])for(const number of ["singular","plural"]){
@@ -963,7 +969,7 @@
       if(features.partOfSpeech==="adverb"||features.form==="adverb")return deriveAdverbFromAdjective(entry)?.lemma||null;
       return adjective(entry.lemma,features,entry);
     }
-    if(entry.partOfSpeech==="interjection") return entry.lemma;
+    if(entry.partOfSpeech==="interjection"||entry.partOfSpeech==="preposition") return entry.lemma;
     return (features.case||"nominative")==="nominative"?entry.lemma:null;
   }
 
@@ -1006,6 +1012,7 @@
         analyses.set(key,merged);
       };
       add(entry.lemma,entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"],animate:Boolean(entry.animate)}:{});
+      if(entry.partOfSpeech==="preposition")add(entry.lemma,{partOfSpeech:"preposition",form:"invariant",cases:[...(entry.paradigm?.preposition?.cases||[])]});
       if(entry.partOfSpeech==="noun"&&(entry.nounClass||entry.paradigm?.noun)){
         for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
           const form=noun(entry,{case:grammaticalCase,number});

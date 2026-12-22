@@ -45,6 +45,11 @@
         const adverb = grammar.mkAdv(reading.lemma);
         return adverb ? { gfCategory: "Adv", value: adverb } : null;
       }
+      case "preposition": {
+        const grammaticalCase = lexical.paradigm?.preposition?.cases?.[0] || "genitive";
+        const preposition = grammar.mkPrep(reading.lemma, grammaticalCase);
+        return preposition ? { gfCategory: "Prep", value: preposition } : null;
+      }
       default:
         return null;
     }

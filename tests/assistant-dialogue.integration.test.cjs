@@ -458,6 +458,13 @@ test("Комплекс проводит последовательный диа�
   assert.equal(firstStepQuestion.analysis.discourse.speechAct, "Question");
   assert.equal(firstStepQuestion.analysis.intent.action, "retrieve_knowledge");
   assert.equal(retrievedEntryId(firstStepQuestion), "player-capabilities");
+  assert.equal(firstStepQuestion.analysis.lexical.tokens.filter(token => token.unknown).length, 0,
+    "предлог «с» и инфинитив «начать» должны распознаваться до поиска знаний");
+  assert.ok(firstStepQuestion.analysis.lexical.tokens.some(token => token.normalized === "с"
+    && token.candidates.some(candidate => candidate.partOfSpeech === "preposition")));
+  assert.ok(firstStepQuestion.analysis.lexical.tokens.some(token => token.normalized === "начать"
+    && token.candidates.some(candidate => candidate.partOfSpeech === "verb"
+      && candidate.features?.form === "infinitive")));
   assert.match(firstStepQuestion.response, /сканир|территор|нажми E/iu);
 
   // The player follows the concrete suggestion from the previous answer.

@@ -38,6 +38,9 @@
         const entry = PERSONAL_PRONOUNS[normalized];
         return entry ? node("Pron", { lemma: normalized, person: entry.person, number: entry.number, gender: entry.gender }) : null;
       }
+      function getPersonalPronounForm(lemma, grammaticalCase) {
+        return PERSONAL_PRONOUNS[normalize(lemma)]?.forms?.[grammaticalCase] || null;
+      }
     
       function mkCN(head, modifiers = []) {
         if (head?.category !== "N") return null;
@@ -320,6 +323,7 @@
       }
 
     return Object.freeze({
+      getPersonalPronounForm,
       mkN,
       mkPron,
       mkCN,

@@ -252,6 +252,7 @@
     node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple
   });
   const {
+    getPersonalPronounForm,
     mkN, mkPron, mkCN, mkDet, mkDetCN, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkUsePron, mkDetNP, mkDetCNNP, mkN2, mkN3, mkComplN3, mkUseN2, mkUse2N3, mkUse3N3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkPredetNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkComplN2, mkModCN, mkNP
   } = grammarNominals;
 
@@ -1243,7 +1244,7 @@
       return finishNP(({ nominative: "себя", genitive: "себя", dative: "себе", accusative: "себя", instrumental: "собой", prepositional: "себе" })[targetCase] || null);
     }
     if (np.pronoun) {
-      return finishNP(PERSONAL_PRONOUNS[np.pronoun.lemma]?.forms[targetCase] || null);
+      return finishNP(getPersonalPronounForm(np.pronoun.lemma, targetCase));
     }
     if (np.members) {
       const members = [];

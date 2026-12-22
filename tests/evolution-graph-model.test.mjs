@@ -45,7 +45,10 @@ test("root can connect to a node in either branch", () => {
 
 test("each root exit can connect to only one node in its branch", () => {
   const graph = fixture();
-  connectNodes(graph, ROOT_NODE_ID, "round-a", "round");
+  const pairId = "pair-round";
+  graph.nodes.find(node => node.id === "round-a").pairId = pairId;
+  graph.nodes.find(node => node.id === "round-b").pairId = pairId;
+  connectNodes(graph, ROOT_NODE_ID, pairId, "round");
   assert.throws(
     () => connectNodes(graph, ROOT_NODE_ID, "round-b", "round"),
     (error) => error instanceof GraphModelError && error.code === "root_output_occupied",
@@ -65,6 +68,20 @@ test("validation catches multiple root edges in the same branch", () => {
     { from: ROOT_NODE_ID, to: "round-b" },
   );
   assert.equal(validateGraph(graph).errors.some(error => error.code === "root_output_occupied"), true);
+});
+
+test("a card pair has one shared incoming edge and both cards share its level", () => {
+  const graph = fixture();
+  const pairId = "pair-round";
+  graph.nodes.find(node => node.id === "round-a").pairId = pairId;
+  graph.nodes.find(node => node.id === "round-b").pairId = pairId;
+  connectNodes(graph, ROOT_NODE_ID, "round-b", "round");
+  assert.deepEqual(graph.edges, [{ from: ROOT_NODE_ID, to: pairId }]);
+  assert.equal(getNodeLevels(graph).get("round-a"), 1);
+  assert.equal(getNodeLevels(graph).get("round-b"), 1);
+  connectNodes(graph, "round-a", "round-c");
+  assert.throws(() => connectNodes(graph, "round-b", "square-a"), { code: "cross_branch" });
+  assert.equal(validateGraph(graph).valid, true);
 });
 
 test("cross-branch connections are rejected", () => {

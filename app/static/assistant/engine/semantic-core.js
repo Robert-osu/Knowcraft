@@ -5,7 +5,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 42;
+  const VERSION = 43;
 
   const semanticLexicalConstruction = root.SemanticLexicalConstruction?.create({
     russianGrammar: root.russianGrammar,
@@ -32,6 +32,17 @@
   if (!semanticCausalClaims) throw new Error("Semantic causal claims module is unavailable.");
   const { detectExplicitCausalClaim } = semanticCausalClaims;
 
+
+  const semanticMessageBuilder = root.SemanticMessageBuilder?.create({
+    semanticMessageFactory: root.semanticMessage,
+    grammarMetadata: {
+      source: root.gfRglAdapter.source,
+      adapterVersion: root.gfRglAdapter.version,
+      coverageLoaded: Boolean(root.gfRglCoverage)
+    },
+    syntaxParserVersion: root.syntaxParser?.version ?? null
+  });
+  if (!semanticMessageBuilder) throw new Error("Semantic message builder module is unavailable.");
 
   const semanticDialogueResolution = root.SemanticDialogueResolution?.create({
     conversationMemory: root.conversationMemory,
@@ -129,188 +140,14 @@
     const {
       contextualIntent, reference, unresolvedReferences, pendingTask, taskResolution
     } = dialogueResolution;
-    const relatedTurns = previousAssistant ? [{
-      role: "assistant", timestamp: previousAssistant.timestamp || null,
-      topic: previousAssistant.topic || context.topic || null
-    }] : [];
-    const syntaxResult = causalClaim ? {
-      status: "built",
-      scope: "explicit-causal-assertion",
-      construction: causalClaim.construction,
-      category: "S",
-      predicate: { lemma: causalClaim.predicateLemma, partOfSpeech: "verb", relation: "causes", mood: "indicative" },
-      arguments: [
-        { role: "cause_event", value: causalClaim.causeEvent, sourceSpan: causalClaim.sourceSpans.cause },
-        { role: "effect_event", value: causalClaim.effectEvent, sourceSpan: causalClaim.sourceSpans.effect }
-      ],
-      requiredArguments: [
-        { role: "cause_event", required: true },
-        { role: "effect_event", required: true }
-      ]
-    } : imperativeSyntax || parsedStructure;
-    const semanticMessage = root.semanticMessage?.create ? root.semanticMessage.create({
-      id: options.turnId || null,
-      source: {
-        text,
-        corrections: Array.isArray(options.corrections) ? options.corrections : [],
-        provenance: {
-          origin: "conversation",
-          speaker: "user",
-          turnId: options.turnId || null,
-          recordedAt: options.receivedAt || null
-        }
-      },
-      grammar: {
-        source: root.gfRglAdapter.source,
-        runtime: "native-knowcraft",
-        adapterVersion: root.gfRglAdapter.version,
-        coverageLoaded: Boolean(root.gfRglCoverage)
-      },
-      syntax: {
-        status: syntaxResult.status === "built" ? "built"
-          : ["parsed", "partial", "unparsed"].includes(parsedSyntax?.status) ? parsedSyntax.status : "unsupported",
-        parser: { name: "KnowcraftSyntaxParser", version: parsedSyntax?.version ?? root.syntaxParser?.version ?? null,
-          source: "corrected-text-lexical-lattice" },
-        scope: syntaxResult.scope || "sentence-parser",
-        category: syntaxResult.category || null,
-        construction: syntaxResult.construction || null,
-        tree: syntaxResult.tree || bestParses[0]?.tree || null,
-        parses: Array.isArray(syntaxResult.parses) ? syntaxResult.parses : bestParses,
-        roles: Array.isArray(syntaxResult.roles) ? syntaxResult.roles : syntaxRoles,
-        semanticRoles: Array.isArray(syntaxResult.semanticRoles) ? syntaxResult.semanticRoles : normalizedSemanticRoles,
-        unconsumedTokenIndexes: [...new Set(parses.flatMap(parse => parse.unconsumedTokenIndexes || []))],
-        diagnostics: Array.isArray(syntaxResult.diagnostics) ? syntaxResult.diagnostics : parsedSyntax?.diagnostics || [],
-        resolution: syntaxResult.parseResolution || contextualParseResolution,
-        details: {
-          reason: syntaxResult.reason || null,
-          predicate: syntaxResult.predicate || null,
-          arguments: Array.isArray(syntaxResult.arguments) ? syntaxResult.arguments : [],
-          requiredArguments: Array.isArray(syntaxResult.requiredArguments) ? syntaxResult.requiredArguments : []
-        }
-      },
-      interpretation: {
-        intent: causalClaim ? "record_knowledge_claim" : contextualIntent.action || null,
-        speechAct: discourse.speechAct || null,
-        function: discourse.function || "undetermined",
-        directness: discourse.directness || "unspecified",
-        polarity: discourse.polarity || "neutral",
-        responseExpected: Boolean(discourse.requiresResponse),
-        evidence: discourse.evidence || [],
-        mode: contextualIntent.execution ? "action" : discourse.speechAct ? "conversation" : "unknown",
-        method: "semantic-core"
-      },
-      meaning: causalClaim ? {
-        entities: [
-          { name: causalClaim.causeEvent, type: "event", role: "cause_event", sourceSpan: causalClaim.sourceSpans.cause },
-          { name: causalClaim.effectEvent, type: "event", role: "effect_event", sourceSpan: causalClaim.sourceSpans.effect }
-        ],
-        relations: [{
-          predicate: "causes",
-          subject: causalClaim.causeEvent,
-          object: causalClaim.effectEvent,
-          polarity: "positive",
-          status: "unverified",
-          construction: causalClaim.construction
-        }],
-        claims: [{
-          type: "causal",
-          predicate: "causes",
-          causeEvent: causalClaim.causeEvent,
-          effectEvent: causalClaim.effectEvent,
-          status: "unverified",
-          provenance: {
-            origin: "conversation",
-            speaker: "user",
-            turnId: options.turnId || null,
-            correctedText: text
-          }
-        }]
-      } : {
-        entities: normalizedSemanticRoles.filter(role => role.lemma).map(role => ({
-          name: role.lemma,
-          type: role.role === "predicate" ? "event-predicate" : "entity",
-          role: role.role,
-          sourceSpan: role.sourceSpan
-        })),
-        relations: normalizedSemanticRoles.length === 3
-          ? [{
-              predicate: normalizedSemanticRoles.find(role => role.role === "predicate")?.lemma || null,
-              subject: normalizedSemanticRoles.find(role => role.role === "subject")?.lemma || null,
-              object: normalizedSemanticRoles.find(role => role.role === "object")?.lemma || null,
-              status: "semantic-candidate",
-              evidence: "normalized-syntax-roles"
-            }]
-          : [],
-        unresolved: [
-          ...semanticAmbiguities,
-          ...unresolvedReferences.map(item => ({ type: "dialogue-reference", ...item }))
-        ]
-      },
-      context: {
-        topic: context.topic || null,
-        relatedTurns,
-        discourse: {
-          relation: discourse.contextRelation || "none",
-          linkedTurn: discourse.linkedTurn || null,
-          previousAssistantAct: previousAssistant ? context.lastAssistant?.act || null : null,
-          dialogueState: {
-            pendingPrompt: pendingPrompt ? {
-              id: pendingPrompt.id, type: pendingPrompt.type,
-              expectedResponse: pendingPrompt.expectedResponse,
-              turnTimestamp: pendingPrompt.turnTimestamp,
-              status: pendingPromptResponse ? "answered-by-current-turn" : pendingPrompt.status,
-              taskId: pendingPrompt.taskId || null,
-              expectedArgumentRole: pendingPrompt.expectedArgumentRole || null
-            } : null,
-            pendingTask: taskResolution ? {
-              id: taskResolution.id, status: taskResolution.status, arguments: taskResolution.arguments,
-              requiredArguments: taskResolution.requiredArguments, missingArguments: taskResolution.missingArguments,
-              sourceTurn: taskResolution.sourceTurn,
-              compatibility: taskResolution.compatibility || null
-            } : pendingTask ? {
-              id: pendingTask.id, status: pendingTask.status, arguments: pendingTask.arguments || [],
-              requiredArguments: pendingTask.requiredArguments || [], missingArguments: pendingTask.missingArguments || [],
-              sourceTurn: pendingTask.sourceTurn || null, promptTurn: pendingTask.promptTurn || null
-            } : null,
-            topicReturn: topicReturn ? { topic: topicReturn.topic, sourceTurn: topicReturn.sourceTurn } : null
-          }
-        },
-        unresolvedReferences,
-        resolution: {
-          status: unresolvedReferences.length || semanticAmbiguities.length ? "ambiguous"
-            : contextualParseResolution.status === "resolved" || reference ? "resolved"
-            : markerAct ? "contextual" : "none",
-          strategy: semanticAmbiguities.length ? "competing-syntactic-parses"
-            : contextualParseResolution.status === "resolved" ? contextualParseResolution.method
-            : reference || unresolvedReferences.length ? "dialogue-memory" : markerAct ? "discourse-marker" : null,
-          references: reference ? [reference] : [],
-          parse: contextualParseResolution,
-          unresolved: [...semanticAmbiguities, ...unresolvedReferences]
-        }
-      },
-      references: reference ? [reference] : [],
-      outcomes: {
-        actions: contextualIntent.execution ? [{
-          id: contextualIntent.id,
-          intent: contextualIntent,
-          execution: contextualIntent.execution,
-          status: "planned"
-        }] : [],
-        communication: {
-          act: discourse.speechAct === "Directive" ? "acknowledge-command"
-            : standaloneSpeechAct ? discourse.responseAct || "respond-to-" + standaloneSpeechAct.toLowerCase()
-            : markerAct ? "respond-to-" + markerAct.toLowerCase()
-            : discourse.speechAct === "Statement" ? "acknowledge-statement"
-            : discourse.speechAct === "Question" ? "answer-question" : null,
-          function: discourse.function || "undetermined",
-          target: discourse.target || "dialogue",
-          responseExpected: Boolean(discourse.requiresResponse),
-          contextRelation: discourse.contextRelation || "none",
-          status: discourse.requiresResponse || standaloneSpeechAct || markerAct ? "planned" : "none"
-        }
-      }
-    }) : null;
-
+    const semanticMessageBuild = semanticMessageBuilder.build({
+      causalClaim, imperativeSyntax, parsedStructure, parsedSyntax, bestParses, syntaxRoles,
+      normalizedSemanticRoles, parses, contextualParseResolution, discourse, contextualIntent,
+      semanticAmbiguities, unresolvedReferences, reference, context, previousAssistant,
+      pendingPrompt, pendingPromptResponse, pendingTask, taskResolution, topicReturn, markerAct,
+      standaloneSpeechAct, options, text
+    });
+    const { relatedTurns, syntaxResult, semanticMessage } = semanticMessageBuild;
     if (pendingPromptResponse) {
       root.conversationMemory?.resolvePendingPrompt?.({
         promptTimestamp: pendingPrompt.turnTimestamp,

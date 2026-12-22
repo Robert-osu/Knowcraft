@@ -445,3 +445,15 @@
 | Selectional constraints | тот же модуль | Отбор единственного совместимого кандидата; ambiguous/incompatible/unresolved сохраняются |
 | Обновление задачи | тот же модуль | Передача обновлённого pending task в conversation memory без исполнения действия |
 | Совместимость | `engine/semantic-core` | Сохраняет contextualIntent, reference, unresolvedReferences и taskResolution |
+
+
+### IN-16 — сборка SemanticMessage
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Итоговая синтаксическая структура | `engine/semantic-message-builder` | Сведение causal/imperative/sentence syntax к прежнему Syntax payload |
+| Семантические роли и неоднозначности | тот же модуль | Сохранение normalized roles, alternatives, resolution и unresolved references |
+| Значение и происхождение | тот же модуль | Формирование entities/relations/claims с исходными source spans и epistemic status |
+| Диалоговый контекст | тот же модуль | Сбор topic, related turns, pending prompt/task и resolution metadata |
+| Outcomes | тот же модуль | Формирование планируемых actions и communication outcome без исполнения |
+| Совместимость | `engine/semantic-core` | Сохраняет прежнюю схему и передаёт собранный SemanticMessage в итоговый SemanticAnalysis |

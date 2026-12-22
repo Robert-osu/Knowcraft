@@ -525,3 +525,17 @@
 - Обновлены реестр, cache-busting, версия SemanticAnalysis и загрузчика, архитектурная инвентаризация и журнал.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки разрешённой ссылки и заполнения pending task argument; браузерный runtime и executor не запускались.
 - Общий процент переноса не назначается: выделение dialogue-resolution слоя не измеряет полноту диалоговой памяти.
+
+
+## Package C.35 — сборка SemanticMessage
+
+**Статус:** сборка типизированного SemanticMessage и его вложенных syntax/meaning/context/outcomes блоков выделена в `semantic-message-builder.js`.
+
+- Перенесены сборка синтаксического payload, сохранение parse alternatives, roles, diagnostics, resolution и unconsumed token indexes.
+- Перенесены представление meaning entities/relations/claims и сохранение provenance/source spans/epistemic status, включая unverified causal claims.
+- Перенесена сборка dialogue context, related turns, pending prompt/task, unresolved references и resolution metadata.
+- Перенесено формирование outcomes для запланированных actions и коммуникационных ответов; модуль не вызывает executor.
+- SemanticMessage factory, grammar metadata и syntax parser version передаются явно; прежняя схема payload и публичный API SemanticCore сохраняются.
+- Обновлены реестр, cache-busting, версия SemanticAnalysis и загрузчика, архитектурная инвентаризация и журнал переноса.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверка сборки payload с source/grammar/syntax/meaning/context/outcomes; браузерный runtime и executor не запускались.
+- Общий процент переноса не назначается: выделение message builder не измеряет полноту semantic analysis.

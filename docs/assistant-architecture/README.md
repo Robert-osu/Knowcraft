@@ -21,7 +21,7 @@
 | Языковая основа | Лексика, морфология, грамматические структуры и их реализация | `morphology-engine`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `grammar/russian-coordination`, `grammar/russian-interrogative-relative`, `russian-grammar`, `syntax-parser`, `syntax-generator` |
 | Семантика | Разбор исправленного текста, смысловые роли, SemanticMessage и намерение | `semantic-core`, `semantic-message` |
 | Маршрутизация и выполнение | Выбор зарегистрированного обработчика и исполнение игрового действия | `intent-dispatcher`, `command-executor`, `assistant-action-bindings` |
-| Знания и рассуждение | Онтология, схема знаний, поиск, вывод и происхождение свидетельств | `ontology-loader`, `knowledge-schema`, `knowledge-service`, `knowledge-logic`, `knowledge-graph-reasoning`, `knowledge-verification`, `fact-inference`, `logic-engine` |
+| Знания и рассуждение | Онтология, схема знаний, поиск, вывод и происхождение свидетельств | `ontology-loader`, `knowledge-schema`, `knowledge-service`, `knowledge-logic`, `knowledge-graph-reasoning`, `knowledge-verification`, `knowledge-answer-pipeline`, `fact-inference`, `logic-engine` |
 | Диалог и планирование | Память, контекст, планирование содержания и речевого высказывания | `conversation-memory`, `dialogue-knowledge`, `utterance-planner`, `communicative-content-planner` |
 | Ответ | Планирование и языковая реализация ответа | `response-planner`, `fact-realizer`, `response-realizer`, `conversational-response-generator` |
 | Runtime и координация | Жизненный цикл запроса, обработчики и общая сессия | `assistant-conversation-turn-runtime`, `assistant-session-coordinator` |
@@ -102,3 +102,8 @@ engine/knowledge-graph-reasoning.js владеет запросом графа, 
 ## Проверка доказательств и подтверждение знаний
 
 engine/knowledge-verification.js владеет диалогом проверки и оценкой качества evidence-записей. Он различает статус факта, принятие отдельной evidence-записи, качество метода, прямоту и прослеживаемость происхождения. Модуль не повышает статус факта и не трактует подтверждение в диалоге как абсолютную истину.
+
+
+## Оркестрация ответа по знаниям
+
+engine/knowledge-answer-pipeline.js владеет поиском ответа по разрешённым источникам знаний, проверкой найденных кандидатов, построением плана и передачей его на реализацию. Модуль координирует графовый, логический, диалоговый и live-world маршруты, но не владеет хранилищем, грамматикой или происхождением фактов. Проверка provenance и статусов остаётся обязательной до генерации текста.

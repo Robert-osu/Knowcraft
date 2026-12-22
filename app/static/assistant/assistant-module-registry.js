@@ -41,6 +41,7 @@
     ["logic-engine", "engine/logic-engine.js?v=logic-engine-1", "reasoning"],
     ["knowledge-graph-reasoning", "engine/knowledge-graph-reasoning.js?v=knowledge-graph-reasoning-1", "knowledge"],
     ["knowledge-verification", "engine/knowledge-verification.js?v=knowledge-verification-1", "knowledge"],
+    ["knowledge-answer-pipeline", "engine/knowledge-answer-pipeline.js?v=knowledge-answer-pipeline-1", "knowledge"],
     ["knowledge-logic", "engine/knowledge-logic.js?v=knowledge-logic-1", "knowledge"],
     ["fact-realizer", "engine/fact-realizer.js?v=concept-comparison-removed-1", "response"],
     ["conversational-response-generator", "engine/conversational-response-generator.js?v=semantic-integration-3", "response"],

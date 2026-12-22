@@ -1009,3 +1009,19 @@
 ### Integration correction after C.66
 
 - Resolved the intentional VP/phrase realization dependency cycle with late-bound phrase service callbacks. VP factory receives callable wrappers before phrase module initialization; wrappers resolve actual phrase methods only when realization runs. This removes the initialization-time TDZ without changing runtime realization APIs.
+
+
+## Package C.67 — epistemic response analysis
+
+- Перенесены статусы verified/supported/attributed/conflicting/observed/derived/hypothesis и проверки fact provenance.
+- Перенесено описание evidence quality: заявленный source type, directness, collection method, source context, pending evidence и incomplete profiles.
+- Перенесены follow-up questions по missing-information kind; прежние output fields сохранены.
+
+## Package C.68 — argumentation response analysis
+
+- Перенесены schema/node/edge validation, ID normalization и relation-reference integrity.
+- Перенесён анализ claim/proof/premise/causal/conflict/alternative paths и grounded hypotheses.
+- Перенесены gap/missing-premise/conflict summaries и bounded description generation.
+- `uniqueIds` передаётся явно; hypothesis nodes не повышаются до verified claims.
+- Для обоих пакетов обновлены registry/cache-busting/game-entry и архитектурная документация. Новые тестовые файлы не добавлялись; выполнены синтаксические и in-memory проверки.
+- Общий процент переноса не назначается: локальное выделение не измеряет полноту response planning.

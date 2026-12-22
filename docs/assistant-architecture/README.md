@@ -317,3 +317,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## GF/RGL whole-structure realization
 
 `engine/syntax-structure-realizer.js` реализует Phr/Utt/Text, clauses, sentences, questions, coordination и existential copulas. Syntax generator сохраняет прежний публичный API как фасад.
+
+
+## Response epistemic и argumentation analysis
+
+`response-epistemic-analysis.js` определяет статусы оснований, provenance и качество свидетельств. `response-argumentation-analysis.js` проверяет карты аргументации и строит краткое описание доказательств, гипотез и пробелов.

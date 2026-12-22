@@ -815,3 +815,24 @@
 | Structure dispatch | тот же модуль | Рекурсивная реализация NP/VP/AP/PP/Cl/S/QS/coordination/relative structures |
 | Sentence realization | тот же модуль | Surface output из subject/predicate/object/complements с agreement |
 | Совместимость | `engine/syntax-generator` | Сохраняет realizeStructure/realizeSentence/realizePhr/realizeUtt/realizeText |
+
+
+### IN-47 — epistemic response analysis
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Epistemic status | `engine/response-epistemic-analysis` | Verified/supported/attributed/conflicting/observed/derived/hypothesis distinctions |
+| Provenance validation | тот же модуль | Проверка fact IDs against answer provenance before response framing |
+| Evidence quality | тот же модуль | Описание source type, directness, method/profile completeness and pending evidence |
+| Follow-up questions | тот же модуль | Формирование уточнения по конкретному missing evidence kind |
+| Совместимость | `engine/response-planner` | Сохраняет status summary, mayAnswerWithUncertainty и uncertainty framing |
+
+### IN-48 — argumentation response analysis
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Argumentation map normalization | `engine/response-argumentation-analysis` | Проверка schema, node/edge types и references |
+| Claim/proof analysis | тот же модуль | Анализ premise/proof/causal/conflict/alternative paths |
+| Hypothesis separation | тот же модуль | Отличие hypothesis nodes от verified claim nodes |
+| Concise description | тот же модуль | Сборка краткого объяснения structure/limitations/gaps |
+| Совместимость | `engine/response-planner` | Сохраняет analyzeArgumentationMap/describeArgumentation result shape |

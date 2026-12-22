@@ -390,3 +390,41 @@ button:disabled { cursor: not-allowed; opacity: .52; }
   stroke-linejoin: round;
   pointer-events: none;
 }
+
+
+/* Make conditional nodes read as clean, geometric diamonds */
+.graph-node.conditional-node {
+  width: 190px;
+  height: 170px;
+  min-height: 170px;
+}
+.conditional-node::before {
+  inset: 50% auto auto 50%;
+  width: 150px;
+  height: 150px;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: #9a8ad5;
+  box-shadow: none;
+}
+.conditional-node::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 144px;
+  height: 144px;
+  content: "";
+  transform: translate(-50%, -50%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: #fff;
+  pointer-events: none;
+}
+.conditional-node .node-main {
+  min-height: 170px;
+  padding: 24px 42px;
+}
+.conditional-node .connection-handle {
+  bottom: 0;
+}

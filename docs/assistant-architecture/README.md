@@ -182,3 +182,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Глагольная морфология
 
 `engine/morphology-verbs.js` строит русские глагольные формы по principal parts и явным GF special classes, применяет stress metadata и формирует производные participles/gerunds. Он получает nominal adjective inflector как зависимость; общий morphology engine сохраняет прежний API.
+
+
+## Генерация форм и инфлексия
+
+`engine/morphology-form-generator.js` генерирует словоформы по парадигмам, восстанавливает морфологические признаки по surface form и предоставляет унифицированную инфлексию. Он использует nominal и verb modules через явные зависимости, а внешний morphology API остаётся прежним.

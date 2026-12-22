@@ -167,7 +167,7 @@
         return ending?stem+ending:null;
       }
 
-    return Object.freeze({noun,adjective});
+    return Object.freeze({noun,adjective,nounStressIsEndingStressed,adjectiveComparative});
   }
   root.MorphologyNominal = Object.freeze({create:createMorphologyNominal});
 })();

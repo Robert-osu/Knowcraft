@@ -489,3 +489,14 @@
 | Стрессовые схемы | тот же модуль | Разбор и применение verb stress metadata при выборе форм |
 | Производные формы | тот же модуль | Active/passive participles, gerunds и производные глагольные формы |
 | Совместимость | `engine/morphology-engine` | Сохраняет verb/deriveVerbMorphology/inflectDerivedVerbForm и public stress-schema methods |
+
+
+### IN-20 — генерация форм и инфлексия
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Генерация парадигм | `engine/morphology-form-generator` | Перечисление допустимых форм noun/pronoun/adjective/verb и исключений |
+| Feature extraction | тот же модуль | Восстановление case/number/gender/animacy/tense/person/degree/stress metadata по surface form |
+| Унифицированная форма | тот же модуль | Диспетчеризация noun/pronoun/adjective/verb/interjection/preposition |
+| Инфлексия | тот же модуль | Публичный lemma + features → surface form через существующий лексикон |
+| Совместимость | `engine/morphology-engine` | Сохраняет generateForms/featuresForForm/inflect и derived-adverb API |

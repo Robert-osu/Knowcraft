@@ -553,7 +553,7 @@
         generated: true,
         generationMethod: "gf-rgl-typed-relation-proposition",
         communicativePlan: plan,
-        dialogueResolution,
+        dialogueResolution: plan?.context?.dialogue || null,
         validation: {
           status: "typed-syntax-realized",
           propositionKind: proposition.kind,

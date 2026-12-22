@@ -288,10 +288,6 @@ import {
     const levelSpacing = 280;
     const sceneHeight = Math.max(560, 355 + maxLevel * levelSpacing);
     scene.style.height = `${sceneHeight}px`;
-    $("root-node").style.left = `${rootCenter}px`;
-    for (const handle of document.querySelectorAll(".root-node .connection-handle")) {
-      handle.style.display = handle.dataset.rootBranch === activeBranch ? "block" : "none";
-    }
     connectorLayer.setAttribute("viewBox", `0 0 ${sceneWidth} ${sceneHeight}`);
 
     for (const branch of [activeBranch]) {
@@ -360,7 +356,7 @@ import {
           if (item.group.members.some(node => node.pairId)) {
             for (const node of item.group.members) {
               const slotOffset = (node.pairSlot ?? 0) === 0 ? -104.5 : 104.5;
-              layout.set(node.id, { x: groupX + slotOffset, y: 330 + (row.level - 1) * levelSpacing, level: row.level, groupX, groupWidth: item.group.width });
+              layout.set(node.id, { x: groupX + slotOffset, y: 160 + (row.level - 1) * levelSpacing, level: row.level, groupX, groupWidth: item.group.width });
             }
           } else {
             const node = item.group.members[0];
@@ -415,7 +411,7 @@ import {
           }
         : null;
       const sourceNode = graph.nodes.find(node => node.id === edge.from);
-      const source = edge.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (targetNode?.branch === "round" ? -55 : 55), y: 94 } : layout.get(edge.from);
+      const source = edge.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (targetNode?.branch === "round" ? -55 : 55), y: 0 } : layout.get(edge.from);
       if (!source || !target) continue;
       const sx = source.x, sy = edge.from === ROOT_NODE_ID ? source.y : source.y + (sourceNode?.pairId ? 74 : 65);
       const tx = target.x, ty = target.y - (target.isPair ? 105 : targetNode?.type === "conditional" ? 8 : 65);
@@ -426,7 +422,7 @@ import {
       }
     }
     if (connectionPointer) {
-      const source = connectionPointer.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (connectionPointer.rootBranch === "round" ? -55 : 55), y: 94 } : layout.get(connectionPointer.from);
+      const source = connectionPointer.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (connectionPointer.rootBranch === "round" ? -55 : 55), y: 0 } : layout.get(connectionPointer.from);
       if (source) {
         const activeSourceNode = graph.nodes.find(node => node.id === connectionPointer.from);
         const sy = connectionPointer.from === ROOT_NODE_ID ? source.y : source.y + (activeSourceNode?.pairId ? 74 : activeSourceNode?.type === "conditional" ? 165 : 65);
@@ -538,7 +534,7 @@ import {
     for (const branch of [activeBranch]) {
       if (occupiedRootBranches.has(branch)) continue;
       const x = layoutMeta.branchCenters[branch];
-      cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:250px"><button class="insertion-cell ${branch}" type="button" data-insert-from="${ROOT_NODE_ID}" data-insert-branch="${branch}" aria-label="Добавить узел в ветку: ${BRANCHES[branch].label}"><span class="insertion-plus">＋</span><span>Добавить</span></button></div>`);
+      cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:80px"><button class="insertion-cell ${branch}" type="button" data-insert-from="${ROOT_NODE_ID}" data-insert-branch="${branch}" aria-label="Добавить узел в ветку: ${BRANCHES[branch].label}"><span class="insertion-plus">＋</span><span>Добавить</span></button></div>`);
     }
     for (const node of graph.nodes) {
       const pos = layout.get(node.id);

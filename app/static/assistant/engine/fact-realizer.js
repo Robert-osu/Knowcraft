@@ -1124,6 +1124,7 @@
 
   root.factRealizer = Object.freeze({
     buildFactAnswer,
+    realizeAction,
     selectVerifiedEntryPropositions,
     buildKnowledgePartsAnswer,
     buildLiveWorldAnswer,

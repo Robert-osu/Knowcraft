@@ -649,6 +649,35 @@
       const realized = await realizeProposition(plan.content.proposition, plan);
       return realized ? { ...realized, dialogueResolution } : null;
     }
+    // Follow the discourse ordering, but only for parts whose fact references
+    // are present in the grounded plan. Never silently drop a segment.
+    const thought = plan.content?.thought;
+    const discourse = plan.content?.discoursePlan;
+    if (thought?.parts?.length && discourse?.segments?.length) {
+      const parts = new Map(thought.parts.map(part => [part.id, part]));
+      const realized = [];
+      for (const segment of discourse.segments) {
+        const part = parts.get(segment.partId);
+        if (!part || !part.factIds?.length
+          || !part.factIds.every(id => plan.grounding?.factIds?.includes(id))
+          || !segment.factIds?.every(id => part.factIds.includes(id))) return null;
+        const item = await realizeProposition(part.proposition, plan);
+        if (!item?.text) return null;
+        realized.push(item.text);
+      }
+      return {
+        text: realized.join(" "),
+        generated: true,
+        generationMethod: "gf-rgl-grounded-discourse-segments",
+        communicativePlan: plan,
+        dialogueResolution,
+        validation: {
+          status: "typed-syntax-realized",
+          segmentCount: realized.length,
+          factIds: [...new Set(thought.parts.flatMap(part => part.factIds))]
+        }
+      };
+    }
     if (Array.isArray(plan.content?.propositions) && plan.content.propositions.length) {
       const realized = [];
       for (const proposition of plan.content.propositions) {

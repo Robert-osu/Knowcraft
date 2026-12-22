@@ -643,6 +643,30 @@
         }]
       };
     }
+    const numericFact = findNumericFact(q, facts);
+    if (numericFact && numericFact.origin !== "derived") {
+      const numericValidation = validateNumericFact(numericFact, facts, entry);
+      const source = Object.entries(facts.numericProperties || {})
+        .find(([key, record]) => key === numericFact.key || record?.key === numericFact.key
+          || record === numericFact);
+      const storageKey = source?.[0] || null;
+      const label = String(numericFact.label || numericFact.key || storageKey || "").trim();
+      if (numericValidation.valid && storageKey && label) {
+        const factId = entry.id + ":numericProperties:" + storageKey;
+        return {
+          kind: "verified-entry-measurement",
+          sourceEntryId: entry.id,
+          factIds: [factId],
+          propositions: [{
+            kind: "measurement-proposition",
+            label,
+            value: numericFact.value,
+            unit: String(numericFact.unit || "").trim(),
+            factId
+          }]
+        };
+      }
+    }
     const subjectFacts = (entry.atomicFacts || []).filter(fact =>
       fact && fact.subject?.id && fact.object && typeof fact.predicate === "string"
     );

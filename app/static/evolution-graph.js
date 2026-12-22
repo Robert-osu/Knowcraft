@@ -435,13 +435,14 @@ import {
     libraryCardList.innerHTML = visible.map(card => {
       const category = libraryData.categories.find(item => item.id === card.category)?.name || card.category || "Без категории";
       const used = usedCardNode(card.id, node.branch, [node.id]);
+      const alreadySelected = node.cardId === card.id;
       const pairedId = libraryPairs.get(card.id);
       const pairedCard = pairedId ? getLibraryCard(pairedId) : null;
       const pairedCompatible = pairedCard && cardIsCompatible(pairedCard, node.branch);
       const pairedUsed = pairedCard ? usedCardNode(pairedCard.id, node.branch, [node.id, ...(sibling ? [sibling.id] : [])]) : null;
       const pairButtonDisabled = !pairedCard || !pairedCompatible || !sibling || Boolean(used || pairedUsed);
       const pairLabel = !pairedCard ? "Нет парной карточки" : !pairedCompatible ? "Пара несовместима с формой" : pairedUsed ? "Вторая карточка уже используется" : sibling?.cardId && sibling.cardId !== pairedCard.id ? "Заменить и установить пару" : "Установить обе карточки";
-      const usage = used ? "Уже используется в этой ветке" : "Свободна в этой ветке";
+      const usage = used ? "Уже используется в этой ветке" : alreadySelected ? "Уже установлена в этом слоте" : "Свободна в этой ветке";
       const prereq = (card.prerequisites || []).length ? \`Зависимая · \${card.prerequisites.length} требований\` : "Без предпосылок";
       return \`<article class="library-card \${used ? "is-used" : ""}">
         <div class="library-card-heading"><strong>\${esc(card.name)}</strong><span class="library-card-category">\${esc(category)}</span></div>

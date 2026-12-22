@@ -472,10 +472,11 @@
         validation: { status: "verified", reason: "verified-entry-name", checkedAssertions: 1 }
       };
     }
-    const typeQuestion = /(?:кто ты|кто такая|кто такой|что такое|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q);
+    const typeQuestion = /(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q);
+    const helpQuestion = /(?:как ты помогаешь|чем ты можешь помочь|ты помогаешь|для чего ты здесь|какая у тебя задача|в чем твоя задача)/u.test(q);
     const typeFact = creatorQuestion || !typeQuestion ? null : facts.find(fact => fact.predicate === "is_a");
     const membership = creatorQuestion ? null : facts.find(fact => fact.predicate === "belongs_to");
-    const helpFacts = creatorQuestion ? [] : facts.filter(fact => fact.predicate === "helps" && fact.object?.type === "action");
+    const helpFacts = creatorQuestion || !helpQuestion ? [] : facts.filter(fact => fact.predicate === "helps" && fact.object?.type === "action");
     const clauses = [];
     const selected = [];
     if (typeFact) {

@@ -670,6 +670,8 @@ test("Комплекс проводит последовательный диа�
     && Array.isArray(thought.premises)
     && Array.isArray(thought.parts)
     && Array.isArray(thought.relations)
+    && Array.isArray(thought.inferences)
+    && Array.isArray(thought.conflicts)
     && Array.isArray(thought.limitations)
     && ["proof-grounded", "fact-grounded", "insufficient-grounding"].includes(thought.status));
   const knowledgeRealized = Boolean(realizedKnowledge?.generated && realizedKnowledge?.text?.trim());
@@ -704,6 +706,10 @@ test("Комплекс проводит последовательный диа�
   assert.ok(hasTypedThought, "построена типизированная мысль с основаниями и ограничениями");
   assert.ok(thought.premises.length > 0, "мысль сохраняет основания из базы знаний");
   assert.ok(Array.isArray(thought.relations), "логические отношения выделены явно");
+  assert.ok(Array.isArray(thought.inferences), "правила и гипотезы отделены от фактов");
+  assert.ok(thought.inferences.every(item => item.status === "hypothesis"
+    && item.basisFactIds.length > 0), "каждая гипотеза содержит основания и не выдаётся за факт");
+  assert.ok(Array.isArray(thought.conflicts), "противоречия сохранены отдельно");
   assert.ok(Array.isArray(thought.limitations), "ограничения вывода сохранены");
   assert.ok(knowledgeContentPlan.contextPolicy, "план содержит эпистемическую политику");
   assert.ok(discourseContentPlan?.context?.dialogue?.move, "план содержит ход диалога");

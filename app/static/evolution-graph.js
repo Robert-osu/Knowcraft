@@ -83,16 +83,16 @@ import {
           if (group.length > 1) {
             const ordered = [...group].sort((a, b) => (a.pairSlot ?? 0) - (b.pairSlot ?? 0));
             ordered.forEach((node, slot) => layout.set(node.id, {
-              x: groupX + (slot === 0 ? -112 : 112), y: 205 + (level - 1) * 180, level,
+              x: groupX + (slot === 0 ? -112 : 112), y: 250 + (level - 1) * 180, level,
             }));
           } else {
-            layout.set(group[0].id, { x: groupX, y: 205 + (level - 1) * 180, level });
+            layout.set(group[0].id, { x: groupX, y: 250 + (level - 1) * 180, level });
           }
         });
       }
     }
-    scene.style.height = `${Math.max(520, 310 + maxLevel * 180)}px`;
-    connectorLayer.setAttribute("viewBox", `0 0 1200 ${Math.max(520, 310 + maxLevel * 180)}`);
+    scene.style.height = `${Math.max(560, 355 + maxLevel * 180)}px`;
+    connectorLayer.setAttribute("viewBox", `0 0 1200 ${Math.max(560, 355 + maxLevel * 180)}`);
   }
 
   function nodeMarkup(node) {
@@ -294,7 +294,7 @@ import {
     const result = validateGraph(graph);
     const issues = [...result.errors];
     for (const node of graph.nodes) {
-      if (!graph.edges.some(edge => edge.to === node.id) && !graph.edges.some(edge => edge.from === node.id && edge.from !== ROOT_NODE_ID)) {
+      if (getNodeLevels(graph).get(node.id) === null) {
         issues.push({ code: "unreachable", nodeId: node.id });
       }
       if (node.type === "conditional" && !node.condition.trim()) issues.push({ code: "missing_condition", nodeId: node.id });

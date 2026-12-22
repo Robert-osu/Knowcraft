@@ -604,6 +604,34 @@
       return{type:"SyntaxParse",version:1,status:complete?"parsed":"partial",parses,
         diagnostics:complete?[]:[diagnostic],latticeVersion:lattice.version};
     };
+
+    // Russian present-tense nominal questions omit the copula.
+    const addZeroCopulaWhComplement = async (interrogativeComplement, role, prefixLength, results) => {
+      if (!interrogativeComplement) return;
+      const maxParses = Math.max(1, Math.min(24, Number(options.maxParses) || 8));
+      for (const subject of nps.filter(np => np.start === prefixLength
+        && np.end === tokens.length - 1 && np.grammaticalCase === "nominative")) {
+        const question = grammar.mkQuestIComp(interrogativeComplement, subject.tree);
+        const tense = grammar.mkTense("TPres");
+        const anteriority = grammar.mkAnteriority("ASimul");
+        const temp = tense && anteriority ? grammar.mkTTAnt(tense, anteriority) : null;
+        const polarity = grammar.mkPolarity("PPos");
+        const tree = question && temp && polarity ? grammar.mkUseQCl(temp, polarity, question) : null;
+        if (!tree) continue;
+        const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
+        results.push({
+          id: "zero-copula-wh-" + first + "-" + subject.start,
+          score: 1, tree, surface: surface || null,
+          roles: [
+            { role, tokenStart: 0, tokenEnd: prefixLength - 1 },
+            { role: "subject", tokenStart: subject.start, tokenEnd: subject.end }
+          ],
+          consumedTokenIndexes: tokens.map((_, index) => index),
+          unconsumedTokenIndexes: []
+        });
+        if (results.length >= maxParses * 4) return;
+      }
+    };
     if(prepositionalWh){
       const [prepText,whLemma,whCase]=prepositionalWh;
       const interrogative=grammar.mkIP(whLemma,{grammaticalCase:whCase});
@@ -716,6 +744,8 @@
           }
         }
       }
+      await addZeroCopulaWhComplement(grammar.mkCompIAdv(interrogative),
+        "interrogative-adverb", whPrefixLength, results);
       return finishWhParses(results,"wh-question-partial");
     }
     const wh = WH_PRONOUNS[first];
@@ -819,6 +849,7 @@
           }
         }
       }
+      await addZeroCopulaWhComplement(grammar.mkCompIP(ip), "wh-complement", 1, results);
       return finishWhParses(results,"wh-subject-partial");
     }
     if (wh.role === "object") {

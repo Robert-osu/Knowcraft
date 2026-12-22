@@ -61,7 +61,7 @@
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-13");
-  versionedScripts.push("/static/assistant/engine/syntax-parser.js?v=active-sentence-parser-3");
+  versionedScripts.push("/static/assistant/engine/syntax-parser.js?v=active-sentence-parser-4");
   versionedScripts.push("/static/assistant/engine/semantic-core.js?v=semantic-pipeline-34");
   versionedScripts.push("/static/assistant/engine/intent-dispatcher.js?v=compound-actions-1");
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");

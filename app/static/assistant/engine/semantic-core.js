@@ -1288,7 +1288,7 @@
         ));
     };
     const questionMarked = /[?？]\s*$/.test(text);
-    const interrogativeRoles = new Set(["wh-subject", "wh-object", "interrogative-adverb", "wh-prepositional-object"]);
+    const interrogativeRoles = new Set(["wh-subject", "wh-object", "wh-complement", "interrogative-adverb", "wh-prepositional-object"]);
     const parserMarksWhQuestion = bestParses.some(parse =>
       parse.tree?.category === "QS"
       && (parse.roles || []).some(role => interrogativeRoles.has(role.role))

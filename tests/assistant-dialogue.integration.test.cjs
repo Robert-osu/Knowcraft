@@ -206,6 +206,25 @@ test("Комплекс проводит реальную реплику чере
   assert.equal(unpunctuatedWhQuestion.intent.action, "retrieve_knowledge");
   assert.equal(unpunctuatedWhQuestion.intent.predicate.lemma, "кто");
 
+  // Russian nominal questions omit the copula in the present tense.
+  const zeroCopulaIdentityQuestion = await root.semanticCore.analyze("Кто ты?", {
+    turnId: "dialogue-test-zero-copula-identity"
+  });
+  assert.equal(zeroCopulaIdentityQuestion.discourse.speechAct, "Question");
+  assert.equal(zeroCopulaIdentityQuestion.syntax.status, "built");
+  assert.equal(zeroCopulaIdentityQuestion.syntax.category, "QS");
+  assert.ok(zeroCopulaIdentityQuestion.syntax.roles.some(role => role.role === "wh-complement"));
+  assert.ok(zeroCopulaIdentityQuestion.syntax.roles.some(role => role.role === "subject"));
+
+  const zeroCopulaLocationQuestion = await root.semanticCore.analyze("Где робот?", {
+    turnId: "dialogue-test-zero-copula-location"
+  });
+  assert.equal(zeroCopulaLocationQuestion.discourse.speechAct, "Question");
+  assert.equal(zeroCopulaLocationQuestion.syntax.status, "built");
+  assert.equal(zeroCopulaLocationQuestion.syntax.category, "QS");
+  assert.ok(zeroCopulaLocationQuestion.syntax.roles.some(role => role.role === "interrogative-adverb"));
+  assert.ok(zeroCopulaLocationQuestion.syntax.roles.some(role => role.role === "subject"));
+
   const correctedMessages = [];
   const semanticAnalyses = [];
   const responses = [];

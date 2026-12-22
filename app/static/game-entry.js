@@ -82,7 +82,8 @@
   versionedScripts.push("/static/assistant/assistant-intent-bindings.js?v=intent-bindings-1");
   versionedScripts.push("/static/assistant/assistant-discourse-handler.js?v=discourse-handler-1");
   versionedScripts.push("/static/assistant/assistant-knowledge-response-handler.js?v=knowledge-response-1");
-  versionedScripts.push("/static/assistant/assistant.js?v=knowledge-response-1");
+  versionedScripts.push("/static/assistant/assistant-conversation-turn-runtime.js?v=conversation-turn-runtime-1");
+  versionedScripts.push("/static/assistant/assistant.js?v=conversation-turn-runtime-1");
   versionedScripts.push("/static/new-world.js?v=mining-modal-continuity-1");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");
@@ -115,6 +116,7 @@
             "semanticMessage", "knowledgeService", "semanticCore", "intentDispatcher",
             "responsePlanner", "factRealizer", "responseRealizer", "conversationalResponseGenerator",
             "utterancePlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter", "createTurnController", "createActionBindings", "createDiscourseHandler", "createKnowledgeResponseHandler",
+            "createConversationTurnRuntime",
             "morphologyEngine", "syntaxParser", "gfRglAdapter", "commandExecutor"
           ];
           const missingModules = requiredModules.filter(name => !assistant[name]);

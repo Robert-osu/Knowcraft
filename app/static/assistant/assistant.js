@@ -297,190 +297,6 @@
     return threadId;
   }
 
-  function reportUnknownLexicalTokens(analysis) {
-    const lexical = analysis?.lexical || {};
-    const tokens = Array.isArray(lexical.tokens) ? lexical.tokens : [];
-    const unknownWords = [...new Set(tokens
-      .filter(token => token.unknown)
-      .map(token => String(token.surface || "").trim())
-      .filter(Boolean))];
-    if (!unknownWords.length) return;
-    console.warn("[Knowcraft] Слова отсутствуют в лексиконе:", {
-      text: String(analysis?.source?.text || ""),
-      words: unknownWords
-    });
-  }
-
-  window.addEventListener("knowcraft:assistant-semantic-analysis", event => {
-    Promise.resolve(processSemanticAnalysis(event))
-      .catch(error => {
-        console.error("[Knowcraft assistant] Semantic analysis handler failed:", error);
-        const detail = event.detail || {};
-        if (detail.requestId == null || turnController.isCurrent(detail.requestId)) {
-          respond("Не удалось завершить обработку сообщения: " + String(error?.message || error));
-        }
-      })
-      .finally(() => {
-        window.dispatchEvent(new CustomEvent("knowcraft:assistant-turn-complete", {
-          detail: { requestId: event.detail?.requestId ?? null }
-        }));
-      });
-  });
-
-  async function processSemanticAnalysis(event) {
-    const detail = event.detail || {};
-    if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
-    const analysis = detail.analysis;
-    if (!analysis || analysis.schema !== "knowcraft.semantic-analysis") return;
-    reportUnknownLexicalTokens(analysis);
-    updateDiagnostic({
-      stage: "semantic-analysis-complete",
-      semanticAnalysis: analysis,
-      answer: null
-    });
-
-    // Clarify grounded alternatives before knowledge retrieval or execution.
-    // A coverage gap alone is not ambiguity; only explicit competing readings
-    // or a recognized unresolved dialogue reference require clarification.
-    const unresolvedMeaning = analysis.message?.meaning?.unresolved || [];
-    const ambiguousReference = unresolvedMeaning.find(item => item.type === "dialogue-reference");
-    const competingRoles = unresolvedMeaning.find(item => item.type === "competing-core-role-assignments");
-    if (!analysis.causalClaim && (ambiguousReference || competingRoles)) {
-      const candidates = Array.isArray(ambiguousReference?.candidates)
-        ? ambiguousReference.candidates.filter(value => typeof value === "string" && value.trim()) : [];
-      const question = ambiguousReference
-        ? candidates.length > 1
-          ? "Уточни, пожалуйста, о чём именно ты говоришь: " + candidates.join(" или ") + "?"
-          : "Уточни, пожалуйста, на что ты ссылаешься."
-        : "Уточни, пожалуйста, кто выполняет действие и на что оно направлено.";
-      if (detail.requestId == null || turnController.isCurrent(detail.requestId)) {
-        respond(question, { act: "question", topic: analysis.message?.context?.topic || null });
-      }
-      // respond() records the completed turn as "answered". Restore the
-      // semantic decision stage afterwards so diagnostics retain the reason
-      // this turn was routed to clarification rather than knowledge retrieval.
-      updateDiagnostic({ stage: "semantic-clarification", clarification: {
-        reason: ambiguousReference ? "unresolved-dialogue-reference" : "competing-core-roles",
-        alternatives: unresolvedMeaning
-      } });
-      return;
-    }
-
-    if (analysis.causalClaim) {
-      try {
-        const storedClaim = await root.knowledgeService.recordExplicitCausalClaim(
-          analysis.causalClaim,
-          {
-            turnId: detail.requestId,
-            correctedText: analysis.source?.text || ""
-          }
-        );
-        if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
-        updateDiagnostic({
-          stage: "causal-claim-recorded",
-          causalClaimStorage: {
-            status: storedClaim?.status || "unknown",
-            verification: storedClaim?.verification || "unknown",
-            causeEvent: storedClaim?.cause_event?.name || analysis.causalClaim.causeEvent,
-            effectEvent: storedClaim?.effect_event?.name || analysis.causalClaim.effectEvent,
-            factIds: [
-              storedClaim?.cause_event?.fact_id,
-              storedClaim?.effect_event?.fact_id,
-              storedClaim?.causal_fact_id
-            ].filter(Boolean)
-          }
-        });
-        respond("Сохранила причинное утверждение в графе знаний. Оно пока неподтверждённое: я зафиксировала формулировку и связь, но не считаю причинность установленным фактом.");
-      } catch (error) {
-        console.error("[Knowcraft causal claim storage]", error);
-        root.reportDiagnosticWarning?.(error, { stage: "causal-claim-storage" });
-        updateDiagnostic({
-          stage: "causal-claim-storage-error",
-          causalClaimStorage: { status: "failed", error: String(error?.message || error) }
-        });
-        if (detail.requestId == null || turnController.isCurrent(detail.requestId)) {
-          respond("Я распознала причинное утверждение, но не смогла сохранить его в граф знаний.");
-        }
-      }
-      return;
-    }
-
-    if (analysis.intent?.action === "generate_communicative_response") {
-      try {
-        await discourseHandler.handleSemanticDiscourseResponse(analysis, detail);
-      } catch (error) {
-        console.error("[Knowcraft communicative response]", error);
-        const failure = root.reportDiagnosticFailure?.(error, {
-          stage: "communicative-response-generation"
-        }) || diagnosticReporter.describeProcessingFailure(error);
-        updateDiagnostic({
-          stage: "communicative-response-error",
-          error: failure.technicalDetails
-        });
-        if (detail.requestId == null || turnController.isCurrent(detail.requestId)) {
-          respond(failure.summary + " " + failure.userInstruction + " Код: " + failure.code + ".");
-        }
-      }
-      return;
-    }
-
-    const actionOutcomes = analysis.message?.outcomes?.actions || [];
-    if (!actionOutcomes.length && analysis.discourse?.speechAct !== "Directive") {
-      try {
-        await knowledgeResponseHandler.handleSemanticKnowledgeQuestion(analysis, detail);
-      } catch (error) {
-        console.error("[Knowcraft knowledge response pipeline]", error);
-        const failure = root.reportDiagnosticFailure?.(error, {
-          stage: latestDiagnostic.stage || "knowledge-response-pipeline"
-        }) || diagnosticReporter.describeProcessingFailure(error);
-        updateDiagnostic({
-          stage: "knowledge-response-error",
-          failedAtStage: failure.stage,
-          error: failure.technicalDetails
-        });
-        if (detail.requestId == null || turnController.isCurrent(detail.requestId)) {
-          respond(failure.summary + " " + failure.userInstruction + " Код: " + failure.code + ".");
-        }
-      }
-      return;
-    }
-
-    if (!analysis.intent) {
-      respond("Семантическое ядро не сформировало контракт намерения.");
-      updateDiagnostic({ stage: "intent-dispatch-error", intentDispatch: { route: "invalid" } });
-      return;
-    }
-
-    try {
-      const actionIntent = actionOutcomes[0]?.intent || analysis.intent;
-      const dispatch = await intentDispatcher.dispatch(actionIntent, {
-        requestId: detail.requestId ?? turnController.getRequestId(),
-        isCurrentRequest: value => turnController.isCurrent(value),
-        analysis,
-        semanticMessage: analysis.message || null
-      });
-      if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
-      if (analysis.taskResolution?.status === "ready") root.conversationMemory?.clearPendingTask?.(analysis.taskResolution.id);
-      updateDiagnostic({
-        stage: "intent-dispatched",
-        intent: analysis.intent,
-        intentDispatch: {
-          route: dispatch.route,
-          action: dispatch.action || analysis.intent.action || null,
-          handled: dispatch.handled,
-          reason: dispatch.reason || null
-        }
-      });
-    } catch (error) {
-      console.error("[Knowcraft intent dispatcher] Dispatch failed:", error);
-      updateDiagnostic({
-        stage: "intent-dispatch-error",
-        intentDispatchError: String(error?.message || error)
-      });
-      respond("Не удалось передать намерение обработчику. Подробности записаны в консоль.");
-    }
-  }
-
   window.addEventListener("knowcraft:assistant-semantic-analysis-error", event => {
     const detail = event.detail || {};
     if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
@@ -598,82 +414,6 @@
     return true;
   }
 
-  async function handleSingleQuestion(event) {
-    const receivedText = String(event.detail?.text ?? "").trim();
-    if (!receivedText) return;
-
-    const receivedAt = new Date().toISOString();
-    await root.conversationMemory?.ready;
-    diagnosticStartedAt = monotonicNow();
-    for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
-    latestDiagnostic = {
-      receivedAt: new Date().toISOString(),
-      question: null,
-      stage: "received",
-      correctedText: null,
-      corrections: [],
-      intent: null,
-      searchQuestion: null,
-      answer: null,
-      handlerInstanceId,
-      handlerInvocation: ++handlerInvocation,
-      requestId: null,
-      earlyGreetingChecked: false,
-      earlyGreetingMatched: false,
-    };
-    const currentRequest = Number.isInteger(event.detail?.requestId)
-      ? event.detail.requestId
-      : turnController.beginRequest();
-    updateDiagnostic({ requestId: currentRequest });
-
-    // Correction creates the sole canonical input for every downstream stage.
-    const correctionStartedAt = monotonicNow();
-    const correction = typeof root.correctAssistantText === "function"
-      ? await root.correctAssistantText(receivedText)
-      : { text: receivedText, corrections: [] };
-    recordStageTiming("textCorrection", correctionStartedAt);
-    if (!turnController.isCurrent(currentRequest)) return;
-    const understoodQuestion = String(correction.text ?? receivedText).trim();
-    if (!understoodQuestion) return;
-
-    // Dialogue memory also stores only the corrected canonical user turn.
-    // This keeps context retrieval aligned with the same source used by semantics.
-    root.conversationMemory?.addTurn("user", understoodQuestion);
-    recordDiagnosticTurn("user", understoodQuestion);
-
-    // The corrected utterance is the only handoff to the rebuilt pipeline.
-    // SemanticCore analyzes it and emits knowcraft:assistant-semantic-analysis;
-    // the listener below routes questions through knowledge retrieval and
-    // response planning. Keep this return to prevent a parallel legacy route.
-    updateDiagnostic({
-      stage: "corrected",
-      question: understoodQuestion,
-      correctedText: understoodQuestion,
-      corrections: correction.corrections || [],
-      handoff: "knowcraft:assistant-corrected-message"
-    });
-    const analysisCompleted = new Promise(resolve => {
-      const onComplete = completionEvent => {
-        if (completionEvent.detail?.requestId !== currentRequest) return;
-        window.removeEventListener("knowcraft:assistant-turn-complete", onComplete);
-        resolve();
-      };
-      window.addEventListener("knowcraft:assistant-turn-complete", onComplete);
-    });
-    window.dispatchEvent(new CustomEvent("knowcraft:assistant-corrected-message", {
-      detail: {
-        text: understoodQuestion,
-        corrections: correction.corrections || [],
-        requestId: currentRequest,
-        receivedAt
-      }
-    }));
-    // Keep compound-question collectors alive until the semantic route has
-    // finished producing its response for this corrected part.
-    await analysisCompleted;
-    return;
-  }
-
   const commandExecutor = root.createActionBindings({
     root,
     window,
@@ -683,62 +423,32 @@
     updateDiagnostic
   });
 
-  async function handleQuestion(event) {
-    const question = String(event.detail?.text || "").trim();
-    if (!question) return;
-    window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: true } }));
-    const parts = root.splitCompoundQuestions?.(question) || [question];
-    if (parts.length < 2) return handleSingleQuestion(event);
-
-    const currentRequest = turnController.beginRequest();
-    await root.conversationMemory?.ready;
-    // Each part is recorded after correction by handleSingleQuestion().
-    // Do not persist the uncorrected compound source as a parallel input.
-    latestDiagnostic = {
-      receivedAt: new Date().toISOString(),
-      question,
-      stage: "compound-question",
-      compoundParts: parts
-    };
-    const answers = [];
-
-    for (let index = 0; index < parts.length; index += 1) {
-      if (!turnController.isCurrent(currentRequest)) return;
-      const collector = { requestId: currentRequest, answers: [] };
-      turnController.setResponseCollector(collector);
-      try {
-        await handleSingleQuestion({
-          detail: { text: parts[index], compoundPart: true, requestId: currentRequest }
-        });
-      } finally {
-        turnController.clearResponseCollector(collector);
-      }
-      const answer = collector.answers.filter(Boolean).join(" ");
-      answers.push(answer || "Не удалось получить ответ на этот вопрос.");
-    }
-
-    if (!turnController.isCurrent(currentRequest)) return;
-    const combined = answers.map((answer, index) => (index + 1) + ". " + answer).join("\n\n");
-    respond(combined);
-  }
-
-  window.addEventListener("knowcraft:assistant-query", event => {
-    handleQuestion(event)
-      .catch(error => {
-        console.error("[Knowcraft assistant] Unhandled dialogue error:", error);
-        const failure = root.reportDiagnosticFailure?.(error, { stage: "dialogue-dispatch" })
-          || diagnosticReporter.describeProcessingFailure(error, { stage: "dialogue-dispatch" });
-        respond(failure.summary + " " + failure.userInstruction + " Код: " + failure.code + ".");
-      })
-      .finally(() => {
-        // The thinking indicator belongs to the whole incoming turn, not to
-        // individual response branches. Always release it, including silent
-        // learning turns, compound-question collectors and early returns.
-        window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", {
-          detail: { thinking: false }
-        }));
-      });
+  root.createConversationTurnRuntime({
+    root,
+    window,
+    turnController,
+    respond,
+    updateDiagnostic,
+    diagnosticReporter,
+    verificationDialogue,
+    intentDispatcher,
+    discourseHandler,
+    knowledgeResponseHandler,
+    monotonicNow,
+    recordStageTiming,
+    recordDiagnosticTurn,
+    diagnostics: {
+      get latestDiagnostic() { return latestDiagnostic; },
+      set latestDiagnostic(value) { latestDiagnostic = value; },
+      get diagnosticStartedAt() { return diagnosticStartedAt; },
+      set diagnosticStartedAt(value) { diagnosticStartedAt = value; },
+      get handlerInvocation() { return handlerInvocation; },
+      set handlerInvocation(value) { handlerInvocation = value; },
+      diagnosticTimings
+    },
+    handlerInstanceId
   });
+
   root.ready = true;
 
   // Warm the semantic index during browser idle time, before the first question.

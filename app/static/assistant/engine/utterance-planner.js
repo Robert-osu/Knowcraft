@@ -85,6 +85,33 @@
           if (adjective?.entry?.partOfSpeech !== "adjective") return null;
           modifiers.push(grammar.mkA(adjective.entry.lemma));
         }
+        if (Array.isArray(descriptor.purpose?.phrase) && descriptor.purpose.phrase.length) {
+          const modifierParts = (descriptor.modifiers || []).map(modifier => ({
+            lemma: modifier.lemma || modifier,
+            partOfSpeech: modifier.partOfSpeech || "adjective",
+            agreeWith: (descriptor.modifiers || []).length
+          }));
+          const phraseParts = [
+            ...modifierParts,
+            {
+              lemma: entry.lemma,
+              partOfSpeech: "noun",
+              features: {
+                case: "nominative",
+                number: descriptor.number || concept.number || "singular"
+              }
+            },
+            { lemma: descriptor.purpose.preposition || "для", partOfSpeech: "other" },
+            ...descriptor.purpose.phrase
+          ];
+          const phrase = await morphology.realizePhrase?.(phraseParts);
+          if (!phrase) return null;
+          return fallbackNP(phrase, grammaticalCase, concept.agreement || {
+            person: 3,
+            number: descriptor.number || "singular",
+            gender: entry.gender || "masculine"
+          });
+        }
         const cn = grammar.mkCN(head, modifiers);
         return grammar.mkNP(cn, {
           grammaticalCase,

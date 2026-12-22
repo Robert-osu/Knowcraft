@@ -767,6 +767,25 @@ test("Комплекс проводит последовательный диа�
   assert.deepEqual(JSON.parse(JSON.stringify(submittedTasks[0].args)), { types: ["crystal"] });
   assert.equal(commandExecutor.hasActiveTask(), true,
     "исполнитель должен отслеживать принятую задачу");
+  // A runtime task may exist even when this executor did not create it.
+  // Invalid input must still be rejected, not acknowledged as "already active".
+  const untrackedExecutor = root.commandExecutor.create();
+  let untrackedCancellationCount = 0;
+  const untrackedGameAgent = {
+    async cancel() { untrackedCancellationCount += 1; },
+    submitTask() { throw new Error("invalid request must not be submitted"); },
+    getStatus() { return { activeTask: { id: "external-task", action: "mine" } }; }
+  };
+  const invalidDuringExternalMining = await untrackedExecutor.execute({
+    action: "mine", args: { types: ["plasma"] }
+  }, untrackedGameAgent, 103, commandContext);
+  assert.deepEqual(JSON.parse(JSON.stringify(invalidDuringExternalMining)), {
+    accepted: false, reason: "invalid-mining-resource-types"
+  });
+  assert.equal(untrackedCancellationCount, 0,
+    "невалидный запрос не должен менять внешнюю активную задачу");
+  untrackedExecutor.destroy();
+
   commandExecutor.destroy();
 
   console.log("[AUTONOMY_AUDIT] " + JSON.stringify(autonomyAuditSummary));

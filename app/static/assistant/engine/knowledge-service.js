@@ -3156,7 +3156,7 @@
     if (plan.type === "verified-entry") {
       if (result.entry?.verification?.status !== "verified"
         || result.entry.id !== plan.sourceEntryId) return null;
-      const realized = await buildFactAnswer(question, result.entry);
+      const realized = await buildFactAnswer(question, result.entry, knowledge);
       if (!realized?.text) return null;
       const validation = validateGeneratedAnswer(realized, knowledge, result.entry);
       if (!validation.valid) return null;

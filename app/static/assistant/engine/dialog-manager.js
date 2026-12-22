@@ -16,22 +16,6 @@
     return !/^(?:о чем|про что|почему|зачем|как|подробнее|а подробнее|что дальше|а дальше|и что|а если)$/.test(text);
   }
 
-  function buildConversationSummary() {
-    const summary = root.conversationMemory?.getSummary?.();
-    if (!summary) return "Пока мне нечего пересказать: в этой сессии ещё нет сохранённой истории разговора.";
-    const messages = (summary.userMessages || []).filter(isSubstantiveConversationMessage);
-    if (!messages.length) {
-      return "Мы ещё не успели ничего обсудить. Можем поговорить о подтверждённых механиках Knowcraft — например, о перемещении, добыче или сканировании. Или выбрать любую другую тему. О чём тебе хотелось бы поговорить?";
-    }
-    const excerpts = messages.slice(-4).map(value => {
-      const text = String(value).replace(/\s+/g, " ").trim();
-      return text.length > 150 ? text.slice(0, 147) + "…" : text;
-    });
-    let answer = "Ты говорил о следующем: " + excerpts.join("; ") + ".";
-    if (summary.topic) answer += " По истории диалога последняя тема — " + summary.topic + ".";
-    return answer;
-  }
-
   function isAssistantCapabilitiesRequest(question) {
     const phrase = String(question || "").toLocaleLowerCase("ru")
       .replace(/ё/g, "е")
@@ -62,18 +46,12 @@
     }
   }
 
-  // Legacy canned replies are disabled. The semantic response pipeline must
-  // construct and realize a response instead of selecting a stored string.
-  function buildAssistantCapabilitiesAnswer() { return null; }
-  function handleSmallTalk() { return false; }
+  // This module classifies dialogue context only. It does not produce replies.
 
   root.dialogManager = Object.freeze({
     isConversationSummaryRequest,
     isSubstantiveConversationMessage,
-    buildConversationSummary,
     isAssistantCapabilitiesRequest,
-    matchesAssistantCapabilitiesRequest,
-    buildAssistantCapabilitiesAnswer,
-    handleSmallTalk
+    matchesAssistantCapabilitiesRequest
   });
 })();

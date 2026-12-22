@@ -7,7 +7,7 @@
     ["compound-query", "engine/compound-query.js?v=compound-query-6", "language"],
     ["morphology-engine", "engine/morphology-engine.js?v=lexicon-93", "language"],
     ["russian-grammar-names", "engine/grammar/russian-names.js?v=russian-names-1", "grammar"],
-    ["russian-grammar-numerals", "engine/grammar/russian-numerals.js?v=russian-numerals-1", "grammar"],
+    ["russian-grammar-numerals", "engine/grammar/russian-numerals.js?v=russian-numerals-2", "grammar"],
     ["russian-grammar", "engine/russian-grammar.js?v=causal-valency-5", "grammar"],
     ["syntax-generator", "engine/syntax-generator.js?v=syntax-generator-49", "grammar"],
     ["utterance-planner", "engine/utterance-planner.js?v=dialogue-context-1", "dialogue"],

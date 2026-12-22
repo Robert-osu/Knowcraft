@@ -80,7 +80,11 @@ test("a card pair has one shared incoming edge and both cards share its level", 
   assert.equal(getNodeLevels(graph).get("round-a"), 1);
   assert.equal(getNodeLevels(graph).get("round-b"), 1);
   connectNodes(graph, "round-a", "round-c");
+  connectNodes(graph, "round-b", "round-c");
+  assert.equal(graph.edges.filter(edge => edge.to === "round-c").length, 2);
+  assert.throws(() => connectNodes(graph, "round-a", pairId), { code: "pair_self_connection" });
   assert.throws(() => connectNodes(graph, "round-b", "square-a"), { code: "cross_branch" });
+  assert.equal(getNodeLevels(graph).get("round-c"), 2);
   assert.equal(validateGraph(graph).valid, true);
 });
 

@@ -394,7 +394,8 @@
         && typeof item.inferenceType === "string" && item.inferenceType.trim()
         && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
         && item.basisFactIds.every(id => provenance.includes(id))
-        && (!item.ruleFactId || provenance.includes(item.ruleFactId))
+        && (!item.ruleFactId || (provenance.includes(item.ruleFactId)
+          && item.basisFactIds.includes(item.ruleFactId)))
         && (!item.derivedFactId || !provenance.includes(item.derivedFactId)));
     const hasHypotheses = validHypotheses.length > 0;
     const validConflicts = (Array.isArray(answerPlan.conflicts) ? answerPlan.conflicts : [])

@@ -1,80 +1,328 @@
+import {
+  BRANCHES, ROOT_NODE_ID, createInitialGraph, createNode, connectNodes,
+  removeNode, removeEdge, getNodeLevels, validateGraph, GraphModelError,
+} from "./evolution-graph-model.js";
+
 (() => {
   "use strict";
 
-  const viewport = document.getElementById("graph-viewport");
-  const scene = document.getElementById("graph-scene");
-  const zoomValue = document.getElementById("zoom-value");
-  const zoomIn = document.getElementById("zoom-in");
-  const zoomOut = document.getElementById("zoom-out");
-  const zoomReset = document.getElementById("zoom-reset");
-  const fullscreen = document.getElementById("fullscreen");
+  const $ = (id) => document.getElementById(id);
+  const viewport = $("graph-viewport");
+  const scene = $("graph-scene");
+  const nodeLayer = $("graph-nodes");
+  const connectorLayer = $("graph-connectors");
+  const zoomValue = $("zoom-value");
+  const properties = $("properties-content");
+  const status = $("save-status");
+  const addButton = $("add-node");
+  const addMenu = $("add-menu");
+  const createDialog = $("create-dialog");
+  const createForm = $("create-form");
 
-  let scale = 1;
-  let offsetX = 0;
-  let offsetY = 0;
-  let pointer = null;
+  let graph = createInitialGraph();
+  let selectedId = null;
+  let pendingCreate = null;
+  let scale = 1, offsetX = 0, offsetY = 0;
+  let panPointer = null;
+  let connectionPointer = null;
+  let layout = new Map();
+  let pairCounter = 0;
 
-  function renderTransform() {
-    scene.style.transform =
-      `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px)) scale(${scale})`;
+  const makeId = () => `node-${crypto.randomUUID()}`;
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+
+  function markChanged() {
+    status.textContent = "Есть несохранённые изменения";
+    $("save-graph").disabled = true;
+  }
+
+  function transform() {
+    scene.style.transform = `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px)) scale(${scale})`;
     zoomValue.textContent = `${Math.round(scale * 100)}%`;
   }
+  function setZoom(value) {
+    scale = Math.max(.45, Math.min(1.8, value));
+    transform();
+  }
+  $("zoom-in").addEventListener("click", () => setZoom(scale + .1));
+  $("zoom-out").addEventListener("click", () => setZoom(scale - .1));
+  $("zoom-reset").addEventListener("click", () => { scale = 1; offsetX = 0; offsetY = 0; transform(); });
 
-  function setZoom(nextScale) {
-    scale = Math.max(0.55, Math.min(1.8, nextScale));
-    renderTransform();
+  function groupNodes(nodes) {
+    const groups = new Map();
+    for (const node of nodes) {
+      const key = node.pairId || node.id;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(node);
+    }
+    return [...groups.values()];
   }
 
-  zoomIn.addEventListener("click", () => setZoom(scale + 0.1));
-  zoomOut.addEventListener("click", () => setZoom(scale - 0.1));
-  zoomReset.addEventListener("click", () => {
-    scale = 1;
-    offsetX = 0;
-    offsetY = 0;
-    renderTransform();
+  function computeLayout() {
+    const levels = getNodeLevels(graph);
+    layout = new Map();
+    let maxLevel = 0;
+    for (const branch of ["round", "square"]) {
+      const nodes = graph.nodes.filter(node => node.branch === branch);
+      const byLevel = new Map();
+      for (const node of nodes) {
+        const level = levels.get(node.id) ?? 1;
+        maxLevel = Math.max(maxLevel, level);
+        if (!byLevel.has(level)) byLevel.set(level, []);
+        byLevel.get(level).push(node);
+      }
+      for (const [level, levelNodes] of byLevel) {
+        const groups = groupNodes(levelNodes);
+        const center = branch === "round" ? 300 : 900;
+        const width = 500;
+        const step = width / (groups.length + 1);
+        groups.forEach((group, index) => {
+          const groupX = center - width / 2 + step * (index + 1);
+          if (group.length > 1) {
+            const ordered = [...group].sort((a, b) => (a.pairSlot ?? 0) - (b.pairSlot ?? 0));
+            ordered.forEach((node, slot) => layout.set(node.id, {
+              x: groupX + (slot === 0 ? -112 : 112), y: 205 + (level - 1) * 180, level,
+            }));
+          } else {
+            layout.set(group[0].id, { x: groupX, y: 205 + (level - 1) * 180, level });
+          }
+        });
+      }
+    }
+    scene.style.height = `${Math.max(520, 310 + maxLevel * 180)}px`;
+    connectorLayer.setAttribute("viewBox", `0 0 1200 ${Math.max(520, 310 + maxLevel * 180)}`);
+  }
+
+  function nodeMarkup(node) {
+    const isConditional = node.type === "conditional";
+    const branchClass = node.branch === "round" ? "round-node" : "square-node";
+    const title = node.title || (isConditional ? "Условие не задано" : "Пустой слот карточки");
+    if (isConditional) {
+      return `<article class="graph-node conditional-node ${branchClass}${selectedId === node.id ? " is-selected" : ""}" data-node-id="${esc(node.id)}">
+        <button class="node-main" type="button"><span class="node-type">УСЛОВИЕ</span><strong>${esc(title)}</strong><small>${esc(node.condition || "Условие не задано")}</small></button>
+        <button class="connection-handle" type="button" aria-label="Начать связь от узла"></button>
+      </article>`;
+    }
+    return `<article class="graph-node card-node ${branchClass}${selectedId === node.id ? " is-selected" : ""}" data-node-id="${esc(node.id)}">
+      <button class="node-main" type="button"><span class="node-type">КАРТОЧКА ${node.pairId ? "· ПАРА" : ""}</span><strong>${esc(title)}</strong><small>${esc(node.description || "Карточка ещё не выбрана")}</small></button>
+      <button class="connection-handle" type="button" aria-label="Начать связь от узла"></button>
+    </article>`;
+  }
+
+  function renderEdges() {
+    const paths = [];
+    for (const edge of graph.edges) {
+      const source = edge.from === ROOT_NODE_ID ? { x: 600, y: 94 } : layout.get(edge.from);
+      const target = layout.get(edge.to);
+      if (!source || !target) continue;
+      const sx = source.x, sy = edge.from === ROOT_NODE_ID ? source.y : source.y + 65;
+      const tx = target.x, ty = target.y - 65;
+      const mid = sy + Math.max(35, (ty - sy) / 2);
+      paths.push(`<path class="graph-edge" d="M ${sx} ${sy} V ${mid} H ${tx} V ${ty}" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}"></path>`);
+    }
+    if (connectionPointer) {
+      const source = connectionPointer.from === ROOT_NODE_ID ? { x: 600, y: 94 } : layout.get(connectionPointer.from);
+      if (source) {
+        const sy = connectionPointer.from === ROOT_NODE_ID ? source.y : source.y + 65;
+        paths.push(`<path class="graph-edge is-drawing" d="M ${source.x} ${sy} L ${connectionPointer.x} ${connectionPointer.y}"></path>`);
+      }
+    }
+    connectorLayer.innerHTML = paths.join("");
+  }
+
+  function renderProperties() {
+    const node = graph.nodes.find(item => item.id === selectedId);
+    if (!node) {
+      properties.innerHTML = `<div class="properties-empty"><span class="empty-icon">◇</span><strong>Ничего не выбрано</strong><p>Выберите узел на холсте, чтобы посмотреть и изменить его свойства.</p></div>`;
+      return;
+    }
+    const incoming = graph.edges.filter(edge => edge.to === node.id);
+    const outgoing = graph.edges.filter(edge => edge.from === node.id);
+    properties.innerHTML = `<div class="property-form">
+      <span class="property-branch ${node.branch}">${BRANCHES[node.branch].label}</span>
+      <label for="node-title">Название</label>
+      <input id="node-title" value="${esc(node.title)}" placeholder="${node.type === "card" ? "Название карточки" : "Название условия"}">
+      ${node.type === "conditional" ? `<label for="node-condition">Условие</label><textarea id="node-condition" rows="4" placeholder="Опишите условие перехода">${esc(node.condition)}</textarea>` : ""}
+      <div class="connection-summary"><strong>Связи</strong><span>Входящие: ${incoming.length}</span><span>Исходящие: ${outgoing.length}</span></div>
+      <button class="toolbar-button danger-button" id="delete-node" type="button">Удалить узел</button>
+    </div>`;
+    $("node-title").addEventListener("change", event => { node.title = event.target.value; markChanged(); render(); });
+    if (node.type === "conditional") $("node-condition").addEventListener("change", event => { node.condition = event.target.value; markChanged(); });
+    $("delete-node").addEventListener("click", () => {
+      if (!confirm("Удалить узел и все его связи?")) return;
+      removeNode(graph, node.id);
+      selectedId = null;
+      markChanged();
+      render();
+    });
+  }
+
+  function render() {
+    computeLayout();
+    nodeLayer.innerHTML = graph.nodes.map(node => {
+      const pos = layout.get(node.id);
+      return `<div class="positioned-node" style="left:${pos.x}px;top:${pos.y}px">${nodeMarkup(node)}</div>`;
+    }).join("");
+    renderEdges();
+    renderProperties();
+    $("canvas-footnote").textContent = graph.nodes.length
+      ? `Узлов: ${graph.nodes.length}. Перетяните порт снизу узла на другой узел, чтобы соединить их.`
+      : "Граф пуст. Добавьте пару карточек или условный узел.";
+    $("check-graph").disabled = false;
+    addButton.disabled = false;
+  }
+
+  function createPair(branch) {
+    const pairId = `pair-${++pairCounter}`;
+    for (let slot = 0; slot < 2; slot++) {
+      const node = createNode(graph, { id: makeId(), type: "card", branch, title: "" });
+      node.pairId = pairId;
+      node.pairSlot = slot;
+    }
+  }
+  function createConditional(branch) {
+    createNode(graph, { id: makeId(), type: "conditional", branch, title: "", condition: "" });
+  }
+
+  addButton.addEventListener("click", () => {
+    const open = addMenu.hidden;
+    addMenu.hidden = !open;
+    addButton.setAttribute("aria-expanded", String(open));
+  });
+  addMenu.addEventListener("click", event => {
+    const action = event.target.closest("[data-create]")?.dataset.create;
+    if (!action) return;
+    pendingCreate = action;
+    $("create-dialog-title").textContent = action === "pair" ? "Создать пару карточек" : "Создать условный узел";
+    addMenu.hidden = true;
+    addButton.setAttribute("aria-expanded", "false");
+    createDialog.showModal();
+  });
+  createForm.addEventListener("submit", event => {
+    if (event.submitter?.value !== "create") return;
+    event.preventDefault();
+    const branch = $("create-branch").value;
+    if (pendingCreate === "pair") createPair(branch);
+    else createConditional(branch);
+    selectedId = null;
+    createDialog.close();
+    markChanged();
+    render();
   });
 
+  nodeLayer.addEventListener("click", event => {
+    if (event.target.closest(".connection-handle")) return;
+    const node = event.target.closest("[data-node-id]");
+    if (!node) return;
+    selectedId = node.dataset.nodeId;
+    render();
+  });
+
+  function scenePoint(event) {
+    const rect = scene.getBoundingClientRect();
+    return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
+  }
   viewport.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || event.target.closest("button, a")) return;
-    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: offsetX, oy: offsetY };
+    const handle = event.target.closest(".connection-handle");
+    if (handle) {
+      event.preventDefault();
+      const owner = handle.closest("[data-node-id]");
+      connectionPointer = { id: event.pointerId, from: owner?.dataset.nodeId || ROOT_NODE_ID, ...scenePoint(event) };
+      viewport.setPointerCapture(event.pointerId);
+      renderEdges();
+      return;
+    }
+    if (event.button !== 0 || event.target.closest("button, a, input, textarea, select")) return;
+    panPointer = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: offsetX, oy: offsetY };
     viewport.setPointerCapture(event.pointerId);
     viewport.classList.add("is-panning");
   });
-
   viewport.addEventListener("pointermove", event => {
-    if (!pointer || pointer.id !== event.pointerId) return;
-    offsetX = pointer.ox + event.clientX - pointer.x;
-    offsetY = pointer.oy + event.clientY - pointer.y;
-    renderTransform();
+    if (connectionPointer?.id === event.pointerId) {
+      Object.assign(connectionPointer, scenePoint(event));
+      renderEdges();
+    } else if (panPointer?.id === event.pointerId) {
+      offsetX = panPointer.ox + event.clientX - panPointer.x;
+      offsetY = panPointer.oy + event.clientY - panPointer.y;
+      transform();
+    }
   });
-
-  function stopPan(event) {
-    if (!pointer || (event && pointer.id !== event.pointerId)) return;
-    pointer = null;
-    viewport.classList.remove("is-panning");
+  function stopPointer(event) {
+    if (connectionPointer?.id === event.pointerId) {
+      const sourceId = connectionPointer.from;
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-node-id]");
+      connectionPointer = null;
+      if (target && target.dataset.nodeId !== ROOT_NODE_ID) {
+        try {
+          connectNodes(graph, sourceId, target.dataset.nodeId);
+          markChanged();
+        } catch (error) {
+          alert(error instanceof GraphModelError ? error.message : "Не удалось создать связь.");
+        }
+      }
+      render();
+    }
+    if (panPointer?.id === event.pointerId) {
+      panPointer = null;
+      viewport.classList.remove("is-panning");
+    }
   }
-  viewport.addEventListener("pointerup", stopPan);
-  viewport.addEventListener("pointercancel", stopPan);
-  viewport.addEventListener("lostpointercapture", stopPan);
-
+  viewport.addEventListener("pointerup", stopPointer);
+  viewport.addEventListener("pointercancel", stopPointer);
+  viewport.addEventListener("lostpointercapture", event => {
+    if (connectionPointer?.id === event.pointerId) { connectionPointer = null; renderEdges(); }
+    if (panPointer?.id === event.pointerId) { panPointer = null; viewport.classList.remove("is-panning"); }
+  });
   viewport.addEventListener("wheel", event => {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
-    setZoom(scale + (event.deltaY < 0 ? 0.06 : -0.06));
+    setZoom(scale + (event.deltaY < 0 ? .06 : -.06));
   }, { passive: false });
 
-  fullscreen.addEventListener("click", async () => {
+  connectorLayer.addEventListener("click", event => {
+    const path = event.target.closest("[data-from][data-to]");
+    if (!path) return;
+    if (!confirm("Удалить эту связь?")) return;
+    removeEdge(graph, path.dataset.from, path.dataset.to);
+    markChanged();
+    render();
+  });
+
+  $("check-graph").addEventListener("click", () => {
+    const result = validateGraph(graph);
+    const issues = [...result.errors];
+    for (const node of graph.nodes) {
+      if (!graph.edges.some(edge => edge.to === node.id) && !graph.edges.some(edge => edge.from === node.id && edge.from !== ROOT_NODE_ID)) {
+        issues.push({ code: "unreachable", nodeId: node.id });
+      }
+      if (node.type === "conditional" && !node.condition.trim()) issues.push({ code: "missing_condition", nodeId: node.id });
+    }
+    const pairs = new Map();
+    for (const node of graph.nodes.filter(item => item.pairId)) pairs.set(node.pairId, (pairs.get(node.pairId) || 0) + 1);
+    for (const [pairId, count] of pairs) if (count !== 2) issues.push({ code: "incomplete_pair", pairId });
+    if (!issues.length) alert("Проверка завершена: ошибок не обнаружено.");
+    else alert("Проверка завершена. Найдено замечаний: " + issues.length + "\n" + issues.map(item => item.code).join("\n"));
+  });
+
+  $("fullscreen").addEventListener("click", async () => {
     try {
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
       else await document.exitFullscreen();
-    } catch (error) {
-      console.error("[Evolution graph] Fullscreen request failed:", error);
+    } catch (error) { console.error("[Evolution graph] Fullscreen request failed:", error); }
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") event.preventDefault();
+  });
+  document.addEventListener("click", event => {
+    if (!event.target.closest(".add-menu-wrap")) {
+      addMenu.hidden = true;
+      addButton.setAttribute("aria-expanded", "false");
     }
   });
 
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  });
-
-  renderTransform();
+  transform();
+  render();
 })();

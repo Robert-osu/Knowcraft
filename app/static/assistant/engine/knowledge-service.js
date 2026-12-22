@@ -3136,6 +3136,51 @@
           };
         }
       }
+      const thought = communicativePlan?.content?.thought;
+      const discourse = communicativePlan?.content?.discoursePlan;
+      const thoughtParts = Array.isArray(thought?.parts) ? thought.parts : [];
+      const discourseSegments = Array.isArray(discourse?.segments) ? discourse.segments : [];
+      const expectedThoughtFactIds = [...new Set(thoughtParts.flatMap(part =>
+        Array.isArray(part.factIds) ? part.factIds : []
+      ))];
+      if (thought?.status === "fact-grounded"
+        && thoughtParts.length > 0
+        && discourseSegments.length === thoughtParts.length
+        && expectedThoughtFactIds.length > 0
+        && expectedThoughtFactIds.every(id =>
+          communicativePlan.grounding?.factIds?.includes(id))
+        && communicativePlan.grounding?.status === "verified"
+        && communicativePlan.contextPolicy?.mayPresentAsFact === true
+        && thoughtParts.every(part => part.epistemicStatus === "verified")) {
+        const independentFactPlan = {
+          ...communicativePlan,
+          content: {
+            ...communicativePlan.content,
+            propositionTree: null
+          }
+        };
+        const independentRealization = await root.utterancePlanner?.realizeCommunicativePlan?.(
+          independentFactPlan
+        );
+        const realizedFactIds = Array.isArray(independentRealization?.validation?.factIds)
+          ? [...new Set(independentRealization.validation.factIds)] : [];
+        if (independentRealization?.text
+          && realizedFactIds.length === expectedThoughtFactIds.length
+          && expectedThoughtFactIds.every(id => realizedFactIds.includes(id))) {
+          return {
+            ...independentRealization,
+            generationMethod: "post-plan-gf-rgl-independent-thought-realization",
+            questionType: answer.questionType || "logical-proof",
+            factProvenance: expectedThoughtFactIds,
+            answerPlan: { ...plan, deferredRealization: false },
+            validation: {
+              status: "verified",
+              reason: "independent-verified-facts-realized-without-asserting-unproven-logical-relations",
+              checkedAssertions: expectedThoughtFactIds.length
+            }
+          };
+        }
+      }
       const realized = await root.responseRealizer?.realizeLogicalProof(
         plan.proofTree,
         realizeLogicAtom,

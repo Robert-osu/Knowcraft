@@ -1,5 +1,5 @@
 {
-  "version": 11,
+  "version": 12,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -373,6 +373,36 @@
           "imperative": {
             "singular": "перемещайся",
             "plural": "перемещайтесь"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "двигать",
+      "category": "movement",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "case": "accusative"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "двигаю",
+            "present3sg": "двигает",
+            "conjugation": "I",
+            "pastStem": "двига",
+            "imperativeStem": "двигай"
+          },
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "двигай",
+            "plural": "двигайте"
           }
         }
       }

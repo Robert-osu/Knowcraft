@@ -543,6 +543,14 @@ test("Комплекс проводит последовательный диа�
   assert.ok(derivedMeasurementPlan.content.thought.parts.every(
     part => part.epistemicStatus === "inferred"
   ));
+  assert.equal(derivedMeasurementPlan.content.thought.inferences[0].status, "derived");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(derivedMeasurementPlan.content.thought.inferences[0].basisFactIds)),
+    [
+      "robot-derived-measurement-entry:numericProperties:base",
+      "robot-derived-measurement-entry:numericProperties:extra"
+    ]
+  );
   const derivedMeasurementRealization = await root.knowledgeService.realizePlannedAnswer({
     entry: derivedMeasurementEntry,
     knowledgeAnswer: derivedMeasurementAnswer

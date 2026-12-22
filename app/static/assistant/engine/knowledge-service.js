@@ -2486,6 +2486,8 @@
         const subject = conflictFacts[0]?.subject || null;
         const claims = conflictFacts.map(fact => ({
           factId: fact.id,
+          source: fact.source || fact.provenance || null,
+          sourceEntryId: fact.sourceEntryId || fact.source_entry_id || fact.source?.entryId || null,
           proposition: {
             kind: "relation-proposition",
             predicate: fact.predicate,

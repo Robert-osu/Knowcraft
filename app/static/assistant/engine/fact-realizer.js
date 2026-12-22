@@ -883,6 +883,44 @@
   }
 
 
+  function selectLiveWorldQuantityPropositions(question, snapshot) {
+    if (!snapshot?.ready) return null;
+    const q = normalize(question);
+    if (!/(?:^|\\s)сколько(?:\\s|$)/u.test(q)) return null;
+    const wantsRock = /(?:^|\\s)(?:скал|камн)\\p{L}*/u.test(q);
+    const wantsCrystal = /(?:^|\\s)кристалл\\p{L}*/u.test(q);
+    const includeBoth = !wantsRock && !wantsCrystal;
+    const counts = snapshot.counts || {};
+    const selected = [];
+    if (wantsRock || includeBoth) {
+      if (!Number.isSafeInteger(counts.rocks) || counts.rocks < 0) return null;
+      selected.push({ key: "rocks", lemma: "скала", value: counts.rocks });
+    }
+    if (wantsCrystal || includeBoth) {
+      if (!Number.isSafeInteger(counts.crystals) || counts.crystals < 0) return null;
+      selected.push({ key: "crystals", lemma: "кристалл", value: counts.crystals });
+    }
+    if (!selected.length) return null;
+    const revision = snapshot.mapRevision == null ? "current" : String(snapshot.mapRevision);
+    const propositions = selected.map(item => ({
+      kind: "quantity-proposition",
+      lemma: item.lemma,
+      value: item.value,
+      factId: "runtime:world:" + revision + ":" + item.key
+    }));
+    return {
+      kind: "live-world-quantity-selection",
+      snapshotRevision: snapshot.mapRevision ?? null,
+      source: {
+        channel: "game-data",
+        kind: "observation",
+        id: "KnowcraftGameAgent.getVisibleResources"
+      },
+      factIds: propositions.map(item => item.factId),
+      propositions
+    };
+  }
+
   async function buildLiveWorldAnswer(question, snapshot) {
     const q = normalize(question);
     if (!snapshot?.ready) {
@@ -1010,6 +1048,7 @@
     selectVerifiedEntryPropositions,
     buildKnowledgePartsAnswer,
     buildLiveWorldAnswer,
+    selectLiveWorldQuantityPropositions,
     buildUnverifiedCandidate,
     frameEpistemicClaim,
     realizePhrase

@@ -511,6 +511,9 @@ test("Комплекс проводит последовательный диа�
   ));
   assert.match(ambiguousReference.response, /уточни|именно|или/iu);
   assert.equal(root.getDiagnosticReport().includes("Этап: semantic-clarification"), true);
+  // Verify the clarification entered dialogue memory before later context
+  // probes deliberately append a separate assistant turn.
+  assert.equal(root.conversationMemory.getContext().lastAssistant.text, ambiguousReference.response);
 
   // Check contextual speech acts against the dialogue already accumulated.
   // These probes use the real semantic-core and current conversation memory.
@@ -535,7 +538,7 @@ test("Комплекс проводит последовательный диа�
 
   const finalDialogue = root.conversationMemory.getContext();
   assert.equal(finalDialogue.lastUserMessage, "А он?");
-  assert.equal(finalDialogue.lastAssistant.text, ambiguousReference.response);
+  assert.equal(finalDialogue.lastAssistant.text, "Обсудим игровой мир Knowcraft.");
   assert.ok(finalDialogue.recent.filter(turn => turn.role === "user").length >= 8);
   assert.ok(finalDialogue.recent.filter(turn => turn.role === "assistant").length >= 8);
   assert.deepEqual(completionIds, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);

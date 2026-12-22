@@ -360,6 +360,7 @@ test("Комплекс проводит последовательный диа�
     const previousResponseCount = responses.length;
     const previousCorrectedCount = correctedMessages.length;
     const previousParserCalls = parserCalls;
+    const previousRetrievalCount = retrievalResults.length;
     const previousAssistantResponse = root.conversationMemory.getContext().lastAssistant?.text || null;
     window.dispatchEvent(new TestCustomEvent("knowcraft:assistant-query", {
       detail: { text }
@@ -394,7 +395,9 @@ test("Комплекс проводит последовательный диа�
       analysis: semanticAnalyses.at(-1),
       response: responses.at(-1),
       corrected: correctedMessages.at(-1),
-      retrieval: retrievalResults.at(-1) || null
+      retrieval: retrievalResults.at(-1) || null,
+      retrievalCallCount: retrievalResults.length - previousRetrievalCount,
+      diagnostic: root.getDiagnosticReport()
     };
   }
 
@@ -407,7 +410,17 @@ test("Комплекс проводит последовательный диа�
     || null;
   assert.equal(roleQuestion.analysis.discourse.speechAct, "Question");
   assert.equal(roleQuestion.analysis.intent.action, "retrieve_knowledge");
-  assert.equal(retrievedEntryId(roleQuestion), "assistant-role");
+  assert.equal(retrievedEntryId(roleQuestion), "assistant-role", JSON.stringify({
+    retrievalCallCount: roleQuestion.retrievalCallCount,
+    retrieval: roleQuestion.retrieval ? {
+      method: roleQuestion.retrieval.method || null,
+      entryId: roleQuestion.retrieval.entry?.id || null,
+      knowledgeAnswer: roleQuestion.retrieval.knowledgeAnswer || null,
+      knowledgeEvidence: roleQuestion.retrieval.knowledgeEvidence || null
+    } : null,
+    actionOutcomes: roleQuestion.analysis.message?.outcomes?.actions || [],
+    diagnostic: roleQuestion.diagnostic
+  }, null, 2));
   assert.equal(roleQuestion.retrieval?.knowledgeEvidence?.decision, "answer");
   assert.ok(roleQuestion.response.trim().length > 0);
 

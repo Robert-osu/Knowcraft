@@ -144,9 +144,11 @@ export function getNodeLevels(graph) {
     .filter((node) => indegree.get(node.id) === 0)
     .map((node) => node.id)];
   const distances = new Map([[ROOT_NODE_ID, 0]]);
+  const processed = new Set();
 
   for (let index = 0; index < queue.length; index += 1) {
     const current = queue[index];
+    processed.add(current);
     const currentLevel = distances.get(current) ?? null;
     for (const targetId of outgoing.get(current) || []) {
       if (currentLevel !== null) {
@@ -161,7 +163,9 @@ export function getNodeLevels(graph) {
   }
 
   for (const node of graph.nodes) {
-    if (distances.has(node.id)) levels.set(node.id, distances.get(node.id));
+    if (processed.has(node.id) && distances.has(node.id)) {
+      levels.set(node.id, distances.get(node.id));
+    }
   }
   return levels;
 }

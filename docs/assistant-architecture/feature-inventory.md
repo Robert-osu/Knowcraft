@@ -9,7 +9,7 @@
 | IN-01 | Коррекция и нормализация ввода | `typo-correction`, словари коррекции | Исправленный текст как единственный канонический вход; устойчивость к опечаткам; готовность словарей |
 | IN-02 | Составные сообщения | `compound-query`, conversation runtime | Разделение составных вопросов/команд и сохранение порядка частей |
 | IN-03 | Лексика и морфология | `morphology-engine`, словарь и парадигмы | Все чтения, признаки, валентность и морфологическая неоднозначность |
-| IN-04 | Грамматические конструкции | `russian-grammar`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `grammar/russian-coordination`, `grammar/russian-interrogative-relative`, `syntax-parser`, GF/RGL adapter, valency data | Деревья, альтернативы, роли, непоглощённые токены, статусы и диагностика разбора |
+| IN-04 | Грамматические конструкции | `russian-grammar`, `grammar/russian-names`, `grammar/russian-nominals`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `grammar/russian-coordination`, `grammar/russian-interrogative-relative`, `syntax-parser`, GF/RGL adapter, valency data | Деревья, альтернативы, роли, непоглощённые токены, статусы и диагностика разбора |
 | IN-05 | Семантическая интерпретация | `semantic-core`, `semantic-message` | Речевой акт, намерение, сущности, предикаты, аргументы, контекст и происхождение |
 | IN-06 | Диспетчеризация | `intent-dispatcher`, session bindings | Один выбранный маршрут; обработка unresolved/incomplete/unsupported; порог уверенности |
 | IN-07 | Игровые действия | `command-executor`, `assistant-action-bindings`, game agent bridge | Параметры действий, состояние, отмена, ошибки и честный результат выполнения |
@@ -191,3 +191,17 @@
 | Относительные конструкции | тот же модуль | RP, RCl, RS, относительные субъектные/объектные/адвербиальные позиции, заполнение Slash-пропусков |
 | Присоединение и встраивание | тот же модуль | относительные части NP/CN/S, embedded QS, временные и модальные признаки RS/QS |
 | Реализация текста | `russian-grammar.js` + `syntax-generator` | `realizeIP`/`realizeIAdv` и текстовая реализация остаются на уровне реализации; публичные имена API сохранены |
+
+
+### Уточнение IN-04 — номинальная грамматика
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Именные лексические категории и личные местоимения | `grammar/russian-nominals` | `N`, `Pron`, лексические признаки и базовые формы |
+| Именные группы | `grammar/russian-nominals` | `CN`, `NP`, перенос и объединение грамматических признаков |
+| Определение и количество | `grammar/russian-nominals` | `Det`, `Quant`, `Predet`, `DAP`, притяжательные и количественные структуры |
+| Именная валентность | `grammar/russian-nominals` + основной grammar runtime | `N2`, `N3`, частичное/полное заполнение дополнений; загрузка noun-valency lexicon остаётся в основном ядре |
+| Модификация именных групп | `grammar/russian-nominals` | Прилагательные, предложные и наречные модификаторы, аппозиции, причастные и сентенциальные дополнения |
+| Реализация падежных форм и определителей | `russian-grammar.realizeNP/realizeDeterminer` | Остаётся в основном ядре: использует morphology, syntax-generator, числительные, имена, координацию и относительные части |
+
+Перенос не меняет публичный `russianGrammar` API. Имена и числительные остаются в профильных модулях; причастная конструкция передаётся как зависимость из основного ядра, а координация и относительные части не дублируются.

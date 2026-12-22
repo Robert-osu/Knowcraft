@@ -267,6 +267,33 @@ test("Комплекс проводит последовательный диа�
   assert.equal(inference.verificationQuestion, "Есть ли подтверждение?");
   assert.deepEqual(JSON.parse(JSON.stringify(inference.verificationRequirements)), ["независимое наблюдение"]);
   assert.equal(inference.alternativeGroup, "cause-group");
+
+  const hypothesisOnlyThought = root.communicativeContentPlanner.planKnowledgeResponse({
+    source: { text: "Почему это произошло?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  }, {}, {
+    knowledgeAnswer: {
+      epistemicStatus: "hypothesis",
+      factProvenance: ["premise-1", "rule-1"],
+      validation: { status: "verified" },
+      answerPlan: {
+        type: "grounded-hypotheses",
+        hypotheses: [{
+          text: "Это могло произойти из-за сбоя.",
+          inferenceType: "verified-rule-with-unverified-conclusion",
+          basisFactIds: ["premise-1", "rule-1"],
+          ruleFactId: "rule-1"
+        }]
+      }
+    }
+  });
+  assert.equal(hypothesisOnlyThought.grounding.status, "hypothesis-grounded");
+  assert.equal(hypothesisOnlyThought.contextPolicy.mayPresentAsFact, false,
+    "подтверждённые посылки не превращают непроверенный вывод в установленный факт");
+  assert.ok(hypothesisOnlyThought.content.thought.premises.every(item =>
+    item.epistemicStatus === "verified"),
+  "посылки гипотезы должны сохранять собственный подтверждённый статус");
   assert.deepEqual(JSON.parse(JSON.stringify(
     groundedThought.content.discoursePlan.epistemicSegments.map(item => ({
       kind: item.kind, status: item.status, factIds: item.factIds

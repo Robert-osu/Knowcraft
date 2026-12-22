@@ -568,6 +568,15 @@ test("Комплекс проводит последовательный диа�
     "small_talk",
     auditContext
   );
+  const smallTalkAnalysis = await root.semanticCore.analyze("Как дела?", {
+    turnId: "dialogue-test-autonomy-phatic-fallback"
+  });
+  const cannedKnowledgeGap = await root.conversationalResponseGenerator.generateKnowledgeGap(
+    smallTalkAnalysis,
+    auditContext,
+    null,
+    null
+  );
 
   const autonomyAudit = {
     dialogueState: auditContext.recent.length > 0
@@ -597,7 +606,9 @@ test("Комплекс проводит последовательный диа�
       && typeof knowledgeContentPlan.contextPolicy.requiresUncertaintyFraming === "boolean"
       ? "implemented_for_knowledge_plans" : "partial",
     autonomousConversationalGeneration: legacyConversationalOutput === null
-      ? "not_implemented" : "legacy_generator_still_active"
+      ? "not_implemented" : "legacy_generator_still_active",
+    cannedFallbacks: cannedKnowledgeGap?.strategy === "phatic-conversation"
+      ? "present" : "not_detected"
   };
 
   const autonomyAuditSummary = {
@@ -615,6 +626,8 @@ test("Комплекс проводит последовательный диа�
   assert.equal(autonomyAuditSummary.schema, "knowcraft.autonomous-dialogue-audit");
   assert.equal(autonomyAudit.autonomousConversationalGeneration, "not_implemented",
     "отключённый conversational generator нельзя засчитывать как автономное общение");
+  assert.equal(autonomyAudit.cannedFallbacks, "present",
+    "аудит должен явно обнаруживать оставшиеся заготовленные phatic-ответы");
   assert.ok(autonomyAuditSummary.completed > 0,
     "аудит должен фиксировать уже работающие части конвейера");
   console.log("[AUTONOMY_AUDIT] " + JSON.stringify(autonomyAuditSummary));

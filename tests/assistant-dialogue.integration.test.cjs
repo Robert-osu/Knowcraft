@@ -286,6 +286,48 @@ test("Комплекс проводит последовательный диа�
   assert.match(countRealization.text, /кристалл/u);
   assert.equal(countRealization.validation.status, "verified");
 
+  const measurementEntry = {
+    id: "robot-measurement-entry",
+    verification: { status: "verified" },
+    facts: {
+      name: "робот",
+      numericProperties: {
+        power: { key: "power", value: 1.25, label: "Мощность", unit: "кВт" }
+      }
+    }
+  };
+  const measurementQuestion = {
+    source: { text: "Какая мощность?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const measurementAnswer = {
+    text: "",
+    generated: false,
+    factProvenance: [measurementEntry.id],
+    answerPlan: {
+      type: "verified-entry",
+      deferredRealization: true,
+      sourceEntryId: measurementEntry.id
+    },
+    validation: { status: "verified" }
+  };
+  const measurementContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    measurementQuestion, {}, {
+      entry: measurementEntry, knowledgeAnswer: measurementAnswer
+    }
+  );
+  assert.equal(measurementContentPlan.content.answerPlanType, "verified-entry-measurement");
+  const measurementRealization = await root.knowledgeService.realizePlannedAnswer({
+    entry: measurementEntry,
+    knowledgeAnswer: measurementAnswer
+  }, "Какая мощность?", { entries: [measurementEntry] }, measurementContentPlan);
+  assert.equal(measurementRealization?.generationMethod,
+    "post-plan-gf-rgl-verified-entry-fact-realization");
+  assert.match(measurementRealization.text, /Мощность/u);
+  assert.match(measurementRealization.text, /1,25/u);
+  assert.match(measurementRealization.text, /кВт/u);
+
   // An inference without provenance must not be promoted into a hypothesis
   // in either the epistemic assessment or the constructed thought.
   const unsupportedInference = root.responsePlanner.plan({

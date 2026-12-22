@@ -1,3 +1,4 @@
+import { createGraphInteractionController } from "./evolution-graph-interactions.js";
 import { createGraphRenderer } from "./evolution-graph-renderer.js";
 import { createLibraryDataController } from "./evolution-graph-library-data.js";
 import { createGraphDocumentController } from "./evolution-graph-documents.js";
@@ -31,9 +32,7 @@ import {
   let graph = createInitialGraph();
   let selectedId = null;
   let pendingCreate = null;
-  let scale = 1, offsetX = 0, offsetY = 0;
-  let panPointer = null;
-  let connectionPointer = null;
+  let graphInteractionController = null;
   const graphLayout = createGraphLayout({ isRootNodeId, scene, connectorLayer });
   const layout = graphLayout.positions;
   const layoutMeta = graphLayout.meta;
@@ -42,18 +41,6 @@ import {
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[char]);
-
-  function transform() {
-    scene.style.transform = `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px)) scale(${scale})`;
-    zoomValue.textContent = `${Math.round(scale * 100)}%`;
-  }
-  function setZoom(value) {
-    scale = Math.max(.45, Math.min(1.8, value));
-    transform();
-  }
-  $("zoom-in").addEventListener("click", () => setZoom(scale + .1));
-  $("zoom-out").addEventListener("click", () => setZoom(scale - .1));
-  $("zoom-reset").addEventListener("click", () => { scale = 1; offsetX = 0; offsetY = 0; transform(); });
 
   function computeLayout() { graphLayout.compute(graph, activeBranch); }
 
@@ -89,7 +76,7 @@ import {
     connectorLayer,
   });
   function nodeMarkup(node) { return graphRenderer.nodeMarkup(node); }
-  function renderEdges() { graphRenderer.renderEdges(connectionPointer); }
+  function renderEdges() { graphRenderer.renderEdges(graphInteractionController?.getConnectionPointer() || null); }
 
   function renderProperties() {
     const node = graph.nodes.find(item => item.id === selectedId);
@@ -255,99 +242,30 @@ import {
 
   nodeLayer.addEventListener("click", event => {
     const libraryAction = event.target.closest("[data-open-library]");
-    if (libraryAction) { openLibrary(libraryAction.dataset.openLibrary); return; }
-    if (event.target.closest(".connection-handle")) return;
-    const node = event.target.closest("[data-node-id]");
-    if (!node) return;
-    selectedId = node.dataset.nodeId;
-    render();
+    if (libraryAction) openLibrary(libraryAction.dataset.openLibrary);
   });
 
-  viewport.addEventListener("click", event => {
-    // Снимаем выделение только при щелчке по свободному месту холста.
-    if (event.target.closest("[data-node-id], .connection-handle, .graph-edge")) return;
-    if (selectedId === null) return;
-    selectedId = null;
-    render();
-  });
-
-  function scenePoint(event) {
-    const rect = scene.getBoundingClientRect();
-    return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
-  }
-  viewport.addEventListener("pointerdown", event => {
-    // ПКМ всегда отвечает за панорамирование, в том числе поверх узлов и портов.
-    if (event.button === 2) {
-      event.preventDefault();
-      panPointer = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: offsetX, oy: offsetY };
-      viewport.setPointerCapture(event.pointerId);
-      viewport.classList.add("is-panning");
-      return;
-    }
-    // Создание связей доступно только ЛКМ.
-    if (event.button !== 0) return;
-    const handle = event.target.closest(".connection-handle");
-    if (!handle) return;
-    event.preventDefault();
-    const owner = handle.closest("[data-node-id]");
-    connectionPointer = { id: event.pointerId, from: owner?.dataset.nodeId || getRootNodeId(activeBranch), outcome: handle.dataset.outcome || null, ...scenePoint(event) };
-    viewport.setPointerCapture(event.pointerId);
-    renderEdges();
-  });
-  viewport.addEventListener("contextmenu", event => event.preventDefault());
-  viewport.addEventListener("pointermove", event => {
-    if (connectionPointer?.id === event.pointerId) {
-      Object.assign(connectionPointer, scenePoint(event));
-      renderEdges();
-    } else if (panPointer?.id === event.pointerId) {
-      offsetX = panPointer.ox + event.clientX - panPointer.x;
-      offsetY = panPointer.oy + event.clientY - panPointer.y;
-      transform();
-    }
-  });
-  function stopPointer(event) {
-    if (connectionPointer?.id === event.pointerId) {
-      const sourceId = connectionPointer.from;
-      const outcome = connectionPointer.outcome;
-      const hit = document.elementFromPoint(event.clientX, event.clientY);
-      const pairTarget = hit?.closest("[data-pair-id]")?.dataset.pairId;
-      const nodeTarget = hit?.closest("[data-node-id]")?.dataset.nodeId;
-      const targetId = pairTarget || nodeTarget;
-      connectionPointer = null;
-      if (targetId && !isRootNodeId(targetId)) {
-        try {
-          connectNodes(graph, sourceId, targetId, outcome);
-          markChanged();
-        } catch (error) {
-          alert(error instanceof GraphModelError ? error.message : "Не удалось создать связь.");
-        }
-      }
-      render();
-    }
-    if (panPointer?.id === event.pointerId) {
-      panPointer = null;
-      viewport.classList.remove("is-panning");
-    }
-  }
-  viewport.addEventListener("pointerup", stopPointer);
-  viewport.addEventListener("pointercancel", stopPointer);
-  viewport.addEventListener("lostpointercapture", event => {
-    if (connectionPointer?.id === event.pointerId) { connectionPointer = null; renderEdges(); }
-    if (panPointer?.id === event.pointerId) { panPointer = null; viewport.classList.remove("is-panning"); }
-  });
-  viewport.addEventListener("wheel", event => {
-    if (!event.ctrlKey && !event.metaKey) return;
-    event.preventDefault();
-    setZoom(scale + (event.deltaY < 0 ? .06 : -.06));
-  }, { passive: false });
-
-  connectorLayer.addEventListener("click", event => {
-    const path = event.target.closest("[data-from][data-to]");
-    if (!path) return;
-    if (!confirm("Удалить эту связь?")) return;
-    removeEdge(graph, path.dataset.from, path.dataset.to);
-    markChanged();
-    render();
+  graphInteractionController = createGraphInteractionController({
+    viewport,
+    scene,
+    zoomValue,
+    zoomInButton: $("zoom-in"),
+    zoomOutButton: $("zoom-out"),
+    zoomResetButton: $("zoom-reset"),
+    nodeLayer,
+    connectorLayer,
+    getGraph: () => graph,
+    getActiveBranch: () => activeBranch,
+    getSelectedId: () => selectedId,
+    setSelectedId: value => { selectedId = value; },
+    getRootNodeId,
+    isRootNodeId,
+    connectNodes,
+    removeEdge,
+    markChanged,
+    render,
+    renderEdges,
+    GraphModelError,
   });
 
   $("check-graph").addEventListener("click", () => {
@@ -547,10 +465,10 @@ import {
     if (activeBranch === tab.dataset.graphBranch) return;
     activeBranch = tab.dataset.graphBranch;
     selectedId = null;
-    connectionPointer = null;
+    graphInteractionController.cancelConnection();
     render();
   }));
 
-  transform();
+  graphInteractionController.initialize();
   render();
 })();

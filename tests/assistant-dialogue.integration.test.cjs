@@ -6,7 +6,7 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-test("Комплекс проводит сообщение через коррекцию, семантический маршрут и ответ диалога", async () => {
+test("Комплекс завершает диалоговый ход после коррекции и обработки семантического результата", async () => {
   class EventHub {
     constructor() { this.listeners = new Map(); }
     addEventListener(type, listener, options = {}) {
@@ -19,8 +19,7 @@ test("Комплекс проводит сообщение через корре
     }
     dispatchEvent(event) {
       event.target = this;
-      const entries = [...(this.listeners.get(event.type) || [])];
-      for (const entry of entries) {
+      for (const entry of [...(this.listeners.get(event.type) || [])]) {
         entry.listener.call(this, event);
         if (entry.once) this.removeEventListener(event.type, entry.listener);
       }
@@ -38,9 +37,12 @@ test("Комплекс проводит сообщение через корре
   const window = new EventHub();
   const userTurns = [];
   const assistantTurns = [];
-  const semanticInputs = [];
+  const correctedMessages = [];
+  const semanticResults = [];
   const responses = [];
+  const completionIds = [];
   const thinkingStates = [];
+  const eventOrder = [];
   const corrections = [{ from: "Превет", to: "Привет" }];
   const root = window.KnowcraftAssistant = {
     russianGrammar: {},
@@ -76,32 +78,55 @@ test("Комплекс проводит сообщение через корре
     }
   };
 
+  // Isolate semantic-core deliberately: exercise the real assistant event
+  // handler and dialogue lifecycle with one deterministic analysis result,
+  // without booting the full lexicon, grammar and game-data stack.
   window.addEventListener("knowcraft:assistant-corrected-message", event => {
-    semanticInputs.push(event.detail.text);
-    // This is the semantic-core boundary: feed the assistant a canonical
-    // SemanticAnalysis payload with an unresolved dialogue reference.
-    window.dispatchEvent(new TestCustomEvent("knowcraft:assistant-semantic-analysis", {
-      detail: {
-        requestId: event.detail.requestId,
-        analysis: {
-          schema: "knowcraft.semantic-analysis",
-          source: { text: event.detail.text },
-          message: {
-            context: { topic: "Knowcraft" },
-            meaning: {
-              unresolved: [{
-                type: "dialogue-reference",
-                candidates: ["кристалл", "скала"]
-              }]
-            }
-          },
-          discourse: { speechAct: "Question" }
+    correctedMessages.push({
+      text: event.detail.text,
+      corrections: event.detail.corrections,
+      requestId: event.detail.requestId
+    });
+    eventOrder.push("corrected-message");
+
+    // Delay the semantic result to detect premature release of the turn.
+    setTimeout(() => {
+      semanticResults.push(event.detail.text);
+      eventOrder.push("semantic-result");
+      window.dispatchEvent(new TestCustomEvent("knowcraft:assistant-semantic-analysis", {
+        detail: {
+          requestId: event.detail.requestId,
+          analysis: {
+            schema: "knowcraft.semantic-analysis",
+            source: { text: event.detail.text },
+            message: {
+              context: { topic: "Knowcraft" },
+              meaning: {
+                unresolved: [{
+                  type: "dialogue-reference",
+                  candidates: ["кристалл", "скала"]
+                }]
+              }
+            },
+            discourse: { speechAct: "Question" }
+          }
         }
-      }
-    }));
+      }));
+    }, 20);
   });
-  window.addEventListener("knowcraft:assistant-message", event => responses.push(event.detail.text));
-  window.addEventListener("knowcraft:assistant-thinking", event => thinkingStates.push(event.detail.thinking));
+
+  window.addEventListener("knowcraft:assistant-message", event => {
+    responses.push(event.detail.text);
+    eventOrder.push("assistant-response");
+  });
+  window.addEventListener("knowcraft:assistant-turn-complete", event => {
+    completionIds.push(event.detail.requestId);
+    eventOrder.push("turn-complete");
+  });
+  window.addEventListener("knowcraft:assistant-thinking", event => {
+    thinkingStates.push(event.detail.thinking);
+    if (event.detail.thinking === false) eventOrder.push("thinking-off");
+  });
 
   const document = {
     readyState: "loading",
@@ -117,8 +142,8 @@ test("Комплекс проводит сообщение через корре
     CustomEvent: TestCustomEvent,
     console: { info() {}, warn() {}, error() {} },
     performance: { now: () => 100 },
-    setTimeout() {},
-    clearTimeout() {},
+    setTimeout,
+    clearTimeout,
     Date,
     Promise,
     Map,
@@ -133,6 +158,7 @@ test("Комплекс проводит сообщение через корре
     Error,
     Math
   };
+
   vm.runInNewContext(
     fs.readFileSync(path.join(__dirname, "..", "app", "static", "assistant", "assistant.js"), "utf8"),
     context,
@@ -140,32 +166,42 @@ test("Комплекс проводит сообщение через корре
   );
 
   const originalText = "Превет, Комплекс, уточни, о чём ты говоришь?";
+  const expectedCorrection = "Привет, Комплекс, уточни, о чём ты говоришь?";
+  const expectedAnswer = "Уточни, пожалуйста, о чём именно ты говоришь: кристалл или скала?";
+
+  const turnCompleted = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Диалог не завершился за 1 секунду")), 1000);
+    window.addEventListener("knowcraft:assistant-turn-complete", event => {
+      if (event.detail.requestId !== 1) return;
+      clearTimeout(timeout);
+      resolve();
+    });
+  });
+
   window.dispatchEvent(new TestCustomEvent("knowcraft:assistant-query", {
     detail: { text: originalText }
   }));
 
-  await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("Диалог не завершился")), 1000);
-    const check = () => {
-      if (responses.length && thinkingStates.includes(false)) {
-        clearTimeout(timeout);
-        resolve();
-      } else {
-        setTimeout(check, 0);
-      }
-    };
-    check();
-  });
+  await turnCompleted;
+  await new Promise(resolve => setTimeout(resolve, 0));
 
-  const expectedCorrection = "Привет, Комплекс, уточни, о чём ты говоришь?";
-  const expectedAnswer = "Уточни, пожалуйста, о чём именно ты говоришь: кристалл или скала?";
-
-  assert.deepEqual(semanticInputs, [expectedCorrection]);
+  assert.deepEqual(correctedMessages.map(item => item.text), [expectedCorrection]);
+  assert.deepEqual(correctedMessages.map(item => item.corrections), [corrections]);
+  assert.deepEqual(correctedMessages.map(item => item.requestId), [1]);
+  assert.deepEqual(semanticResults, [expectedCorrection]);
   assert.deepEqual(userTurns, [expectedCorrection]);
   assert.deepEqual(assistantTurns, [expectedAnswer]);
   assert.deepEqual(responses, [expectedAnswer]);
+  assert.deepEqual(completionIds, [1]);
   assert.ok(thinkingStates.includes(true));
   assert.equal(thinkingStates.at(-1), false);
+
+  const responseIndex = eventOrder.indexOf("assistant-response");
+  const completionIndex = eventOrder.indexOf("turn-complete");
+  const finalThinkingOffIndex = eventOrder.lastIndexOf("thinking-off");
+  assert.ok(eventOrder.indexOf("semantic-result") < responseIndex);
+  assert.ok(responseIndex < completionIndex);
+  assert.ok(completionIndex < finalThinkingOffIndex);
 
   const diagnostic = root.getDiagnosticReport();
   assert.match(diagnostic, /Исправленный текст: Привет, Комплекс/);

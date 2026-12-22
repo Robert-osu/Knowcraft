@@ -233,6 +233,17 @@
       "resource_types": [
         "crystal",
         "rock"
+      ],
+      "argument_constraints": [
+        {
+          "role": "object",
+          "allowed_concepts": [
+            "stone-cliff",
+            "crystal-cluster"
+          ],
+          "match": "concept-or-descendant",
+          "required": true
+        }
       ]
     },
     {

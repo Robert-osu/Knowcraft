@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 31;
+  const VERSION = 32;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -133,6 +133,77 @@
       });
     }
     return gameConceptsPromise;
+  }
+
+  function normalizeConceptLabel(value) {
+    return String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
+      .replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+
+  function conceptDescendsFrom(conceptId, ancestorId, byId) {
+    let current = byId.get(conceptId) || null;
+    const visited = new Set();
+    while (current && !visited.has(current.id)) {
+      if (current.id === ancestorId) return true;
+      visited.add(current.id);
+      current = current.parent ? byId.get(current.parent) || null : null;
+    }
+    return false;
+  }
+
+  async function resolveArgumentConstraint(task, expected, candidates) {
+    const concepts = await loadGameConcepts();
+    const byId = new Map(concepts.map(concept => [concept.id, concept]));
+    const predicateLemma = task?.intent?.predicate?.lemma || null;
+    const lexical = predicateLemma
+      ? await root.morphologyEngine.getLexicalEntry(predicateLemma, "verb") : null;
+    const commandAction = lexical?.gameAction?.action
+      || task?.intent?.execution?.action || task?.action || null;
+    const actionConcept = concepts.find(concept => concept.type === "action"
+      && (concept.command_action === commandAction || concept.id === commandAction)) || null;
+    const explicit = (actionConcept?.argument_constraints || []).find(item =>
+      item.role === expected.role
+      || (["object", "target", "patient"].includes(expected.role)
+        && ["object", "target", "patient"].includes(item.role)));
+    const legacyTargets = ["object", "target", "patient"].includes(expected.role)
+      ? actionConcept?.target_concepts : null;
+    const allowedConcepts = Array.isArray(explicit?.allowed_concepts)
+      ? explicit.allowed_concepts : Array.isArray(legacyTargets) ? legacyTargets : [];
+    if (!allowedConcepts.length) {
+      return candidates.map(item => ({
+        ...item, compatibility: {
+          status: "not-constrained", actionConcept: actionConcept?.id || null,
+          reason: "no-selectional-constraint-defined"
+        }
+      }));
+    }
+    return candidates.map(item => {
+      const labels = new Set([
+        normalizeConceptLabel(item.candidate.lemma),
+        normalizeConceptLabel(item.token.surface)
+      ].filter(Boolean));
+      const matchedConcepts = concepts.filter(concept => [
+        concept.id, concept.name, ...(concept.aliases || [])
+      ].some(label => labels.has(normalizeConceptLabel(label))));
+      const compatible = matchedConcepts.filter(concept => allowedConcepts.some(allowedId =>
+        conceptDescendsFrom(concept.id, allowedId, byId)));
+      const compatibleIds = [...new Set(compatible.map(concept => concept.id))];
+      const status = compatibleIds.length === 1 ? "compatible"
+        : compatibleIds.length > 1 ? "ambiguous"
+          : matchedConcepts.length ? "incompatible" : "unresolved";
+      return {
+        ...item,
+        compatibility: {
+          status,
+          conceptId: compatibleIds.length === 1 ? compatibleIds[0] : null,
+          candidateConcepts: matchedConcepts.map(concept => concept.id),
+          allowedConcepts: [...allowedConcepts],
+          actionConcept: actionConcept?.id || null,
+          constraintSource: explicit ? "game-concept.argument_constraints" : "game-concept.target_concepts",
+          match: explicit?.match || "concept-or-descendant"
+        }
+      };
+    });
   }
 
   function semanticFrameMatches(lexicalFrames, conceptFrame) {
@@ -1428,7 +1499,7 @@
           }
         : intent;
 
-    // Resolve one prompted slot against the original task; never reinterpret an unrelated turn.
+    // Resolve one prompted slot against the original task, including action selectional constraints.
     const pendingTask = context.pendingTask || null;
     let taskResolution = null;
     const taskPromptMatches = Boolean(pendingPromptResponse && pendingTask
@@ -1439,17 +1510,27 @@
     if (taskPromptMatches) {
       const expected = (pendingTask.missingArguments || []).find(item =>
         item.role === pendingTask.promptArgumentRole) || null;
-      const nounMatches = expected && tokens.length === 1 ? tokens.flatMap(token => (token.candidates || [])
-        .filter(candidate => candidate.partOfSpeech === "noun"
-          && (!expected.grammaticalCase || (candidate.features?.cases || []).includes(expected.grammaticalCase)))
-        .map(candidate => ({ token, candidate }))) : [];
-      if (expected && nounMatches.length === 1) {
-        const { token, candidate } = nounMatches[0];
+      const nounCandidates = expected && tokens.length === 1 ? tokens.flatMap(token =>
+        (token.candidates || [])
+          .filter(candidate => candidate.partOfSpeech === "noun"
+            && (!expected.grammaticalCase || (candidate.features?.cases || []).includes(expected.grammaticalCase)))
+          .map(candidate => ({ token, candidate }))) : [];
+      const checkedCandidates = expected
+        ? await resolveArgumentConstraint(pendingTask, expected, nounCandidates) : [];
+      const compatibleCandidates = checkedCandidates.filter(item =>
+        ["compatible", "not-constrained"].includes(item.compatibility.status));
+      const hasConstraint = checkedCandidates.some(item => item.compatibility.status !== "not-constrained");
+      const selected = compatibleCandidates.length === 1
+        && (hasConstraint || nounCandidates.length === 1) ? compatibleCandidates[0] : null;
+
+      if (selected) {
+        const { token, candidate, compatibility } = selected;
         const suppliedArgument = {
           role: expected.role,
           value: { lemma: candidate.lemma, surface: token.surface, partOfSpeech: "noun" },
           grammaticalCase: expected.grammaticalCase || null,
           sourceSpan: { ...token.span },
+          semanticCompatibility: compatibility,
           provenance: { origin: "conversation", speaker: "user", turnId: options.turnId || null, status: "user-provided" }
         };
         const taskArguments = [...(pendingTask.arguments || []).filter(item => item.role !== expected.role), suppliedArgument];
@@ -1470,13 +1551,41 @@
         taskResolution = {
           id: pendingTask.id, status: missingArguments.length ? "incomplete" : "ready",
           filledArgument: suppliedArgument, arguments: taskArguments, requiredArguments,
-          missingArguments, sourceTurn: pendingTask.sourceTurn || null
+          missingArguments, sourceTurn: pendingTask.sourceTurn || null, compatibility
         };
         root.conversationMemory?.setPendingTask?.({
           ...pendingTask, intent: updatedIntent, arguments: taskArguments, requiredArguments, missingArguments,
           status: missingArguments.length ? "awaiting-argument" : "ready",
           promptTurn: null, promptArgumentRole: missingArguments[0]?.role || null
         });
+      } else {
+        const statuses = checkedCandidates.map(item => item.compatibility);
+        const priority = ["ambiguous", "incompatible", "unresolved"];
+        const compatibilityStatus = priority.find(status => statuses.some(item => item.status === status)) || "unresolved";
+        const compatibility = {
+          status: compatibilityStatus, candidates: statuses,
+          expectedRole: expected?.role || null, action: pendingTask.action || pendingTask.intent?.action || null
+        };
+        const retainedIntent = {
+          ...pendingTask.intent,
+          arguments: Array.isArray(pendingTask.arguments) ? pendingTask.arguments : [],
+          requiredArguments: Array.isArray(pendingTask.requiredArguments) ? pendingTask.requiredArguments : [],
+          missingArguments: Array.isArray(pendingTask.missingArguments) ? pendingTask.missingArguments : [],
+          status: "incomplete"
+        };
+        contextualIntent = retainedIntent;
+        discourse.speechAct = "Directive";
+        discourse.function = "command";
+        discourse.target = "assistant";
+        discourse.requiresResponse = true;
+        discourse.contextRelation = "answer-to-pending-question";
+        discourse.linkedTurn = pendingPrompt.turnTimestamp;
+        taskResolution = {
+          id: pendingTask.id, status: compatibilityStatus,
+          arguments: retainedIntent.arguments, requiredArguments: retainedIntent.requiredArguments,
+          missingArguments: retainedIntent.missingArguments, sourceTurn: pendingTask.sourceTurn || null,
+          compatibility
+        };
       }
     }
 
@@ -1573,7 +1682,8 @@
             pendingTask: taskResolution ? {
               id: taskResolution.id, status: taskResolution.status, arguments: taskResolution.arguments,
               requiredArguments: taskResolution.requiredArguments, missingArguments: taskResolution.missingArguments,
-              sourceTurn: taskResolution.sourceTurn
+              sourceTurn: taskResolution.sourceTurn,
+              compatibility: taskResolution.compatibility || null
             } : pendingTask ? {
               id: pendingTask.id, status: pendingTask.status, arguments: pendingTask.arguments || [],
               requiredArguments: pendingTask.requiredArguments || [], missingArguments: pendingTask.missingArguments || [],

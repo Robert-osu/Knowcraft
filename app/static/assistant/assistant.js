@@ -302,6 +302,8 @@
           promptArgumentRole: missing[0]?.role || null
         });
       }
+      const taskResolution = context.analysis?.taskResolution || null;
+      const compatibilityStatus = taskResolution?.compatibility?.status || null;
       const requestedArguments = missing.length ? [missing[0]] : [];
       const labels = requestedArguments.map(argument => {
         const role = argument.role === "object" ? "объект действия"
@@ -314,9 +316,15 @@
         return role + grammaticalCase;
       });
       const subject = intent.predicate?.lemma ? " для действия «" + intent.predicate.lemma + "»" : "";
-      const question = labels.length
-        ? "Уточни, пожалуйста, " + labels.join(" и ") + subject + "."
-        : "Уточни, пожалуйста, что именно нужно сделать.";
+      const question = compatibilityStatus === "incompatible"
+        ? "Этот объект не подходит для действия" + subject + ". Назови совместимый объект."
+        : compatibilityStatus === "ambiguous"
+          ? "Я вижу несколько возможных значений этого объекта. Уточни, какой именно объект ты имеешь в виду."
+          : compatibilityStatus === "unresolved"
+            ? "Я пока не могу связать это название с объектом, допустимым для действия" + subject + ". Назови объект иначе."
+            : labels.length
+              ? "Уточни, пожалуйста, " + labels.join(" и ") + subject + "."
+              : "Уточни, пожалуйста, что именно нужно сделать.";
       if (context.isCurrentRequest?.(context.requestId) !== false) {
         respond(question, { act: "question", topic: "intent-clarification" });
       }

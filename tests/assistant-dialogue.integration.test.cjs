@@ -425,6 +425,9 @@ test("Комплекс проводит последовательный диа�
   // naturally from the previous answer; the previous assistant turn must remain
   // in conversation memory while the next real query is being processed.
   const roleQuestion = await exchange("Что ты делаешь?", 2);
+  assert.equal(roleQuestion.corrected.text, "Что ты делаешь?",
+    "корректор не должен заменять грамматически допустимое слово другой лексемой без явного фразового основания");
+  assert.deepEqual(roleQuestion.corrected.corrections, []);
   const retrievedEntryId = result => result.retrieval?.entry?.id
     || result.retrieval?.knowledgeAnswer?.answerPlan?.sourceEntryId
     || null;

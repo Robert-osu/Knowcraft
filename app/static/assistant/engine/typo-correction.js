@@ -826,9 +826,13 @@
     const candidateContext = best.grammar + best.phrase + best.morphologyAgreement + best.extendedAgreement;
     const contextGain = candidateContext - originalContext;
 
-    // A valid dictionary word may be a typo too, but only when the candidate
-    // is substantially better in context. Similar spellings alone are not enough.
-    if (originalIsKnown && contextGain < 2.5) return null;
+    // A valid dictionary word may be a typo too, but a two-edit replacement
+    // needs explicit phrase-level evidence. Grammatical fit alone cannot safely
+    // distinguish valid alternatives such as «делаешь» and «думаешь».
+    if (originalIsKnown && (contextGain < 2.5 ||
+        (best.distance === 2 && (best.phrase <= 0 || best.phrase <= phraseContextScore(
+          word, word, context.fullText, context.start, context.end
+        ))))) return null;
 
     if (best.distance === 1) {
       if (best.frequency < (word.length <= 3 ? 100000 : 500)) return null;
@@ -1040,7 +1044,14 @@
             const candidateContext = candidate.grammar + candidate.phrase +
               candidate.morphologyAgreement + candidate.extendedAgreement;
             const contextGain = candidateContext - originalContext;
-            if (originalIsKnown && contextGain < 2.5) continue;
+            const originalPhrase = phraseContextScore(
+              word, word, original, start, end
+            );
+            // Keep valid words intact unless a two-edit replacement is
+            // explicitly licensed by a stronger phrase-level correction.
+            if (originalIsKnown && (contextGain < 2.5 ||
+                (candidate.distance === 2 &&
+                 (candidate.phrase <= 0 || candidate.phrase <= originalPhrase)))) continue;
 
             let minimumScore;
             let minimumMargin;

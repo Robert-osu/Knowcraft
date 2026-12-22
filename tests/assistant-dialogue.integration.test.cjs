@@ -181,6 +181,17 @@ test("Комплекс проводит реальную реплику чере
   assert.ok(parserProbe.syntax.parses.length > 0);
   assert.ok(parserCalls > 0);
 
+  // A vocative name is discourse address, not an unknown argument that should
+  // erase an otherwise explicit lexical speech act.
+  const addressedGreeting = await root.semanticCore.analyze("Привет, Комплекс!", {
+    turnId: "dialogue-test-addressed-greeting"
+  });
+  assert.equal(addressedGreeting.discourse.speechAct, "Greeting");
+  assert.equal(addressedGreeting.discourse.source, "lexical-communicative-act");
+  assert.equal(addressedGreeting.discourse.construction, "addressed.interjection");
+  assert.equal(addressedGreeting.intent.action, "generate_communicative_response");
+  assert.equal(addressedGreeting.intent.certainty.level, "high");
+
   const correctedMessages = [];
   const semanticAnalyses = [];
   const responses = [];

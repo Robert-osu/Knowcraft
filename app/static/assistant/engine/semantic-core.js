@@ -5,7 +5,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 33;
+  const VERSION = 34;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -311,8 +311,14 @@
   }
 
   async function buildIntentContract(tokens, syntax, discourse, gameDirective, stopDirective) {
-    const unknownTokens = tokens.filter(token => token.unknown);
-    const ambiguousTokens = tokens.filter(token => token.ambiguous);
+    // An addressed discourse interjection is already licensed by its first
+    // lexical item. An unknown proper name after the vocative comma must not
+    // lower confidence in the greeting/thanks/farewell speech act.
+    const discourseActTokens = discourse?.construction === "addressed.interjection"
+      ? tokens.filter(token => token.index === 0)
+      : tokens;
+    const unknownTokens = discourseActTokens.filter(token => token.unknown);
+    const ambiguousTokens = discourseActTokens.filter(token => token.ambiguous);
     const reasons = [];
     if (unknownTokens.length) reasons.push("unknown-lexical-items");
     if (ambiguousTokens.length) reasons.push("ambiguous-lexical-items");
@@ -331,7 +337,7 @@
         grammar: {
           status: "partial",
           category: "Utt",
-          construction: "standalone.interjection"
+          construction: discourse.construction || "standalone.interjection"
         },
         certainty: {
           level: ambiguousTokens.length || unknownTokens.length ? "medium" : "high",
@@ -355,7 +361,7 @@
         grammar: {
           status: "partial",
           category: "Utt",
-          construction: "lexically-licensed-standalone-discourse-act"
+          construction: discourse.construction || "lexically-licensed-standalone-discourse-act"
         },
         certainty: { level: "high", reasons: ["lexical-communicative-act"] }
       };
@@ -1241,15 +1247,25 @@
       diagnostics: parsedSyntax?.diagnostics || [], resolution };
     const causalClaim = await detectExplicitCausalClaim(tokens, text);
     const stopDirective = detectStandaloneStopDirective(tokens);
-    const isStandaloneGreeting = !stopDirective && tokens.length === 1
-      && tokens[0].candidates.some(candidate => candidate.partOfSpeech === "interjection"
-        && ["привет", "здравствуй", "здравствуйте", "здорова", "хай"].includes(
-          String(candidate.lemma || "").toLowerCase().replace(/ё/g, "е")));
-    const standaloneCommunicativeAct = !stopDirective && tokens.length === 1
-      ? tokens[0].candidates.find(candidate => candidate.partOfSpeech === "interjection"
+    // A communicative interjection can stand alone or address the assistant
+    // with a vocative phrase ("Привет, Комплекс!"). The name itself need not
+    // be in the lexicon: the comma-delimited position licenses it as address,
+    // not as part of the proposition being interpreted.
+    const addressedInterjection = tokens.length === 3 && tokens[1].surface === ",";
+    const standaloneInterjectionShape = tokens.length === 1 || addressedInterjection;
+    const standaloneInterjection = !stopDirective && standaloneInterjectionShape
+      ? tokens[0]?.candidates.find(candidate => candidate.partOfSpeech === "interjection"
         && (candidate.communicative?.responseActs || []).some(act =>
-          ["express-gratitude", "reciprocal-farewell"].includes(act)))
+          ["reciprocal-greeting", "express-gratitude", "reciprocal-farewell"].includes(act)))
       : null;
+    const standaloneConstruction = addressedInterjection
+      ? "addressed.interjection" : "standalone.interjection";
+    const isStandaloneGreeting = standaloneInterjection?.communicative?.responseActs
+      ?.includes("reciprocal-greeting") || false;
+    const standaloneCommunicativeAct = standaloneInterjection
+      && (standaloneInterjection.communicative?.responseActs || []).some(act =>
+        ["express-gratitude", "reciprocal-farewell"].includes(act))
+      ? standaloneInterjection : null;
     const standaloneSpeechAct = standaloneCommunicativeAct?.communicative?.responseActs?.includes("express-gratitude")
       ? "Gratitude"
       : standaloneCommunicativeAct?.communicative?.responseActs?.includes("reciprocal-farewell")
@@ -1352,10 +1368,11 @@
             topic: previousAssistant.topic || context.topic || null,
             questionWord: isQuestion ? questionWord : null }
       : isStandaloneGreeting
-        ? { speechAct: "Greeting", status: "resolved", source: "single-token-interjection", responseAct: "reciprocal-greeting" }
+        ? { speechAct: "Greeting", status: "resolved", source: "lexical-communicative-act",
+            responseAct: "reciprocal-greeting", construction: standaloneConstruction }
         : standaloneSpeechAct
           ? { speechAct: standaloneSpeechAct, status: "resolved",
-              source: "lexical-communicative-act",
+              source: "lexical-communicative-act", construction: standaloneConstruction,
               responseAct: standaloneSpeechAct === "Gratitude" ? "gratitude-response" : "reciprocal-farewell" }
         : isQuestion
           ? {

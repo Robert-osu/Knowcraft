@@ -555,7 +555,7 @@ test("Комплекс проводит последовательный диа�
     entry: derivedMeasurementEntry,
     knowledgeAnswer: derivedMeasurementAnswer
   }, "Каков общий объём?", { entries: [derivedMeasurementEntry] }, derivedMeasurementPlan);
-  assert.equal(derivedMeasurementRealization?.epistemicStatus, "derived");
+  assert.equal(derivedMeasurementRealization?.epistemicStatus, "derived", capturedErrors.slice(-5).join("\n"));
   assert.equal(derivedMeasurementRealization.validation.status, "derived");
   assert.match(derivedMeasurementRealization.text, /По расчёту/u);
   assert.match(derivedMeasurementRealization.text, /5/u);

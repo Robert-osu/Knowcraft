@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Knowcraft — Редактор графа эволюций</title>
+  <link rel="icon" type="image/svg+xml" href="/static/knowcraft-mark.svg?v=1">
+  <link rel="stylesheet" href="/static/evolution-graph.css?v=editor-shell-1">
+  <script src="/static/evolution-graph.js?v=editor-shell-1" defer></script>
+</head>
+<body class="evolution-graph-page">
+  <header class="editor-topbar">
+    <a class="editor-back" href="/" aria-label="Вернуться в Knowcraft">← <span>Knowcraft</span></a>
+    <div class="document-heading">
+      <div class="document-title">Новый граф эволюций</div>
+      <span class="save-status" id="save-status">Не сохранён</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="toolbar-button" id="check-graph" type="button" disabled>Проверить граф</button>
+      <button class="toolbar-button primary-button" id="save-graph" type="button" disabled>Сохранить</button>
+      <button class="icon-button" id="fullscreen" type="button" aria-label="Полноэкранный режим" title="Полноэкранный режим">⛶</button>
+    </div>
+  </header>
+
+  <main class="editor-layout">
+    <section class="graph-workspace" aria-label="Холст графа эволюций">
+      <div class="canvas-toolbar">
+        <button class="toolbar-button add-button" id="add-node" type="button" disabled>＋ Добавить</button>
+        <span class="toolbar-hint">Перетаскивайте пустое пространство, чтобы перемещаться по графу</span>
+        <div class="zoom-controls" aria-label="Масштаб холста">
+          <button class="icon-button" id="zoom-out" type="button" aria-label="Уменьшить масштаб">−</button>
+          <span id="zoom-value">100%</span>
+          <button class="icon-button" id="zoom-in" type="button" aria-label="Увеличить масштаб">+</button>
+          <button class="icon-button" id="zoom-reset" type="button" aria-label="Сбросить масштаб" title="Сбросить масштаб">↺</button>
+        </div>
+      </div>
+
+      <div class="graph-viewport" id="graph-viewport">
+        <div class="graph-scene" id="graph-scene">
+          <svg class="graph-connectors" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
+            <path class="connector-root" d="M500 104 V150 H250 V205"></path>
+            <path class="connector-root" d="M500 150 H750 V205"></path>
+          </svg>
+          <div class="root-node" aria-label="Фиксированный корневой узел">
+            <span class="node-kicker">НАЧАЛО ГРАФА</span>
+            <strong>Выбор робота</strong>
+            <span class="root-lock">Фиксированный узел</span>
+          </div>
+          <div class="branch-lane round-lane">
+            <div class="branch-heading"><span class="branch-dot"></span><strong>Круглый робот</strong><small>Синяя ветка</small></div>
+            <p>Здесь будут располагаться узлы эволюции круглого робота</p>
+          </div>
+          <div class="branch-lane square-lane">
+            <div class="branch-heading"><span class="branch-dot"></span><strong>Квадратный робот</strong><small>Оранжевая ветка</small></div>
+            <p>Здесь будут располагаться узлы эволюции квадратного робота</p>
+          </div>
+        </div>
+      </div>
+      <div class="canvas-footnote">Новый граф пока пуст. Начните с добавления узлов в нужную ветку.</div>
+    </section>
+
+    <aside class="properties-panel" aria-label="Свойства выбранного узла">
+      <div class="panel-heading">
+        <span class="panel-eyebrow">ИНСПЕКТОР</span>
+        <h2>Свойства</h2>
+      </div>
+      <div class="properties-empty">
+        <span class="empty-icon">◇</span>
+        <strong>Ничего не выбрано</strong>
+        <p>Выберите узел на холсте, чтобы посмотреть и изменить его свойства.</p>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>

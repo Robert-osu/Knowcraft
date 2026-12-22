@@ -602,8 +602,13 @@
       if (!structure) return null;
       const realized = String(await syntax.realizeStructure(structure) || "").trim();
       if (!realized) return null;
+      const surface = realized.charAt(0).toLocaleUpperCase("ru")
+        + realized.slice(1).replace(/[.!?]+$/u, "") + ".";
+      const text = proposition.epistemicStatus === "inferred"
+        ? "По расчёту, " + surface.charAt(0).toLocaleLowerCase("ru") + surface.slice(1)
+        : surface;
       return {
-        text: realized.charAt(0).toLocaleUpperCase("ru") + realized.slice(1).replace(/[.!?]+$/u, "") + ".",
+        text,
         generated: true,
         generationMethod: "gf-rgl-typed-measurement-proposition",
         communicativePlan: plan,

@@ -20,6 +20,7 @@
   }) {
     const window = browserWindow;
     const root = assistant;
+    const diagnosticTimings = diagnostics.diagnosticTimings;
 
       function reportUnknownLexicalTokens(analysis) {
         const lexical = analysis?.lexical || {};

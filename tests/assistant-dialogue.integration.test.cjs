@@ -1197,12 +1197,16 @@ test("Комплекс проводит последовательный диа�
       && discourseContentPlan.responseAct
       && Array.isArray(knowledgeContentPlan?.content?.discoursePlan?.segments)
       && Array.isArray(knowledgeContentPlan?.content?.discoursePlan?.epistemicSegments)
+      && Array.isArray(knowledgeContentPlan?.content?.discoursePlan?.followUpSegments)
       ? "implemented_for_grounded_knowledge" : "partial",
     linguisticRealization: knowledgeRealized || independentRealization
-      ? "implemented_for_grounded_facts" : "partial",
+      || realizedHypothesis || realizedConflict
+      ? "implemented_for_grounded_facts_hypotheses_conflicts" : "partial",
     epistemicSelfEvaluation: knowledgeContentPlan?.grounding
       && typeof knowledgeContentPlan?.contextPolicy?.requiresUncertaintyFraming === "boolean"
-      ? "implemented_for_knowledge_plans" : "partial",
+      && hypothesisOnlyThought?.grounding?.status === "hypothesis-grounded"
+      && conflictPlan?.grounding?.status === "conflicted"
+      ? "implemented_for_grounded_hypotheses_and_conflicts" : "partial",
     autonomousConversationalGeneration: discourseRealized && legacyConversationalOutput !== null
       ? "partial" : "not_implemented",
     actionOutcomeRealization: Boolean(actionOutcomeRealization?.generated && actionOutcomeRealization?.text)
@@ -1261,7 +1265,9 @@ test("Комплекс проводит последовательный диа�
     partial: Object.values(autonomyAudit).filter(status => status === "partial"
       || status === "implemented_for_retrieved_facts"
       || status === "implemented_for_grounded_facts"
+      || status === "implemented_for_grounded_facts_hypotheses_conflicts"
       || status === "implemented_for_grounded_knowledge"
+      || status === "implemented_for_grounded_hypotheses_and_conflicts"
       || status === "implemented_for_knowledge_plans").length,
     missing: Object.values(autonomyAudit).filter(status => status === "not_implemented").length,
     limitation: "Диагностический аудит не доказывает автономность свободного диалога; наличие плана и готовой строки недостаточно."

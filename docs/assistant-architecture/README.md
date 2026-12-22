@@ -18,7 +18,7 @@
 | Слой | Ответственность | Основные модули |
 |---|---|---|
 | Ввод и коррекция | Исправление текста и разбиение составных запросов | `typo-correction`, `compound-query` |
-| Языковая основа | Лексика, морфология, грамматические структуры и их реализация | `morphology-engine`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `grammar/russian-coordination`, `russian-grammar`, `syntax-parser`, `syntax-generator` |
+| Языковая основа | Лексика, морфология, грамматические структуры и их реализация | `morphology-engine`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `grammar/russian-coordination`, `grammar/russian-interrogative-relative`, `russian-grammar`, `syntax-parser`, `syntax-generator` |
 | Семантика | Разбор исправленного текста, смысловые роли, SemanticMessage и намерение | `semantic-core`, `semantic-message` |
 | Маршрутизация и выполнение | Выбор зарегистрированного обработчика и исполнение игрового действия | `intent-dispatcher`, `command-executor`, `assistant-action-bindings` |
 | Знания и рассуждение | Онтология, схема знаний, поиск, вывод и происхождение свидетельств | `ontology-loader`, `knowledge-schema`, `knowledge-service`, `fact-inference`, `logic-engine` |
@@ -75,3 +75,8 @@
 ## Выделенная подсистема координации
 
 Файл `engine/grammar/russian-coordination.js` владеет общим контрактом списков однородных компонентов, нормализацией/валидацией союзов, форматированием координации и конструкторами для NP, VP, S, RS, Adv, AdV, IAdv, CN, Det и AP. Фабрика получает общие `node` и `mergeFeatures`; основная русская грамматика сохраняет прежние имена и публичные точки входа, а генератор и GF/RGL-адаптер продолжают пользоваться прежним API.
+
+
+## Вопросительные и относительные конструкции
+
+Модуль `engine/grammar/russian-interrogative-relative.js` владеет конструкторами вопросительных и относительных структур: IP/IAdv/IComp/IDet/IQuant, QVP/QCl/QS, RP/RCl/RS, заполнением пропусков в Slash-конструкциях, присоединением относительных частей к NP/CN/S и применением временных/модальных признаков к вопросительным и относительным предложениям. Реализация IP/IAdv и текстовая реализация предложений остаются в основном грамматическом модуле и syntax-generator, чтобы не смешивать построение дерева с его реализацией.

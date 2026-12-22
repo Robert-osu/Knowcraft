@@ -9,7 +9,7 @@
 | IN-01 | Коррекция и нормализация ввода | `typo-correction`, словари коррекции | Исправленный текст как единственный канонический вход; устойчивость к опечаткам; готовность словарей |
 | IN-02 | Составные сообщения | `compound-query`, conversation runtime | Разделение составных вопросов/команд и сохранение порядка частей |
 | IN-03 | Лексика и морфология | `morphology-engine`, словарь и парадигмы | Все чтения, признаки, валентность и морфологическая неоднозначность |
-| IN-04 | Грамматические конструкции | `russian-grammar`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `syntax-parser`, GF/RGL adapter, valency data | Деревья, альтернативы, роли, непоглощённые токены, статусы и диагностика разбора |
+| IN-04 | Грамматические конструкции | `russian-grammar`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `grammar/russian-coordination`, `grammar/russian-interrogative-relative`, `syntax-parser`, GF/RGL adapter, valency data | Деревья, альтернативы, роли, непоглощённые токены, статусы и диагностика разбора |
 | IN-05 | Семантическая интерпретация | `semantic-core`, `semantic-message` | Речевой акт, намерение, сущности, предикаты, аргументы, контекст и происхождение |
 | IN-06 | Диспетчеризация | `intent-dispatcher`, session bindings | Один выбранный маршрут; обработка unresolved/incomplete/unsupported; порог уверенности |
 | IN-07 | Игровые действия | `command-executor`, `assistant-action-bindings`, game agent bridge | Параметры действий, состояние, отмена, ошибки и честный результат выполнения |
@@ -180,3 +180,14 @@
 | Союзы и коррелятивные конструкции | `normalizeCoordinationConjunction`, `validCoordination`, `formatCoordination` | Обычные и парные союзы, условные коррелятивные конструкции, прежний формат вывода |
 | Категориальные конструкторы | `mkConjNP/VP/S/RS/Adv/AdV/IAdv/CN/Det/AP` | Проверка категорий, заморозка списков участников, согласование NP/CN |
 | Публичная интеграция | `russian-grammar` | Прежние имена API для GF/RGL-адаптера и syntax-generator; `mkCl` и `mkS` остаются в основном модуле |
+
+
+### IN-04.7 — вопросительные и относительные конструкции
+
+| Подфункция | Владелец | Покрытие |
+|---|---|---|
+| Вопросительные лексемы и именные группы | `grammar/russian-interrogative-relative` | IP, IAdv, IQuant, IDet, вопросительные падежи, согласование и модификаторы |
+| Вопросительные предикаты и предложения | тот же модуль | IComp, QVP, QCl, QS, полярные/wh-вопросы, вопросительные Slash-пропуски, existential wh |
+| Относительные конструкции | тот же модуль | RP, RCl, RS, относительные субъектные/объектные/адвербиальные позиции, заполнение Slash-пропусков |
+| Присоединение и встраивание | тот же модуль | относительные части NP/CN/S, embedded QS, временные и модальные признаки RS/QS |
+| Реализация текста | `russian-grammar.js` + `syntax-generator` | `realizeIP`/`realizeIAdv` и текстовая реализация остаются на уровне реализации; публичные имена API сохранены |

@@ -3,8 +3,10 @@
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
 
+  const NOUN_VALENCY_URL = "/static/assistant/knowledge/russian-noun-valency.json?v=1";
+
   root.createRussianGrammarNominals = function createRussianGrammarNominals({
-    node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple
+    node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple, CASES
   }) {
     if ([node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple].some(value => typeof value !== "function")) {
       throw new TypeError("Russian nominal grammar dependencies are incomplete.");
@@ -140,6 +142,42 @@
             preposition: item.preposition || null
           })))
         });
+      }
+
+      let nounValencyPromise = null;
+
+      async function loadNounValencyLexicon() {
+        if(!nounValencyPromise){
+          nounValencyPromise=fetch(NOUN_VALENCY_URL,{credentials:"same-origin",cache:"force-cache"})
+            .then(async response=>{
+              if(!response.ok)throw new Error("Russian noun valency lexicon unavailable: "+response.status);
+              const data=await response.json();
+              if(data?.schema!=="knowcraft.russian-noun-valency"||!Array.isArray(data.entries))throw new Error("Invalid Russian noun valency lexicon.");
+              const nouns=new Map();
+              for(const entry of data.entries){
+                if(!entry?.lemma||!["N2","N3"].includes(entry.category))continue;
+                const expected=entry.category==="N2"?1:2,complements=Array.isArray(entry.complements)?entry.complements:[];
+                if(complements.length!==expected)continue;
+                const invalid=complements.some(item=>!item||!CASES.has(item.case)||(item.preposition!=null&&typeof item.preposition!=="string"));
+                if(invalid)continue;
+                const key=normalize(entry.lemma);
+                if(!nouns.has(key))nouns.set(key,Object.freeze({...entry,lemma:key,complements:Object.freeze(complements.map(item=>Object.freeze({...item})))}));
+              }
+              return{data,nouns};
+            }).catch(error=>{nounValencyPromise=null;throw error;});
+        }
+        return nounValencyPromise;
+      }
+
+      async function getRelationalNoun(lemma) {
+        const {nouns}=await loadNounValencyLexicon();
+        const entry=nouns.get(normalize(lemma));
+        if(!entry)return null;
+        const lexical=await root.morphologyEngine?.getLexicalEntry?.(entry.lemma);
+        if(lexical?.partOfSpeech!=="noun")return null;
+        const head=mkN(entry.lemma,lexical);
+        if(entry.category==="N2")return mkN2(head,entry.complements[0]);
+        return mkN3(head,entry.complements[0],entry.complements[1]);
       }
     
       function mkComplN3(noun, firstNP, secondNP = null) {
@@ -324,6 +362,8 @@
 
     return Object.freeze({
       getPersonalPronounForm,
+      loadNounValencyLexicon,
+      getRelationalNoun,
       mkN,
       mkPron,
       mkCN,

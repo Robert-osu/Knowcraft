@@ -3,12 +3,10 @@
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=10";
-  const NOUN_VALENCY_URL = "/static/assistant/knowledge/russian-noun-valency.json?v=1";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional", "vocative"]);
   const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "GN", "SN", "LN", "Det", "Quant", "Predet", "Num", "Card", "ACard", "Ord", "DAP", "Numeral", "Digits", "Decimal", "Digit", "Sub10", "Sub100", "Sub1000", "Sub1000000", "Sub1000000000", "Sub1000000000000", "Dig", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "ClSlash", "SSlash", "Imp", "S", "IP", "IAdv", "IComp", "IDet", "IQuant", "QVP", "RP", "RCl", "QCl", "QS", "Conj", "DConj", "ConjVP", "ConjS", "ConjRS", "ListS", "ListRS", "ListAdv", "ListAdV", "ListIAdv", "ListNP", "ListAP", "ListCN", "ListDAP", "Tense", "Ant", "Temp", "Pol", "Utt", "PConj", "Voc", "Phr", "Text", "AP", "AdvCl", "Participle", "Gerund", "AdA", "AdN", "CAdv", "Subj", "Interj"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
   let valencyPromise = null;
-  let nounValencyPromise = null;
 
   function node(category, fields = {}) {
     if (!CATEGORIES.has(category)) throw new TypeError("Unknown Russian grammar category: " + category);
@@ -114,39 +112,7 @@
     return valencyPromise;
   }
 
-  async function loadNounValencyLexicon() {
-    if(!nounValencyPromise){
-      nounValencyPromise=fetch(NOUN_VALENCY_URL,{credentials:"same-origin",cache:"force-cache"})
-        .then(async response=>{
-          if(!response.ok)throw new Error("Russian noun valency lexicon unavailable: "+response.status);
-          const data=await response.json();
-          if(data?.schema!=="knowcraft.russian-noun-valency"||!Array.isArray(data.entries))throw new Error("Invalid Russian noun valency lexicon.");
-          const nouns=new Map();
-          for(const entry of data.entries){
-            if(!entry?.lemma||!["N2","N3"].includes(entry.category))continue;
-            const expected=entry.category==="N2"?1:2,complements=Array.isArray(entry.complements)?entry.complements:[];
-            if(complements.length!==expected)continue;
-            const invalid=complements.some(item=>!item||!CASES.has(item.case)||(item.preposition!=null&&typeof item.preposition!=="string"));
-            if(invalid)continue;
-            const key=normalize(entry.lemma);
-            if(!nouns.has(key))nouns.set(key,Object.freeze({...entry,lemma:key,complements:Object.freeze(complements.map(item=>Object.freeze({...item})))}));
-          }
-          return{data,nouns};
-        }).catch(error=>{nounValencyPromise=null;throw error;});
-    }
-    return nounValencyPromise;
-  }
 
-  async function getRelationalNoun(lemma) {
-    const {nouns}=await loadNounValencyLexicon();
-    const entry=nouns.get(normalize(lemma));
-    if(!entry)return null;
-    const lexical=await root.morphologyEngine?.getLexicalEntry?.(entry.lemma);
-    if(lexical?.partOfSpeech!=="noun")return null;
-    const head=mkN(entry.lemma,lexical);
-    if(entry.category==="N2")return mkN2(head,entry.complements[0]);
-    return mkN3(head,entry.complements[0],entry.complements[1]);
-  }
 
 
 
@@ -170,10 +136,10 @@
   } = grammarNames;
 
   const grammarNominals = root.createRussianGrammarNominals({
-    node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple
+    node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple, CASES
   });
   const {
-    getPersonalPronounForm,
+    getPersonalPronounForm, loadNounValencyLexicon, getRelationalNoun,
     mkN, mkPron, mkCN, mkDet, mkDetCN, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkUsePron, mkDetNP, mkDetCNNP, mkN2, mkN3, mkComplN3, mkUseN2, mkUse2N3, mkUse3N3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkPredetNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkComplN2, mkModCN, mkNP
   } = grammarNominals;
 

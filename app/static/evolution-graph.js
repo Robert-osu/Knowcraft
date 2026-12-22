@@ -59,7 +59,6 @@ import {
 
   const libraryDataController = createLibraryDataController({ getGraph: () => graph });
   const graphDocumentController = createGraphDocumentController({
-    apiRequest,
     getGraph: () => graph,
     setGraph: value => { graph = value; },
     createInitialGraph,

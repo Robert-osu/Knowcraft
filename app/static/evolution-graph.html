@@ -6,17 +6,19 @@
   <meta name="theme-color" content="#f5f7fb">
   <title>Knowcraft — Редактор графа эволюций</title>
   <link rel="icon" type="image/svg+xml" href="/static/knowcraft-mark.svg?v=1">
-  <link rel="stylesheet" href="/static/evolution-graph.css?v=editor-library-3">
-  <script type="module" src="/static/evolution-graph.js?v=editor-library-3"></script>
+  <link rel="stylesheet" href="/static/evolution-graph.css?v=editor-storage-1">
+  <script type="module" src="/static/evolution-graph.js?v=editor-storage-1"></script>
 </head>
 <body class="evolution-graph-page">
   <header class="editor-topbar">
     <a class="editor-back" href="/" aria-label="Вернуться в Knowcraft">← <span>Knowcraft</span></a>
     <div class="document-heading">
-      <div class="document-title">Новый граф эволюций</div>
+      <input class="document-title" id="document-name" aria-label="Название графа" value="Новый граф" maxlength="120">
       <span class="save-status" id="save-status">Есть несохранённые изменения</span>
     </div>
     <div class="topbar-actions">
+      <button class="toolbar-button" id="my-graphs" type="button">Мои графы</button>
+      <button class="toolbar-button" id="save-as" type="button">Сохранить как</button>
       <button class="toolbar-button" id="check-graph" type="button">Проверить граф</button>
       <button class="toolbar-button primary-button" id="save-graph" type="button" disabled>Сохранить</button>
       <button class="icon-button" id="fullscreen" type="button" aria-label="Полноэкранный режим" title="Полноэкранный режим">⛶</button>
@@ -90,6 +92,13 @@
         <button class="toolbar-button primary-button" id="confirm-create" value="create">Создать</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="editor-dialog graph-list-dialog" id="graphs-dialog">
+    <div class="dialog-heading"><span class="panel-eyebrow">ДОКУМЕНТЫ</span><h2>Мои графы</h2></div>
+    <div class="graph-list-actions"><button class="toolbar-button primary-button" id="new-graph" type="button">＋ Создать граф</button></div>
+    <div class="graph-document-list" id="graph-document-list"></div>
+    <div class="dialog-actions"><button class="toolbar-button" id="close-graphs" type="button">Закрыть</button></div>
   </dialog>
 
   <dialog class="library-dialog" id="library-dialog" aria-labelledby="library-dialog-title">

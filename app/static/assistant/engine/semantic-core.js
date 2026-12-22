@@ -5,7 +5,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 39;
+  const VERSION = 40;
 
   const semanticLexicalConstruction = root.SemanticLexicalConstruction?.create({
     russianGrammar: root.russianGrammar,
@@ -32,6 +32,13 @@
   if (!semanticCausalClaims) throw new Error("Semantic causal claims module is unavailable.");
   const { detectExplicitCausalClaim } = semanticCausalClaims;
 
+
+  const semanticSyntaxIntegration = root.SemanticSyntaxIntegration?.create({
+    morphologyEngine: root.morphologyEngine,
+    resolveContextualParseAlternatives,
+    normalizeCoreRoleAssignment
+  });
+  if (!semanticSyntaxIntegration) throw new Error("Semantic syntax integration module is unavailable.");
 
   const semanticParseResolution = root.SemanticParseResolution?.create({
     morphologyEngine: root.morphologyEngine
@@ -85,124 +92,13 @@
       });
     }
 
-    // The parser consumes the same corrected-text lattice as lexical analysis.
-    // Keep alternatives: a lexical reading is not itself a semantic ambiguity.
-    const parsedSyntax = lexicalAnalysis.syntax || null;
-    const parses = Array.isArray(parsedSyntax?.parses) ? parsedSyntax.parses : [];
-    const fullParses = parses.filter(p => !(p.unconsumedTokenIndexes || []).length);
-    const ranked = fullParses.length ? fullParses : parses;
-    const bestScore = ranked.length ? Math.max(...ranked.map(p => Number(p.score) || 0)) : null;
-    let bestParses = ranked.filter(p => (Number(p.score) || 0) === bestScore);
-    const dialogueContext = root.conversationMemory?.getContext?.() || {};
-    const contextualParseResolution = await resolveContextualParseAlternatives(
-      bestParses, tokens, text, dialogueContext
+    const semanticSyntax = await semanticSyntaxIntegration.resolve(
+      lexicalAnalysis, tokens, text, root.conversationMemory?.getContext?.() || {}
     );
-    if (contextualParseResolution.status === "resolved") bestParses = contextualParseResolution.parses;
-    const syntaxRoles = bestParses.length ? (bestParses[0].roles || []) : [];
-    const normalizedSemanticRoles = bestParses.length === 1
-      ? (contextualParseResolution.selectedRoles
-        || normalizeCoreRoleAssignment(bestParses[0], tokens))
-      : [];
-    // Only resolve a token when every best parse agrees on its grammatical role
-    // and that role licenses a unique reading. Preserve the original lattice.
-    const resolution = [];
-    const predicateRoles = bestParses.map(parse =>
-      (parse.roles || []).find(role => role.role === "predicate" && role.lemma) || null);
-    // A single arbitrarily selected parse must not impose its valency on all
-    // other equally ranked interpretations.
-    const predicateRole = predicateRoles.length && predicateRoles.every(role =>
-      role && role.lemma === predicateRoles[0]?.lemma
-      && role.tokenStart === predicateRoles[0]?.tokenStart)
-      ? predicateRoles[0] : null;
-    const predicateLexical = predicateRole?.lemma
-      ? await root.morphologyEngine.getLexicalEntry(predicateRole.lemma, "verb")
-      : null;
-    const complementCases = [...new Set((predicateLexical?.valency?.complements || [])
-      .map(item => item.case).filter(Boolean))];
-    for (const token of tokens) {
-      const roleSets = bestParses.map(p => (p.roles || []).filter(r =>
-        r.tokenStart >= 0 && r.tokenStart <= token.index && r.tokenEnd >= token.index
-      ).map(r => r.role).sort().join("|"));
-      const role = roleSets.length && roleSets.every(r => r === roleSets[0]) ? roleSets[0] : "";
-      const heads = bestParses.map(p => (p.roles || []).find(r =>
-        r.role === role && r.tokenStart <= token.index && r.tokenEnd >= token.index && r.lemma
-      )).filter(Boolean);
-      let candidates = token.candidates.filter(candidate => {
-        // A role can span modifiers as well as its head. Only constrain the
-        // head when every best parse identifies the same single-token head.
-        if (!heads.length || heads.length !== bestParses.length
-          || !heads.every(head => head.lemma === heads[0].lemma)) return true;
-        const head = heads[0];
-        if (head.tokenStart !== head.tokenEnd) return true;
-        const sameLemma = String(candidate.lemma || "").toLocaleLowerCase("ru").replace(/ё/g, "е") ===
-          String(head.lemma).toLocaleLowerCase("ru").replace(/ё/g, "е");
-        if (role === "predicate") return candidate.partOfSpeech === "verb" && sameLemma;
-        if (role === "subject") {
-          const cases = candidate.features?.cases || (candidate.features?.case ? [candidate.features.case] : []);
-          return ["noun", "pronoun"].includes(candidate.partOfSpeech) && sameLemma
-            && (!cases.length || cases.includes("nominative"));
-        }
-        if (["object", "wh-object", "relative-object"].includes(role)) {
-          const cases = candidate.features?.cases || (candidate.features?.case ? [candidate.features.case] : []);
-          return ["noun", "pronoun"].includes(candidate.partOfSpeech) && sameLemma
-            && (!head.grammaticalCase || !cases.length || cases.includes(head.grammaticalCase));
-        }
-        return true;
-      });
-
-      // Use verb valency to resolve noun/pronoun readings in parser-identified
-      // complement spans. Never guess when the lexicon does not define a frame
-      // or when no candidate satisfies it; modifiers and adverbials stay intact.
-      if (["explicit-complement", "complement-or-adverbial"].includes(role)
-        && complementCases.length && candidates.length > 1) {
-        const nominal = candidates.filter(candidate => ["noun", "pronoun"].includes(candidate.partOfSpeech));
-        const compatible = nominal.filter(candidate => {
-          const cases = candidate.features?.cases || (candidate.features?.case ? [candidate.features.case] : []);
-          return cases.some(grammaticalCase => complementCases.includes(grammaticalCase));
-        });
-        if (compatible.length) {
-          const nonNominal = candidates.filter(candidate => !["noun", "pronoun"].includes(candidate.partOfSpeech));
-          candidates = [...nonNominal, ...compatible];
-        }
-      }
-      resolution.push({
-        index: token.index,
-        role: role || null,
-        candidateIndexes: candidates.map(candidate => token.candidates.indexOf(candidate)),
-        status: candidates.length === 1 ? "resolved" : candidates.length ? "alternatives" : "unresolved"
-      });
-    }
-    // Equal-scoring parses may disagree about who acts on whom. Keep that
-    // distinction separate from mere morphological alternatives.
-    const semanticAmbiguities = [];
-    if (fullParses.length && bestParses.length > 1) {
-      const coreRoles = new Set(["subject", "predicate", "object", "wh-subject", "wh-object"]);
-      const signatures = new Map();
-      for (const parse of bestParses) {
-        const roles = (parse.roles || []).filter(role => coreRoles.has(role.role))
-          .map(role => ({ role: role.role, start: role.tokenStart, end: role.tokenEnd,
-            lemma: role.lemma || null }))
-          .sort((a, b) => a.role.localeCompare(b.role) || a.start - b.start);
-        if (!roles.some(role => role.role === "predicate")) continue;
-        const signature = JSON.stringify(roles);
-        if (!signatures.has(signature)) signatures.set(signature, roles);
-      }
-      if (signatures.size > 1) semanticAmbiguities.push({
-        type: "competing-core-role-assignments",
-        status: "unresolved",
-        alternatives: [...signatures.values()]
-      });
-    }
-    const parsedStructure = bestParses.length ? {
-      status: fullParses.length ? "built" : "partial",
-      scope: "sentence-parser", construction: "sentence." + (bestParses[0].tree?.category || "unknown"),
-      category: bestParses[0].tree?.category || null,
-      parses: bestParses, roles: syntaxRoles, semanticRoles: normalizedSemanticRoles,
-      parseResolution: contextualParseResolution, resolution,
-      diagnostics: parsedSyntax?.diagnostics || []
-    } : { status: "unsupported", scope: "sentence-parser",
-      reason: "No supported sentence construction; this is a coverage gap, not proof of misunderstanding.",
-      diagnostics: parsedSyntax?.diagnostics || [], resolution };
+    const {
+      parsedSyntax, parses, bestParses, contextualParseResolution, syntaxRoles,
+      normalizedSemanticRoles, resolution, semanticAmbiguities, parsedStructure
+    } = semanticSyntax;
     const causalClaim = await detectExplicitCausalClaim(tokens, text);
     const stopDirective = detectStandaloneStopDirective(tokens);
     // A communicative interjection can stand alone or address the assistant

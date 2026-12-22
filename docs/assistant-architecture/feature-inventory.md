@@ -410,3 +410,14 @@
 | Лексические узлы | `engine/semantic-lexical-construction` | Преобразование lexical readings в типизированные GF/RGL категории через русскую грамматику и адаптер |
 | Транзитивные императивы | тот же модуль | Построение ограниченной конструкции imperative + прямое дополнение с учётом валентности и падежа |
 | Контракт совместимости | `engine/semantic-core` | Сохраняет публичный buildLexicalNode и внутренний buildImperativeObjectUtterance |
+
+
+### IN-13 — интеграция синтаксических альтернатив и семантических ролей
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Отбор parse alternatives | `engine/semantic-syntax-integration` | Предпочтение полных разборов, сохранение равных альтернатив и contextual resolution |
+| Нормализация ролей | тот же модуль | Согласование subject/predicate/object roles с lexical readings и source token spans |
+| Валентностное уточнение | тот же модуль | Ограничение лексических вариантов только по согласованной роли и явно заданной валентности |
+| Семантические неоднозначности | тот же модуль | Раздельное представление морфологических альтернатив и конкурирующих core-role assignments |
+| Совместимость | `engine/semantic-core` | Сохраняет parsedStructure, token resolution, contextualParseResolution и SemanticMessage payload |

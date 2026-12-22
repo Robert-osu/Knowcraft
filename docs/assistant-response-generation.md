@@ -659,3 +659,7 @@ The name relation (`has_name`) is now part of relation semantics rather than a f
 The deferred live-world snapshot path now selects rock/crystal counts as typed quantity propositions. Each proposition carries a fact ID tied to the snapshot revision; its source is explicitly `game-data` / `observation` from `KnowcraftGameAgent.getVisibleResources`. The thought and premises retain that source lineage, and the utterance planner uses the same counted-noun realization path as stored counts.
 
 A live observation is marked `observed`, not `verified`. The response planner preserves that distinction and does not add a speculative uncertainty wrapper to a ready current snapshot. If the snapshot is not ready or does not contain the requested counts, the typed route fails closed instead of emitting the old fixed unavailable sentence.
+
+### Verified knowledge-part composition uses the shared thought/discourse route — 2026-12-22
+
+Cross-entry knowledge-part answers now enter the same provenance-bound thought and discourse planner. Each pre-authored statement is represented as a `source-text-proposition` with its exact source entry and part index. The utterance planner preserves these statements verbatim rather than rewriting them; the knowledge service revalidates every source part and the exact joined text before returning the response. The only source channel is `preloaded-knowledge`; no external publication or database access is introduced.

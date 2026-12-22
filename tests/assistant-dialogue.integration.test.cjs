@@ -245,6 +245,8 @@ test("Комплекс проводит последовательный диа�
           },
           basisFactIds: ["premise-1", "rule-1"],
           ruleFactId: "rule-1",
+          ruleFactVerified: true,
+          ruleFactSource: { channel: "preloaded-knowledge", kind: "verified-rule", id: "rule-1" },
           derivedFactId: "derived-1",
           derivationId: "derivation-1",
           verificationPromptId: "prompt-1",
@@ -295,7 +297,9 @@ test("Комплекс проводит последовательный диа�
           text: "Это могло произойти из-за сбоя.",
           inferenceType: "verified-rule-with-unverified-conclusion",
           basisFactIds: ["premise-1", "rule-1"],
-          ruleFactId: "rule-1"
+          ruleFactId: "rule-1",
+          ruleFactVerified: true,
+          ruleFactSource: { channel: "preloaded-knowledge", kind: "verified-rule", id: "rule-1" }
         }]
       }
     }
@@ -454,6 +458,8 @@ test("Комплекс проводит последовательный диа�
           status: "hypothesis",
           basisFactIds: ["verified-premise", "verified-rule"],
           ruleFactId: "verified-rule",
+          ruleFactVerified: true,
+          ruleFactSource: { channel: "preloaded-knowledge", kind: "verified-rule", id: "verified-rule" },
           derivedFactId: "derived-hypothesis",
           proposition: hypothesisProposition
         }]

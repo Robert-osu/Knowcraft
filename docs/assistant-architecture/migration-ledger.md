@@ -805,3 +805,18 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки verified traversal, connected path и graph phrase realization; browser/backend не проверялись.
 - Общий процент переноса не назначается: выделение graph evidence не измеряет полноту графа знаний.
+
+
+## Package C.54 — argumentation maps и проверка гипотез
+
+**Статус:** построение argumentation map, hypothesis verification plans и gap-directed research выделены в `knowledge-graph-argumentation.js`.
+
+- Перенесены verification plans из explicit verification requirements и supplied verification questions без самостоятельного вывода недостающих фактов.
+- Перенесено построение argumentation map с claim/concept/hypothesis/logical-operator nodes, premise/causal/conflict/alternative edges и bounded limits.
+- Перенесено исследование actionable argumentation gaps через существующий локальный graph endpoint; внешние публикации и сайты не подключаются.
+- В incoming graph допускаются только verified facts/relations; новые записи остаются исследовательскими кандидатами и не добавляются автоматически в answer provenance.
+- Перенесены marginal gain, revision snapshots/history и сохранение answerFactIds/conclusions unchanged.
+- Fetcher и diagnostics передаются явно; прежние result/research shapes сохранены.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки hypothesis requirements, argumentation map, verified-only gap research и неизменности answer provenance; browser/backend не проверялись.
+- Общий процент переноса не назначается: выделение argumentation не измеряет полноту graph evidence.

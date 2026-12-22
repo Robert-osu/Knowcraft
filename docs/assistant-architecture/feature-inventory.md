@@ -666,3 +666,15 @@
 | Connected paths | тот же модуль | Поиск связных fact paths с сохранением relation/fact IDs |
 | Proof atoms/causality | тот же модуль | Построение proof atoms и explicit causal answers только по verified causal links |
 | Совместимость | `engine/knowledge-graph-reasoning` | Сохраняет graph traversal, conflict/path/proof/causal API |
+
+
+### IN-34 — argumentation maps и проверка гипотез
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Hypothesis verification plan | `engine/knowledge-graph-argumentation` | Преобразование explicit verification requirements в уточняющие вопросы |
+| Argumentation map | тот же модуль | Структурная карта claim/concept/hypothesis/proof/conflict/alternative nodes |
+| Gap-directed research | тот же модуль | Запрос только actionable gaps через существующий локальный graph endpoint |
+| Evidence filtering | тот же модуль | В исследовательскую карту попадают только verified facts/relations |
+| Revision accounting | тот же модуль | Учет marginal gain, revision history и research history без изменения answerFactIds |
+| Совместимость | `engine/knowledge-graph-reasoning` | Сохраняет buildHypothesisVerificationPlan/buildArgumentationMap/researchArgumentationGaps |

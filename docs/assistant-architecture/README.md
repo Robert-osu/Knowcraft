@@ -257,3 +257,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Graph evidence и причинные связи
 
 `engine/knowledge-graph-evidence.js` обходит verified relations, реализует graph phrases/objects, разрешает конфликты и строит fact paths/proof atoms. Causal answer допустим только при отдельной verified causal relation и подтверждённых endpoints.
+
+
+## Argumentation и проверка гипотез
+
+`engine/knowledge-graph-argumentation.js` строит argumentation maps, verification plans и gap-directed research. Новые verified records остаются кандидатами и не меняют provenance уже сформированного ответа без отдельной проверки.

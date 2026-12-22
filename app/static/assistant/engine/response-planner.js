@@ -42,8 +42,14 @@
     const verified = statuses.some(status => status === "verified");
     const validHypotheses = hypotheses.filter(item => {
       const basis = uniqueIds(item.basisFactIds);
-      return typeof item.text === "string" && item.text.trim()
-        && typeof item.inferenceType === "string" && item.inferenceType.trim()
+      return typeof item.inferenceType === "string" && item.inferenceType.trim()
+        && item.proposition?.kind === "relation-proposition"
+        && item.proposition.factId === item.derivedFactId
+        && item.proposition.predicate === item.predicate
+        && item.proposition.subject?.id === item.subjectNodeId
+        && item.proposition.object?.id === item.objectNodeId
+        && typeof item.proposition.subject?.name === "string" && item.proposition.subject.name.trim()
+        && typeof item.proposition.object?.name === "string" && item.proposition.object.name.trim()
         && basis.length > 0 && basis.every(id => provenance.includes(id))
         && (!item.ruleFactId || (item.ruleFactVerified === true
           && item.ruleFactSource?.channel === "preloaded-knowledge"

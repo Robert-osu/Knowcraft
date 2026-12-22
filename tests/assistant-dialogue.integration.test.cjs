@@ -657,8 +657,14 @@ test("Комплекс проводит последовательный диа�
   const claims = knowledgeContentPlan?.content?.claims || [];
   const factIds = knowledgeContentPlan?.grounding?.factIds || [];
   const propositions = knowledgeContentPlan?.content?.propositions || [];
-  const hasTypedThought = Boolean(knowledgeContentPlan?.content?.propositionTree
-    || knowledgeContentPlan?.content?.proposition || propositions.length);
+  const thought = knowledgeContentPlan?.content?.thought || null;
+  const hasTypedThought = Boolean(thought?.schema === "knowcraft.thought"
+    && thought.version === 1
+    && Array.isArray(thought.premises)
+    && Array.isArray(thought.parts)
+    && Array.isArray(thought.relations)
+    && Array.isArray(thought.limitations)
+    && ["proof-grounded", "fact-grounded", "insufficient-grounding"].includes(thought.status));
   const knowledgeRealized = Boolean(realizedKnowledge?.generated && realizedKnowledge?.text?.trim());
   const discourseRealized = Boolean(realizedDiscourse?.generated && realizedDiscourse?.text?.trim());
   const autonomyAudit = {
@@ -668,7 +674,8 @@ test("Комплекс проводит последовательный диа�
     communicativeIntent: gratitude.analysis.intent?.action === "generate_communicative_response"
       ? "implemented" : "missing",
     contentSelection: claims.length && factIds.length ? "implemented" : "partial",
-    thoughtConstruction: hasTypedThought ? "partial" : "not_implemented",
+    thoughtConstruction: hasTypedThought && thought.premises.length > 0
+      ? "implemented_for_grounded_knowledge" : "partial",
     discoursePlanning: discourseContentPlan?.context?.dialogue?.move
       && discourseContentPlan.responseAct ? "partial" : "not_implemented",
     linguisticRealization: knowledgeRealized ? "implemented_for_retrieved_facts" : "partial",
@@ -687,6 +694,10 @@ test("Комплекс проводит последовательный диа�
   // move, actual realization and epistemic policy. Missing stages are reported
   // rather than pretending that the legacy response proves they work.
   assert.ok(claims.length > 0 && factIds.length > 0, "выбор содержания имеет фактическое основание");
+  assert.ok(hasTypedThought, "построена типизированная мысль с основаниями и ограничениями");
+  assert.ok(thought.premises.length > 0, "мысль сохраняет основания из базы знаний");
+  assert.ok(Array.isArray(thought.relations), "логические отношения выделены явно");
+  assert.ok(Array.isArray(thought.limitations), "ограничения вывода сохранены");
   assert.ok(knowledgeContentPlan.contextPolicy, "план содержит эпистемическую политику");
   assert.ok(discourseContentPlan?.context?.dialogue?.move, "план содержит ход диалога");
   assert.equal(legacyConversationalOutput, null, "старый генератор не подставляет заготовленную реплику");

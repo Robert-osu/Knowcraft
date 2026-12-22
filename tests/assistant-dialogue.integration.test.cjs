@@ -272,6 +272,26 @@ test("Комплекс проводит последовательный диа�
   assert.match(creatorRealization.text, /Knowcraft/u);
   assert.match(creatorRealization.text, /Majin/u);
 
+  const projectTypeQuestion = {
+    source: { text: "Что такое Knowcraft?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const projectTypeContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    projectTypeQuestion, {}, { entry: projectEntry, knowledgeAnswer: projectAnswer }
+  );
+  assert.equal(projectTypeContentPlan.content.answerPlanType, "verified-entry-atomic-facts");
+  const projectTypeRealization = await root.knowledgeService.realizePlannedAnswer({
+    entry: projectEntry,
+    knowledgeAnswer: projectAnswer
+  }, "Что такое Knowcraft?", knowledgeBase, projectTypeContentPlan);
+  assert.equal(projectTypeRealization?.generationMethod,
+    "post-plan-gf-rgl-verified-entry-fact-realization");
+  assert.match(projectTypeRealization.text, /персональный инструмент/u);
+  assert.match(projectTypeRealization.text, /обучения/u);
+  assert.match(projectTypeRealization.text, /практику/u);
+
+
 
   const countEntry = {
     id: "crystal-count-entry",

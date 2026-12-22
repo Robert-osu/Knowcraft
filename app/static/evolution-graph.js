@@ -236,7 +236,21 @@ import {
   }
 
   function computeLayout() {
-    const levels = getNodeLevels(graph);
+    // Созданные через «Добавить» узлы сохраняют логического родителя,
+    // даже если связь между ними ещё не проведена вручную. Используем эти
+    // метаданные только для раскладки, не добавляя реальные связи в граф.
+    const layoutEdges = [...graph.edges];
+    const linkedTargets = new Set(graph.edges.map(edge => edge.to));
+    const layoutGroups = groupNodes(graph.nodes);
+    for (const group of layoutGroups) {
+      if (linkedTargets.has(group.key)) continue;
+      const parentId = group.members.find(node => node.createdFrom)?.createdFrom;
+      if (parentId && (parentId === ROOT_NODE_ID || graph.nodes.some(node => node.id === parentId))) {
+        layoutEdges.push({ from: parentId, to: group.key });
+      }
+    }
+    const layoutGraph = { ...graph, edges: layoutEdges };
+    const levels = getNodeLevels(layoutGraph);
     layout = new Map();
     const branchRows = {};
     const branchWidths = {};
@@ -292,7 +306,7 @@ import {
         const groups = row.groups;
         const gap = 70;
         const desired = groups.map(group => {
-          const incoming = graph.edges.filter(edge => edge.to === group.key);
+          const incoming = layoutEdges.filter(edge => edge.to === group.key);
           const parentXs = incoming.map(edge => edge.from === ROOT_NODE_ID
             ? center
             : layout.get(edge.from)?.x

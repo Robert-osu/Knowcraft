@@ -658,3 +658,17 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверка выбора verified count proposition с сохранением fact IDs; browser runtime/executor не проверялись.
 - Общий процент переноса не назначается: выделение knowledge answer layer не измеряет полноту fact realization.
+
+
+## Package C.44 — типизированные proof trees коммуникационного планировщика
+
+**Статус:** обход proof trees, извлечение claims и построение typed propositions выделены в `communicative-proof-tree.js`.
+
+- Перенесены обход selected/relevant children, извлечение atom/causal evidence и сохранение fact IDs/source/status.
+- Перенесено построение relation/coordination/negation/causal proposition nodes; причинная связь допускается только при наличии отдельного verified causal-link claim и двух построенных аргументов.
+- Перенесён сбор fact IDs и typed relation summaries из готового дерева.
+- Функции чистые и не обращаются к глобальным knowledge services; `communicative-content-planner` использует их через зарегистрированный модуль.
+- Схемы communicative plan, claims, propositions, grounding и contextPolicy не меняются.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки AND/OR/NOT/causal proof trees, fact lineage и verified causal-link gating; browser runtime не проверялся.
+- Общий процент переноса не назначается: выделение proof tree traversal не измеряет полноту коммуникационного планирования.

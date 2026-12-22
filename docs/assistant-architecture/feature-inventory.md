@@ -547,3 +547,14 @@
 | Verified propositions | тот же модуль | Сборка quantity/measurement/relation/verbal propositions с provenance |
 | Fact answer | тот же модуль | Формирование ответов по verified entries с assertion/numeric validation |
 | Совместимость | `engine/fact-realizer` | Сохраняет buildFactAnswer/buildKnowledgePartsAnswer/realizeAction/selectVerifiedEntryPropositions |
+
+
+### IN-24 — типизированные proof trees коммуникационного планировщика
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Выбор релевантных дочерних узлов | `engine/communicative-proof-tree` | Использование selected/relevant child indexes без потери исходного порядка |
+| Извлечение proof claims | тот же модуль | Сбор fact IDs, predicate/subject/object/value, epistemic status и source |
+| Typed proof construction | тот же модуль | Преобразование atom/AND/OR/NOT/causal в relation/coordination/negation/causal propositions |
+| Lineage traversal | тот же модуль | Сбор fact IDs и типов логических отношений из typed proposition tree |
+| Совместимость | `engine/communicative-content-planner` | Сохраняет прежнюю схему claims/propositions/propositionTree/proof relations |

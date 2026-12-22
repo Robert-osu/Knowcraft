@@ -207,3 +207,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Ответы по проверенным knowledge entries
 
 `engine/fact-knowledge-answer.js` преобразует verified knowledgeParts и atomic facts в структурированные propositions и фактологические ответы. Он сохраняет fact IDs/sourceEntry IDs и требует проверки исходных значений; action realization создаёт декларативную структуру, не исполняя действие.
+
+
+## Типизированные proof trees
+
+`engine/communicative-proof-tree.js` обходит логические proof trees, извлекает claims и строит типизированные relation/coordination/negation/causal propositions с сохранением fact lineage. Causal proposition создаётся только при наличии отдельного verified causal-link evidence.

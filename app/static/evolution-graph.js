@@ -349,8 +349,10 @@ import {
     const title = card?.name || node.title || (isConditional ? "Условие не задано" : "Пустой слот карточки");
     if (isConditional) {
       return `<article class="graph-node conditional-node ${branchClass}${selectedId === node.id ? " is-selected" : ""}" data-node-id="${esc(node.id)}">
+        <span class="connection-input" aria-hidden="true"></span>
         <button class="node-main" type="button"><span class="node-type">УСЛОВИЕ</span><strong>${esc(title)}</strong><small>${esc(node.condition || "Условие не задано")}</small></button>
-        <button class="connection-handle" type="button" aria-label="Начать связь от узла"></button>
+        <button class="connection-handle conditional-output" data-outcome="yes" type="button" aria-label="Начать связь по условию Да"><span>Да</span></button>
+        <button class="connection-handle conditional-output" data-outcome="no" type="button" aria-label="Начать связь по условию Нет"><span>Нет</span></button>
       </article>`;
     }
     return `<article class="graph-node card-node ${node.pairId ? "pair-slot-node " : ""}${branchClass}${selectedId === node.id ? " is-selected" : ""}" data-node-id="${esc(node.id)}">
@@ -381,7 +383,7 @@ import {
       const source = edge.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (targetNode?.branch === "round" ? -55 : 55), y: 94 } : layout.get(edge.from);
       if (!source || !target) continue;
       const sx = source.x, sy = edge.from === ROOT_NODE_ID ? source.y : source.y + (sourceNode?.pairId ? 74 : 65);
-      const tx = target.x, ty = target.y - (target.isPair ? 105 : 65);
+      const tx = target.x, ty = target.y - (target.isPair ? 105 : targetNode?.type === "conditional" ? 8 : 65);
       const mid = sy + Math.max(35, (ty - sy) / 2);
       paths.push(`<path class="graph-edge" d="M ${sx} ${sy} V ${mid} H ${tx} V ${ty}" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}"></path>`);
       if (edge.outcome) {
@@ -392,7 +394,7 @@ import {
       const source = connectionPointer.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (connectionPointer.rootBranch === "round" ? -55 : 55), y: 94 } : layout.get(connectionPointer.from);
       if (source) {
         const activeSourceNode = graph.nodes.find(node => node.id === connectionPointer.from);
-        const sy = connectionPointer.from === ROOT_NODE_ID ? source.y : source.y + (activeSourceNode?.pairId ? 74 : 65);
+        const sy = connectionPointer.from === ROOT_NODE_ID ? source.y : source.y + (activeSourceNode?.pairId ? 74 : activeSourceNode?.type === "conditional" ? 165 : 65);
         paths.push(`<path class="graph-edge is-drawing" d="M ${source.x} ${sy} L ${connectionPointer.x} ${connectionPointer.y}"></path>`);
       }
     }
@@ -592,7 +594,7 @@ import {
     if (!handle) return;
     event.preventDefault();
     const owner = handle.closest("[data-node-id]");
-    connectionPointer = { id: event.pointerId, from: owner?.dataset.nodeId || ROOT_NODE_ID, rootBranch: handle.dataset.rootBranch || null, ...scenePoint(event) };
+    connectionPointer = { id: event.pointerId, from: owner?.dataset.nodeId || ROOT_NODE_ID, rootBranch: handle.dataset.rootBranch || null, outcome: handle.dataset.outcome || null, ...scenePoint(event) };
     viewport.setPointerCapture(event.pointerId);
     renderEdges();
   });
@@ -611,6 +613,7 @@ import {
     if (connectionPointer?.id === event.pointerId) {
       const sourceId = connectionPointer.from;
       const rootBranch = connectionPointer.rootBranch;
+      const outcome = connectionPointer.outcome;
       const hit = document.elementFromPoint(event.clientX, event.clientY);
       const pairTarget = hit?.closest("[data-pair-id]")?.dataset.pairId;
       const nodeTarget = hit?.closest("[data-node-id]")?.dataset.nodeId;
@@ -618,7 +621,7 @@ import {
       connectionPointer = null;
       if (targetId && targetId !== ROOT_NODE_ID) {
         try {
-          connectNodes(graph, sourceId, targetId, rootBranch);
+          connectNodes(graph, sourceId, targetId, rootBranch, outcome);
           markChanged();
         } catch (error) {
           alert(error instanceof GraphModelError ? error.message : "Не удалось создать связь.");

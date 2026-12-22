@@ -1,4 +1,4 @@
-export const GRAPH_SCHEMA_VERSION = 1;
+export const GRAPH_SCHEMA_VERSION = 2;
 export const ROOT_NODE_IDS = Object.freeze({ round: "root:round", square: "root:square" });
 export const ROOT_NODE_ID = ROOT_NODE_IDS.round;
 export function getRootNodeId(branch) { requireBranch(branch); return ROOT_NODE_IDS[branch]; }
@@ -10,7 +10,7 @@ export const BRANCHES = Object.freeze({
 
 export function normalizeGraph(graph) {
   if (!graph || typeof graph !== "object") return createInitialGraph();
-  const normalized = { ...graph };
+  const normalized = { ...graph, schemaVersion: GRAPH_SCHEMA_VERSION };
   normalized.roots = normalized.roots && typeof normalized.roots === "object" ? { ...normalized.roots } : {};
   for (const [branch, rootId] of Object.entries(ROOT_NODE_IDS)) {
     const oldRoot = normalized.root || {};

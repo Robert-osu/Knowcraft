@@ -3441,7 +3441,7 @@
         return {
           ...realized,
           generated: true,
-          generationMethod: "post-plan-gf-rgl-verified-atomic-fact-realization",
+          generationMethod: "post-plan-gf-rgl-verified-entry-fact-realization",
           questionType: answer.questionType || "verified-atomic-facts",
           factProvenance: selectedFactIds,
           answerPlan: { ...plan, deferredRealization: false },

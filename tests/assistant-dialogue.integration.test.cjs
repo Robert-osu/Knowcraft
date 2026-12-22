@@ -189,6 +189,27 @@ test("Комплекс проводит последовательный диа�
   assert.equal(unsupportedInference.epistemicAssessment.validHypothesisCount, 0);
   assert.equal(unsupportedInference.answerText, "Результат получен.",
     "гипотеза без фактов-оснований не должна менять уверенность формулировки");
+  const unsupportedThought = root.communicativeContentPlanner.planKnowledgeResponse({
+    source: { text: "Почему это произошло?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  }, {}, {
+    knowledgeAnswer: {
+      factProvenance: ["fact-known"],
+      answerPlan: {
+        hypotheses: [{
+          text: "Это могло произойти из-за сбоя.",
+          inferenceType: "abductive",
+          basisFactIds: ["fact-not-in-provenance"]
+        }]
+      }
+    }
+  });
+  assert.ok(unsupportedThought);
+  assert.deepEqual(unsupportedThought.content.hypotheses, []);
+  assert.deepEqual(unsupportedThought.content.thought.inferences, [],
+    "необоснованные гипотезы не должны попадать в мыслительный план");
+
 
 
   // Observe real retrieval results without replacing the production service.

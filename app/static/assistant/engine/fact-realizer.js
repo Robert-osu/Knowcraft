@@ -886,9 +886,9 @@
   function selectLiveWorldQuantityPropositions(question, snapshot) {
     if (!snapshot?.ready) return null;
     const q = normalize(question);
-    if (!/(?:^|\\s)сколько(?:\\s|$)/u.test(q)) return null;
-    const wantsRock = /(?:^|\\s)(?:скал|камн)\\p{L}*/u.test(q);
-    const wantsCrystal = /(?:^|\\s)кристалл\\p{L}*/u.test(q);
+    if (!/(?:^|\s)сколько(?:\s|$)/u.test(q)) return null;
+    const wantsRock = /(?:^|\s)(?:скал|камн)\p{L}*/u.test(q);
+    const wantsCrystal = /(?:^|\s)кристалл\p{L}*/u.test(q);
     const includeBoth = !wantsRock && !wantsCrystal;
     const counts = snapshot.counts || {};
     const selected = [];

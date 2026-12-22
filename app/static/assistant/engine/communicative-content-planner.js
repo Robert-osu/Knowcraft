@@ -459,7 +459,15 @@
           factId: sourceId,
           structure: "verified-knowledge-entry",
           epistemicStatus: "verified",
-          sourceEntryId: sourceId
+          sourceEntryId: sourceId,
+          source: {
+            channel: "preloaded-knowledge",
+            kind: "verified-entry",
+            id: sourceId
+          },
+          sourceChannel: "preloaded-knowledge",
+          sourceType: "verified-entry",
+          sourceId
         });
       }
     }

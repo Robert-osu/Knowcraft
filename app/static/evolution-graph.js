@@ -349,8 +349,10 @@ import {
         // Центрируем весь уровень как единое целое после расчёта всех
         // карточек, пар и точек добавления. Раскладка не зависит от порядка вставки.
         if (centers.length) {
-          const levelCenter = (centers[0] + centers[centers.length - 1]) / 2;
-          const shift = center - levelCenter;
+          const levelLeft = centers[0] - ordered[0].width / 2;
+          const lastIndex = centers.length - 1;
+          const levelRight = centers[lastIndex] + ordered[lastIndex].width / 2;
+          const shift = center - (levelLeft + levelRight) / 2;
           for (let index = 0; index < centers.length; index += 1) centers[index] += shift;
         }
         for (let index = 0; index < ordered.length; index += 1) {

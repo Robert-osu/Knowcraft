@@ -325,11 +325,15 @@ import {
         // одновременно соблюдая зазор между их фактическими границами.
         // PAVA (изотоническая регрессия) распределяет необходимый сдвиг
         // в обе стороны, а не сталкивает все последующие блоки вправо.
+        const offsets = [0];
+        for (let index = 1; index < ordered.length; index += 1) {
+          offsets[index] = offsets[index - 1]
+            + ordered[index - 1].group.width / 2
+            + gap
+            + ordered[index].group.width / 2;
+        }
         const packed = ordered.map((item, index) => ({
-          value: item.desired - ordered.slice(0, index).reduce(
-            (sum, previous) => sum + previous.group.width / 2 + gap + item.group.width / 2,
-            0,
-          ),
+          value: item.desired - offsets[index],
           weight: 1,
           start: index,
           end: index,
@@ -352,11 +356,7 @@ import {
         const centers = new Array(ordered.length);
         for (const pool of pools) {
           for (let index = pool.start; index <= pool.end; index += 1) {
-            const offset = ordered.slice(0, index).reduce(
-              (sum, previous) => sum + previous.group.width / 2 + gap + ordered[index].group.width / 2,
-              0,
-            );
-            centers[index] = pool.value + offset;
+            centers[index] = pool.value + offsets[index];
           }
         }
         if (ordered.length) {

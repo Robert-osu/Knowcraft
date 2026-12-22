@@ -262,3 +262,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Argumentation и проверка гипотез
 
 `engine/knowledge-graph-argumentation.js` строит argumentation maps, verification plans и gap-directed research. Новые verified records остаются кандидатами и не меняют provenance уже сформированного ответа без отдельной проверки.
+
+
+## Сборка graph candidate answers
+
+`engine/knowledge-graph-answer-builder.js` формирует ответ из verified graph facts, связывает его с question intent, proof tree, argumentation map и fact provenance. Grounded hypotheses остаются отдельными от verified assertions.

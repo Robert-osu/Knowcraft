@@ -820,3 +820,18 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки hypothesis requirements, argumentation map, verified-only gap research и неизменности answer provenance; browser/backend не проверялись.
 - Общий процент переноса не назначается: выделение argumentation не измеряет полноту graph evidence.
+
+
+## Package C.55 — сборка graph candidate answers
+
+**Статус:** финальная сборка ответов из verified graph facts выделена в `knowledge-graph-answer-builder.js`.
+
+- Перенесены отбор verified graph facts, группировка по subject, question-intent selection и filtering grounded hypotheses.
+- Перенесено построение ответов из selected facts с сохранением alternative hypotheses, conflicts, causal links и explicit proof coverage.
+- Перенесены сборка answerPlan, factProvenance, graphSelectedFacts, connected fact paths, argumentation map и gap analysis.
+- Перенесён вызов responseRealizer для logical proof; dependency разрешается callback-ом в момент вызова.
+- Все graph services передаются единым явным service object; loadRelationSemantics и diagnostics также внедряются.
+- `knowledge-graph-reasoning` сохраняет buildGraphCandidateAnswer как фасадный API.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки no-graph/no-fact guard и сборки module dependency graph; полный backend retrieval и responseRealizer не запускались.
+- Общий процент переноса не назначается: выделение answer builder не измеряет полноту knowledge graph answer coverage.

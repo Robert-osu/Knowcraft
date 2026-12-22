@@ -678,3 +678,16 @@
 | Evidence filtering | тот же модуль | В исследовательскую карту попадают только verified facts/relations |
 | Revision accounting | тот же модуль | Учет marginal gain, revision history и research history без изменения answerFactIds |
 | Совместимость | `engine/knowledge-graph-reasoning` | Сохраняет buildHypothesisVerificationPlan/buildArgumentationMap/researchArgumentationGaps |
+
+
+### IN-35 — сборка graph candidate answers
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Verified fact selection | `engine/knowledge-graph-answer-builder` | Отбор только verified facts, связанных с matched graph nodes |
+| Question-focused answer | тот же модуль | Выбор facts по intent ranking и relation semantics |
+| Hypothesis path | тот же модуль | Возврат grounded hypotheses отдельно от verified answer assertions |
+| Proof composition | тот же модуль | Сборка proof tree, fact paths, causal answer и conflict state |
+| Argumentation output | тот же модуль | Создание argumentation map, gap analysis и provenance summary |
+| Logical proof realization | тот же модуль | Вызов responseRealizer для явного proof tree с сохранением limitations |
+| Совместимость | `engine/knowledge-graph-reasoning` | Сохраняет buildGraphCandidateAnswer result schema |

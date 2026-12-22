@@ -179,7 +179,10 @@ import {
   }
 
   async function saveAsCopy() {
-    if (!graphId && !(await saveGraph())) return;
+    if (!graphId) {
+      if (!dirty) markChanged();
+      if (!(await saveGraph())) return;
+    }
     if (!graphId) return;
     try {
       const copy = await apiRequest(`/api/evolution-graphs/${encodeURIComponent(graphId)}/copy`, { method: "POST" });

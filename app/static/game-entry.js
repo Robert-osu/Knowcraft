@@ -68,6 +68,9 @@
     try {
       for (const src of versionedScripts) {
         await loadScript(src);
+        if (src.includes("/robot-attributes.js")) {
+          await window.KnowcraftTileWorld.RobotAttributes.ready;
+        }
       }
 
       await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-2");
@@ -79,9 +82,6 @@
       const assistantScripts = moduleRegistry.getLoadPlan();
       for (const src of assistantScripts) {
         await loadScript(src);
-        if (src.includes("/robot-attributes.js")) {
-          await window.KnowcraftTileWorld.RobotAttributes.ready;
-        }
         if (src.includes("/assistant/assistant.js")) {
           const assistant = window.KnowcraftAssistant;
           if (!assistant?.gfRglAdapterReady) {

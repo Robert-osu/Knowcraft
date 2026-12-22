@@ -313,6 +313,38 @@
   }
 
   function buildKnowledgePartsAnswer(question, entry, knowledge) {
+    const ownParts = Array.isArray(entry?.knowledgeParts) ? entry.knowledgeParts : [];
+    if (entry?.verification?.status === "verified" && ownParts.length) {
+      const knownParts = ownParts.map((part, index) => ({ part, index }))
+        .filter(item => item.part?.status === "known" && String(item.part.text || "").trim());
+      if (knownParts.length) {
+        const unknownParts = ownParts.length - knownParts.length;
+        return {
+          text: knownParts.map(item => String(item.part.text).trim()).join(" "),
+          generated: true,
+          generationMethod: "verified-entry-knowledge-parts",
+          questionType: "knowledge-parts",
+          sourceEntryId: entry.id,
+          knownParts: knownParts.length,
+          unknownParts,
+          partial: unknownParts > 0,
+          answerPlan: {
+            status: "verified",
+            sourceParts: knownParts.map(item => ({
+              sourceEntryId: entry.id,
+              partIndex: item.index,
+              text: String(item.part.text).trim()
+            }))
+          },
+          factProvenance: knownParts.map(item => entry.id + ":knowledgeParts:" + item.index),
+          validation: {
+            status: "verified",
+            reason: "composed-only-from-verified-entry-knowledge-parts",
+            checkedAssertions: knownParts.length
+          }
+        };
+      }
+    }
     const sourceIds = Array.isArray(entry?.knowledgeSources) ? entry.knowledgeSources : [];
     if (!sourceIds.length || !Array.isArray(knowledge?.entries)) return null;
     const allowedQuestions = Array.isArray(entry.knowledgeSourceQuestions)

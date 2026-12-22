@@ -35,6 +35,26 @@ export function createGraphDocumentController({
     saveTimer = setTimeout(() => saveGraph(), 750);
   }
 
+  function replaceCurrentDocument({
+    id = null,
+    name = "Новый граф",
+    graph = createInitialGraph(),
+    status = "Новый граф",
+    saveDisabled = false,
+  } = {}) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    graphId = id;
+    graphName = name;
+    setGraph(graph);
+    setSelectedId(null);
+    dirty = false;
+    changeVersion += 1;
+    getElement("document-name").value = graphName;
+    getElement("save-status").textContent = status;
+    getElement("save-graph").disabled = saveDisabled;
+  }
+
   function markChanged() {
     dirty = true;
     changeVersion += 1;
@@ -85,17 +105,13 @@ export function createGraphDocumentController({
   }
 
   async function applyDocument(documentData) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-    graphId = documentData.id;
-    graphName = documentData.name || "Новый граф";
-    setGraph(normalizeGraph(documentData.graph));
-    setSelectedId(null);
-    dirty = false;
-    changeVersion += 1;
-    getElement("document-name").value = graphName;
-    getElement("save-status").textContent = "Сохранено";
-    getElement("save-graph").disabled = true;
+    replaceCurrentDocument({
+      id: documentData.id,
+      name: documentData.name || "Новый граф",
+      graph: normalizeGraph(documentData.graph),
+      status: "Сохранено",
+      saveDisabled: true,
+    });
     if (getGraph().nodes.some(node => node.cardId)) {
       try { await loadLibrary(); }
       catch (error) { console.warn("Не удалось загрузить библиотеку карточек:", error); }
@@ -148,17 +164,7 @@ export function createGraphDocumentController({
   async function createNewGraph() {
     if (saving) { alert("Дождитесь завершения сохранения текущего графа."); return; }
     if (!confirmDiscardChanges()) return;
-    clearTimeout(saveTimer);
-    saveTimer = null;
-    setGraph(createInitialGraph());
-    graphId = null;
-    graphName = "Новый граф";
-    dirty = false;
-    changeVersion += 1;
-    setSelectedId(null);
-    getElement("document-name").value = graphName;
-    getElement("save-status").textContent = "Новый граф";
-    getElement("save-graph").disabled = false;
+    replaceCurrentDocument();
     getElement("graphs-dialog").close();
     render();
   }
@@ -198,14 +204,7 @@ export function createGraphDocumentController({
       await apiRequest(`/api/evolution-graphs/${encodeURIComponent(id)}`, { method: "DELETE" });
       await refreshGraphList();
       if (deletingActive) {
-        graphId = null;
-        setGraph(createInitialGraph());
-        graphName = "Новый граф";
-        dirty = false;
-        changeVersion += 1;
-        getElement("document-name").value = graphName;
-        getElement("save-status").textContent = "Новый граф";
-        getElement("save-graph").disabled = false;
+        replaceCurrentDocument();
         render();
       }
     } catch (error) {

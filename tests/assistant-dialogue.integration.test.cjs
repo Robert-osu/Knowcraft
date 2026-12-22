@@ -351,6 +351,7 @@ test("Комплекс проводит последовательный диа�
     nestedProofThought.content.thought.relations.map(item => item.kind)
   )), ["conjunction", "cause-effect"],
   "мысль должна сохранять и корневую координацию, и вложенную причинную связь");
+  assert.equal(nestedProofThought.content.discoursePlan.relation, "conjunction");
   assert.deepEqual(JSON.parse(JSON.stringify(
     groundedThought.content.discoursePlan.epistemicSegments.map(item => ({
       kind: item.kind, status: item.status, factIds: item.factIds

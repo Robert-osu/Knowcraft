@@ -1066,6 +1066,12 @@
         derivedFactId: fact.id,
         derivationId: result?.derivation_id || null,
         verificationPromptId: result?.verification_prompt_id || null,
+        ruleFactVerified: true,
+        ruleFactSource: {
+          channel: "preloaded-knowledge",
+          kind: "verified-rule",
+          id: ruleFactId
+        },
         mechanism: ruleText(rule.mechanism || rule.explanation),
         scope: ruleText(rule.scope),
         conditions: ruleList(rule.conditions),
@@ -2316,8 +2322,10 @@
       && typeof item.text === "string" && item.text.trim()
       && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
       && item.basisFactIds.every(id => facts.some(fact => fact.id === id)
-        || graph.facts.some(fact => fact.id === id && fact.status === "verified"))
-      && (!item.ruleFactId || item.basisFactIds.includes(item.ruleFactId))
+        || graph.facts.some(fact => fact.id === id && fact.status === "verified")
+        || (id === item.ruleFactId && item.ruleFactVerified === true))
+      && (!item.ruleFactId || (item.ruleFactVerified === true
+        && item.basisFactIds.includes(item.ruleFactId)))
       && (!item.derivedFactId || !graph.facts.some(fact =>
         fact.id === item.derivedFactId && fact.status === "verified"))
     );
@@ -2357,6 +2365,8 @@
                 proposition: item.proposition || null,
                 basisFactIds: item.basisFactIds,
                 ruleFactId: item.ruleFactId || null,
+                ruleFactVerified: item.ruleFactVerified === true,
+                ruleFactSource: item.ruleFactSource || null,
                 limitations: item.limitations,
                 mechanism: item.mechanism || null,
                 scope: item.scope || null,

@@ -1,5 +1,6 @@
 import { createGraphRenderer } from "./evolution-graph-renderer.js";
 import { createLibraryDataController } from "./evolution-graph-library-data.js";
+import { createGraphDocumentController } from "./evolution-graph-documents.js";
 import { createGraphLayout } from "./evolution-graph-layout.js";
 import {
   BRANCHES, ROOT_NODE_IDS, getRootNodeId, isRootNodeId, normalizeGraph, createInitialGraph, createNode, connectNodes,
@@ -42,176 +43,6 @@ import {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[char]);
 
-  let graphId = null;
-  let graphName = "Новый граф";
-  let dirty = false;
-  let changeVersion = 0;
-  let saveTimer = null;
-  let saving = false;
-  let saveAgain = false;
-
-  function scheduleAutosave() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => saveGraph(), 750);
-  }
-
-  function markChanged() {
-    dirty = true;
-    changeVersion += 1;
-    status.textContent = "Есть несохранённые изменения";
-    $("save-graph").disabled = false;
-    scheduleAutosave();
-  }
-
-  async function apiRequest(url, options = {}) {
-    const response = await fetch(url, {
-      ...options,
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    });
-    if (!response.ok) {
-      let detail = "Не удалось выполнить операцию с графом.";
-      try { detail = (await response.json()).detail || detail; } catch {}
-      throw new Error(detail);
-    }
-    return response.status === 204 ? null : response.json();
-  }
-
-  async function saveGraph() {
-    clearTimeout(saveTimer);
-    if (!dirty) return true;
-    if (saving) { saveAgain = true; return false; }
-    saving = true;
-    let succeeded = true;
-    try {
-      do {
-        saveAgain = false;
-        const version = changeVersion;
-        status.textContent = "Сохранение...";
-        $("save-graph").disabled = true;
-        const payload = { name: graphName.trim() || "Новый граф", graph };
-        const saved = graphId
-          ? await apiRequest(`/api/evolution-graphs/${encodeURIComponent(graphId)}`, { method: "PUT", body: JSON.stringify(payload) })
-          : await apiRequest("/api/evolution-graphs", { method: "POST", body: JSON.stringify(payload) });
-        graphId = saved.id;
-        if (version === changeVersion) {
-          dirty = false;
-          status.textContent = "Сохранено";
-          $("save-graph").disabled = true;
-        } else {
-          saveAgain = true;
-        }
-      } while (saveAgain);
-    } catch (error) {
-      succeeded = false;
-      dirty = true;
-      status.textContent = "Ошибка сохранения";
-      $("save-graph").disabled = false;
-      alert(error.message || "Не удалось сохранить граф.");
-    } finally {
-      saving = false;
-    }
-    return succeeded;
-  }
-
-  function confirmDiscardChanges() {
-    return !dirty || confirm("Есть несохранённые изменения. Перейти без сохранения?");
-  }
-
-  async function applyDocument(documentData) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-    graphId = documentData.id;
-    graphName = documentData.name || "Новый граф";
-    graph = normalizeGraph(documentData.graph);
-    selectedId = null;
-    dirty = false;
-    changeVersion += 1;
-    $("document-name").value = graphName;
-    status.textContent = "Сохранено";
-    $("save-graph").disabled = true;
-    if (graph.nodes.some(node => node.cardId)) {
-      try { await loadLibrary(); }
-      catch (error) { console.warn("Не удалось загрузить библиотеку карточек:", error); }
-    }
-    render();
-  }
-
-  async function refreshGraphList() {
-    const list = $("graph-document-list");
-    list.innerHTML = '<div class="library-empty">Загружаю графы…</div>';
-    try {
-      const result = await apiRequest("/api/evolution-graphs");
-      if (!result.graphs.length) {
-        list.innerHTML = '<div class="library-empty">Пока нет сохранённых графов. Создайте первый граф.</div>';
-        return;
-      }
-      list.innerHTML = result.graphs.map(item => `<article class="graph-document-row" data-graph-id="${esc(item.id)}">
-        <div class="graph-document-info"><strong>${esc(item.name)}</strong><small>Изменён: ${esc(new Date(item.updated_at).toLocaleString())}</small></div>
-        <div class="graph-document-actions">
-          <button type="button" data-open-graph="${esc(item.id)}">Открыть</button>
-          <button type="button" data-copy-graph="${esc(item.id)}">Копировать</button>
-          <button type="button" data-delete-graph="${esc(item.id)}">Удалить</button>
-        </div>
-      </article>`).join("");
-    } catch (error) {
-      list.innerHTML = `<div class="library-empty">${esc(error.message)}</div>`;
-    }
-  }
-
-  async function openGraphsDialog() {
-    await refreshGraphList();
-    $("graphs-dialog").showModal();
-  }
-
-  async function openSavedGraph(id) {
-    if (saving) { alert("Дождитесь завершения сохранения текущего графа."); return; }
-    if (!confirmDiscardChanges()) return;
-    clearTimeout(saveTimer);
-    saveTimer = null;
-    try {
-      const documentData = await apiRequest(`/api/evolution-graphs/${encodeURIComponent(id)}`);
-      await applyDocument(documentData);
-      $("graphs-dialog").close();
-    } catch (error) {
-      if (dirty) scheduleAutosave();
-      alert(error.message);
-    }
-  }
-
-  async function createNewGraph() {
-    if (saving) { alert("Дождитесь завершения сохранения текущего графа."); return; }
-    if (!confirmDiscardChanges()) return;
-    clearTimeout(saveTimer);
-    saveTimer = null;
-    graph = createInitialGraph();
-    graphId = null;
-    graphName = "Новый граф";
-    dirty = false;
-    changeVersion += 1;
-    selectedId = null;
-    $("document-name").value = graphName;
-    status.textContent = "Новый граф";
-    $("save-graph").disabled = false;
-    $("graphs-dialog").close();
-    render();
-  }
-
-  async function saveAsCopy() {
-    if (saving) { alert("Дождитесь завершения сохранения текущего графа."); return; }
-    const hasSavedSource = Boolean(graphId);
-    if (!hasSavedSource) {
-      if (!dirty) markChanged();
-      if (await saveGraph()) alert("Граф сохранён как новый документ. Для существующего графа можно создать отдельную копию.");
-      return;
-    }
-    if (dirty && !(await saveGraph())) return;
-    try {
-      const copy = await apiRequest(`/api/evolution-graphs/${encodeURIComponent(graphId)}/copy`, { method: "POST" });
-      await applyDocument(copy);
-      alert("Создана отдельная копия графа.");
-    } catch (error) { alert(error.message); }
-  }
-
   function transform() {
     scene.style.transform = `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px)) scale(${scale})`;
     zoomValue.textContent = `${Math.round(scale * 100)}%`;
@@ -227,6 +58,21 @@ import {
   function computeLayout() { graphLayout.compute(graph, activeBranch); }
 
   const libraryDataController = createLibraryDataController({ getGraph: () => graph });
+  const graphDocumentController = createGraphDocumentController({
+    apiRequest,
+    getGraph: () => graph,
+    setGraph: value => { graph = value; },
+    createInitialGraph,
+    normalizeGraph,
+    setSelectedId: value => { selectedId = value; },
+    render,
+    loadLibrary,
+    getElement: $,
+    esc,
+  });
+  const markChanged = () => graphDocumentController.markChanged();
+  const saveGraph = () => graphDocumentController.saveGraph();
+
   const getLibraryData = () => libraryDataController.getData();
   const getLibraryPairs = () => libraryDataController.getPairs();
   function getLibraryCard(cardId) { return libraryDataController.getCard(cardId); }
@@ -534,67 +380,25 @@ import {
     } catch (error) { console.error("[Evolution graph] Fullscreen request failed:", error); }
   });
   $("save-graph").addEventListener("click", () => {
-    if (!graphId && !dirty) markChanged();
+    if (!graphDocumentController.hasSavedGraph() && !graphDocumentController.isDirty()) markChanged();
     saveGraph();
   });
-  $("my-graphs").addEventListener("click", () => openGraphsDialog());
-  $("save-as").addEventListener("click", () => saveAsCopy());
-  $("new-graph").addEventListener("click", () => createNewGraph());
+  $("my-graphs").addEventListener("click", () => graphDocumentController.openGraphsDialog());
+  $("save-as").addEventListener("click", () => graphDocumentController.saveAsCopy());
+  $("new-graph").addEventListener("click", () => graphDocumentController.createNewGraph());
   $("close-graphs").addEventListener("click", () => $("graphs-dialog").close());
-  $("document-name").addEventListener("input", event => {
-    graphName = event.target.value;
-    markChanged();
-  });
-  $("document-name").addEventListener("blur", event => {
-    const normalized = graphName.trim() || "Новый граф";
-    if (normalized !== graphName) {
-      graphName = normalized;
-      event.target.value = normalized;
-      markChanged();
-    }
-  });
+  $("document-name").addEventListener("input", event => graphDocumentController.setName(event.target.value));
+  $("document-name").addEventListener("blur", () => graphDocumentController.normalizeName());
   $("graph-document-list").addEventListener("click", async event => {
     const open = event.target.closest("[data-open-graph]");
     const copy = event.target.closest("[data-copy-graph]");
     const remove = event.target.closest("[data-delete-graph]");
-    if (open) await openSavedGraph(open.dataset.openGraph);
-    if (copy) {
-      try {
-        await apiRequest(`/api/evolution-graphs/${encodeURIComponent(copy.dataset.copyGraph)}/copy`, { method: "POST" });
-        await refreshGraphList();
-      } catch (error) { alert(error.message); }
-    }
-    if (remove) {
-      const deletingActive = graphId === remove.dataset.deleteGraph;
-      if (deletingActive && saving) { alert("Дождитесь завершения сохранения текущего графа."); return; }
-      if (deletingActive && !confirmDiscardChanges()) return;
-      if (!confirm("Удалить этот граф без возможности восстановления?")) return;
-      if (deletingActive) {
-        clearTimeout(saveTimer);
-        saveTimer = null;
-      }
-      try {
-        await apiRequest(`/api/evolution-graphs/${encodeURIComponent(remove.dataset.deleteGraph)}`, { method: "DELETE" });
-        await refreshGraphList();
-        if (deletingActive) {
-          graphId = null;
-          graph = createInitialGraph();
-          graphName = "Новый граф";
-          dirty = false;
-          changeVersion += 1;
-          $("document-name").value = graphName;
-          status.textContent = "Новый граф";
-          $("save-graph").disabled = false;
-          render();
-        }
-      } catch (error) {
-        if (deletingActive && dirty) scheduleAutosave();
-        alert(error.message);
-      }
-    }
+    if (open) await graphDocumentController.openSavedGraph(open.dataset.openGraph);
+    if (copy) await graphDocumentController.copyGraph(copy.dataset.copyGraph);
+    if (remove) await graphDocumentController.deleteGraph(remove.dataset.deleteGraph);
   });
   window.addEventListener("beforeunload", event => {
-    if (!dirty) return;
+    if (!graphDocumentController.isDirty()) return;
     event.preventDefault();
     event.returnValue = "";
   });

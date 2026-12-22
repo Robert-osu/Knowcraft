@@ -3148,7 +3148,11 @@
       for (const hypothesis of hypotheses) {
         if (!Array.isArray(hypothesis.basisFactIds) || !hypothesis.basisFactIds.length
           || !hypothesis.basisFactIds.every(id => provenance.includes(id))
-          || (hypothesis.ruleFactId && (!provenance.includes(hypothesis.ruleFactId)
+          || (hypothesis.ruleFactId && (
+            !hypothesis.ruleFactVerified
+            || hypothesis.ruleFactSource?.channel !== "preloaded-knowledge"
+            || hypothesis.ruleFactSource?.id !== hypothesis.ruleFactId
+            || !provenance.includes(hypothesis.ruleFactId)
             || !hypothesis.basisFactIds.includes(hypothesis.ruleFactId)))
           || !hypothesis.derivedFactId
           || provenance.includes(hypothesis.derivedFactId)
@@ -3161,6 +3165,8 @@
         const inferenceBasis = [...new Set(inference?.basisFactIds || [])];
         if (!inference
           || inference.ruleFactId !== (hypothesis.ruleFactId || null)
+          || inference.ruleFactVerified !== (hypothesis.ruleFactVerified === true)
+          || JSON.stringify(inference.ruleFactSource) !== JSON.stringify(hypothesis.ruleFactSource || null)
           || inferenceBasis.length !== hypothesisBasis.length
           || hypothesisBasis.some(id => !inferenceBasis.includes(id))
           || inference.proposition?.predicate !== hypothesis.proposition.predicate

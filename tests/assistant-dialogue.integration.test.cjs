@@ -221,7 +221,7 @@ test("Комплекс проводит последовательный диа�
   assert.equal(assistantRealization.validation.status, "verified");
   assert.deepEqual(
     JSON.parse(JSON.stringify(assistantRealization.factProvenance)),
-    assistantContentPlan.content.atomicFactIds
+    JSON.parse(JSON.stringify(assistantContentPlan.content.atomicFactIds))
   );
 
   const nameQuestion = {

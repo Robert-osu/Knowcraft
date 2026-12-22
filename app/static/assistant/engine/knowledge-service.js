@@ -2314,30 +2314,12 @@
           && new Set(selectedHypotheses.map(item => item.objectNodeId)).size > 1;
         const basisFactIds = [...new Set(selectedHypotheses.flatMap(item => item.basisFactIds))];
         const verificationPlan = buildHypothesisVerificationPlan(selectedHypotheses);
-        const hypothesisText = (competingAlternatives
-          ? "Есть несколько альтернативных гипотез; имеющихся оснований недостаточно, чтобы выбрать одну: "
-          : "Возможное объяснение, которое пока не подтверждено отдельно: ")
-          + selectedHypotheses.map(item => {
-            const details = [
-              item.mechanism ? "Механизм по правилу: " + item.mechanism : "",
-              item.scope ? "Область применимости: " + item.scope : "",
-              item.conditions?.length ? "Условия: " + item.conditions.join("; ") : "",
-              item.exceptions?.length ? "Исключения: " + item.exceptions.join("; ") : ""
-            ].filter(Boolean);
-            return item.text + (details.length ? " " + details.join(". ") + "." : "");
-          }).join(" ")
-          + (verificationPlan.followUpQuestions.length
-            ? (verificationPlan.missingInformation.length
-              ? " Для проверки нужно уточнить: " + verificationPlan.missingInformation.join("; ") + ". "
-              : " Для проверки этой гипотезы ответь, пожалуйста: ")
-              + verificationPlan.followUpQuestions[0]
-            : "");
         return {
           entry: null,
           knowledgeAnswer: {
-            text: hypothesisText,
+            text: "",
             generated: true,
-            generationMethod: "verified-rule-grounded-hypothesis",
+            generationMethod: "deferred-gf-rgl-grounded-hypothesis",
             questionType: questionIntent?.id || "hypothesis",
             knownParts: basisFactIds.length,
             unknownParts: 1,
@@ -2369,7 +2351,7 @@
               })),
               assertions: [],
               verification: verificationPlan,
-              deferredRealization: false
+              deferredRealization: true
             },
             factProvenance: basisFactIds,
             validation: {

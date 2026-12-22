@@ -786,6 +786,43 @@ test("Комплекс проводит последовательный диа�
     "невалидный запрос не должен менять внешнюю активную задачу");
   untrackedExecutor.destroy();
 
+  // Player keyboard input must interrupt autonomous work exactly once per
+  // physical key press; key-repeat events must not repeatedly cancel the agent.
+  vm.runInNewContext(
+    fs.readFileSync(path.join(projectRoot, "app", "static", "tile-world", "core", "world-input.js"), "utf8"),
+    context,
+    { filename: "tile-world/core/world-input.js" }
+  );
+  const playerInputEvents = [];
+  const restoredManualKeys = [];
+  const playerControllerProbe = {
+    movementKey(event) {
+      return ({ KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" })[event.code] || null;
+    },
+    handleKeyDown(event) { restoredManualKeys.push(event.code); },
+    handleKeyUp() {}
+  };
+  const worldInput = window.KnowcraftTileWorld.WorldInput.create({
+    playerController: playerControllerProbe,
+    isEnabled: () => true,
+    isZoomed: () => true,
+    onPlayerInput: detail => playerInputEvents.push(detail)
+  });
+  const playerKeyDown = (repeat = false) => window.dispatchEvent({
+    type: "keydown", code: "KeyW", key: "w", repeat,
+    target: {}, preventDefault() {}
+  });
+  playerKeyDown(false);
+  playerKeyDown(true);
+  assert.equal(playerInputEvents.length, 1,
+    "удержание клавиши не должно многократно прерывать автономную задачу");
+  assert.deepEqual(JSON.parse(JSON.stringify(playerInputEvents[0])), {
+    type: "movement", code: "KeyW"
+  });
+  assert.deepEqual(restoredManualKeys, ["KeyW", "KeyW"],
+    "ручное движение должно сохраняться после обработки повторного keydown");
+  worldInput.destroy();
+
   commandExecutor.destroy();
 
   console.log("[AUTONOMY_AUDIT] " + JSON.stringify(autonomyAuditSummary));

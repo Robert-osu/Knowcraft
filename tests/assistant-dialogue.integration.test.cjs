@@ -168,6 +168,71 @@ test("Комплекс проводит последовательный диа�
   await root.gfRglAdapterReady;
   await root.conversationMemory.ready;
 
+  const knowledgeBase = JSON.parse(fs.readFileSync(
+    path.join(projectRoot, "app", "static", "assistant", "knowledge", "knowledge-base.json"),
+    "utf8"
+  ));
+  const assistantEntry = knowledgeBase.entries.find(entry => entry.id === "assistant-role");
+  const deferredEntryAnswer = {
+    text: "",
+    generated: false,
+    factProvenance: [assistantEntry.id],
+    answerPlan: {
+      type: "verified-entry",
+      deferredRealization: true,
+      sourceEntryId: assistantEntry.id
+    },
+    validation: { status: "verified" }
+  };
+  const assistantQuestion = {
+    source: { text: "Кто ты?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const assistantContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    assistantQuestion, {}, { entry: assistantEntry, knowledgeAnswer: deferredEntryAnswer }
+  );
+  assert.equal(assistantContentPlan.content.kind, "verified-atomic-fact-set");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(assistantContentPlan.content.atomicFactIds)),
+    [
+      "assistant-role:atomicFacts:assistant-role-type",
+      "assistant-role:atomicFacts:assistant-role-project"
+    ]
+  );
+  assert.equal(assistantContentPlan.content.thought.status, "fact-grounded");
+  assert.equal(assistantContentPlan.content.thought.parts.length, 2);
+  const assistantRealization = await root.knowledgeService.realizePlannedAnswer({
+    entry: assistantEntry,
+    knowledgeAnswer: deferredEntryAnswer
+  }, "Кто ты?", knowledgeBase, assistantContentPlan);
+  assert.equal(assistantRealization?.generationMethod,
+    "post-plan-gf-rgl-verified-atomic-fact-realization");
+  assert.match(assistantRealization.text, /виртуальн\w+ помощник/u);
+  assert.match(assistantRealization.text, /Knowcraft/u);
+  assert.equal(assistantRealization.validation.status, "verified");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(assistantRealization.factProvenance)),
+    assistantContentPlan.content.atomicFactIds
+  );
+
+  const nameQuestion = {
+    source: { text: "Как тебя зовут?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const nameContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    nameQuestion, {}, { entry: assistantEntry, knowledgeAnswer: deferredEntryAnswer }
+  );
+  assert.equal(nameContentPlan.content.atomicFactIds[0], "assistant-role:facts:name");
+  const nameRealization = await root.knowledgeService.realizePlannedAnswer({
+    entry: assistantEntry,
+    knowledgeAnswer: deferredEntryAnswer
+  }, "Как тебя зовут?", knowledgeBase, nameContentPlan);
+  assert.equal(nameRealization?.generationMethod,
+    "post-plan-gf-rgl-verified-atomic-fact-realization");
+  assert.match(nameRealization.text, /Комплекс/u);
+
   // An inference without provenance must not be promoted into a hypothesis
   // in either the epistemic assessment or the constructed thought.
   const unsupportedInference = root.responsePlanner.plan({

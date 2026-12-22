@@ -501,16 +501,16 @@
     const status = epistemic.status;
     let framed = value;
     if ((status === "hypothesis" || epistemic.validHypothesisCount > 0)
-      && !/^(?:возможно|вероятно|предположительно|одна из версий|возможное объяснение|есть несколько альтернативных гипотез|есть несколько гипотез)(?:[\\s,:;.!?]|$)/iu.test(value)) {
+      && !/^(?:возможно|вероятно|предположительно|одна из версий|возможное объяснение|есть несколько альтернативных гипотез|есть несколько гипотез)(?:[\s,:;.!?]|$)/iu.test(value)) {
       framed = "Возможно, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
     } else if ((status === "conflicting" || epistemic.hasConflictGrounding)
-      && !/^(?:есть противоречивые сведения|свидетельства расходятся)(?:[\\s,:;.!?]|$)/iu.test(value)) {
+      && !/^(?:есть противоречивые сведения|свидетельства расходятся)(?:[\s,:;.!?]|$)/iu.test(value)) {
       framed = "Есть противоречивые сведения: " + value;
     } else if ((epistemic.hasPartialGrounding || epistemic.unknownParts > 0)
-      && !/^(?:известна часть|при этом известно|точно известно)(?:[\\s,:;.!?]|$)/iu.test(value)) {
+      && !/^(?:известна часть|при этом известно|точно известно)(?:[\s,:;.!?]|$)/iu.test(value)) {
       framed = "Известна часть сведений: " + value;
     } else if (status === "supported"
-      && !/^(?:судя по|имеющиеся сведения|несколько свидетельств)(?:[\\s,:;.!?]|$)/iu.test(value)) {
+      && !/^(?:судя по|имеющиеся сведения|несколько свидетельств)(?:[\s,:;.!?]|$)/iu.test(value)) {
       framed = "Судя по имеющимся сведениям, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
     }
     // Evidence diagnostics belong to the plan, not automatically to every

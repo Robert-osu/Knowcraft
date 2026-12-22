@@ -462,42 +462,53 @@ import {
     nodeLayer.innerHTML = nodeMarkupHtml + insertionCellsMarkup();
     renderEdges();
     renderProperties();
-    $("canvas-footnote").textContent = `Узлов: ${graph.nodes.length}. Нажмите на ячейку «Добавить продолжение»; ПКМ + перетаскивание — перемещение графа.`;
+    $("canvas-footnote").textContent = `Узлов: ${graph.nodes.length}. Нажмите «Добавить», чтобы создать следующий узел; ПКМ + перетаскивание — перемещение графа.`;
     $("check-graph").disabled = false;
   }
 
-  function createPair(branch) {
+  function createPair(branch, from, outcome) {
     const pairId = `pair-${crypto.randomUUID()}`;
     for (let slot = 0; slot < 2; slot++) {
       const node = createNode(graph, { id: makeId(), type: "card", branch, title: "" });
       node.pairId = pairId;
       node.pairSlot = slot;
       node.pairTitle = "";
+      node.createdFrom = from;
+      node.createdOutcome = outcome || null;
     }
     return pairId;
   }
-  function createConditional(branch) {
-    return createNode(graph, { id: makeId(), type: "conditional", branch, title: "", condition: "" });
+  function createConditional(branch, from, outcome) {
+    const node = createNode(graph, { id: makeId(), type: "conditional", branch, title: "", condition: "" });
+    node.createdFrom = from;
+    node.createdOutcome = outcome || null;
+    return node;
   }
 
   function insertionCellsMarkup() {
     const cells = [];
-    const occupiedRootBranches = new Set(graph.edges
-      .filter(edge => edge.from === ROOT_NODE_ID)
-      .map(edge => graph.nodes.find(node => node.id === edge.to || node.pairId === edge.to)?.branch)
-      .filter(Boolean));
+    const occupiedRootBranches = new Set([
+      ...graph.edges
+        .filter(edge => edge.from === ROOT_NODE_ID)
+        .map(edge => graph.nodes.find(node => node.id === edge.to || node.pairId === edge.to)?.branch),
+      ...graph.nodes.filter(node => node.createdFrom === ROOT_NODE_ID).map(node => node.branch),
+    ].filter(Boolean));
     for (const branch of ["round", "square"]) {
       if (occupiedRootBranches.has(branch)) continue;
       const x = layoutMeta.branchCenters[branch];
-      cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:250px"><button class="insertion-cell ${branch}" type="button" data-insert-from="${ROOT_NODE_ID}" data-insert-branch="${branch}" aria-label="Добавить узел в ветку: ${BRANCHES[branch].label}"><span class="insertion-plus">＋</span><span>Добавить продолжение</span></button></div>`);
+      cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:250px"><button class="insertion-cell ${branch}" type="button" data-insert-from="${ROOT_NODE_ID}" data-insert-branch="${branch}" aria-label="Добавить узел в ветку: ${BRANCHES[branch].label}"><span class="insertion-plus">＋</span><span>Добавить</span></button></div>`);
     }
     for (const node of graph.nodes) {
       const pos = layout.get(node.id);
       if (!pos) continue;
       const outputs = node.type === "conditional"
         ? [{ outcome: "yes", label: "Да", offset: -100 }, { outcome: "no", label: "Нет", offset: 100 }]
-        : [{ outcome: "", label: "Добавить продолжение", offset: 0 }];
+        : [{ outcome: "", label: "Добавить", offset: 0 }];
       for (const output of outputs) {
+        const alreadyHasCreatedChild = graph.nodes.some(child =>
+          child.createdFrom === node.id && (child.createdOutcome || null) === (output.outcome || null)
+        );
+        if (alreadyHasCreatedChild) continue;
         if (output.outcome && graph.edges.some(edge => edge.from === node.id && edge.outcome === output.outcome)) continue;
         const x = pos.x + output.offset;
         const label = output.outcome ? `${output.label} — добавить` : output.label;
@@ -511,6 +522,7 @@ import {
     const insertionCell = event.target.closest("[data-insert-from]");
     if (!insertionCell) return;
     pendingCreate = {
+      from: insertionCell.dataset.insertFrom,
       branch: insertionCell.dataset.insertBranch,
       outcome: insertionCell.dataset.insertOutcome || null,
     };
@@ -521,10 +533,10 @@ import {
   createForm.addEventListener("click", event => {
     const action = event.target.closest("[data-create]")?.dataset.create;
     if (!action || !pendingCreate) return;
-    const { branch } = pendingCreate;
+    const { from, branch, outcome } = pendingCreate;
     try {
-      if (action === "pair") createPair(branch);
-      else createConditional(branch);
+      if (action === "pair") createPair(branch, from, outcome);
+      else createConditional(branch, from, outcome);
       pendingCreate = null;
       selectedId = null;
       createDialog.close();

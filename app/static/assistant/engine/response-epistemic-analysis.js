@@ -1,4 +1,4 @@
-(() => { "use strict"; const root=window.KnowcraftAssistant=window.KnowcraftAssistant||{}; function createResponseEpistemicAnalysis() {
+(() => { "use strict"; const root=window.KnowcraftAssistant=window.KnowcraftAssistant||{}; function createResponseEpistemicAnalysis({uniqueIds}={}) { if(typeof uniqueIds!=="function")throw new Error("Epistemic analysis requires uniqueIds.");
       function assessEpistemicContent(answer, communicativePlan) {
         const plan = answer.answerPlan || {};
         const provenance = uniqueIds(answer.factProvenance);

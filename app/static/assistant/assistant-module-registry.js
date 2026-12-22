@@ -91,7 +91,7 @@
     ["knowledge-service", "engine/knowledge-service.js?v=source-lineage-graph-3", "knowledge"],
     ["response-epistemic-analysis", "engine/response-epistemic-analysis.js?v=response-epistemic-analysis-1", "response"],
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
-    ["response-planner", "engine/response-planner.js?v=response-analysis-1", "response"],
+    ["response-planner", "engine/response-planner.js?v=response-analysis-2", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-2", "dialogue"],
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-task-frame-1", "dialogue"],
     ["command-executor", "engine/command-executor.js?v=action-state-2", "execution"],

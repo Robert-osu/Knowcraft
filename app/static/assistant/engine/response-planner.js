@@ -19,7 +19,7 @@
       .filter(value => typeof value === "string" && value.trim()))];
   }
 
-  const responseEpistemic=root.ResponseEpistemicAnalysis?.create(); if(!responseEpistemic)throw new Error("Response epistemic analysis module is unavailable."); const {assessEpistemicContent,describeEvidenceQuality,buildEvidenceFollowUp}=responseEpistemic;
+  const responseEpistemic=root.ResponseEpistemicAnalysis?.create({uniqueIds}); if(!responseEpistemic)throw new Error("Response epistemic analysis module is unavailable."); const {assessEpistemicContent,describeEvidenceQuality,buildEvidenceFollowUp}=responseEpistemic;
   const responseArgumentation=root.ResponseArgumentationAnalysis?.create({uniqueIds}); if(!responseArgumentation)throw new Error("Response argumentation analysis module is unavailable."); const {analyzeArgumentationMap,describeArgumentation}=responseArgumentation;
   function frameAnswerText(text, epistemic, evidenceQuality) {
     const value = String(text || "").trim();

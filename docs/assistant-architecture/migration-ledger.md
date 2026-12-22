@@ -1025,3 +1025,8 @@
 - `uniqueIds` передаётся явно; hypothesis nodes не повышаются до verified claims.
 - Для обоих пакетов обновлены registry/cache-busting/game-entry и архитектурная документация. Новые тестовые файлы не добавлялись; выполнены синтаксические и in-memory проверки.
 - Общий процент переноса не назначается: локальное выделение не измеряет полноту response planning.
+
+
+### Integration correction after C.67
+
+- `uniqueIds` is now injected into both response epistemic and argumentation analysis factories; both modules share the planner's canonical ID normalization rather than relying on an outer lexical binding.

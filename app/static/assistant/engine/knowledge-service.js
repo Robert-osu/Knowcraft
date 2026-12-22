@@ -2495,7 +2495,10 @@
                 || fact.subject?.metadata?.perspective === "first_person"
                 ? "Я" : fact.subject?.name || "Сущность",
               grammar: fact.subject?.grammar || fact.subject?.metadata?.grammar || {},
-              agreement: fact.subject?.agreement || fact.subject?.metadata?.agreement || {},
+              agreement: fact.subject?.id === "semantic:assistant"
+                || fact.subject?.metadata?.perspective === "first_person"
+                ? { person: 1, number: "singular" }
+                : fact.subject?.agreement || fact.subject?.metadata?.agreement || {},
               number: fact.subject?.number || fact.subject?.metadata?.number
             },
             object: {

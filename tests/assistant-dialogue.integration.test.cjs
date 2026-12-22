@@ -427,7 +427,8 @@ test("Комплекс проводит последовательный диа�
   const roleQuestion = await exchange("Что ты делаешь?", 2);
   assert.equal(roleQuestion.corrected.text, "Что ты делаешь?",
     "корректор не должен заменять грамматически допустимое слово другой лексемой без явного фразового основания");
-  assert.deepEqual(roleQuestion.corrected.corrections, []);
+  assert.equal(roleQuestion.corrected.corrections.length, 0,
+    "корректор не должен регистрировать исправления для корректного вопроса");
   const retrievedEntryId = result => result.retrieval?.entry?.id
     || result.retrieval?.knowledgeAnswer?.answerPlan?.sourceEntryId
     || null;

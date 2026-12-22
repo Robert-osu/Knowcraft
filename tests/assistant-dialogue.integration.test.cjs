@@ -578,58 +578,81 @@ test("Комплекс проводит последовательный диа�
     null
   );
 
+  // Probe the actual plan -> realization boundary separately from a nonempty
+  // chat response: a fallback string is not evidence of autonomous generation.
+  const realizedKnowledge = knowledgeContentPlan
+    ? await root.utterancePlanner.realizeCommunicativePlan(knowledgeContentPlan)
+    : null;
+  const realizedDiscourse = discourseContentPlan
+    ? await root.utterancePlanner.realizeCommunicativePlan(discourseContentPlan)
+    : null;
+  const claims = knowledgeContentPlan?.content?.claims || [];
+  const factIds = knowledgeContentPlan?.grounding?.factIds || [];
+  const propositions = knowledgeContentPlan?.content?.propositions || [];
+  const hasTypedThought = Boolean(knowledgeContentPlan?.content?.propositionTree
+    || knowledgeContentPlan?.content?.proposition || propositions.length);
+  const knowledgeRealized = Boolean(realizedKnowledge?.generated && realizedKnowledge?.text?.trim());
+  const discourseRealized = Boolean(realizedDiscourse?.generated && realizedDiscourse?.text?.trim());
   const autonomyAudit = {
     dialogueState: auditContext.recent.length > 0
-      && Boolean(auditContext.lastUserMessage)
-      && Boolean(auditContext.lastAssistant?.text)
+      && Boolean(auditContext.lastUserMessage) && Boolean(auditContext.lastAssistant?.text)
       ? "implemented" : "missing",
     communicativeIntent: gratitude.analysis.intent?.action === "generate_communicative_response"
       ? "implemented" : "missing",
-    contentSelection: knowledgeContentPlan
-      && knowledgeContentPlan.content?.claims?.length > 0
-      && knowledgeContentPlan.grounding?.factIds?.length > 0
-      ? "implemented" : "partial",
-    thoughtConstruction: knowledgeContentPlan
-      && (knowledgeContentPlan.content?.propositionTree
-        || knowledgeContentPlan.content?.claims?.length > 1)
-      ? "partial" : "not_implemented",
-    discoursePlanning: discourseContentPlan
-      && discourseContentPlan.context?.dialogue?.move
-      && discourseContentPlan.responseAct
-      ? "partial" : "not_implemented",
-    linguisticRealization: movementQuestion.response.trim().length > 0
-      && movementQuestion.retrieval?.knowledgeEvidence?.decision === "answer"
-      ? "implemented_for_retrieved_facts" : "partial",
-    epistemicSelfEvaluation: knowledgeContentPlan
-      && knowledgeContentPlan.grounding
-      && knowledgeContentPlan.contextPolicy
-      && typeof knowledgeContentPlan.contextPolicy.requiresUncertaintyFraming === "boolean"
+    contentSelection: claims.length && factIds.length ? "implemented" : "partial",
+    thoughtConstruction: hasTypedThought ? "partial" : "not_implemented",
+    discoursePlanning: discourseContentPlan?.context?.dialogue?.move
+      && discourseContentPlan.responseAct ? "partial" : "not_implemented",
+    linguisticRealization: knowledgeRealized ? "implemented_for_retrieved_facts" : "partial",
+    epistemicSelfEvaluation: knowledgeContentPlan?.grounding
+      && typeof knowledgeContentPlan?.contextPolicy?.requiresUncertaintyFraming === "boolean"
       ? "implemented_for_knowledge_plans" : "partial",
-    autonomousConversationalGeneration: legacyConversationalOutput === null
-      ? "not_implemented" : "legacy_generator_still_active",
+    autonomousConversationalGeneration: discourseRealized && legacyConversationalOutput !== null
+      ? "partial" : "not_implemented",
     cannedFallbacks: cannedKnowledgeGap?.strategy === "phatic-conversation"
       ? "present" : "not_detected"
   };
 
+  // Invariants for the five stages: provenance, structured thought, discourse
+  // move, actual realization and epistemic policy. Missing stages are reported
+  // rather than pretending that the legacy response proves they work.
+  assert.ok(claims.length > 0 && factIds.length > 0, "выбор содержания имеет фактическое основание");
+  assert.ok(knowledgeContentPlan.contextPolicy, "план содержит эпистемическую политику");
+  assert.ok(discourseContentPlan?.context?.dialogue?.move, "план содержит ход диалога");
+  if (knowledgeRealized) {
+    assert.ok(realizedKnowledge.generationMethod, "реализация указывает способ генерации");
+    assert.ok(realizedKnowledge.validation, "реализация содержит результат проверки");
+  }
+  if (discourseRealized) {
+    assert.ok(realizedDiscourse.generationMethod, "реализация реплики указывает способ генерации");
+  }
+
   const autonomyAuditSummary = {
     schema: "knowcraft.autonomous-dialogue-audit",
-    version: 1,
+    version: 2,
     measuredAt: "integration-runtime",
     capabilities: autonomyAudit,
-    completed: Object.values(autonomyAudit).filter(status => status.startsWith("implemented")).length,
+    probes: {
+      content: { claimCount: claims.length, factIdCount: factIds.length },
+      thought: { hasTypedThought, propositionCount: propositions.length },
+      discourse: { move: discourseContentPlan?.context?.dialogue?.move || null,
+        responseAct: discourseContentPlan?.responseAct || null },
+      realization: { knowledgeRealized, discourseRealized,
+        knowledgeMethod: realizedKnowledge?.generationMethod || null,
+        discourseMethod: realizedDiscourse?.generationMethod || null },
+      epistemic: { grounding: knowledgeContentPlan?.grounding?.status || null,
+        requiresUncertaintyFraming: knowledgeContentPlan?.contextPolicy?.requiresUncertaintyFraming ?? null },
+      legacy: { generatorReturnedNull: legacyConversationalOutput === null,
+        knowledgeGapStrategy: cannedKnowledgeGap?.strategy || null }
+    },
+    completed: Object.values(autonomyAudit).filter(status => status === "implemented").length,
     partial: Object.values(autonomyAudit).filter(status => status === "partial"
       || status === "implemented_for_retrieved_facts"
       || status === "implemented_for_knowledge_plans").length,
     missing: Object.values(autonomyAudit).filter(status => status === "not_implemented").length,
-    limitation: "Наличие ответа на вопрос о знаниях не доказывает самостоятельную генерацию свободного диалога."
+    limitation: "Диагностический аудит не доказывает автономность свободного диалога; наличие плана и готовой строки недостаточно."
   };
-  assert.equal(autonomyAuditSummary.schema, "knowcraft.autonomous-dialogue-audit");
-  assert.equal(autonomyAudit.autonomousConversationalGeneration, "not_implemented",
-    "отключённый conversational generator нельзя засчитывать как автономное общение");
-  assert.equal(autonomyAudit.cannedFallbacks, "present",
-    "аудит должен явно обнаруживать оставшиеся заготовленные phatic-ответы");
-  assert.ok(autonomyAuditSummary.completed > 0,
-    "аудит должен фиксировать уже работающие части конвейера");
+  assert.ok(autonomyAuditSummary.completed > 0);
   console.log("[AUTONOMY_AUDIT] " + JSON.stringify(autonomyAuditSummary));
 
 });

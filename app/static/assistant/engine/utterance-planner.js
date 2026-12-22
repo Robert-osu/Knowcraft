@@ -682,8 +682,14 @@
           derivedFactId: inference.derivedFactId
         });
       }
+      const alternativeGroups = new Set(inferences
+        .map(item => item.alternativeGroup).filter(Boolean));
+      const areAlternatives = realizedHypotheses.length > 1
+        && alternativeGroups.size === 1
+        && inferences.every(item => item.alternativeGroup === [...alternativeGroups][0]);
       const intro = realizedHypotheses.length > 1
-        ? "Есть несколько альтернативных гипотез: " : "Возможно, ";
+        ? areAlternatives ? "Есть несколько альтернативных гипотез: " : "Есть несколько гипотез: "
+        : "Возможно, ";
       const statements = realizedHypotheses.map(item =>
         item.text.charAt(0).toLocaleLowerCase("ru") + item.text.slice(1)
       );

@@ -129,7 +129,7 @@
             };
           }
 
-    return Object.freeze({normalizeQuestionText,identifyQuestionIntent,scoreFactForIntent,selectFactsForQuestion});
+    return Object.freeze({normalizeQuestionText,dotProduct,loadQuestionIntentPrototypes,identifyQuestionIntent,scoreFactForIntent,selectFactsForQuestion});
   }
   root.KnowledgeGraphQuestionIntent=Object.freeze({create:createKnowledgeGraphQuestionIntent});
 })();

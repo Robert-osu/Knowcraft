@@ -835,3 +835,9 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки no-graph/no-fact guard и сборки module dependency graph; полный backend retrieval и responseRealizer не запускались.
 - Общий процент переноса не назначается: выделение answer builder не измеряет полноту knowledge graph answer coverage.
+
+
+### Integration correction after C.55
+
+- The graph reasoning facade still exposes `dotProduct` and `loadQuestionIntentPrototypes`; both now pass through the question-intent module factory explicitly, alongside identify/rank/select functions.
+- Full in-memory factory initialization exposed the missing facade exports; they are restored without changing the prototype ranking algorithm or output contract.

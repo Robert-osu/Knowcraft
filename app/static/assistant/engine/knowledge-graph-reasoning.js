@@ -27,7 +27,7 @@
       });
       if (!graphQuestionIntent) throw new Error("Knowledge graph question intent module is unavailable.");
       const {
-        normalizeQuestionText,identifyQuestionIntent,scoreFactForIntent,selectFactsForQuestion
+        normalizeQuestionText,dotProduct,loadQuestionIntentPrototypes,identifyQuestionIntent,scoreFactForIntent,selectFactsForQuestion
       } = graphQuestionIntent;
       const graphArgumentation = root.KnowledgeGraphArgumentation?.create({
         fetcher: (...args) => fetch(...args),

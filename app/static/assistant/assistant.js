@@ -286,7 +286,24 @@
   const intentDispatcher = root.intentDispatcher.create({
     onClarification(intent, context) {
       const missing = Array.isArray(intent.missingArguments) ? intent.missingArguments : [];
-      const labels = missing.map(argument => {
+      if (intent.status === "incomplete" && missing.length) {
+        const priorResolution = context.analysis?.taskResolution || null;
+        const sourceTurn = priorResolution?.sourceTurn || context.semanticMessage?.source?.provenance?.turnId || null;
+        const taskId = priorResolution?.id || intent.id + ":" + String(sourceTurn || "unknown");
+        const existingTask = root.conversationMemory?.getPendingTask?.();
+        root.conversationMemory?.setPendingTask?.({
+          id: taskId, status: "awaiting-argument", action: intent.action,
+          intent: JSON.parse(JSON.stringify(intent)),
+          arguments: Array.isArray(intent.arguments) ? intent.arguments : [],
+          requiredArguments: Array.isArray(intent.requiredArguments) ? intent.requiredArguments : [],
+          missingArguments: missing, sourceTurn,
+          provenance: { origin: "conversation", speaker: "user", turnId: sourceTurn, status: "user-provided" },
+          promptTurn: existingTask?.id === taskId ? existingTask.promptTurn : null,
+          promptArgumentRole: missing[0]?.role || null
+        });
+      }
+      const requestedArguments = missing.length ? [missing[0]] : [];
+      const labels = requestedArguments.map(argument => {
         const role = argument.role === "object" ? "объект действия"
           : argument.role === "recipient" ? "получателя"
             : argument.role === "location" ? "место назначения"
@@ -1067,6 +1084,7 @@
         semanticMessage: analysis.message || null
       });
       if (detail.requestId != null && detail.requestId !== requestId) return;
+      if (analysis.taskResolution?.status === "ready") root.conversationMemory?.clearPendingTask?.(analysis.taskResolution.id);
       updateDiagnostic({
         stage: "intent-dispatched",
         intent: analysis.intent,

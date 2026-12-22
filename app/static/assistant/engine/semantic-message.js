@@ -105,6 +105,8 @@
           dialogueState: {
             pendingPrompt: context.discourse?.dialogueState?.pendingPrompt
               ? clone(context.discourse.dialogueState.pendingPrompt) : null,
+            pendingTask: context.discourse?.dialogueState?.pendingTask
+              ? clone(context.discourse.dialogueState.pendingTask) : null,
             topicReturn: context.discourse?.dialogueState?.topicReturn
               ? clone(context.discourse.dialogueState.topicReturn) : null
           }

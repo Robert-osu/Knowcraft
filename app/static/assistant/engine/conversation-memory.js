@@ -13,6 +13,7 @@
   let currentTopic = null, currentTopicTurn = null, sequence = 0, lastAssistantAct = null;
   let knowledgeContext = null;
   let pendingPrompt = null;
+  let pendingTask = null;
   const topicHistory = [];
   const resolvedPrompts = [];
   const SESSION_STORAGE_KEY = "knowcraft-dialogue-session-v1";
@@ -66,7 +67,7 @@
         const act = /можешь спросить|могу (подсказать|рассказать)|давай поговорим/i.test(turn.text)
           ? "offer" : /\?\s*$/.test(turn.text) ? "question" : "answer";
         lastAssistantAct = { act, text: turn.text, topic: turn.topic || currentTopic, timestamp: turn.timestamp };
-        if (act === "question") pendingPrompt = createPrompt(turn, lastAssistantAct);
+        if (act === "question") bindTaskPrompt(turn, lastAssistantAct);
       }
     }
     while (turns.length > MAX_TURNS) turns.shift();
@@ -84,6 +85,15 @@
     }
     currentTopic = value;
     currentTopicTurn = sourceTurn;
+  }
+function bindTaskPrompt(turn, act) {
+    pendingPrompt = createPrompt(turn, act);
+    if (pendingTask && turn.topic === "intent-clarification") {
+      pendingPrompt.taskId = pendingTask.id;
+      pendingPrompt.expectedArgumentRole = pendingTask.missingArguments?.[0]?.role || null;
+      pendingTask.promptTurn = turn.timestamp;
+      pendingTask.promptArgumentRole = pendingPrompt.expectedArgumentRole;
+    }
   }
   function createPrompt(turn, act) {
     const question = clean(turn.text);
@@ -283,7 +293,7 @@
       const act = metadata.act || (/можешь спросить|могу (подсказать|рассказать)|давай поговорим/i.test(value)
         ? "offer" : /\?\s*$/.test(value) ? "question" : "answer");
       lastAssistantAct = { act, text: value, topic: metadata.topic || currentTopic, timestamp: turn.timestamp };
-      if (act === "question") pendingPrompt = createPrompt(turn, lastAssistantAct);
+      if (act === "question") bindTaskPrompt(turn, lastAssistantAct);
     }
     while (turns.length > MAX_TURNS) turns.shift();
     if (role === "user") {
@@ -325,6 +335,7 @@
     return {
       topic: currentTopic, recent, facts: relevantFacts, lastUserMessage: lastUser?.text || "", lastAssistant: lastAssistantAct,
       pendingPrompt: pendingPrompt ? { ...pendingPrompt } : null,
+      pendingTask: pendingTask ? JSON.parse(JSON.stringify(pendingTask)) : null,
       previousTopics: topicHistory.slice(-8).map(item => ({ ...item })),
       lastResolvedPrompt: resolvedPrompts[resolvedPrompts.length - 1] || null,
       text: [
@@ -454,6 +465,17 @@
   root.conversationMemory = Object.freeze({
     ready, addTurn, getContext, getSummary, resolveFollowUp, resolveAssistantReply, recallPersonalEvent,
     resolvePendingPrompt, resolveTopicReturn,
+    setPendingTask(task) {
+      if (!task || typeof task !== "object" || !task.id || !task.intent) { pendingTask = null; return null; }
+      pendingTask = JSON.parse(JSON.stringify(task));
+      return JSON.parse(JSON.stringify(pendingTask));
+    },
+    getPendingTask() { return pendingTask ? JSON.parse(JSON.stringify(pendingTask)) : null; },
+    clearPendingTask(taskId = null) {
+      if (taskId && pendingTask?.id !== taskId) return false;
+      pendingTask = null;
+      return true;
+    },
     setTopic(topic) { if (topic) updateTopic(topic); },
     setKnowledgeContext(context) {
       knowledgeContext = context && typeof context === "object"
@@ -464,6 +486,6 @@
     getKnowledgeContext() {
       return knowledgeContext ? { ...knowledgeContext, items: [...knowledgeContext.items] } : null;
     },
-    clear() { turns.length = 0; facts.clear(); personalEvents.clear(); onceKeys.clear(); topicHistory.length = 0; resolvedPrompts.length = 0; currentTopic = null; currentTopicTurn = null; lastAssistantAct = null; pendingPrompt = null; knowledgeContext = null; }
+    clear() { turns.length = 0; facts.clear(); personalEvents.clear(); onceKeys.clear(); topicHistory.length = 0; resolvedPrompts.length = 0; pendingTask = null; currentTopic = null; currentTopicTurn = null; lastAssistantAct = null; pendingPrompt = null; knowledgeContext = null; }
   });
 })();

@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 30;
+  const VERSION = 31;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -1396,7 +1396,7 @@
     // A contextual ellipsis becomes an explicit semantic argument only when
     // dialogue memory returned one traceable referent. Ambiguous references
     // remain unresolved and are never silently selected.
-    const contextualIntent = reference && intent.action === "retrieve_knowledge"
+    let contextualIntent = reference && intent.action === "retrieve_knowledge"
       ? {
           ...intent,
           id: "knowledge-query:contextual",
@@ -1427,6 +1427,59 @@
             }
           }
         : intent;
+
+    // Resolve one prompted slot against the original task; never reinterpret an unrelated turn.
+    const pendingTask = context.pendingTask || null;
+    let taskResolution = null;
+    const taskPromptMatches = Boolean(pendingPromptResponse && pendingTask
+      && pendingTask.status === "awaiting-argument"
+      && pendingTask.promptTurn === pendingPrompt?.turnTimestamp
+      && pendingPrompt?.taskId === pendingTask.id
+      && pendingTask.promptArgumentRole === pendingPrompt.expectedArgumentRole);
+    if (taskPromptMatches) {
+      const expected = (pendingTask.missingArguments || []).find(item =>
+        item.role === pendingTask.promptArgumentRole) || null;
+      const nounMatches = expected && tokens.length === 1 ? tokens.flatMap(token => (token.candidates || [])
+        .filter(candidate => candidate.partOfSpeech === "noun"
+          && (!expected.grammaticalCase || (candidate.features?.cases || []).includes(expected.grammaticalCase)))
+        .map(candidate => ({ token, candidate }))) : [];
+      if (expected && nounMatches.length === 1) {
+        const { token, candidate } = nounMatches[0];
+        const suppliedArgument = {
+          role: expected.role,
+          value: { lemma: candidate.lemma, surface: token.surface, partOfSpeech: "noun" },
+          grammaticalCase: expected.grammaticalCase || null,
+          sourceSpan: { ...token.span },
+          provenance: { origin: "conversation", speaker: "user", turnId: options.turnId || null, status: "user-provided" }
+        };
+        const taskArguments = [...(pendingTask.arguments || []).filter(item => item.role !== expected.role), suppliedArgument];
+        const requiredArguments = (pendingTask.requiredArguments || []).map(item => ({ ...item }));
+        const suppliedRoles = new Set(taskArguments.map(item => item.role));
+        const missingArguments = requiredArguments.filter(item => item.required !== false && !suppliedRoles.has(item.role));
+        const updatedIntent = {
+          ...pendingTask.intent, arguments: taskArguments, requiredArguments,
+          missingArguments, status: missingArguments.length ? "incomplete" : "resolved"
+        };
+        contextualIntent = updatedIntent;
+        discourse.speechAct = "Directive";
+        discourse.function = "command";
+        discourse.target = "assistant";
+        discourse.requiresResponse = true;
+        discourse.contextRelation = "answer-to-pending-question";
+        discourse.linkedTurn = pendingPrompt.turnTimestamp;
+        taskResolution = {
+          id: pendingTask.id, status: missingArguments.length ? "incomplete" : "ready",
+          filledArgument: suppliedArgument, arguments: taskArguments, requiredArguments,
+          missingArguments, sourceTurn: pendingTask.sourceTurn || null
+        };
+        root.conversationMemory?.setPendingTask?.({
+          ...pendingTask, intent: updatedIntent, arguments: taskArguments, requiredArguments, missingArguments,
+          status: missingArguments.length ? "awaiting-argument" : "ready",
+          promptTurn: null, promptArgumentRole: missingArguments[0]?.role || null
+        });
+      }
+    }
+
     const relatedTurns = previousAssistant ? [{
       role: "assistant", timestamp: previousAssistant.timestamp || null,
       topic: previousAssistant.topic || context.topic || null
@@ -1513,7 +1566,18 @@
               id: pendingPrompt.id, type: pendingPrompt.type,
               expectedResponse: pendingPrompt.expectedResponse,
               turnTimestamp: pendingPrompt.turnTimestamp,
-              status: pendingPromptResponse ? "answered-by-current-turn" : pendingPrompt.status
+              status: pendingPromptResponse ? "answered-by-current-turn" : pendingPrompt.status,
+              taskId: pendingPrompt.taskId || null,
+              expectedArgumentRole: pendingPrompt.expectedArgumentRole || null
+            } : null,
+            pendingTask: taskResolution ? {
+              id: taskResolution.id, status: taskResolution.status, arguments: taskResolution.arguments,
+              requiredArguments: taskResolution.requiredArguments, missingArguments: taskResolution.missingArguments,
+              sourceTurn: taskResolution.sourceTurn
+            } : pendingTask ? {
+              id: pendingTask.id, status: pendingTask.status, arguments: pendingTask.arguments || [],
+              requiredArguments: pendingTask.requiredArguments || [], missingArguments: pendingTask.missingArguments || [],
+              sourceTurn: pendingTask.sourceTurn || null, promptTurn: pendingTask.promptTurn || null
             } : null,
             topicReturn: topicReturn ? { topic: topicReturn.topic, sourceTurn: topicReturn.sourceTurn } : null
           }
@@ -1601,6 +1665,7 @@
       } : imperativeSyntax || parsedStructure,
       discourse,
       intent: contextualIntent,
+      taskResolution,
       // Parser coverage and lexical alternatives are diagnostics, not user errors.
       semanticAmbiguities,
       resolution,

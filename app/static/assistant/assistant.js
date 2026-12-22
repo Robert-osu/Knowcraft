@@ -32,6 +32,7 @@
       return adapter;
     })();
   }
+  const turnController = root.createTurnController();
   const handlerInstanceId = "assistant-" + ((root.__assistantInstanceSequence = (root.__assistantInstanceSequence || 0) + 1));
   let handlerInvocation = 0;
   const identity = Object.freeze({ name: "Комплекс", projectName: "Knowcraft" });
@@ -64,9 +65,6 @@
     root.conversationMemory?.setTopic(matchedSkill ? "навык " + matchedSkill : entry.topic || entry.questions?.[0] || "Knowcraft");
   }
 
-  let requestId = 0;
-  let responseCollector = null;
-  let currentTurnAllowsResponse = true;
   const TRAINING_MODE_KEY = "knowcraft-assistant-training-mode";
 
   function isTrainingModeEnabled() {
@@ -187,7 +185,7 @@
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: true } }));
       return;
     }
-    if (isTrainingModeEnabled() && !currentTurnAllowsResponse) {
+    if (isTrainingModeEnabled() && !turnController.allowsResponse()) {
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: false } }));
       updateDiagnostic({
         stage: "silent-learning",
@@ -198,8 +196,9 @@
       });
       return;
     }
-    if (responseCollector && responseCollector.requestId === requestId) {
-      responseCollector.answers.push(output);
+    const activeCollector = turnController.getResponseCollector();
+    if (activeCollector && activeCollector.requestId === turnController.getRequestId()) {
+      activeCollector.answers.push(output);
       recordDiagnosticTurn("assistant", output);
       updateDiagnostic({ answer: output, stage: "answered" });
       return;
@@ -364,8 +363,8 @@
   }
 
   async function handleSemanticDiscourseResponse(analysis, detail = {}) {
-    const activeRequestId = detail.requestId ?? requestId;
-    if (activeRequestId !== requestId) return;
+    const activeRequestId = detail.requestId ?? turnController.getRequestId();
+    if (!turnController.isCurrent(activeRequestId)) return;
     const correctedText = String(analysis?.source?.text || "").trim();
     const dialogueContext = root.conversationMemory?.getContext?.(correctedText) || {};
     let communicativeKnowledge = null;
@@ -393,7 +392,7 @@
           dialogueFallback.researchExecution = await root.knowledgeService.executeAlternativeResearchPlan(
             dialogueFallback.argumentation
           );
-          if (activeRequestId !== requestId) return;
+          if (!turnController.isCurrent(activeRequestId)) return;
           const execution = dialogueFallback.researchExecution;
           const explicitLinks = (execution.assessments || []).filter(item =>
             item.supportFactIds.length || item.refutationFactIds.length
@@ -428,7 +427,7 @@
       }
 
     }
-    if (activeRequestId !== requestId) return;
+    if (!turnController.isCurrent(activeRequestId)) return;
     updateDiagnostic({
       stage: realized ? "communicative-response-generated" : "communicative-generation-gap",
       correctedText,
@@ -464,8 +463,8 @@
   async function handleSemanticKnowledgeQuestion(analysis, detail = {}) {
     const correctedText = String(analysis?.source?.text || "").trim();
     if (!correctedText) throw new TypeError("Knowledge retrieval requires corrected semantic input.");
-    const activeRequestId = detail.requestId ?? requestId;
-    const isCurrent = () => activeRequestId === requestId;
+    const activeRequestId = detail.requestId ?? turnController.getRequestId();
+    const isCurrent = () => turnController.isCurrent(activeRequestId);
     const stageStartedAt = monotonicNow();
 
     updateDiagnostic({
@@ -883,7 +882,7 @@
       .catch(error => {
         console.error("[Knowcraft assistant] Semantic analysis handler failed:", error);
         const detail = event.detail || {};
-        if (detail.requestId == null || detail.requestId === requestId) {
+        if (detail.requestId == null || turnController.isCurrent(detail.requestId)) {
           respond("Не удалось завершить обработку сообщения: " + String(error?.message || error));
         }
       })
@@ -896,7 +895,7 @@
 
   async function processSemanticAnalysis(event) {
     const detail = event.detail || {};
-    if (detail.requestId != null && detail.requestId !== requestId) return;
+    if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
     const analysis = detail.analysis;
     if (!analysis || analysis.schema !== "knowcraft.semantic-analysis") return;
     reportUnknownLexicalTokens(analysis);
@@ -920,7 +919,7 @@
           ? "Уточни, пожалуйста, о чём именно ты говоришь: " + candidates.join(" или ") + "?"
           : "Уточни, пожалуйста, на что ты ссылаешься."
         : "Уточни, пожалуйста, кто выполняет действие и на что оно направлено.";
-      if (detail.requestId == null || detail.requestId === requestId) {
+      if (detail.requestId == null || turnController.isCurrent(detail.requestId)) {
         respond(question, { act: "question", topic: analysis.message?.context?.topic || null });
       }
       // respond() records the completed turn as "answered". Restore the
@@ -942,7 +941,7 @@
             correctedText: analysis.source?.text || ""
           }
         );
-        if (detail.requestId != null && detail.requestId !== requestId) return;
+        if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
         updateDiagnostic({
           stage: "causal-claim-recorded",
           causalClaimStorage: {
@@ -965,7 +964,7 @@
           stage: "causal-claim-storage-error",
           causalClaimStorage: { status: "failed", error: String(error?.message || error) }
         });
-        if (detail.requestId == null || detail.requestId === requestId) {
+        if (detail.requestId == null || turnController.isCurrent(detail.requestId)) {
           respond("Я распознала причинное утверждение, но не смогла сохранить его в граф знаний.");
         }
       }
@@ -984,7 +983,7 @@
           stage: "communicative-response-error",
           error: failure.technicalDetails
         });
-        if (detail.requestId == null || detail.requestId === requestId) {
+        if (detail.requestId == null || turnController.isCurrent(detail.requestId)) {
           respond(failure.summary + " " + failure.userInstruction + " Код: " + failure.code + ".");
         }
       }
@@ -1005,7 +1004,7 @@
           failedAtStage: failure.stage,
           error: failure.technicalDetails
         });
-        if (detail.requestId == null || detail.requestId === requestId) {
+        if (detail.requestId == null || turnController.isCurrent(detail.requestId)) {
           respond(failure.summary + " " + failure.userInstruction + " Код: " + failure.code + ".");
         }
       }
@@ -1021,12 +1020,12 @@
     try {
       const actionIntent = actionOutcomes[0]?.intent || analysis.intent;
       const dispatch = await intentDispatcher.dispatch(actionIntent, {
-        requestId: detail.requestId ?? requestId,
-        isCurrentRequest: value => value === requestId,
+        requestId: detail.requestId ?? turnController.getRequestId(),
+        isCurrentRequest: value => turnController.isCurrent(value),
         analysis,
         semanticMessage: analysis.message || null
       });
-      if (detail.requestId != null && detail.requestId !== requestId) return;
+      if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
       if (analysis.taskResolution?.status === "ready") root.conversationMemory?.clearPendingTask?.(analysis.taskResolution.id);
       updateDiagnostic({
         stage: "intent-dispatched",
@@ -1050,7 +1049,7 @@
 
   window.addEventListener("knowcraft:assistant-semantic-analysis-error", event => {
     const detail = event.detail || {};
-    if (detail.requestId != null && detail.requestId !== requestId) return;
+    if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
     const message = String(detail.message || "неизвестная ошибка");
     updateDiagnostic({
       stage: "semantic-analysis-error",
@@ -1360,7 +1359,7 @@
       .map(item => item?.derivedFactId)
       .filter(value => typeof value === "string" && value);
     if ((isTrainingModeEnabled() && !hypothesisFacts.length)
-      || responseCollector || pendingVerificationPrompt) return;
+      || turnController.getResponseCollector() || pendingVerificationPrompt) return;
     verifiedAnswerTurnCount += 1;
     // Keep corroboration conversational: at most one prompt per four substantive answers.
     const hasCurrentHypothesisPrompt = hypothesisFacts.length > 0;
@@ -1419,7 +1418,7 @@
     };
     const currentRequest = Number.isInteger(event.detail?.requestId)
       ? event.detail.requestId
-      : ++requestId;
+      : turnController.beginRequest();
     updateDiagnostic({ requestId: currentRequest });
 
     // Correction creates the sole canonical input for every downstream stage.
@@ -1428,7 +1427,7 @@
       ? await root.correctAssistantText(receivedText)
       : { text: receivedText, corrections: [] };
     recordStageTiming("textCorrection", correctionStartedAt);
-    if (currentRequest !== requestId) return;
+    if (!turnController.isCurrent(currentRequest)) return;
     const understoodQuestion = String(correction.text ?? receivedText).trim();
     if (!understoodQuestion) return;
 
@@ -1474,7 +1473,7 @@
   const commandExecutor = root.commandExecutor.create({
     respond,
     onInterrupted() {
-      requestId += 1;
+      turnController.invalidate();
       updateDiagnostic({
         stage: "action-interrupted-by-player",
         responseDecision: "no-realization"
@@ -1544,7 +1543,7 @@
     const parts = root.splitCompoundQuestions?.(question) || [question];
     if (parts.length < 2) return handleSingleQuestion(event);
 
-    const currentRequest = ++requestId;
+    const currentRequest = turnController.beginRequest();
     await root.conversationMemory?.ready;
     // Each part is recorded after correction by handleSingleQuestion().
     // Do not persist the uncorrected compound source as a parallel input.
@@ -1557,21 +1556,21 @@
     const answers = [];
 
     for (let index = 0; index < parts.length; index += 1) {
-      if (currentRequest !== requestId) return;
+      if (!turnController.isCurrent(currentRequest)) return;
       const collector = { requestId: currentRequest, answers: [] };
-      responseCollector = collector;
+      turnController.setResponseCollector(collector);
       try {
         await handleSingleQuestion({
           detail: { text: parts[index], compoundPart: true, requestId: currentRequest }
         });
       } finally {
-        if (responseCollector === collector) responseCollector = null;
+        turnController.clearResponseCollector(collector);
       }
       const answer = collector.answers.filter(Boolean).join(" ");
       answers.push(answer || "Не удалось получить ответ на этот вопрос.");
     }
 
-    if (currentRequest !== requestId) return;
+    if (!turnController.isCurrent(currentRequest)) return;
     const combined = answers.map((answer, index) => (index + 1) + ". " + answer).join("\n\n");
     respond(combined);
   }

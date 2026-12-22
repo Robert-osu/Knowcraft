@@ -332,12 +332,12 @@ import {
           centers.push(x);
         }
         if (ordered.length) {
-          const left = centers[0] - ordered[0].group.width / 2;
-          const right = centers[centers.length - 1] + ordered[ordered.length - 1].group.width / 2;
-          const shift = center - (left + right) / 2;
+          // Сохраняем рассчитанные позиции относительно родителей: не центрируем
+          // весь уровень повторно, иначе единственный новый узел смещается
+          // в центр ветки вместо места под кнопкой «Добавить».
           for (let index = 0; index < ordered.length; index += 1) {
             const { group } = ordered[index];
-            const groupX = centers[index] + shift;
+            const groupX = centers[index];
             if (group.members.some(node => node.pairId)) {
               for (const node of group.members) {
                 const slotOffset = (node.pairSlot ?? 0) === 0 ? -104.5 : 104.5;

@@ -445,7 +445,7 @@
     if (entry?.verification?.status !== "verified" || !Array.isArray(entry.atomicFacts)) return null;
     const q = normalize(question);
     const creatorQuestion = /(?:кто создал|кто автор|кто разработчик|кто его создатель)/u.test(q);
-    if (!creatorQuestion && !/(?:кто ты|кто такая|кто такой|что такое|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|твое имя|как тебя зовут|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q)) return null;
+    if (!creatorQuestion && !/(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|как ты помогаешь|ты помогаешь|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|твое имя|как тебя зовут|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q)) return null;
     const facts = entry.atomicFacts.filter(fact => fact && typeof fact.predicate === "string" && fact.subject && fact.object);
     if (!facts.length) return null;
     const subject = facts[0].subject;

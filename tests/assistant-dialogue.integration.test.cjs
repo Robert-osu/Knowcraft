@@ -869,8 +869,12 @@ test("Комплекс проводит последовательный диа�
     thoughtConstruction: hasTypedThought && thought.premises.length > 0
       ? "implemented_for_grounded_knowledge" : "partial",
     discoursePlanning: discourseContentPlan?.context?.dialogue?.move
-      && discourseContentPlan.responseAct ? "partial" : "not_implemented",
-    linguisticRealization: knowledgeRealized ? "implemented_for_retrieved_facts" : "partial",
+      && discourseContentPlan.responseAct
+      && Array.isArray(knowledgeContentPlan?.content?.discoursePlan?.segments)
+      && Array.isArray(knowledgeContentPlan?.content?.discoursePlan?.epistemicSegments)
+      ? "implemented_for_grounded_knowledge" : "partial",
+    linguisticRealization: knowledgeRealized || independentRealization
+      ? "implemented_for_grounded_facts" : "partial",
     epistemicSelfEvaluation: knowledgeContentPlan?.grounding
       && typeof knowledgeContentPlan?.contextPolicy?.requiresUncertaintyFraming === "boolean"
       ? "implemented_for_knowledge_plans" : "partial",
@@ -931,6 +935,8 @@ test("Комплекс проводит последовательный диа�
     completed: Object.values(autonomyAudit).filter(status => status === "implemented").length,
     partial: Object.values(autonomyAudit).filter(status => status === "partial"
       || status === "implemented_for_retrieved_facts"
+      || status === "implemented_for_grounded_facts"
+      || status === "implemented_for_grounded_knowledge"
       || status === "implemented_for_knowledge_plans").length,
     missing: Object.values(autonomyAudit).filter(status => status === "not_implemented").length,
     limitation: "Диагностический аудит не доказывает автономность свободного диалога; наличие плана и готовой строки недостаточно."

@@ -4108,6 +4108,7 @@
     loadPlayerSkills,
     addSkillKnowledge,
     findAnswer,
+    validateGeneratedAnswer,
     realizePlannedAnswer,
     buildFactAnswer,
     buildLogicExplanation(proofTree, realizeAtom, options) {

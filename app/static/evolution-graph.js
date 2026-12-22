@@ -321,15 +321,43 @@ import {
         // соседние пары на полную ширину, чтобы карточки разных пар не накладывались.
         const ordered = groups.map((group, index) => ({ group, desired: desired[index] }))
           .sort((a, b) => a.desired - b.desired);
-        const centers = [];
-        for (let index = 0; index < ordered.length; index += 1) {
-          const current = ordered[index];
-          let x = current.desired;
-          if (index > 0) {
-            const previous = ordered[index - 1].group;
-            x = Math.max(x, centers[index - 1] + previous.width / 2 + gap + current.group.width / 2);
+        // Минимально сдвигаем блоки от желаемых родительских позиций,
+        // одновременно соблюдая зазор между их фактическими границами.
+        // PAVA (изотоническая регрессия) распределяет необходимый сдвиг
+        // в обе стороны, а не сталкивает все последующие блоки вправо.
+        const packed = ordered.map((item, index) => ({
+          value: item.desired - ordered.slice(0, index).reduce(
+            (sum, previous) => sum + previous.group.width / 2 + gap + item.group.width / 2,
+            0,
+          ),
+          weight: 1,
+          start: index,
+          end: index,
+        }));
+        const pools = [];
+        for (const item of packed) {
+          pools.push({ ...item });
+          while (pools.length > 1 && pools[pools.length - 2].value > pools[pools.length - 1].value) {
+            const right = pools.pop();
+            const left = pools.pop();
+            const weight = left.weight + right.weight;
+            pools.push({
+              value: (left.value * left.weight + right.value * right.weight) / weight,
+              weight,
+              start: left.start,
+              end: right.end,
+            });
           }
-          centers.push(x);
+        }
+        const centers = new Array(ordered.length);
+        for (const pool of pools) {
+          for (let index = pool.start; index <= pool.end; index += 1) {
+            const offset = ordered.slice(0, index).reduce(
+              (sum, previous) => sum + previous.group.width / 2 + gap + ordered[index].group.width / 2,
+              0,
+            );
+            centers[index] = pool.value + offset;
+          }
         }
         if (ordered.length) {
           // Сохраняем рассчитанные позиции относительно родителей: не центрируем

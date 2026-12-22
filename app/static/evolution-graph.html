@@ -37,6 +37,10 @@
         </div>
       </div>
 
+      <div class="graph-branch-tabs" role="tablist" aria-label="Ветки развития роботов">
+        <button type="button" class="graph-branch-tab round-tab is-active" data-graph-branch="round" role="tab" aria-selected="true"><span class="branch-dot"></span>Круглый робот</button>
+        <button type="button" class="graph-branch-tab square-tab" data-graph-branch="square" role="tab" aria-selected="false"><span class="branch-dot"></span>Квадратный робот</button>
+      </div>
       <div class="graph-viewport" id="graph-viewport">
         <div class="graph-scene" id="graph-scene">
           <svg class="graph-connectors" id="graph-connectors" aria-hidden="true"></svg>
@@ -47,8 +51,6 @@
             <button class="connection-handle" type="button" data-root-branch="round" aria-label="Начать связь в ветку круглого робота"></button>
             <button class="connection-handle" type="button" data-root-branch="square" aria-label="Начать связь в ветку квадратного робота"></button>
           </div>
-          <div class="branch-caption round-caption"><span class="branch-dot"></span><strong>Круглый робот</strong></div>
-          <div class="branch-caption square-caption"><span class="branch-dot"></span><strong>Квадратный робот</strong></div>
           <div id="graph-nodes"></div>
         </div>
       </div>

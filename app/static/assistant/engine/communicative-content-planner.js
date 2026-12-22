@@ -440,6 +440,26 @@
       }
       return [...new Set(output)];
     }
+    // A thought is a grounded semantic structure, not a sentence. Preserve the
+    // proof tree when available; otherwise keep independently supported claims
+    // as separate parts rather than inventing a causal relationship.
+    const thought = {
+      goal: "answer-information-request",
+      parts: propositions.map((proposition, index) => ({
+        id: "part-" + index, proposition, factIds: [proposition.factId]
+      })),
+      relation: propositionTree ? "proof-structure" : "coordinated-information",
+      tree: propositionTree || null
+    };
+    const discoursePlan = {
+      move: dialogueMove.move,
+      purpose: dialogueMove.responsePurpose,
+      segments: thought.parts.map((part, index) => ({
+        partId: part.id, role: index === 0 ? "primary" : "supporting",
+        factIds: part.factIds
+      })),
+      relation: thought.relation
+    };
     const representedFactIds = collectTypedTreeFactIds(propositionTree);
     const propositionCoverage = {
       expectedFactIds: verifiedProofFactIds,
@@ -522,6 +542,8 @@
         propositions,
         propositionTree,
         propositionCoverage,
+        thought,
+        discoursePlan,
         sourceType: dialogueClaim ? (dialogueClaim.source?.type || "dialogue-user-claim")
           : verifiedEntrySource ? "verified-knowledge-entry"
             : verifiedRuntimeSource ? "live-runtime-snapshot" : "knowledge-graph-or-registry",

@@ -553,7 +553,7 @@ import {
     for (const branch of [activeBranch]) {
       if (occupiedRootBranches.has(branch)) continue;
       const x = layoutMeta.branchCenters[branch];
-      cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:80px"><button class="insertion-cell ${branch}" type="button" data-insert-from="${ROOT_NODE_ID}" data-insert-branch="${branch}" aria-label="Добавить узел в ветку: ${BRANCHES[branch].label}"><span class="insertion-plus">＋</span><span>Добавить</span></button></div>`);
+      cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:195px"><button class="insertion-cell ${branch}" type="button" data-insert-from="${ROOT_NODE_ID}" data-insert-branch="${branch}" aria-label="Добавить узел в ветку: ${BRANCHES[branch].label}"><span class="insertion-plus">＋</span><span>Добавить</span></button></div>`);
     }
     for (const node of graph.nodes) {
       const pos = layout.get(node.id);

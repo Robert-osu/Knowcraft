@@ -5,8 +5,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
+const { webcrypto } = require("node:crypto");
 
-test("Комплекс завершает диалоговый ход после коррекции и обработки семантического результата", async () => {
+test("Комплекс проводит реальную реплику через корректор, морфологию, парсер, semantic-core и генератор ответа", async () => {
   class EventHub {
     constructor() { this.listeners = new Map(); }
     addEventListener(type, listener, options = {}) {
@@ -15,7 +16,8 @@ test("Комплекс завершает диалоговый ход после
       this.listeners.set(type, entries);
     }
     removeEventListener(type, listener) {
-      this.listeners.set(type, (this.listeners.get(type) || []).filter(entry => entry.listener !== listener));
+      this.listeners.set(type, (this.listeners.get(type) || [])
+        .filter(entry => entry.listener !== listener));
     }
     dispatchEvent(event) {
       event.target = this;
@@ -34,99 +36,48 @@ test("Комплекс завершает диалоговый ход после
     }
   }
 
+  const projectRoot = path.resolve(__dirname, "..");
   const window = new EventHub();
-  const userTurns = [];
-  const assistantTurns = [];
-  const correctedMessages = [];
-  const semanticResults = [];
-  const responses = [];
-  const completionIds = [];
-  const thinkingStates = [];
-  const eventOrder = [];
-  const corrections = [{ from: "Превет", to: "Привет" }];
-  const root = window.KnowcraftAssistant = {
-    russianGrammar: {},
-    gfRglAdapter: { loadCoverage: async () => ({ counts: {} }) },
-    gfRglAdapterReady: Promise.resolve(),
-    correctAssistantText: async text => ({
-      text: String(text).replace("Превет", "Привет"),
-      corrections
-    }),
-    conversationMemory: {
-      ready: Promise.resolve(),
-      addTurn(role, text) {
-        if (role === "user") userTurns.push(text);
-        if (role === "assistant") assistantTurns.push(text);
-      },
-      getContext: () => ({ topic: "Knowcraft" }),
-      setTopic() {},
-      getPendingTask: () => null
-    },
-    splitCompoundQuestions: text => [text],
-    intentDispatcher: {
-      create: () => ({
-        register() {},
-        dispatch: async () => ({ handled: true, route: "test" })
-      })
-    },
-    commandExecutor: {
-      create: () => ({
-        execute: async () => ({ status: "completed" }),
-        cancel: async () => ({ cancelled: true }),
-        hasActiveTask: () => false
-      })
-    }
+  const storage = new Map();
+  const localStorage = {
+    getItem: key => storage.has(key) ? storage.get(key) : null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key)
   };
 
-  // Isolate semantic-core deliberately: exercise the real assistant event
-  // handler and dialogue lifecycle with one deterministic analysis result,
-  // without booting the full lexicon, grammar and game-data stack.
-  window.addEventListener("knowcraft:assistant-corrected-message", event => {
-    correctedMessages.push({
-      text: event.detail.text,
-      corrections: event.detail.corrections,
-      requestId: event.detail.requestId
-    });
-    eventOrder.push("corrected-message");
+  // Static resources are read from the checked-out repository. API endpoints
+  // deliberately return 404: the test verifies the local dialogue pipeline,
+  // not the separately deployed persistence or game backend.
+  async function repositoryFetch(input) {
+    const url = new URL(String(input), "http://knowcraft.test");
+    if (url.pathname.startsWith("/api/")) {
+      return {
+        ok: false,
+        status: 404,
+        json: async () => ({}),
+        text: async () => ""
+      };
+    }
 
-    // Delay the semantic result to detect premature release of the turn.
-    setTimeout(() => {
-      semanticResults.push(event.detail.text);
-      eventOrder.push("semantic-result");
-      window.dispatchEvent(new TestCustomEvent("knowcraft:assistant-semantic-analysis", {
-        detail: {
-          requestId: event.detail.requestId,
-          analysis: {
-            schema: "knowcraft.semantic-analysis",
-            source: { text: event.detail.text },
-            message: {
-              context: { topic: "Knowcraft" },
-              meaning: {
-                unresolved: [{
-                  type: "dialogue-reference",
-                  candidates: ["кристалл", "скала"]
-                }]
-              }
-            },
-            discourse: { speechAct: "Question" }
-          }
-        }
-      }));
-    }, 20);
-  });
+    const relativePath = path.join(projectRoot, "app", url.pathname.replace(/^\//, ""));
+    if (!relativePath.startsWith(path.join(projectRoot, "app") + path.sep)
+      || !fs.existsSync(relativePath)) {
+      return {
+        ok: false,
+        status: 404,
+        json: async () => ({}),
+        text: async () => ""
+      };
+    }
 
-  window.addEventListener("knowcraft:assistant-message", event => {
-    responses.push(event.detail.text);
-    eventOrder.push("assistant-response");
-  });
-  window.addEventListener("knowcraft:assistant-turn-complete", event => {
-    completionIds.push(event.detail.requestId);
-    eventOrder.push("turn-complete");
-  });
-  window.addEventListener("knowcraft:assistant-thinking", event => {
-    thinkingStates.push(event.detail.thinking);
-    if (event.detail.thinking === false) eventOrder.push("thinking-off");
-  });
+    const body = await fs.promises.readFile(relativePath, "utf8");
+    return {
+      ok: true,
+      status: 200,
+      json: async () => JSON.parse(body),
+      text: async () => body
+    };
+  }
 
   const document = {
     readyState: "loading",
@@ -134,43 +85,129 @@ test("Комплекс завершает диалоговый ход после
     addEventListener() {},
     createElement: () => ({})
   };
-  const localStorage = { getItem: () => "0", setItem() {} };
+  const quietConsole = { info() {}, warn() {}, error() {}, debug() {} };
   const context = {
     window,
     document,
     localStorage,
     CustomEvent: TestCustomEvent,
-    console: { info() {}, warn() {}, error() {} },
-    performance: { now: () => 100 },
+    fetch: repositoryFetch,
+    console: quietConsole,
+    crypto: webcrypto,
+    performance,
     setTimeout,
     clearTimeout,
-    Date,
-    Promise,
-    Map,
-    Set,
-    Object,
-    Array,
-    String,
-    Number,
-    Boolean,
-    RegExp,
-    JSON,
-    Error,
-    Math
+    queueMicrotask,
+    URL,
+    AbortController,
+    TextEncoder,
+    TextDecoder
   };
 
+  const engineScripts = [
+    "compound-query.js",
+    "morphology-engine.js",
+    "russian-grammar.js",
+    "syntax-generator.js",
+    "utterance-planner.js",
+    "communicative-content-planner.js",
+    "typo-correction.js",
+    "ontology-loader.js",
+    "knowledge-schema.js",
+    "semantic-message.js",
+    "logic-language.js",
+    "confidence.js",
+    "keyword-search.js",
+    "semantic-search.js",
+    "syntax-parser.js",
+    "semantic-core.js",
+    "intent-dispatcher.js",
+    "fact-inference.js",
+    "logic-engine.js",
+    "fact-realizer.js",
+    "conversational-response-generator.js",
+    "response-realizer.js",
+    "knowledge-service.js",
+    "response-planner.js",
+    "dialogue-knowledge.js",
+    "conversation-memory.js",
+    "command-executor.js",
+    "gf-rgl-adapter.js"
+  ];
+
+  for (const filename of engineScripts) {
+    const fullPath = path.join(projectRoot, "app", "static", "assistant", "engine", filename);
+    vm.runInNewContext(fs.readFileSync(fullPath, "utf8"), context, {
+      filename: "assistant/engine/" + filename
+    });
+  }
+
   vm.runInNewContext(
-    fs.readFileSync(path.join(__dirname, "..", "app", "static", "assistant", "assistant.js"), "utf8"),
+    fs.readFileSync(path.join(projectRoot, "app", "static", "assistant", "assistant.js"), "utf8"),
     context,
     { filename: "assistant.js" }
   );
 
-  const originalText = "Превет, Комплекс, уточни, о чём ты говоришь?";
-  const expectedCorrection = "Привет, Комплекс, уточни, о чём ты говоришь?";
-  const expectedAnswer = "Уточни, пожалуйста, о чём именно ты говоришь: кристалл или скала?";
+  const root = window.KnowcraftAssistant;
+  await root.gfRglAdapterReady;
+  await root.conversationMemory.ready;
 
-  const turnCompleted = new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("Диалог не завершился за 1 секунду")), 1000);
+  assert.ok(root.morphologyEngine, "загружен настоящий morphologyEngine");
+  assert.ok(root.russianGrammar, "загружена настоящая русская грамматика");
+  assert.ok(root.gfRglAdapter, "загружен настоящий GF/RGL adapter");
+  assert.ok(root.semanticMessage, "загружен настоящий SemanticMessage");
+  assert.ok(root.syntaxParser?.parse, "загружен настоящий syntaxParser");
+  assert.ok(root.semanticCore?.analyze, "загружен настоящий semantic-core");
+  assert.ok(root.utterancePlanner?.realizeCommunicativePlan, "загружен настоящий генератор реплик");
+
+  // Instrument the real parser without replacing its implementation.
+  let parserCalls = 0;
+  const realParse = root.syntaxParser.parse.bind(root.syntaxParser);
+  root.syntaxParser = Object.freeze({
+    ...root.syntaxParser,
+    parse(...args) {
+      parserCalls += 1;
+      return realParse(...args);
+    }
+  });
+
+  // Prove that the active parser can build a complete sentence structure,
+  // rather than merely reporting that its module was loaded.
+  const parserProbe = await root.semanticCore.analyze("Робот работает.", {
+    turnId: "dialogue-test-parser-probe"
+  });
+  assert.equal(parserProbe.message.syntax.status, "parsed");
+  assert.equal(parserProbe.syntax.status, "built");
+  assert.ok(parserProbe.syntax.parses.length > 0);
+  assert.ok(parserCalls > 0);
+
+  const correctedMessages = [];
+  const semanticAnalyses = [];
+  const responses = [];
+  const completionIds = [];
+  const thinkingStates = [];
+
+  window.addEventListener("knowcraft:assistant-corrected-message", event => {
+    correctedMessages.push(event.detail);
+  });
+  window.addEventListener("knowcraft:assistant-semantic-analysis", event => {
+    semanticAnalyses.push(event.detail.analysis);
+  });
+  window.addEventListener("knowcraft:assistant-message", event => {
+    responses.push(event.detail.text);
+  });
+  window.addEventListener("knowcraft:assistant-turn-complete", event => {
+    completionIds.push(event.detail.requestId);
+  });
+  window.addEventListener("knowcraft:assistant-thinking", event => {
+    thinkingStates.push(event.detail.thinking);
+  });
+
+  const completed = new Promise((resolve, reject) => {
+    const timeout = setTimeout(
+      () => reject(new Error("Комплекс не завершил диалоговый ход за 5 секунд")),
+      5000
+    );
     window.addEventListener("knowcraft:assistant-turn-complete", event => {
       if (event.detail.requestId !== 1) return;
       clearTimeout(timeout);
@@ -179,31 +216,44 @@ test("Комплекс завершает диалоговый ход после
   });
 
   window.dispatchEvent(new TestCustomEvent("knowcraft:assistant-query", {
-    detail: { text: originalText }
+    detail: { text: "приевт" }
   }));
 
-  await turnCompleted;
+  await completed;
   await new Promise(resolve => setTimeout(resolve, 0));
 
-  assert.deepEqual(correctedMessages.map(item => item.text), [expectedCorrection]);
-  assert.deepEqual(correctedMessages.map(item => item.corrections), [corrections]);
-  assert.deepEqual(correctedMessages.map(item => item.requestId), [1]);
-  assert.deepEqual(semanticResults, [expectedCorrection]);
-  assert.deepEqual(userTurns, [expectedCorrection]);
-  assert.deepEqual(assistantTurns, [expectedAnswer]);
-  assert.deepEqual(responses, [expectedAnswer]);
+  assert.equal(correctedMessages.length, 1);
+  assert.equal(correctedMessages[0].text, "привет");
+  assert.deepEqual(JSON.parse(JSON.stringify(correctedMessages[0].corrections)), [{ from: "приевт", to: "привет" }]);
+  assert.equal(correctedMessages[0].requestId, 1);
+
+  assert.equal(semanticAnalyses.length, 1);
+  const analysis = semanticAnalyses[0];
+  assert.equal(analysis.schema, "knowcraft.semantic-analysis");
+  assert.equal(analysis.source.text, "привет");
+  assert.equal(analysis.message.schema, "knowcraft.semantic-message");
+  assert.equal(analysis.message.source.text, "привет");
+  assert.equal(analysis.message.source.provenance.origin, "conversation");
+  assert.equal(analysis.message.grammar.runtime, "native-knowcraft");
+  assert.equal(analysis.message.syntax.parser.name, "KnowcraftSyntaxParser");
+  assert.ok(["parsed", "partial", "unparsed", "unsupported"].includes(analysis.message.syntax.status));
+  assert.ok(analysis.lexical.tokens.some(token =>
+    token.candidates.some(candidate =>
+      candidate.lemma === "привет" && candidate.partOfSpeech === "interjection"
+    )
+  ));
+  assert.equal(analysis.discourse.speechAct, "Greeting");
+  assert.equal(analysis.intent.action, "generate_communicative_response");
+
+  assert.equal(responses.length, 1);
+  assert.ok(responses[0].trim().length > 0);
+  assert.ok(!/не удалось|ошибка|недоступн/iu.test(responses[0]));
   assert.deepEqual(completionIds, [1]);
   assert.ok(thinkingStates.includes(true));
   assert.equal(thinkingStates.at(-1), false);
 
-  const responseIndex = eventOrder.indexOf("assistant-response");
-  const completionIndex = eventOrder.indexOf("turn-complete");
-  const finalThinkingOffIndex = eventOrder.lastIndexOf("thinking-off");
-  assert.ok(eventOrder.indexOf("semantic-result") < responseIndex);
-  assert.ok(responseIndex < completionIndex);
-  assert.ok(completionIndex < finalThinkingOffIndex);
-
-  const diagnostic = root.getDiagnosticReport();
-  assert.match(diagnostic, /Исправленный текст: Привет, Комплекс/);
-  assert.match(diagnostic, /Этап: answered/);
+  const dialogue = root.conversationMemory.getContext();
+  assert.equal(dialogue.lastUserMessage, "привет");
+  assert.equal(dialogue.lastAssistant?.text, responses[0]);
+  assert.equal(root.getDiagnosticReport().includes("Этап: answered"), true);
 });

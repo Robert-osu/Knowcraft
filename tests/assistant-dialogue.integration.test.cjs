@@ -209,6 +209,47 @@ test("Комплекс проводит последовательный диа�
   assert.deepEqual(unsupportedThought.content.hypotheses, []);
   assert.deepEqual(unsupportedThought.content.thought.inferences, [],
     "необоснованные гипотезы не должны попадать в мыслительный план");
+  const groundedThought = root.communicativeContentPlanner.planKnowledgeResponse({
+    source: { text: "Почему это произошло?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  }, {}, {
+    knowledgeAnswer: {
+      factProvenance: ["premise-1", "rule-1"],
+      answerPlan: {
+        hypotheses: [{
+          text: "Это могло произойти из-за сбоя.",
+          inferenceType: "verified-rule-with-unverified-conclusion",
+          basisFactIds: ["premise-1", "rule-1"],
+          ruleFactId: "rule-1",
+          derivedFactId: "derived-1",
+          derivationId: "derivation-1",
+          verificationPromptId: "prompt-1",
+          mechanism: "Правило связывает причину и следствие.",
+          scope: "Только для указанного типа процесса.",
+          conditions: ["условие A"],
+          exceptions: ["исключение B"],
+          limitations: ["заключение отдельно не проверено"],
+          verificationQuestion: "Есть ли подтверждение?",
+          verificationRequirements: ["независимое наблюдение"],
+          alternativeGroup: "cause-group"
+        }]
+      }
+    }
+  });
+  const inference = groundedThought.content.thought.inferences[0];
+  assert.equal(inference.status, "hypothesis");
+  assert.equal(inference.ruleFactId, "rule-1");
+  assert.equal(inference.derivedFactId, "derived-1");
+  assert.equal(inference.derivationId, "derivation-1");
+  assert.equal(inference.verificationPromptId, "prompt-1");
+  assert.equal(inference.mechanism, "Правило связывает причину и следствие.");
+  assert.deepEqual(inference.conditions, ["условие A"]);
+  assert.deepEqual(inference.exceptions, ["исключение B"]);
+  assert.deepEqual(inference.limitations, ["заключение отдельно не проверено"]);
+  assert.equal(inference.verificationQuestion, "Есть ли подтверждение?");
+  assert.deepEqual(inference.verificationRequirements, ["независимое наблюдение"]);
+  assert.equal(inference.alternativeGroup, "cause-group");
 
 
 

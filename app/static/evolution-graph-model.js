@@ -79,11 +79,8 @@ export function connectNodes(graph, fromId, toId) {
     throw new GraphModelError("self_connection", "Нельзя соединить узел с самим собой.");
   }
   const target = requireNode(graph, toId);
-  let sourceBranch = null;
-
   if (fromId !== ROOT_NODE_ID) {
     const source = requireNode(graph, fromId);
-    sourceBranch = source.branch;
     if (source.branch !== target.branch) {
       throw new GraphModelError("cross_branch", "Связи между ветками роботов запрещены.");
     }

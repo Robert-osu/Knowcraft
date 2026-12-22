@@ -787,8 +787,21 @@ test("Комплекс проводит последовательный диа�
     "невалидный запрос не должен менять внешнюю активную задачу");
   untrackedExecutor.destroy();
 
-  // Player keyboard input must interrupt autonomous work exactly once per
-  // physical key press; key-repeat events must not repeatedly cancel the agent.
+  // Exercise the real bridge/runtime cancellation path from a physical key
+  // press, then verify that manual movement is restored after shutdown clears it.
+  vm.runInNewContext(
+    fs.readFileSync(path.join(projectRoot, "app", "static", "tile-world", "core", "agent-runtime.js"), "utf8"),
+    context,
+    { filename: "tile-world/core/agent-runtime.js" }
+  );
+  window.KnowcraftTileWorld.AgentPlayerContext = Object.freeze({
+    create: () => Object.freeze({ getSnapshot: () => ({ ready: true }) })
+  });
+  vm.runInNewContext(
+    fs.readFileSync(path.join(projectRoot, "app", "static", "tile-world", "core", "world-agent-bridge.js"), "utf8"),
+    context,
+    { filename: "tile-world/core/world-agent-bridge.js" }
+  );
   vm.runInNewContext(
     fs.readFileSync(path.join(projectRoot, "app", "static", "tile-world", "core", "world-input.js"), "utf8"),
     context,
@@ -796,25 +809,51 @@ test("Комплекс проводит последовательный диа�
   );
   const playerInputEvents = [];
   const restoredManualKeys = [];
+  let movementActive = false;
+  let taskAborted = false;
+  let shutdownCount = 0;
   const playerControllerProbe = {
     movementKey(event) {
       return ({ KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" })[event.code] || null;
     },
-    handleKeyDown(event) { restoredManualKeys.push(event.code); },
-    handleKeyUp() {}
+    handleKeyDown(event) {
+      restoredManualKeys.push(event.code);
+      movementActive = true;
+    },
+    handleKeyUp() { movementActive = false; }
   };
+  const worldAgentProbe = window.KnowcraftTileWorld.WorldAgentBridge.create({
+    executeMoveTo: (_args, { signal }) => new Promise(resolve => {
+      const abort = () => { taskAborted = true; resolve({ cancelled: true }); };
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    }),
+    stopWorldActions: () => {
+      shutdownCount += 1;
+      movementActive = false;
+    }
+  });
   const worldInput = window.KnowcraftTileWorld.WorldInput.create({
     playerController: playerControllerProbe,
     isEnabled: () => true,
     isZoomed: () => true,
-    onPlayerInput: detail => playerInputEvents.push(detail)
+    onPlayerInput: detail => {
+      playerInputEvents.push(detail);
+      return worldAgentProbe.interruptForPlayerInput(detail);
+    }
   });
   const playerKeyDown = (repeat = false) => window.dispatchEvent({
     type: "keydown", code: "KeyW", key: "w", repeat,
     target: {}, preventDefault() {}
   });
+  worldAgentProbe.submitTask("move_to", { x: 3, y: 4 });
   playerKeyDown(false);
   playerKeyDown(true);
+  await worldAgentProbe.waitForIdle();
+  assert.equal(taskAborted, true,
+    "физический ввод должен отменять выполняемую автономную задачу через реальный runtime");
+  assert.equal(shutdownCount, 1,
+    "остановка игровых действий должна выполняться ровно один раз на физическое нажатие");
   assert.equal(playerInputEvents.length, 1,
     "удержание клавиши не должно многократно прерывать автономную задачу");
   assert.deepEqual(JSON.parse(JSON.stringify(playerInputEvents[0])), {
@@ -822,7 +861,10 @@ test("Комплекс проводит последовательный диа�
   });
   assert.deepEqual(restoredManualKeys, ["KeyW", "KeyW"],
     "ручное движение должно сохраняться после обработки повторного keydown");
+  assert.equal(movementActive, true,
+    "ручное движение должно быть восстановлено после очистки автономного движения");
   worldInput.destroy();
+  worldAgentProbe.destroy();
 
   commandExecutor.destroy();
 

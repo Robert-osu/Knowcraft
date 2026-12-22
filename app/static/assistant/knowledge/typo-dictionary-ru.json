@@ -1,5 +1,5 @@
 {
-  "version": 91,
+  "version": 11,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -6614,11 +6614,12 @@
     }
   ],
   "morphologySchema": {
-    "version": 10,
+    "version": 11,
     "paradigmShape": {
       "noun": "paradigm.noun.{singular|plural}.{case}; optional paradigm.noun.minor.{locative|partitive|vocative}.{singular|plural}; optional stemAlternations.{singular|plural}.{case}, endingVariants.{singular|plural}.{case}.{unstressed|stressed}, and stressSchema",
       "adjective": "paradigm.adjective.full.{masculine|feminine|neuter|plural}.{case}; optional short, comparative and superlative",
-      "verb": "paradigm.verb.present.{person-number}, past.{masculine|feminine|neuter|plural}, imperative.{singular|plural}, infinitive; optional principalParts.{present1sg,present3sg,conjugation:I|I'|II,pastStem,imperativeStem,past?,imperative?}; optional principalParts.specialClass (khotet6|bezhat6|est|dat6|byt6|jti) and specialStem; opt-in GF special templates; principalParts optional derivatives.{activePresentStem,passivePastFullStem,passivePastShortStem,gerundImperfective,gerundPerfective}, conjugationType, infinitiveStem, transitivity"
+      "verb": "paradigm.verb.present.{person-number}, past.{masculine|feminine|neuter|plural}, imperative.{singular|plural}, infinitive; optional principalParts.{present1sg,present3sg,conjugation:I|I'|II,pastStem,imperativeStem,past?,imperative?}; optional principalParts.specialClass (khotet6|bezhat6|est|dat6|byt6|jti) and specialStem; opt-in GF special templates; principalParts optional derivatives.{activePresentStem,passivePastFullStem,passivePastShortStem,gerundImperfective,gerundPerfective}, conjugationType, infinitiveStem, transitivity",
+      "preposition": "invariant lemma; paradigm.preposition.cases lists the grammatical cases licensed by the preposition"
     },
     "rule": "Explicit paradigm forms take precedence over productive class rules and exception fallbacks. Only attested lexical forms belong in explicit paradigms.",
     "rules": [
@@ -6626,7 +6627,8 @@
       "Only verified GF stress schemas have ending-selection tables; unsupported schemas default to unstressed.",
       "principalParts require attested present1sg and present3sg forms; conjugation selects GF personal endings; optional pastStem and imperativeStem are only used when explicitly supplied. Explicit paradigm tables retain highest priority.",
       "GF specialClass is never inferred from spelling; it must be explicitly assigned with an attested specialStem.",
-      "Derived GF participles and gerunds are generated only from explicit principal parts, GF conjugation metadata, or explicit derivatives. No conjugation class or transitivity is inferred from spelling."
+      "Derived GF participles and gerunds are generated only from explicit principal parts, GF conjugation metadata, or explicit derivatives. No conjugation class or transitivity is inferred from spelling.",
+      "Prepositions are invariant closed-class lexical entries; their case government is explicit in paradigm.preposition.cases."
     ]
   }
 }

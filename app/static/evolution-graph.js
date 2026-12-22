@@ -391,7 +391,8 @@ import {
     if (connectionPointer) {
       const source = connectionPointer.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (connectionPointer.rootBranch === "round" ? -55 : 55), y: 94 } : layout.get(connectionPointer.from);
       if (source) {
-        const sy = connectionPointer.from === ROOT_NODE_ID ? source.y : source.y + 65;
+        const activeSourceNode = graph.nodes.find(node => node.id === connectionPointer.from);
+        const sy = connectionPointer.from === ROOT_NODE_ID ? source.y : source.y + (activeSourceNode?.pairId ? 74 : 65);
         paths.push(`<path class="graph-edge is-drawing" d="M ${source.x} ${sy} L ${connectionPointer.x} ${connectionPointer.y}"></path>`);
       }
     }

@@ -906,6 +906,7 @@
       kind: "quantity-proposition",
       lemma: item.lemma,
       value: item.value,
+      epistemicStatus: "observed",
       factId: "runtime:world:" + revision + ":" + item.key
     }));
     return {

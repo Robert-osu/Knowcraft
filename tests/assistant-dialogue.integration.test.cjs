@@ -356,6 +356,13 @@ test("Комплекс проводит последовательный диа�
   );
   assert.equal(liveWorldContentPlan.content.kind, "verified-runtime-snapshot");
   assert.equal(liveWorldContentPlan.content.thought.parts.length, 2);
+  assert.equal(liveWorldContentPlan.grounding.status, "runtime-observed");
+  assert.ok(liveWorldContentPlan.content.thought.parts.every(
+    part => part.epistemicStatus === "observed"
+  ));
+  assert.ok(liveWorldContentPlan.content.thought.premises.every(
+    premise => premise.sourceChannel === "game-data"
+  ));
   const liveWorldRealization = await root.knowledgeService.realizePlannedAnswer({
     knowledgeAnswer: liveWorldAnswer
   }, "Сколько скал и кристаллов сейчас?", {}, liveWorldContentPlan);

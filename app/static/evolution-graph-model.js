@@ -117,6 +117,9 @@ export function connectNodes(graph, fromId, toId, rootBranch = null) {
     }
   }
 
+  if (targets.some((node) => node.pairId) && graph.edges.some((edge) => edge.to === targetId)) {
+    throw new GraphModelError("pair_input_occupied", "У этой пары уже есть входящая связь.");
+  }
   if (graph.edges.some((edge) => edge.from === fromId && edge.to === targetId)) {
     throw new GraphModelError("duplicate_edge", "Такая связь уже существует.");
   }
@@ -228,6 +231,7 @@ export function validateGraph(graph) {
 
   const edgeKeys = new Set();
   const occupiedRootBranches = new Set();
+  const occupiedPairs = new Set();
   for (const edge of graph.edges) {
     const key = `${edge.from}\u0000${edge.to}`;
     if (edgeKeys.has(key)) errors.push({ code: "duplicate_edge", edge });
@@ -245,6 +249,12 @@ export function validateGraph(graph) {
     }
     if (source && source.branch !== target.branch) {
       errors.push({ code: "cross_branch", edge });
+    }
+    if (target?.pairId) {
+      if (occupiedPairs.has(target.pairId)) {
+        errors.push({ code: "pair_input_occupied", edge, pairId: target.pairId });
+      }
+      occupiedPairs.add(target.pairId);
     }
     if (edge.from === ROOT_NODE_ID && target) {
       if (occupiedRootBranches.has(target.branch)) {

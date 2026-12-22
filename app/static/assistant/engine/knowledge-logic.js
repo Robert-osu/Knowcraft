@@ -199,6 +199,8 @@
     
       const factReliabilityCache = new Map();
     
+      function clearFactReliabilityCache() { factReliabilityCache.clear(); }
+
       async function loadFactReliability(factId) {
         if (!factId) return null;
         if (factReliabilityCache.has(factId)) return factReliabilityCache.get(factId);
@@ -571,6 +573,7 @@
       collectProofFactIds,
       retrieveFormulaCandidates,
       loadFactReliability,
+      clearFactReliabilityCache,
       realizeLogicAtom,
       collectRuleFactReferences,
       buildRuleConclusionExpression,

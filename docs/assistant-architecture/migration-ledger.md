@@ -856,3 +856,18 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки valid/invalid name provenance, knowledge-parts source match и atomic-fact mismatch; browser runtime не проверялся.
 - Общий процент переноса не назначается: выделение validation не измеряет полноту answer pipeline.
+
+
+## Package C.57 — поиск knowledge answers и dialogue recall
+
+**Статус:** поиск ответа, logical proof retrieval и dialogue recall выделены в `knowledge-answer-search.js`.
+
+- Перенесены count-question entry lookup и dialogue recall запросы через существующий same-origin endpoint.
+- Перенесены question logic parsing, formula retrieval, proof tree resolution и verified rules application.
+- Перенесён основной findAnswer orchestration: knowledge entries, semantic search, graph candidates, concept comparison, live-world answer и dialogue claim fallback.
+- Зависимости на fact/response realizer и search providers передаются callbacks; fetcher передаётся явно.
+- Исправлен latent free reference: answer pipeline очищал `factReliabilityCache`, который был приватным в knowledge-logic. Теперь logic module экспортирует `clearFactReliabilityCache`, а knowledge-service передаёт его как callback.
+- Порядок поиска и result/epistemic/provenance contracts сохраняются; новые каналы внешних знаний не добавляются.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка, in-memory проверки count/dialogue lookup, cache-clear wiring и answer-search guards; browser/backend не проверялись.
+- Общий процент переноса не назначается: выделение search pipeline не измеряет полноту knowledge answer retrieval.

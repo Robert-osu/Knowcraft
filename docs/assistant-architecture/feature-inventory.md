@@ -702,3 +702,16 @@
 | Concept comparisons | тот же модуль | Проверка paired verified facts, entity IDs, keys и values |
 | Entry assertions | тот же модуль | Проверка name/atomic fact assertion против source entry и fact provenance |
 | Совместимость | `engine/knowledge-answer-pipeline` | Сохраняет validateGeneratedAnswer result/reason contract |
+
+
+### IN-37 — поиск knowledge answers и dialogue recall
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Count entry lookup | `engine/knowledge-answer-search` | Поиск сущностей по вопросительным count forms и словарным формам |
+| Dialogue recall | тот же модуль | Поиск только в существующем локальном dialogue recall endpoint |
+| Logical proof path | тот же модуль | Разбор question formula, retrieval candidates и proof truth |
+| Knowledge search | тот же модуль | Приоритет verified entries, semantic retrieval и graph candidates с сохранением fallback order |
+| Evidence assessment | тот же модуль | Сбор verification/evidence status и attribution без смешения source types |
+| Cache lifecycle | тот же модуль | Сброс reliability cache в начале нового answer lookup через явный callback |
+| Совместимость | `engine/knowledge-answer-pipeline` | Сохраняет findAnswer/findCountQuestionEntries/searchDialogueClaims |

@@ -272,3 +272,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Проверка generated-answer provenance
 
 `engine/knowledge-answer-validation.js` сверяет generated answers с verified source entries/facts, включая knowledgeParts, concept comparisons и atomic facts. Validation требует точного соответствия источников, значений и provenance.
+
+
+## Поиск knowledge answers
+
+`engine/knowledge-answer-search.js` оркестрирует verified entry lookup, logical proofs, semantic search, graph candidates и dialogue recall. Reliability cache сбрасывается через явный API knowledge-logic; provenance и статусы источников сохраняются.

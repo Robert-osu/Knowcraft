@@ -605,3 +605,15 @@
 | Verbal propositions | тот же модуль | Valency-bound subject/complement realization с проверкой role/case/category |
 | Source text | тот же модуль | Сохранение preloaded source text без перефразирования и с fact ID |
 | Совместимость | `engine/utterance-planner` | Сохраняет realizeProposition/realizePropositionTree и внутренние builders |
+
+
+### IN-29 — реализация communicative plans
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Grounding checks | `engine/utterance-communicative-realizer` | Сверка proposition fact IDs с plan grounding и evidence status |
+| Epistemic limits | тот же модуль | Отказ от частичной реплики при hypotheses/conflicts/unknown, которые surface path не может выразить |
+| Discourse sequencing | тот же модуль | Реализация thought parts строго в discourse segment order |
+| Proposition realization | тот же модуль | Вызов typed proposition/source-text realizers с сохранением validation metadata |
+| Interjection realization | тот же модуль | Проверка lexical interjection forms и GF/RGL UttInterj construction |
+| Совместимость | `engine/utterance-planner` | Сохраняет realizeCommunicativePlan API и output generationMethod/validation |

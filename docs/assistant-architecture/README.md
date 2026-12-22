@@ -232,3 +232,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Реализация typed propositions
 
 `engine/utterance-proposition-realizer.js` строит GF/RGL structures для relation, negation, coordination, causal, measurement, quantity и verbal propositions. Source text сохраняется без перефразирования; verbal complements проходят проверку явных valency frames.
+
+
+## Реализация communicative plans
+
+`engine/utterance-communicative-realizer.js` проверяет grounding/proof coverage, epistemic limits и порядок discourse segments, затем реализует propositions и lexical interjections. Он не исполняет действия и не допускает частичную реплику, если при ней потерялись бы hypotheses/conflicts.

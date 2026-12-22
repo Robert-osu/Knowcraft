@@ -731,3 +731,18 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки source-text preservation, quantity realization, relation proposition и coordination tree; browser runtime/executor не запускались.
 - Общий процент переноса не назначается: выделение proposition realization не измеряет полноту GF/RGL coverage.
+
+
+## Package C.49 — реализация communicative plans
+
+**Статус:** финальная проверка и surface realization communicative plans выделены в `utterance-communicative-realizer.js`.
+
+- Перенесены проверки plan grounding, fact IDs, evidence status, proof coverage и соответствия proposition/discourse segment references.
+- Перенесён запрет на частичную реплику, если thought содержит epistemic segments/hypotheses/conflicts, которые текущий surface path не способен выразить.
+- Перенесена последовательная реализация thought parts в discourse order с сохранением source-text-only режима и generation metadata.
+- Перенесена реализация typed proposition sets и lexical interjections через GF/RGL adapter/syntaxGenerator.
+- Зависимости на morphologyEngine, russianGrammar, gfRglAdapter, syntaxGenerator и proposition realizers передаются явно; модуль не меняет plan и не запускает actions.
+- `utterance-planner` сохраняет прежний публичный realizeCommunicativePlan API.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки rejection при недоказанном grounding и успешной lexical interjection realization; browser runtime/executor не запускались.
+- Общий процент переноса не назначается: выделение communicative realizer не измеряет полноту генерации естественного языка.

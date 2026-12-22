@@ -289,6 +289,8 @@ test("Комплекс проводит последовательный диа�
     }
   });
   assert.equal(hypothesisOnlyThought.grounding.status, "hypothesis-grounded");
+  assert.equal(hypothesisOnlyThought.content.thought.status, "epistemic-grounded",
+    "мысль с подтверждёнными посылками и гипотезой не должна считаться пустой");
   assert.equal(hypothesisOnlyThought.contextPolicy.mayPresentAsFact, false,
     "подтверждённые посылки не превращают непроверенный вывод в установленный факт");
   assert.ok(hypothesisOnlyThought.content.thought.premises.every(item =>
@@ -853,7 +855,7 @@ test("Комплекс проводит последовательный диа�
     && Array.isArray(thought.inferences)
     && Array.isArray(thought.conflicts)
     && Array.isArray(thought.limitations)
-    && ["proof-grounded", "fact-grounded", "insufficient-grounding"].includes(thought.status));
+    && ["proof-grounded", "fact-grounded", "epistemic-grounded", "insufficient-grounding"].includes(thought.status));
   const knowledgeRealized = Boolean(realizedKnowledge?.generated && realizedKnowledge?.text?.trim());
   const discourseRealized = Boolean(realizedDiscourse?.generated && realizedDiscourse?.text?.trim());
   const autonomyAudit = {

@@ -390,6 +390,11 @@ test("Комплекс проводит последовательный диа�
   assert.ok(sourceKnowledgePlan.content.thought.premises.every(
     premise => premise.sourceChannel === "preloaded-knowledge"
   ));
+  const directSourceKnowledgeRealization = await root.utterancePlanner.realizeCommunicativePlan(
+    sourceKnowledgePlan
+  );
+  assert.ok(directSourceKnowledgeRealization?.text,
+    "source text discourse realization failed: " + JSON.stringify(sourceKnowledgePlan));
   const sourceKnowledgeRealization = await root.knowledgeService.realizePlannedAnswer({
     entry: sourceKnowledgeIndex,
     knowledgeAnswer: preparedSourceKnowledgeAnswer

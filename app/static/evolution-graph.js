@@ -487,8 +487,9 @@ import {
         const selected = members.some(item => item.id === selectedId);
         const title = members.find(item => item.pairTitle)?.pairTitle || "";
         const branchClass = node.branch === "round" ? "round-node" : "square-node";
+        const hasIncoming = graph.edges.some(edge => edge.to === node.pairId && edge.from !== ROOT_NODE_ID);
         return `<div class="positioned-pair" data-pair-id="${esc(node.pairId)}" style="left:${pos.groupX}px;top:${pos.y - 105}px">
-          <section class="pair-holder ${branchClass}${selected ? " is-selected" : ""}">
+          <section class="pair-holder ${branchClass}${hasIncoming ? " has-input" : ""}${selected ? " is-selected" : ""}">
             <div class="pair-holder-heading"><span class="pair-holder-kicker">РАЗВИЛКА</span><input class="pair-title-input" type="text" maxlength="80" placeholder="Название развилки" aria-label="Название развилки" data-pair-title="${esc(node.pairId)}" value="${esc(title)}"></div>
             <div class="pair-holder-slots">${members.map(nodeMarkup).join("")}</div>
           </section>

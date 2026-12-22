@@ -778,3 +778,16 @@
 | Candidate collection | тот же модуль | SymSpell delete-index candidate retrieval и protected token checks |
 | Ranking | тот же модуль | Frequency/edit/morphology/phrase score, confidence margin и no-change preference |
 | Совместимость | `engine/typo-correction` | Сохраняет correctWord/rankCandidates APIs |
+
+
+### IN-44 — GF/RGL verb phrase realization
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Finite VP | `engine/syntax-verb-realizer` | Реализация finite verb forms с tense/person/number/gender agreement |
+| Copula VP | тот же модуль | Реализация present/past/future/negative/conditional copular structures |
+| Modal VP | тот же модуль | Реализация modal adjectives и impersonal modal forms с infinitive complements |
+| Infinitive VP | тот же модуль | Реализация nested infinitive complements и валентностных ролей |
+| Reflexive VP | тот же модуль | Согласованное присоединение -ся/-сь после inflection |
+| Adverbial complements | тот же модуль | Реализация PP/Adv/gerund/adverbial clauses в VP |
+| Совместимость | `engine/syntax-generator` | Сохраняет realizeVerbPhrase и embedded complement behavior |

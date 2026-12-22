@@ -302,3 +302,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Typo candidate ranking
 
 `engine/typo-candidate-ranking.js` оценивает typo candidates по edit/keyboard evidence, morphology, agreement, preposition government и phrase context. Неизменённый вариант остаётся допустимым, а correction не может превращать infinitive после modal verb в imperative.
+
+
+## GF/RGL verb phrase realization
+
+`engine/syntax-verb-realizer.js` реализует finite, copular, modal, reflexive и infinitive VP structures с учётом грамматических признаков и complements. Syntax generator сохраняет прежний фасад.

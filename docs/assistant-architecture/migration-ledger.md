@@ -961,3 +961,17 @@
 ### Integration correction after C.62
 
 - `MAX_EDIT_DISTANCE` is validated as a finite numeric configuration value rather than as a function dependency; the lexicon-owned bound is passed explicitly into candidate ranking.
+
+
+## Package C.64 — GF/RGL verb phrase realization
+
+**Статус:** finite/modal/copular/infinitive VP realization выделена в `syntax-verb-realizer.js`.
+
+- Перенесена реализация finite verb forms с person/number/gender/tense/mood/polarity/anteriority features.
+- Перенесены copula-only, modal adjective, impersonal modal и nested infinitive complement paths.
+- Перенесены reflexive particles, PP/Adv/gerund/adverbial clause complements и embedded complement structures.
+- Зависимости на grammar/morphology, phrase/coordinate/adverbial realizers и clean helper передаются явно через callbacks/functions.
+- `syntax-generator` сохраняет публичный realizeVerbPhrase API и использует модуль как VP engine.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки finite present, negative, copular/modal and infinitive VP guards; browser runtime не проверялся.
+- Общий процент переноса не назначается: выделение VP realization не измеряет полноту GF/RGL generation.

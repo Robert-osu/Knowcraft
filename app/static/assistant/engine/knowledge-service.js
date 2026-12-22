@@ -2340,7 +2340,11 @@
               hypotheses: selectedHypotheses.map(item => ({
                 text: item.text,
                 inferenceType: item.inferenceType,
+                subjectNodeId: item.subjectNodeId || null,
+                predicate: item.predicate || null,
+                objectNodeId: item.objectNodeId || null,
                 basisFactIds: item.basisFactIds,
+                ruleFactId: item.ruleFactId || null,
                 limitations: item.limitations,
                 mechanism: item.mechanism || null,
                 scope: item.scope || null,

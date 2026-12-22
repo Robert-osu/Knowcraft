@@ -804,3 +804,14 @@
 | Relative clause | тот же модуль | Relative clause agreement and nested phrase realization |
 | Adverbial clauses | тот же модуль | Clause feature inheritance and adverbial marker realization |
 | Совместимость | `engine/syntax-generator` | Сохраняет все phrase-level realization APIs |
+
+
+### IN-46 — GF/RGL whole-structure realization
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Phr/Utt/Text | `engine/syntax-structure-realizer` | Диспетчеризация Phr/Utt/Text structures и discourse punctuation |
+| Existential copula | тот же модуль | Отдельная realization path для existential clauses |
+| Structure dispatch | тот же модуль | Рекурсивная реализация NP/VP/AP/PP/Cl/S/QS/coordination/relative structures |
+| Sentence realization | тот же модуль | Surface output из subject/predicate/object/complements с agreement |
+| Совместимость | `engine/syntax-generator` | Сохраняет realizeStructure/realizeSentence/realizePhr/realizeUtt/realizeText |

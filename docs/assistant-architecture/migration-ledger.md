@@ -989,3 +989,18 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки Adv/AP, gerund/participle guards and relative/adverbial feature inheritance; browser runtime не проверялся.
 - Общий процент переноса не назначается: выделение phrase realization не измеряет полноту GF/RGL generation.
+
+
+## Package C.66 — GF/RGL whole-structure realization
+
+**Статус:** полный dispatch и surface realization GF/RGL structures выделены в `syntax-structure-realizer.js`.
+
+- Перенесены Phr/Utt/Text realization и punctuation policy.
+- Перенесена existential copula realization.
+- Перенесён recursive structure dispatch для phrase/clause/sentence/question/coordination/relative structures.
+- Перенесена surface sentence realization с subject agreement, verb inflection, negation, object/complements и punctuation.
+- Зависимости на grammar/morphology, phrase/VP realizers и text helpers передаются явно.
+- `syntax-generator` сохраняет прежние public methods и служит facade над VP/phrase/structure realizers.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки sentence realization, S/QS dispatch and punctuation paths; browser runtime не проверялся.
+- Общий процент переноса не назначается: выделение structure dispatch не измеряет полноту GF/RGL coverage.

@@ -1,0 +1,328 @@
+/*
+ * Whole-structure GF/RGL dispatch and sentence realization.
+ * Owns Phr/Utt/Text/S/QS dispatch and complete sentence surface generation.
+ */
+(() => {
+  "use strict";
+  const root=window.KnowcraftAssistant=window.KnowcraftAssistant||{};
+  function createSyntaxStructureRealizer({getGrammar,getMorphology,clean,capitalize,realizePart,realizeVerbPhrase,realizeAP,realizeAdverb,realizeParticiple,realizeGerund,realizeRelativeClause,realizeAdverbialClause}={}) {
+    const required=[getGrammar,getMorphology,clean,capitalize,realizePart,realizeVerbPhrase,realizeAP,realizeAdverb,realizeParticiple,realizeGerund,realizeRelativeClause,realizeAdverbialClause];
+    if(required.some(value=>typeof value!=="function"))throw new Error("Syntax structure realizer dependencies are incomplete.");
+
+      async function realizePhr(phrase,embedded=true){
+        if(phrase?.category!=="Phr"||phrase.utterance?.category!=="Utt"||phrase.vocative?.category!=="Voc")return null;
+        const utt=await realizeStructure(phrase.utterance,true);
+        if(utt==null)return null;
+        const voc=phrase.vocative.phrase
+          ? await getGrammar().realizeNP(phrase.vocative.phrase,"vocative")
+          : phrase.vocative.text||"";
+        if(voc==null)return null;
+        const text=[phrase.pconj?.text,utt,voc?", "+voc:""].filter(Boolean).join(" ").replace(/\\s+([,!?])/gu,"$1");
+        return embedded?text:capitalize(text);
+      }
+    
+      async function realizeUtt(u){
+        if(u?.category!=="Utt")return null;
+        const g=getGrammar(),v=u.value;
+        if(u.sourceCategory==="Idiom"){
+          if(v?.kind==="imp-pl1"){
+            const features=g.mergeFeatures(v.predicate.features,{mood:"infinitive"});
+            const predicate=features?await realizeVerbPhrase({...v.predicate,features},{person:1,number:"plural",gender:"masculine"}):null;
+            return predicate?"давайте "+predicate:null;
+          }
+          if(v?.kind==="imp-p3"){
+            const subject=await g.realizeNP(v.subject,"nominative");
+            const predicate=await realizeVerbPhrase(v.predicate,v.subject.agreement);
+            return subject&&predicate?"пусть "+subject+" "+predicate:null;
+          }
+          return null;
+        }
+        switch(u.sourceCategory){case "S":case "QS":return realizeStructure(v,true);case "Imp":return realizeStructure({...v,number:u.number,polarity:u.polarity},true);case "IP":return g.realizeIP(v);case "IAdv":return g.realizeIAdv(v);case "NP":return g.realizeNP(v,"nominative");case "Adv":return realizeAdverb(v);case "VP":return realizeVerbPhrase(v,{person:3,number:"singular",gender:"neuter",mood:"infinitive"});case "AP":return realizeAP(v,{number:"singular",gender:"masculine"});case "Card":return v.surface||v.text||null;case "Interj":return v.text||v.lemma||null;default:return null;}
+      }
+      async function realizeText(t){if(t?.category!=="Text")return null;if(t.kind==="empty")return "";const p=await realizePhr(t.phrase,true),rest=await realizeText(t.rest);if(p==null||rest==null)return null;const mark=t.kind==="question"?"?":t.kind==="exclamation"?"!":".";return capitalize(p.replace(/[.!?]+$/u,""))+mark+(rest?" "+rest:"");}
+    
+      async function realizeExistentialCopula(features={},agreement={}) {
+        const anteriority=features.anteriority==="anterior";
+        const tense=features.tense||"present",mood=features.mood||"indicative",negative=features.polarity==="negative";
+        const realizationTense=anteriority&&tense==="present"?"past":tense;
+        if(realizationTense==="present")return negative?"нет":"есть";
+        const number=negative?"singular":agreement.number||"singular";
+        const person=negative?3:Number(agreement.person||3);
+        const gender=negative?"neuter":agreement.gender||"neuter";
+        const verbFeatures=realizationTense==="future"
+          ? {tense:"future",person,number}
+          : {tense:"past",number,...(number!=="plural"?{gender}:{})};
+        let form=await getMorphology()?.inflect?.("быть",verbFeatures);
+        if(!form)return null;
+        if(negative)form=(anteriority?"ещё не ":"не ")+form;
+        else if(anteriority)form="уже "+form;
+        if(mood==="conditional")form+=" бы";
+        return form;
+      }
+    
+      async function realizeStructure(structure, embedded = false) {
+        const grammar = getGrammar();
+        if (!grammar) return null;
+        if (structure?.category === "Text") return realizeText(structure);
+        if (structure?.category === "Phr") return realizePhr(structure, embedded);
+        if (structure?.category === "Utt") return realizeUtt(structure);
+        if (structure?.category === "ConjRS") { const parts=[]; for(const x of structure.members||[]){const p=await realizeRelativeClause(x,{gender:"masculine",number:"singular"});if(!p)return null;parts.push(p);}return coordinate(parts,structure.conjunction); }
+        if (structure?.coordination) {
+          const first = await realizeStructure(structure.coordination.first, true);
+          const second = await realizeStructure(structure.coordination.second, true);
+          if (!first || !second) return null;
+          const text = first.replace(/[.!?]+$/u, "") + ", " + structure.coordination.conjunction + " " + second.replace(/[.!?]+$/u, "");
+          return embedded ? text : capitalize(text) + ".";
+        }
+        if (structure?.category === "ConjS") {
+          const parts = [];
+          for (const member of structure.members) {
+            const sentence = await realizeStructure(member, true);
+            if (!sentence) return null;
+            parts.push(sentence.replace(/[.!?]+$/u, ""));
+          }
+          const text = coordinate(parts, structure.conjunction);
+          return text ? (embedded ? text : capitalize(text) + ".") : null;
+        }
+        if (structure?.category === "RS") {
+          const relative = await realizeRelativeClause(structure.relativeClause, { gender: "neuter", number: "singular" });
+          return relative ? (embedded ? relative : capitalize(relative) + ".") : null;
+        }
+        if (structure?.category === "Imp") {
+          if (!grammar.validateGerundControl(structure.predicate, null, { idiom: "imperative" })) return null;
+          const predicate = await realizeVerbPhrase(structure.predicate, { person: 2, number: structure.number || "singular", gender: "masculine" });
+          if (!predicate) return null;
+          const adverb = structure.adverb?.category === "PP" ? await getGrammar().realizePP(structure.adverb)
+            : structure.adverb ? await realizeAdverb(structure.adverb) : "";
+          const text = [adverb, predicate].filter(Boolean).join(" ");
+          return embedded ? text : capitalize(text) + "!";
+        }
+        if (structure?.category === "QS" || structure?.category === "QCl") {
+          const question = structure.category === "QS" ? structure.clause : structure;
+          if (question?.category !== "QCl") return null;
+          if (question.kind === "existential-wh" || question.kind === "existential-wh-adverbial") {
+            const negative = question.features?.polarity === "negative";
+            const interrogative = await grammar.realizeIP(question.question, negative ? "genitive" : "nominative");
+            if (!interrogative) return null;
+            const adverb = question.adverb
+              ? question.adverb.category === "PP" ? await grammar.realizePP(question.adverb) : await realizeAdverb(question.adverb)
+              : "";
+            if (question.adverb && !adverb) return null;
+            const copula = await realizeExistentialCopula(question.features, question.question.agreement || {});
+            if (!copula) return null;
+            const text = [interrogative, adverb, copula].filter(Boolean).join(" ");
+            return embedded ? text : capitalize(text) + "?";
+          }
+          if (question.kind === "wh-complement") {
+            const interrogative = question.question.interrogativeAdverb
+              ? await grammar.realizeIAdv(question.question.interrogativeAdverb)
+              : await grammar.realizeIP(question.question.interrogative);
+            const subject = await grammar.realizeNP(question.subject, "nominative");
+            if (!interrogative || !subject) return null;
+            const text = interrogative + " " + subject;
+            return embedded ? text : capitalize(text) + "?";
+          }
+          if (question.kind === "multi-wh") {
+            const questionVP = question.predicate;
+            const subject = await grammar.realizeIP(question.question, "nominative");
+            if (!subject || questionVP?.category !== "QVP") return null;
+            const frame = questionVP.question && questionVP.complementIndex >= 0
+              ? questionVP.predicate.verb.complements[questionVP.complementIndex] : null;
+            const secondary = questionVP.question
+              ? await grammar.realizeIP(questionVP.question, frame?.case || questionVP.question.grammaticalCase)
+              : null;
+            if (questionVP.question && !secondary) return null;
+            const predicateStructure = questionVP.question && questionVP.complementIndex >= 0
+              ? { ...questionVP.predicate, complements: questionVP.predicate.complements.map((item, index) => index === questionVP.complementIndex ? null : item) }
+              : questionVP.predicate;
+            const predicate = await realizeVerbPhrase(predicateStructure, question.question.agreement);
+            if (!predicate) return null;
+            const adverbials = [];
+            for (const item of questionVP.adverbials || []) {
+              const text = await grammar.realizeIAdv(item);
+              if (!text) return null;
+              adverbials.push(text);
+            }
+            const text = [subject, secondary, predicate, ...adverbials].filter(Boolean).join(" ");
+            return embedded ? text : capitalize(text) + "?";
+          }
+          const objectFrame = question.kind === "wh-object" && question.complementIndex >= 0
+            ? question.predicate.verb.complements[question.complementIndex] : null;
+          const questionWord = question.kind === "wh-subject" || question.kind === "wh-object"
+            ? await grammar.realizeIP(question.question, objectFrame?.case || question.question.grammaticalCase)
+            : question.kind === "wh-adverb" ? await grammar.realizeIAdv(question.question) : null;
+          const subject = question.kind === "wh-subject"
+            ? questionWord
+            : question.kind === "polar" && question.implicitSubject
+              ? ""
+              : await grammar.realizeNP(question.subject, "nominative");
+          if (!subject || (question.kind !== "polar" && !questionWord)) return null;
+          const agreement = question.kind === "wh-subject"
+            ? question.question.agreement
+            : question.subject.agreement;
+          const predicateStructure = question.kind === "wh-object" && question.complementIndex >= 0
+            ? { ...question.predicate, complements: question.predicate.complements.map((item, index) => index === question.complementIndex ? null : item) }
+            : question.predicate;
+          const predicate = await realizeVerbPhrase(predicateStructure, agreement);
+          if (!predicate) return null;
+          const questionText = [question.preposition || "", questionWord, subject === questionWord ? "" : subject, predicate].filter(Boolean).join(" ");
+          return embedded ? questionText : capitalize(questionText) + "?";
+        }
+    
+        const clause = structure?.category === "S" ? structure.clause
+          : structure?.category === "Cl" ? structure : null;
+        if (!clause) return null;
+        if (!["cleft-np", "cleft-adv", "existential", "existential-adverbial"].includes(clause.idiom)
+          && !grammar.validateGerundControl(clause.predicate, clause.subject, { idiom: clause.idiom, mood: clause.features?.mood })) return null;
+        if (clause.idiom === "cleft-np") {
+          const subjectText = await grammar.realizeNP(clause.subject, "nominative");
+          const relative = await realizeRelativeClause(clause.relativeClause, clause.subject.agreement || {});
+          const text = subjectText && relative ? "это " + subjectText + ", " + relative : null;
+          return text ? (embedded ? text : capitalize(text) + (clause.punctuation || ".")) : null;
+        }
+        if (clause.idiom === "cleft-adv") {
+          const adverb = clause.adverb.category === "PP" ? await grammar.realizePP(clause.adverb) : await realizeAdverb(clause.adverb);
+          const sentence = await realizeStructure(clause.sentence, true);
+          const text = adverb && sentence ? "это " + adverb + ", " + sentence : null;
+          return text ? (embedded ? text : capitalize(text) + (clause.punctuation || ".")) : null;
+        }
+        if (clause.idiom === "existential") {
+          const negative = clause.features?.polarity === "negative";
+          const grammaticalCase = negative ? "genitive" : "nominative";
+          const noun = await grammar.realizeNP(clause.subject, grammaticalCase);
+          if (!noun) return null;
+          const agreement = clause.subject.agreement || { number: "singular", gender: "masculine" };
+          const copula = await realizeExistentialCopula(clause.features, agreement);
+          const text = copula ? copula + " " + noun : null;
+          return text ? (embedded ? text : capitalize(text) + (clause.punctuation || ".")) : null;
+        }
+        if (clause.idiom === "existential-adverbial") {
+          const negative = clause.features?.polarity === "negative";
+          const noun = await grammar.realizeNP(clause.subject, negative ? "genitive" : "nominative");
+          const adverb = clause.adverb.category === "PP" ? await grammar.realizePP(clause.adverb) : await realizeAdverb(clause.adverb);
+          const copula = await realizeExistentialCopula(clause.features, clause.subject.agreement || {});
+          const text = noun && adverb && copula ? [adverb, copula, noun].join(" ") : null;
+          return text ? (embedded ? text : capitalize(text) + (clause.punctuation || ".")) : null;
+        }
+        if (clause.idiom === "impersonal" || clause.idiom === "generic") {
+          const agreement = clause.idiom === "impersonal"
+            ? { person: 3, number: "singular", gender: "neuter" }
+            : { person: 2, number: "singular", gender: "masculine" };
+          const predicateStructure = inheritClauseFeatures(clause.predicate, clause.features, grammar);
+          if (!predicateStructure) return null;
+          const predicate = await realizeVerbPhrase(predicateStructure, agreement);
+          if (!predicate) return null;
+          return embedded ? predicate : capitalize(predicate) + (clause.punctuation || ".");
+        }
+    
+        let subject = "";
+        if (clause.subject?.category === "SC") subject = await realizeEmbeddedComplement(clause.subject);
+        else if (clause.subject) subject = await grammar.realizeNP(clause.subject, "nominative");
+        if (clause.subject && !subject) return null;
+    
+        let predicate = "";
+        if (clause.predicate.category === "Comp") {
+          const complement = clause.predicate.complement.category === "AP"
+            ? await realizeAP(clause.predicate.complement, clause.subject?.agreement)
+            : await grammar.realizeNP(clause.predicate.complement, "nominative");
+          if (!complement) return null;
+          predicate = clause.predicate.copula === "dash" ? "— " + complement : complement;
+        } else if (["VP", "ConjVP"].includes(clause.predicate.category)) {
+          const agreement = clause.subject?.agreement || (clause.subject?.category === "SC"
+            ? { person: 3, number: "singular", gender: "neuter" }
+            : { person: 2, number: "singular", gender: "masculine" });
+          const predicateStructure = inheritClauseFeatures(clause.predicate, clause.features, grammar);
+          if (!predicateStructure) return null;
+          predicate = await realizeVerbPhrase(predicateStructure, agreement);
+          if (!predicate) return null;
+        } else {
+          return null;
+        }
+    
+        let sentence = [subject, predicate].filter(Boolean).join(" ").trim();
+        if (!sentence) return null;
+        if (structure?.category === "S") {
+          const initialModifiers = [], finalModifiers = [];
+          for (const modifier of structure.sentenceModifiers || []) {
+            const adverb = modifier.adverb;
+            const text = adverb.category === "PP" ? await grammar.realizePP(adverb)
+              : adverb.category === "AdvCl" ? await realizeAdverbialClause(adverb)
+                : await realizeAdverb(adverb);
+            if (!text) return null;
+            (modifier.position === "final" ? finalModifiers : initialModifiers).push({
+              text, comma: adverb.category === "AdvCl" || Boolean(modifier.extended)
+            });
+          }
+          for (const modifier of initialModifiers) sentence = modifier.text + (modifier.comma ? ", " : " ") + sentence;
+          for (const modifier of finalModifiers) sentence += (modifier.comma ? ", " : " ") + modifier.text;
+          if(structure.relativeSentence){
+            const relative=await realizeRelativeClause(structure.relativeSentence.relativeClause,{gender:"neuter",number:"singular",antecedentType:"sentence"});
+            if(!relative)return null;
+            sentence+=", "+relative;
+          }
+          if(structure.subordinateClause){
+            const subordinate=await realizeStructure(structure.subordinateClause.sentence,true);
+            if(!subordinate)return null;
+            sentence+=", "+structure.subordinateClause.subordinator+" "+subordinate;
+          }
+        }
+        if (embedded) return sentence;
+        sentence = capitalize(sentence);
+        const punctuation = [".", "?", "!"].includes(clause.punctuation) ? clause.punctuation : ".";
+        return sentence + punctuation;
+      }
+    
+      async function realizeSentence(plan = {}) {
+        if (!plan || typeof plan !== "object") return null;
+        const subject = await realizePart(plan.subject);
+        if (!subject) return null;
+    
+        let predicateText = "";
+        if (plan.verb?.lemma) {
+          const morphology = getMorphology();
+          if (typeof morphology?.inflect !== "function") return null;
+          const agreement = plan.subject?.agreement || plan.subject?.features || {};
+          const features = {
+            person: plan.verb.person ?? agreement.person ?? 3,
+            number: plan.verb.number ?? agreement.number ?? "singular",
+            tense: plan.verb.tense || "present",
+            ...(plan.verb.features || {})
+          };
+          if (features.tense === "past" && !features.gender && agreement.gender) {
+            features.gender = agreement.gender;
+          }
+          const finiteVerb = await morphology.inflect(plan.verb.lemma, features);
+          if (!finiteVerb) return null;
+          predicateText = finiteVerb;
+        } else {
+          predicateText = await realizePart(plan.predicate);
+          if (!predicateText) return null;
+        }
+    
+        const predicateParts = [plan.negation ? "не" : "", predicateText];
+        if (plan.object) {
+          const objectText = await realizePart(plan.object);
+          if (!objectText) return null;
+          if (plan.object?.preposition) predicateParts.push(clean(plan.object.preposition));
+          predicateParts.push(objectText);
+        }
+        for (const complement of plan.complements || []) {
+          const text = await realizePart(complement);
+          if (!text) continue;
+          if (complement?.preposition) predicateParts.push(clean(complement.preposition), text);
+          else predicateParts.push(text);
+        }
+    
+        const separator = plan.copula === "dash" ? " — " : " ";
+        let sentence = subject + separator + predicateParts.filter(Boolean).join(" ");
+        sentence = clean(sentence);
+        if (!sentence) return null;
+        sentence = capitalize(sentence);
+        const punctuation = [".", "?", "!"].includes(plan.punctuation) ? plan.punctuation : ".";
+        return sentence + punctuation;
+      }
+
+    return Object.freeze({realizePhr,realizeUtt,realizeText,realizeExistentialCopula,realizeStructure,realizeSentence});
+  }
+  root.SyntaxStructureRealizer=Object.freeze({create:createSyntaxStructureRealizer});
+})();

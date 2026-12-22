@@ -312,3 +312,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## GF/RGL phrase realization
 
 `engine/syntax-phrase-realizer.js` реализует adjective/adverbial phrases, gerunds, participles, relative clauses и adverbial clauses. Полный dispatch по структурам остаётся в syntax-generator.
+
+
+## GF/RGL whole-structure realization
+
+`engine/syntax-structure-realizer.js` реализует Phr/Utt/Text, clauses, sentences, questions, coordination и existential copulas. Syntax generator сохраняет прежний публичный API как фасад.

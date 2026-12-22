@@ -535,6 +535,44 @@
   }
 
   async function realizeProposition(proposition, plan = null) {
+    if (proposition?.kind === "measurement-proposition") {
+      if (typeof proposition.label !== "string" || !proposition.label.trim()
+        || !Number.isFinite(proposition.value)
+        || typeof proposition.factId !== "string" || !proposition.factId) return null;
+      const grammar = root.russianGrammar;
+      const syntax = root.syntaxGenerator;
+      if (!grammar || !syntax) return null;
+      const subject = await realizeConcept({ name: proposition.label }, "nominative");
+      const formattedValue = new Intl.NumberFormat("ru-RU", {
+        maximumFractionDigits: 3
+      }).format(proposition.value);
+      const valueText = formattedValue + (proposition.unit ? " " + proposition.unit : "");
+      const complement = fallbackNP(valueText, "nominative", {
+        person: 3, number: "singular", gender: "masculine"
+      });
+      if (!subject || !complement) return null;
+      const clause = grammar.mkCl(subject, grammar.mkComp(complement, { copula: "dash" }), {
+        punctuation: "."
+      });
+      const structure = clause && grammar.mkS(clause);
+      if (!structure) return null;
+      const realized = String(await syntax.realizeStructure(structure) || "").trim();
+      if (!realized) return null;
+      return {
+        text: realized.charAt(0).toLocaleUpperCase("ru") + realized.slice(1).replace(/[.!?]+$/u, "") + ".",
+        generated: true,
+        generationMethod: "gf-rgl-typed-measurement-proposition",
+        communicativePlan: plan,
+        validation: {
+          status: "typed-syntax-realized",
+          propositionKind: proposition.kind,
+          label: proposition.label,
+          value: proposition.value,
+          unit: proposition.unit || "",
+          factId: proposition.factId
+        }
+      };
+    }
     if (proposition?.kind === "quantity-proposition") {
       if (typeof proposition.lemma !== "string" || !proposition.lemma.trim()
         || !Number.isSafeInteger(proposition.value) || proposition.value < 0

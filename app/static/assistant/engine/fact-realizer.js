@@ -446,10 +446,12 @@
     const q = normalize(question);
     const creatorQuestion = /(?:кто создал|кто автор|кто разработчик|кто его создатель)/u.test(q);
     if (!creatorQuestion && !/(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|как ты помогаешь|ты помогаешь|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|твое имя|как тебя зовут|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q)) return null;
-    const facts = entry.atomicFacts.filter(fact => fact && typeof fact.predicate === "string" && fact.subject && fact.object);
-    if (!facts.length) return null;
-    const subject = facts[0].subject;
-    if (!subject?.id || facts.some(fact => fact.subject?.id !== subject.id)) return null;
+    const candidateFacts = entry.atomicFacts.filter(fact =>
+      fact && typeof fact.predicate === "string" && fact.subject && fact.object);
+    if (!candidateFacts.length) return null;
+    const subject = candidateFacts[0].subject;
+    if (!subject?.id) return null;
+    const facts = candidateFacts.filter(fact => fact.subject?.id === subject.id);
     const perspective = subject.perspective || "third_person";
     const nameQuestion = /^(?:как тебя зовут|твое имя(?: комплекс)?|как зовут комплекс|имя комплекса)$/u.test(q);
     if (nameQuestion && entry.facts?.name) {

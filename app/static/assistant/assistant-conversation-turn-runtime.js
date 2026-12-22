@@ -262,7 +262,7 @@
         }
         const correction = event.detail?.correctedInput
           || await root.correctAssistantText(receivedText);
-        recordStageTiming("textCorrection", correctionStartedAt);
+        if (!event.detail?.correctedInput) recordStageTiming("textCorrection", correctionStartedAt);
         if (!turnController.isCurrent(currentRequest)) return;
         if (!correction || typeof correction.text !== "string") {
           throw new TypeError("Корректор не вернул канонический исправленный текст.");
@@ -360,7 +360,7 @@
           turnController.setResponseCollector(collector);
           try {
             const partTokens = new Set(
-              parts[index].toLocaleLowerCase("ru").match(/[\\p{L}\\p{N}-]+/gu) || []
+              parts[index].toLocaleLowerCase("ru").match(/[\p{L}\p{N}-]+/gu) || []
             );
             const partCorrections = [];
             for (let correctionIndex = remainingCorrections.length - 1; correctionIndex >= 0; correctionIndex -= 1) {

@@ -220,6 +220,9 @@ test("Комплекс проводит последовательный диа�
         hypotheses: [{
           text: "Это могло произойти из-за сбоя.",
           inferenceType: "verified-rule-with-unverified-conclusion",
+          subjectNodeId: "subject-1",
+          predicate: "causes",
+          objectNodeId: "object-1",
           basisFactIds: ["premise-1", "rule-1"],
           ruleFactId: "rule-1",
           derivedFactId: "derived-1",
@@ -239,6 +242,9 @@ test("Комплекс проводит последовательный диа�
   });
   const inference = groundedThought.content.thought.inferences[0];
   assert.equal(inference.status, "hypothesis");
+  assert.equal(inference.subjectNodeId, "subject-1");
+  assert.equal(inference.predicate, "causes");
+  assert.equal(inference.objectNodeId, "object-1");
   assert.equal(inference.ruleFactId, "rule-1");
   assert.equal(inference.derivedFactId, "derived-1");
   assert.equal(inference.derivationId, "derivation-1");

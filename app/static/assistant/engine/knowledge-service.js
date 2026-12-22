@@ -1034,6 +1034,14 @@
         subjectNodeId: subjectId,
         predicate: String(fact.predicate),
         objectNodeId: objectId,
+        proposition: {
+          kind: "relation-proposition",
+          predicate: String(fact.predicate),
+          subject: { id: subjectNode.id, name: subjectNode.name || "Сущность" },
+          object: { id: objectNode.id, name: objectText },
+          polarity: fact.polarity || "positive",
+          factId: fact.id
+        },
         inferenceType: "verified-rule-with-unverified-conclusion",
         basisFactIds,
         ruleFactId,
@@ -2343,6 +2351,7 @@
                 subjectNodeId: item.subjectNodeId || null,
                 predicate: item.predicate || null,
                 objectNodeId: item.objectNodeId || null,
+                proposition: item.proposition || null,
                 basisFactIds: item.basisFactIds,
                 ruleFactId: item.ruleFactId || null,
                 limitations: item.limitations,

@@ -92,7 +92,7 @@ export function createNode(graph, { id, type = "card", branch, title = "" } = {}
   return node;
 }
 
-export function connectNodes(graph, fromId, toId, rootBranch = null) {
+export function connectNodes(graph, fromId, toId, rootBranch = null, outcome = null) {
   if (fromId === toId) {
     throw new GraphModelError("self_connection", "Нельзя соединить узел с самим собой.");
   }
@@ -114,6 +114,15 @@ export function connectNodes(graph, fromId, toId, rootBranch = null) {
     }
     if (source.branch !== target.branch) {
       throw new GraphModelError("cross_branch", "Связи между ветками роботов запрещены.");
+    }
+    if (source.type === "conditional" && !["yes", "no"].includes(outcome)) {
+      throw new GraphModelError("conditional_outcome_required", "Для условного узла выберите выход «Да» или «Нет».");
+    }
+    if (source.type !== "conditional" && outcome !== null) {
+      throw new GraphModelError("unexpected_outcome", "Исходы «Да/Нет» доступны только условному узлу.");
+    }
+    if (source.type === "conditional" && graph.edges.some((edge) => edge.from === fromId && edge.outcome === outcome)) {
+      throw new GraphModelError("conditional_output_occupied", "Этот выход условного узла уже занят.");
     }
   }
 
@@ -137,7 +146,7 @@ export function connectNodes(graph, fromId, toId, rootBranch = null) {
     throw new GraphModelError("invalid_level", "Нельзя вести связь из недостижимого узла в существующую часть графа.");
   }
 
-  const edge = { from: fromId, to: targetId };
+  const edge = { from: fromId, to: targetId, ...(outcome ? { outcome } : {}) };
   graph.edges.push(edge);
   return edge;
 }

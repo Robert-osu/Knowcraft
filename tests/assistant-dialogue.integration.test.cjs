@@ -157,20 +157,38 @@ test("Комплекс проводит последовательный диа�
   await root.gfRglAdapterReady;
   await root.conversationMemory.ready;
 
-  // Observe real retrieval results without replacing the knowledge service;
-  // knowledge questions still use the production search and answer pipeline.
+  // Observe real retrieval results without replacing the production service.
+  // Its frozen own methods are non-writable, so an object inheriting from it
+  // cannot shadow findAnswer. Build a separate delegating facade instead.
   const retrievalResults = [];
   const originalKnowledgeService = root.knowledgeService;
-  // The production service is frozen. A Proxy cannot substitute values for its
-  // non-configurable, non-writable methods without violating Proxy invariants.
-  // Use a delegating object instead: inherited methods remain the real methods,
-  // while findAnswer is observed at the test boundary.
-  const observedKnowledgeService = Object.create(originalKnowledgeService);
-  observedKnowledgeService.findAnswer = async (...args) => {
-    const result = await originalKnowledgeService.findAnswer(...args);
-    retrievalResults.push(result);
-    return result;
-  };
+  const observedKnowledgeService = Object.create(null);
+  for (const key of Reflect.ownKeys(originalKnowledgeService)) {
+    const descriptor = Object.getOwnPropertyDescriptor(originalKnowledgeService, key);
+    if (!descriptor || !("value" in descriptor)) continue;
+    const method = descriptor.value;
+    if (typeof method !== "function") {
+      Object.defineProperty(observedKnowledgeService, key, {
+        configurable: true,
+        enumerable: descriptor.enumerable,
+        writable: true,
+        value: method
+      });
+      continue;
+    }
+    Object.defineProperty(observedKnowledgeService, key, {
+      configurable: true,
+      enumerable: descriptor.enumerable,
+      writable: true,
+      value: key === "findAnswer"
+        ? async (...args) => {
+          const result = await method.apply(originalKnowledgeService, args);
+          retrievalResults.push(result);
+          return result;
+        }
+        : method.bind(originalKnowledgeService)
+    });
+  }
   root.knowledgeService = observedKnowledgeService;
 
   assert.ok(root.morphologyEngine, "загружен настоящий morphologyEngine");

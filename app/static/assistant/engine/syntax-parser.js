@@ -573,6 +573,7 @@
   });
   async function parseWhQuestion(lattice, candidateSets, nps, grammar, morphology, options) {
     const tokens = lattice.tokens, first = normalize(tokens[0]?.normalized || tokens[0]?.surface);
+    const second = normalize(tokens[1]?.normalized || tokens[1]?.surface);
     const questionMark = /[?？]\s*$/u.test(lattice.source || "");
     // A leading wh-expression licenses an interrogative clause even when
     // the user omits the final question mark. Polar questions still require
@@ -589,7 +590,6 @@
       const polarity = grammar.mkPolarity("PPos");
       return temp && polarity ? { temp, polarity } : null;
     };
-    const second = normalize(tokens[1]?.normalized || tokens[1]?.surface);
     const prepositionalWh = PREPOSITIONAL_WH[first + " " + second];
     const interrogativeAdverb = prepositionalWh
       ? grammar.mkPrepIP(grammar.mkPrep(prepositionalWh[0], prepositionalWh[2]),

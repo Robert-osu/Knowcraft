@@ -343,21 +343,23 @@
 
   function resolveFollowUp(query) {
     const context = getContext(), normalized = normalize(query);
-    const refersBack = /^(а |и )?(он|она|оно|они|его|ее|их|это|этот|эта|эти|там|туда|так)\b/.test(normalized)
-      || /^(подробнее|расскажи подробнее|а подробнее|что насчет (него|нее|этого|этой|них)|а насчет (него|нее|этого|этой|них)|а почему так|почему так|а зачем так|что дальше|а дальше)$/.test(normalized)
-      || /^(а |и )?(первый|второй|третий|четвертый|последний|предыдущий)$/.test(normalized);
+    const refersBack = /^(?:а |и )?(?:он|она|оно|они|его|ее|их|это|этот|эта|эти|там|туда|так)(?=$|\s)/u.test(normalized)
+      || /^(?:подробнее|расскажи подробнее|а подробнее|(?:что|а) насчет (?:него|нее|этого|этой|них)|а почему так|почему так|а зачем так|что дальше|а дальше)$/u.test(normalized)
+      || /^(?:а |и )?(?:первый|второй|третий|четвертый|последний|предыдущий)$/u.test(normalized);
     if (normalized.length > 80 || !refersBack || (!context.topic && !context.lastUserMessage)) return null;
 
-    const ordinal = normalized.match(/\b(первый|второй|третий|четвертый|последний|предыдущий)\b/);
+    // JavaScript's word boundary is ASCII-only; use whitespace boundaries
+    // for normalized Russian tokens instead.
+    const ordinal = normalized.match(/(?:^|\s)(первый|второй|третий|четвертый|последний|предыдущий)(?=$|\s)/u);
     const items = knowledgeContext?.items || [];
     let entity = knowledgeContext?.subject || "";
     let evidenceTerm = entity;
-    if (ordinal && items.length) {
-      const index = ordinal[1] === "первый" ? 0 : ordinal[1] === "второй" ? 1
-        : ordinal[1] === "третий" ? 2 : ordinal[1] === "четвертый" ? 3 : items.length - 1;
-      evidenceTerm = items[index] || "";
+    if (ordinal) {
+      const indexes = { первый: 0, второй: 1, третий: 2, четвертый: 3,
+        последний: items.length - 1, предыдущий: items.length - 2 };
+      evidenceTerm = items[indexes[ordinal[1]]] || "";
       entity = evidenceTerm ? "навык " + evidenceTerm : "";
-    } else if (items.length > 1 && /\b(он|она|оно|они|его|ее|их|это|этот|эта|эти)\b/.test(normalized)) {
+    } else if (items.length > 1 && /(?:^|\s)(?:он|она|оно|они|его|ее|их|это|этот|эта|эти)(?=$|\s)/u.test(normalized)) {
       return { ...context, resolvedReference: null, unresolvedReferences: [{
         text: query, candidates: items.map(item => "навык " + item),
         reason: "multiple-recent-knowledge-items"
@@ -365,8 +367,8 @@
     }
 
     const previousAssistant = [...context.recent].reverse().find(turn => turn.role === "assistant");
-    if (entity && previousAssistant
-      && normalize(previousAssistant.text).includes(normalize(evidenceTerm || entity))) {
+    if (entity && previousAssistant && evidenceTerm
+      && normalize(previousAssistant.text).includes(normalize(evidenceTerm))) {
       return {
         ...context,
         resolvedReference: { entity, source: "knowledge-context", sourceTurn: previousAssistant.timestamp || null },
@@ -374,8 +376,7 @@
       };
     }
     return { ...context, resolvedReference: null, unresolvedReferences: [{
-      text: query,
-      candidates: entity ? [entity] : [],
+      text: query, candidates: entity ? [entity] : [],
       reason: entity ? "referent-not-confirmed-in-previous-answer" : "no-grounded-dialogue-referent"
     }] };
   }

@@ -77,6 +77,7 @@ test("a card pair has one shared incoming edge and both cards share its level", 
   graph.nodes.find(node => node.id === "round-b").pairId = pairId;
   connectNodes(graph, ROOT_NODE_ID, "round-b", "round");
   assert.deepEqual(graph.edges, [{ from: ROOT_NODE_ID, to: pairId }]);
+  assert.throws(() => connectNodes(graph, "round-c", pairId), { code: "pair_input_occupied" });
   assert.equal(getNodeLevels(graph).get("round-a"), 1);
   assert.equal(getNodeLevels(graph).get("round-b"), 1);
   connectNodes(graph, "round-a", "round-c");
@@ -86,6 +87,18 @@ test("a card pair has one shared incoming edge and both cards share its level", 
   assert.throws(() => connectNodes(graph, "round-b", "square-a"), { code: "cross_branch" });
   assert.equal(getNodeLevels(graph).get("round-c"), 2);
   assert.equal(validateGraph(graph).valid, true);
+});
+
+test("validation catches multiple incoming edges to one pair", () => {
+  const graph = fixture();
+  const pairId = "pair-round";
+  graph.nodes.find(node => node.id === "round-a").pairId = pairId;
+  graph.nodes.find(node => node.id === "round-b").pairId = pairId;
+  graph.edges.push(
+    { from: ROOT_NODE_ID, to: pairId },
+    { from: "round-c", to: pairId },
+  );
+  assert.equal(validateGraph(graph).errors.some(error => error.code === "pair_input_occupied"), true);
 });
 
 test("cross-branch connections are rejected", () => {

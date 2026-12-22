@@ -530,18 +530,33 @@
     const comparisonPlanValid = answer.answerPlan?.type !== "concept-comparison"
       || (Array.isArray(answer.factProvenance) && answer.factProvenance.length > 0
         && options.communicativePlan?.content?.kind === "verified-concept-comparison");
+    // A verified knowledge entry is itself the bounded source contract for
+    // factRealizer. Do not make its realization depend on the graph-proposition
+    // planner being able to express the entry as a relation tree: knowledgeParts
+    // and other entry facts are validated against that exact verified entry
+    // after realization.
+    const deferredVerifiedEntry = answer.answerPlan?.type === "verified-entry"
+      && answer.answerPlan?.deferredRealization === true
+      && result?.entry?.verification?.status === "verified"
+      && answer.answerPlan?.sourceEntryId === result.entry.id;
     const deferredVerifiedContent = answer.answerPlan?.deferredRealization === true
-      && comparisonPlanValid
-      && options.communicativePlan?.grounding?.status === "verified"
-      && options.communicativePlan?.contextPolicy?.mayPresentAsFact === true;
+      && (deferredVerifiedEntry || (
+        comparisonPlanValid
+        && options.communicativePlan?.grounding?.status === "verified"
+        && options.communicativePlan?.contextPolicy?.mayPresentAsFact === true
+      ));
 
     if (evidence.decision === "answer" && deferredVerifiedContent && !answerText) {
       return attachContentPlan({
         decision: "realize",
         answerText: "",
-        reason: "verified-content-plan-ready-for-surface-realization",
+        reason: deferredVerifiedEntry
+          ? "verified-entry-ready-for-fact-realization"
+          : "verified-content-plan-ready-for-surface-realization",
         epistemicStatus: "verified",
-        provenance: options.communicativePlan.grounding.factIds || [],
+        provenance: deferredVerifiedEntry
+          ? (answer.factProvenance || [answer.answerPlan.sourceEntryId])
+          : (options.communicativePlan?.grounding?.factIds || []),
         epistemicAssessment: epistemic,
         evidenceQuality: answer.evidenceQuality || null
       }, options);

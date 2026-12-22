@@ -728,3 +728,15 @@
 | Verified entry realization | тот же модуль | Сверка source entry, fact provenance и exact generated validation |
 | Runtime/action framing | тот же модуль | Реализация fact/live-world answers без превращения observation в universal fact |
 | Совместимость | `engine/knowledge-answer-pipeline` | Сохраняет realizePlannedAnswer API |
+
+
+### IN-39 — разбор относительных придаточных
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Relative pronouns | `engine/syntax-relative-clause-parser` | Обработка форм который/которая/которое/которые и косвенных падежей |
+| Relative adverbials | тот же модуль | Обработка где/куда/откуда/когда/почему/зачем/как |
+| Relative chains | тот же модуль | Построение нескольких вложенных/последовательных relative clauses |
+| Gap resolution | тот же модуль | Привязка relative pronoun к subject/complement/adverbial NP и восстановление gap |
+| Attachment ranking | тот же модуль | Проверка agreement, semantic heads и ранжирование attachment alternatives |
+| Совместимость | `engine/syntax-clause-parser` | Сохраняет SyntaxParse alternatives, roles, spans и token coverage |

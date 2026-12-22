@@ -892,3 +892,18 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки deferred/non-deferred guards и module dependency wiring; полная browser realization не запускалась.
 - Общий процент переноса не назначается: выделение realization pipeline не измеряет полноту surface output.
+
+
+## Package C.59 — разбор относительных придаточных
+
+**Статус:** pronoun/adverbial relative clauses и их цепочки выделены в `syntax-relative-clause-parser.js`.
+
+- Перенесены nominative/oblique relative pronouns, synthetic relative subjects и object-gap recovery.
+- Перенесены relative adverbial clauses (place/time/reason/manner) и mixed relative chains.
+- Перенесены attachment candidates к subject/complement/adverbial с agreement checks и expected semantic heads.
+- Сохранены relative clause limits, parse alternatives, consumed/unconsumed token indexes, semantic roles, surface realization и partial fallback на matrix clause.
+- Зависимости на parseSingle, recursive parse, phrase/token helpers, question markers и syntaxGenerator передаются явно.
+- `syntax-clause-parser` остаётся оркестратором и вызывает relative parser до subordinate/coordination branches.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки relative pronoun subject, object gap, relative adverbial and mixed-chain guards; browser runtime не проверялся.
+- Общий процент переноса не назначается: выделение relative parser не измеряет полноту синтаксического покрытия.

@@ -282,3 +282,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Deferred knowledge answer realization
 
 `engine/knowledge-answer-realization.js` проверяет content plan, proof coverage, exact fact IDs, source provenance и uncertainty constraints перед поверхностной реализацией. Он не подтверждает hypotheses автоматически и не исполняет игровые действия.
+
+
+## Relative clause parsing
+
+`engine/syntax-relative-clause-parser.js` обрабатывает relative pronouns/adverbials, gap recovery, attachment к NP и цепочки относительных придаточных. Matrix clause и relative clauses сохраняют общий SyntaxParse с roles и token coverage.

@@ -764,7 +764,7 @@ test("Комплекс проводит последовательный диа�
     "валидная новая команда добычи должна заменить предыдущую задачу");
   assert.equal(submittedTasks.length, 1);
   assert.equal(submittedTasks[0].action, "mine");
-  assert.deepEqual(submittedTasks[0].args, { types: ["crystal"] });
+  assert.deepEqual(JSON.parse(JSON.stringify(submittedTasks[0].args)), { types: ["crystal"] });
   assert.equal(commandExecutor.hasActiveTask(), true,
     "исполнитель должен отслеживать принятую задачу");
   commandExecutor.destroy();

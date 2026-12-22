@@ -265,6 +265,9 @@ import {
         maxLevel = Math.max(maxLevel, level);
         if (!byLevel.has(level)) byLevel.set(level, []);
         byLevel.get(level).push(node);
+        // Оставляем следующий уровень даже без карточек: на нём могут быть
+        // только доступные точки добавления от узлов текущего уровня.
+        if (!byLevel.has(level + 1)) byLevel.set(level + 1, []);
       }
       branchRows[branch] = [...byLevel.entries()]
         .sort((a, b) => a[0] - b[0])

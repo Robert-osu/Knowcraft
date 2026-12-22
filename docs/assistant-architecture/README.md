@@ -252,3 +252,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Question intent для knowledge graph
 
 `engine/knowledge-graph-question-intent.js` сопоставляет вопросы с локальными intent prototypes, учитывает score/margin и сохраняет exact phrase fallback только при degraded embedding path. Это не отдельный command intent classifier.
+
+
+## Graph evidence и причинные связи
+
+`engine/knowledge-graph-evidence.js` обходит verified relations, реализует graph phrases/objects, разрешает конфликты и строит fact paths/proof atoms. Causal answer допустим только при отдельной verified causal relation и подтверждённых endpoints.

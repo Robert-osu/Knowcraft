@@ -789,3 +789,19 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки semantic prototype ranking, ambiguous threshold и degraded exact phrase fallback; browser/model runtime не проверялся.
 - Общий процент переноса не назначается: выделение question intent не измеряет полноту graph reasoning.
+
+
+## Package C.53 — graph evidence interpretation и causal realization
+
+**Статус:** интерпретация graph evidence, конфликтов, путей и причинных связей выделена в `knowledge-graph-evidence.js`.
+
+- Перенесены verified outgoing relation traversal, graph node part extraction и realization object/phrase структуры.
+- Перенесена relation realization через существующие relation semantics и utterance planner.
+- Перенесена группировка conflicting facts с сохранением значений, источников и статусов.
+- Перенесён поиск connected fact paths и построение proof atoms с точными relation/fact IDs.
+- Перенесено построение explicit causal answer; причинное утверждение требует отдельной verified causal relation и двух подтверждённых endpoint claims.
+- Зависимости на morphologyEngine, utterancePlanner, russianGrammar, relation semantics и diagnostics передаются явно.
+- `knowledge-graph-reasoning` сохраняет прежние функции через фасад; hypotheses остаются отдельно от verified facts.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки verified traversal, connected path и graph phrase realization; browser/backend не проверялись.
+- Общий процент переноса не назначается: выделение graph evidence не измеряет полноту графа знаний.

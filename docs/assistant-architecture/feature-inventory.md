@@ -653,3 +653,16 @@
 | Exact fallback | тот же модуль | Использование patterns только при degraded embedding path |
 | Fact ranking | тот же модуль | Ранжирование graph facts по questionFocus/meaning/subjectRole/objectRole |
 | Совместимость | `engine/knowledge-graph-reasoning` | Сохраняет identifyQuestionIntent/scoreFactForIntent/selectFactsForQuestion |
+
+
+### IN-33 — graph evidence interpretation и causal realization
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Verified graph traversal | `engine/knowledge-graph-evidence` | Обход только verified outgoing relations и сохранение node metadata |
+| Graph phrase/object | тот же модуль | Реализация modifiers, heads, participants, containers, actions и purposes |
+| Relation realization | тот же модуль | Использование relation semantics + utterance planner без произвольной семантики |
+| Conflict resolution | тот же модуль | Группировка противоположных фактов и определение verified conflict state |
+| Connected paths | тот же модуль | Поиск связных fact paths с сохранением relation/fact IDs |
+| Proof atoms/causality | тот же модуль | Построение proof atoms и explicit causal answers только по verified causal links |
+| Совместимость | `engine/knowledge-graph-reasoning` | Сохраняет graph traversal, conflict/path/proof/causal API |

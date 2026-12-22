@@ -648,6 +648,38 @@
       };
     }
     const numericFact = findNumericFact(q, facts);
+    if (numericFact?.origin === "derived") {
+      const numericValidation = validateNumericFact(numericFact, facts, entry);
+      const rule = facts.derivedProperties?.[numericFact.key];
+      const supportFactIds = (numericFact.provenance || []).map(key =>
+        entry.id + ":numericProperties:" + key
+      );
+      const ruleFactId = entry.id + ":derivedProperties:" + numericFact.key;
+      const derivedFactId = entry.id + ":derived:" + numericFact.key;
+      const label = String(numericFact.label || numericFact.key || "").trim();
+      if (numericValidation.valid && rule && supportFactIds.length
+        && Array.isArray(rule.inputs)
+        && rule.inputs.length === supportFactIds.length
+        && label) {
+        return {
+          kind: "verified-entry-derived-measurement",
+          sourceEntryId: entry.id,
+          factIds: [derivedFactId, ruleFactId, ...supportFactIds],
+          propositions: [{
+            kind: "measurement-proposition",
+            label,
+            value: numericFact.value,
+            unit: String(numericFact.unit || "").trim(),
+            epistemicStatus: "inferred",
+            factId: derivedFactId,
+            ruleFactId,
+            supportFactIds,
+            inferenceType: "verified-numeric-rule",
+            formula: numericFact.formula
+          }]
+        };
+      }
+    }
     if (numericFact && numericFact.origin !== "derived") {
       const numericValidation = validateNumericFact(numericFact, facts, entry);
       const source = Object.entries(facts.numericProperties || {})

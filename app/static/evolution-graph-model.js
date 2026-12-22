@@ -109,6 +109,9 @@ export function connectNodes(graph, fromId, toId, rootBranch = null) {
     }
   } else {
     const source = requireNode(graph, fromId);
+    if (source.pairId && source.pairId === targetId) {
+      throw new GraphModelError("pair_self_connection", "Нельзя вести выход карточки обратно во вход той же пары.");
+    }
     if (source.branch !== target.branch) {
       throw new GraphModelError("cross_branch", "Связи между ветками роботов запрещены.");
     }
@@ -149,6 +152,7 @@ export function removeNode(graph, nodeId) {
   }
   const index = graph.nodes.findIndex((node) => node.id === nodeId);
   if (index < 0) return false;
+  const node = graph.nodes[index];
   graph.nodes.splice(index, 1);
   const remainingPair = node.pairId && graph.nodes.some((item) => item.pairId === node.pairId);
   graph.edges = graph.edges.filter((edge) =>

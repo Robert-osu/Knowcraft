@@ -241,6 +241,38 @@ test("Комплекс проводит последовательный диа�
     "post-plan-gf-rgl-verified-entry-fact-realization");
   assert.match(nameRealization.text, /Комплекс/u);
 
+  const projectEntry = knowledgeBase.entries.find(entry => entry.id === "project-about");
+  const creatorQuestion = {
+    source: { text: "Кто создал Knowcraft?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const projectAnswer = {
+    text: "",
+    generated: false,
+    factProvenance: [projectEntry.id],
+    answerPlan: {
+      type: "verified-entry",
+      deferredRealization: true,
+      sourceEntryId: projectEntry.id
+    },
+    validation: { status: "verified" }
+  };
+  const creatorContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    creatorQuestion, {}, { entry: projectEntry, knowledgeAnswer: projectAnswer }
+  );
+  assert.equal(creatorContentPlan.content.answerPlanType, "verified-entry-creator");
+  const creatorRealization = await root.knowledgeService.realizePlannedAnswer({
+    entry: projectEntry,
+    knowledgeAnswer: projectAnswer
+  }, "Кто создал Knowcraft?", knowledgeBase, creatorContentPlan);
+  assert.equal(creatorRealization?.generationMethod,
+    "post-plan-gf-rgl-verified-entry-fact-realization");
+  assert.match(creatorRealization.text, /Создатель/u);
+  assert.match(creatorRealization.text, /Knowcraft/u);
+  assert.match(creatorRealization.text, /Majin/u);
+
+
   const countEntry = {
     id: "crystal-count-entry",
     verification: { status: "verified" },

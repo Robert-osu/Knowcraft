@@ -132,30 +132,41 @@ export function removeNode(graph, nodeId) {
  * a separate temporary row until they become reachable.
  */
 export function getNodeLevels(graph) {
-  const levels = new Map();
-  const queue = [];
+  const nodeIds = new Set(graph.nodes.map((node) => node.id));
+  const levels = new Map(graph.nodes.map((node) => [node.id, null]));
+  const indegree = new Map([[ROOT_NODE_ID, 0], ...graph.nodes.map((node) => [node.id, 0])]);
+  const outgoing = new Map([[ROOT_NODE_ID, []], ...graph.nodes.map((node) => [node.id, []])]);
 
   for (const edge of graph.edges) {
-    if (edge.from === ROOT_NODE_ID) {
-      levels.set(edge.to, Math.max(levels.get(edge.to) ?? 0, 1));
-      queue.push(edge.to);
-    }
+    if (!nodeIds.has(edge.to) || !indegree.has(edge.from)) continue;
+    indegree.set(edge.to, indegree.get(edge.to) + 1);
+    outgoing.get(edge.from).push(edge.to);
   }
 
-  while (queue.length) {
-    const current = queue.shift();
-    const currentLevel = levels.get(current);
-    for (const edge of graph.edges) {
-      if (edge.from !== current) continue;
-      const nextLevel = currentLevel + 1;
-      if (nextLevel > (levels.get(edge.to) ?? 0)) {
-        levels.set(edge.to, nextLevel);
-        queue.push(edge.to);
+  const queue = [ROOT_NODE_ID, ...graph.nodes
+    .filter((node) => indegree.get(node.id) === 0)
+    .map((node) => node.id)];
+  const distances = new Map([[ROOT_NODE_ID, 0]]);
+
+  for (let index = 0; index < queue.length; index += 1) {
+    const current = queue[index];
+    const currentLevel = distances.get(current) ?? null;
+    for (const targetId of outgoing.get(current) || []) {
+      if (currentLevel !== null) {
+        const nextLevel = currentLevel + 1;
+        if (nextLevel > (distances.get(targetId) ?? 0)) {
+          distances.set(targetId, nextLevel);
+        }
       }
+      indegree.set(targetId, indegree.get(targetId) - 1);
+      if (indegree.get(targetId) === 0) queue.push(targetId);
     }
   }
 
-  return new Map(graph.nodes.map((node) => [node.id, levels.get(node.id) ?? null]));
+  for (const node of graph.nodes) {
+    if (distances.has(node.id)) levels.set(node.id, distances.get(node.id));
+  }
+  return levels;
 }
 
 export function validateGraph(graph) {

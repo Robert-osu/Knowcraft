@@ -14,8 +14,6 @@ import {
   const zoomValue = $("zoom-value");
   const properties = $("properties-content");
   const status = $("save-status");
-  const addButton = $("add-node");
-  const addMenu = $("add-menu");
   const createDialog = $("create-dialog");
   const createForm = $("create-form");
   const libraryDialog = $("library-dialog");
@@ -357,17 +355,15 @@ import {
     const hasSelectedNode = graph.nodes.some(node => node.id === selectedId);
     document.querySelector(".editor-layout").classList.toggle("has-selection", hasSelectedNode);
     computeLayout();
-    nodeLayer.innerHTML = graph.nodes.map(node => {
+    const nodeMarkupHtml = graph.nodes.map(node => {
       const pos = layout.get(node.id);
       return `<div class="positioned-node" data-pair-id="${esc(node.pairId || "")}" style="left:${pos.x}px;top:${pos.y}px">${nodeMarkup(node)}</div>`;
     }).join("");
+    nodeLayer.innerHTML = nodeMarkupHtml + insertionCellsMarkup();
     renderEdges();
     renderProperties();
-    $("canvas-footnote").textContent = graph.nodes.length
-      ? `Узлов: ${graph.nodes.length}. ПКМ + перетаскивание — перемещение графа; порт снизу узла перетяните на другой узел для связи.`
-      : "Граф пуст. Добавьте пару карточек или условный узел.";
+    $("canvas-footnote").textContent = `Узлов: ${graph.nodes.length}. Нажмите на пустую ячейку, чтобы добавить продолжение; ПКМ + перетаскивание — перемещение графа.`;
     $("check-graph").disabled = false;
-    addButton.disabled = false;
   }
 
   function createPair(branch) {
@@ -377,35 +373,59 @@ import {
       node.pairId = pairId;
       node.pairSlot = slot;
     }
+    return pairId;
   }
   function createConditional(branch) {
-    createNode(graph, { id: makeId(), type: "conditional", branch, title: "", condition: "" });
+    return createNode(graph, { id: makeId(), type: "conditional", branch, title: "", condition: "" });
   }
 
-  addButton.addEventListener("click", () => {
-    const open = addMenu.hidden;
-    addMenu.hidden = !open;
-    addButton.setAttribute("aria-expanded", String(open));
-  });
-  addMenu.addEventListener("click", event => {
-    const action = event.target.closest("[data-create]")?.dataset.create;
-    if (!action) return;
-    pendingCreate = action;
-    $("create-dialog-title").textContent = action === "pair" ? "Создать пару карточек" : "Создать условный узел";
-    addMenu.hidden = true;
-    addButton.setAttribute("aria-expanded", "false");
+  function insertionCellsMarkup() {
+    const cells = [];
+    const occupiedRootBranches = new Set(graph.edges
+      .filter(edge => edge.from === ROOT_NODE_ID)
+      .map(edge => graph.nodes.find(node => node.id === edge.to || node.pairId === edge.to)?.branch)
+      .filter(Boolean));
+    for (const branch of ["round", "square"]) {
+      if (occupiedRootBranches.has(branch)) continue;
+      const x = branch === "round" ? 300 : 900;
+      cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:250px"><button class="insertion-cell ${branch}" type="button" data-insert-from="${ROOT_NODE_ID}" data-insert-branch="${branch}" aria-label="Добавить узел в ветку: ${BRANCHES[branch].label}"><span class="insertion-plus">＋</span><span>Добавить продолжение</span></button></div>`);
+    }
+    for (const node of graph.nodes) {
+      const pos = layout.get(node.id);
+      if (!pos) continue;
+      cells.push(`<div class="insertion-cell-position" style="left:${pos.x}px;top:${pos.y + 180}px"><button class="insertion-cell ${node.branch}" type="button" data-insert-from="${esc(node.id)}" data-insert-branch="${node.branch}" aria-label="Добавить продолжение от узла"><span class="insertion-plus">＋</span><span>Добавить продолжение</span></button></div>`);
+    }
+    return cells.join("");
+  }
+
+  nodeLayer.addEventListener("click", event => {
+    const insertionCell = event.target.closest("[data-insert-from]");
+    if (!insertionCell) return;
+    pendingCreate = {
+      from: insertionCell.dataset.insertFrom,
+      branch: insertionCell.dataset.insertBranch,
+    };
+    $("create-dialog-title").textContent = `Добавить узел — ${BRANCHES[pendingCreate.branch].label}`;
     createDialog.showModal();
   });
-  createForm.addEventListener("submit", event => {
-    if (event.submitter?.value !== "create") return;
-    event.preventDefault();
-    const branch = $("create-branch").value;
-    if (pendingCreate === "pair") createPair(branch);
-    else createConditional(branch);
-    selectedId = null;
-    createDialog.close();
-    markChanged();
-    render();
+
+  createForm.addEventListener("click", event => {
+    const action = event.target.closest("[data-create]")?.dataset.create;
+    if (!action || !pendingCreate) return;
+    const { from, branch } = pendingCreate;
+    try {
+      const targetId = action === "pair"
+        ? createPair(branch)
+        : createConditional(branch).id;
+      connectNodes(graph, from, targetId, from === ROOT_NODE_ID ? branch : null);
+      pendingCreate = null;
+      selectedId = null;
+      createDialog.close();
+      markChanged();
+      render();
+    } catch (error) {
+      alert(error instanceof GraphModelError ? error.message : "Не удалось добавить узел.");
+    }
   });
 
   nodeLayer.addEventListener("click", event => {

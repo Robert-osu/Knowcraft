@@ -1641,7 +1641,12 @@
         unconsumedTokenIndexes: [...new Set(parses.flatMap(parse => parse.unconsumedTokenIndexes || []))],
         diagnostics: Array.isArray(syntaxResult.diagnostics) ? syntaxResult.diagnostics : parsedSyntax?.diagnostics || [],
         resolution: syntaxResult.parseResolution || contextualParseResolution,
-        details: syntaxResult
+        details: {
+          reason: syntaxResult.reason || null,
+          predicate: syntaxResult.predicate || null,
+          arguments: Array.isArray(syntaxResult.arguments) ? syntaxResult.arguments : [],
+          requiredArguments: Array.isArray(syntaxResult.requiredArguments) ? syntaxResult.requiredArguments : []
+        }
       },
       interpretation: {
         intent: causalClaim ? "record_knowledge_claim" : contextualIntent.action || null,

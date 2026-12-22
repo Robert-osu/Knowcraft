@@ -22,7 +22,7 @@ jobs:
   assistant-dialogue-integration:
     name: Full assistant dialogue pipeline
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

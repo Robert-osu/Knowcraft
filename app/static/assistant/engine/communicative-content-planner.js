@@ -371,7 +371,6 @@
     const answer = result?.knowledgeAnswer || {};
     const dialogueMove = resolveDialogueMove(analysis, context);
     const answerPlan = answer.answerPlan || {};
-    const hasConflicts = Array.isArray(answerPlan.conflicts) && answerPlan.conflicts.length > 0;
     const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
     const proofClaims = collectProofClaims(answerPlan.proofTree);
     const comparisonPlan = answerPlan.type === "concept-comparison" ? answerPlan : null;
@@ -396,6 +395,13 @@
         && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
         && item.basisFactIds.every(id => provenance.includes(id)));
     const hasHypotheses = validHypotheses.length > 0;
+    const validConflicts = (Array.isArray(answerPlan.conflicts) ? answerPlan.conflicts : [])
+      .filter(item => {
+        const factIds = Array.isArray(item.factIds) ? item.factIds
+          : [item.leftFactId, item.rightFactId].filter(Boolean);
+        return factIds.length > 0 && factIds.every(id => provenance.includes(id));
+      });
+    const hasConflicts = validConflicts.length > 0;
     for (const factId of provenance) {
       if (!byFact.has(factId)) byFact.set(factId, {
         factId, structure: "source-fact-reference", epistemicStatus: answer.epistemicStatus || "supported"
@@ -509,7 +515,7 @@
             ? item.verificationRequirements : [],
           alternativeGroup: item.alternativeGroup || null
         })),
-      conflicts: (Array.isArray(answerPlan.conflicts) ? answerPlan.conflicts : [])
+      conflicts: validConflicts
         .map(item => ({
           ...item,
           factIds: Array.isArray(item.factIds) ? item.factIds : [],
@@ -671,7 +677,7 @@
           alternativeGroup: item.alternativeGroup || null
         })) : [],
         verification: answerPlan.verification || null,
-        conflicts: hasConflicts ? answerPlan.conflicts : [],
+        conflicts: validConflicts,
         sourceRecordId: dialogueClaim?.id || null,
         recordedAt: dialogueClaim?.recorded_at || answerPlan.recordedAt || null
       },

@@ -14,9 +14,83 @@
     isLiveViewCountQuestion,
     buildUnverifiedCandidate,
     rememberAnswer,
-    verificationDialogue,
-    pendingAnswerState
+    verificationDialogue
   }) {
+    let pendingUnverifiedAnswer = null;
+
+    function isLiveViewCountQuestion(value) {
+      const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
+      return /(?:^|\s)сколько(?:\s|$)/u.test(text)
+        && /(?:^|\s)(?:видишь|видно|перед тобой|перед собой|в поле зрения|в кадре|в моем обзоре|в моем поле зрения)(?:[\s?!.,;:]|$)/u.test(text);
+    }
+
+    function buildUnverifiedCandidate(result) {
+      return root.factRealizer?.buildUnverifiedCandidate?.(result?.entry) || "";
+    }
+
+    async function handlePendingUnverifiedReply(question, detail = {}) {
+      if (!pendingUnverifiedAnswer) return false;
+      const normalized = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
+        .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
+      const yes = /^(?:да|давай|конечно|ага|угу|расскажи|расскажи мне|да расскажи|да можешь|хочу|можно)$/.test(normalized);
+      const no = /^(?:нет|не|не надо|не нужно|не хочу|не рассказывай|отмена|нет не надо|нет не нужно|не нужно рассказывать)$/.test(normalized);
+      if (!yes && !no) {
+        pendingUnverifiedAnswer = null;
+        return false;
+      }
+      const pending = pendingUnverifiedAnswer;
+      pendingUnverifiedAnswer = null;
+      const requestId = detail.requestId ?? turnController.getRequestId();
+      const isCurrent = () => turnController.isCurrent(requestId);
+      if (yes) {
+        let answer = pending.answer || "";
+        if (pending.deferredResult) {
+          const realized = await root.knowledgeService?.realizePlannedAnswer?.(
+            pending.deferredResult, pending.question, pending.knowledge
+          );
+          if (!isCurrent()) return true;
+          answer = String(realized?.text || "").trim();
+          if (!answer) {
+            updateDiagnostic({
+              stage: "knowledge-gap",
+              knowledgeDecision: "unverified-disclosure-realization-failed",
+              knowledgeEvidenceReason: "dialogue-claim-provenance-or-realization-invalid"
+            });
+            updateDiagnostic({
+              responseDecision: "no-realization",
+              responseDecisionReason: "unverified-dialogue-claim-could-not-be-safely-reconstructed"
+            });
+            return true;
+          }
+        }
+        if (!answer) {
+          updateDiagnostic({
+            responseDecision: "no-realization",
+            responseDecisionReason: "stored-dialogue-claim-could-not-be-reconstructed"
+          });
+          return true;
+        }
+        updateDiagnostic({
+          stage: "answered",
+          knowledgeDecision: "unverified-user-approved",
+          knowledgeEvidenceReason: "user-consented-to-unverified-disclosure",
+          pendingUnverifiedEntryId: pending.entryId,
+          answer,
+          responseEpistemicStatus: "unverified"
+        });
+        respond(answer, { topic: pending.topic });
+        return true;
+      }
+      updateDiagnostic({
+        stage: "unverified-disclosure-declined",
+        knowledgeDecision: "unverified-declined",
+        knowledgeEvidenceReason: "user-declined-unverified-disclosure",
+        pendingUnverifiedEntryId: pending.entryId,
+        responseDecision: "no-realization"
+      });
+      return true;
+    }
+
     async function handleSemanticKnowledgeQuestion(analysis, detail = {}) {
       const correctedText = String(analysis?.source?.text || "").trim();
       if (!correctedText) throw new TypeError("Knowledge retrieval requires corrected semantic input.");
@@ -320,7 +394,7 @@
 
       if (responsePlan.decision === "request_unverified_consent") {
         const topic = responsePlan.topic || result?.entry?.topic || "Knowcraft";
-        pendingAnswerState.value = {
+        pendingUnverifiedAnswer = {
           entryId: result?.entry?.id || result?.dialogueClaim?.id || null,
           topic,
           answer: responsePlan.answerText,
@@ -347,7 +421,7 @@
       }
 
       if (responsePlan.decision !== "answer" || !String(responsePlan.answerText || "").trim()) {
-        pendingAnswerState.value = null;
+        pendingUnverifiedAnswer = null;
         updateDiagnostic({
           stage: "knowledge-gap",
           responseDecision: "knowledge_gap",
@@ -420,7 +494,7 @@
         return;
       }
 
-      pendingAnswerState.value = null;
+      pendingUnverifiedAnswer = null;
       rememberAnswer(result, (knowledge.entries || [])
         .filter(entry => String(entry.id || "").startsWith("skill-"))
         .map(entry => ({ name: entry.answer?.split(".")[0] || entry.id.replace(/^skill-/, "") })));
@@ -434,6 +508,6 @@
       await verificationDialogue.offerNextVerificationPrompt(result);
     }
 
-    return Object.freeze({ handleSemanticKnowledgeQuestion });
+    return Object.freeze({ handleSemanticKnowledgeQuestion, handlePendingUnverifiedReply });
   };
 })();

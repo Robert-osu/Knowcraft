@@ -58,6 +58,12 @@
         const analysis = detail.analysis;
         if (!analysis || analysis.schema !== "knowcraft.semantic-analysis") return;
         reportUnknownLexicalTokens(analysis);
+
+        // Resolve pending knowledge-disclosure consent before ordinary semantic
+        // routing, using only the corrected canonical utterance.
+        if (await knowledgeResponseHandler.handlePendingUnverifiedReply(
+          analysis.source?.text || "", detail
+        )) return;
         updateDiagnostic({
           stage: "semantic-analysis-complete",
           semanticAnalysis: analysis,

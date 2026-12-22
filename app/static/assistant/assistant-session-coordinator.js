@@ -495,7 +495,6 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
   let latestDiagnostic = {};
   let diagnosticStartedAt = 0;
   const diagnosticTimings = {};
-  let pendingUnverifiedAnswer = null;
   const monotonicNow = () => typeof performance !== "undefined" && typeof performance.now === "function"
     ? performance.now() : Date.now();
 
@@ -655,13 +654,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     monotonicNow,
     recordStageTiming,
     buildArgumentationThreadId,
-    isLiveViewCountQuestion,
-    buildUnverifiedCandidate,
-    rememberAnswer,
-    pendingAnswerState: {
-      get value() { return pendingUnverifiedAnswer; },
-      set value(value) { pendingUnverifiedAnswer = value; }
-    }
+    rememberAnswer
   });
 
   const argumentationThreadIds = new Map();
@@ -702,109 +695,6 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       console.warn("[Knowcraft assistant] Topic thread ID will not survive a reload:", error);
     }
     return threadId;
-  }
-
-  function isLiveViewCountQuestion(value) {
-    const text=String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е");
-    return /(?:^|\s)сколько(?:\s|$)/u.test(text)
-      && /(?:^|\s)(?:видишь|видно|перед тобой|перед собой|в поле зрения|в кадре|в моем обзоре|в моем поле зрения)(?:[\s?!.,;:]|$)/u.test(text);
-  }
-
-
-  function isStopCommand(value) {
-    const text = String(value || "").toLocaleLowerCase("ru")
-      .replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9]+/gi, " ")
-      .trim()
-      .replace(/\s+/g, " ");
-    return new Set([
-      "стоп",
-      "стой",
-      "подожди",
-      "погоди",
-      "стоп робот",
-      "стоп роботик",
-      "остановись",
-      "останови",
-      "останови робота",
-      "останови добычу",
-      "останови копание",
-      "отмени добычу",
-      "перестань копать",
-      "хватит копать",
-      "прекрати добычу",
-      "прекрати",
-      "прекрати действия",
-      "отмена",
-      "отмени",
-      "хватит"
-    ]).has(text);
-  }
-
-  function buildUnverifiedCandidate(result) {
-    return root.factRealizer?.buildUnverifiedCandidate?.(result?.entry) || "";
-  }
-
-  async function handlePendingUnverifiedReply(question) {
-    if (!pendingUnverifiedAnswer) return false;
-    const normalized = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
-    const yes = /^(?:да|давай|конечно|ага|угу|расскажи|расскажи мне|да расскажи|да можешь|хочу|можно)$/.test(normalized);
-    const no = /^(?:нет|не|не надо|не нужно|не хочу|не рассказывай|отмена|нет не надо|нет не нужно|не нужно рассказывать)$/.test(normalized);
-    if (!yes && !no) {
-      pendingUnverifiedAnswer = null;
-      return false;
-    }
-    const pending = pendingUnverifiedAnswer;
-    pendingUnverifiedAnswer = null;
-    if (yes) {
-      // Consent authorizes disclosure, not verification. Deferred source claims
-      // are framed only now and retain their original dialogue provenance.
-      let answer = pending.answer || "";
-      if (pending.deferredResult) {
-        const realized = await root.knowledgeService?.realizePlannedAnswer?.(
-          pending.deferredResult, pending.question, pending.knowledge
-        );
-        answer = String(realized?.text || "").trim();
-        if (!answer) {
-          updateDiagnostic({
-            stage: "knowledge-gap",
-            knowledgeDecision: "unverified-disclosure-realization-failed",
-            knowledgeEvidenceReason: "dialogue-claim-provenance-or-realization-invalid"
-          });
-          updateDiagnostic({
-            responseDecision: "no-realization",
-            responseDecisionReason: "unverified-dialogue-claim-could-not-be-safely-reconstructed"
-          });
-          return true;
-        }
-      }
-      if (!answer) {
-        updateDiagnostic({
-          responseDecision: "no-realization",
-          responseDecisionReason: "stored-dialogue-claim-could-not-be-reconstructed"
-        });
-        return true;
-      }
-      updateDiagnostic({
-        stage: "answered",
-        knowledgeDecision: "unverified-user-approved",
-        knowledgeEvidenceReason: "user-consented-to-unverified-disclosure",
-        pendingUnverifiedEntryId: pending.entryId,
-        answer,
-        responseEpistemicStatus: "unverified"
-      });
-      respond(answer, { topic: pending.topic });
-      return true;
-    }
-    updateDiagnostic({
-      stage: "unverified-disclosure-declined",
-      knowledgeDecision: "unverified-declined",
-      knowledgeEvidenceReason: "user-declined-unverified-disclosure",
-      pendingUnverifiedEntryId: pending.entryId,
-      responseDecision: "no-realization"
-    });
-    return true;
   }
 
   const commandExecutor = root.createActionBindings({

@@ -373,7 +373,11 @@
         unresolvedReferences: []
       };
     }
-    return { ...context, resolvedReference: null, unresolvedReferences: [] };
+    return { ...context, resolvedReference: null, unresolvedReferences: [{
+      text: query,
+      candidates: entity ? [entity] : [],
+      reason: entity ? "referent-not-confirmed-in-previous-answer" : "no-grounded-dialogue-referent"
+    }] };
   }
 
   root.conversationMemory = Object.freeze({

@@ -619,9 +619,30 @@
     return null;
   }
 
-  function selectAtomicFactPropositions(question, entry) {
+  function selectVerifiedEntryPropositions(question, entry) {
     if (entry?.verification?.status !== "verified") return null;
     const q = normalize(question).replace(/[?!.,;:]+$/u, "").trim();
+    const facts = entry.facts || {};
+    if (isCountQuestion(q)) {
+      const countFact = findCountFact(facts);
+      const validation = validateNumericFact(countFact, facts, entry);
+      const lemma = facts.grammar?.lemma || facts.name;
+      if (!countFact || !validation.valid || !lemma
+        || !Number.isSafeInteger(countFact.value) || countFact.value < 0) return null;
+      const factId = entry.id + ":numericProperties:" + countFact.key;
+      return {
+        kind: "verified-entry-count",
+        sourceEntryId: entry.id,
+        factIds: [factId],
+        propositions: [{
+          kind: "quantity-proposition",
+          lemma,
+          value: countFact.value,
+          adjective: countFact.adjective || null,
+          factId
+        }]
+      };
+    }
     const subjectFacts = (entry.atomicFacts || []).filter(fact =>
       fact && fact.subject?.id && fact.object && typeof fact.predicate === "string"
     );
@@ -962,7 +983,7 @@
 
   root.factRealizer = Object.freeze({
     buildFactAnswer,
-    selectAtomicFactPropositions,
+    selectVerifiedEntryPropositions,
     buildKnowledgePartsAnswer,
     buildLiveWorldAnswer,
     buildUnverifiedCandidate,

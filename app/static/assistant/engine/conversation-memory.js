@@ -5,7 +5,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const MAX_TURNS = 100, MAX_FACTS = 32, MAX_TEXT = 420;
+  const MAX_TURNS = 100, MAX_FACTS = 32, MAX_TEXT = 420, MAX_ASSISTANT_TEXT = 4000;
   const turns = [];
   const facts = new Map();
   const personalEvents = new Map();
@@ -54,7 +54,7 @@
   }).then(result => {
     const restored = Array.isArray(result.turns) ? result.turns : [];
     for (const item of restored) {
-      const turn = { role: item.role, text: clean(item.text), topic: item.topic || null, timestamp: ++sequence, createdAt: item.created_at || null };
+      const turn = { role: item.role, text: cleanTurnText(item.text, item.role), topic: item.topic || null, timestamp: ++sequence, createdAt: item.created_at || null };
       turns.push(turn);
       if (turn.role === "user") { extractUserFacts(turn.text, turn.timestamp); extractPersonalEvents(turn.text, turn.timestamp, turn.createdAt); }
       if (turn.topic) updateTopic(turn.topic, turn.timestamp);
@@ -110,6 +110,10 @@ function bindTaskPrompt(turn, act) {
   }
   function clean(value) {
     return String(value || "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
+  }
+  function cleanTurnText(value, role) {
+    const limit = role === "assistant" ? MAX_ASSISTANT_TEXT : MAX_TEXT;
+    return String(value || "").replace(/\s+/g, " ").trim().slice(0, limit);
   }
   function normalize(value) {
     return clean(value).toLocaleLowerCase("ru").replace(/ё/g, "е")
@@ -274,7 +278,7 @@ function bindTaskPrompt(turn, act) {
   }
 
   function addTurn(role, text, metadata = {}) {
-    const value = clean(text);
+    const value = cleanTurnText(text, role);
     if (!value) return;
     if (metadata.onceKey && onceKeys.has(metadata.onceKey)) return;
     if (metadata.onceKey) onceKeys.add(metadata.onceKey);

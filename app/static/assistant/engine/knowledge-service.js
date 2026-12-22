@@ -1014,13 +1014,6 @@
       if (!subjectNode || !objectNode || !fact.predicate) return;
       const objectText = await realizeGraphObject(objectNode, graph);
       if (!objectText) return;
-      const realized = await realizeRelation(
-        String(fact.predicate),
-        subjectNode.name || "Сущность",
-        objectText,
-        subjectNode.id === "semantic:assistant" || subjectNode.metadata?.perspective === "first_person"
-      );
-      if (!realized?.text) return;
       const basisFactIds = [...new Set([...independentPremiseIds, ruleFactId])];
       if (!basisFactIds.length || !basisFactIds.every(id => currentIds.has(id) || id === ruleFactId)) return;
       const ruleText = value => typeof value === "string" && value.trim()
@@ -1030,7 +1023,6 @@
           .map(item => item.trim().slice(0, 300)))].slice(0, 6)
         : [];
       retrieval.hypotheses.push({
-        text: realized.text,
         subjectNodeId: subjectId,
         predicate: String(fact.predicate),
         objectNodeId: objectId,
@@ -2319,7 +2311,13 @@
     }
     const groundedHypotheses = (retrieval.hypotheses || []).filter(item =>
       (matched.has(item.subjectNodeId) || matched.has(item.objectNodeId))
-      && typeof item.text === "string" && item.text.trim()
+      && item.proposition?.kind === "relation-proposition"
+      && item.proposition.factId === item.derivedFactId
+      && item.proposition.predicate === item.predicate
+      && item.proposition.subject?.id === item.subjectNodeId
+      && item.proposition.object?.id === item.objectNodeId
+      && typeof item.proposition.subject?.name === "string" && item.proposition.subject.name.trim()
+      && typeof item.proposition.object?.name === "string" && item.proposition.object.name.trim()
       && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
       && item.basisFactIds.every(id => facts.some(fact => fact.id === id)
         || graph.facts.some(fact => fact.id === id && fact.status === "verified")
@@ -2357,7 +2355,6 @@
             answerPlan: {
               type: "grounded-hypotheses",
               hypotheses: selectedHypotheses.map(item => ({
-                text: item.text,
                 inferenceType: item.inferenceType,
                 subjectNodeId: item.subjectNodeId || null,
                 predicate: item.predicate || null,

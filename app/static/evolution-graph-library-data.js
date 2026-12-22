@@ -1,5 +1,6 @@
 export function createLibraryDataController({ getGraph }) {
   let data = null;
+  let cardsById = new Map();
   let pairs = new Map();
 
   async function load() {
@@ -11,6 +12,7 @@ export function createLibraryDataController({ getGraph }) {
       throw new Error("Файл библиотеки имеет неверный формат.");
     }
     data = loaded;
+    cardsById = new Map(loaded.cards.map(card => [card.id, card]));
     pairs = new Map();
     for (const pair of loaded.pairing?.pairs || []) {
       if (pair.card_ids?.length === 2) {
@@ -22,7 +24,7 @@ export function createLibraryDataController({ getGraph }) {
   }
 
   function getCard(cardId) {
-    return data?.cards?.find(card => card.id === cardId) || null;
+    return cardsById.get(cardId) || null;
   }
 
   function collectionFor(card) {
@@ -39,8 +41,9 @@ export function createLibraryDataController({ getGraph }) {
   }
 
   function findUsedNode(cardId, branch, excludedIds = []) {
+    const excluded = excludedIds.length ? new Set(excludedIds) : null;
     return getGraph().nodes.find(node =>
-      node.branch === branch && node.cardId === cardId && !excludedIds.includes(node.id)
+      node.branch === branch && node.cardId === cardId && !excluded?.has(node.id)
     ) || null;
   }
 

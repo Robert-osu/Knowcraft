@@ -44,7 +44,9 @@
       const basis = uniqueIds(item.basisFactIds);
       return typeof item.text === "string" && item.text.trim()
         && typeof item.inferenceType === "string" && item.inferenceType.trim()
-        && basis.length > 0 && basis.every(id => provenance.includes(id));
+        && basis.length > 0 && basis.every(id => provenance.includes(id))
+        && (!item.ruleFactId || provenance.includes(item.ruleFactId))
+        && (!item.derivedFactId || !provenance.includes(item.derivedFactId));
     });
     const hasPartialGrounding = Boolean(answer.partial === true && knownParts > 0
       && provenance.length > 0 && answer.text);

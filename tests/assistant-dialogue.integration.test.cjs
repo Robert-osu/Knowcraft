@@ -396,7 +396,7 @@ test("Комплекс проводит последовательный диа�
     assert.ok(parserCalls > previousParserCalls,
       "каждая реплика должна пройти настоящий синтаксический парсер");
     assert.equal(responses.length, previousResponseCount + 1,
-      "на каждую реплику должен приходиться один ответ Комплекса");
+      "на каждую реплику должен приходиться один ответ Комплекса; диагностика: " + root.getDiagnosticReport());
     assert.equal(completionIds.at(-1), expectedRequestId);
     assert.ok(responses.at(-1).trim().length > 0);
     assert.equal(thinkingStates.at(-1), false,

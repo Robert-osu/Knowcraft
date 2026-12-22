@@ -697,8 +697,9 @@
         item.text.charAt(0).toLocaleLowerCase("ru") + item.text.slice(1)
       );
       const factIds = [...new Set(realizedHypotheses.flatMap(item => item.basisFactIds))];
-      const verificationQuestion = (plan.content?.verification?.followUpQuestions || [])
-        .find(item => typeof item === "string" && item.trim()) || null;
+      const verificationQuestion = (discourse?.followUpSegments || [])
+        .find(item => item.kind === "verification-question"
+          && typeof item.text === "string" && item.text.trim())?.text || null;
       const verificationPrompt = verificationQuestion
         ? " Для проверки нужно уточнить: " + verificationQuestion : "";
       return {

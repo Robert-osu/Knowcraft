@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 24;
+  const VERSION = 25;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -898,9 +898,14 @@
     // Only resolve a token when every best parse agrees on its grammatical role
     // and that role licenses a unique reading. Preserve the original lattice.
     const resolution = [];
-    const predicateRole = bestParses.length
-      ? (bestParses[0].roles || []).find(role => role.role === "predicate" && role.lemma)
-      : null;
+    const predicateRoles = bestParses.map(parse =>
+      (parse.roles || []).find(role => role.role === "predicate" && role.lemma) || null);
+    // A single arbitrarily selected parse must not impose its valency on all
+    // other equally ranked interpretations.
+    const predicateRole = predicateRoles.length && predicateRoles.every(role =>
+      role && role.lemma === predicateRoles[0]?.lemma
+      && role.tokenStart === predicateRoles[0]?.tokenStart)
+      ? predicateRoles[0] : null;
     const predicateLexical = predicateRole?.lemma
       ? await root.morphologyEngine.getLexicalEntry(predicateRole.lemma, "verb")
       : null;

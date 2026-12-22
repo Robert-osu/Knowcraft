@@ -565,6 +565,20 @@
   }
 
   async function realizeProposition(proposition, plan = null) {
+    if (proposition?.kind === "source-text-proposition") {
+      if (typeof proposition.text !== "string" || !proposition.text.trim()
+        || typeof proposition.factId !== "string" || !proposition.factId) return null;
+      return {
+        text: proposition.text.trim(),
+        generated: false,
+        generationMethod: "preloaded-source-text-preservation",
+        communicativePlan: plan,
+        validation: {
+          status: "source-text-preserved",
+          factId: proposition.factId
+        }
+      };
+    }
     if (proposition?.kind === "measurement-proposition") {
       if (typeof proposition.label !== "string" || !proposition.label.trim()
         || !Number.isFinite(proposition.value)
@@ -929,14 +943,18 @@
         if (!item?.text) return null;
         realized.push(item.text);
       }
+      const sourceTextOnly = thought.parts.every(part =>
+        part.proposition?.kind === "source-text-proposition"
+      );
       return {
         text: realized.join(" "),
-        generated: true,
-        generationMethod: "gf-rgl-grounded-discourse-segments",
+        generated: !sourceTextOnly,
+        generationMethod: sourceTextOnly
+          ? "preloaded-source-text-preservation" : "gf-rgl-grounded-discourse-segments",
         communicativePlan: plan,
         dialogueResolution,
         validation: {
-          status: "typed-syntax-realized",
+          status: sourceTextOnly ? "source-text-preserved" : "typed-syntax-realized",
           segmentCount: realized.length,
           factIds: [...new Set(thought.parts.flatMap(part => part.factIds))]
         }

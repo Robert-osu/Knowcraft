@@ -190,33 +190,6 @@
     return response.json();
   }
 
-  const knowledgeAnswerPipeline = root.createKnowledgeAnswerPipeline({
-    assessKnowledgeEvidence,
-    parseQuestionLogic,
-    countLogicAtoms,
-    resolveQuestionLogic,
-    collectProofFactIds,
-    retrieveFormulaCandidates,
-    realizeLogicAtom,
-    applyVerifiedRulesToRetrievedFacts,
-    buildArgumentationMap,
-    retrieveGraphCandidates,
-    buildGraphCandidateAnswer,
-    loadRelationSemantics,
-    reportDegraded
-  });
-  const {
-    buildFactAnswer,
-    buildTopicSuggestions,
-    evaluateLogic,
-    buildConceptComparison,
-    validateGeneratedAnswer,
-    findCountQuestionEntries,
-    searchDialogueClaims,
-    findAnswer,
-    realizePlannedAnswer
-  } = knowledgeAnswerPipeline;
-
   const knowledgeVerification = root.createKnowledgeVerification();
   const {
     claimNextVerificationPrompt,
@@ -284,6 +257,33 @@
     buildRuleConclusionExpression,
     applyVerifiedRulesToRetrievedFacts
   } = knowledgeLogic;
+
+  const knowledgeAnswerPipeline = root.createKnowledgeAnswerPipeline({
+    assessKnowledgeEvidence,
+    parseQuestionLogic,
+    countLogicAtoms,
+    resolveQuestionLogic,
+    collectProofFactIds,
+    retrieveFormulaCandidates,
+    realizeLogicAtom,
+    applyVerifiedRulesToRetrievedFacts,
+    buildArgumentationMap,
+    retrieveGraphCandidates,
+    buildGraphCandidateAnswer,
+    loadRelationSemantics,
+    reportDegraded
+  });
+  const {
+    buildFactAnswer,
+    buildTopicSuggestions,
+    evaluateLogic,
+    buildConceptComparison,
+    validateGeneratedAnswer,
+    findCountQuestionEntries,
+    searchDialogueClaims,
+    findAnswer,
+    realizePlannedAnswer
+  } = knowledgeAnswerPipeline;
 
   root.knowledgeService = Object.freeze({
     recordExplicitCausalClaim,

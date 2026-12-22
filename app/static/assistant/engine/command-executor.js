@@ -41,26 +41,24 @@
       const generated = responsePlan.communicativePlan
         ? await root.utterancePlanner?.realizeCommunicativePlan?.(responsePlan.communicativePlan)
         : null;
-      return generated?.text || responsePlan.text || null;
+      return generated?.text || null;
     }
 
     async function execute(command, gameAgent, currentRequest, context = {}) {
       if (!command || typeof gameAgent?.submitTask !== "function") {
-        respond("Игровой исполнитель пока не готов. Попробуй повторить команду после загрузки мира.");
-        return;
+        return { accepted: false, reason: "game-agent-unavailable" };
       }
 
       try {
         if (command.action === "save_location") {
           if (typeof gameAgent.saveLocation !== "function") {
-            respond("Сохранение координат пока недоступно.");
-            return;
+            return { accepted: false, reason: "save-location-unavailable" };
           }
           const task = gameAgent.saveLocation(command.args?.name);
           activeTaskId = task.taskId;
           activeTaskAction = command.action;
           activeRequestId = currentRequest;
-          respond("Сохраняю текущие координаты под именем «" + command.args.name + "»…");
+          root.reportDiagnosticWarning?.(new Error("Location save task started."), { stage: "command-progress", action: command.action });
           if (context.compoundPart) {
             await waitForCompoundTask(gameAgent, task, currentRequest, context.isCurrentRequest);
           }
@@ -75,9 +73,9 @@
           activeTaskAction = command.action;
           activeRequestId = currentRequest;
           if (command.action === "move_to") {
-            respond("Прокладываю путь к координатам " + command.args.x + ", " + command.args.y + "…");
+            root.reportDiagnosticWarning?.(new Error("Movement task started."), { stage: "command-progress", action: command.action });
           } else {
-            respond("Ищу точку «" + command.args.name + "» и прокладываю маршрут…");
+            root.reportDiagnosticWarning?.(new Error("Saved-location navigation task started."), { stage: "command-progress", action: command.action });
           }
           if (context.compoundPart) {
             await waitForCompoundTask(gameAgent, task, currentRequest, context.isCurrentRequest);
@@ -100,15 +98,14 @@
               command
             });
             const responseText = await realizeResponse(responsePlan);
-            respond(responseText || "Я уже выполняю эту задачу. Продолжаю.", {
+            if (responseText) respond(responseText, {
               act: responsePlan?.act || "action-status",
               topic: "gameplay"
             });
             return;
           }
           if (typeof gameAgent.submitTask !== "function") {
-            respond("Команда добычи пока недоступна: игровой исполнитель не принимает задачи.");
-            return;
+            return { accepted: false, reason: "mining-task-unavailable" };
           }
           // Replace the previous autonomous task before submitting another one.
           await cancel(gameAgent);
@@ -116,8 +113,7 @@
           const types = command.args?.types;
           if (!Array.isArray(types) || !types.length
             || types.some(type => type !== "crystal" && type !== "rock")) {
-            respond("Не удалось определить допустимые типы ресурсов для добычи.");
-            return;
+            return { accepted: false, reason: "invalid-mining-resource-types" };
           }
           const task = gameAgent.submitTask("mine", { types });
           activeTaskId = task.taskId;
@@ -131,7 +127,7 @@
             command
           });
           const responseText = await realizeResponse(responsePlan);
-          respond(responseText || "Приняла команду. Игровая задача поставлена в очередь.", {
+          if (responseText) respond(responseText, {
             act: responsePlan?.act || "action-acknowledgement",
             topic: "gameplay"
           });
@@ -141,15 +137,13 @@
           return;
         }
 
-        respond("Я распознала команду, но пока не умею выполнять это действие.");
+        return { accepted: false, reason: "unsupported-game-action" };
       } catch (error) {
         console.error("[Knowcraft assistant] Game command failed:", error);
         const failure = root.reportDiagnosticFailure?.(error, {
           stage: "command-execution", action: command.action
         });
-        respond(failure
-          ? failure.summary + " " + failure.userInstruction + " Код: " + failure.code + "."
-          : "Не получилось запустить действие. Проверь, что игровой мир загружен, и повтори команду.");
+        return { accepted: false, reason: failure?.code || "command-execution-failed" };
       }
     }
 
@@ -163,9 +157,7 @@
         clearActiveTask();
         const details = result.result || {};
         if (result.action === "mine" && details.mined) {
-          respondForTask(taskRequestId, "Готово! Ресурс добыт.", {
-            act: "action-completion", topic: "gameplay"
-          });
+          root.reportDiagnosticWarning?.(new Error("Mining task completed."), { stage: "command-completion", action: result.action });
         } else if ((result.action === "move_to" || result.action === "go_to_location") && details.reached) {
           const movement = details.movement || details;
           const location = details.location;
@@ -181,15 +173,15 @@
 
           if (stoppedAdjacent) {
             const actualPosition = stoppingAt.x + ", " + stoppingAt.y;
-            respondForTask(taskRequestId, "Точка " + label + " занята или недоступна. Я подошла к ней и остановилась рядом, на координатах " + actualPosition + ".");
+            root.reportDiagnosticWarning?.(new Error("Movement completed adjacent to blocked destination: " + actualPosition), { stage: "command-completion", action: result.action });
           } else {
-            respondForTask(taskRequestId, "Я пришла к точке " + label + ".");
+            root.reportDiagnosticWarning?.(new Error("Movement task reached destination: " + label), { stage: "command-completion", action: result.action });
           }
         } else if (result.action === "save_location" && details.saved) {
           const point = details.location;
-          respondForTask(taskRequestId, "Запомнила «" + point.name + "»: координаты " + point.tileX + ", " + point.tileY + ". Точка сохранена для этого мира.");
+          root.reportDiagnosticWarning?.(new Error("Location saved: " + point.name), { stage: "command-completion", action: result.action });
         } else {
-          respondForTask(taskRequestId, "Действие завершилось, но я не смогла подтвердить результат.");
+          root.reportDiagnosticWarning?.(new Error("Task completed without a recognized success condition."), { stage: "command-completion", action: result.action });
         }
         return;
       }
@@ -201,11 +193,9 @@
         const diagnostic = root.reportDiagnosticFailure?.(new Error(failure.message || "Task failed"), {
           stage: "command-task", action: failure.action || null
         });
-        respondForTask(taskRequestId, diagnostic
-          ? diagnostic.summary + " " + diagnostic.userInstruction + " Код: " + diagnostic.code + "."
-          : "Не удалось выполнить команду. Проверь, что цель доступна, и повтори действие.", {
-            act: "action-failure", topic: "gameplay"
-          });
+        root.reportDiagnosticWarning?.(new Error(diagnostic?.technicalDetails || failure.message || "Task failed."), {
+          stage: "command-task", action: failure.action || null
+        });
       }
     }
 

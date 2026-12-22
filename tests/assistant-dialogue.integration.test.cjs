@@ -245,6 +245,28 @@ test("Комплекс проводит последовательный диа�
   assert.match(assistantHelpRealization.text, /игрокам/u);
   assert.match(assistantHelpRealization.text, /освоиться/u);
 
+  const broadHelpQuestion = {
+    source: { text: "Чем ты можешь помочь новым игрокам?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const broadHelpPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    broadHelpQuestion, {}, {
+      entry: assistantEntry, knowledgeAnswer: deferredEntryAnswer
+    }
+  );
+  assert.equal(broadHelpPlan.content.selectedFactIds.length, 3);
+  const broadHelpRealization = await root.knowledgeService.realizePlannedAnswer({
+    entry: assistantEntry,
+    knowledgeAnswer: deferredEntryAnswer
+  }, "Чем ты можешь помочь новым игрокам?", knowledgeBase, broadHelpPlan);
+  assert.equal(broadHelpRealization?.generationMethod,
+    "post-plan-gf-rgl-verified-entry-fact-realization");
+  assert.match(broadHelpRealization.text, /освоиться/u);
+  assert.match(broadHelpRealization.text, /разобраться/u);
+  assert.match(broadHelpRealization.text, /первые шаги/u);
+
+
   assert.equal(assistantRealization.validation.status, "verified");
   assert.deepEqual(
     JSON.parse(JSON.stringify(assistantRealization.factProvenance)),

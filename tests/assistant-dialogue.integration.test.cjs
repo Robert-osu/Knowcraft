@@ -400,7 +400,7 @@ test("Комплекс проводит последовательный диа�
     knowledgeAnswer: preparedSourceKnowledgeAnswer
   }, sourceKnowledgeQuestionText, sourceKnowledge, sourceKnowledgePlan);
   assert.equal(sourceKnowledgeRealization?.generationMethod,
-    "post-plan-source-text-preservation");
+    "post-plan-source-text-preservation", capturedErrors.slice(-6).join("\n"));
   assert.equal(sourceKnowledgeRealization.text,
     "Игровой цикл состоит из исследования мира. Ресурсы используются для развития робота.");
   assert.equal(sourceKnowledgeRealization.validation.status, "verified");

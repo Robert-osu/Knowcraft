@@ -458,6 +458,30 @@
       }
       return [...new Set(output)];
     }
+    function collectTypedRelations(node, output = []) {
+      if (!node || typeof node !== "object") return output;
+      if (node.kind === "causal-proposition") {
+        output.push({
+          kind: "cause-effect",
+          factIds: collectTypedTreeFactIds(node)
+        });
+        collectTypedRelations(node.cause, output);
+        collectTypedRelations(node.effect, output);
+      } else if (node.kind === "coordination-proposition") {
+        output.push({
+          kind: node.operator === "or" ? "alternative" : "conjunction",
+          factIds: collectTypedTreeFactIds(node)
+        });
+        (node.children || []).forEach(child => collectTypedRelations(child, output));
+      } else if (node.kind === "negation-proposition") {
+        output.push({
+          kind: "negation",
+          factIds: collectTypedTreeFactIds(node)
+        });
+        collectTypedRelations(node.child, output);
+      }
+      return output;
+    }
     // Construct an explicit, evidence-bound thought before producing language.
     // Facts remain independent unless the proof tree supplies a logical relation.
     const thoughtParts = propositions.map((proposition, index) => ({
@@ -491,13 +515,7 @@
         tree: propositionTree,
         factIds: proofFactIds
       } : null,
-      relations: propositionTree ? [{
-        kind: propositionTree.kind === "causal-proposition" ? "cause-effect"
-          : propositionTree.kind === "coordination-proposition"
-            ? (propositionTree.operator === "or" ? "alternative" : "conjunction")
-            : propositionTree.kind === "negation-proposition" ? "negation" : "proof",
-        factIds: proofFactIds
-      }] : [],
+      relations: collectTypedRelations(propositionTree),
       inferences: validHypotheses
         .map(item => ({
           statement: typeof item.text === "string" ? item.text : null,

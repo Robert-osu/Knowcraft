@@ -180,7 +180,11 @@ button:disabled { cursor: not-allowed; opacity: .52; }
 .graph-edge { fill: none; stroke: #aab5c5; stroke-width: 2.2; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
 .graph-edge:hover { stroke: #5369dc; stroke-width: 4; }
 .graph-edge.is-drawing { stroke: #5369dc; stroke-dasharray: 6 5; pointer-events: none; }
-.root-node { z-index: 2; top: 12px; left: 600px; transform: translateX(-50%); }
+.root-node { z-index: 2; top: 12px; left: 600px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: stretch; width: 210px; min-height: 120px; border: 1px solid #cbd5e3; border-top: 3px solid #5369dc; }
+.root-node .node-main { min-height: 112px; justify-content: center; padding: 14px 15px 20px; cursor: default; }
+.root-node .connection-handle { bottom: -9px; }
+.root-node .connection-handle[data-root-branch="round"] { left: 28%; background: #3478d7; }
+.root-node .connection-handle[data-root-branch="square"] { left: 72%; background: #d8872e; }
 .branch-caption { position: absolute; top: 145px; z-index: 1; display: flex; align-items: center; gap: 8px; width: 500px; padding: 0 12px 10px; border-bottom: 1px solid #dce3ed; font-size: 13px; }
 .round-caption { left: 50px; color: #3478d7; }
 .square-caption { left: 650px; color: #d8872e; }

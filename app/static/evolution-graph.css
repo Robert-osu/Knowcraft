@@ -191,6 +191,21 @@ button:disabled { cursor: not-allowed; opacity: .52; }
 .graph-node.round-node { border-top: 3px solid var(--editor-blue); }
 .graph-node.square-node { border-top: 3px solid var(--editor-orange); }
 .graph-node.is-selected { outline: 3px solid rgba(83,105,220,.25); border-color: #5369dc; }
+.positioned-pair { position: absolute; z-index: 2; width: 0; height: 0; transform: translateX(-50%); pointer-events: none; }
+.pair-holder { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; width: 434px; padding: 5px 6px 10px; transform: translateX(-50%); border: 2px solid #aebbd0; border-radius: 13px; background: #e9eef5; box-shadow: 0 8px 24px rgba(35,48,72,.12); pointer-events: auto; }
+.pair-holder.round-node { border-color: var(--editor-blue); }
+.pair-holder.square-node { border-color: var(--editor-orange); }
+.pair-holder.is-selected { outline: 3px solid rgba(83,105,220,.25); }
+.pair-holder-heading { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 7px 5px; }
+.pair-holder-kicker { flex: 0 0 auto; color: #78869a; font-size: 8px; font-weight: 850; letter-spacing: .1em; }
+.pair-title-input { min-width: 0; width: 100%; padding: 5px 7px; border: 1px solid transparent; border-radius: 6px; outline: 0; color: var(--editor-text); background: transparent; font: inherit; font-size: 11px; font-weight: 750; }
+.pair-title-input::placeholder { color: #8995a7; font-weight: 600; }
+.pair-title-input:focus { border-color: #c5cfdd; background: #fff; }
+.pair-holder-slots { display: flex; width: 100%; min-height: 130px; overflow: visible; border-radius: 7px; background: #dce4ee; }
+.graph-node.pair-slot-node { position: relative; top: auto; left: auto; flex: 1 1 50%; width: 50%; min-width: 0; min-height: 130px; transform: none; border: 0; border-radius: 6px; background: #fff; box-shadow: none; }
+.graph-node.pair-slot-node + .graph-node.pair-slot-node { border-left: 2px solid #dce4ee; border-radius: 6px; }
+.graph-node.pair-slot-node.round-node, .graph-node.pair-slot-node.square-node { border-top: 0; }
+.graph-node.pair-slot-node.is-selected { outline: 2px solid #5369dc; outline-offset: -2px; }
 .node-main { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; width: 100%; min-height: 126px; padding: 14px 15px 20px; border: 0; border-radius: 12px; background: transparent; color: var(--editor-text); text-align: left; cursor: pointer; }
 .node-type { color: #96a1b1; font-size: 9px; font-weight: 800; letter-spacing: .1em; }
 .node-main strong { font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }

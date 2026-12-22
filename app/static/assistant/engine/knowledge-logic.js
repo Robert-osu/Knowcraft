@@ -11,9 +11,9 @@
     matchRelationalRule
   }) {
       function parseQuestionLogic(question) {
-        const source = String(question || "").replace(/[?!.;]+/gu, " ").replace(/\\s+/gu, " ").trim();
+        const source = String(question || "").replace(/[?!.;]+/gu, " ").replace(/\s+/gu, " ").trim();
         if (!source) return null;
-        const tokens = source.match(/\\(|\\)|[а-яёa-z0-9_-]+|[^\\s]/giu) || [];
+        const tokens = source.match(/\(|\)|[а-яёa-z0-9_-]+|[^\s]/giu) || [];
         const operators = new Set(["и", "или", "либо", "не"]);
         const normalized = tokens.map(token => token.toLocaleLowerCase("ru").replace(/ё/g, "е"));
         const output = [];

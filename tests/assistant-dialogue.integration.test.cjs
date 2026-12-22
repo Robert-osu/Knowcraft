@@ -319,4 +319,100 @@ test("Комплекс проводит реальную реплику чере
   assert.equal(dialogue.lastUserMessage, "привет");
   assert.equal(dialogue.lastAssistant?.text, responses[0]);
   assert.equal(root.getDiagnosticReport().includes("Этап: answered"), true);
+
+  // Continue the same real dialogue instead of treating one successful greeting
+  // as proof that ordinary conversation works. Each exchange enters through
+  // assistant-query and must pass correction, semantic-core, response routing,
+  // memory and turn completion again.
+  async function exchange(text, expectedRequestId) {
+    const finished = new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        window.removeEventListener("knowcraft:assistant-turn-complete", onComplete);
+        reject(new Error("Комплекс не завершил реплику «" + text + "» за 5 секунд"));
+      }, 5000);
+      function onComplete(event) {
+        if (event.detail.requestId !== expectedRequestId) return;
+        clearTimeout(timeout);
+        window.removeEventListener("knowcraft:assistant-turn-complete", onComplete);
+        resolve();
+      }
+      window.addEventListener("knowcraft:assistant-turn-complete", onComplete);
+    });
+    const previousAnalysisCount = semanticAnalyses.length;
+    const previousResponseCount = responses.length;
+    window.dispatchEvent(new TestCustomEvent("knowcraft:assistant-query", {
+      detail: { text }
+    }));
+    await finished;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(semanticAnalyses.length, previousAnalysisCount + 1,
+      "каждая реплика должна пройти semantic-core ровно один раз");
+    assert.equal(responses.length, previousResponseCount + 1,
+      "на каждую реплику должен приходиться один ответ Комплекса");
+    assert.equal(completionIds.at(-1), expectedRequestId);
+    assert.ok(responses.at(-1).trim().length > 0);
+    assert.equal(thinkingStates.at(-1), false,
+      "индикатор обработки должен выключаться после каждого хода");
+    return {
+      analysis: semanticAnalyses.at(-1),
+      response: responses.at(-1),
+      corrected: correctedMessages.at(-1)
+    };
+  }
+
+  // Reciprocal social acts must work after the opening greeting, not only
+  // when the conversation is empty.
+  const gratitude = await exchange("Спасибо!", 2);
+  assert.equal(gratitude.analysis.source.text, "Спасибо!");
+  assert.equal(gratitude.analysis.discourse.speechAct, "Gratitude");
+  assert.equal(gratitude.analysis.intent.action, "generate_communicative_response");
+
+  const farewell = await exchange("До свидания!", 3);
+  assert.equal(farewell.analysis.discourse.speechAct, "Farewell");
+  assert.equal(farewell.analysis.intent.action, "generate_communicative_response");
+
+  // A context-dependent pronoun with two grounded candidates must trigger a
+  // clarification through the real query route; it must never select one.
+  root.conversationMemory.setKnowledgeContext({
+    subject: "навыки робота",
+    items: ["скорость", "автономность"]
+  });
+  const ambiguousReference = await exchange("А он?", 4);
+  assert.equal(ambiguousReference.analysis.discourse.speechAct, "Question");
+  assert.equal(ambiguousReference.analysis.message.meaning.resolution.status, "ambiguous");
+  assert.ok(ambiguousReference.analysis.message.meaning.unresolved.some(item =>
+    item.type === "dialogue-reference"
+      && item.candidates.includes("навык скорость")
+      && item.candidates.includes("навык автономность")
+  ));
+  assert.match(ambiguousReference.response, /уточни|именно|или/iu);
+  assert.equal(root.getDiagnosticReport().includes("Этап: semantic-clarification"), true);
+
+  // Check contextual speech acts against the dialogue already accumulated.
+  // These probes use the real semantic-core and current conversation memory.
+  const correction = await root.semanticCore.analyze("Нет, я имел в виду скорость.", {
+    turnId: "dialogue-test-contextual-correction"
+  });
+  assert.equal(correction.discourse.speechAct, "Correction");
+  assert.equal(correction.discourse.function, "correct-prior-content");
+  assert.equal(correction.discourse.contextRelation, "response-to-previous-turn");
+
+  root.conversationMemory.setTopic("Knowcraft");
+  root.conversationMemory.addTurn("assistant", "Обсудим игровой мир Knowcraft.", {
+    topic: "Knowcraft"
+  });
+  root.conversationMemory.setTopic("игровой мир");
+  const topicReturn = await root.semanticCore.analyze("Вернёмся к Knowcraft.", {
+    turnId: "dialogue-test-topic-return"
+  });
+  assert.equal(topicReturn.discourse.speechAct, "TopicChange");
+  assert.equal(topicReturn.discourse.contextRelation, "return-to-prior-topic");
+  assert.equal(topicReturn.message.context.discourse.dialogueState.topicReturn.topic, "Knowcraft");
+
+  const finalDialogue = root.conversationMemory.getContext();
+  assert.equal(finalDialogue.lastUserMessage, "А он?");
+  assert.equal(finalDialogue.lastAssistant.text, ambiguousReference.response);
+  assert.ok(finalDialogue.recent.filter(turn => turn.role === "user").length >= 4);
+  assert.ok(finalDialogue.recent.filter(turn => turn.role === "assistant").length >= 4);
+  assert.deepEqual(completionIds, [1, 2, 3, 4]);
 });

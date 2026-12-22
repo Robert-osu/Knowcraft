@@ -10,13 +10,11 @@
     let activeTaskId = null;
     let activeTaskAction = null;
     let activeTaskTypes = null;
-    let activeRequestId = null;
 
     function clearActiveTask() {
       activeTaskId = null;
       activeTaskAction = null;
       activeTaskTypes = null;
-      activeRequestId = null;
     }
 
     async function cancel(gameAgent) {
@@ -55,7 +53,6 @@
           const task = gameAgent.saveLocation(command.args?.name);
           activeTaskId = task.taskId;
           activeTaskAction = command.action;
-          activeRequestId = currentRequest;
           if (context.compoundPart) {
             await waitForCompoundTask(gameAgent, task, currentRequest, context.isCurrentRequest);
           }
@@ -68,10 +65,6 @@
           const task = gameAgent.submitTask(command.action, command.args || {});
           activeTaskId = task.taskId;
           activeTaskAction = command.action;
-          activeRequestId = currentRequest;
-          if (command.action === "move_to") {
-          } else {
-          }
           if (context.compoundPart) {
             await waitForCompoundTask(gameAgent, task, currentRequest, context.isCurrentRequest);
           }
@@ -145,41 +138,15 @@
     function handleStatus(event) {
       const status = event.detail || {};
       if (activeTaskId == null) return;
-
       const result = status.lastResult;
       if (result?.taskId === activeTaskId) {
         clearActiveTask();
-        const details = result.result || {};
-        if (result.action === "mine" && details.mined) {
-        } else if ((result.action === "move_to" || result.action === "go_to_location") && details.reached) {
-          const movement = details.movement || details;
-          const location = details.location;
-          const destination = movement.destination || (location
-            ? { x: location.tileX, y: location.tileY }
-            : details.destination);
-          const label = result.action === "go_to_location"
-            ? "«" + (location?.name || "сохранённой точке") + "»"
-            : destination.x + ", " + destination.y;
-          const stoppingAt = movement.stoppingAt;
-          const stoppedAdjacent = stoppingAt && destination
-            && (stoppingAt.x !== destination.x || stoppingAt.y !== destination.y);
-
-          if (stoppedAdjacent) {
-            const actualPosition = stoppingAt.x + ", " + stoppingAt.y;
-          } else {
-          }
-        } else if (result.action === "save_location" && details.saved) {
-          const point = details.location;
-        } else {
-        }
         return;
       }
-
       const failure = status.lastError;
       if (failure?.taskId === activeTaskId) {
-        const taskRequestId = activeRequestId;
         clearActiveTask();
-        const diagnostic = root.reportDiagnosticFailure?.(new Error(failure.message || "Task failed"), {
+        root.reportDiagnosticFailure?.(new Error(failure.message || "Task failed"), {
           stage: "command-task", action: failure.action || null
         });
       }

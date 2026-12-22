@@ -257,12 +257,17 @@
     
         // Correction creates the sole canonical input for every downstream stage.
         const correctionStartedAt = monotonicNow();
-        const correction = typeof root.correctAssistantText === "function"
-          ? await root.correctAssistantText(receivedText)
-          : { text: receivedText, corrections: [] };
+        if (typeof root.correctAssistantText !== "function") {
+          throw new Error("Модуль коррекции текста недоступен.");
+        }
+        const correction = event.detail?.correctedInput
+          || await root.correctAssistantText(receivedText);
         recordStageTiming("textCorrection", correctionStartedAt);
         if (!turnController.isCurrent(currentRequest)) return;
-        const understoodQuestion = String(correction.text ?? receivedText).trim();
+        if (!correction || typeof correction.text !== "string") {
+          throw new TypeError("Корректор не вернул канонический исправленный текст.");
+        }
+        const understoodQuestion = correction.text.trim();
         if (!understoodQuestion) return;
     
         // Dialogue memory also stores only the corrected canonical user turn.
@@ -304,31 +309,75 @@
       }
 
       async function handleQuestion(event) {
-        const question = String(event.detail?.text || "").trim();
-        if (!question) return;
+        const receivedText = String(event.detail?.text || "").trim();
+        if (!receivedText) return;
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: true } }));
-        const parts = root.splitCompoundQuestions?.(question) || [question];
-        if (parts.length < 2) return handleSingleQuestion(event);
-    
-        const currentRequest = turnController.beginRequest();
+        const currentRequest = Number.isInteger(event.detail?.requestId)
+          ? event.detail.requestId
+          : turnController.beginRequest();
+
+        // Correct the complete utterance before splitting it. Compound parsing
+        // must never inspect the raw user text or create a parallel input route.
+        if (typeof root.correctAssistantText !== "function") {
+          throw new Error("Модуль коррекции текста недоступен.");
+        }
+        const correctionStartedAt = monotonicNow();
+        const correction = await root.correctAssistantText(receivedText);
+        recordStageTiming("textCorrection", correctionStartedAt);
+        if (!turnController.isCurrent(currentRequest)) return;
+        if (!correction || typeof correction.text !== "string") {
+          throw new TypeError("Корректор не вернул канонический исправленный текст.");
+        }
+        const correctedText = correction.text.trim();
+        if (!correctedText) return;
+        const parts = root.splitCompoundQuestions?.(correctedText) || [correctedText];
+        if (parts.length < 2) {
+          return handleSingleQuestion({
+            detail: {
+              ...event.detail,
+              text: receivedText,
+              requestId: currentRequest,
+              correctedInput: { text: correctedText, corrections: correction.corrections || [] }
+            }
+          });
+        }
+
         await root.conversationMemory?.ready;
-        // Each part is recorded after correction by handleSingleQuestion().
-        // Do not persist the uncorrected compound source as a parallel input.
         diagnostics.latestDiagnostic = {
           receivedAt: new Date().toISOString(),
-          question,
+          question: correctedText,
+          correctedText,
+          corrections: correction.corrections || [],
           stage: "compound-question",
           compoundParts: parts
         };
+        const remainingCorrections = [...(correction.corrections || [])];
         const answers = [];
-    
+
         for (let index = 0; index < parts.length; index += 1) {
           if (!turnController.isCurrent(currentRequest)) return;
           const collector = { requestId: currentRequest, answers: [] };
           turnController.setResponseCollector(collector);
           try {
+            const partTokens = new Set(
+              parts[index].toLocaleLowerCase("ru").match(/[\\p{L}\\p{N}-]+/gu) || []
+            );
+            const partCorrections = [];
+            for (let correctionIndex = remainingCorrections.length - 1; correctionIndex >= 0; correctionIndex -= 1) {
+              const change = remainingCorrections[correctionIndex];
+              const correctedWord = String(change?.to || "").toLocaleLowerCase("ru");
+              if (correctedWord && partTokens.has(correctedWord)) {
+                partCorrections.unshift(change);
+                remainingCorrections.splice(correctionIndex, 1);
+              }
+            }
             await handleSingleQuestion({
-              detail: { text: parts[index], compoundPart: true, requestId: currentRequest }
+              detail: {
+                text: parts[index],
+                compoundPart: true,
+                requestId: currentRequest,
+                correctedInput: { text: parts[index], corrections: partCorrections }
+              }
             });
           } finally {
             turnController.clearResponseCollector(collector);
@@ -336,12 +385,12 @@
           const answer = collector.answers.filter(Boolean).join(" ");
           answers.push(answer || "Не удалось получить ответ на этот вопрос.");
         }
-    
+
         if (!turnController.isCurrent(currentRequest)) return;
         const combined = answers.map((answer, index) => (index + 1) + ". " + answer).join("\n\n");
         respond(combined);
       }
-    
+
       window.addEventListener("knowcraft:assistant-query", event => {
         handleQuestion(event)
           .catch(error => {

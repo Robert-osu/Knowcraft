@@ -82,6 +82,24 @@
       loading: "исключён: маршрутизация выполняется intent-dispatcher"
     },
     {
+      id: "dialog-manager",
+      src: "/static/assistant/engine/dialog-manager.js",
+      owner: null,
+      loading: "не включён в основной порядок; публичный контракт и потребители требуют сверки"
+    },
+    {
+      id: "response-style",
+      src: "/static/assistant/engine/response-style.js",
+      owner: null,
+      loading: "не включён в основной порядок; публичный контракт и потребители требуют сверки"
+    },
+    {
+      id: "response-variation",
+      src: "/static/assistant/engine/response-variation.js",
+      owner: null,
+      loading: "не включён в основной порядок; публичный контракт и потребители требуют сверки"
+    },
+    {
       id: "baya-tts",
       src: "/static/assistant/engine/baya-tts.js",
       owner: null,

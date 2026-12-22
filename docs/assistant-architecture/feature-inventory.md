@@ -22,6 +22,43 @@
 | IN-14 | Координация сессии и диагностика | `assistant-session-coordinator`, turn runtime | Идентификаторы запросов, отмена устаревшей работы, этапы, ошибки и предупреждения |
 | IN-15 | Речь и озвучивание | `google-tts`, альтернативные TTS-файлы | Выбор провайдера, остановка предыдущего аудио, события состояния и fallback |
 
+
+## Детализация пакета A: входной и семантический конвейер
+
+Статус ниже означает **прослежено по исходному коду**, а не подтверждено браузерным поведением.
+
+| ID функции | Подфункция | Текущий владелец | Контракт/результат | Потребители и ограничения |
+|---|---|---|---|---|
+| IN-01.1 | Загрузка частотного и проектного словарей | `typo-correction.loadDictionary` | Кэшируемый Promise словарных частот, индексов и морфологических кандидатов | Использует `frequency-dictionary-ru.txt`, `typo-dictionary-ru.json`, morphology API; сбой проектного словаря деградирует отдельно |
+| IN-01.2 | Генерация кандидатов и оценка правок | `collectCandidates`, `rankCandidates`, `correctWord`, beam scoring | Кандидаты с расстоянием, частотой, морфологическим и контекстным сигналом | Известное слово защищено от замены только по контекстной гладкости; лимиты правок и beam width являются частью поведения |
+| IN-01.3 | Коррекция целого сообщения | `correctAssistantText` | `{ text, corrections, diagnostics? }` | Единственная точка создания канонического исправленного текста; при внутренней ошибке возвращает исходную строку как неизменённый результат коррекции и диагностирует деградацию |
+| IN-01.4 | Совместимость старых морфологических вызовов | `analyzeRussianWord`, `analyzeRussianText` в typo-correction | Адаптеры к `morphologyEngine` с историческим fallback | Удалять только после проверки всех потребителей; это не отдельный семантический маршрут |
+| IN-02.1 | Разбиение составного сообщения | `clean`, `splitConnected`, `splitCompoundQuestions` | Массив частей, максимум 5 частей и ограничение длины | Должно получать только уже исправленный текст; части обрабатываются в исходном порядке и с общим requestId |
+| IN-03.1 | Лексикон и морфологические записи | `morphologyEngine.loadLexicon`, `getLexicalEntry(s)`, register/unregister/validate entry | Лексические записи и парадигмы | Используется корректором, семантическим ядром и синтаксическим разбором |
+| IN-03.2 | Анализ слов и форм | `analyzeWord`, `analyzeText`, `featuresForForm`, `generateForms`, `inflect` | Леммы, части речи, признаки и альтернативные чтения | Не схлопывать неоднозначные чтения до синтаксического контекста |
+| IN-03.3 | Анализ предложения и лексическая решётка | `tokenizeForAnalysis`, `analyzeSentence` | `SentenceAnalysis` + `LexicalLattice` с индексами и исходными spans | Числовые литералы сохраняют поверхность; синтаксис запускается явно через `parse: true` |
+| IN-04.1 | Построение грамматических узлов и валентности | `russian-grammar` constructors, valency loaders | GF-подобные категории/узлы и сведения об управлении | Потребители: syntax parser, semantic core и response realization; точная функция каждого конструктора детализируется в отдельном грамматическом пакете |
+| IN-04.2 | Разбор предложения | `syntaxParser.parse` | `SyntaxParse`: status, parses, roles, unconsumed indexes, diagnostics | Получает лексическую решётку; альтернативы и непоглощённые токены нельзя терять |
+| IN-04.3 | Объяснение диагностик | `syntaxParser.describeDiagnostics` | Понятные описания кодов, непоглощённых токенов и индексов | Диагностика не должна превращаться в догадку о смысле |
+| IN-05.1 | Семантический анализ | `semanticCore.analyze` | `knowcraft.semantic-analysis` | Принимает только correctedText; требует morphology, russianGrammar, GF/RGL adapter и syntaxParser |
+| IN-05.2 | Контекстное разрешение чтений и ссылок | `resolveContextualParseAlternatives`, topic/reference resolution | Разрешённые альтернативы или явные unresolved-кандидаты | Контекст — дополнительное свидетельство, не замена грамматическому разбору |
+| IN-05.3 | Контракт SemanticMessage | `semanticMessage.create/normalize/validate` | Версионированное сообщение с source, grammar, syntax, interpretation, meaning, outcomes и context | `source.text` обязан быть непустой исправленной строкой; происхождение и связанные ходы сохраняются |
+| IN-05.4 | Намерение и смысловые исходы | `buildIntentContract`, `resolveGameAction`, `semanticCore.analyze` | Intent contract, action outcomes, discourse act, causal claim, ambiguity and resolution | Intent определяется только Semantic Core; не подключать legacy classifier |
+| IN-06.1 | Регистрация обработчиков | `intentDispatcher.create/register` | Реестр action → handler с label и minimumCertainty | Создаётся session coordinator; handlers получают готовый intent contract |
+| IN-06.2 | Выбор маршрута | `intentDispatcher.dispatch` | handler / clarification / unresolved / unsupported / invalid | Проверяет schema/version/status, missing args, certainty; выполняет максимум один зарегистрированный handler |
+| IN-06.3 | Привязка обработчиков к сессии | `createIntentBindings` | Регистрация callbacks и маршрутов на существующем dispatcher | Только связывание готового намерения с обработчиком; не анализирует исходный текст |
+
+### Уточнения по обнаруженному порядку
+
+- Входной обработчик теперь корректирует **всё сообщение до разбиения на составные части**. Части получают канонический текст и общий requestId; повторная коррекция сегментов не запускается.
+- Отсутствующий модуль коррекции теперь приводит к явной ошибке, а не к молчаливому пропуску этапа с передачей исходного текста дальше.
+- Коррекции распределяются по частям по исправленным словам; при повторяющихся исправленных формах точность такой привязки ограничена отсутствием позиционных spans в текущем контракте корректора. Это отдельный пункт для уточнения контракта.
+- Семантическое ядро принимает текст из события `knowcraft:assistant-corrected-message`, создаёт SemanticMessage и публикует результат через `knowcraft:assistant-semantic-analysis`; runtime сверяет requestId перед обработкой результата.
+
+### Файлы, присутствующие в дереве, но не включённые в основной план
+
+`dialog-manager.js`, `response-style.js`, `response-variation.js`, `baya-tts.js`, `browser-tts.js`, `intent-classifier.js`, `command-router.js` зарегистрированы как требующие сверки/исключённые компоненты. Наличие файла не подтверждает его использование; удаление запрещено до поиска потребителей и переноса обязанностей.
+
 ## Каналы происхождения знаний
 
 Допустимы только:

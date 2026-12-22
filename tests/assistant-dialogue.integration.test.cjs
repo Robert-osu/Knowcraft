@@ -463,7 +463,10 @@ test("Комплекс проводит последовательный диа�
         ruleFactSource: { channel: "preloaded-knowledge", kind: "verified-rule", id: "verified-rule" },
         derivedFactId: "derived-hypothesis",
         proposition: hypothesisProposition
-      }]
+      }],
+      verification: {
+        followUpQuestions: ["Есть ли наблюдение, подтверждающее это?"]
+      }
     },
     validation: { status: "verified", checkedAssertions: 2 }
   };
@@ -472,6 +475,9 @@ test("Комплекс проводит последовательный диа�
     version: 1,
     content: {
       epistemicStatus: "hypothesis",
+      verification: {
+        followUpQuestions: ["Есть ли наблюдение, подтверждающее это?"]
+      },
       thought: {
         status: "epistemic-grounded",
         parts: [],
@@ -519,6 +525,7 @@ test("Комплекс проводит последовательный диа�
   assert.equal(realizedHypothesis?.generationMethod,
     "post-plan-gf-rgl-grounded-hypothesis-realization");
   assert.match(realizedHypothesis.text, /^Возможно,/u);
+  assert.match(realizedHypothesis.text, /Есть ли наблюдение, подтверждающее это\?/u);
   assert.equal(realizedHypothesis.epistemicStatus, "hypothesis");
   assert.equal(realizedHypothesis.validation.status, "hypothesis");
   const finalHypothesisResponse = root.responsePlanner.plan({

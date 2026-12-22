@@ -204,7 +204,8 @@ test("Комплекс проводит последовательный диа�
         hypotheses: [{
           text: "Это могло произойти из-за сбоя.",
           inferenceType: "abductive",
-          basisFactIds: ["fact-not-in-provenance"]
+          basisFactIds: ["fact-known"],
+          ruleFactId: "rule-not-in-provenance"
         }]
       }
     }

@@ -1,4 +1,5 @@
 import { createGraphInteractionController } from "./evolution-graph-interactions.js";
+import { createGraphPropertiesController } from "./evolution-graph-properties.js";
 import { createGraphRenderer } from "./evolution-graph-renderer.js";
 import { createLibraryDataController } from "./evolution-graph-library-data.js";
 import { createGraphDocumentController } from "./evolution-graph-documents.js";
@@ -78,42 +79,22 @@ import {
   function nodeMarkup(node) { return graphRenderer.nodeMarkup(node); }
   function renderEdges() { graphRenderer.renderEdges(graphInteractionController?.getConnectionPointer() || null); }
 
-  function renderProperties() {
-    const node = graph.nodes.find(item => item.id === selectedId);
-    if (!node) {
-      properties.innerHTML = `<div class="properties-empty"><span class="empty-icon">◇</span><strong>Ничего не выбрано</strong><p>Выберите узел на холсте, чтобы посмотреть и изменить его свойства.</p></div>`;
-      return;
-    }
-    const incoming = graph.edges.filter(edge => edge.to === (node.pairId || node.id));
-    const outgoing = graph.edges.filter(edge => edge.from === node.id);
-    const card = node.cardId ? getLibraryCard(node.cardId) : null;
-    const categoryName = getLibraryData()?.categories?.find(item => item.id === card?.category)?.name || card?.category || "";
-    const cardDetails = card ? `<div class="property-card-details">
-      <h3>Описание</h3><p>${esc(card.description)}</p>
-      <h3>Категория</h3><p>${esc(categoryName)}</p>
-      <h3>Механики</h3><ul>${(card.mechanics || []).map(item => `<li>${esc(item)}</li>`).join("") || "<li>Не указаны</li>"}</ul>
-      <h3>Эффекты</h3><p>${(card.effects || []).map(esc).join(", ") || "Не заданы"}</p>
-      <h3>Предпосылки</h3><ul>${(card.prerequisites || []).map(id => `<li>${esc(getLibraryCard(id)?.name || id)}</li>`).join("") || "<li>Нет</li>"}</ul>
-      ${getLibraryPairs().has(card.id) ? `<h3>Парная альтернатива</h3><p>${esc(getLibraryCard(getLibraryPairs().get(card.id))?.name || getLibraryPairs().get(card.id))}</p>` : ""}
-    </div>` : node.cardId ? `<div class="property-card-details"><h3>Описание</h3><p>${esc(node.description || "Описание не сохранено")}</p><p>Дополнительные данные карточки недоступны: библиотека не загружена.</p></div>` : "";
-    properties.innerHTML = `<div class="property-form">
-      <span class="property-branch ${node.branch}">${BRANCHES[node.branch].label}</span>
-      <label>Название</label>
-      <div class="property-node-title">${esc(card?.name || node.title || (node.type === "card" ? "Пустой слот карточки" : "Условие не задано"))}</div>
-      ${node.type === "conditional" ? `<label for="node-condition">Условие</label><textarea id="node-condition" rows="4" placeholder="Опишите условие перехода">${esc(node.condition)}</textarea>` : `<button class="toolbar-button" id="open-card-library" type="button">${card ? "Заменить карточку" : "Выбрать карточку из библиотеки"}</button>${cardDetails}`}
-      <div class="connection-summary"><strong>Связи</strong><span>Входящие: ${incoming.length}</span><span>Исходящие: ${outgoing.length}</span></div>
-      <button class="toolbar-button danger-button" id="delete-node" type="button">Удалить узел</button>
-    </div>`;
-    if (node.type === "conditional") $("node-condition").addEventListener("change", event => { node.condition = event.target.value; markChanged(); });
-    else $("open-card-library").addEventListener("click", () => openLibrary(node.id));
-    $("delete-node").addEventListener("click", () => {
-      if (!confirm("Удалить узел и все его связи?")) return;
-      removeNode(graph, node.id);
-      selectedId = null;
-      markChanged();
-      render();
-    });
-  }
+  const graphPropertiesController = createGraphPropertiesController({
+    properties,
+    getGraph: () => graph,
+    getSelectedId: () => selectedId,
+    setSelectedId: value => { selectedId = value; },
+    getLibraryCard,
+    getLibraryData,
+    getLibraryPairs,
+    markChanged,
+    removeNode,
+    openLibrary,
+    render,
+    esc,
+    getBranches: () => BRANCHES,
+  });
+  function renderProperties() { graphPropertiesController.render(); }
   function render() {
     const hasSelectedNode = graph.nodes.some(node => node.id === selectedId);
     document.querySelector(".editor-layout").classList.toggle("has-selection", hasSelectedNode);

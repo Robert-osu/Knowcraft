@@ -559,3 +559,8 @@ The graph is bounded to 64 evidence records, 240 nodes, 480 edges, and 120 pair 
 ### Unresolved semantic alternatives (v26)
 
 Competing core-role parses and unresolved dialogue references are now preserved in `SemanticMessage.meaning.unresolved` and context resolution, rather than being available only as parser diagnostics. A reference without a grounded dialogue referent is explicitly unresolved. This does not yet implement general contextual disambiguation or automatic clarification for every ambiguous question; those remain subsequent work. Only corrected text is used for interpretation.
+
+
+### Contextual clarification
+
+Explicit unresolved dialogue references and competing core-role assignments now request clarification before routing to knowledge retrieval or game execution. Missing grammar coverage alone does not trigger clarification. Russian reference and ordinal matching uses whitespace boundaries rather than ASCII-only JavaScript word boundaries; previous-answer evidence is required to resolve a reference. This is conservative clarification, not a general contextual parse ranker. No new test files were added.

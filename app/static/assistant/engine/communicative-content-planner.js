@@ -371,7 +371,6 @@
     const answer = result?.knowledgeAnswer || {};
     const dialogueMove = resolveDialogueMove(analysis, context);
     const answerPlan = answer.answerPlan || {};
-    const hasHypotheses = Array.isArray(answerPlan.hypotheses) && answerPlan.hypotheses.length > 0;
     const hasConflicts = Array.isArray(answerPlan.conflicts) && answerPlan.conflicts.length > 0;
     const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
     const proofClaims = collectProofClaims(answerPlan.proofTree);
@@ -391,6 +390,12 @@
       byFact.set(claim.factId, { ...(byFact.get(claim.factId) || {}), ...claim });
     }
     const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
+    const validHypotheses = (Array.isArray(answerPlan.hypotheses) ? answerPlan.hypotheses : [])
+      .filter(item => typeof item.text === "string" && item.text.trim()
+        && typeof item.inferenceType === "string" && item.inferenceType.trim()
+        && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
+        && item.basisFactIds.every(id => provenance.includes(id)));
+    const hasHypotheses = validHypotheses.length > 0;
     for (const factId of provenance) {
       if (!byFact.has(factId)) byFact.set(factId, {
         factId, structure: "source-fact-reference", epistemicStatus: answer.epistemicStatus || "supported"
@@ -481,10 +486,7 @@
             : propositionTree.kind === "negation-proposition" ? "negation" : "proof",
         factIds: proofFactIds
       }] : [],
-      inferences: (Array.isArray(answerPlan.hypotheses) ? answerPlan.hypotheses : [])
-        .filter(item => Array.isArray(item.basisFactIds)
-          && item.basisFactIds.length > 0
-          && item.basisFactIds.every(id => provenance.includes(id)))
+      inferences: validHypotheses
         .map(item => ({
           statement: typeof item.text === "string" ? item.text : null,
           type: item.inferenceType || "unspecified",
@@ -510,7 +512,7 @@
       limitations: [
         ...(answer.unknownParts > 0 ? ["incomplete-evidence"] : []),
         ...(hasConflicts ? ["conflicting-evidence"] : []),
-        ...(Array.isArray(answerPlan.hypotheses) && answerPlan.hypotheses.length
+        ...(hasHypotheses
           ? ["inferences-are-hypotheses-until-conclusion-is-verified"] : []),
         ...(!propositionTree && thoughtParts.length > 1
           ? ["no-proven-logical-relation-between-facts"] : [])

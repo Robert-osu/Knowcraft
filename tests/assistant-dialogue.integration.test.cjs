@@ -1360,8 +1360,9 @@ test("Комплекс проводит последовательный диа�
       && Array.isArray(knowledgeContentPlan?.content?.discoursePlan?.followUpSegments)
       ? "implemented_for_grounded_knowledge" : "partial",
     linguisticRealization: knowledgeRealized || independentRealization
-      || realizedHypothesis || realizedConflict
-      ? "implemented_for_grounded_facts_hypotheses_conflicts" : "partial",
+      || realizedHypothesis || realizedConflict || assistantRealization
+      || nameRealization || countRealization || measurementRealization
+      ? "implemented_for_verified_entry_facts_counts_measurements_hypotheses_and_conflicts" : "partial",
     epistemicSelfEvaluation: knowledgeContentPlan?.grounding
       && typeof knowledgeContentPlan?.contextPolicy?.requiresUncertaintyFraming === "boolean"
       && hypothesisOnlyThought?.grounding?.status === "hypothesis-grounded"
@@ -1426,6 +1427,7 @@ test("Комплекс проводит последовательный диа�
       || status === "implemented_for_retrieved_facts"
       || status === "implemented_for_grounded_facts"
       || status === "implemented_for_grounded_facts_hypotheses_conflicts"
+      || status === "implemented_for_verified_entry_facts_counts_measurements_hypotheses_and_conflicts"
       || status === "implemented_for_grounded_knowledge"
       || status === "implemented_for_grounded_hypotheses_and_conflicts"
       || status === "implemented_for_knowledge_plans").length,

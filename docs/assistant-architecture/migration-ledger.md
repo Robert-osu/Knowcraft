@@ -871,3 +871,9 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка, in-memory проверки count/dialogue lookup, cache-clear wiring и answer-search guards; browser/backend не проверялись.
 - Общий процент переноса не назначается: выделение search pipeline не измеряет полноту knowledge answer retrieval.
+
+
+### Integration correction after C.57
+
+- `clearFactReliabilityCache` is now declared in the knowledge-answer-pipeline factory signature and passed into `knowledge-answer-search`; this closes the service-to-search callback chain.
+- The callback is sourced from the private cache owner in knowledge-logic, not from a global variable.

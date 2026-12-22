@@ -15,7 +15,8 @@
     retrieveGraphCandidates,
     buildGraphCandidateAnswer,
     loadRelationSemantics,
-    reportDegraded
+    reportDegraded,
+    clearFactReliabilityCache
   }) {
       async function buildFactAnswer(question, entry, knowledge) {
         return await root.factRealizer?.buildFactAnswer(question, entry, knowledge) || null;

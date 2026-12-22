@@ -523,6 +523,7 @@
           subjectNodeId: item.subjectNodeId || null,
           predicate: item.predicate || null,
           objectNodeId: item.objectNodeId || null,
+          proposition: item.proposition || null,
           status: "hypothesis",
           basisFactIds: [...new Set(item.basisFactIds)],
           ruleFactId: item.ruleFactId || null,

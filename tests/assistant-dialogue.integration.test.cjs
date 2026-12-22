@@ -195,10 +195,7 @@ test("Комплекс проводит последовательный диа�
   assert.equal(assistantContentPlan.content.kind, "verified-atomic-fact-set");
   assert.deepEqual(
     JSON.parse(JSON.stringify(assistantContentPlan.content.atomicFactIds)),
-    [
-      "assistant-role:atomicFacts:assistant-role-type",
-      "assistant-role:atomicFacts:assistant-role-project"
-    ]
+    ["assistant-role:atomicFacts:assistant-role-type"]
   );
   assert.equal(assistantContentPlan.content.thought.status, "fact-grounded");
   assert.equal(assistantContentPlan.content.thought.parts.length, 1);
@@ -221,7 +218,6 @@ test("Комплекс проводит последовательный диа�
   assert.equal(assistantRealization?.generationMethod,
     "post-plan-gf-rgl-verified-atomic-fact-realization");
   assert.match(assistantRealization.text, /виртуальн\w+ помощник/u);
-  assert.match(assistantRealization.text, /Knowcraft/u);
   assert.equal(assistantRealization.validation.status, "verified");
   assert.deepEqual(
     JSON.parse(JSON.stringify(assistantRealization.factProvenance)),

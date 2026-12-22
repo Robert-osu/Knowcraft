@@ -3510,27 +3510,13 @@
           || selectedFactIds.some(id => !expectedPartFactIds.includes(id))
           || selectedFactIds.some(id => !communicativePlan.grounding?.factIds?.includes(id))
           || communicativePlan.grounding?.status !== expectedGroundingStatus
-          || communicativePlan.contextPolicy?.mayPresentAsFact !== expectedMayPresentAsFact) {
-          console.error("[Knowcraft assistant] Typed entry precheck failed:", JSON.stringify({
-            selectionKind: selection?.kind, selectedFactIds, selectionFactIds: selection?.factIds,
-            partFactIds: expectedPartFactIds, partStatuses: parts.map(part => part.epistemicStatus),
-            grounding: communicativePlan.grounding?.status,
-            mayPresentAsFact: communicativePlan.contextPolicy?.mayPresentAsFact,
-            allowed: selectedFactIds.map(id => [id, allowedFactIds.has(id)])
-          }));
-          return null;
-        }
+          || communicativePlan.contextPolicy?.mayPresentAsFact !== expectedMayPresentAsFact) return null;
         const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
         const realizedFactIds = [...new Set(realized?.validation?.factIds || [])];
         if (!realized?.text
           || realized.validation?.status !== "typed-syntax-realized"
           || realizedFactIds.length !== selectedFactIds.length
-          || selectedFactIds.some(id => !realizedFactIds.includes(id))) {
-          console.error("[Knowcraft assistant] Typed entry realization failed:", JSON.stringify({
-            realized, selectedFactIds, realizedFactIds
-          }));
-          return null;
-        }
+          || selectedFactIds.some(id => !realizedFactIds.includes(id))) return null;
         return {
           ...realized,
           generated: true,

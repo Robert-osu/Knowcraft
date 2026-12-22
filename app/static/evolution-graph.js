@@ -362,7 +362,7 @@ import {
     renderEdges();
     renderProperties();
     $("canvas-footnote").textContent = graph.nodes.length
-      ? `Узлов: ${graph.nodes.length}. Перетяните порт снизу узла на другой узел, чтобы соединить их.`
+      ? `Узлов: ${graph.nodes.length}. ПКМ + перетаскивание — перемещение графа; порт снизу узла перетяните на другой узел для связи.`
       : "Граф пуст. Добавьте пару карточек или условный узел.";
     $("check-graph").disabled = false;
     addButton.disabled = false;
@@ -430,11 +430,13 @@ import {
       renderEdges();
       return;
     }
-    if (event.button !== 0 || event.target.closest("button, a, input, textarea, select")) return;
+    if (event.button !== 2) return;
+    event.preventDefault();
     panPointer = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: offsetX, oy: offsetY };
     viewport.setPointerCapture(event.pointerId);
     viewport.classList.add("is-panning");
   });
+  viewport.addEventListener("contextmenu", event => event.preventDefault());
   viewport.addEventListener("pointermove", event => {
     if (connectionPointer?.id === event.pointerId) {
       Object.assign(connectionPointer, scenePoint(event));

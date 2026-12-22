@@ -663,3 +663,7 @@ A live observation is marked `observed`, not `verified`. The response planner pr
 ### Verified knowledge-part composition uses the shared thought/discourse route — 2026-12-22
 
 Cross-entry knowledge-part answers now enter the same provenance-bound thought and discourse planner. Each pre-authored statement is represented as a `source-text-proposition` with its exact source entry and part index. The utterance planner preserves these statements verbatim rather than rewriting them; the knowledge service revalidates every source part and the exact joined text before returning the response. The only source channel is `preloaded-knowledge`; no external publication or database access is introduced.
+
+### Derived numeric measurements retain rule and premise lineage — 2026-12-22
+
+Deterministic numeric derivations from the allowlisted preloaded formulas are now represented as inferred measurement propositions, not stored verified facts. The thought graph retains the derived conclusion ID, the exact verified input fact IDs, and the verified rule ID. GF/RGL realization explicitly marks the value as a calculation (`По расчёту`); the response planner preserves the `derived` epistemic status and does not promote it to a verified fact or add a duplicate uncertainty wrapper. Unsupported formulas, missing inputs, or mismatched provenance fail closed.

@@ -314,8 +314,11 @@
     // An addressed discourse interjection is already licensed by its first
     // lexical item. An unknown proper name after the vocative comma must not
     // lower confidence in the greeting/thanks/farewell speech act.
-    const discourseActTokens = discourse?.construction === "addressed.interjection"
-      ? tokens.filter(token => token.index === 0)
+    const isLexicallyResolvedInterjection = ["Greeting", "Gratitude", "Farewell"]
+      .includes(discourse?.speechAct)
+      && ["standalone.interjection", "addressed.interjection"].includes(discourse?.construction);
+    const discourseActTokens = isLexicallyResolvedInterjection
+      ? []
       : tokens;
     const unknownTokens = discourseActTokens.filter(token => token.unknown);
     const ambiguousTokens = discourseActTokens.filter(token => token.ambiguous);

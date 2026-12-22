@@ -3497,6 +3497,7 @@
         generated: true,
         generationMethod: "post-plan-gf-rgl-live-world-quantity-realization",
         questionType: answer.questionType || "live-world-count",
+        epistemicStatus: "observed",
         factProvenance: expectedFactIds,
         answerPlan: { ...plan, deferredRealization: false },
         validation: {

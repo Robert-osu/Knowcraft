@@ -292,7 +292,8 @@ import {
   function renderEdges() {
     const paths = [];
     for (const edge of graph.edges) {
-      const source = edge.from === ROOT_NODE_ID ? { x: 600, y: 94 } : layout.get(edge.from);
+      const targetNode = graph.nodes.find(node => node.id === edge.to);
+      const source = edge.from === ROOT_NODE_ID ? { x: targetNode?.branch === "round" ? 545 : 655, y: 94 } : layout.get(edge.from);
       const target = layout.get(edge.to);
       if (!source || !target) continue;
       const sx = source.x, sy = edge.from === ROOT_NODE_ID ? source.y : source.y + 65;
@@ -301,7 +302,7 @@ import {
       paths.push(`<path class="graph-edge" d="M ${sx} ${sy} V ${mid} H ${tx} V ${ty}" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}"></path>`);
     }
     if (connectionPointer) {
-      const source = connectionPointer.from === ROOT_NODE_ID ? { x: 600, y: 94 } : layout.get(connectionPointer.from);
+      const source = connectionPointer.from === ROOT_NODE_ID ? { x: connectionPointer.rootBranch === "round" ? 545 : 655, y: 94 } : layout.get(connectionPointer.from);
       if (source) {
         const sy = connectionPointer.from === ROOT_NODE_ID ? source.y : source.y + 65;
         paths.push(`<path class="graph-edge is-drawing" d="M ${source.x} ${sy} L ${connectionPointer.x} ${connectionPointer.y}"></path>`);
@@ -418,7 +419,7 @@ import {
     if (handle) {
       event.preventDefault();
       const owner = handle.closest("[data-node-id]");
-      connectionPointer = { id: event.pointerId, from: owner?.dataset.nodeId || ROOT_NODE_ID, ...scenePoint(event) };
+      connectionPointer = { id: event.pointerId, from: owner?.dataset.nodeId || ROOT_NODE_ID, rootBranch: handle.dataset.rootBranch || null, ...scenePoint(event) };
       viewport.setPointerCapture(event.pointerId);
       renderEdges();
       return;
@@ -441,11 +442,12 @@ import {
   function stopPointer(event) {
     if (connectionPointer?.id === event.pointerId) {
       const sourceId = connectionPointer.from;
+      const rootBranch = connectionPointer.rootBranch;
       const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-node-id]");
       connectionPointer = null;
       if (target && target.dataset.nodeId !== ROOT_NODE_ID) {
         try {
-          connectNodes(graph, sourceId, target.dataset.nodeId);
+          connectNodes(graph, sourceId, target.dataset.nodeId, rootBranch);
           markChanged();
         } catch (error) {
           alert(error instanceof GraphModelError ? error.message : "Не удалось создать связь.");

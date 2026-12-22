@@ -70,7 +70,7 @@
         await loadScript(src);
       }
 
-      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-1");
+      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-2");
       const moduleRegistry = window.KnowcraftAssistantModuleRegistry;
       if (!moduleRegistry?.getLoadPlan) {
         throw new Error("Не загружен реестр модулей Комплекса.");
@@ -88,15 +88,7 @@
             throw new Error("Комплекс не запустил загрузку GF/RGL-адаптера.");
           }
           await assistant.gfRglAdapterReady;
-          const requiredModules = [
-            "semanticMessage", "knowledgeService", "semanticCore", "intentDispatcher",
-            "responsePlanner", "factRealizer", "responseRealizer", "conversationalResponseGenerator",
-            "utterancePlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter", "createTurnController", "createVerificationDialogue", "createIntentBindings", "createActionBindings", "createDiscourseHandler", "createKnowledgeResponseHandler",
-            "createConversationTurnRuntime", "createAssistantSessionCoordinator",
-            "morphologyEngine", "syntaxParser", "gfRglAdapter", "commandExecutor"
-          ];
-          const missingModules = requiredModules.filter(name => !assistant[name]);
-          if (typeof assistant.syntaxParser?.parse !== "function") missingModules.push("syntaxParser.parse");
+          const missingModules = moduleRegistry.validateRuntime(assistant);
           if (missingModules.length) {
             throw new Error("Не загружены обязательные модули Комплекса: " + missingModules.join(", "));
           }

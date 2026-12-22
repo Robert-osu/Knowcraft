@@ -1,9 +1,35 @@
 export const GRAPH_SCHEMA_VERSION = 1;
-export const ROOT_NODE_ID = "root";
+export const ROOT_NODE_IDS = Object.freeze({ round: "root:round", square: "root:square" });
+export const ROOT_NODE_ID = ROOT_NODE_IDS.round;
+export function getRootNodeId(branch) { requireBranch(branch); return ROOT_NODE_IDS[branch]; }
+export function isRootNodeId(id) { return Object.values(ROOT_NODE_IDS).includes(id); }
 export const BRANCHES = Object.freeze({
   round: Object.freeze({ id: "branch:round", label: "Круглый робот", color: "blue" }),
   square: Object.freeze({ id: "branch:square", label: "Квадратный робот", color: "orange" }),
 });
+
+export function normalizeGraph(graph) {
+  if (!graph || typeof graph !== "object") return createInitialGraph();
+  const normalized = { ...graph };
+  normalized.roots = normalized.roots && typeof normalized.roots === "object" ? { ...normalized.roots } : {};
+  for (const [branch, rootId] of Object.entries(ROOT_NODE_IDS)) {
+    const oldRoot = normalized.root || {};
+    normalized.roots[branch] = {
+      id: rootId, type: "root", branch, title: oldRoot.title || "Старт", fixed: true,
+      ...(normalized.roots[branch] || {}), id: rootId, branch,
+    };
+  }
+  normalized.nodes = Array.isArray(normalized.nodes) ? normalized.nodes.map(node => ({
+    ...node, ...(node.createdFrom === "root" ? { createdFrom: ROOT_NODE_IDS[node.branch] } : {}),
+  })) : [];
+  normalized.edges = Array.isArray(normalized.edges) ? normalized.edges.map(edge => {
+    if (edge.from !== "root") return { ...edge };
+    const target = normalized.nodes.find(node => node.id === edge.to || node.pairId === edge.to);
+    return { ...edge, from: ROOT_NODE_IDS[target?.branch || "round"] };
+  }) : [];
+  delete normalized.root;
+  return normalized;
+}
 
 export class GraphModelError extends Error {
   constructor(code, message) {
@@ -16,12 +42,9 @@ export class GraphModelError extends Error {
 export function createInitialGraph() {
   return {
     schemaVersion: GRAPH_SCHEMA_VERSION,
-    root: {
-      id: ROOT_NODE_ID,
-      type: "root",
-      title: "Выбор робота",
-      fixed: true,
-    },
+    roots: Object.fromEntries(Object.entries(BRANCHES).map(([key]) => [key, {
+      id: ROOT_NODE_IDS[key], type: "root", branch: key, title: "Старт", fixed: true,
+    }])),
     branches: Object.fromEntries(
       Object.entries(BRANCHES).map(([key, branch]) => [key, { ...branch }]),
     ),
@@ -83,7 +106,7 @@ export function createNode(graph, { id, type = "card", branch, title = "" } = {}
   if (typeof id !== "string" || !id.trim()) {
     throw new GraphModelError("invalid_node_id", "У узла должен быть непустой идентификатор.");
   }
-  if (id === ROOT_NODE_ID || graph.nodes.some((node) => node.id === id)) {
+  if (isRootNodeId(id) || graph.nodes.some((node) => node.id === id)) {
     throw new GraphModelError("duplicate_node", "Узел с таким идентификатором уже существует.");
   }
 
@@ -100,11 +123,12 @@ export function connectNodes(graph, fromId, toId, rootBranch = null, outcome = n
   if (!targets.length) throw new GraphModelError("node_not_found", "Целевой узел или пара не найдены.");
   const target = targets[0];
   const targetId = canonicalTargetId(graph, toId);
-  if (fromId === ROOT_NODE_ID) {
-    if (rootBranch !== null && rootBranch !== target.branch) {
-      throw new GraphModelError("root_port_branch_mismatch", "Выход корня можно соединить только с соответствующей веткой.");
+  if (isRootNodeId(fromId)) {
+    const rootBranchKey = Object.keys(ROOT_NODE_IDS).find(key => ROOT_NODE_IDS[key] === fromId);
+    if (rootBranchKey !== target.branch) {
+      throw new GraphModelError("root_port_branch_mismatch", "Корень может соединяться только с деревом своей вкладки.");
     }
-    if (graph.edges.some((edge) => edge.from === ROOT_NODE_ID && targetMembers(graph, edge.to)[0]?.branch === target.branch)) {
+    if (graph.edges.some((edge) => edge.from === fromId)) {
       throw new GraphModelError("root_output_occupied", "Выход корня для этой ветки уже занят.");
     }
   } else {
@@ -137,7 +161,7 @@ export function connectNodes(graph, fromId, toId, rootBranch = null, outcome = n
   }
 
   const levels = getNodeLevels(graph);
-  const sourceLevel = fromId === ROOT_NODE_ID ? 0 : levels.get(fromId);
+  const sourceLevel = isRootNodeId(fromId) ? 0 : levels.get(fromId);
   const targetLevel = targets.reduce((level, node) => {
     const value = levels.get(node.id);
     return value === null ? null : Math.max(level ?? 0, value ?? 0);
@@ -159,7 +183,7 @@ export function removeEdge(graph, fromId, toId) {
 }
 
 export function removeNode(graph, nodeId) {
-  if (nodeId === ROOT_NODE_ID) {
+  if (isRootNodeId(nodeId)) {
     throw new GraphModelError("fixed_root", "Корневой узел нельзя удалить.");
   }
   const index = graph.nodes.findIndex((node) => node.id === nodeId);
@@ -179,10 +203,10 @@ export function removeNode(graph, nodeId) {
  * a separate temporary row until they become reachable.
  */
 export function getNodeLevels(graph) {
-  const nodeIds = new Set(graph.nodes.map((node) => node.id));
+  const rootIds = Object.values(ROOT_NODE_IDS);
   const levels = new Map(graph.nodes.map((node) => [node.id, null]));
-  const indegree = new Map([[ROOT_NODE_ID, 0], ...graph.nodes.map((node) => [node.id, 0])]);
-  const outgoing = new Map([[ROOT_NODE_ID, []], ...graph.nodes.map((node) => [node.id, []])]);
+  const indegree = new Map([...rootIds.map(id => [id, 0]), ...graph.nodes.map((node) => [node.id, 0])]);
+  const outgoing = new Map([...rootIds.map(id => [id, []]), ...graph.nodes.map((node) => [node.id, []])]);
 
   for (const edge of graph.edges) {
     const targets = targetMembers(graph, edge.to);
@@ -191,10 +215,10 @@ export function getNodeLevels(graph) {
     outgoing.get(edge.from).push(...targets.map((target) => target.id));
   }
 
-  const queue = [ROOT_NODE_ID, ...graph.nodes
+  const queue = [...rootIds, ...graph.nodes
     .filter((node) => indegree.get(node.id) === 0)
     .map((node) => node.id)];
-  const distances = new Map([[ROOT_NODE_ID, 0]]);
+  const distances = new Map(rootIds.map(id => [id, 0]));
   const processed = new Set();
 
   for (let index = 0; index < queue.length; index += 1) {
@@ -226,7 +250,7 @@ export function validateGraph(graph) {
   const ids = new Set();
 
   for (const node of graph.nodes) {
-    if (!node.id || ids.has(node.id) || node.id === ROOT_NODE_ID) {
+    if (!node.id || ids.has(node.id) || isRootNodeId(node.id)) {
       errors.push({ code: "duplicate_node", nodeId: node.id ?? null });
     }
     ids.add(node.id);
@@ -239,7 +263,7 @@ export function validateGraph(graph) {
   }
 
   const edgeKeys = new Set();
-  const occupiedRootBranches = new Set();
+  const occupiedRoots = new Set();
   const occupiedPairs = new Set();
   for (const edge of graph.edges) {
     const key = `${edge.from}\u0000${edge.to}`;
@@ -248,11 +272,11 @@ export function validateGraph(graph) {
 
     const targets = targetMembers(graph, edge.to);
     const target = targets[0];
-    const source = edge.from === ROOT_NODE_ID
+    const source = isRootNodeId(edge.from)
       ? null
       : graph.nodes.find((node) => node.id === edge.from);
 
-    if (!target || (edge.from !== ROOT_NODE_ID && !source)) {
+    if (!target || (!isRootNodeId(edge.from) && !source)) {
       errors.push({ code: "missing_endpoint", edge });
       continue;
     }
@@ -265,11 +289,11 @@ export function validateGraph(graph) {
       }
       occupiedPairs.add(target.pairId);
     }
-    if (edge.from === ROOT_NODE_ID && target) {
-      if (occupiedRootBranches.has(target.branch)) {
-        errors.push({ code: "root_output_occupied", edge, branch: target.branch });
-      }
-      occupiedRootBranches.add(target.branch);
+    if (isRootNodeId(edge.from) && target) {
+      const rootBranch = Object.keys(ROOT_NODE_IDS).find(key => ROOT_NODE_IDS[key] === edge.from);
+      if (rootBranch !== target.branch) errors.push({ code: "root_branch_mismatch", edge });
+      if (occupiedRoots.has(edge.from)) errors.push({ code: "root_output_occupied", edge, branch: rootBranch });
+      occupiedRoots.add(edge.from);
     }
   }
 
@@ -287,7 +311,7 @@ export function validateGraph(graph) {
     visited.add(id);
     return false;
   }
-  if (visit(ROOT_NODE_ID)) errors.push({ code: "cycle" });
+  for (const rootId of Object.values(ROOT_NODE_IDS)) if (visit(rootId)) errors.push({ code: "cycle" });
   for (const node of graph.nodes) {
     if (!visited.has(node.id) && visit(node.id)) {
       errors.push({ code: "cycle" });
@@ -298,7 +322,7 @@ export function validateGraph(graph) {
   if (!errors.some((error) => error.code === "cycle")) {
     const levels = getNodeLevels(graph);
     for (const edge of graph.edges) {
-      const sourceLevel = edge.from === ROOT_NODE_ID ? 0 : levels.get(edge.from);
+      const sourceLevel = isRootNodeId(edge.from) ? 0 : levels.get(edge.from);
       const targetLevel = targetMembers(graph, edge.to).reduce((level, node) => {
         const value = levels.get(node.id);
         return value === null ? null : Math.max(level ?? 0, value ?? 0);

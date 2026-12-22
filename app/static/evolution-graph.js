@@ -491,7 +491,6 @@ import {
     const insertionCell = event.target.closest("[data-insert-from]");
     if (!insertionCell) return;
     pendingCreate = {
-      from: insertionCell.dataset.insertFrom,
       branch: insertionCell.dataset.insertBranch,
       outcome: insertionCell.dataset.insertOutcome || null,
     };
@@ -502,13 +501,10 @@ import {
   createForm.addEventListener("click", event => {
     const action = event.target.closest("[data-create]")?.dataset.create;
     if (!action || !pendingCreate) return;
-    const { from, branch, outcome } = pendingCreate;
+    const { branch } = pendingCreate;
     try {
-      const targetId = action === "pair"
-        ? createPair(branch)
-        : createConditional(branch).id;
-      const edge = connectNodes(graph, from, targetId, from === ROOT_NODE_ID ? branch : null);
-      if (outcome) edge.outcome = outcome;
+      if (action === "pair") createPair(branch);
+      else createConditional(branch);
       pendingCreate = null;
       selectedId = null;
       createDialog.close();

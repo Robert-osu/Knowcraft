@@ -589,7 +589,7 @@
             factIds: conflict.factIds
           }))
       ],
-      relation: thought.logicalStructure?.kind || "independent-facts",
+      relation: thought.relations[0]?.kind || "independent-facts",
       conclusionFactIds: thought.conclusion?.factId ? [thought.conclusion.factId] : proofFactIds
     };
     const representedFactIds = collectTypedTreeFactIds(propositionTree);

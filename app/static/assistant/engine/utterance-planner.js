@@ -683,7 +683,7 @@
         });
       }
       const intro = realizedHypotheses.length > 1
-        ? "Возможны несколько объяснений: " : "Возможно, ";
+        ? "Есть несколько альтернативных гипотез: " : "Возможно, ";
       const statements = realizedHypotheses.map(item =>
         item.text.charAt(0).toLocaleLowerCase("ru") + item.text.slice(1)
       );

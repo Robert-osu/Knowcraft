@@ -956,3 +956,8 @@
 ### Integration correction after C.62
 
 - `MAX_EDIT_DISTANCE` now passes explicitly from `typo-lexicon` into `typo-candidate-ranking`; the ranking factory no longer relies on an undeclared outer constant.
+
+
+### Integration correction after C.62
+
+- `MAX_EDIT_DISTANCE` is validated as a finite numeric configuration value rather than as a function dependency; the lexicon-owned bound is passed explicitly into candidate ranking.

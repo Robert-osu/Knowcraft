@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 27;
+  const VERSION = 28;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -1221,8 +1221,17 @@
     // Discourse markers describe the relation to the previous turn, not an
     // executable command. Require actual dialogue context for elliptical replies.
     const context = root.conversationMemory?.getContext?.() || {};
-    const previousAssistant = [...(context.recent || [])].reverse()
-      .find(turn => turn.role === "assistant" && String(turn.text || "").trim());
+    const priorTurns = [...(context.recent || [])];
+    const latestTurn = priorTurns[priorTurns.length - 1];
+    const normalizeDialogueText = value => String(value || "").toLocaleLowerCase("ru")
+      .replace(/ё/g, "е").replace(/[^\p{L}\p{N}-]+/gu, " ").trim().replace(/\s+/gu, " ");
+    // The current corrected user turn is already stored by the time this
+    // event runs. Remove only that final turn before resolving adjacency.
+    if (latestTurn?.role === "user"
+      && normalizeDialogueText(latestTurn.text) === normalizeDialogueText(text)) priorTurns.pop();
+    const previousTurn = priorTurns[priorTurns.length - 1] || null;
+    const previousAssistant = previousTurn?.role === "assistant"
+      && String(previousTurn.text || "").trim() ? previousTurn : null;
     const words = tokens.map(token => token.normalized);
     const first = words[0] || "";
     const opening = words.slice(0, 2).join(" ");
@@ -1233,20 +1242,27 @@
       || (words.length === 2 && ["то есть", "а именно", "между прочим",
         "сменим тему", "другая тема", "а дальше", "и дальше", "а еще",
         "и еще", "а потом", "и потом"].includes(opening));
-    const markerAct = previousAssistant && standaloneMarker && !isQuestion
+    const correctedTextKey = String(text || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
+    const explicitCorrection = /^(?:(?:нет|не так)[, ]+)?(?:я имел в виду|я имела в виду|я хотел сказать|я хотела сказать|точнее|вернее|поправка)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
+    const explicitTopicChange = /^(?:давай сменим тему|сменим тему|перейдем к|перейдём к|другая тема)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
+    const explicitContinuation = /^(?:продолжай|продолжи|расскажи дальше|что дальше|дальше)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
+    const explicitObjection = /^(?:нет|неверно|неправильно|это не так)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
+    const contextualMarker = standaloneMarker || explicitCorrection || explicitTopicChange
+      || explicitContinuation || explicitObjection;
+    const markerAct = previousAssistant && contextualMarker && !isQuestion
       && !stopDirective && !gameDirective && !imperativeSyntax
-      ? (["нет", "неверно", "неправильно"].includes(first) ? "Objection"
+      ? (explicitCorrection || ["точнее", "вернее", "поправка"].includes(first) ? "Correction"
+        : explicitTopicChange || ["кстати", "между прочим"].includes(opening)
+          || ["сменим тему", "другая тема"].includes(opening) ? "TopicChange"
+        : explicitContinuation || (["а", "и"].includes(first) && ["дальше", "еще", "потом"].includes(words[1]))
+          || ["дальше", "продолжай", "продолжи", "еще"].includes(first) ? "Continuation"
         : ["да", "верно", "точно", "именно", "согласен", "согласна", "согласны"].includes(first)
           ? "Agreement"
+        : ["нет", "неверно", "неправильно"].includes(first) || explicitObjection
+          ? "Objection"
         : ["понятно", "хорошо", "ладно", "ок", "окей"].includes(first)
           ? "Acknowledgement"
-        : ["точнее", "вернее", "поправка"].includes(first) ? "Correction"
-        : ["то есть", "а именно"].includes(opening) ? "Clarification"
-        : ["кстати", "между прочим"].includes(opening) || ["сменим тему", "другая тема"].includes(opening)
-          ? "TopicChange"
-        : (["а", "и"].includes(first) && ["дальше", "еще", "потом"].includes(words[1]))
-          || ["дальше", "продолжай", "продолжи", "еще"].includes(first)
-          ? "Continuation" : null)
+        : ["то есть", "а именно"].includes(opening) ? "Clarification" : null)
       : null;
     const discourse = causalClaim
       ? { speechAct: "Statement", status: "resolved", source: "explicit-event-event-causative-construction" }
@@ -1277,6 +1293,54 @@
           : parsedStructure.status === "built"
             ? { speechAct: "Statement", status: "resolved", source: "sentence-parser" }
             : { speechAct: null, status: "not-resolved", reason: "Sentence-level context is required." };
+    const requestQuestion = isQuestion && /^(?:пожалуйста[, ]+)?(?:не\s+)?(?:можешь|можете|мог\s+бы|могла\s+бы|могли\s+бы|не\s+мог\s+бы|не\s+могли\s+бы)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
+    const offerStatement = /^(?:я\s+)?(?:могу|готов|готова|готовы)(?=$|\s|[,!?;:.])/u.test(correctedTextKey)
+      && tokens.some(token => token.candidates.some(candidate =>
+        candidate.partOfSpeech === "verb" && candidate.features?.form === "infinitive"));
+    const opinionStatement = /^(?:я\s+(?:думаю|считаю|полагаю)|мне\s+кажется)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
+    const politeRequest = /(?:^|\s)(?:пожалуйста|будьте\s+добры|не\s+мог\s+бы|не\s+могли\s+бы)(?:$|[ ,])/u.test(correctedTextKey);
+    const previousQuestion = Boolean(previousAssistant && context.lastAssistant?.act === "question");
+    const discourseFunction = requestQuestion ? "request-information"
+      : discourse.speechAct === "Directive" ? (politeRequest ? "request-action" : "command")
+      : offerStatement ? "offer"
+      : opinionStatement ? "express-opinion"
+      : discourse.speechAct === "Question" ? "seek-information"
+      : discourse.speechAct === "Agreement" && previousQuestion ? "confirm"
+      : discourse.speechAct === "Objection" && previousQuestion ? "deny"
+      : discourse.speechAct === "Agreement" ? "agree"
+      : discourse.speechAct === "Objection" ? "disagree"
+      : discourse.speechAct === "Correction" ? "correct-prior-content"
+      : discourse.speechAct === "Clarification" ? "clarify-prior-content"
+      : discourse.speechAct === "Continuation" ? "continue-dialogue"
+      : discourse.speechAct === "TopicChange" ? "change-topic"
+      : discourse.speechAct === "Acknowledgement" ? "acknowledge"
+      : discourse.speechAct === "Greeting" ? "open-dialogue"
+      : discourse.speechAct === "Gratitude" ? "express-gratitude"
+      : discourse.speechAct === "Farewell" ? "close-dialogue"
+      : discourse.speechAct === "Statement" ? (offerStatement ? "offer" : opinionStatement ? "express-opinion" : "assert")
+      : "undetermined";
+    const discourseEvidence = [
+      discourse.source || null,
+      requestQuestion ? "polite-modal-question-pattern" : null,
+      politeRequest ? "politeness-marker" : null,
+      offerStatement ? "first-person-ability-or-readiness-plus-infinitive" : null,
+      opinionStatement ? "opinion-predicate-pattern" : null,
+      markerAct ? "contextual-discourse-marker" : null,
+      previousAssistant && markerAct ? "linked-to-previous-assistant-turn" : null
+    ].filter(Boolean);
+    discourse.function = discourseFunction;
+    discourse.directness = requestQuestion || politeRequest ? "indirect"
+      : discourse.speechAct === "Directive" ? "direct" : "unspecified";
+    discourse.polarity = discourse.speechAct === "Objection" ? "negative"
+      : discourse.speechAct === "Agreement" ? "positive" : "neutral";
+    discourse.contextRelation = previousAssistant && markerAct ? "response-to-previous-turn"
+      : requestQuestion ? "request-directed-to-assistant" : "none";
+    discourse.linkedTurn = previousAssistant && markerAct ? previousAssistant.timestamp || null : null;
+    discourse.requiresResponse = ["Question", "Directive"].includes(discourse.speechAct)
+      || requestQuestion || Boolean(markerAct);
+    discourse.evidence = discourseEvidence;
+    discourse.target = ["Question", "Directive"].includes(discourse.speechAct) || requestQuestion
+      ? "assistant" : "dialogue";
     const baseIntent = await buildIntentContract(tokens, imperativeSyntax, discourse, gameDirective, stopDirective);
     const intent = causalClaim ? {
       ...baseIntent,
@@ -1368,6 +1432,11 @@
       interpretation: {
         intent: causalClaim ? "record_knowledge_claim" : contextualIntent.action || null,
         speechAct: discourse.speechAct || null,
+        function: discourse.function || "undetermined",
+        directness: discourse.directness || "unspecified",
+        polarity: discourse.polarity || "neutral",
+        responseExpected: Boolean(discourse.requiresResponse),
+        evidence: discourse.evidence || [],
         mode: contextualIntent.execution ? "action" : discourse.speechAct ? "conversation" : "unknown",
         method: "semantic-core"
       },
@@ -1421,6 +1490,11 @@
       context: {
         topic: context.topic || null,
         relatedTurns,
+        discourse: {
+          relation: discourse.contextRelation || "none",
+          linkedTurn: discourse.linkedTurn || null,
+          previousAssistantAct: previousAssistant ? context.lastAssistant?.act || null : null
+        },
         unresolvedReferences,
         resolution: {
           status: unresolvedReferences.length || semanticAmbiguities.length ? "ambiguous"
@@ -1442,15 +1516,18 @@
           execution: contextualIntent.execution,
           status: "planned"
         }] : [],
-        communication: discourse.speechAct === "Directive"
-          ? { act: "acknowledge-command", status: "planned" }
-          : discourse.speechAct === "Statement"
-            ? { act: "acknowledge-statement", status: "planned" }
-            : standaloneSpeechAct
-            ? { act: discourse.responseAct || "respond-to-" + standaloneSpeechAct.toLowerCase(), status: "planned" }
-            : markerAct && discourse.source === "contextual-discourse-marker"
-              ? { act: "respond-to-" + markerAct.toLowerCase(), status: "planned" }
-              : { act: null, status: "none" }
+        communication: {
+          act: discourse.speechAct === "Directive" ? "acknowledge-command"
+            : standaloneSpeechAct ? discourse.responseAct || "respond-to-" + standaloneSpeechAct.toLowerCase()
+            : markerAct ? "respond-to-" + markerAct.toLowerCase()
+            : discourse.speechAct === "Statement" ? "acknowledge-statement"
+            : discourse.speechAct === "Question" ? "answer-question" : null,
+          function: discourse.function || "undetermined",
+          target: discourse.target || "dialogue",
+          responseExpected: Boolean(discourse.requiresResponse),
+          contextRelation: discourse.contextRelation || "none",
+          status: discourse.requiresResponse || standaloneSpeechAct || markerAct ? "planned" : "none"
+        }
       }
     }) : null;
 

@@ -54,6 +54,14 @@
       interpretation: {
         intent: nullableText(interpretation.intent),
         speechAct: nullableText(interpretation.speechAct),
+        function: nullableText(interpretation.function) || "undetermined",
+        directness: ["direct", "indirect", "unspecified"].includes(interpretation.directness)
+          ? interpretation.directness : "unspecified",
+        polarity: ["positive", "negative", "neutral", "unknown"].includes(interpretation.polarity)
+          ? interpretation.polarity : "unknown",
+        responseExpected: typeof interpretation.responseExpected === "boolean"
+          ? interpretation.responseExpected : null,
+        evidence: clone(arrayOrEmpty(interpretation.evidence)),
         mode: MODES.has(interpretation.mode) ? interpretation.mode : "unknown",
         // Similarity scores are not calibrated probabilities; confidence stays
         // null until the classifier exposes a calibrated confidence estimate.
@@ -78,6 +86,11 @@
         actions: clone(arrayOrEmpty(outcomes.actions)),
         communication: {
           act: nullableText(communication.act),
+          function: nullableText(communication.function) || "undetermined",
+          target: nullableText(communication.target) || "dialogue",
+          responseExpected: typeof communication.responseExpected === "boolean"
+            ? communication.responseExpected : null,
+          contextRelation: nullableText(communication.contextRelation) || "none",
           status: ["none", "planned", "completed", "rejected"].includes(communication.status)
             ? communication.status : "none"
         }
@@ -85,12 +98,18 @@
       context: {
         topic: nullableText(context.topic),
         relatedTurns: clone(arrayOrEmpty(context.relatedTurns)),
+        discourse: {
+          relation: nullableText(context.discourse?.relation) || "none",
+          linkedTurn: context.discourse?.linkedTurn ?? null,
+          previousAssistantAct: nullableText(context.discourse?.previousAssistantAct)
+        },
         unresolvedReferences: clone(arrayOrEmpty(context.unresolvedReferences)),
         resolution: {
           status: ["none", "contextual", "resolved", "ambiguous"].includes(resolution.status)
             ? resolution.status : "none",
           strategy: nullableText(resolution.strategy),
           references: clone(arrayOrEmpty(resolution.references)),
+          parse: clone(resolution.parse ?? null),
           unresolved: clone(arrayOrEmpty(resolution.unresolved))
         }
       }
@@ -132,6 +151,18 @@
       if (message.interpretation.mode !== null && !MODES.has(message.interpretation.mode)) {
         errors.push("interpretation.mode is invalid");
       }
+      if (typeof message.interpretation.function !== "string") errors.push("interpretation.function must be a string");
+      if (!["direct", "indirect", "unspecified"].includes(message.interpretation.directness)) {
+        errors.push("interpretation.directness is invalid");
+      }
+      if (!["positive", "negative", "neutral", "unknown"].includes(message.interpretation.polarity)) {
+        errors.push("interpretation.polarity is invalid");
+      }
+      if (message.interpretation.responseExpected !== null
+        && typeof message.interpretation.responseExpected !== "boolean") {
+        errors.push("interpretation.responseExpected must be boolean or null");
+      }
+      if (!Array.isArray(message.interpretation.evidence)) errors.push("interpretation.evidence must be an array");
       for (const key of ["confidence", "score", "margin"]) {
         const value = message.interpretation[key];
         if (value !== null && (!Number.isFinite(value) || value < 0 || value > 1)) {
@@ -163,14 +194,25 @@
       if (!message.outcomes.communication || typeof message.outcomes.communication !== "object"
         || Array.isArray(message.outcomes.communication)) {
         errors.push("outcomes.communication must be an object");
-      } else if (!["none", "planned", "completed", "rejected"].includes(message.outcomes.communication.status)) {
-        errors.push("outcomes.communication.status is invalid");
+      } else {
+        if (!["none", "planned", "completed", "rejected"].includes(message.outcomes.communication.status)) {
+          errors.push("outcomes.communication.status is invalid");
+        }
+        if (typeof message.outcomes.communication.function !== "string") {
+          errors.push("outcomes.communication.function must be a string");
+        }
+        if (typeof message.outcomes.communication.responseExpected !== "boolean"
+          && message.outcomes.communication.responseExpected !== null) {
+          errors.push("outcomes.communication.responseExpected must be boolean or null");
+        }
       }
     }
     if (!message.context || typeof message.context !== "object") {
       errors.push("context must be an object");
     } else {
       if (!Array.isArray(message.context.relatedTurns)) errors.push("context.relatedTurns must be an array");
+      if (!message.context.discourse || typeof message.context.discourse !== "object"
+        || Array.isArray(message.context.discourse)) errors.push("context.discourse must be an object");
       if (!Array.isArray(message.context.unresolvedReferences)) {
         errors.push("context.unresolvedReferences must be an array");
       }

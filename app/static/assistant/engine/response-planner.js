@@ -579,40 +579,18 @@
         decision: "action_not_accepted",
         act: "report-action-failure",
         action: intent?.action || null,
-        text: ""
+        communicativePlan: null
       };
     }
-    if (intent?.action === "mine") {
-      const communicativePlan = root.communicativeContentPlanner?.planActionOutcome?.(intent, execution, context) || null;
-      const types = execution.command?.args?.types || intent.execution?.args?.types || [];
-      const target = types.length === 1
-        ? (types[0] === "crystal" ? "кристалл" : "скалу")
-        : "ближайший подходящий ресурс";
-      if (execution.alreadyActive === true) {
-        return {
-          decision: "report_existing_action",
-          act: "report-action-status",
-          action: "mine",
-          taskId: execution.task?.taskId ?? null,
-          text: "Я уже добываю " + target + ". Продолжаю выполнение задачи.",
-          communicativePlan
-        };
-      }
-      return {
-        decision: "acknowledge_action",
-        act: "acknowledge-command",
-        action: "mine",
-        taskId: execution.task?.taskId ?? null,
-        text: "Команда принята. Ищу " + target + " для добычи.",
-        communicativePlan
-      };
-    }
+    const communicativePlan = root.communicativeContentPlanner?.planActionOutcome?.(
+      intent, execution, context
+    ) || null;
     return {
-      decision: "acknowledge_action",
-      act: "acknowledge-command",
+      decision: execution.alreadyActive === true ? "report_existing_action" : "acknowledge_action",
+      act: execution.alreadyActive === true ? "report-action-status" : "acknowledge-command",
       action: intent?.action || null,
       taskId: execution.task?.taskId ?? null,
-      text: "Приняла команду и передала её игровому исполнителю."
+      communicativePlan
     };
   }
 

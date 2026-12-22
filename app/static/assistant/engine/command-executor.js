@@ -107,7 +107,6 @@
           activeTaskId = task.taskId;
           activeTaskAction = "mine";
           activeTaskTypes = [...new Set(types)].sort();
-          activeRequestId = currentRequest;
           // Acknowledge only after the bridge accepted the task and returned its task id.
           const responsePlan = context.planResponse?.({
             accepted: true,

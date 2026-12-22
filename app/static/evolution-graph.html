@@ -6,18 +6,18 @@
   <meta name="theme-color" content="#f5f7fb">
   <title>Knowcraft — Редактор графа эволюций</title>
   <link rel="icon" type="image/svg+xml" href="/static/knowcraft-mark.svg?v=1">
-  <link rel="stylesheet" href="/static/evolution-graph.css?v=editor-shell-1">
-  <script src="/static/evolution-graph.js?v=editor-shell-1" defer></script>
+  <link rel="stylesheet" href="/static/evolution-graph.css?v=editor-model-2">
+  <script type="module" src="/static/evolution-graph.js?v=editor-model-2"></script>
 </head>
 <body class="evolution-graph-page">
   <header class="editor-topbar">
     <a class="editor-back" href="/" aria-label="Вернуться в Knowcraft">← <span>Knowcraft</span></a>
     <div class="document-heading">
       <div class="document-title">Новый граф эволюций</div>
-      <span class="save-status" id="save-status">Не сохранён</span>
+      <span class="save-status" id="save-status">Есть несохранённые изменения</span>
     </div>
     <div class="topbar-actions">
-      <button class="toolbar-button" id="check-graph" type="button" disabled>Проверить граф</button>
+      <button class="toolbar-button" id="check-graph" type="button">Проверить граф</button>
       <button class="toolbar-button primary-button" id="save-graph" type="button" disabled>Сохранить</button>
       <button class="icon-button" id="fullscreen" type="button" aria-label="Полноэкранный режим" title="Полноэкранный режим">⛶</button>
     </div>
@@ -26,8 +26,14 @@
   <main class="editor-layout">
     <section class="graph-workspace" aria-label="Холст графа эволюций">
       <div class="canvas-toolbar">
-        <button class="toolbar-button add-button" id="add-node" type="button" disabled>＋ Добавить</button>
-        <span class="toolbar-hint">Перетаскивайте пустое пространство, чтобы перемещаться по графу</span>
+        <div class="add-menu-wrap">
+          <button class="toolbar-button add-button" id="add-node" type="button" aria-expanded="false">＋ Добавить</button>
+          <div class="add-menu" id="add-menu" hidden>
+            <button type="button" data-create="pair"><strong>Создать пару карточек</strong><small>Два альтернативных пути на одном уровне</small></button>
+            <button type="button" data-create="conditional"><strong>Создать условный узел</strong><small>Разветвление по условию «Да / Нет»</small></button>
+          </div>
+        </div>
+        <span class="toolbar-hint">Перетяните нижний порт узла на другой узел, чтобы создать связь</span>
         <div class="zoom-controls" aria-label="Масштаб холста">
           <button class="icon-button" id="zoom-out" type="button" aria-label="Уменьшить масштаб">−</button>
           <span id="zoom-value">100%</span>
@@ -38,26 +44,19 @@
 
       <div class="graph-viewport" id="graph-viewport">
         <div class="graph-scene" id="graph-scene">
-          <svg class="graph-connectors" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
-            <path class="connector-root" d="M500 104 V150 H250 V205"></path>
-            <path class="connector-root" d="M500 150 H750 V205"></path>
-          </svg>
-          <div class="root-node" aria-label="Фиксированный корневой узел">
+          <svg class="graph-connectors" id="graph-connectors" aria-hidden="true"></svg>
+          <div class="root-node" id="root-node" data-node-id="root">
             <span class="node-kicker">НАЧАЛО ГРАФА</span>
             <strong>Выбор робота</strong>
             <span class="root-lock">Фиксированный узел</span>
+            <button class="connection-handle" type="button" aria-label="Начать связь от корня"></button>
           </div>
-          <div class="branch-lane round-lane">
-            <div class="branch-heading"><span class="branch-dot"></span><strong>Круглый робот</strong><small>Синяя ветка</small></div>
-            <p>Здесь будут располагаться узлы эволюции круглого робота</p>
-          </div>
-          <div class="branch-lane square-lane">
-            <div class="branch-heading"><span class="branch-dot"></span><strong>Квадратный робот</strong><small>Оранжевая ветка</small></div>
-            <p>Здесь будут располагаться узлы эволюции квадратного робота</p>
-          </div>
+          <div class="branch-caption round-caption"><span class="branch-dot"></span><strong>Круглый робот</strong></div>
+          <div class="branch-caption square-caption"><span class="branch-dot"></span><strong>Квадратный робот</strong></div>
+          <div id="graph-nodes"></div>
         </div>
       </div>
-      <div class="canvas-footnote">Новый граф пока пуст. Начните с добавления узлов в нужную ветку.</div>
+      <div class="canvas-footnote" id="canvas-footnote">Граф пуст. Добавьте пару карточек или условный узел.</div>
     </section>
 
     <aside class="properties-panel" aria-label="Свойства выбранного узла">
@@ -65,12 +64,32 @@
         <span class="panel-eyebrow">ИНСПЕКТОР</span>
         <h2>Свойства</h2>
       </div>
-      <div class="properties-empty">
-        <span class="empty-icon">◇</span>
-        <strong>Ничего не выбрано</strong>
-        <p>Выберите узел на холсте, чтобы посмотреть и изменить его свойства.</p>
+      <div class="properties-content" id="properties-content">
+        <div class="properties-empty">
+          <span class="empty-icon">◇</span>
+          <strong>Ничего не выбрано</strong>
+          <p>Выберите узел на холсте, чтобы посмотреть и изменить его свойства.</p>
+        </div>
       </div>
     </aside>
   </main>
+
+  <dialog class="editor-dialog" id="create-dialog">
+    <form method="dialog" id="create-form">
+      <div class="dialog-heading">
+        <span class="panel-eyebrow">НОВЫЕ УЗЛЫ</span>
+        <h2 id="create-dialog-title">Создать пару карточек</h2>
+      </div>
+      <label for="create-branch">Ветка робота</label>
+      <select id="create-branch" name="branch">
+        <option value="round">Круглый робот</option>
+        <option value="square">Квадратный робот</option>
+      </select>
+      <div class="dialog-actions">
+        <button class="toolbar-button" value="cancel">Отмена</button>
+        <button class="toolbar-button primary-button" id="confirm-create" value="create">Создать</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

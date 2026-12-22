@@ -56,13 +56,13 @@
   versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-41");
   versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
   versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-6");
-  versionedScripts.push("/static/assistant/engine/semantic-message.js?v=semantic-message-task-frame-1");
+  versionedScripts.push("/static/assistant/engine/semantic-message.js?v=semantic-message-2");
   versionedScripts.push("/static/assistant/engine/logic-language.js?v=logic-language-2");
   versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
   versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
   versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-13");
-  versionedScripts.push("/static/assistant/engine/syntax-parser.js?v=semantic-integration-1");
-  versionedScripts.push("/static/assistant/engine/semantic-core.js?v=argument-compatibility-1");
+  versionedScripts.push("/static/assistant/engine/syntax-parser.js?v=active-sentence-parser-2");
+  versionedScripts.push("/static/assistant/engine/semantic-core.js?v=semantic-pipeline-33");
   versionedScripts.push("/static/assistant/engine/intent-dispatcher.js?v=compound-actions-1");
   versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
   versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
@@ -108,9 +108,10 @@
             "semanticMessage", "knowledgeService", "semanticCore", "intentDispatcher",
             "responsePlanner", "factRealizer", "responseRealizer", "conversationalResponseGenerator",
             "utterancePlanner", "syntaxGenerator", "russianGrammar",
-            "morphologyEngine", "gfRglAdapter", "commandExecutor"
+            "morphologyEngine", "syntaxParser", "gfRglAdapter", "commandExecutor"
           ];
           const missingModules = requiredModules.filter(name => !assistant[name]);
+          if (typeof assistant.syntaxParser?.parse !== "function") missingModules.push("syntaxParser.parse");
           if (missingModules.length) {
             throw new Error("Не загружены обязательные модули Комплекса: " + missingModules.join(", "));
           }

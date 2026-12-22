@@ -3,7 +3,7 @@
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const SCHEMA = "knowcraft.semantic-message";
-  const VERSION = 1;
+  const VERSION = 2;
   const MODES = new Set(["information", "conversation", "action", "unknown"]);
 
   function clone(value) {
@@ -30,6 +30,8 @@
     const meaning = objectOrEmpty(input.meaning);
     const context = objectOrEmpty(input.context);
     const resolution = objectOrEmpty(context.resolution);
+    const grammar = objectOrEmpty(input.grammar);
+    const syntax = objectOrEmpty(input.syntax);
     const outcomes = objectOrEmpty(input.outcomes);
     const communication = objectOrEmpty(outcomes.communication);
     const confidence = interpretation.confidence;
@@ -50,6 +52,28 @@
         text: String(source.text ?? ""),
         corrections: clone(arrayOrEmpty(source.corrections)),
         provenance
+      },
+      grammar: {
+        source: nullableText(grammar.source),
+        runtime: nullableText(grammar.runtime),
+        adapterVersion: Number.isFinite(grammar.adapterVersion) ? grammar.adapterVersion : null,
+        coverageLoaded: Boolean(grammar.coverageLoaded)
+      },
+      syntax: {
+        status: ["not-run", "unparsed", "partial", "parsed", "built", "unsupported"].includes(syntax.status)
+          ? syntax.status : "not-run",
+        parser: clone(objectOrEmpty(syntax.parser)),
+        scope: nullableText(syntax.scope),
+        category: nullableText(syntax.category),
+        construction: nullableText(syntax.construction),
+        tree: clone(syntax.tree ?? null),
+        parses: clone(arrayOrEmpty(syntax.parses)),
+        roles: clone(arrayOrEmpty(syntax.roles)),
+        semanticRoles: clone(arrayOrEmpty(syntax.semanticRoles)),
+        unconsumedTokenIndexes: clone(arrayOrEmpty(syntax.unconsumedTokenIndexes)),
+        diagnostics: clone(arrayOrEmpty(syntax.diagnostics)),
+        resolution: clone(syntax.resolution ?? null),
+        details: clone(syntax.details ?? null)
       },
       interpretation: {
         intent: nullableText(interpretation.intent),
@@ -151,6 +175,27 @@
             errors.push("source.provenance." + key + " must be null or a string");
           }
         }
+      }
+    }
+    if (!message.grammar || typeof message.grammar !== "object" || Array.isArray(message.grammar)) {
+      errors.push("grammar must be an object");
+    } else if (message.grammar.adapterVersion !== null && !Number.isFinite(message.grammar.adapterVersion)) {
+      errors.push("grammar.adapterVersion must be null or a finite number");
+    }
+    if (!message.syntax || typeof message.syntax !== "object" || Array.isArray(message.syntax)) {
+      errors.push("syntax must be an object");
+    } else {
+      if (!["not-run", "unparsed", "partial", "parsed", "built", "unsupported"].includes(message.syntax.status)) {
+        errors.push("syntax.status is invalid");
+      }
+      for (const key of ["parses", "roles", "semanticRoles", "unconsumedTokenIndexes", "diagnostics"]) {
+        if (!Array.isArray(message.syntax[key])) errors.push("syntax." + key + " must be an array");
+      }
+      if (!message.syntax.parser || typeof message.syntax.parser !== "object" || Array.isArray(message.syntax.parser)) {
+        errors.push("syntax.parser must be an object");
+      }
+      if (message.syntax.unconsumedTokenIndexes.some(index => !Number.isInteger(index) || index < 0)) {
+        errors.push("syntax.unconsumedTokenIndexes must contain non-negative integers");
       }
     }
     if (!message.interpretation || typeof message.interpretation !== "object") {

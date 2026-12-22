@@ -1,12 +1,11 @@
-// TODO(audit 2026-12-21): Обычные конструкции могут остаться syntax.status=not-built.
-// Отличать отсутствие реализации разбора от непонимания входа. Разрешать морфологические
-// варианты контекстом до объявления смысловой неоднозначности. Дополнить речевые акты.
+// Sentence parsing is a required stage of the corrected-text semantic pipeline.
+// Coverage gaps remain explicit; they must not bypass the parser or become guessed meaning.
 
 (() => {
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 32;
+  const VERSION = 33;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -1082,8 +1081,9 @@
     if (!text.trim()) throw new TypeError("SemanticCore requires corrected text.");
 
     await root.gfRglAdapterReady;
-    if (!root.morphologyEngine || !root.russianGrammar || !root.gfRglAdapter) {
-      throw new Error("SemanticCore grammar dependencies are unavailable.");
+    if (!root.morphologyEngine || !root.russianGrammar || !root.gfRglAdapter
+      || typeof root.syntaxParser?.parse !== "function") {
+      throw new Error("SemanticCore requires morphologyEngine, russianGrammar, gfRglAdapter and syntaxParser.");
     }
 
     await root.morphologyEngine.loadLexicon();
@@ -1593,6 +1593,21 @@
       role: "assistant", timestamp: previousAssistant.timestamp || null,
       topic: previousAssistant.topic || context.topic || null
     }] : [];
+    const syntaxResult = causalClaim ? {
+      status: "built",
+      scope: "explicit-causal-assertion",
+      construction: causalClaim.construction,
+      category: "S",
+      predicate: { lemma: causalClaim.predicateLemma, partOfSpeech: "verb", relation: "causes", mood: "indicative" },
+      arguments: [
+        { role: "cause_event", value: causalClaim.causeEvent, sourceSpan: causalClaim.sourceSpans.cause },
+        { role: "effect_event", value: causalClaim.effectEvent, sourceSpan: causalClaim.sourceSpans.effect }
+      ],
+      requiredArguments: [
+        { role: "cause_event", required: true },
+        { role: "effect_event", required: true }
+      ]
+    } : imperativeSyntax || parsedStructure;
     const semanticMessage = root.semanticMessage?.create ? root.semanticMessage.create({
       id: options.turnId || null,
       source: {
@@ -1604,6 +1619,29 @@
           turnId: options.turnId || null,
           recordedAt: options.receivedAt || null
         }
+      },
+      grammar: {
+        source: root.gfRglAdapter.source,
+        runtime: "native-knowcraft",
+        adapterVersion: root.gfRglAdapter.version,
+        coverageLoaded: Boolean(root.gfRglCoverage)
+      },
+      syntax: {
+        status: syntaxResult.status === "built" ? "built"
+          : ["parsed", "partial", "unparsed"].includes(parsedSyntax?.status) ? parsedSyntax.status : "unsupported",
+        parser: { name: "KnowcraftSyntaxParser", version: parsedSyntax?.version ?? root.syntaxParser?.version ?? null,
+          source: "corrected-text-lexical-lattice" },
+        scope: syntaxResult.scope || "sentence-parser",
+        category: syntaxResult.category || null,
+        construction: syntaxResult.construction || null,
+        tree: syntaxResult.tree || bestParses[0]?.tree || null,
+        parses: Array.isArray(syntaxResult.parses) ? syntaxResult.parses : bestParses,
+        roles: Array.isArray(syntaxResult.roles) ? syntaxResult.roles : syntaxRoles,
+        semanticRoles: Array.isArray(syntaxResult.semanticRoles) ? syntaxResult.semanticRoles : normalizedSemanticRoles,
+        unconsumedTokenIndexes: [...new Set(parses.flatMap(parse => parse.unconsumedTokenIndexes || []))],
+        diagnostics: Array.isArray(syntaxResult.diagnostics) ? syntaxResult.diagnostics : parsedSyntax?.diagnostics || [],
+        resolution: syntaxResult.parseResolution || contextualParseResolution,
+        details: syntaxResult
       },
       interpretation: {
         intent: causalClaim ? "record_knowledge_claim" : contextualIntent.action || null,
@@ -1743,6 +1781,7 @@
       message: semanticMessage,
       grammar: {
         source: root.gfRglAdapter.source,
+        runtime: "native-knowcraft",
         adapterVersion: root.gfRglAdapter.version,
         coverageLoaded: Boolean(root.gfRglCoverage)
       },
@@ -1753,26 +1792,7 @@
         ambiguousTokenCount: tokens.filter(token => token.ambiguous).length,
         tokens
       },
-      syntax: causalClaim ? {
-        status: "built",
-        scope: "explicit-causal-assertion",
-        construction: causalClaim.construction,
-        category: "S",
-        predicate: {
-          lemma: causalClaim.predicateLemma,
-          partOfSpeech: "verb",
-          relation: "causes",
-          mood: "indicative"
-        },
-        arguments: [
-          { role: "cause_event", value: causalClaim.causeEvent, sourceSpan: causalClaim.sourceSpans.cause },
-          { role: "effect_event", value: causalClaim.effectEvent, sourceSpan: causalClaim.sourceSpans.effect }
-        ],
-        requiredArguments: [
-          { role: "cause_event", required: true },
-          { role: "effect_event", required: true }
-        ]
-      } : imperativeSyntax || parsedStructure,
+      syntax: syntaxResult,
       discourse,
       intent: contextualIntent,
       taskResolution,

@@ -508,6 +508,8 @@
   }
 
   function inspect() {
+    const availableConstructors = [...IMPLEMENTED_CONSTRUCTORS].filter(name =>
+      resolveConstructor(name).status === "implemented");
     return Object.freeze({
       schema: "knowcraft.gf-rgl-adapter",
       version: VERSION,
@@ -516,7 +518,9 @@
       runtime: "native-knowcraft",
       constructorMappings: Object.keys(CONSTRUCTOR_MAP).map(resolveConstructor),
       implementedConstructors: [...IMPLEMENTED_CONSTRUCTORS],
-      verifiedConstructors: [...IMPLEMENTED_CONSTRUCTORS],
+      availableConstructors,
+      verifiedConstructors: [],
+      verificationStatus: "not-runtime-exercised",
       modules: Object.keys(MODULES).map(name => ({ name, domains: MODULES[name] }))
     });
   }

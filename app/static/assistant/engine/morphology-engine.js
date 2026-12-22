@@ -1182,8 +1182,8 @@
   }
 
 
-  // Shared input contract for the future syntactic parser. This stage only
-  // supplies token boundaries and lexical readings; it never invents a parse.
+  // Shared input contract for the active sentence parser. This stage supplies
+  // token boundaries and lexical readings; syntaxParser owns sentence parsing.
   function tokenizeForAnalysis(value) {
     const source=String(value||"");
     const pattern=/[а-яёa-z0-9]+(?:[-'][а-яёa-z0-9]+)*|,/giu;
@@ -1237,12 +1237,14 @@
         }))
       }))
     };
-    // A parser can be plugged in later without changing tokenization or the
-    // morphology API. It must consume the lattice and return explicit parses.
+    // Parsing is explicit when requested; never silently downgrade to lexical-only.
     const parser=root.syntaxParser;
     let syntax=null;
-    if(options.parse===true&&typeof parser?.parse==="function"){
-      syntax=await parser.parse(lattice,options);
+    if(options.parse===true){
+      syntax=typeof parser?.parse==="function"
+        ? await parser.parse(lattice,options)
+        : {type:"SyntaxParse",version:1,status:"unparsed",parses:[],
+            diagnostics:["syntax-parser-unavailable"],latticeVersion:lattice.version};
     }
     return {
       type:"SentenceAnalysis",

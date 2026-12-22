@@ -57,6 +57,125 @@ app.include_router(knowledge_graph_router)
 app.include_router(dialogue_router)
 
 
+class EvolutionGraphCreate(BaseModel):
+    name: str = Field(default="Новый граф", min_length=1, max_length=120)
+    graph: dict = Field(default_factory=dict)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Название графа не может быть пустым")
+        return value
+
+
+class EvolutionGraphUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    graph: dict
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Название графа не может быть пустым")
+        return value
+
+
+def _evolution_graph_payload(document):
+    return {
+        "id": document.id,
+        "name": document.name,
+        "graph": json.loads(document.graph_json),
+        "created_at": document.created_at,
+        "updated_at": document.updated_at,
+    }
+
+
+@app.get("/api/evolution-graphs")
+def list_evolution_graphs(db: Session = Depends(get_db)):
+    from .models import EvolutionGraphDocument
+    documents = db.query(EvolutionGraphDocument).order_by(EvolutionGraphDocument.updated_at.desc()).all()
+    return {"graphs": [{
+        "id": item.id,
+        "name": item.name,
+        "created_at": item.created_at,
+        "updated_at": item.updated_at,
+    } for item in documents]}
+
+
+@app.post("/api/evolution-graphs", status_code=201)
+def create_evolution_graph(payload: EvolutionGraphCreate, db: Session = Depends(get_db)):
+    from .models import EvolutionGraphDocument
+    now = datetime.now(timezone.utc).isoformat()
+    document = EvolutionGraphDocument(
+        id=str(uuid.uuid4()),
+        name=payload.name,
+        graph_json=json.dumps(payload.graph, ensure_ascii=False, separators=(",", ":")),
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    return _evolution_graph_payload(document)
+
+
+@app.get("/api/evolution-graphs/{graph_id}")
+def get_evolution_graph(graph_id: str, db: Session = Depends(get_db)):
+    from .models import EvolutionGraphDocument
+    document = db.get(EvolutionGraphDocument, graph_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Граф не найден")
+    return _evolution_graph_payload(document)
+
+
+@app.put("/api/evolution-graphs/{graph_id}")
+def update_evolution_graph(graph_id: str, payload: EvolutionGraphUpdate, db: Session = Depends(get_db)):
+    from .models import EvolutionGraphDocument
+    document = db.get(EvolutionGraphDocument, graph_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Граф не найден")
+    document.name = payload.name
+    document.graph_json = json.dumps(payload.graph, ensure_ascii=False, separators=(",", ":"))
+    document.updated_at = datetime.now(timezone.utc).isoformat()
+    db.commit()
+    db.refresh(document)
+    return _evolution_graph_payload(document)
+
+
+@app.post("/api/evolution-graphs/{graph_id}/copy", status_code=201)
+def copy_evolution_graph(graph_id: str, db: Session = Depends(get_db)):
+    from .models import EvolutionGraphDocument
+    source = db.get(EvolutionGraphDocument, graph_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="Граф не найден")
+    now = datetime.now(timezone.utc).isoformat()
+    document = EvolutionGraphDocument(
+        id=str(uuid.uuid4()),
+        name=f"{source.name} — копия",
+        graph_json=source.graph_json,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    return _evolution_graph_payload(document)
+
+
+@app.delete("/api/evolution-graphs/{graph_id}", status_code=204)
+def delete_evolution_graph(graph_id: str, db: Session = Depends(get_db)):
+    from .models import EvolutionGraphDocument
+    document = db.get(EvolutionGraphDocument, graph_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Граф не найден")
+    db.delete(document)
+    db.commit()
+    return Response(status_code=204)
+
+
 class SkillProgressUpdate(BaseModel):
     level: int = Field(ge=1)
     current_xp: int = Field(ge=0)

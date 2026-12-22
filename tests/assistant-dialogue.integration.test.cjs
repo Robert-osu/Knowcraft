@@ -168,6 +168,29 @@ test("Комплекс проводит последовательный диа�
   await root.gfRglAdapterReady;
   await root.conversationMemory.ready;
 
+  // An inference without provenance must not be promoted into a hypothesis
+  // in either the epistemic assessment or the constructed thought.
+  const unsupportedInference = root.responsePlanner.plan({
+    knowledgeEvidence: { decision: "answer", reason: "locally-supported", confidence: 1 },
+    knowledgeAnswer: {
+      text: "Результат получен.",
+      factProvenance: ["fact-known"],
+      knownParts: 1,
+      unknownParts: 0,
+      answerPlan: {
+        hypotheses: [{
+          text: "Это могло произойти из-за сбоя.",
+          inferenceType: "abductive",
+          basisFactIds: ["fact-not-in-provenance"]
+        }]
+      }
+    }
+  });
+  assert.equal(unsupportedInference.epistemicAssessment.validHypothesisCount, 0);
+  assert.equal(unsupportedInference.answerText, "Результат получен.",
+    "гипотеза без фактов-оснований не должна менять уверенность формулировки");
+
+
   // Observe real retrieval results without replacing the production service.
   // Its frozen own methods are non-writable, so an object inheriting from it
   // cannot shadow findAnswer. Build a separate delegating facade instead.

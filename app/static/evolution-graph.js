@@ -611,7 +611,7 @@ import {
 
   function renderLibrary() {
     const node = activeLibraryNode();
-    if (!node || !libraryData) return;
+    if (!node || !getLibraryData()) return;
     $("library-branch-label").textContent = `Ветка: ${BRANCHES[node.branch].label}. Общие карточки можно использовать по одному разу в каждой ветке.`;
     for (const tab of document.querySelectorAll("[data-library-collection]")) {
       tab.classList.toggle("is-active", tab.dataset.libraryCollection === activeCollection);

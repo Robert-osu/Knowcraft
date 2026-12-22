@@ -638,13 +638,6 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
   });
 
 
-  const discourseHandler = root.createDiscourseHandler({
-    root,
-    turnController,
-    respond,
-    updateDiagnostic
-  });
-
   const knowledgeResponseHandler = root.createKnowledgeResponseHandler({
     root,
     window,
@@ -656,6 +649,14 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     buildArgumentationThreadId,
     rememberAnswer,
     verificationDialogue
+  });
+
+  const discourseHandler = root.createDiscourseHandler({
+    root,
+    turnController,
+    respond,
+    updateDiagnostic,
+    executeKnowledgeGapResearch: knowledgeResponseHandler.executeKnowledgeGapResearch
   });
 
   const argumentationThreadIds = new Map();

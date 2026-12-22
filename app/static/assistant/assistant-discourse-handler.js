@@ -6,7 +6,8 @@
     root,
     turnController,
     respond,
-    updateDiagnostic
+    updateDiagnostic,
+    executeKnowledgeGapResearch
   }) {
     async function handleSemanticDiscourseResponse(analysis, detail = {}) {
       const activeRequestId = detail.requestId ?? turnController.getRequestId();
@@ -35,37 +36,8 @@
         if (dialogueFallback?.argumentation?.researchPlan?.length
           && root.knowledgeService?.executeAlternativeResearchPlan) {
           try {
-            dialogueFallback.researchExecution = await root.knowledgeService.executeAlternativeResearchPlan(
-              dialogueFallback.argumentation
-            );
+            await executeKnowledgeGapResearch(dialogueFallback);
             if (!turnController.isCurrent(activeRequestId)) return;
-            const execution = dialogueFallback.researchExecution;
-            const explicitLinks = (execution.assessments || []).filter(item =>
-              item.supportFactIds.length || item.refutationFactIds.length
-            ).length;
-            const sourceReviews = execution.sourceReviews || [];
-            const explicitContradictions = (execution.retrievedPolarityContradictions || []).length;
-            const documentedDependencyPairs = (execution.sourceLineageGraph?.comparisons || [])
-              .filter(item => item.relationship === "documented-dependency").length;
-            const sourceConflicts = sourceReviews.filter(item =>
-              item.conflict?.status !== "no-reviewed-cross-stance-conflict-found"
-              && item.acceptedEvidenceRecordCount > 0
-            ).length;
-            const methodGaps = sourceReviews.reduce((sum, item) =>
-              sum + Number(item.methodQuality?.missingMethodCount || 0)
-                + Number(item.methodQuality?.missingReproducibilityCount || 0), 0);
-            const distinctOrigins = sourceReviews.filter(item =>
-              item.sourceIndependence?.status === "multiple-declared-origins-independence-unverified"
-            ).length;
-            dialogueFallback.researchSummary = {
-              queryCount: execution.queryCount || 0,
-              explicitEvidenceLinkCount: explicitLinks,
-              explicitContradictionCount: explicitContradictions,
-              sourceConflictCount: sourceConflicts,
-              methodGapCount: methodGaps,
-              distinctDeclaredOriginCount: distinctOrigins,
-              documentedDependencyPairCount: documentedDependencyPairs
-            };
           } catch (error) {
             console.warn("[Knowcraft dialogue] Alternative research unavailable:", error);
             dialogueFallback.researchExecution = { attempted: false, error: String(error?.message || error) };

@@ -11,8 +11,6 @@
     monotonicNow,
     recordStageTiming,
     buildArgumentationThreadId,
-    isLiveViewCountQuestion,
-    buildUnverifiedCandidate,
     rememberAnswer,
     verificationDialogue
   }) {
@@ -89,6 +87,41 @@
         responseDecision: "no-realization"
       });
       return true;
+    }
+
+
+    async function executeKnowledgeGapResearch(gap) {
+      const execution = await root.knowledgeService.executeAlternativeResearchPlan(
+        gap.argumentation
+      );
+      gap.researchExecution = execution;
+      const explicitLinks = (execution.assessments || []).filter(item =>
+        item.supportFactIds.length || item.refutationFactIds.length
+      ).length;
+      const sourceReviews = execution.sourceReviews || [];
+      const explicitContradictions = (execution.retrievedPolarityContradictions || []).length;
+      const documentedDependencyPairs = (execution.sourceLineageGraph?.comparisons || [])
+        .filter(item => item.relationship === "documented-dependency").length;
+      const sourceConflicts = sourceReviews.filter(item =>
+        item.conflict?.status !== "no-reviewed-cross-stance-conflict-found"
+        && item.acceptedEvidenceRecordCount > 0
+      ).length;
+      const methodGaps = sourceReviews.reduce((sum, item) =>
+        sum + Number(item.methodQuality?.missingMethodCount || 0)
+          + Number(item.methodQuality?.missingReproducibilityCount || 0), 0);
+      const distinctOrigins = sourceReviews.filter(item =>
+        item.sourceIndependence?.status === "multiple-declared-origins-independence-unverified"
+      ).length;
+      gap.researchSummary = {
+        queryCount: execution.queryCount || 0,
+        explicitEvidenceLinkCount: explicitLinks,
+        explicitContradictionCount: explicitContradictions,
+        sourceConflictCount: sourceConflicts,
+        methodGapCount: methodGaps,
+        distinctDeclaredOriginCount: distinctOrigins,
+        documentedDependencyPairCount: documentedDependencyPairs
+      };
+      return gap;
     }
 
     async function handleSemanticKnowledgeQuestion(analysis, detail = {}) {
@@ -433,37 +466,8 @@
         if (conversationalGap?.argumentation?.researchPlan?.length
           && root.knowledgeService?.executeAlternativeResearchPlan) {
           try {
-            conversationalGap.researchExecution = await root.knowledgeService.executeAlternativeResearchPlan(
-              conversationalGap.argumentation
-            );
+            await executeKnowledgeGapResearch(conversationalGap);
             if (!isCurrent()) return;
-            const execution = conversationalGap.researchExecution;
-            const explicitLinks = (execution.assessments || []).filter(item =>
-              item.supportFactIds.length || item.refutationFactIds.length
-            ).length;
-            const sourceReviews = execution.sourceReviews || [];
-            const explicitContradictions = (execution.retrievedPolarityContradictions || []).length;
-            const documentedDependencyPairs = (execution.sourceLineageGraph?.comparisons || [])
-              .filter(item => item.relationship === "documented-dependency").length;
-            const sourceConflicts = sourceReviews.filter(item =>
-              item.conflict?.status !== "no-reviewed-cross-stance-conflict-found"
-              && item.acceptedEvidenceRecordCount > 0
-            ).length;
-            const methodGaps = sourceReviews.reduce((sum, item) =>
-              sum + Number(item.methodQuality?.missingMethodCount || 0)
-                + Number(item.methodQuality?.missingReproducibilityCount || 0), 0);
-            const distinctOrigins = sourceReviews.filter(item =>
-              item.sourceIndependence?.status === "multiple-declared-origins-independence-unverified"
-            ).length;
-            conversationalGap.researchSummary = {
-              queryCount: execution.queryCount || 0,
-              explicitEvidenceLinkCount: explicitLinks,
-              explicitContradictionCount: explicitContradictions,
-              sourceConflictCount: sourceConflicts,
-              methodGapCount: methodGaps,
-              distinctDeclaredOriginCount: distinctOrigins,
-              documentedDependencyPairCount: documentedDependencyPairs
-            };
           } catch (error) {
             console.warn("[Knowcraft knowledge gap] Alternative research unavailable:", error);
             conversationalGap.researchExecution = { attempted: false, error: String(error?.message || error) };
@@ -508,6 +512,10 @@
       await verificationDialogue.offerNextVerificationPrompt(result);
     }
 
-    return Object.freeze({ handleSemanticKnowledgeQuestion, handlePendingUnverifiedReply });
+    return Object.freeze({
+      handleSemanticKnowledgeQuestion,
+      handlePendingUnverifiedReply,
+      executeKnowledgeGapResearch
+    });
   };
 })();

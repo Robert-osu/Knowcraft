@@ -237,3 +237,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Реализация communicative plans
 
 `engine/utterance-communicative-realizer.js` проверяет grounding/proof coverage, epistemic limits и порядок discourse segments, затем реализует propositions и lexical interjections. Он не исполняет действия и не допускает частичную реплику, если при ней потерялись бы hypotheses/conflicts.
+
+
+## Ядро sentence parsing
+
+`engine/syntax-sentence-parser.js` строит синтаксические альтернативы из готового LexicalLattice: NP candidates, wh constructions, finite verbs, agreement и valency frames. Он не исправляет текст, не определяет intent и не выполняет команды.

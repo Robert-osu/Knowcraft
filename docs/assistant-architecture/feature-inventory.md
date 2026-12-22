@@ -617,3 +617,15 @@
 | Proposition realization | тот же модуль | Вызов typed proposition/source-text realizers с сохранением validation metadata |
 | Interjection realization | тот же модуль | Проверка lexical interjection forms и GF/RGL UttInterj construction |
 | Совместимость | `engine/utterance-planner` | Сохраняет realizeCommunicativePlan API и output generationMethod/validation |
+
+
+### IN-30 — ядро sentence parsing
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Lexical candidate sets | `engine/syntax-sentence-parser` | Использование готового LexicalLattice без повторной токенизации или коррекции |
+| NP candidates | тот же модуль | Построение subject/object candidates через phrase builder |
+| Wh questions | тот же модуль | Передача специальных wh constructions специализированному question parser |
+| Subject/VP combinations | тот же модуль | Сопоставление finite verb readings, agreement и valency frames |
+| Parse ranking | тот же модуль | Сохранение нескольких лучших альтернатив, score, roles и token coverage |
+| Совместимость | `engine/syntax-parser` | Сохраняет parseSingle и публичный syntaxParser.parse contract |

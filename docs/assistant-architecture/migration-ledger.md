@@ -746,3 +746,17 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки rejection при недоказанном grounding и успешной lexical interjection realization; browser runtime/executor не запускались.
 - Общий процент переноса не назначается: выделение communicative realizer не измеряет полноту генерации естественного языка.
+
+
+## Package C.50 — ядро sentence parsing
+
+**Статус:** построение и ранжирование полных/частичных sentence parses выделено в `syntax-sentence-parser.js`.
+
+- Перенесены проверка LexicalLattice, candidate sets, noun phrase candidates и передача wh questions специализированному question parser.
+- Перенесено построение subject + finite verb + valency frame combinations с agreement scoring и синтаксическими constructors.
+- Перенесены parse alternatives, stable IDs, semantic roles, consumed/unconsumed token indexes, coverage, score и parsed/partial/unparsed status.
+- Зависимости на phrase builder, question parser, morphology, grammar и surface realization передаются явно; corrected-text lattice остаётся единственным входом.
+- `syntax-parser` остаётся фасадом и передаёт parseSingle в syntax clause parser; API и diagnostics сохраняются.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверка полного S-V parse с synthetic subject и сохранением ролей/coverage; browser runtime не проверялся.
+- Общий процент переноса не назначается: выделение sentence parser не измеряет полноту синтаксического покрытия.

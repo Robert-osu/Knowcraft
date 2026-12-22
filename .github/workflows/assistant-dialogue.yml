@@ -1,0 +1,36 @@
+name: Assistant dialogue integration
+
+on:
+  push:
+    paths:
+      - "app/static/assistant/**"
+      - "app/static/assistant.js"
+      - "tests/assistant-dialogue.integration.test.cjs"
+      - ".github/workflows/assistant-dialogue.yml"
+  pull_request:
+    paths:
+      - "app/static/assistant/**"
+      - "app/static/assistant.js"
+      - "tests/assistant-dialogue.integration.test.cjs"
+      - ".github/workflows/assistant-dialogue.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assistant-dialogue-integration:
+    name: Full assistant dialogue pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run assistant dialogue integration
+        run: node --test tests/assistant-dialogue.integration.test.cjs

@@ -4,10 +4,59 @@
 
   // Verb frames, valency-driven constructors and slash/complement operations.
   // Shared grammar primitives and the VP constructor are injected by the owner.
+  const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=10";
+
   root.createRussianGrammarVerbs = function createRussianGrammarVerbs({
     node, normalize, normalizeFeatures, validCase, resolveClauseRelation,
-    loadValencyLexicon, mkVP
+    mkVP, CASES
   }) {
+      let valencyPromise = null;
+
+      async function loadValencyLexicon() {
+        if (!valencyPromise) {
+          valencyPromise = fetch(VALENCY_URL, { credentials: "same-origin", cache: "force-cache" })
+            .then(async response => {
+              if (!response.ok) throw new Error("Russian verb valency lexicon unavailable: " + response.status);
+              const data = await response.json();
+              if (data?.schema !== "knowcraft.russian-verb-valency" || !Array.isArray(data.verbs)) {
+                throw new Error("Invalid Russian verb valency lexicon.");
+              }
+              const verbs = new Map();
+              for (const entry of data.verbs) {
+                const frameTypes = { V: [], V2: ["NP"], V3: ["NP", "NP"], VV: ["VP"], VS: ["S"], VQ: ["QS"], VA: ["AP"], V2V: ["NP", "VP"], V2S: ["NP", "S"], V2Q: ["NP", "QS"], V2A: ["NP", "AP"] };
+                if (!entry?.lemma || !Object.prototype.hasOwnProperty.call(frameTypes, entry.category)
+                  || !["imperfective","perfective"].includes(entry.aspect)) continue;
+                const expectedTypes = frameTypes[entry.category];
+                const complements = Array.isArray(entry.complements) ? entry.complements : [];
+                if (complements.length !== expectedTypes.length) continue;
+                const invalidFrame = complements.some((item, index) => {
+                  const expectedType = expectedTypes[index];
+                  if (expectedType === "NP") return !CASES.has(item.case)
+                    || (item.preposition && typeof item.preposition !== "string");
+                  if (item.category !== expectedType) return true;
+                  if (item.preposition && typeof item.preposition !== "string") return true;
+                  return item.case != null && !CASES.has(item.case);
+                });
+                if (invalidFrame) continue;
+                const key = normalize(entry.lemma);
+                if (!verbs.has(key)) verbs.set(key, Object.freeze({
+                  ...entry,
+                  lemma: key,
+                  complements: Object.freeze(complements.map((item, index) => Object.freeze({
+                    ...item, category: item.category || expectedTypes[index]
+                  })))
+                }));
+              }
+              return { data, verbs };
+            })
+            .catch(error => {
+              valencyPromise = null;
+              throw error;
+            });
+        }
+        return valencyPromise;
+      }
+
       function mkV(lemma, options = {}) {
         if (!lemma) return null;
         const features = normalizeFeatures({
@@ -217,6 +266,7 @@
       }
 
     return Object.freeze({
+      loadValencyLexicon,
       mkV,
       mkVV,
       mkVS,

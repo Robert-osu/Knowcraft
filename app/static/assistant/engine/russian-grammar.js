@@ -2,11 +2,9 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=10";
   const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional", "vocative"]);
   const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "GN", "SN", "LN", "Det", "Quant", "Predet", "Num", "Card", "ACard", "Ord", "DAP", "Numeral", "Digits", "Decimal", "Digit", "Sub10", "Sub100", "Sub1000", "Sub1000000", "Sub1000000000", "Sub1000000000000", "Dig", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "ClSlash", "SSlash", "Imp", "S", "IP", "IAdv", "IComp", "IDet", "IQuant", "QVP", "RP", "RCl", "QCl", "QS", "Conj", "DConj", "ConjVP", "ConjS", "ConjRS", "ListS", "ListRS", "ListAdv", "ListAdV", "ListIAdv", "ListNP", "ListAP", "ListCN", "ListDAP", "Tense", "Ant", "Temp", "Pol", "Utt", "PConj", "Voc", "Phr", "Text", "AP", "AdvCl", "Participle", "Gerund", "AdA", "AdN", "CAdv", "Subj", "Interj"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
-  let valencyPromise = null;
 
   function node(category, fields = {}) {
     if (!CATEGORIES.has(category)) throw new TypeError("Unknown Russian grammar category: " + category);
@@ -66,58 +64,6 @@
     }
     return Object.freeze(merged);
   }
-
-  async function loadValencyLexicon() {
-    if (!valencyPromise) {
-      valencyPromise = fetch(VALENCY_URL, { credentials: "same-origin", cache: "force-cache" })
-        .then(async response => {
-          if (!response.ok) throw new Error("Russian verb valency lexicon unavailable: " + response.status);
-          const data = await response.json();
-          if (data?.schema !== "knowcraft.russian-verb-valency" || !Array.isArray(data.verbs)) {
-            throw new Error("Invalid Russian verb valency lexicon.");
-          }
-          const verbs = new Map();
-          for (const entry of data.verbs) {
-            const frameTypes = { V: [], V2: ["NP"], V3: ["NP", "NP"], VV: ["VP"], VS: ["S"], VQ: ["QS"], VA: ["AP"], V2V: ["NP", "VP"], V2S: ["NP", "S"], V2Q: ["NP", "QS"], V2A: ["NP", "AP"] };
-            if (!entry?.lemma || !Object.prototype.hasOwnProperty.call(frameTypes, entry.category)
-              || !["imperfective","perfective"].includes(entry.aspect)) continue;
-            const expectedTypes = frameTypes[entry.category];
-            const complements = Array.isArray(entry.complements) ? entry.complements : [];
-            if (complements.length !== expectedTypes.length) continue;
-            const invalidFrame = complements.some((item, index) => {
-              const expectedType = expectedTypes[index];
-              if (expectedType === "NP") return !CASES.has(item.case)
-                || (item.preposition && typeof item.preposition !== "string");
-              if (item.category !== expectedType) return true;
-              if (item.preposition && typeof item.preposition !== "string") return true;
-              return item.case != null && !CASES.has(item.case);
-            });
-            if (invalidFrame) continue;
-            const key = normalize(entry.lemma);
-            if (!verbs.has(key)) verbs.set(key, Object.freeze({
-              ...entry,
-              lemma: key,
-              complements: Object.freeze(complements.map((item, index) => Object.freeze({
-                ...item, category: item.category || expectedTypes[index]
-              })))
-            }));
-          }
-          return { data, verbs };
-        })
-        .catch(error => {
-          valencyPromise = null;
-          throw error;
-        });
-    }
-    return valencyPromise;
-  }
-
-
-
-
-
-
-
 
   const grammarNumerals = root.createRussianGrammarNumerals({ node });
   const {
@@ -193,11 +139,10 @@
 
 
   const grammarVerbs = root.createRussianGrammarVerbs({
-    node, normalize, normalizeFeatures, validCase, resolveClauseRelation,
-    loadValencyLexicon, mkVP
+    node, normalize, normalizeFeatures, validCase, resolveClauseRelation, mkVP, CASES
   });
   const {
-    mkV, mkVV, mkVS, mkVerbComplementType, mkModalVP, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkVQ, mkV2Q, insertSlashComplement, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkVA, mkV2V, mkV2S, mkV2A, mkV2, mkV3, getVerb
+    loadValencyLexicon, mkV, mkVV, mkVS, mkVerbComplementType, mkModalVP, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkVQ, mkV2Q, insertSlashComplement, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkVA, mkV2V, mkV2S, mkV2A, mkV2, mkV3, getVerb
   } = grammarVerbs;
 
   const russianSentenceConstructions = root.createRussianSentenceConstructions({

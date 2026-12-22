@@ -204,7 +204,7 @@ test("Комплекс проводит последовательный диа�
   assert.equal(assistantContentPlan.content.thought.parts.length, 1);
   assert.deepEqual(
     JSON.parse(JSON.stringify(assistantContentPlan.content.thought.parts[0].factIds)),
-    assistantContentPlan.content.atomicFactIds
+    JSON.parse(JSON.stringify(assistantContentPlan.content.atomicFactIds))
   );
   const atomicPartRealizations = await Promise.all(
     assistantContentPlan.content.thought.parts.map(part =>

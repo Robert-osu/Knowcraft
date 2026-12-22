@@ -1201,14 +1201,18 @@
             knowledgeDecision: "unverified-disclosure-realization-failed",
             knowledgeEvidenceReason: "dialogue-claim-provenance-or-realization-invalid"
           });
-          respond(root.factRealizer?.buildKnowledgeGapAnswer(pending.question)
-            || "Не удалось безопасно восстановить это утверждение из истории.");
+          updateDiagnostic({
+            responseDecision: "no-realization",
+            responseDecisionReason: "unverified-dialogue-claim-could-not-be-safely-reconstructed"
+          });
           return true;
         }
       }
       if (!answer) {
-        respond(root.factRealizer?.buildKnowledgeGapAnswer(pending.question)
-          || "Не удалось восстановить сохранённое утверждение.");
+        updateDiagnostic({
+          responseDecision: "no-realization",
+          responseDecisionReason: "stored-dialogue-claim-could-not-be-reconstructed"
+        });
         return true;
       }
       updateDiagnostic({
@@ -1222,15 +1226,13 @@
       respond(answer, { topic: pending.topic });
       return true;
     }
-    const answer = "Хорошо, не буду выдавать неподтверждённые сведения. Если захочешь, мы сможем отдельно проверить их по исходному коду.";
     updateDiagnostic({
-      stage: "answered",
+      stage: "unverified-disclosure-declined",
       knowledgeDecision: "unverified-declined",
       knowledgeEvidenceReason: "user-declined-unverified-disclosure",
       pendingUnverifiedEntryId: pending.entryId,
-      answer
+      responseDecision: "no-realization"
     });
-    respond(answer);
     return true;
   }
 

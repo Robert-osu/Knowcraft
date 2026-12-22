@@ -21,7 +21,7 @@
 | Языковая основа | Лексика, морфология, грамматические структуры и их реализация | `morphology-engine`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `grammar/russian-coordination`, `grammar/russian-interrogative-relative`, `russian-grammar`, `syntax-parser`, `syntax-generator` |
 | Семантика | Разбор исправленного текста, смысловые роли, SemanticMessage и намерение | `semantic-core`, `semantic-message` |
 | Маршрутизация и выполнение | Выбор зарегистрированного обработчика и исполнение игрового действия | `intent-dispatcher`, `command-executor`, `assistant-action-bindings` |
-| Знания и рассуждение | Онтология, схема знаний, поиск, вывод и происхождение свидетельств | `ontology-loader`, `knowledge-schema`, `knowledge-service`, `knowledge-logic`, `fact-inference`, `logic-engine` |
+| Знания и рассуждение | Онтология, схема знаний, поиск, вывод и происхождение свидетельств | `ontology-loader`, `knowledge-schema`, `knowledge-service`, `knowledge-logic`, `knowledge-graph-reasoning`, `fact-inference`, `logic-engine` |
 | Диалог и планирование | Память, контекст, планирование содержания и речевого высказывания | `conversation-memory`, `dialogue-knowledge`, `utterance-planner`, `communicative-content-planner` |
 | Ответ | Планирование и языковая реализация ответа | `response-planner`, `fact-realizer`, `response-realizer`, `conversational-response-generator` |
 | Runtime и координация | Жизненный цикл запроса, обработчики и общая сессия | `assistant-conversation-turn-runtime`, `assistant-session-coordinator` |
@@ -92,3 +92,8 @@
 ## Логическое ядро работы со знаниями
 
 `engine/knowledge-logic.js` отвечает за логический разбор составных вопросов, построение и оценку доказательных деревьев, извлечение идентификаторов фактов и применение подтверждённых правил к найденным данным. Он получает операции поиска и реализации через явные зависимости от `knowledge-service`; не владеет базой знаний и не меняет происхождение фактов. Гипотезы остаются гипотезами до отдельной проверки.
+
+
+## Поиск и рассуждение по графу знаний
+
+engine/knowledge-graph-reasoning.js владеет запросом графа, объединением результатов, обходом отношений, выбором релевантных фактов и построением типизированного плана ответа. Он не является хранилищем знаний и не меняет статус или происхождение фактов. Логический модуль использует его операции выбора фактов и реализации отношений; итоговая языковая реализация остаётся в отдельных слоях ответа.

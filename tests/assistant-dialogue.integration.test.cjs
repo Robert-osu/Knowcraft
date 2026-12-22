@@ -423,6 +423,20 @@ test("Комплекс проводит последовательный диа�
       "semantic-core должен получить только исправленный текст");
     assert.ok(parserCalls > previousParserCalls,
       "каждая реплика должна пройти настоящий синтаксический парсер");
+    const latestRetrieval = retrievalResults.at(-1);
+    const directFactAnswerProbe = latestRetrieval?.entry
+      ? await root.factRealizer.buildFactAnswer(text, latestRetrieval.entry, latestRetrieval)
+      : null;
+    const simpleRelationProbe = await root.utterancePlanner.realizeRelation({
+      predicate: "is_a", subject: { text: "Я" },
+      object: { text: "виртуальный помощник", grammaticalCase: "nominative" },
+      punctuation: "."
+    });
+    const fullRelationProbe = await root.utterancePlanner.realizeRelation({
+      predicate: "is_a", subject: { text: "Я" },
+      object: { text: "виртуальный помощник проекта Knowcraft", grammaticalCase: "nominative" },
+      punctuation: "."
+    });
     assert.equal(responses.length, previousResponseCount + 1,
       "на каждую реплику должен приходиться один ответ Комплекса; диагностика: "
         + root.getDiagnosticReport() + "; retrieval: " + JSON.stringify({
@@ -435,7 +449,10 @@ test("Комплекс проводит последовательный диа�
             generationMethod: retrievalResults.at(-1).knowledgeAnswer.generationMethod,
             answerPlan: retrievalResults.at(-1).knowledgeAnswer.answerPlan
           } : null,
-          intent: semanticAnalyses.at(-1)?.intent || null
+          intent: semanticAnalyses.at(-1)?.intent || null,
+          directFactAnswerProbe,
+          simpleRelationProbe,
+          fullRelationProbe
         }));
     assert.equal(completionIds.at(-1), expectedRequestId);
     assert.ok(responses.at(-1).trim().length > 0);

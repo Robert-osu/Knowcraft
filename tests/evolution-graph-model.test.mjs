@@ -106,3 +106,16 @@ test("the root cannot be removed and edges can be removed separately", () => {
   assert.equal(removeEdge(graph, ROOT_NODE_ID, "round-a"), true);
   assert.equal(graph.nodes.length, 4);
 });
+
+
+test("level calculation terminates safely for a cyclic imported graph", () => {
+  const graph = fixture();
+  graph.edges.push(
+    { from: ROOT_NODE_ID, to: "round-a" },
+    { from: "round-a", to: "round-b" },
+    { from: "round-b", to: "round-a" },
+  );
+  const levels = getNodeLevels(graph);
+  assert.equal(levels.get("round-a"), null);
+  assert.equal(levels.get("round-b"), null);
+});

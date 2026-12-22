@@ -8,7 +8,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const knowledgeUrl = "/static/assistant/knowledge/knowledge-base.json?v=structured-facts-2";
   const skillDefinitionsUrl = "/static/worlds/2d/evolution/shared/skills.json";
-  const relationSemanticsUrl = "/static/assistant/knowledge/relation-semantics.json?v=9";
+  const relationSemanticsUrl = "/static/assistant/knowledge/relation-semantics.json?v=10";
   let knowledgePromise = null;
   let skillDefinitionsPromise = null;
   let relationSemanticsPromise = null;
@@ -3402,6 +3402,52 @@
     if (plan.type === "verified-entry") {
       if (result.entry?.verification?.status !== "verified"
         || result.entry.id !== plan.sourceEntryId) return null;
+      const atomicFactIds = [...new Set(
+        communicativePlan?.content?.atomicFactIds || []
+      )];
+      if (atomicFactIds.length) {
+        const allowedFactIds = new Set([
+          ...(result.entry.atomicFacts || []).map(fact =>
+            result.entry.id + ":atomicFacts:" + fact.id
+          ),
+          ...(result.entry.facts?.name ? [result.entry.id + ":facts:name"] : [])
+        ]);
+        const thought = communicativePlan.content?.thought;
+        const parts = Array.isArray(thought?.parts) ? thought.parts : [];
+        const expectedPartFactIds = [...new Set(parts.flatMap(part =>
+          Array.isArray(part.factIds) ? part.factIds : []
+        ))];
+        if (thought?.status !== "fact-grounded"
+          || !parts.length
+          || parts.some(part => part.epistemicStatus !== "verified"
+            || !part.proposition?.factId
+            || !part.factIds?.includes(part.proposition.factId))
+          || atomicFactIds.some(id => !allowedFactIds.has(id))
+          || expectedPartFactIds.length !== atomicFactIds.length
+          || atomicFactIds.some(id => !expectedPartFactIds.includes(id))
+          || atomicFactIds.some(id => !communicativePlan.grounding?.factIds?.includes(id))
+          || communicativePlan.grounding?.status !== "verified"
+          || communicativePlan.contextPolicy?.mayPresentAsFact !== true) return null;
+        const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
+        const realizedFactIds = [...new Set(realized?.validation?.factIds || [])];
+        if (!realized?.text
+          || realized.validation?.status !== "typed-syntax-realized"
+          || realizedFactIds.length !== atomicFactIds.length
+          || atomicFactIds.some(id => !realizedFactIds.includes(id))) return null;
+        return {
+          ...realized,
+          generated: true,
+          generationMethod: "post-plan-gf-rgl-verified-atomic-fact-realization",
+          questionType: answer.questionType || "verified-atomic-facts",
+          factProvenance: atomicFactIds,
+          answerPlan: { ...plan, deferredRealization: false },
+          validation: {
+            status: "verified",
+            reason: "typed-atomic-propositions-realized-from-verified-entry",
+            checkedAssertions: atomicFactIds.length
+          }
+        };
+      }
       const realized = await buildFactAnswer(question, result.entry, knowledge);
       if (!realized?.text) return null;
       const validation = validateGeneratedAnswer(realized, knowledge, result.entry);

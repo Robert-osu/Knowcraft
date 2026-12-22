@@ -312,6 +312,11 @@ test("Комплекс проводит последовательный диа�
   assert.ok(hypothesisOnlyThought.content.thought.premises.every(item =>
     item.epistemicStatus === "verified"),
   "посылки гипотезы должны сохранять собственный подтверждённый статус");
+  const rulePremise = hypothesisOnlyThought.content.thought.premises
+    .find(item => item.factId === "rule-1");
+  assert.equal(rulePremise.sourceChannel, "preloaded-knowledge");
+  assert.equal(rulePremise.sourceType, "verified-rule");
+  assert.equal(rulePremise.sourceId, "rule-1");
 
   const nestedProofThought = root.communicativeContentPlanner.planKnowledgeResponse({
     source: { text: "Объясни связь." },

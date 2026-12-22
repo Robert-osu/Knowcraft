@@ -497,14 +497,7 @@
           dialogueFallback.researchExecution = { attempted: false, error: String(error?.message || error) };
         }
       }
-      if (dialogueFallback?.text) {
-        realized = {
-          text: dialogueFallback.text,
-          generated: true,
-          generationMethod: "contextual-dialogue-gap-strategy",
-          strategy: dialogueFallback.strategy
-        };
-      }
+
     }
     if (activeRequestId !== requestId) return;
     updateDiagnostic({
@@ -536,7 +529,7 @@
       respond(realized.text);
       return;
     }
-    respond("Я распознала коммуникативное намерение, но пока не могу построить для него грамматическую реализацию.");
+    // No canned substitute when the language planner cannot realize the act.
   }
 
   async function handleSemanticKnowledgeQuestion(analysis, detail = {}) {
@@ -947,12 +940,8 @@
         knowledgeGapRetrievedPolarityContradictions: conversationalGap?.researchExecution?.retrievedPolarityContradictions || [],
         knowledgeGapSourceLineageGraph: conversationalGap?.researchExecution?.sourceLineageGraph || null
       });
-      respond(conversationalGap?.text
-        || root.factRealizer?.buildKnowledgeGapAnswer(correctedText)
-        || "Я пока не нашла подтверждённых сведений, чтобы ответить на этот вопрос.", {
-          act: conversationalGap ? "question" : "answer",
-          topic: dialogueContext.topic || "knowledge-gap"
-        });
+      // A knowledge gap is diagnostic state, not a prewritten reply.
+      // Do not substitute a template when no grounded utterance was realized.
       return;
     }
 

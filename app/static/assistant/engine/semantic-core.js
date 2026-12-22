@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 25;
+  const VERSION = 26;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -1223,16 +1223,19 @@
             correctedText: text
           }
         }]
-      } : {},
+      } : { unresolved: [
+        ...semanticAmbiguities,
+        ...unresolvedReferences.map(item => ({ type: "dialogue-reference", ...item }))
+      ] },
       context: {
         topic: context.topic || null,
         relatedTurns,
         unresolvedReferences,
         resolution: {
-          status: unresolvedReferences.length ? "ambiguous" : reference ? "resolved" : markerAct ? "contextual" : "none",
-          strategy: reference || unresolvedReferences.length ? "dialogue-memory" : markerAct ? "discourse-marker" : null,
+          status: unresolvedReferences.length || semanticAmbiguities.length ? "ambiguous" : reference ? "resolved" : markerAct ? "contextual" : "none",
+          strategy: semanticAmbiguities.length ? "competing-syntactic-parses" : reference || unresolvedReferences.length ? "dialogue-memory" : markerAct ? "discourse-marker" : null,
           references: reference ? [reference] : [],
-          unresolved: unresolvedReferences
+          unresolved: [...semanticAmbiguities, ...unresolvedReferences]
         }
       },
       references: reference ? [reference] : [],

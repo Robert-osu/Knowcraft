@@ -775,3 +775,17 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверка primary query, dedup/research trace и нулевого marginal gain; browser/backend не проверялись.
 - Общий процент переноса не назначается: выделение retrieval не измеряет полноту graph coverage.
+
+
+## Package C.52 — question intent и отбор graph facts
+
+**Статус:** семантическое определение типа вопроса и ранжирование graph facts выделены в `knowledge-graph-question-intent.js`.
+
+- Перенесены normalization, локальное кеширование question intent prototype embeddings и вычисление dot products.
+- Перенесены intent score/margin, ambiguous candidate state и exact-phrase fallback только для degraded embedding path.
+- Перенесено ранжирование facts по relation questionFocus, meaning и preferred subject/object roles с сохранением порогов отбора.
+- Embedding provider и diagnostics передаются явно; модуль не становится самостоятельным командным intent classifier и работает в graph question retrieval path.
+- `knowledge-graph-reasoning` сохраняет прежние функции через фасад.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки semantic prototype ranking, ambiguous threshold и degraded exact phrase fallback; browser/model runtime не проверялся.
+- Общий процент переноса не назначается: выделение question intent не измеряет полноту graph reasoning.

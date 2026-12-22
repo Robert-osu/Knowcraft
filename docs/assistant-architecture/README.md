@@ -247,3 +247,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Retrieval knowledge graph
 
 `engine/knowledge-graph-retrieval.js` получает и расширяет результаты существующего локального knowledge graph endpoint, сохраняет происхождение запросов и marginal evidence gain. Исследовательские направления — эвристика поиска, не подтверждение гипотезы; новые внешние источники не подключаются.
+
+
+## Question intent для knowledge graph
+
+`engine/knowledge-graph-question-intent.js` сопоставляет вопросы с локальными intent prototypes, учитывает score/margin и сохраняет exact phrase fallback только при degraded embedding path. Это не отдельный command intent classifier.

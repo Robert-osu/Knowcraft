@@ -641,3 +641,15 @@
 | Marginal gain | тот же модуль | Учет новых fact/relation/node IDs и ранняя остановка при нулевом приросте |
 | Provenance trace | тот же модуль | Сохранение query stages, seed nodes, discovered IDs и research status |
 | Совместимость | `engine/knowledge-graph-reasoning` | Сохраняет retrieveGraphCandidates и прежний result/research shape |
+
+
+### IN-32 — question intent и отбор graph facts
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Question normalization | `engine/knowledge-graph-question-intent` | Нормализация текста только для semantic matching |
+| Intent prototypes | тот же модуль | Кеширование локальных embeddings из preloaded question-intent registry |
+| Intent identification | тот же модуль | Сравнение query embedding с prototypes, score/margin и ambiguous state |
+| Exact fallback | тот же модуль | Использование patterns только при degraded embedding path |
+| Fact ranking | тот же модуль | Ранжирование graph facts по questionFocus/meaning/subjectRole/objectRole |
+| Совместимость | `engine/knowledge-graph-reasoning` | Сохраняет identifyQuestionIntent/scoreFactForIntent/selectFactsForQuestion |

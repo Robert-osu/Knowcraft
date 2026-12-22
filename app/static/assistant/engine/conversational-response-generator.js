@@ -55,57 +55,24 @@
       turn?.role === "assistant" && String(turn.text || "").trim());
 
     if (unknownWords.length) {
-      const terms = unknownWords.map(word => "«" + word + "»").join(", ");
-      return {
-        text: "Я хочу правильно тебя понять, но пока не распознаю "
-          + (unknownWords.length === 1 ? "слово " : "слова ") + terms
-          + ". Что ты имеешь в виду под " + (unknownWords.length === 1 ? "этим словом" : "этими словами")
-          + " в данном контексте?",
-        strategy: "unknown-lexical-item", focus: unknownWords
-      };
+      return { strategy: "unknown-lexical-item", focus: unknownWords,
+        unresolvedLexicalItems: unknownWords };
     }
     if (ambiguousWords.length) {
-      const terms = ambiguousWords.map(word => "«" + word + "»").join(", ");
-      return {
-        text: "Я вижу, что " + terms + " можно разобрать по-разному. Какое значение ты вкладываешь "
-          + (ambiguousWords.length === 1 ? "в это слово" : "в эти слова") + " здесь?",
-        strategy: "ambiguous-lexical-item", focus: ambiguousWords
-      };
+      return { strategy: "ambiguous-lexical-item", focus: ambiguousWords,
+        unresolvedSemanticAmbiguities: semanticAmbiguities };
     }
     const missingArguments = Array.isArray(analysis?.intent?.missingArguments)
       ? analysis.intent.missingArguments.filter(item => item && item.required !== false)
       : [];
     if (analysis?.intent?.status === "incomplete" && missingArguments.length) {
-      const roleQuestions = {
-        object: "Кого или что именно?",
-        patient: "На кого или на что должно быть направлено действие?",
-        recipient: "Кому предназначено действие?",
-        destination: "Куда нужно направиться?",
-        source: "Откуда начать?",
-        location: "Где именно?",
-        instrument: "С помощью чего выполнить действие?",
-        cause: "По какой причине?"
-      };
-      const questions = [...new Set(missingArguments.map(item =>
-        roleQuestions[item.role] || ("Какое значение у аргумента «" + String(item.role || "argument") + "»?")
-      ))];
-      const predicate = String(analysis?.intent?.predicate?.lemma || "").toLocaleLowerCase("ru");
-      const question = missingArguments.length === 1 && missingArguments[0].role === "object"
-        && ["добыть", "добывать", "найти", "искать"].includes(predicate)
-        ? "Что именно нужно " + (predicate === "найти" || predicate === "искать" ? "найти" : "добыть") + "?"
-        : questions[0];
-      return {
-        text: "Я поняла основное действие, но не хватает одного уточнения. " + question,
-        strategy: "missing-required-semantic-argument",
-        focus: missingArguments.map(item => item.role).filter(Boolean)
-      };
+      return { strategy: "missing-required-semantic-argument",
+        focus: missingArguments.map(item => item.role).filter(Boolean),
+        missingArguments };
     }
     if (meaningfulTopic && recent.length > 1 && previousAssistant) {
-      return {
-        text: "Я пока не могу дать обоснованный ответ. Мы говорим о теме «" + meaningfulTopic
-          + "» — ты хочешь уточнить какой-то её аспект или задать вопрос в другом направлении?",
-        strategy: "contextual-topic-clarification", focus: [meaningfulTopic]
-      };
+      return { strategy: "contextual-topic-clarification", focus: [meaningfulTopic],
+        dialogueTopic: meaningfulTopic, previousAssistantTurn: previousAssistant };
     }
 
     const verifiedEntries = (Array.isArray(knowledge?.entries) ? knowledge.entries : [])
@@ -894,13 +861,6 @@
           ? " В графе есть явные связи поддержки или опровержения."
           : "";
         return {
-          text: "Точного ответа на твой вопрос у меня пока нет. По близкой теме есть несколько связанных сведений: "
-            + linkedFacts.slice(0, 2).join(" ")
-            + (linkedFacts.length > 2 ? " Есть и другие связанные записи." : "")
-            + (linkText ? " " + linkText : "")
-            + (causalText ? " " + causalText.trim() : "")
-            + argumentSignal
-            + " Если хочешь, отдельно разберём основания, альтернативные объяснения и недостающие данные.",
           strategy: "cross-entry-verified-fact-chain",
           focus: [...selectedEntries.keys()],
           sourceEntryIds: [...selectedEntries.keys()],
@@ -933,9 +893,6 @@
       }
       if (realizedFacts.length) {
         return {
-          text: "Точного ответа на твой вопрос у меня пока нет. Но я могу поделиться тем, что знаю по близкой теме. "
-            + realizedFacts.map(item => item.text + ".").join(" ")
-            + " Если хочешь, можем подробнее разобрать эту тему.",
           strategy: "adjacent-verified-fact-chain",
           focus: [selected.entry.id],
           sourceEntryIds: [selected.entry.id],
@@ -951,8 +908,6 @@
           : "«" + subject + "»";
       });
       return {
-        text: "Точного ответа на этот вопрос у меня пока нет. Но у меня есть подтверждённые сведения по близкой теме: "
-          + suggestions.join("; ") + ". Могу рассказать об этом, если тебе интересно.",
         strategy: "adjacent-verified-knowledge",
         focus: adjacent.map(item => item.entry.id),
         sourceEntryIds: adjacent.map(item => item.entry.id),
@@ -962,23 +917,18 @@
     const questionType = String(result?.knowledgeAnswer?.questionType || "");
     if (/why|causal|reason/i.test(questionType)) {
       return {
-        text: "Я пока не могу установить причину по имеющимся сведениям. Ты спрашиваешь о непосредственной причине или хочешь разобрать возможные объяснения?",
         strategy: "causal-scope-clarification", focus: ["causal-explanation"]
       };
     }
     return {
-      text: "Я понимаю, о чём ты спрашиваешь, но у меня пока недостаточно оснований для точного ответа. Какую сторону вопроса лучше разобрать сначала: смысл, принцип работы или практический пример?",
       strategy: "insufficient-grounding-follow-up", focus: []
     };
   }
 
-  // Keep diagnostic/research metadata, but never substitute a prewritten
-  // sentence for a missing communicative plan or grammatical realization.
+  // Returns only structured diagnosis, evidence references and research metadata.
+  // Natural-language output belongs exclusively to the communicative planner.
   async function generateKnowledgeGap(...args) {
-    const result = await analyzeKnowledgeGap(...args);
-    if (!result) return null;
-    const { text: _legacyText, ...metadata } = result;
-    return metadata;
+    return analyzeKnowledgeGap(...args);
   }
 
   root.conversationalResponseGenerator = Object.freeze({ generate, generateKnowledgeGap });

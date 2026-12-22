@@ -348,6 +348,7 @@ root.createVerificationDialogue = function createVerificationDialogue({
   };
 
 root.createIntentBindings = function createIntentBindings({ root, respond, updateDiagnostic }) {
+    const intentDispatcher = root.intentDispatcher.create({
         onClarification(intent, context) {
           const missing = Array.isArray(intent.missingArguments) ? intent.missingArguments : [];
           if (intent.status === "incomplete" && missing.length) {

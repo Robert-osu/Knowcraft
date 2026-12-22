@@ -83,7 +83,7 @@
   versionedScripts.push("/static/assistant/assistant-discourse-handler.js?v=discourse-handler-2");
   versionedScripts.push("/static/assistant/assistant-knowledge-response-handler.js?v=knowledge-response-3");
   versionedScripts.push("/static/assistant/assistant-conversation-turn-runtime.js?v=conversation-turn-runtime-4");
-  versionedScripts.push("/static/assistant/assistant-session-coordinator.js?v=assistant-session-coordinator-4");
+  versionedScripts.push("/static/assistant/assistant-session-coordinator.js?v=assistant-session-coordinator-5");
   versionedScripts.push("/static/assistant/assistant.js?v=assistant-session-coordinator-2");
   versionedScripts.push("/static/new-world.js?v=mining-modal-continuity-1");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");

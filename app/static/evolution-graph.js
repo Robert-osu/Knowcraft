@@ -97,7 +97,18 @@ import {
   });
   function renderProperties() { graphPropertiesController.render(); }
   function render() {
-    const hasSelectedNode = graph.nodes.some(node => node.id === selectedId);
+    const activeNodes = graph.nodes.filter(node => node.branch === activeBranch);
+    const nodesByPair = new Map();
+    for (const node of activeNodes) {
+      if (!node.pairId) continue;
+      if (!nodesByPair.has(node.pairId)) nodesByPair.set(node.pairId, []);
+      nodesByPair.get(node.pairId).push(node);
+    }
+    for (const members of nodesByPair.values()) {
+      members.sort((a, b) => (a.pairSlot ?? 0) - (b.pairSlot ?? 0));
+    }
+
+    const hasSelectedNode = activeNodes.some(node => node.id === selectedId);
     document.querySelector(".editor-layout").classList.toggle("has-selection", hasSelectedNode);
     computeLayout();
     const renderedPairs = new Set();
@@ -106,13 +117,12 @@ import {
       <div class="node-main"><span class="node-type">СТАРТ</span><strong>${esc(root.title || "Старт")}</strong><small>Начало дерева развития</small></div>
       <button class="connection-handle" type="button" aria-label="Выход к первому узлу"></button>
     </article>`;
-    const nodeMarkupHtml = graph.nodes.filter(node => node.branch === activeBranch).map(node => {
+    const nodeMarkupHtml = activeNodes.map(node => {
       const pos = layout.get(node.id);
       if (node.pairId) {
         if (renderedPairs.has(node.pairId)) return "";
         renderedPairs.add(node.pairId);
-        const members = graph.nodes.filter(item => item.pairId === node.pairId)
-          .sort((a, b) => (a.pairSlot ?? 0) - (b.pairSlot ?? 0));
+        const members = nodesByPair.get(node.pairId) || [];
         const selected = members.some(item => item.id === selectedId);
         const title = members.find(item => item.pairTitle)?.pairTitle || "";
         const branchClass = node.branch === "round" ? "round-node" : "square-node";

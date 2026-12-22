@@ -323,7 +323,8 @@ button:disabled { cursor: not-allowed; opacity: .52; }
 }
 
 /* Graph insertion points */
-.root-node .connection-handle { display: none; }
+/* Корневой узел всегда показывает два отдельных выхода для веток роботов. */
+.root-node .connection-handle { display: block; }
 .insertion-cell-position {
   position: absolute;
   z-index: 3;

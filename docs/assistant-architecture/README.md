@@ -21,7 +21,7 @@
 | Языковая основа | Лексика, морфология, грамматические структуры и их реализация | `morphology-engine`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `grammar/russian-coordination`, `grammar/russian-interrogative-relative`, `russian-grammar`, `syntax-parser`, `syntax-generator` |
 | Семантика | Разбор исправленного текста, смысловые роли, SemanticMessage и намерение | `semantic-core`, `semantic-message` |
 | Маршрутизация и выполнение | Выбор зарегистрированного обработчика и исполнение игрового действия | `intent-dispatcher`, `command-executor`, `assistant-action-bindings` |
-| Знания и рассуждение | Онтология, схема знаний, поиск, вывод и происхождение свидетельств | `ontology-loader`, `knowledge-schema`, `knowledge-service`, `knowledge-logic`, `knowledge-graph-reasoning`, `fact-inference`, `logic-engine` |
+| Знания и рассуждение | Онтология, схема знаний, поиск, вывод и происхождение свидетельств | `ontology-loader`, `knowledge-schema`, `knowledge-service`, `knowledge-logic`, `knowledge-graph-reasoning`, `knowledge-verification`, `fact-inference`, `logic-engine` |
 | Диалог и планирование | Память, контекст, планирование содержания и речевого высказывания | `conversation-memory`, `dialogue-knowledge`, `utterance-planner`, `communicative-content-planner` |
 | Ответ | Планирование и языковая реализация ответа | `response-planner`, `fact-realizer`, `response-realizer`, `conversational-response-generator` |
 | Runtime и координация | Жизненный цикл запроса, обработчики и общая сессия | `assistant-conversation-turn-runtime`, `assistant-session-coordinator` |
@@ -97,3 +97,8 @@
 ## Поиск и рассуждение по графу знаний
 
 engine/knowledge-graph-reasoning.js владеет запросом графа, объединением результатов, обходом отношений, выбором релевантных фактов и построением типизированного плана ответа. Он не является хранилищем знаний и не меняет статус или происхождение фактов. Логический модуль использует его операции выбора фактов и реализации отношений; итоговая языковая реализация остаётся в отдельных слоях ответа.
+
+
+## Проверка доказательств и подтверждение знаний
+
+engine/knowledge-verification.js владеет диалогом проверки и оценкой качества evidence-записей. Он различает статус факта, принятие отдельной evidence-записи, качество метода, прямоту и прослеживаемость происхождения. Модуль не повышает статус факта и не трактует подтверждение в диалоге как абсолютную истину.

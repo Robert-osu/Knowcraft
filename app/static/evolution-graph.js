@@ -418,6 +418,14 @@ import {
     render();
   });
 
+  viewport.addEventListener("click", event => {
+    // Снимаем выделение только при щелчке по свободному месту холста.
+    if (event.target.closest("[data-node-id], .connection-handle, .graph-edge")) return;
+    if (selectedId === null) return;
+    selectedId = null;
+    render();
+  });
+
   function scenePoint(event) {
     const rect = scene.getBoundingClientRect();
     return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };

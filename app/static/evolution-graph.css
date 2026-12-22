@@ -291,3 +291,76 @@ button:disabled { cursor: not-allowed; opacity: .52; }
   .topbar-actions .toolbar-button { padding: 0 7px; font-size: 10px; }
   .graph-document-row { align-items: flex-start; flex-direction: column; }
 }
+
+/* Graph insertion points */
+.root-node .connection-handle { display: none; }
+.insertion-cell-position {
+  position: absolute;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.insertion-cell {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 164px;
+  min-height: 66px;
+  padding: 8px 10px;
+  transform: translate(-50%, -50%);
+  border: 1.5px dashed #b9c4d3;
+  border-radius: 12px;
+  background: rgba(255,255,255,.94);
+  color: #77859a;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease, color .15s ease;
+}
+.insertion-cell:hover, .insertion-cell:focus-visible {
+  border-style: solid;
+  border-color: #5369dc;
+  background: #fff;
+  color: #465bc4;
+  box-shadow: 0 5px 18px rgba(53,75,145,.12);
+  outline: none;
+}
+.insertion-cell.round:hover, .insertion-cell.round:focus-visible { border-color: var(--editor-blue); color: var(--editor-blue); }
+.insertion-cell.square:hover, .insertion-cell.square:focus-visible { border-color: var(--editor-orange); color: #bd7628; }
+.insertion-plus {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1;
+}
+.create-dialog-hint { margin: 0 0 14px; color: var(--editor-muted); font-size: 12px; }
+.create-options { display: grid; gap: 9px; margin: 14px 0 18px; }
+.create-option {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--editor-border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--editor-text);
+  text-align: left;
+  cursor: pointer;
+}
+.create-option:hover, .create-option:focus-visible { border-color: #5369dc; background: #f7f8ff; outline: none; }
+.create-option strong { font-size: 13px; }
+.create-option small { color: var(--editor-muted); font-size: 11px; }

@@ -672,7 +672,10 @@
           || plan.grounding.factIds.includes(inference.derivedFactId)
           || !basisFactIds.length
           || !basisFactIds.every(id => plan.grounding.factIds.includes(id))
-          || !segment.factIds?.every(id => basisFactIds.includes(id))) return null;
+          || (inference.ruleFactId && !basisFactIds.includes(inference.ruleFactId))
+          || !Array.isArray(segment.factIds)
+          || segment.factIds.length !== basisFactIds.length
+          || !segment.factIds.every(id => basisFactIds.includes(id))) return null;
         const item = await realizeProposition(inference.proposition, plan);
         if (!item?.text) return null;
         realizedHypotheses.push({

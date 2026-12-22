@@ -670,7 +670,7 @@ import {
       connectionPointer = null;
       if (targetId && !isRootNodeId(targetId)) {
         try {
-          connectNodes(graph, sourceId, targetId, null, outcome);
+          connectNodes(graph, sourceId, targetId, outcome);
           markChanged();
         } catch (error) {
           alert(error instanceof GraphModelError ? error.message : "Не удалось создать связь.");

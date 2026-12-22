@@ -711,6 +711,64 @@
         }
       };
     }
+    const conflicts = Array.isArray(thought?.conflicts) ? thought.conflicts : [];
+    if (thought?.status === "epistemic-grounded"
+      && thought.parts?.length === 0
+      && inferences.length === 0
+      && conflicts.length > 0
+      && epistemicSegments.length === conflicts.length
+      && epistemicSegments.every(segment => segment.kind === "conflicting-evidence")
+      && plan.grounding?.status === "conflicted"
+      && plan.contextPolicy?.requiresUncertaintyFraming === true
+      && plan.contextPolicy?.mayPresentAsFact === false) {
+      const realizedConflicts = [];
+      for (const segment of epistemicSegments) {
+        const conflict = conflicts.find(item => item.id === segment.conflictId);
+        const claims = Array.isArray(conflict?.claims) ? conflict.claims : [];
+        const conflictFactIds = Array.isArray(conflict?.factIds) ? conflict.factIds : [];
+        const claimFactIds = claims.map(item => item.factId);
+        const subjectIds = new Set(claims.map(item => item.proposition?.subject?.id));
+        const predicates = new Set(claims.map(item => item.proposition?.predicate));
+        const objectIds = new Set(claims.map(item => item.proposition?.object?.id));
+        if (!conflict || claims.length < 2
+          || conflictFactIds.length !== claims.length
+          || claimFactIds.some(id => !conflictFactIds.includes(id))
+          || conflictFactIds.some(id => !claimFactIds.includes(id))
+          || subjectIds.size !== 1 || !subjectIds.has(conflict.subjectNodeId)
+          || predicates.size !== 1 || !predicates.has(conflict.predicate)
+          || objectIds.size < 2
+          || !conflictFactIds.every(id => plan.grounding.factIds.includes(id))
+          || !Array.isArray(segment.factIds)
+          || segment.factIds.length !== conflictFactIds.length
+          || !segment.factIds.every(id => conflictFactIds.includes(id))) return null;
+        const statements = [];
+        for (const claim of claims) {
+          if (claim.proposition?.factId !== claim.factId) return null;
+          const item = await realizeProposition(claim.proposition, plan);
+          if (!item?.text) return null;
+          statements.push(item.text);
+        }
+        realizedConflicts.push({
+          id: conflict.id,
+          factIds: conflictFactIds,
+          statements
+        });
+      }
+      const factIds = [...new Set(realizedConflicts.flatMap(item => item.factIds))];
+      return {
+        text: "Есть противоречивые сведения: "
+          + realizedConflicts.flatMap(item => item.statements).join(" "),
+        generated: true,
+        generationMethod: "gf-rgl-grounded-conflict-realization",
+        communicativePlan: plan,
+        dialogueResolution,
+        validation: {
+          status: "conflicting",
+          factIds,
+          conflictIds: realizedConflicts.map(item => item.id)
+        }
+      };
+    }
     // Follow the discourse ordering, but only for parts whose fact references
     // are present in the grounded plan. Never silently drop a segment.
     if (thought?.parts?.length && discourse?.segments?.length) {

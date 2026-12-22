@@ -444,8 +444,8 @@
     };
   }
 
-  async function buildFactAnswer(question, entry) {
-    return await root.factRealizer?.buildFactAnswer(question, entry) || null;
+  async function buildFactAnswer(question, entry, knowledge) {
+    return await root.factRealizer?.buildFactAnswer(question, entry, knowledge) || null;
   }
 
   function buildTopicSuggestions(knowledge, limit = 5) {

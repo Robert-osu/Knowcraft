@@ -521,6 +521,13 @@ test("Комплекс проводит последовательный диа�
   assert.match(realizedHypothesis.text, /^Возможно,/u);
   assert.equal(realizedHypothesis.epistemicStatus, "hypothesis");
   assert.equal(realizedHypothesis.validation.status, "hypothesis");
+  const finalHypothesisResponse = root.responsePlanner.plan({
+    knowledgeEvidence: { decision: "unknown", reason: "verified-rule-supports-unverified-hypothesis" },
+    knowledgeAnswer: realizedHypothesis
+  }, { communicativePlan: deferredHypothesisPlan });
+  assert.equal(finalHypothesisResponse.decision, "answer");
+  assert.equal(finalHypothesisResponse.answerText, realizedHypothesis.text,
+    "эпистемическая рамка не должна дублироваться после GF/RGL-реализации");
 
   const secondAlternativeProposition = {
     ...hypothesisProposition,
@@ -635,6 +642,13 @@ test("Комплекс проводит последовательный диа�
   assert.equal(realizedConflict.validation.status, "conflicted");
   assert.deepEqual(JSON.parse(JSON.stringify(realizedConflict.factProvenance)),
     ["conflict-fact-one", "conflict-fact-two"]);
+  const finalConflictResponse = root.responsePlanner.plan({
+    knowledgeEvidence: { decision: "unknown", reason: "conflicting-verified-graph-facts" },
+    knowledgeAnswer: realizedConflict
+  }, { communicativePlan: conflictPlan });
+  assert.equal(finalConflictResponse.decision, "answer");
+  assert.equal(finalConflictResponse.answerText, realizedConflict.text,
+    "сообщение о конфликте не должно получать повторную рамку");
 
 
 

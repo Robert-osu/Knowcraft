@@ -371,6 +371,8 @@
     const answer = result?.knowledgeAnswer || {};
     const dialogueMove = resolveDialogueMove(analysis, context);
     const answerPlan = answer.answerPlan || {};
+    const hasHypotheses = Array.isArray(answerPlan.hypotheses) && answerPlan.hypotheses.length > 0;
+    const hasConflicts = Array.isArray(answerPlan.conflicts) && answerPlan.conflicts.length > 0;
     const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
     const proofClaims = collectProofClaims(answerPlan.proofTree);
     const comparisonPlan = answerPlan.type === "concept-comparison" ? answerPlan : null;
@@ -555,8 +557,6 @@
       counts[status] = (counts[status] || 0) + 1;
       return counts;
     }, {});
-    const hasHypotheses = Array.isArray(answerPlan.hypotheses) && answerPlan.hypotheses.length > 0;
-    const hasConflicts = Array.isArray(answerPlan.conflicts) && answerPlan.conflicts.length > 0;
     if (!claims.length && !dialogueClaim && !answerPlan.proofTree) return null;
     if (dialogueClaim && answerPlan.type === "dialogue-claim") {
       claims.push({

@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "language": "ru",
   "default": {
     "meaning": "unspecified_relation",
@@ -11,6 +11,25 @@
     }
   },
   "relations": {
+    "has_name": {
+      "meaning": "personal-or-entity-name",
+      "subjectRole": "named-entity",
+      "objectRole": "name",
+      "realization": {
+        "strategy": "copula",
+        "firstPerson": "Я — {object}.",
+        "thirdPerson": "{subject} — {object}."
+      },
+      "questionFocus": [
+        "name"
+      ],
+      "subjectRoleAliases": [
+        "*"
+      ],
+      "syntax": {
+        "kind": "copula"
+      }
+    },
     "is_a": {
       "meaning": "classification",
       "subjectRole": "instance",

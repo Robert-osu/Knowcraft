@@ -74,12 +74,19 @@ export function createNode(graph, { id, type = "card", branch, title = "" } = {}
   return node;
 }
 
-export function connectNodes(graph, fromId, toId) {
+export function connectNodes(graph, fromId, toId, rootBranch = null) {
   if (fromId === toId) {
     throw new GraphModelError("self_connection", "Нельзя соединить узел с самим собой.");
   }
   const target = requireNode(graph, toId);
-  if (fromId !== ROOT_NODE_ID) {
+  if (fromId === ROOT_NODE_ID) {
+    if (rootBranch !== null && rootBranch !== target.branch) {
+      throw new GraphModelError("root_port_branch_mismatch", "Выход корня можно соединить только с соответствующей веткой.");
+    }
+    if (graph.edges.some((edge) => edge.from === ROOT_NODE_ID && graph.nodes.find((node) => node.id === edge.to)?.branch === target.branch)) {
+      throw new GraphModelError("root_output_occupied", "Выход корня для этой ветки уже занят.");
+    }
+  } else {
     const source = requireNode(graph, fromId);
     if (source.branch !== target.branch) {
       throw new GraphModelError("cross_branch", "Связи между ветками роботов запрещены.");
@@ -188,6 +195,7 @@ export function validateGraph(graph) {
   }
 
   const edgeKeys = new Set();
+  const occupiedRootBranches = new Set();
   for (const edge of graph.edges) {
     const key = `${edge.from}\u0000${edge.to}`;
     if (edgeKeys.has(key)) errors.push({ code: "duplicate_edge", edge });
@@ -204,6 +212,12 @@ export function validateGraph(graph) {
     }
     if (source && source.branch !== target.branch) {
       errors.push({ code: "cross_branch", edge });
+    }
+    if (edge.from === ROOT_NODE_ID && target) {
+      if (occupiedRootBranches.has(target.branch)) {
+        errors.push({ code: "root_output_occupied", edge, branch: target.branch });
+      }
+      occupiedRootBranches.add(target.branch);
     }
   }
 

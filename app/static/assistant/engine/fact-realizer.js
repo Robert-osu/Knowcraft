@@ -579,6 +579,114 @@
     };
   }
 
+  function atomicFactObjectConcept(object, grammaticalCase = "nominative") {
+    if (!object || typeof object !== "object") return null;
+    if (object.type === "concept" && object.head?.lemma) {
+      const phrase = [
+        ...(object.modifiers || []).map(modifier => ({
+          lemma: modifier.lemma,
+          partOfSpeech: modifier.partOfSpeech || "adjective",
+          agreeWith: (object.modifiers || []).length
+        })),
+        {
+          lemma: object.head.lemma,
+          partOfSpeech: "noun",
+          features: {
+            case: grammaticalCase,
+            number: object.head.number || "singular"
+          }
+        },
+        ...(object.purpose?.phrase ? [
+          { lemma: object.purpose.preposition || "для", partOfSpeech: "other" },
+          ...object.purpose.phrase
+        ] : [])
+      ];
+      return { id: object.id || null, name: object.head.lemma, phrase };
+    }
+    if (object.type === "entity" && object.container?.lemma && object.name) {
+      return {
+        id: object.id || null,
+        name: object.name,
+        phrase: [
+          {
+            lemma: object.container.lemma,
+            partOfSpeech: "noun",
+            features: {
+              case: grammaticalCase,
+              number: "singular"
+            }
+          },
+          { lemma: object.name, partOfSpeech: "other" }
+        ]
+      };
+    }
+    if (typeof object.name === "string" && object.name.trim()) {
+      return { id: object.id || null, name: object.name.trim() };
+    }
+    return null;
+  }
+
+  function selectAtomicFactPropositions(question, entry) {
+    if (entry?.verification?.status !== "verified") return null;
+    const q = normalize(question);
+    const subjectFacts = (entry.atomicFacts || []).filter(fact =>
+      fact && fact.subject?.id && fact.object && typeof fact.predicate === "string"
+    );
+    const subject = subjectFacts[0]?.subject;
+    if (!subject) return null;
+    const firstPerson = subject.perspective === "first_person";
+    const subjectConcept = {
+      id: subject.id,
+      name: firstPerson ? "Я" : subject.name,
+      agreement: firstPerson
+        ? { person: 1, number: "singular", gender: "feminine" }
+        : { person: 3, number: "singular", gender: subject.gender || "masculine" }
+    };
+    const nameQuestion = /^(?:как тебя зовут|твое имя(?: комплекс)?|как зовут комплекс|имя комплекса)$/u.test(q);
+    if (nameQuestion && entry.facts?.name) {
+      const factId = entry.id + ":facts:name";
+      return {
+        kind: "verified-entry-name",
+        sourceEntryId: entry.id,
+        factIds: [factId],
+        propositions: [{
+          kind: "relation-proposition",
+          predicate: "has_name",
+          subject: subjectConcept,
+          object: { id: entry.id + ":name", name: String(entry.facts.name).trim() },
+          polarity: "positive",
+          factId
+        }]
+      };
+    }
+    const typeQuestion = /(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q);
+    if (!typeQuestion) return null;
+    const selected = subjectFacts.filter(fact =>
+      ["is_a", "belongs_to"].includes(fact.predicate)
+    ).filter(fact => atomicFactObjectConcept(
+      fact.object,
+      fact.predicate === "belongs_to" ? "dative" : "nominative"
+    ));
+    if (!selected.length) return null;
+    const propositions = selected.map(fact => ({
+      kind: "relation-proposition",
+      predicate: fact.predicate,
+      subject: subjectConcept,
+      object: atomicFactObjectConcept(
+        fact.object,
+        fact.predicate === "belongs_to" ? "dative" : "nominative"
+      ),
+      polarity: "positive",
+      factId: entry.id + ":atomicFacts:" + fact.id
+    }));
+    return {
+      kind: "verified-entry-atomic-facts",
+      sourceEntryId: entry.id,
+      factIds: propositions.map(item => item.factId),
+      propositions
+    };
+  }
+
   async function buildFactAnswer(question, entry, knowledge) {
     const partsAnswer = buildKnowledgePartsAnswer(question, entry, knowledge);
     if (partsAnswer) return partsAnswer;
@@ -866,6 +974,7 @@
 
   root.factRealizer = Object.freeze({
     buildFactAnswer,
+    selectAtomicFactPropositions,
     buildKnowledgePartsAnswer,
     buildLiveWorldAnswer,
     buildUnverifiedCandidate,

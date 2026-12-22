@@ -23,7 +23,6 @@ import {
   const connectorLayer = $("graph-connectors");
   const zoomValue = $("zoom-value");
   const properties = $("properties-content");
-  const status = $("save-status");
   const createDialog = $("create-dialog");
   const createForm = $("create-form");
   const libraryDialog = $("library-dialog");

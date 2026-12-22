@@ -517,7 +517,8 @@
       } : null,
       relations: collectTypedRelations(propositionTree),
       inferences: validHypotheses
-        .map(item => ({
+        .map((item, index) => ({
+          id: "inference-" + index,
           statement: typeof item.text === "string" ? item.text : null,
           type: item.inferenceType || "unspecified",
           subjectNodeId: item.subjectNodeId || null,
@@ -572,6 +573,7 @@
       epistemicSegments: [
         ...thought.inferences.map((inference, index) => ({
           id: "inference-" + index,
+          inferenceId: "inference-" + index,
           kind: "hypothesis",
           order: thought.parts.length + index,
           function: "qualified-inference",

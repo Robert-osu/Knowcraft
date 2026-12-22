@@ -292,9 +292,15 @@ import {
   function renderEdges() {
     const paths = [];
     for (const edge of graph.edges) {
-      const targetNode = graph.nodes.find(node => node.id === edge.to);
+      const targetNodes = graph.nodes.filter(node => node.pairId === edge.to);
+      const targetNode = targetNodes[0] || graph.nodes.find(node => node.id === edge.to);
+      const targetPositions = targetNodes.length
+        ? targetNodes.map(node => layout.get(node.id)).filter(Boolean)
+        : [layout.get(edge.to)].filter(Boolean);
+      const target = targetPositions.length
+        ? { x: targetPositions.reduce((sum, pos) => sum + pos.x, 0) / targetPositions.length, y: targetPositions[0].y }
+        : null;
       const source = edge.from === ROOT_NODE_ID ? { x: targetNode?.branch === "round" ? 545 : 655, y: 94 } : layout.get(edge.from);
-      const target = layout.get(edge.to);
       if (!source || !target) continue;
       const sx = source.x, sy = edge.from === ROOT_NODE_ID ? source.y : source.y + 65;
       const tx = target.x, ty = target.y - 65;
@@ -317,7 +323,7 @@ import {
       properties.innerHTML = `<div class="properties-empty"><span class="empty-icon">◇</span><strong>Ничего не выбрано</strong><p>Выберите узел на холсте, чтобы посмотреть и изменить его свойства.</p></div>`;
       return;
     }
-    const incoming = graph.edges.filter(edge => edge.to === node.id);
+    const incoming = graph.edges.filter(edge => edge.to === (node.pairId || node.id));
     const outgoing = graph.edges.filter(edge => edge.from === node.id);
     const card = node.cardId ? getLibraryCard(node.cardId) : null;
     const categoryName = libraryData?.categories?.find(item => item.id === card?.category)?.name || card?.category || "";
@@ -351,7 +357,7 @@ import {
     computeLayout();
     nodeLayer.innerHTML = graph.nodes.map(node => {
       const pos = layout.get(node.id);
-      return `<div class="positioned-node" style="left:${pos.x}px;top:${pos.y}px">${nodeMarkup(node)}</div>`;
+      return `<div class="positioned-node" data-pair-id="${esc(node.pairId || "")}" style="left:${pos.x}px;top:${pos.y}px">${nodeMarkup(node)}</div>`;
     }).join("");
     renderEdges();
     renderProperties();
@@ -443,11 +449,14 @@ import {
     if (connectionPointer?.id === event.pointerId) {
       const sourceId = connectionPointer.from;
       const rootBranch = connectionPointer.rootBranch;
-      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-node-id]");
+      const hit = document.elementFromPoint(event.clientX, event.clientY);
+      const pairTarget = hit?.closest("[data-pair-id]")?.dataset.pairId;
+      const nodeTarget = hit?.closest("[data-node-id]")?.dataset.nodeId;
+      const targetId = pairTarget || nodeTarget;
       connectionPointer = null;
-      if (target && target.dataset.nodeId !== ROOT_NODE_ID) {
+      if (targetId && targetId !== ROOT_NODE_ID) {
         try {
-          connectNodes(graph, sourceId, target.dataset.nodeId, rootBranch);
+          connectNodes(graph, sourceId, targetId, rootBranch);
           markChanged();
         } catch (error) {
           alert(error instanceof GraphModelError ? error.message : "Не удалось создать связь.");

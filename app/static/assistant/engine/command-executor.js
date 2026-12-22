@@ -72,8 +72,15 @@
         }
 
         if (command.action === "mine") {
+          // Reject malformed requests before consulting runtime state. Otherwise
+          // an unrelated active mining task could make an invalid request appear accepted.
+          const types = command.args?.types;
+          if (!Array.isArray(types) || !types.length
+            || types.some(type => type !== "crystal" && type !== "rock")) {
+            return { accepted: false, reason: "invalid-mining-resource-types" };
+          }
           const runtimeStatus = gameAgent.getStatus?.() || {};
-          const requestedTypes = [...new Set(command.args?.types || [])].sort();
+          const requestedTypes = [...new Set(types)].sort();
           const sameTrackedMining = activeTaskId != null && activeTaskAction === "mine"
             && JSON.stringify(requestedTypes) === JSON.stringify(activeTaskTypes || []);
           const miningAlreadyActive = sameTrackedMining
@@ -94,13 +101,6 @@
           }
           if (typeof gameAgent.submitTask !== "function") {
             return { accepted: false, reason: "mining-task-unavailable" };
-          }
-          // Validate the request before cancelling an existing task. A malformed
-          // command must never interrupt valid work already running in the world.
-          const types = command.args?.types;
-          if (!Array.isArray(types) || !types.length
-            || types.some(type => type !== "crystal" && type !== "rock")) {
-            return { accepted: false, reason: "invalid-mining-resource-types" };
           }
           // Replace the previous autonomous task only after the new request is valid.
           await cancel(gameAgent);

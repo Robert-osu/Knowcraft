@@ -3480,11 +3480,11 @@
         || expectedFactIds.some(id => !selectedFactIds.includes(id))
         || partFactIds.length !== expectedFactIds.length
         || expectedFactIds.some(id => !partFactIds.includes(id))
-        || parts.some(part => part.epistemicStatus !== "verified"
+        || parts.some(part => part.epistemicStatus !== "observed"
           || part.proposition?.kind !== "quantity-proposition"
           || !part.proposition.factId
           || !part.factIds?.includes(part.proposition.factId))
-        || communicativePlan?.grounding?.status !== "verified"
+        || communicativePlan?.grounding?.status !== "runtime-observed"
         || expectedFactIds.some(id => !communicativePlan.grounding?.factIds?.includes(id))
         || communicativePlan?.contextPolicy?.mayPresentAsFact !== true) return null;
       const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);

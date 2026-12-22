@@ -444,3 +444,46 @@ button:disabled { cursor: not-allowed; opacity: .52; }
 .conditional-node .connection-handle {
   bottom: 0;
 }
+
+
+/* Conditional node: one shared input and two independent labeled outputs. */
+.conditional-node .connection-input {
+  position: absolute;
+  z-index: 5;
+  top: -9px;
+  left: 50%;
+  width: 17px;
+  height: 17px;
+  transform: translateX(-50%);
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #78879b;
+  box-shadow: 0 0 0 1px #aab5c5;
+  pointer-events: none;
+}
+.conditional-node .connection-handle.conditional-output {
+  bottom: -14px;
+  left: 25%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 22px;
+  padding: 0;
+  transform: translateX(-50%);
+  border: 2px solid #fff;
+  border-radius: 11px;
+  background: #7866b5;
+  color: #fff;
+  box-shadow: 0 0 0 1px #9a8ad5;
+  font-size: 9px;
+  font-weight: 800;
+}
+.conditional-node .connection-handle.conditional-output[data-outcome="no"] {
+  left: 75%;
+  background: #a66d55;
+  box-shadow: 0 0 0 1px #c58b70;
+}
+.conditional-node .connection-handle.conditional-output span {
+  pointer-events: none;
+}

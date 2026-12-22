@@ -62,36 +62,10 @@
     }
   }
 
-  function buildAssistantCapabilitiesAnswer() {
-    return "Я могу поддержать разговор и отвечать только по тем механикам Knowcraft, которые подтверждены проверенными сведениями. Сейчас подтверждены перемещение, добыча и сканирование. Если данных для ответа недостаточно, я прямо скажу об этом, а не буду додумывать. Что хочешь узнать?";
-  }
-
-  function handleSmallTalk(intent, question, respond) {
-    const replies = {
-      greeting: "Привет! Можешь спросить меня о механиках Knowcraft или просто поболтать.",
-      identity: "Я Комплекс — помощник проекта Knowcraft. Отвечаю по проверенным игровым механикам и могу поддержать беседу.",
-      project_about: "Knowcraft — проект, который объединяет практическое обучение и игровой 2D-мир. Его идея — развивать навыки через реальные действия и подтверждения выполненной работы, а не просто присваивать уровень по тесту. В игровом мире ты управляешь роботом, исследуешь территорию и добываешь ресурсы. Часть возможностей ещё находится в разработке, поэтому я отдельно отмечаю, какие механики уже подтверждены.",
-      player_identity: "Ты — игрок, который управляет роботом в мире Knowcraft. Робот — твой игровой персонаж. Я — Комплекс, виртуальный помощник проекта Knowcraft.",
-      thanks: "Всегда пожалуйста! Если появятся вопросы, я рядом.",
-      small_talk: "Я здесь и готова помочь с вопросами о подтверждённых механиках Knowcraft. А ещё могу поддержать беседу!",
-      continuation: "Уточни, пожалуйста, что именно продолжить или показать вместо предыдущего ответа.",
-      feedback: "Поняла. Давай уточним: что именно я поняла неправильно?"
-    };
-    if (!replies[intent]) return false;
-    if (intent === "small_talk") {
-      const phrase = String(question || "").toLocaleLowerCase("ru")
-        .replace(/ё/g, "е")
-        .replace(/[^а-яa-z0-9]+/gi, " ")
-        .trim()
-        .replace(/\s+/g, " ");
-      if (/^(?:че|чо|что) как дела$/.test(phrase) || /^(?:как дела|как у тебя дела|как дела у тебя|как делишки|как жизнь|как поживаешь)$/.test(phrase)) {
-        respond("Я на связи и готова помочь с вопросами, на которые у меня есть проверенные сведения. А у тебя как дела?");
-        return true;
-      }
-    }
-    respond(replies[intent], { vary: true, key: "smalltalk:" + intent });
-    return true;
-  }
+  // Legacy canned replies are disabled. The semantic response pipeline must
+  // construct and realize a response instead of selecting a stored string.
+  function buildAssistantCapabilitiesAnswer() { return null; }
+  function handleSmallTalk() { return false; }
 
   root.dialogManager = Object.freeze({
     isConversationSummaryRequest,

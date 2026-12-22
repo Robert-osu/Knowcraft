@@ -386,17 +386,15 @@ import {
     const card = node.cardId ? getLibraryCard(node.cardId) : null;
     const title = card?.name || node.title || (isConditional ? "Условие не задано" : "Пустой слот карточки");
     if (isConditional) {
-      const hasIncoming = graph.edges.some(edge => edge.to === (node.pairId || node.id));
       return `<article class="graph-node conditional-node ${branchClass}${selectedId === node.id ? " is-selected" : ""}" data-node-id="${esc(node.id)}">
-        ${hasIncoming ? '<span class="connection-input" aria-hidden="true"></span>' : ""}
+        <span class="connection-input" aria-hidden="true">
         <button class="node-main" type="button"><span class="node-type">УСЛОВИЕ</span><strong>${esc(title)}</strong><small>${esc(node.condition || "Условие не задано")}</small></button>
         <button class="connection-handle conditional-output" data-outcome="yes" type="button" aria-label="Начать связь по условию Да"><span>Да</span></button>
         <button class="connection-handle conditional-output" data-outcome="no" type="button" aria-label="Начать связь по условию Нет"><span>Нет</span></button>
       </article>`;
     }
-    const hasIncoming = !node.pairId && graph.edges.some(edge => edge.to === node.id);
     return `<article class="graph-node card-node ${node.pairId ? "pair-slot-node " : ""}${branchClass}${selectedId === node.id ? " is-selected" : ""}" data-node-id="${esc(node.id)}">
-      ${hasIncoming ? '<span class="connection-input" aria-hidden="true"></span>' : ""}
+      ${node.pairId ? "" : '<span class="connection-input" aria-hidden="true"></span>'}
       <button class="node-main" type="button"><span class="node-type">КАРТОЧКА ${node.pairId ? "· ПАРА" : ""}</span><strong>${esc(title)}</strong><small>${esc(card?.description || node.description || "Карточка ещё не выбрана")}</small></button>
       <button class="node-library-action" type="button" data-open-library="${esc(node.id)}">${card ? "Изменить карточку" : "＋ Выбрать карточку"}</button>
       <button class="connection-handle" type="button" aria-label="Начать связь от узла"></button>
@@ -500,9 +498,8 @@ import {
         const selected = members.some(item => item.id === selectedId);
         const title = members.find(item => item.pairTitle)?.pairTitle || "";
         const branchClass = node.branch === "round" ? "round-node" : "square-node";
-        const hasIncoming = graph.edges.some(edge => edge.to === node.pairId);
         return `<div class="positioned-pair" data-pair-id="${esc(node.pairId)}" style="left:${pos.groupX}px;top:${pos.y - 105}px">
-          <section class="pair-holder ${branchClass}${hasIncoming ? " has-input" : ""}${selected ? " is-selected" : ""}">
+          <section class="pair-holder ${branchClass} has-input${selected ? " is-selected" : ""}">
             <div class="pair-holder-heading"><span class="pair-holder-kicker">РАЗВИЛКА</span><input class="pair-title-input" type="text" maxlength="80" placeholder="Название развилки" aria-label="Название развилки" data-pair-title="${esc(node.pairId)}" value="${esc(title)}"></div>
             <div class="pair-holder-slots">${members.map(nodeMarkup).join("")}</div>
           </section>

@@ -393,7 +393,15 @@ import {
     for (const node of graph.nodes) {
       const pos = layout.get(node.id);
       if (!pos) continue;
-      cells.push(`<div class="insertion-cell-position" style="left:${pos.x}px;top:${pos.y + 180}px"><button class="insertion-cell ${node.branch}" type="button" data-insert-from="${esc(node.id)}" data-insert-branch="${node.branch}" aria-label="Добавить продолжение от узла"><span class="insertion-plus">＋</span><span>Добавить продолжение</span></button></div>`);
+      const outputs = node.type === "conditional"
+        ? [{ outcome: "yes", label: "Да", offset: -100 }, { outcome: "no", label: "Нет", offset: 100 }]
+        : [{ outcome: "", label: "Добавить продолжение", offset: 0 }];
+      for (const output of outputs) {
+        if (output.outcome && graph.edges.some(edge => edge.from === node.id && edge.outcome === output.outcome)) continue;
+        const x = pos.x + output.offset;
+        const label = output.outcome ? `${output.label} — добавить` : output.label;
+        cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:${pos.y + 180}px"><button class="insertion-cell ${node.branch}" type="button" data-insert-from="${esc(node.id)}" data-insert-branch="${node.branch}" data-insert-outcome="${output.outcome}" aria-label="${label}"><span class="insertion-plus">＋</span><span>${label}</span></button></div>`);
+      }
     }
     return cells.join("");
   }
@@ -404,6 +412,7 @@ import {
     pendingCreate = {
       from: insertionCell.dataset.insertFrom,
       branch: insertionCell.dataset.insertBranch,
+      outcome: insertionCell.dataset.insertOutcome || null,
     };
     $("create-dialog-title").textContent = `Добавить узел — ${BRANCHES[pendingCreate.branch].label}`;
     createDialog.showModal();
@@ -412,12 +421,13 @@ import {
   createForm.addEventListener("click", event => {
     const action = event.target.closest("[data-create]")?.dataset.create;
     if (!action || !pendingCreate) return;
-    const { from, branch } = pendingCreate;
+    const { from, branch, outcome } = pendingCreate;
     try {
       const targetId = action === "pair"
         ? createPair(branch)
         : createConditional(branch).id;
-      connectNodes(graph, from, targetId, from === ROOT_NODE_ID ? branch : null);
+      const edge = connectNodes(graph, from, targetId, from === ROOT_NODE_ID ? branch : null);
+      if (outcome) edge.outcome = outcome;
       pendingCreate = null;
       selectedId = null;
       createDialog.close();

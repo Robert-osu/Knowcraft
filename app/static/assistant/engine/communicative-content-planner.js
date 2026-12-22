@@ -538,6 +538,27 @@
         function: index === 0 ? "answer-core" : "supporting-evidence",
         factIds: part.factIds
       })),
+      epistemicSegments: [
+        ...thought.inferences.map((inference, index) => ({
+          id: "inference-" + index,
+          kind: "hypothesis",
+          order: thought.parts.length + index,
+          function: "qualified-inference",
+          status: inference.status,
+          factIds: inference.basisFactIds
+        })),
+        ...thought.conflicts
+          .filter(conflict => conflict.factIds.length > 0
+            && conflict.factIds.every(id => provenance.includes(id)))
+          .map((conflict, index) => ({
+            id: "conflict-" + index,
+            kind: "conflicting-evidence",
+            order: thought.parts.length + thought.inferences.length + index,
+            function: "present-evidence-conflict",
+            status: "conflicting",
+            factIds: conflict.factIds
+          }))
+      ],
       relation: thought.logicalStructure?.kind || "independent-facts",
       conclusionFactIds: thought.conclusion?.factId ? [thought.conclusion.factId] : proofFactIds
     };

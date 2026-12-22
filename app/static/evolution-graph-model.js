@@ -1,6 +1,5 @@
 export const GRAPH_SCHEMA_VERSION = 2;
 export const ROOT_NODE_IDS = Object.freeze({ round: "root:round", square: "root:square" });
-export const ROOT_NODE_ID = ROOT_NODE_IDS.round;
 export function getRootNodeId(branch) { requireBranch(branch); return ROOT_NODE_IDS[branch]; }
 export function isRootNodeId(id) { return Object.values(ROOT_NODE_IDS).includes(id); }
 export const BRANCHES = Object.freeze({
@@ -115,7 +114,7 @@ export function createNode(graph, { id, type = "card", branch, title = "" } = {}
   return node;
 }
 
-export function connectNodes(graph, fromId, toId, rootBranch = null, outcome = null) {
+export function connectNodes(graph, fromId, toId, outcome = null) {
   if (fromId === toId) {
     throw new GraphModelError("self_connection", "Нельзя соединить узел с самим собой.");
   }
@@ -198,7 +197,7 @@ export function removeNode(graph, nodeId) {
 }
 
 /**
- * Returns the longest distance from the fixed root.
+ * Returns the longest distance from each branch-specific root.
  * Unreachable nodes have a null level; the layout layer may place them in
  * a separate temporary row until they become reachable.
  */

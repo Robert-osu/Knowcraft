@@ -387,7 +387,7 @@ import {
     const title = card?.name || node.title || (isConditional ? "Условие не задано" : "Пустой слот карточки");
     if (isConditional) {
       return `<article class="graph-node conditional-node ${branchClass}${selectedId === node.id ? " is-selected" : ""}" data-node-id="${esc(node.id)}">
-        <span class="connection-input" aria-hidden="true">
+        <span class="connection-input" aria-hidden="true"></span>
         <button class="node-main" type="button"><span class="node-type">УСЛОВИЕ</span><strong>${esc(title)}</strong><small>${esc(node.condition || "Условие не задано")}</small></button>
         <button class="connection-handle conditional-output" data-outcome="yes" type="button" aria-label="Начать связь по условию Да"><span>Да</span></button>
         <button class="connection-handle conditional-output" data-outcome="no" type="button" aria-label="Начать связь по условию Нет"><span>Нет</span></button>

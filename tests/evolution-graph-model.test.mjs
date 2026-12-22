@@ -59,14 +59,14 @@ test("cycles, duplicate links and self-links are rejected", () => {
   assert.throws(() => connectNodes(graph, "round-a", "round-b"), { code: "duplicate_edge" });
 });
 
-test("connections cannot go to the same or an earlier reachable level", () => {
+test("a converging connection raises the target to a deeper level", () => {
   const graph = fixture();
   connectNodes(graph, ROOT_NODE_ID, "round-a");
   connectNodes(graph, ROOT_NODE_ID, "round-b");
-  assert.throws(
-    () => connectNodes(graph, "round-a", "round-b"),
-    (error) => error instanceof GraphModelError && error.code === "invalid_level",
-  );
+  connectNodes(graph, "round-a", "round-b");
+  assert.equal(getNodeLevels(graph).get("round-a"), 1);
+  assert.equal(getNodeLevels(graph).get("round-b"), 2);
+  assert.equal(validateGraph(graph).valid, true);
 });
 
 test("level calculation supports branching and converging paths", () => {
@@ -82,11 +82,10 @@ test("level calculation supports branching and converging paths", () => {
   assert.equal(levels.get("square-a"), null);
 });
 
-test("validation catches imported same-level connections", () => {
+test("validation rejects a connection from an unreachable node into the reachable graph", () => {
   const graph = fixture();
   connectNodes(graph, ROOT_NODE_ID, "round-a");
-  connectNodes(graph, ROOT_NODE_ID, "round-b");
-  graph.edges.push({ from: "round-a", to: "round-b" });
+  graph.edges.push({ from: "round-b", to: "round-a" });
   assert.equal(validateGraph(graph).errors.some(error => error.code === "invalid_level"), true);
 });
 

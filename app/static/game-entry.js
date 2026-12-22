@@ -72,10 +72,10 @@
   versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=source-lineage-graph-3");
   versionedScripts.push("/static/assistant/engine/response-planner.js?v=epistemic-separation-2");
   versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-2");
-  versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-19");
+  versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-20");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=action-state-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
-  versionedScripts.push("/static/assistant/assistant.js?v=source-lineage-graph-5");
+  versionedScripts.push("/static/assistant/assistant.js?v=source-lineage-graph-5-clarify-1");
   versionedScripts.push("/static/new-world.js?v=mining-modal-continuity-1");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");

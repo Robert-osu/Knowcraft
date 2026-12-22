@@ -28,12 +28,19 @@ export function createGraphRenderer({
     const activeBranch = getActiveBranch();
     const layout = getLayout();
     const layoutMeta = getLayoutMeta();
+    const nodesById = new Map(graph.nodes.map(node => [node.id, node]));
+    const nodesByPair = new Map();
+    for (const node of graph.nodes) {
+      if (!node.pairId) continue;
+      if (!nodesByPair.has(node.pairId)) nodesByPair.set(node.pairId, []);
+      nodesByPair.get(node.pairId).push(node);
+    }
+
     const paths = [];
     for (const edge of graph.edges) {
-      const edgeBranch = graph.nodes.find(node => node.id === edge.to || node.pairId === edge.to)?.branch;
-      if (edgeBranch !== activeBranch) continue;
-      const targetNodes = graph.nodes.filter(node => node.pairId === edge.to);
-      const targetNode = targetNodes[0] || graph.nodes.find(node => node.id === edge.to);
+      const targetNode = nodesById.get(edge.to) || nodesByPair.get(edge.to)?.[0];
+      if (targetNode?.branch !== activeBranch) continue;
+      const targetNodes = nodesByPair.get(edge.to) || [];
       const targetPositions = targetNodes.length
         ? targetNodes.map(node => layout.get(node.id)).filter(Boolean)
         : [layout.get(edge.to)].filter(Boolean);
@@ -46,11 +53,13 @@ export function createGraphRenderer({
             isPair: targetNodes.length > 0,
           }
         : null;
-      const sourceNode = graph.nodes.find(node => node.id === edge.from);
+      const sourceNode = nodesById.get(edge.from);
       const source = isRootNodeId(edge.from) ? { x: layoutMeta.rootCenter, y: 133 } : layout.get(edge.from);
       if (!source || !target) continue;
-      const sx = source.x, sy = isRootNodeId(edge.from) ? source.y : source.y + (sourceNode?.pairId ? 74 : 65);
-      const tx = target.x, ty = target.y - (target.isPair ? 105 : targetNode?.type === "conditional" ? 8 : 65);
+      const sx = source.x;
+      const sy = isRootNodeId(edge.from) ? source.y : source.y + (sourceNode?.pairId ? 74 : 65);
+      const tx = target.x;
+      const ty = target.y - (target.isPair ? 105 : targetNode?.type === "conditional" ? 8 : 65);
       const mid = sy + Math.max(35, (ty - sy) / 2);
       paths.push(`<path class="graph-edge" d="M ${sx} ${sy} V ${mid} H ${tx} V ${ty}" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}"></path>`);
       if (edge.outcome) {
@@ -58,10 +67,14 @@ export function createGraphRenderer({
       }
     }
     if (connectionPointer) {
-      const source = isRootNodeId(connectionPointer.from) ? { x: layoutMeta.rootCenter, y: 133 } : layout.get(connectionPointer.from);
+      const source = isRootNodeId(connectionPointer.from)
+        ? { x: layoutMeta.rootCenter, y: 133 }
+        : layout.get(connectionPointer.from);
       if (source) {
-        const activeSourceNode = graph.nodes.find(node => node.id === connectionPointer.from);
-        const sy = isRootNodeId(connectionPointer.from) ? source.y : source.y + (activeSourceNode?.pairId ? 74 : activeSourceNode?.type === "conditional" ? 165 : 65);
+        const activeSourceNode = nodesById.get(connectionPointer.from);
+        const sy = isRootNodeId(connectionPointer.from)
+          ? source.y
+          : source.y + (activeSourceNode?.pairId ? 74 : activeSourceNode?.type === "conditional" ? 165 : 65);
         paths.push(`<path class="graph-edge is-drawing" d="M ${source.x} ${sy} L ${connectionPointer.x} ${connectionPointer.y}"></path>`);
       }
     }

@@ -2482,7 +2482,7 @@
       && (selectedPredicates.has(conflict.predicate) || focusedPredicates.has(conflict.predicate))
     );
     if (relevantConflicts.length) {
-      const typedConflicts = relevantConflicts.map(conflict => {
+      const typedConflicts = relevantConflicts.map((conflict, index) => {
         const conflictFacts = conflict.factIds
           .map(factId => facts.find(fact => fact.id === factId))
           .filter(Boolean);
@@ -2514,6 +2514,7 @@
         }));
         return {
           ...conflict,
+          id: "conflict-" + index,
           subject,
           values: conflictFacts.map(fact => fact.object?.name || fact.object?.metadata?.lemma || fact.object?.id),
           claims

@@ -367,7 +367,7 @@ test("Комплекс проводит реальную реплику чере
   assert.equal(gratitude.analysis.discourse.speechAct, "Gratitude");
   assert.equal(gratitude.analysis.intent.action, "generate_communicative_response");
 
-  const farewell = await exchange("До свидания!", 3);
+  const farewell = await exchange("Пока!", 3);
   assert.equal(farewell.analysis.discourse.speechAct, "Farewell");
   assert.equal(farewell.analysis.intent.action, "generate_communicative_response");
 

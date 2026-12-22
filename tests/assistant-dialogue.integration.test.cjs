@@ -415,6 +415,82 @@ test("Комплекс проводит последовательный диа�
   assert.equal(independentRealization.validation.reason,
     "independent-verified-facts-realized-without-asserting-unproven-logical-relations");
 
+  const hypothesisProposition = {
+    kind: "relation-proposition",
+    predicate: "is_a",
+    subject: { id: "assistant", name: "Я" },
+    object: { id: "assistant-role", name: "виртуальный помощник" },
+    polarity: "positive",
+    factId: "derived-hypothesis"
+  };
+  const deferredHypothesisAnswer = {
+    questionType: "grounded-hypotheses",
+    epistemicStatus: "hypothesis",
+    factProvenance: ["verified-premise", "verified-rule"],
+    answerPlan: {
+      type: "grounded-hypotheses",
+      deferredRealization: true,
+      hypotheses: [{
+        text: "Я — виртуальный помощник.",
+        inferenceType: "verified-rule-with-unverified-conclusion",
+        basisFactIds: ["verified-premise", "verified-rule"],
+        ruleFactId: "verified-rule",
+        derivedFactId: "derived-hypothesis",
+        proposition: hypothesisProposition
+      }]
+    },
+    validation: { status: "verified", checkedAssertions: 2 }
+  };
+  const deferredHypothesisPlan = {
+    schema: "knowcraft.communicative-content-plan",
+    version: 1,
+    content: {
+      epistemicStatus: "hypothesis",
+      thought: {
+        status: "epistemic-grounded",
+        parts: [],
+        inferences: [{
+          id: "inference-0",
+          status: "hypothesis",
+          basisFactIds: ["verified-premise", "verified-rule"],
+          ruleFactId: "verified-rule",
+          derivedFactId: "derived-hypothesis",
+          proposition: hypothesisProposition
+        }]
+      },
+      discoursePlan: {
+        epistemicSegments: [{
+          id: "inference-0",
+          inferenceId: "inference-0",
+          kind: "hypothesis",
+          factIds: ["verified-premise", "verified-rule"]
+        }]
+      }
+    },
+    grounding: {
+      status: "hypothesis-grounded",
+      factIds: ["verified-premise", "verified-rule"]
+    },
+    contextPolicy: {
+      mayPresentAsFact: false,
+      requiresUncertaintyFraming: true
+    }
+  };
+  const deferredHypothesisDecision = root.responsePlanner.plan({
+    knowledgeEvidence: { decision: "unknown", reason: "verified-rule-supports-unverified-hypothesis" },
+    knowledgeAnswer: deferredHypothesisAnswer
+  }, { communicativePlan: deferredHypothesisPlan });
+  assert.equal(deferredHypothesisDecision.decision, "realize",
+    "обоснованная гипотеза должна переходить к GF/RGL без выдачи вывода за факт");
+  const realizedHypothesis = await root.knowledgeService.realizePlannedAnswer({
+    knowledgeAnswer: deferredHypothesisAnswer
+  }, "Что ты такое?", {}, deferredHypothesisPlan);
+  assert.equal(realizedHypothesis?.generationMethod,
+    "post-plan-gf-rgl-grounded-hypothesis-realization");
+  assert.match(realizedHypothesis.text, /^Возможно,/u);
+  assert.equal(realizedHypothesis.epistemicStatus, "hypothesis");
+  assert.equal(realizedHypothesis.validation.status, "hypothesis");
+
 
 
   // Observe real retrieval results without replacing the production service.

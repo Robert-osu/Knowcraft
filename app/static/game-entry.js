@@ -75,16 +75,16 @@
   versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-task-frame-1");
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=action-state-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
-  versionedScripts.push("/static/assistant/assistant-diagnostics.js?v=diagnostics-1");
+
   versionedScripts.push("/static/assistant/assistant-action-bindings.js?v=action-bindings-1");
-  versionedScripts.push("/static/assistant/assistant-turn-controller.js?v=turn-controller-1");
-  versionedScripts.push("/static/assistant/assistant-verification-dialogue.js?v=verification-dialogue-1");
-  versionedScripts.push("/static/assistant/assistant-intent-bindings.js?v=intent-bindings-1");
+
+
+
   versionedScripts.push("/static/assistant/assistant-discourse-handler.js?v=discourse-handler-1");
   versionedScripts.push("/static/assistant/assistant-knowledge-response-handler.js?v=knowledge-response-1");
   versionedScripts.push("/static/assistant/assistant-conversation-turn-runtime.js?v=conversation-turn-runtime-3");
-  versionedScripts.push("/static/assistant/assistant-session-coordinator.js?v=assistant-session-coordinator-1");
-  versionedScripts.push("/static/assistant/assistant.js?v=assistant-session-coordinator-1");
+  versionedScripts.push("/static/assistant/assistant-session-coordinator.js?v=assistant-session-coordinator-2");
+  versionedScripts.push("/static/assistant/assistant.js?v=assistant-session-coordinator-2");
   versionedScripts.push("/static/new-world.js?v=mining-modal-continuity-1");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
   versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");
@@ -116,7 +116,7 @@
           const requiredModules = [
             "semanticMessage", "knowledgeService", "semanticCore", "intentDispatcher",
             "responsePlanner", "factRealizer", "responseRealizer", "conversationalResponseGenerator",
-            "utterancePlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter", "createTurnController", "createActionBindings", "createDiscourseHandler", "createKnowledgeResponseHandler",
+            "utterancePlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter", "createTurnController", "createVerificationDialogue", "createIntentBindings", "createActionBindings", "createDiscourseHandler", "createKnowledgeResponseHandler",
             "createConversationTurnRuntime", "createAssistantSessionCoordinator",
             "morphologyEngine", "syntaxParser", "gfRglAdapter", "commandExecutor"
           ];

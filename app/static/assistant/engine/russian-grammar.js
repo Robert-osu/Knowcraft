@@ -151,83 +151,17 @@
 
 
 
-  const CARDINALS = Object.freeze({
-    1: { masculine: "один", feminine: "одна", neuter: "одно", plural: "одни" },
-    2: { masculine: "два", feminine: "две", neuter: "два", plural: "два" },
-    3: { masculine: "три", feminine: "три", neuter: "три", plural: "три" },
-    4: { masculine: "четыре", feminine: "четыре", neuter: "четыре", plural: "четыре" },
-    5: { masculine: "пять", feminine: "пять", neuter: "пять", plural: "пять" },
-    6: { masculine: "шесть", feminine: "шесть", neuter: "шесть", plural: "шесть" },
-    7: { masculine: "семь", feminine: "семь", neuter: "семь", plural: "семь" },
-    8: { masculine: "восемь", feminine: "восемь", neuter: "восемь", plural: "восемь" },
-    9: { masculine: "девять", feminine: "девять", neuter: "девять", plural: "девять" },
-    10: { masculine: "десять", feminine: "десять", neuter: "десять", plural: "десять" }
-  });
+
 
   const grammarNumerals = root.createRussianGrammarNumerals({ node });
   const {
-    numeralAgreement, renderRussianCardinal, renderRussianCardinalInflected, renderRussianOrdinalParts, mkNum, mkNumeralConstructor, mkNumCN, realizeNumeralCN
+    numeralAgreement, renderRussianCardinal, renderRussianCardinalInflected, renderRussianOrdinalParts,
+    mkNum, mkNumeralConstructor, mkNumCN, realizeNumeralCN,
+    mkNumSg, mkNumPl, mkNumCard, mkACard, mkCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrd, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl
   } = grammarNumerals;
   const grammarVerbDerivatives = root.createRussianGrammarVerbDerivatives({ node, normalize, normalizeFeatures });
   const { mkParticiple, mkGerund } = grammarVerbDerivatives;
 
-  function mkNumSg() { return node("Num", { number: "singular", size: "one", surface: "" }); }
-  function mkNumPl() { return node("Num", { number: "plural", size: "all", surface: "" }); }
-  function mkNumCard(card) {
-    if (card?.category !== "Card" || card.value == null) return null;
-    return node("Num", { value: card.value, surface: card.surface || renderRussianCardinal(card.value), number: numeralAgreement(card.value), card });
-  }
-  function mkACard(text) {
-    return text == null || String(text).trim() === "" ? null : node("ACard", { text: String(text).trim() });
-  }
-  function mkCard(kind, value, surface = null) {
-    if (!["digits", "decimal", "numeral"].includes(kind) || value == null) return null;
-    const numericSource = kind === "decimal" ? String(value).replace(",", ".") : value;
-    const numeric = Number(numericSource);
-    return node("Card", { kind, value: Number.isFinite(numeric) ? numeric : null, surface: surface == null ? String(value) : String(surface) });
-  }
-  function mkNumDigits(value) { return mkCard("digits", value); }
-  function mkNumDecimal(value) { return mkCard("decimal", value); }
-  function mkNumNumeral(value) { return mkCard("numeral", value?.category === "Numeral" ? value.value : value, value?.surface || value?.text || null); }
-  function mkNumeral(value, surface = null) {
-    if (value == null && !surface) return null;
-    return node("Numeral", { value: Number.isFinite(Number(value)) ? Number(value) : value, surface: surface || String(value) });
-  }
-  function mkMU(text, options = {}) {
-    if (!text) return null;
-    return node("MU", { text: String(text), gender: options.gender || "masculine" });
-  }
-  function mkAdNum(adverb,card) {
-    if(!adverb||card?.category!=="Card"||!card.surface)return null;
-    if(adverb.category==="AdN"&&adverb.comparative){
-      const comparative=Object.freeze({...adverb.comparative,punctuation:false});
-      const surface=[comparative.text,comparative.preposition,card.surface].filter(Boolean).join(" ");
-      return node("Card",{...card,surface,modifier:comparative.text,comparative});
-    }
-    const modifier=normalize(typeof adverb==="string"?adverb:adverb.text||adverb.lemma||adverb.surface);
-    return modifier?node("Card",{...card,surface:modifier+" "+card.surface,modifier}):null;
-  }
-  function mkOrd(kind,value,surface=null) {
-    if(!["digits","numeral","superlative","numeral-superlative"].includes(kind)||value==null)return null;
-    const raw=value?.value??value,valueText=value?.lemma||raw;
-    const ordinalParts=value?.ordinalParts||(kind==="digits"||kind==="numeral"?renderRussianOrdinalParts(raw):null);
-    return node("Ord",{kind,value:valueText,...(surface?{surface:String(surface)}:{}),ordinalParts:ordinalParts||null});
-  }
-  function mkOrdDigits(value) { return mkOrd("digits", value); }
-  function mkOrdNumeral(value) { return mkOrd("numeral", value); }
-  function mkOrdSuperl(adjective) { return adjective?.category === "A" ? mkOrd("superlative", adjective) : null; }
-  function mkOrdNumeralSuperl(numeral, adjective) {
-    if (numeral?.category !== "Numeral" || adjective?.category !== "A" || !numeral.ordinalParts) return null;
-    return node("Ord", {
-      kind: "numeral-superlative",
-      value: adjective.lemma,
-      numeral: Object.freeze({
-        value: numeral.value,
-        surface: numeral.surface || numeral.text || null,
-        ordinalParts: numeral.ordinalParts
-      })
-    });
-  }
   const grammarNames = root.createRussianGrammarNames({ node, CASES, normalizeFeatures, mkPrep });
   const {
     mkGN, mkSN, mkLN, mkGivenName, mkMaleSurname, mkFemaleSurname,

@@ -254,3 +254,15 @@
 - Обновлены cache-busting основного grammar, sentence-constructions и module registry, реестр в `game-entry.js`, feature inventory и migration ledger.
 - Тестовые файлы не добавлялись. Выполнены статическая компиляция изменённых скриптов и временные in-memory smoke-проверки фабрики/ключевых конструкторов. Браузерный runtime не проверялся.
 - Общий процент переноса не назначается: выделение конструкций не измеряет полноту функционального покрытия GF/RGL.
+
+
+## Package C.15 — конструкторы количественных и порядковых числительных
+
+**Статус:** 16 конструкторов числительных и связанных числовых форм перенесены в существующую фабрику `russian-numerals`; публичные имена основного грамматического API сохранены.
+
+- Перенесены `mkNumSg`, `mkNumPl`, `mkNumCard`, `mkACard`, `mkCard`, `mkNumDigits`, `mkNumDecimal`, `mkNumNumeral`, `mkNumeral`, `mkMU`, `mkAdNum`, `mkOrd`, `mkOrdDigits`, `mkOrdNumeral`, `mkOrdSuperl`, `mkOrdNumeralSuperl`.
+- Фабрика получила явную зависимость `normalize`; остальные вычисления используют существующие `numeralAgreement`, `renderRussianCardinal` и `renderRussianOrdinalParts`.
+- Удалена неиспользуемая локальная таблица `CARDINALS` из основного ядра; словари числительных остаются внутри числительного модуля.
+- Порядок загрузки не менялся; обновлены cache-busting основного grammar, numerals module, registry, game-entry, feature inventory и migration ledger.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая компиляция и in-memory smoke-проверки количественных, порядковых, цифровых и служебных конструкторов. Браузерный runtime не проверялся.
+- Общий процент переноса не назначается: число вынесенных конструкторов не является метрикой полноты GF/RGL.

@@ -472,26 +472,15 @@
           const distinctOrigins = sourceReviews.filter(item =>
             item.sourceIndependence?.status === "multiple-declared-origins-independence-unverified"
           ).length;
-          if (execution.queryCount) {
-            dialogueFallback.text += explicitLinks
-              ? " По дополнительному поиску проверено " + execution.queryCount
-                + " направлений; для " + explicitLinks
-                + " причинных версий найдены факты с явными ссылками поддержки или опровержения. Это требует отдельной оценки, а не автоматически доказывает вывод."
-              : " Я выполнила дополнительный поиск по " + execution.queryCount
-                + " направлениям. Среди найденных проверенных записей пока нет явных ссылок, которые подтверждали бы или опровергали эти причинные версии.";
-            if (sourceConflicts || methodGaps || distinctOrigins || explicitContradictions || documentedDependencyPairs) {
-              dialogueFallback.text += " При проверке источников обнаружено: "
-                + explicitContradictions + " пар утверждений с противоположной полярностью, "
-                + sourceConflicts + " версий с разнонаправленными принятыми свидетельствами, "
-                + methodGaps + " пробелов в описании метода или воспроизводимости и "
-                + distinctOrigins + " случаев с разными заявленными происхождениями. "
-                + "Независимость источников пока не доказана.";
-              if (documentedDependencyPairs) {
-                dialogueFallback.text += " Граф происхождения выявил "
-                  + documentedDependencyPairs + " пар свидетельств с явной общей зависимостью.";
-              }
-            }
-          }
+          dialogueFallback.researchSummary = {
+            queryCount: execution.queryCount || 0,
+            explicitEvidenceLinkCount: explicitLinks,
+            explicitContradictionCount: explicitContradictions,
+            sourceConflictCount: sourceConflicts,
+            methodGapCount: methodGaps,
+            distinctDeclaredOriginCount: distinctOrigins,
+            documentedDependencyPairCount: documentedDependencyPairs
+          };
         } catch (error) {
           console.warn("[Knowcraft dialogue] Alternative research unavailable:", error);
           dialogueFallback.researchExecution = { attempted: false, error: String(error?.message || error) };
@@ -896,26 +885,15 @@
           const distinctOrigins = sourceReviews.filter(item =>
             item.sourceIndependence?.status === "multiple-declared-origins-independence-unverified"
           ).length;
-          if (execution.queryCount) {
-            conversationalGap.text += explicitLinks
-              ? " Дополнительный поиск проверил " + execution.queryCount
-                + " направлений и обнаружил явные ссылки поддержки или опровержения для "
-                + explicitLinks + " причинных версий. Это основание для пересмотра сравнения, но не готовый вывод."
-              : " Я проверила " + execution.queryCount
-                + " поисковых направлений. Среди найденных проверенных записей явных ссылок поддержки или опровержения пока нет.";
-            if (sourceConflicts || methodGaps || distinctOrigins || explicitContradictions || documentedDependencyPairs) {
-              conversationalGap.text += " Проверка качества также выявила: "
-                + explicitContradictions + " пар утверждений с противоположной полярностью, "
-                + sourceConflicts + " версий с разнонаправленными принятыми свидетельствами, "
-                + methodGaps + " пробелов в описании метода или воспроизводимости и "
-                + distinctOrigins + " случаев с разными заявленными происхождениями. "
-                + "Это ещё не подтверждает независимость источников.";
-              if (documentedDependencyPairs) {
-                conversationalGap.text += " В графе происхождения найдено "
-                  + documentedDependencyPairs + " пар свидетельств с явной общей зависимостью.";
-              }
-            }
-          }
+          conversationalGap.researchSummary = {
+            queryCount: execution.queryCount || 0,
+            explicitEvidenceLinkCount: explicitLinks,
+            explicitContradictionCount: explicitContradictions,
+            sourceConflictCount: sourceConflicts,
+            methodGapCount: methodGaps,
+            distinctDeclaredOriginCount: distinctOrigins,
+            documentedDependencyPairCount: documentedDependencyPairs
+          };
         } catch (error) {
           console.warn("[Knowcraft knowledge gap] Alternative research unavailable:", error);
           conversationalGap.researchExecution = { attempted: false, error: String(error?.message || error) };
@@ -924,8 +902,9 @@
       updateDiagnostic({
         responseDecision: "knowledge_gap",
         responseDecisionReason: responsePlan.reason,
-        answerSource: conversationalGap ? "dialogue-gap-strategy" : "generic-knowledge-gap",
-        knowledgeGapStrategy: conversationalGap?.strategy || "generic-fallback",
+        answerSource: null,
+        knowledgeGapStrategy: conversationalGap?.strategy || null,
+        knowledgeGapResearchSummary: conversationalGap?.researchSummary || null,
         knowledgeGapFocus: conversationalGap?.focus || [],
         knowledgeGapSourceEntryIds: conversationalGap?.sourceEntryIds || [],
         knowledgeGapSourceFactIds: conversationalGap?.sourceFactIds || [],

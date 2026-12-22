@@ -340,21 +340,32 @@
     },
     onUnresolved(_intent, context) {
       if (context.isCurrentRequest?.(context.requestId) !== false) {
-        respond("Пока не удалось определить намерение по исправленному сообщению. Скажи, пожалуйста, иначе.");
+        updateDiagnostic({
+          stage: "intent-unresolved",
+          responseDecision: "no-realization",
+          responseDecisionReason: "semantic-core-did-not-produce-a-supported-intent"
+        });
       }
       return { reason: "intent-unresolved" };
     },
     onUnsupported(intent, context) {
       if (context.isCurrentRequest?.(context.requestId) !== false) {
-        respond("Я распознала действие «" + String(intent.predicate?.lemma || intent.action)
-          + "», но исполнитель для него пока не подключён.");
+        updateDiagnostic({
+          stage: "intent-unsupported",
+          responseDecision: "no-realization",
+          unsupportedAction: intent.action || null
+        });
       }
       return { action: intent.action };
     },
     onRoute(destination, context) {
       if (context.isCurrentRequest?.(context.requestId) === false) return;
       if (destination.action === "mine" || destination.action === "stop_current_action") return;
-      respond("Передаю запрос: " + destination.label + ".");
+      updateDiagnostic({
+        stage: "intent-routed",
+        responseDecision: "awaiting-action-result",
+        routedAction: destination.action || null
+      });
     }
   });
   // TEMPORARY FIXED REPLY — DO NOT ADD OR EXPAND CANNED CONVERSATIONAL ANSWERS HERE.

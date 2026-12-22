@@ -14,8 +14,60 @@
     ) || null;
   }
 
+  function resolveDialogueMove(analysis, context = {}) {
+    const relation = analysis?.discourse?.contextRelation
+      || analysis?.message?.context?.discourse?.relation || "none";
+    const pendingPrompt = context?.pendingPrompt
+      || analysis?.message?.context?.discourse?.dialogueState?.pendingPrompt || null;
+    const topicReturn = analysis?.message?.context?.discourse?.dialogueState?.topicReturn || null;
+    if (relation === "answer-to-pending-question" && pendingPrompt) {
+      return {
+        move: "answer-to-prompt",
+        promptId: pendingPrompt.id || null,
+        promptType: pendingPrompt.type || "question",
+        expectedResponse: pendingPrompt.expectedResponse || "free-form",
+        promptTurn: pendingPrompt.turnTimestamp || null,
+        topic: pendingPrompt.topic || context.topic || null,
+        responsePurpose: "acknowledge-user-answer",
+        answerStatus: "received"
+      };
+    }
+    if (relation === "return-to-prior-topic" && topicReturn) {
+      return {
+        move: "resume-prior-topic",
+        topic: topicReturn.topic || context.topic || null,
+        sourceTurn: topicReturn.sourceTurn || null,
+        responsePurpose: "continue-recorded-topic"
+      };
+    }
+    if (analysis?.discourse?.function === "correct-prior-content"
+      || analysis?.discourse?.speechAct === "Correction") {
+      return { move: "repair-prior-content", topic: context.topic || null, responsePurpose: "acknowledge-correction" };
+    }
+    if (analysis?.discourse?.speechAct === "Clarification") {
+      return { move: "process-clarification", topic: context.topic || null, responsePurpose: "integrate-clarification" };
+    }
+    if (pendingPrompt) {
+      return {
+        move: "preserve-unanswered-prompt",
+        promptId: pendingPrompt.id || null,
+        promptType: pendingPrompt.type || "question",
+        expectedResponse: pendingPrompt.expectedResponse || "free-form",
+        promptTurn: pendingPrompt.turnTimestamp || null,
+        topic: context.topic || null,
+        responsePurpose: "do-not-assume-answer"
+      };
+    }
+    return {
+      move: "continue-current-topic",
+      topic: context.topic || null,
+      responsePurpose: "maintain-topic-continuity"
+    };
+  }
+
   async function plan(analysis, context = {}, knowledge = null) {
     const speechAct = analysis?.discourse?.speechAct;
+    const dialogueMove = resolveDialogueMove(analysis, context);
     const responseActs = {
       Gratitude: "gratitude-response",
       Farewell: "reciprocal-farewell",
@@ -29,7 +81,10 @@
       Continuation: "continuation-response"
     };
     if (speechAct !== "Greeting") {
-      const responseAct = responseActs[speechAct];
+      const responseAct = dialogueMove.move === "answer-to-prompt"
+        ? (speechAct === "Agreement" ? "agreement-response" : "acknowledgement-response")
+        : dialogueMove.move === "resume-prior-topic" ? "topic-change-response"
+          : responseActs[speechAct];
       if (!responseAct) return null;
       const tokens = analysis?.lexical?.tokens || [];
       const incoming = tokens.flatMap(token => token.candidates || [])
@@ -61,10 +116,12 @@
           hasDialogueHistory: Boolean(context?.lastAssistant
             || context?.recent?.some(turn => turn.role === "assistant")),
           topic: context?.topic || null,
-          previousAssistantAct: context?.lastAssistant?.act || null
+          previousAssistantAct: context?.lastAssistant?.act || null,
+          dialogue: dialogueMove
         },
         content: {
           kind: "lexical-discourse-act",
+          dialogueMove: dialogueMove.move,
           category: "interjection",
           lemma: selected.lemma,
           surface,
@@ -123,10 +180,12 @@
         hasDialogueHistory: Boolean(context?.lastAssistant
           || context?.recent?.some(turn => turn.role === "assistant")),
         topic: context?.topic || null,
-        previousAssistantAct: context?.lastAssistant?.act || null
+        previousAssistantAct: context?.lastAssistant?.act || null,
+        dialogue: dialogueMove
       },
       content: {
         kind: "lexical-discourse-act",
+        dialogueMove: dialogueMove.move,
         category: "interjection",
         lemma: selected.lemma,
         surface,
@@ -310,6 +369,7 @@
     if (analysis?.discourse?.speechAct !== "Question"
       || analysis?.intent?.action !== "retrieve_knowledge") return null;
     const answer = result?.knowledgeAnswer || {};
+    const dialogueMove = resolveDialogueMove(analysis, context);
     const answerPlan = answer.answerPlan || {};
     const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
     const proofClaims = collectProofClaims(answerPlan.proofTree);
@@ -452,10 +512,12 @@
       context: {
         topic: context?.topic || null,
         hasDialogueHistory: Boolean(context?.recent?.length),
-        previousAssistantAct: context?.lastAssistant?.act || null
+        previousAssistantAct: context?.lastAssistant?.act || null,
+        dialogue: dialogueMove
       },
       content: {
         kind: contentKind,
+        dialogueMove: dialogueMove.move,
         claims,
         propositions,
         propositionTree,

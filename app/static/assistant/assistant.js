@@ -480,6 +480,7 @@
       semanticSpeechAct: analysis?.discourse?.speechAct || null,
       semanticIntent: analysis?.intent || null,
       communicativePlan: plan,
+      dialogueResolution: plan?.context?.dialogue || realized?.dialogueResolution || null,
       answerGenerationMethod: realized?.generationMethod || null,
       answer: realized?.text || null,
       responseDecision: realized ? "generated" : "unsupported-communicative-construction",

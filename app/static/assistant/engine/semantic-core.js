@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 29;
+  const VERSION = 30;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -1334,7 +1334,9 @@
       offerStatement ? "first-person-ability-or-readiness-plus-infinitive" : null,
       opinionStatement ? "opinion-predicate-pattern" : null,
       markerAct ? "contextual-discourse-marker" : null,
-      previousAssistant && markerAct ? "linked-to-previous-assistant-turn" : null
+      previousAssistant && markerAct ? "linked-to-previous-assistant-turn" : null,
+      pendingPromptResponse ? "adjacent-answer-to-pending-" + pendingPrompt.type : null,
+      explicitTopicReturn ? "explicit-return-to-recorded-topic" : null
     ].filter(Boolean);
     discourse.function = discourseFunction;
     discourse.directness = requestQuestion || politeRequest ? "indirect"
@@ -1348,7 +1350,6 @@
     discourse.linkedTurn = explicitTopicReturn ? topicReturn.sourceTurn
       : pendingPromptResponse ? pendingPrompt.turnTimestamp
         : previousAssistant && markerAct ? previousAssistant.timestamp || null : null;
-    if (pendingPromptResponse) discourse.evidence.push("adjacent-answer-to-pending-" + pendingPrompt.type);
     discourse.requiresResponse = ["Question", "Directive"].includes(discourse.speechAct)
       || requestQuestion || Boolean(markerAct);
     discourse.evidence = discourseEvidence;

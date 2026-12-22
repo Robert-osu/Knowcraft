@@ -553,6 +553,7 @@
         generated: true,
         generationMethod: "gf-rgl-typed-relation-proposition",
         communicativePlan: plan,
+        dialogueResolution,
         validation: {
           status: "typed-syntax-realized",
           propositionKind: proposition.kind,
@@ -639,10 +640,15 @@
 
   async function realizeCommunicativePlan(plan) {
     if (plan?.schema !== "knowcraft.communicative-content-plan") return null;
+    const dialogueResolution = plan.context?.dialogue || null;
     if (plan.content?.propositionTree?.kind) {
-      return realizePropositionTree(plan.content.propositionTree, plan);
+      const realized = await realizePropositionTree(plan.content.propositionTree, plan);
+      return realized ? { ...realized, dialogueResolution } : null;
     }
-    if (plan.content?.proposition?.kind) return realizeProposition(plan.content.proposition, plan);
+    if (plan.content?.proposition?.kind) {
+      const realized = await realizeProposition(plan.content.proposition, plan);
+      return realized ? { ...realized, dialogueResolution } : null;
+    }
     if (Array.isArray(plan.content?.propositions) && plan.content.propositions.length) {
       const realized = [];
       for (const proposition of plan.content.propositions) {
@@ -655,6 +661,7 @@
         generated: true,
         generationMethod: "gf-rgl-typed-proposition-set",
         communicativePlan: plan,
+        dialogueResolution,
         validation: {
           status: "typed-syntax-realized",
           propositionCount: realized.length,
@@ -685,7 +692,8 @@
       text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + "!",
       generated: true,
       generationMethod: "gf-rgl-communicative-content-selection",
-      communicativePlan: plan
+      communicativePlan: plan,
+      dialogueResolution
     };
   }
 

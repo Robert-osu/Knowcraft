@@ -3281,7 +3281,11 @@
       const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
       const realizedFactIds = [...new Set(realized?.validation?.factIds || [])];
       const realizedInferenceIds = realized?.validation?.inferenceIds || [];
+      const expectedVerificationQuestion = (plan.verification?.followUpQuestions || [])
+        .find(item => typeof item === "string" && item.trim()) || null;
       if (!realized?.text || realized.validation?.status !== "hypothesis"
+        || realized.validation.verificationQuestion !== expectedVerificationQuestion
+        || (expectedVerificationQuestion && !realized.text.includes(expectedVerificationQuestion))
         || realizedFactIds.length !== expectedFactIds.length
         || expectedFactIds.some(id => !realizedFactIds.includes(id))
         || realizedInferenceIds.length !== expectedInferenceIds.length
@@ -3297,7 +3301,8 @@
         validation: {
           status: "hypothesis",
           reason: "typed-rule-conclusions-realized-with-verified-premises-and-explicit-uncertainty",
-          checkedAssertions: expectedFactIds.length
+          checkedAssertions: expectedFactIds.length,
+          verificationQuestion: expectedVerificationQuestion
         }
       };
     }

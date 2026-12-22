@@ -371,8 +371,8 @@
     const answer = result?.knowledgeAnswer || {};
     const dialogueMove = resolveDialogueMove(analysis, context);
     const answerPlan = answer.answerPlan || {};
-    const atomicSelection = result?.entry?.verification?.status === "verified"
-      ? root.factRealizer?.selectAtomicFactPropositions?.(
+    const verifiedEntrySelection = result?.entry?.verification?.status === "verified"
+      ? root.factRealizer?.selectVerifiedEntryPropositions?.(
         analysis.source?.text || "", result.entry
       ) : null;
     const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
@@ -394,7 +394,7 @@
     }
     const provenance = [...new Set([
       ...(Array.isArray(answer.factProvenance) ? answer.factProvenance : []),
-      ...(atomicSelection?.factIds || [])
+      ...(verifiedEntrySelection?.factIds || [])
     ])];
     const validHypotheses = (Array.isArray(answerPlan.hypotheses) ? answerPlan.hypotheses : [])
       .filter(item => typeof item.inferenceType === "string" && item.inferenceType.trim()
@@ -455,7 +455,7 @@
         });
       }
     }
-    for (const proposition of atomicSelection?.propositions || []) {
+    for (const proposition of verifiedEntrySelection?.propositions || []) {
       byFact.set(proposition.factId, {
         factId: proposition.factId,
         predicate: proposition.predicate,
@@ -463,7 +463,7 @@
         object: proposition.object,
         structure: "verified-atomic-relation",
         epistemicStatus: "verified",
-        sourceEntryId: atomicSelection.sourceEntryId
+        sourceEntryId: verifiedEntrySelection.sourceEntryId
       });
     }
     const claims = [...byFact.values()];
@@ -490,7 +490,7 @@
         polarity: "positive",
         factId: claim.factId
       })),
-      ...(atomicSelection?.propositions || [])
+      ...(verifiedEntrySelection?.propositions || [])
     ];
     function collectTypedTreeFactIds(node, output = []) {
       if (!node || typeof node !== "object") return [...new Set(output)];
@@ -724,7 +724,7 @@
     const contentKind = dialogueClaim ? "attributed-dialogue-claim"
       : comparisonPlan ? "verified-concept-comparison"
         : verifiedRuntimeSource ? "verified-runtime-snapshot"
-          : atomicSelection ? "verified-atomic-fact-set"
+          : verifiedEntrySelection ? "verified-entry-typed-facts"
             : answerPlan.type === "verified-entry" ? "verified-knowledge-entry"
           : claims.some(claim => claim.predicate || claim.subject || claim.subjectNodeId)
             ? "grounded-proposition-set" : "source-fact-reference-set";
@@ -761,8 +761,8 @@
         sourceType: dialogueClaim ? (dialogueClaim.source?.type || "dialogue-user-claim")
           : verifiedEntrySource ? "verified-knowledge-entry"
             : verifiedRuntimeSource ? "live-runtime-snapshot" : "knowledge-graph-or-registry",
-        atomicFactIds: atomicSelection?.factIds || [],
-        answerPlanType: atomicSelection?.kind || answerPlan.type || (answerPlan.proofTree ? "logical-proof"
+        selectedFactIds: verifiedEntrySelection?.factIds || [],
+        answerPlanType: verifiedEntrySelection?.kind || answerPlan.type || (answerPlan.proofTree ? "logical-proof"
           : assertions.length ? "graph-assertions"
             : answerPlan.epistemicStatus ? "epistemic-claim" : "fact-references"),
         comparison: comparisonPlan ? {

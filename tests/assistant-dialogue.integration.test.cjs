@@ -94,7 +94,13 @@ test("Комплекс проводит последовательный диа�
     removeEventListener() {},
     createElement: () => ({})
   };
-  const quietConsole = { info() {}, warn() {}, error() {}, debug() {} };
+  const capturedErrors = [];
+  const quietConsole = {
+    info() {}, warn() {}, debug() {},
+    error(...args) { capturedErrors.push(args.map(value =>
+      value instanceof Error ? (value.stack || value.message) : String(value)
+    ).join(" ")); }
+  };
   const context = {
     window,
     document,
@@ -526,7 +532,8 @@ test("Комплекс проводит последовательный диа�
   assert.ok(firstStepQuestion.analysis.lexical.tokens.some(token => token.normalized === "начать"
     && token.candidates.some(candidate => candidate.partOfSpeech === "verb"
       && candidate.features?.form === "infinitive")));
-  assert.match(firstStepQuestion.response, /сканир|территор|нажми E/iu);
+  assert.match(firstStepQuestion.response, /сканир|территор|нажми E/iu,
+    capturedErrors.slice(-5).join("\\n"));
 
   // The player follows the concrete suggestion from the previous answer.
   const scanQuestion = await exchange("Как сканировать территорию?", 5);

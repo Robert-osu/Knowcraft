@@ -256,8 +256,9 @@ export function validateGraph(graph) {
     if (visiting.has(id)) return true;
     if (visited.has(id)) return false;
     visiting.add(id);
+    const sources = pairMembers(graph, id).map((node) => node.id);
     for (const edge of graph.edges) {
-      if (edge.from === id && visit(edge.to)) return true;
+      if ((edge.from === id || sources.includes(edge.from)) && visit(edge.to)) return true;
     }
     visiting.delete(id);
     visited.add(id);

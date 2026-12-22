@@ -76,6 +76,7 @@
   versionedScripts.push("/static/assistant/engine/command-executor.js?v=action-state-1");
   versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
   versionedScripts.push("/static/assistant/assistant-diagnostics.js?v=diagnostics-1");
+  versionedScripts.push("/static/assistant/assistant-action-bindings.js?v=action-bindings-1");
   versionedScripts.push("/static/assistant/assistant-turn-controller.js?v=turn-controller-1");
   versionedScripts.push("/static/assistant/assistant.js?v=turn-controller-1");
   versionedScripts.push("/static/new-world.js?v=mining-modal-continuity-1");
@@ -109,7 +110,7 @@
           const requiredModules = [
             "semanticMessage", "knowledgeService", "semanticCore", "intentDispatcher",
             "responsePlanner", "factRealizer", "responseRealizer", "conversationalResponseGenerator",
-            "utterancePlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter", "createTurnController",
+            "utterancePlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter", "createTurnController", "createActionBindings",
             "morphologyEngine", "syntaxParser", "gfRglAdapter", "commandExecutor"
           ];
           const missingModules = requiredModules.filter(name => !assistant[name]);

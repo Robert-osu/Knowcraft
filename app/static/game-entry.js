@@ -73,7 +73,7 @@
         }
       }
 
-      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-12");
+      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-13");
       const moduleRegistry = window.KnowcraftAssistantModuleRegistry;
       if (!moduleRegistry?.getLoadPlan) {
         throw new Error("Не загружен реестр модулей Комплекса.");

@@ -149,21 +149,6 @@
   }
 
 
-  function mkA(lemma) {
-    return lemma ? node("A", { lemma: normalize(lemma) }) : null;
-  }
-
-  function mkA2(lemma, complement = { case: "genitive" }) {
-    if (!lemma || !complement?.case) return null;
-    return node("A2", {
-      lemma: normalize(lemma),
-      complement: Object.freeze({
-        role: complement.role || "complement",
-        case: validCase(complement.case),
-        preposition: complement.preposition || null
-      })
-    });
-  }
 
 
   const CARDINALS = Object.freeze({
@@ -255,6 +240,14 @@
     getPersonalPronounForm,
     mkN, mkPron, mkCN, mkDet, mkDetCN, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkUsePron, mkDetNP, mkDetCNNP, mkN2, mkN3, mkComplN3, mkUseN2, mkUse2N3, mkUse3N3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkPredetNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkComplN2, mkModCN, mkNP
   } = grammarNominals;
+
+  const grammarAdjectives = root.createRussianGrammarAdjectives({ node, normalize, validCase, mkNP });
+  const {
+    mkA, mkA2, mkComplA2, mkAP, mkUseA2, mkReflA2, mkComparA, mkUseComparA,
+    mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP,
+    mkPositAdvAdj, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj,
+    mkAdnCAdv, mkComp
+  } = grammarAdjectives;
 
 
 
@@ -759,82 +752,9 @@
   function mkTQuestMark(p,t){return p?.category==="Phr"&&t?.category==="Text"?node("Text",{kind:"question",phrase:p,rest:t}):null;}
   function mkTExclMark(p,t){return p?.category==="Phr"&&t?.category==="Text"?node("Text",{kind:"exclamation",phrase:p,rest:t}):null;}
 
-  function mkComplA2(adjective, complementNP) {
-    if (adjective?.category !== "A2" || complementNP?.category !== "NP") return null;
-    return node("AP", {
-      members: Object.freeze([adjective]),
-      complements: Object.freeze([{ frame: adjective.complement, phrase: complementNP }]),
-      conjunction: null
-    });
-  }
-
-  function mkAP(adjective) {
-    if (!["A", "A2"].includes(adjective?.category)) return null;
-    return node("AP", { members: Object.freeze([adjective]), conjunction: null });
-  }
-
-  function mkUseA2(adjective) {
-    return adjective?.category === "A2" ? mkAP(adjective) : null;
-  }
-  function mkReflA2(adjective) {
-    if (adjective?.category !== "A2") return null;
-    return node("AP", { members: Object.freeze([adjective]), reflexive: true, complements: Object.freeze([]), conjunction: null });
-  }
-  function mkComparA(adjective, comparisonNP) {
-    if (adjective?.category !== "A" || comparisonNP?.category !== "NP") return null;
-    return node("AP", { members: Object.freeze([adjective]), degree: "comparative", comparisonNP, comparisonCase: "genitive", conjunction: null });
-  }
-  function mkUseComparA(adjective) {
-    return adjective?.category === "A" ? node("AP", { members: Object.freeze([adjective]), degree: "comparative", conjunction: null }) : null;
-  }
-  function mkCAdv(text="более",preposition="чем",options={}) {
-    const marker=String(text||"").trim(),link=String(preposition||"чем").trim();
-    return marker&&link?node("CAdv",{text:marker,preposition:link,punctuation:options.punctuation!==false}):null;
-  }
-  function mkCAdvAP(comparative, adjectivePhrase, comparisonNP) {
-    if (comparative?.category !== "CAdv" || adjectivePhrase?.category !== "AP" || comparisonNP?.category !== "NP") return null;
-    return node("AP", { ...adjectivePhrase, comparative, comparisonNP, comparisonCase: "nominative" });
-  }
-  function mkAdjOrd(ordinal) {
-    return ordinal?.category === "Ord" ? node("AP", { members: Object.freeze([ordinal]), degree: "superlative", conjunction: null }) : null;
-  }
-  function mkSentAP(adjectivePhrase, sentenceComplement) {
-    if (adjectivePhrase?.category !== "AP" || sentenceComplement?.category !== "SC") return null;
-    return node("AP", { ...adjectivePhrase, sententialComplement: sentenceComplement });
-  }
-  function mkAdA(text) {
-    if (!text) return null;
-    return node("AdA", { text: String(text) });
-  }
-  function mkAdAP(adAdjective, adjectivePhrase) {
-    if (adAdjective?.category !== "AdA" || adjectivePhrase?.category !== "AP") return null;
-    return node("AP", { ...adjectivePhrase, adAdjective });
-  }
-  function mkAdvAP(adjectivePhrase, adverb) {
-    if (adjectivePhrase?.category !== "AP" || !["Adv", "PP"].includes(adverb?.category)) return null;
-    return node("AP", { ...adjectivePhrase, postAdverb: adverb });
-  }
-  function mkPositAdvAdj(adjective) {
-    return adjective?.category === "A" ? node("Adv", { sourceAdjective: adjective, derivation: "positive-adverb" }) : null;
-  }
   function mkPrepNP(preposition, nounPhrase) {
     if (preposition?.category !== "Prep" || nounPhrase?.category !== "NP") return null;
     return node("Adv", { preposition, phrase: nounPhrase, derivation: "prepositional-adverb" });
-  }
-  function mkComparAdvAdj(comparative, adjective, nounPhrase) {
-    if (comparative?.category !== "CAdv" || adjective?.category !== "A" || nounPhrase?.category !== "NP") return null;
-    return node("Adv", { comparative, sourceAdjective: adjective, comparisonNP: nounPhrase, comparisonCase: "nominative" });
-  }
-  function mkComparAdvAdjS(comparative, adjective, sentence) {
-    if (comparative?.category !== "CAdv" || adjective?.category !== "A" || sentence?.category !== "S") return null;
-    return node("Adv", { comparative, sourceAdjective: adjective, comparisonSentence: sentence });
-  }
-  function mkAdAdv(adAdjective, adverb) {
-    if (adAdjective?.category !== "AdA" || adverb?.category !== "Adv") return null;
-    return node("Adv", { ...adverb, adAdjective });
-  }
-  function mkPositAdAAdj(adjective) {
-    return adjective?.category === "A" ? node("AdA", { sourceAdjective: adjective }) : null;
   }
   function mkSubj(text) {
     return text ? node("Subj", { text: String(text) }) : null;
@@ -849,18 +769,8 @@
     function mkEmbedVP(phrase) {
     return phrase?.category === "VP" ? node("SC", { source: phrase, marker: null }) : null;
   }
-  function mkAdnCAdv(comparative) {
-    return comparative?.category==="CAdv"?node("AdN",{comparative:Object.freeze({...comparative,punctuation:false})}):null;
-  }
 
 
-  function mkComp(complement, options = {}) {
-    const normalized = complement?.category === "CN" ? mkNP(complement) : complement;
-    if (!["NP", "AP"].includes(normalized?.category)) return null;
-    return node("Comp", { complement: normalized, copula: options.copula || (normalized.category === "AP" ? "instrumental" : "dash") });
-  }
-
-                            
   async function realizeIAdv(adverb) {
     if (adverb?.category !== "IAdv") return null;
     if (Array.isArray(adverb.members)) {
@@ -1400,8 +1310,8 @@
     loadNounValencyLexicon,
     getVerb,
     getRelationalNoun,
-    mkN, mkA, mkA2, mkPron, mkACard, mkPN, mkGN, mkSN, mkLN, mkGivenName, mkMaleSurname, mkFemaleSurname, mkPlSurname, mkFullName, mkUseLN, mkPlainLN, mkInLN, mkAdjLN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumeralConstructor, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
-    mkStructuralWord, mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkPrepNP, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkAdnCAdv, mkGerund, mkV, mkV2, mkV3, mkVV, mkModalVP, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkUseCopula, mkVP, mkCoordinationBase, mkCoordinationCons, mkConjVP, mkConjS, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjNP, mkConjCN, mkConjDet, mkAP, mkComplA2, mkConjAP, mkComp, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
+    mkN, mkPron, mkACard, mkPN, mkGN, mkSN, mkLN, mkGivenName, mkMaleSurname, mkFemaleSurname, mkPlSurname, mkFullName, mkUseLN, mkPlainLN, mkInLN, mkAdjLN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumeralConstructor, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
+    mkStructuralWord, mkPrepNP, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkGerund, mkV, mkV2, mkV3, mkVV, mkModalVP, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkUseCopula, mkVP, mkCoordinationBase, mkCoordinationCons, mkConjVP, mkConjS, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjNP, mkConjCN, mkConjDet, mkConjAP, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
     validateGerundControl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation, interpretAdverbialClause,
     resolveComparisonRelation, resolveResultRelation,

@@ -282,7 +282,7 @@ test("Комплекс проводит последовательный диа�
   }, "Сколько кристаллов?", { entries: [countEntry] }, countContentPlan);
   assert.equal(countRealization?.generationMethod,
     "post-plan-gf-rgl-verified-entry-fact-realization");
-  assert.match(countRealization.text, /3/u);
+  assert.match(countRealization.text, /Три кристалла/u);
   assert.match(countRealization.text, /кристалл/u);
   assert.equal(countRealization.validation.status, "verified");
 

@@ -636,7 +636,20 @@
           }))
       ],
       relation: thought.relations[0]?.kind || "independent-facts",
-      conclusionFactIds: thought.conclusion?.factId ? [thought.conclusion.factId] : proofFactIds
+      conclusionFactIds: thought.conclusion?.factId ? [thought.conclusion.factId] : proofFactIds,
+      followUpSegments: (Array.isArray(answerPlan.verification?.followUpQuestions)
+        ? answerPlan.verification.followUpQuestions : [])
+        .filter(item => typeof item === "string" && item.trim())
+        .slice(0, 1)
+        .map((question, index) => ({
+          id: "verification-" + index,
+          kind: "verification-question",
+          order: thought.parts.length + thought.inferences.length
+            + thought.conflicts.length + index,
+          function: "request-verification",
+          text: question,
+          source: "preloaded-knowledge"
+        }))
     };
     const representedFactIds = collectTypedTreeFactIds(propositionTree);
     const propositionCoverage = {

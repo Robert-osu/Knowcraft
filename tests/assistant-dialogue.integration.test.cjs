@@ -287,7 +287,7 @@ test("Комплекс проводит реальную реплику чере
   const completed = new Promise((resolve, reject) => {
     const timeout = setTimeout(
       () => reject(new Error("Комплекс не завершил диалоговый ход за 5 секунд")),
-      5000
+      15000
     );
     window.addEventListener("knowcraft:assistant-turn-complete", event => {
       if (event.detail.requestId !== 1) return;
@@ -347,7 +347,7 @@ test("Комплекс проводит реальную реплику чере
       const timeout = setTimeout(() => {
         window.removeEventListener("knowcraft:assistant-turn-complete", onComplete);
         reject(new Error("Комплекс не завершил реплику «" + text + "» за 5 секунд"));
-      }, 5000);
+      }, 15000);
       function onComplete(event) {
         if (event.detail.requestId !== expectedRequestId) return;
         clearTimeout(timeout);

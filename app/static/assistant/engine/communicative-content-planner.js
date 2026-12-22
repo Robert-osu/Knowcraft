@@ -402,9 +402,12 @@
         return factIds.length > 0 && factIds.every(id => provenance.includes(id));
       });
     const hasConflicts = validConflicts.length > 0;
+    const provenanceStatus = answer.validation?.status === "verified"
+      || answer.validation?.status === "conflicted" ? "verified"
+        : answer.epistemicStatus || "supported";
     for (const factId of provenance) {
       if (!byFact.has(factId)) byFact.set(factId, {
-        factId, structure: "source-fact-reference", epistemicStatus: answer.epistemicStatus || "supported"
+        factId, structure: "source-fact-reference", epistemicStatus: provenanceStatus
       });
     }
     if (answerPlan.type === "verified-entry" && result?.entry?.verification?.status === "verified") {
@@ -683,14 +686,17 @@
       },
       grounding: {
         status: unverified ? "unverified"
-          : (verifiedClaimCount || verifiedEntrySource || verifiedRuntimeSource) ? "verified"
-            : factIds.length ? "referenced-only" : "not-available",
+          : hasConflicts ? "conflicted"
+            : hasHypotheses ? "hypothesis-grounded"
+              : (verifiedClaimCount || verifiedEntrySource || verifiedRuntimeSource) ? "verified"
+                : factIds.length ? "referenced-only" : "not-available",
         factIds,
         provenance: provenance.slice(),
         validation: answer.validation || null
       },
       contextPolicy: {
-        mayPresentAsFact: !unverified && (verifiedClaimCount > 0 || verifiedEntrySource || verifiedRuntimeSource),
+        mayPresentAsFact: !unverified && !hasHypotheses && !hasConflicts
+          && (verifiedClaimCount > 0 || verifiedEntrySource || verifiedRuntimeSource),
         requiresUncertaintyFraming: unverified || hasHypotheses || hasConflicts
           || epistemicCounts.supported > 0 || epistemicCounts.attributed > 0
           || epistemicCounts.unknown > 0

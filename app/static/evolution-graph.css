@@ -448,6 +448,7 @@ button:disabled { cursor: not-allowed; opacity: .52; }
 
 
 /* Conditional node: one shared input and two independent labeled outputs. */
+.graph-node.card-node .connection-input,
 .conditional-node .connection-input {
   position: absolute;
   z-index: 5;
@@ -461,6 +462,15 @@ button:disabled { cursor: not-allowed; opacity: .52; }
   background: #78879b;
   box-shadow: 0 0 0 1px #aab5c5;
   pointer-events: none;
+}
+.graph-node.card-node .connection-input {
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #8796ad;
+  box-shadow: 0 0 0 1px #8796ad;
 }
 .conditional-node .connection-handle.conditional-output {
   bottom: -14px;

@@ -99,9 +99,6 @@ export function connectNodes(graph, fromId, toId) {
   if (sourceLevel === null && targetLevel !== null) {
     throw new GraphModelError("invalid_level", "Нельзя вести связь из недостижимого узла в существующую часть графа.");
   }
-  if (sourceLevel !== null && targetLevel !== null && targetLevel <= sourceLevel) {
-    throw new GraphModelError("invalid_level", "Связи должны идти только на следующий или более глубокий уровень.");
-  }
 
   const edge = { from: fromId, to: toId };
   graph.edges.push(edge);
@@ -232,10 +229,7 @@ export function validateGraph(graph) {
     for (const edge of graph.edges) {
       const sourceLevel = edge.from === ROOT_NODE_ID ? 0 : levels.get(edge.from);
       const targetLevel = levels.get(edge.to);
-      if (
-        (sourceLevel === null && targetLevel !== null) ||
-        (sourceLevel !== null && targetLevel !== null && targetLevel <= sourceLevel)
-      ) {
+      if (sourceLevel === null && targetLevel !== null) {
         errors.push({ code: "invalid_level", edge });
       }
     }

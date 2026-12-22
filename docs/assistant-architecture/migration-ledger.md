@@ -511,3 +511,17 @@
 - Обновлены реестр, cache-busting, версия SemanticAnalysis и загрузчика, архитектурная инвентаризация и журнал.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверка лексического приветствия и формирования intent; браузерный runtime и executor не запускались.
 - Общий процент переноса не назначается: выделение дискурсивного слоя не измеряет полноту диалогового понимания.
+
+
+## Package C.34 — контекстные ссылки и заполнение аргументов задач
+
+**Статус:** разрешение диалоговых ссылок и обработка ответов на pending prompts выделены в `semantic-dialogue-resolution.js`.
+
+- Перенесены разрешение follow-up references, добавление аргумента about только при единственном traceable referent и сохранение неразрешённых ссылок.
+- Перенесено сопоставление ответа с исходной pending task, task ID, prompt turn и ожидаемой ролью аргумента.
+- Перенесена проверка noun candidates по грамматическому падежу и selectional constraints; ambiguous/incompatible/unresolved результаты не выбираются автоматически.
+- Перенесено обновление intent, required/missing arguments, taskResolution и pending task в conversation memory; исполнение команды не запускается.
+- Фабрика получает conversationMemory и resolveArgumentConstraint явно; прежние поля contextualIntent/reference/taskResolution сохраняются.
+- Обновлены реестр, cache-busting, версия SemanticAnalysis и загрузчика, архитектурная инвентаризация и журнал.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки разрешённой ссылки и заполнения pending task argument; браузерный runtime и executor не запускались.
+- Общий процент переноса не назначается: выделение dialogue-resolution слоя не измеряет полноту диалоговой памяти.

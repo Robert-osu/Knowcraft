@@ -433,3 +433,15 @@
 | Discourse contract | тот же модуль | Формирование speechAct, function, directness, polarity, evidence и response target |
 | Intent orchestration | тот же модуль | Построение intent через переданный контрактный builder без исполнения |
 | Совместимость | `engine/semantic-core` | Сохраняет прежние поля discourse, intent, context, pendingPrompt и marker metadata |
+
+
+### IN-15 — контекстные ссылки и заполнение аргументов задач
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Диалоговые ссылки | `engine/semantic-dialogue-resolution` | Добавление аргумента about только при единственной прослеживаемой ссылке из conversation memory |
+| Неоднозначные ссылки | тот же модуль | Сохранение unresolvedReferences без произвольного выбора сущности |
+| Заполнение слота | тот же модуль | Сопоставление ответа на pending prompt с исходной задачей и ожидаемой ролью |
+| Selectional constraints | тот же модуль | Отбор единственного совместимого кандидата; ambiguous/incompatible/unresolved сохраняются |
+| Обновление задачи | тот же модуль | Передача обновлённого pending task в conversation memory без исполнения действия |
+| Совместимость | `engine/semantic-core` | Сохраняет contextualIntent, reference, unresolvedReferences и taskResolution |

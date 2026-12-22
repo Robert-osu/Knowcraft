@@ -624,7 +624,7 @@ import {
   function renderLibrary() {
     const node = activeLibraryNode();
     if (!node || !libraryData) return;
-    $("library-branch-label").textContent = \`Ветка: \${BRANCHES[node.branch].label}. Общие карточки можно использовать по одному разу в каждой ветке.\`;
+    $("library-branch-label").textContent = `Ветка: ${BRANCHES[node.branch].label}. Общие карточки можно использовать по одному разу в каждой ветке.`;
     for (const tab of document.querySelectorAll("[data-library-collection]")) {
       tab.classList.toggle("is-active", tab.dataset.libraryCollection === activeCollection);
       tab.disabled = tab.dataset.libraryCollection !== "common" && tab.dataset.libraryCollection !== node.branch;
@@ -656,9 +656,9 @@ import {
       (activeCategory === "all" || card.category === activeCategory) &&
       (!dependentOnly || (card.prerequisites || []).length > 0)
     );
-    $("library-result-count").textContent = \`Карточек: \${visible.length} из \${libraryData.cards.length}\`;
+    $("library-result-count").textContent = `Карточек: ${visible.length} из ${libraryData.cards.length}`;
     if (!visible.length) {
-      libraryCardList.innerHTML = \`<div class="library-empty">В этой коллекции пока нет карточек, подходящих для выбранной ветки и фильтров.</div>\`;
+      libraryCardList.innerHTML = `<div class="library-empty">В этой коллекции пока нет карточек, подходящих для выбранной ветки и фильтров.</div>`;
       return;
     }
     libraryCardList.innerHTML = visible.map(card => {
@@ -672,17 +672,17 @@ import {
       const pairButtonDisabled = !pairedCard || !pairedCompatible || !sibling || Boolean(used || pairedUsed);
       const pairLabel = !pairedCard ? "Нет парной карточки" : !pairedCompatible ? "Пара несовместима с формой" : pairedUsed ? "Вторая карточка уже используется" : sibling?.cardId && sibling.cardId !== pairedCard.id ? "Заменить и установить пару" : "Установить обе карточки";
       const usage = used ? "Уже используется в этой ветке" : alreadySelected ? "Уже установлена в этом слоте" : "Свободна в этой ветке";
-      const prereq = (card.prerequisites || []).length ? \`Зависимая · \${card.prerequisites.length} требований\` : "Без предпосылок";
-      return \`<article class="library-card \${used ? "is-used" : ""}">
-        <div class="library-card-heading"><strong>\${esc(card.name)}</strong><span class="library-card-category">\${esc(category)}</span></div>
-        <p class="library-card-description">\${esc(card.description)}</p>
-        <div class="library-card-meta"><span class="library-chip">\${esc(card.status || "без статуса")}</span><span class="library-chip">\${esc(prereq)}</span><span class="library-chip \${used ? "used" : ""}">\${esc(usage)}</span></div>
-        \${pairedCard ? \`<div class="library-card-pair">Парная альтернатива: <strong>\${esc(pairedCard.name)}</strong>\${pairedCard.description ? \` — \${esc(pairedCard.description)}\` : ""}</div>\` : ""}
+      const prereq = (card.prerequisites || []).length ? `Зависимая · ${card.prerequisites.length} требований` : "Без предпосылок";
+      return `<article class="library-card ${used ? "is-used" : ""}">
+        <div class="library-card-heading"><strong>${esc(card.name)}</strong><span class="library-card-category">${esc(category)}</span></div>
+        <p class="library-card-description">${esc(card.description)}</p>
+        <div class="library-card-meta"><span class="library-chip">${esc(card.status || "без статуса")}</span><span class="library-chip">${esc(prereq)}</span><span class="library-chip ${used ? "used" : ""}">${esc(usage)}</span></div>
+        ${pairedCard ? `<div class="library-card-pair">Парная альтернатива: <strong>${esc(pairedCard.name)}</strong>${pairedCard.description ? ` — ${esc(pairedCard.description)}` : ""}</div>` : ""}
         <div class="library-card-actions">
-          <button class="primary" type="button" data-select-card="\${esc(card.id)}" \${used ? "disabled" : ""}>Выбрать карточку</button>
-          <button type="button" data-select-pair="\${esc(card.id)}" \${pairButtonDisabled ? "disabled" : ""}>\${esc(pairLabel)}</button>
+          <button class="primary" type="button" data-select-card="${esc(card.id)}" ${used ? "disabled" : ""}>Выбрать карточку</button>
+          <button type="button" data-select-pair="${esc(card.id)}" ${pairButtonDisabled ? "disabled" : ""}>${esc(pairLabel)}</button>
         </div>
-      </article>\`;
+      </article>`;
     }).join("");
   }
 
@@ -691,13 +691,13 @@ import {
     activeCollection = "common";
     activeCategory = "all";
     dependentOnly = false;
-    libraryCardList.innerHTML = \`<div class="library-empty">Загружаю библиотеку карточек…</div>\`;
+    libraryCardList.innerHTML = `<div class="library-empty">Загружаю библиотеку карточек…</div>`;
     libraryDialog.showModal();
     try {
       await loadLibrary();
       renderLibrary();
     } catch (error) {
-      libraryCardList.innerHTML = \`<div class="library-empty">\${esc(error.message || "Не удалось загрузить библиотеку.")}</div>\`;
+      libraryCardList.innerHTML = `<div class="library-empty">${esc(error.message || "Не удалось загрузить библиотеку.")}</div>`;
     }
   }
 
@@ -734,7 +734,7 @@ import {
         return;
       }
       if (sibling.cardId && sibling.cardId !== pairedCard.id) {
-        if (!confirm(\`Во втором слоте уже установлена карточка «\${getLibraryCard(sibling.cardId)?.name || sibling.title}». Заменить её парной карточкой «\${pairedCard.name}»?\`)) return;
+        if (!confirm(`Во втором слоте уже установлена карточка «${getLibraryCard(sibling.cardId)?.name || sibling.title}». Заменить её парной карточкой «${pairedCard.name}»?`)) return;
       }
     }
     assignLibraryCard(node, card);

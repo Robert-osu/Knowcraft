@@ -277,3 +277,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Поиск knowledge answers
 
 `engine/knowledge-answer-search.js` оркестрирует verified entry lookup, logical proofs, semantic search, graph candidates и dialogue recall. Reliability cache сбрасывается через явный API knowledge-logic; provenance и статусы источников сохраняются.
+
+
+## Deferred knowledge answer realization
+
+`engine/knowledge-answer-realization.js` проверяет content plan, proof coverage, exact fact IDs, source provenance и uncertainty constraints перед поверхностной реализацией. Он не подтверждает hypotheses автоматически и не исполняет игровые действия.

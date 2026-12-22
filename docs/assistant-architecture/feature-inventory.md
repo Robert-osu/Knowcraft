@@ -715,3 +715,16 @@
 | Evidence assessment | тот же модуль | Сбор verification/evidence status и attribution без смешения source types |
 | Cache lifecycle | тот же модуль | Сброс reliability cache в начале нового answer lookup через явный callback |
 | Совместимость | `engine/knowledge-answer-pipeline` | Сохраняет findAnswer/findCountQuestionEntries/searchDialogueClaims |
+
+
+### IN-38 — deferred answer realization
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Deferred plan validation | `engine/knowledge-answer-realization` | Проверка plan type и deferred status до surface realization |
+| Conflict realization | тот же модуль | Сверка всех conflict claims/fact IDs с thought conflicts и realized validation |
+| Hypothesis realization | тот же модуль | Проверка basis/rule/source/derived fact IDs и обязательного uncertainty question |
+| Logical proof realization | тот же модуль | Проверка complete proposition coverage и exact realized fact IDs |
+| Verified entry realization | тот же модуль | Сверка source entry, fact provenance и exact generated validation |
+| Runtime/action framing | тот же модуль | Реализация fact/live-world answers без превращения observation в universal fact |
+| Совместимость | `engine/knowledge-answer-pipeline` | Сохраняет realizePlannedAnswer API |

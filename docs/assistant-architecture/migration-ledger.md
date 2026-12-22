@@ -877,3 +877,18 @@
 
 - `clearFactReliabilityCache` is now declared in the knowledge-answer-pipeline factory signature and passed into `knowledge-answer-search`; this closes the service-to-search callback chain.
 - The callback is sourced from the private cache owner in knowledge-logic, not from a global variable.
+
+
+## Package C.58 — deferred answer realization
+
+**Статус:** финальная реализация content-first/deferred knowledge answers выделена в `knowledge-answer-realization.js`.
+
+- Перенесены deferred plan checks и отдельные ветви conflicting evidence, grounded hypotheses, logical proof и verified entry.
+- Перенесены exact matching для conflict/hypothesis/proposition fact IDs, rule/source provenance и verification question.
+- Перенесены validation generated answer, evidence assessment и отказ от surface output при неполном proof/discourse coverage.
+- Перенесены runtime/live-world/atomic/knowledge-parts realization paths с сохранением observation/verification distinctions.
+- Зависимости на validation/search services и utterance/response/fact realizers передаются явно; dynamic realizer providers разрешаются callbacks в момент вызова.
+- `knowledge-answer-pipeline` сохраняет прежний realizePlannedAnswer API.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки deferred/non-deferred guards и module dependency wiring; полная browser realization не запускалась.
+- Общий процент переноса не назначается: выделение realization pipeline не измеряет полноту surface output.

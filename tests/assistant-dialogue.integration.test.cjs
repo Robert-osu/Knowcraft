@@ -379,7 +379,7 @@ test("Комплекс проводит реальную реплику чере
   });
   const ambiguousReference = await exchange("А он?", 4);
   assert.equal(ambiguousReference.analysis.discourse.speechAct, "Question");
-  assert.equal(ambiguousReference.analysis.message.meaning.resolution.status, "ambiguous");
+  assert.equal(ambiguousReference.analysis.message.context.resolution.status, "ambiguous");
   assert.ok(ambiguousReference.analysis.message.meaning.unresolved.some(item =>
     item.type === "dialogue-reference"
       && item.candidates.includes("навык скорость")
@@ -395,7 +395,7 @@ test("Комплекс проводит реальную реплику чере
   });
   assert.equal(correction.discourse.speechAct, "Correction");
   assert.equal(correction.discourse.function, "correct-prior-content");
-  assert.equal(correction.discourse.contextRelation, "response-to-previous-turn");
+  assert.equal(correction.discourse.contextRelation, "answer-to-pending-question");
 
   root.conversationMemory.setTopic("Knowcraft");
   root.conversationMemory.addTurn("assistant", "Обсудим игровой мир Knowcraft.", {

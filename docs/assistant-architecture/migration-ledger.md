@@ -616,3 +616,17 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверка распознавания словоформы с объединением genitive/partitive features; браузерный runtime не проверялся.
 - Общий процент переноса не назначается: выделение word analysis не измеряет полноту лексикона.
+
+
+## Package C.41 — текстовый анализ, токенизация и числительные
+
+**Статус:** текстовые и sentence-level операции морфологии выделены в `morphology-text-analysis.js`.
+
+- Перенесены tokenizeForAnalysis, analyzeSentence и формирование LexicalLattice с исходными source spans, punctuation и preceding text.
+- Сохранена обработка числовых литералов как numeric readings с исходной поверхностью, включая ведущие нули; syntax parser вызывается только при явной опции parse.
+- Перенесены analyzeText и нормализация текста через лексические леммы, а также согласованная реализация phrase parts.
+- Перенесены числительные 0–999 и выбор noun number/case для counted noun с optional adjective.
+- Зависимость на syntax parser передаётся callback-ом и разрешается во время вызова; прежние публичные API и результат SentenceAnalysis/LexicalLattice сохраняются.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки numeric literals с ведущими нулями, sentence parser handoff и counted noun realization; браузерный runtime не проверялся.
+- Общий процент переноса не назначается: выделение text analysis не измеряет полноту языкового покрытия.

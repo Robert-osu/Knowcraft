@@ -511,3 +511,15 @@
 | Агрегация признаков | тот же модуль | Объединение case/number/gender/animacy и сохранение несовместимых вариантов как alternatives |
 | Производные чтения | тот же модуль | Возврат adjective-derived adverb с явной derivation metadata |
 | Совместимость | `engine/morphology-engine` | Сохраняет analyzeWord output shape и порядок кандидатов |
+
+
+### IN-22 — текстовый анализ, токенизация и числительные
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Токенизация | `engine/morphology-text-analysis` | Сохранение surface spans, пунктуации и preceding text |
+| Sentence analysis | тот же модуль | Создание LexicalLattice, сохранение numeric literals и явный вызов syntaxParser по опции |
+| Text analysis | тот же модуль | Сбор нормализованного текста и словарных лемм без изменения исходных диапазонов |
+| Phrase realization | тот же модуль | Согласование лексических частей фразы через общие form/inflect операции |
+| Counted nouns | тот же модуль | Реализация числительных 0–999 и согласование числительного/прилагательного/существительного |
+| Совместимость | `engine/morphology-engine` | Сохраняет analyzeSentence/analyzeText/tokenizeForAnalysis/realizePhrase/realizeCountedNoun |

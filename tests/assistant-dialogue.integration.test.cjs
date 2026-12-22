@@ -237,6 +237,7 @@ test("Комплекс проводит реальную реплику чере
   assert.ok(whDeterminerQuestion.syntax.roles.some(role => role.role === "predicate"
     && role.lemma === "работать"));
   assert.equal(whDeterminerQuestion.intent.action, "retrieve_knowledge");
+  assert.equal(whDeterminerQuestion.intent.predicate.lemma, "какой");
 
   const correctedMessages = [];
   const semanticAnalyses = [];

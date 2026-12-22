@@ -780,8 +780,10 @@
           for (let verbIndex = subjectPhrase.end + 1; verbIndex < tokens.length; verbIndex++) {
             for (const reading of candidateSets[verbIndex]) {
               if (!finiteVerbReading(reading)) continue;
+              const complementNps = nps.filter(np =>
+                !overlaps(np, subjectPhrase.start, subjectPhrase.end));
               const vpResults = await parseVerbFrames(reading, verbIndex, lattice, tokens,
-                candidateSets, nps, null, grammar, morphology, options);
+                candidateSets, complementNps, null, grammar, morphology, options);
               for (let candidateIndex = 0; candidateIndex < vpResults.length; candidateIndex++) {
                 const vpResult = vpResults[candidateIndex];
                 const question = grammar.mkQuestVP(interrogativeSubject, vpResult.tree);

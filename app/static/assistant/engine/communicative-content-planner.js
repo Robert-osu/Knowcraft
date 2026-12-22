@@ -632,7 +632,7 @@
                 : epistemicCounts.supported ? "supported"
                   : verifiedClaimCount ? "verified" : (answer.epistemicStatus || "unknown"),
         epistemicCounts,
-        hypotheses: hasHypotheses ? answerPlan.hypotheses.map(item => ({
+        hypotheses: hasHypotheses ? validHypotheses.map(item => ({
           inferenceType: item.inferenceType || null,
           basisFactIds: Array.isArray(item.basisFactIds) ? item.basisFactIds : [],
           limitations: Array.isArray(item.limitations) ? item.limitations : [],

@@ -161,19 +161,17 @@ test("Комплекс проводит последовательный диа�
   // knowledge questions still use the production search and answer pipeline.
   const retrievalResults = [];
   const originalKnowledgeService = root.knowledgeService;
-  root.knowledgeService = new Proxy(originalKnowledgeService, {
-    get(target, property) {
-      if (property === "findAnswer") {
-        return async (...args) => {
-          const result = await target.findAnswer(...args);
-          retrievalResults.push(result);
-          return result;
-        };
-      }
-      const value = Reflect.get(target, property, target);
-      return typeof value === "function" ? value.bind(target) : value;
-    }
-  });
+  // The production service is frozen. A Proxy cannot substitute values for its
+  // non-configurable, non-writable methods without violating Proxy invariants.
+  // Use a delegating object instead: inherited methods remain the real methods,
+  // while findAnswer is observed at the test boundary.
+  const observedKnowledgeService = Object.create(originalKnowledgeService);
+  observedKnowledgeService.findAnswer = async (...args) => {
+    const result = await originalKnowledgeService.findAnswer(...args);
+    retrievalResults.push(result);
+    return result;
+  };
+  root.knowledgeService = observedKnowledgeService;
 
   assert.ok(root.morphologyEngine, "загружен настоящий morphologyEngine");
   assert.ok(root.russianGrammar, "загружена настоящая русская грамматика");

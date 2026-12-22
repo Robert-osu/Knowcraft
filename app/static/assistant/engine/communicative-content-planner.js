@@ -422,6 +422,21 @@
         factId, structure: "source-fact-reference", epistemicStatus: provenanceStatus
       });
     }
+    for (const conflict of validConflicts) {
+      for (const claim of Array.isArray(conflict.claims) ? conflict.claims : []) {
+        if (!claim.factId) continue;
+        const existing = byFact.get(claim.factId) || {
+          factId: claim.factId,
+          structure: "source-fact-reference",
+          epistemicStatus: "verified"
+        };
+        byFact.set(claim.factId, {
+          ...existing,
+          source: claim.source || existing.source || null,
+          sourceEntryId: claim.sourceEntryId || existing.sourceEntryId || null
+        });
+      }
+    }
     if (answerPlan.type === "verified-entry" && result?.entry?.verification?.status === "verified") {
       const sourceId = answerPlan.sourceEntryId || result.entry.id;
       if (sourceId === result.entry.id) {

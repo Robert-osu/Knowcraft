@@ -586,7 +586,9 @@
       const grammar = root.russianGrammar;
       const syntax = root.syntaxGenerator;
       if (!grammar || !syntax) return null;
-      const subject = await realizeConcept({ name: proposition.label }, "nominative");
+      const subject = fallbackNP(proposition.label, "nominative", {
+        person: 3, number: "singular", gender: "masculine"
+      });
       const formattedValue = new Intl.NumberFormat("ru-RU", {
         maximumFractionDigits: 3
       }).format(proposition.value);

@@ -217,7 +217,7 @@ test("Комплекс проводит последовательный диа�
   }, "Кто ты?", knowledgeBase, assistantContentPlan);
   assert.equal(assistantRealization?.generationMethod,
     "post-plan-gf-rgl-verified-atomic-fact-realization");
-  assert.match(assistantRealization.text, /виртуальн\w+ помощник/u);
+  assert.match(assistantRealization.text, /виртуальный помощник/u);
   assert.equal(assistantRealization.validation.status, "verified");
   assert.deepEqual(
     JSON.parse(JSON.stringify(assistantRealization.factProvenance)),

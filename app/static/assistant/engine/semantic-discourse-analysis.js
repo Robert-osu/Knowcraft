@@ -258,7 +258,7 @@
           };
       return {
         imperativeSyntax, standaloneSpeechAct, markerAct, discourse, context,
-        previousAssistant, pendingPrompt, pendingPromptResponse, topicReturn, intent
+        previousAssistant, latestTurn, pendingPrompt, pendingPromptResponse, topicReturn, intent
       };
     }
     return Object.freeze({ analyze });

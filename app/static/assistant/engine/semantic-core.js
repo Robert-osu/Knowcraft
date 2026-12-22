@@ -5,7 +5,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 43;
+  const VERSION = 44;
 
   const semanticLexicalConstruction = root.SemanticLexicalConstruction?.create({
     russianGrammar: root.russianGrammar,
@@ -60,13 +60,6 @@
   });
   if (!semanticDiscourseAnalysis) throw new Error("Semantic discourse analysis module is unavailable.");
 
-  const semanticSyntaxIntegration = root.SemanticSyntaxIntegration?.create({
-    morphologyEngine: root.morphologyEngine,
-    resolveContextualParseAlternatives,
-    normalizeCoreRoleAssignment
-  });
-  if (!semanticSyntaxIntegration) throw new Error("Semantic syntax integration module is unavailable.");
-
   const semanticParseResolution = root.SemanticParseResolution?.create({
     morphologyEngine: root.morphologyEngine
   });
@@ -74,6 +67,13 @@
   const {
     normalizeCoreRoleAssignment, coreRoleSignature, resolveContextualParseAlternatives
   } = semanticParseResolution;
+  const semanticSyntaxIntegration = root.SemanticSyntaxIntegration?.create({
+    morphologyEngine: root.morphologyEngine,
+    resolveContextualParseAlternatives,
+    normalizeCoreRoleAssignment
+  });
+  if (!semanticSyntaxIntegration) throw new Error("Semantic syntax integration module is unavailable.");
+
   async function analyze(correctedText, options = {}) {
     const text = String(correctedText ?? "");
     if (!text.trim()) throw new TypeError("SemanticCore requires corrected text.");
@@ -132,7 +132,7 @@
     });
     const {
       imperativeSyntax, standaloneSpeechAct, markerAct, discourse, context,
-      previousAssistant, pendingPrompt, pendingPromptResponse, topicReturn, intent
+      previousAssistant, latestTurn, pendingPrompt, pendingPromptResponse, topicReturn, intent
     } = discourseAnalysis;
     const dialogueResolution = await semanticDialogueResolution.resolve({
       text, intent, context, pendingPromptResponse, pendingPrompt, tokens, discourse, options

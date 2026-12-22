@@ -46,7 +46,7 @@
     ["semantic-discourse-analysis", "engine/semantic-discourse-analysis.js?v=semantic-discourse-analysis-1", "semantic"],
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-1", "semantic"],
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-1", "semantic"],
-    ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-44", "semantic"],
+    ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-45", "semantic"],
     ["intent-dispatcher", "engine/intent-dispatcher.js?v=compound-actions-1", "routing"],
     ["fact-inference", "engine/fact-inference.js?v=fact-inference-1", "reasoning"],
     ["logic-engine", "engine/logic-engine.js?v=logic-engine-1", "reasoning"],

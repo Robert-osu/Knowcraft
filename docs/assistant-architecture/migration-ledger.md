@@ -539,3 +539,10 @@
 - Обновлены реестр, cache-busting, версия SemanticAnalysis и загрузчика, архитектурная инвентаризация и журнал переноса.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверка сборки payload с source/grammar/syntax/meaning/context/outcomes; браузерный runtime и executor не запускались.
 - Общий процент переноса не назначается: выделение message builder не измеряет полноту semantic analysis.
+
+
+### Integration correction after C.35
+
+- Factory initialization order in `semantic-core.js` now creates `semantic-parse-resolution` before passing its methods to `semantic-syntax-integration`, preventing temporal-dead-zone access during script initialization.
+- `semantic-discourse-analysis` now returns `latestTurn` alongside the other dialogue context fields; `semantic-core` passes it to pending-prompt resolution.
+- Rechecked the complete semantic module initialization chain in memory and ran a corrected-text greeting through the semantic pipeline. No browser runtime or executor was used.

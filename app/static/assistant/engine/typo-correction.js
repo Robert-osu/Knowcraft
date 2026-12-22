@@ -34,7 +34,7 @@
   if (!typoLexicon) throw new Error("Typo lexicon module is unavailable.");
   const {normalizeWord,deleteVariants,editDistance,addIndexEntry,uniqueWords,generateNounForms,generateVerbForms,generateProjectForms,registerProjectWord,loadDictionary,inferMorphFeatures,analyzeMorphology,morphologicalAgreementScore,MAX_EDIT_DISTANCE}=typoLexicon;
   const typoCandidateRanking = root.TypoCandidateRanking?.create({
-    normalizeWord,deleteVariants,editDistance,loadDictionary,analyzeMorphology,morphologicalAgreementScore,
+    normalizeWord,deleteVariants,editDistance,loadDictionary,analyzeMorphology,morphologicalAgreementScore,MAX_EDIT_DISTANCE,
     getAnalyzeRussianWord:()=>root.analyzeRussianWord,
     getAnalyzeRussianText:()=>root.analyzeRussianText,
     getMorphologyEngine:()=>root.morphologyEngine,

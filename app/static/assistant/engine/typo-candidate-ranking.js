@@ -7,10 +7,10 @@
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   function createTypoCandidateRanking({
-    normalizeWord,deleteVariants,editDistance,loadDictionary,analyzeMorphology,morphologicalAgreementScore,
+    normalizeWord,deleteVariants,editDistance,loadDictionary,analyzeMorphology,morphologicalAgreementScore,MAX_EDIT_DISTANCE,
     getAnalyzeRussianWord,getAnalyzeRussianText,getMorphologyEngine,reportDiagnosticWarning=()=>{}
   }={}) {
-    const required=[normalizeWord,deleteVariants,editDistance,loadDictionary,analyzeMorphology,morphologicalAgreementScore,getAnalyzeRussianWord,getAnalyzeRussianText,getMorphologyEngine,reportDiagnosticWarning];
+    const required=[normalizeWord,deleteVariants,editDistance,loadDictionary,analyzeMorphology,morphologicalAgreementScore,MAX_EDIT_DISTANCE,getAnalyzeRussianWord,getAnalyzeRussianText,getMorphologyEngine,reportDiagnosticWarning];
     if(required.some(value=>typeof value!=="function")) throw new Error("Typo candidate ranking dependencies are incomplete.");
     const MIN_WORD_LENGTH=3,MAX_CORRECTIONS_PER_MESSAGE=2,MAX_BEAM_WIDTH=8,MAX_BEAM_CANDIDATES=3;
     const KEY_ROWS=["йцукенгшщзхъ","фывапролджэ","ячсмитьбю"];

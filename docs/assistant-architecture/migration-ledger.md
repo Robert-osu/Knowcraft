@@ -951,3 +951,8 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки candidate retrieval, keyboard/edit evidence, morphology/context scoring и protected token guard; full text correction проверяется следующим пакетом.
 - Общий процент переноса не назначается: локальное ranking не измеряет end-to-end correction accuracy.
+
+
+### Integration correction after C.62
+
+- `MAX_EDIT_DISTANCE` now passes explicitly from `typo-lexicon` into `typo-candidate-ranking`; the ranking factory no longer relies on an undeclared outer constant.

@@ -523,3 +523,15 @@
 | Phrase realization | тот же модуль | Согласование лексических частей фразы через общие form/inflect операции |
 | Counted nouns | тот же модуль | Реализация числительных 0–999 и согласование числительного/прилагательного/существительного |
 | Совместимость | `engine/morphology-engine` | Сохраняет analyzeSentence/analyzeText/tokenizeForAnalysis/realizePhrase/realizeCountedNoun |
+
+
+### IN-23 — планирование фактических ответов и проверка утверждений
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Определение сущности | `engine/fact-assertion-planner` | Разрешение singular/plural entity по вопросу, лексическим чтениям и facts metadata |
+| Тип вопроса | тот же модуль | Узкая классификация description/properties/passability/minability/occupancy/count |
+| Assertion plans | тот же модуль | Построение разрешённых fact assertions и отбор по типу вопроса |
+| Grounding validation | тот же модуль | Сверка каждого утверждения с verified entry и исходным свойством |
+| Numeric facts | тот же модуль | Поиск count/numeric facts, проверка derived provenance и форматирование чисел |
+| Совместимость | `engine/fact-realizer` | Сохраняет внутренние функции и публичный buildFactAnswer pipeline |

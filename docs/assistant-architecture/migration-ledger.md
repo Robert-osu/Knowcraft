@@ -630,3 +630,17 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки numeric literals с ведущими нулями, sentence parser handoff и counted noun realization; браузерный runtime не проверялся.
 - Общий процент переноса не назначается: выделение text analysis не измеряет полноту языкового покрытия.
+
+
+## Package C.42 — планирование фактических ответов и проверка утверждений
+
+**Статус:** определение типа вопроса/сущности, assertion planning и numeric fact validation выделены в `fact-assertion-planner.js`.
+
+- Перенесены определение singular/plural entity с использованием morphologyEngine, вопросительные шаблоны и inflection/realization helper methods.
+- Перенесены build/validate/select assertion plans для description/properties/passability/minability/occupancy с проверкой entry verification и точного значения исходного факта.
+- Перенесены поиск count/numeric facts, проверка сохранённых/derived numeric facts и допустимых provenance inputs, форматирование числовых значений.
+- Зависимости на morphologyEngine, syntaxGenerator, factInference и диагностику передаются явно; необязательные генераторы остаются optional, как в исходном API.
+- `fact-realizer` использует модуль как внутренний фасад; фактические ответы по-прежнему ограничены проверенными данными.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки plural entity, passability question, assertion grounding и numeric fact lookup; browser runtime не проверялся.
+- Общий процент переноса не назначается: выделение assertion planner не измеряет полноту factual realization.

@@ -197,3 +197,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Текстовый морфологический анализ
 
 `engine/morphology-text-analysis.js` владеет токенизацией, LexicalLattice, sentence analysis, нормализацией текста, phrase realization и числительными с согласованными существительными. Syntax parser передаётся callback-ом; прежние публичные методы morphologyEngine сохраняются.
+
+
+## Планирование фактических утверждений
+
+`engine/fact-assertion-planner.js` определяет сущность и тип вопроса, строит assertion plans и сверяет каждое утверждение с verified source facts. Numeric facts проходят отдельную проверку значения и provenance; модуль не генерирует факты и не повышает неподтверждённые данные.

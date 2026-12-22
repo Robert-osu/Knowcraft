@@ -157,6 +157,24 @@ test("Комплекс проводит реальную реплику чере
   await root.gfRglAdapterReady;
   await root.conversationMemory.ready;
 
+  // Observe real retrieval results without replacing the knowledge service:
+  // every request still executes the production search and answer pipeline.
+  const retrievalResults = [];
+  const originalKnowledgeService = root.knowledgeService;
+  root.knowledgeService = new Proxy(originalKnowledgeService, {
+    get(target, property) {
+      if (property === "findAnswer") {
+        return async (...args) => {
+          const result = await target.findAnswer(...args);
+          retrievalResults.push(result);
+          return result;
+        };
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+
   assert.ok(root.morphologyEngine, "загружен настоящий morphologyEngine");
   assert.ok(root.russianGrammar, "загружена настоящая русская грамматика");
   assert.ok(root.gfRglAdapter, "загружен настоящий GF/RGL adapter");
@@ -340,6 +358,8 @@ test("Комплекс проводит реальную реплику чере
     });
     const previousAnalysisCount = semanticAnalyses.length;
     const previousResponseCount = responses.length;
+    const previousCorrectedCount = correctedMessages.length;
+    const previousParserCalls = parserCalls;
     window.dispatchEvent(new TestCustomEvent("knowcraft:assistant-query", {
       detail: { text }
     }));
@@ -347,6 +367,12 @@ test("Комплекс проводит реальную реплику чере
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(semanticAnalyses.length, previousAnalysisCount + 1,
       "каждая реплика должна пройти semantic-core ровно один раз");
+    assert.equal(correctedMessages.length, previousCorrectedCount + 1,
+      "каждая реплика должна пройти корректор ровно один раз");
+    assert.equal(semanticAnalyses.at(-1).source.text, correctedMessages.at(-1).text,
+      "semantic-core должен получить только исправленный текст");
+    assert.ok(parserCalls > previousParserCalls,
+      "каждая реплика должна пройти настоящий синтаксический парсер");
     assert.equal(responses.length, previousResponseCount + 1,
       "на каждую реплику должен приходиться один ответ Комплекса");
     assert.equal(completionIds.at(-1), expectedRequestId);
@@ -356,18 +382,45 @@ test("Комплекс проводит реальную реплику чере
     return {
       analysis: semanticAnalyses.at(-1),
       response: responses.at(-1),
-      corrected: correctedMessages.at(-1)
+      corrected: correctedMessages.at(-1),
+      retrieval: retrievalResults.at(-1) || null
     };
   }
 
-  // Reciprocal social acts must work after the opening greeting, not only
+  // A normal new player first asks who the assistant is and what it can do.
+  // These are real assistant-query turns: exact verified knowledge entries
+  // must be retrieved, semantically planned and turned into player-facing text.
+  const roleQuestion = await exchange("Что ты делаешь?", 2);
+  assert.equal(roleQuestion.analysis.discourse.speechAct, "Question");
+  assert.equal(roleQuestion.analysis.intent.action, "retrieve_knowledge");
+  assert.equal(roleQuestion.retrieval?.entry?.id, "assistant-role");
+  assert.equal(roleQuestion.retrieval?.knowledgeEvidence?.decision, "answer");
+  assert.ok(roleQuestion.response.trim().length > 0);
+
+  // The player then asks a practical gameplay question. The answer must come
+  // from the verified mining guide, not from a canned conversational reply.
+  const miningQuestion = await exchange("Как добывать ресурсы?", 3);
+  assert.equal(miningQuestion.analysis.discourse.speechAct, "Question");
+  assert.equal(miningQuestion.analysis.intent.action, "retrieve_knowledge");
+  assert.equal(miningQuestion.retrieval?.entry?.id, "mining-basics");
+  assert.equal(miningQuestion.retrieval?.knowledgeEvidence?.decision, "answer");
+  assert.match(miningQuestion.response, /Z|3 секунды/iu);
+
+  const movementQuestion = await exchange("Какие клавиши отвечают за движение?", 4);
+  assert.equal(movementQuestion.analysis.discourse.speechAct, "Question");
+  assert.equal(movementQuestion.analysis.intent.action, "retrieve_knowledge");
+  assert.equal(movementQuestion.retrieval?.entry?.id, "movement");
+  assert.equal(movementQuestion.retrieval?.knowledgeEvidence?.decision, "answer");
+  assert.match(movementQuestion.response, /W|A|S|D/iu);
+
+  // Reciprocal social acts must work after a substantive exchange, not only
   // when the conversation is empty.
-  const gratitude = await exchange("Спасибо!", 2);
+  const gratitude = await exchange("Спасибо!", 5);
   assert.equal(gratitude.analysis.source.text, "Спасибо!");
   assert.equal(gratitude.analysis.discourse.speechAct, "Gratitude");
   assert.equal(gratitude.analysis.intent.action, "generate_communicative_response");
 
-  const farewell = await exchange("Пока!", 3);
+  const farewell = await exchange("Пока!", 6);
   assert.equal(farewell.analysis.discourse.speechAct, "Farewell");
   assert.equal(farewell.analysis.intent.action, "generate_communicative_response");
 
@@ -377,7 +430,7 @@ test("Комплекс проводит реальную реплику чере
     subject: "навыки робота",
     items: ["скорость", "автономность"]
   });
-  const ambiguousReference = await exchange("А он?", 4);
+  const ambiguousReference = await exchange("А он?", 7);
   assert.equal(ambiguousReference.analysis.discourse.speechAct, "Question");
   assert.equal(ambiguousReference.analysis.message.context.resolution.status, "ambiguous");
   assert.ok(ambiguousReference.analysis.message.meaning.unresolved.some(item =>
@@ -412,7 +465,7 @@ test("Комплекс проводит реальную реплику чере
   const finalDialogue = root.conversationMemory.getContext();
   assert.equal(finalDialogue.lastUserMessage, "А он?");
   assert.equal(finalDialogue.lastAssistant.text, ambiguousReference.response);
-  assert.ok(finalDialogue.recent.filter(turn => turn.role === "user").length >= 4);
-  assert.ok(finalDialogue.recent.filter(turn => turn.role === "assistant").length >= 4);
-  assert.deepEqual(completionIds, [1, 2, 3, 4]);
+  assert.ok(finalDialogue.recent.filter(turn => turn.role === "user").length >= 7);
+  assert.ok(finalDialogue.recent.filter(turn => turn.role === "assistant").length >= 7);
+  assert.deepEqual(completionIds, [1, 2, 3, 4, 5, 6, 7]);
 });

@@ -189,7 +189,7 @@ import {
     selectedId = null;
     $("document-name").value = graphName;
     status.textContent = "Новый граф";
-    $("save-graph").disabled = true;
+    $("save-graph").disabled = false;
     $("graphs-dialog").close();
     render();
   }
@@ -507,7 +507,10 @@ import {
       else await document.exitFullscreen();
     } catch (error) { console.error("[Evolution graph] Fullscreen request failed:", error); }
   });
-  $("save-graph").addEventListener("click", () => saveGraph());
+  $("save-graph").addEventListener("click", () => {
+    if (!graphId && !dirty) markChanged();
+    saveGraph();
+  });
   $("my-graphs").addEventListener("click", () => openGraphsDialog());
   $("save-as").addEventListener("click", () => saveAsCopy());
   $("new-graph").addEventListener("click", () => createNewGraph());
@@ -555,7 +558,7 @@ import {
           changeVersion += 1;
           $("document-name").value = graphName;
           status.textContent = "Новый граф";
-          $("save-graph").disabled = true;
+          $("save-graph").disabled = false;
           render();
         }
       } catch (error) {

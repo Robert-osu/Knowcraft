@@ -457,3 +457,14 @@
 | Диалоговый контекст | тот же модуль | Сбор topic, related turns, pending prompt/task и resolution metadata |
 | Outcomes | тот же модуль | Формирование планируемых actions и communication outcome без исполнения |
 | Совместимость | `engine/semantic-core` | Сохраняет прежнюю схему и передаёт собранный SemanticMessage в итоговый SemanticAnalysis |
+
+
+### IN-17 — лексикон и реестр морфологических записей
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Загрузка словаря | `engine/morphology-lexicon` | Кеширование локального JSON-лексикона и восстановление кеша после ошибки загрузки |
+| Runtime entries | тот же модуль | Приоритет зарегистрированных записей над базовыми без дублирования лемм |
+| Валидация | тот же модуль | Проверка частей речи, падежей, парадигм, stress schemas, валентности и коммуникативных метаданных |
+| Конструкторы записей | тот же модуль | Создание и регистрация noun/pronoun/adjective/verb entries с прежними правилами |
+| Совместимость | `engine/morphology-engine` | Сохраняет loadLexicon/getLexicalEntry/getLexicalEntries и публичные CRUD-методы |

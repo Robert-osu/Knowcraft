@@ -167,3 +167,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Сборка SemanticMessage
 
 `engine/semantic-message-builder.js` собирает уже рассчитанные синтаксические, семантические, дискурсивные и контекстные результаты в стабильную схему SemanticMessage. Он сохраняет provenance, роли, неоднозначности и epistemic status, формирует outcomes как планы и не запускает executor.
+
+
+## Морфологический лексикон
+
+`engine/morphology-lexicon.js` владеет кешированием локального словаря, нормализацией лемм, runtime entries, валидацией парадигм и конструированием записей. `morphology-engine.js` использует его фасад и сохраняет прежний API морфологического движка.

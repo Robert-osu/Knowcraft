@@ -546,3 +546,17 @@
 - Factory initialization order in `semantic-core.js` now creates `semantic-parse-resolution` before passing its methods to `semantic-syntax-integration`, preventing temporal-dead-zone access during script initialization.
 - `semantic-discourse-analysis` now returns `latestTurn` alongside the other dialogue context fields; `semantic-core` passes it to pending-prompt resolution.
 - Rechecked the complete semantic module initialization chain in memory and ran a corrected-text greeting through the semantic pipeline. No browser runtime or executor was used.
+
+
+## Package C.36 — лексикон и реестр морфологических записей
+
+**Статус:** загрузка словаря, runtime registry, валидация и конструкторы lexical entries выделены в `morphology-lexicon.js`.
+
+- Перенесены кеширование локального JSON-словаря, индексирование по нормализованной лемме и объединение базовых/зарегистрированных записей.
+- Перенесены проверки допустимых частей речи, грамматических категорий, noun/adjective/pronoun/verb paradigms, stress metadata, principal parts, derivatives и communicative metadata.
+- Перенесены create/register/unregister методы для noun, pronoun, adjective и verb; структура записей и validation reason codes сохранены.
+- Fetcher внедряется через фабрику; модуль использует тот же локальный словарь и не создаёт новый канал знаний или внешний поиск.
+- `morphology-engine` использует фасадные ссылки на norm/lexicon/getEntry/validation и сохраняет прежний public API.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки создания/регистрации/удаления lexical entry; браузерный runtime не проверялся.
+- Общий процент переноса не назначается: выделение лексикона не измеряет полноту морфологического покрытия.

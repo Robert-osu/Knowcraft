@@ -28,7 +28,6 @@ export function createGraphLayout({ isRootNodeId, scene, connectorLayer }) {
     const layoutMeta = meta;
     const nodesById = new Map(graph.nodes.map(node => [node.id, node]));
     const nodesByBranch = new Map([["round", []], ["square", []]]);
-    const groupsByBranch = new Map();
     const createdOutcomes = new Set();
     const connectedOutcomes = new Set();
     const incomingByTarget = new Map();
@@ -40,8 +39,6 @@ export function createGraphLayout({ isRootNodeId, scene, connectorLayer }) {
       }
     }
     for (const edge of graph.edges) {
-      if (!incomingByTarget.has(edge.to)) incomingByTarget.set(edge.to, []);
-      incomingByTarget.get(edge.to).push(edge);
       connectedOutcomes.add(edge.from + ":" + (edge.outcome || ""));
     }
 
@@ -51,7 +48,6 @@ export function createGraphLayout({ isRootNodeId, scene, connectorLayer }) {
     const linkedTargets = new Set(graph.edges.map(edge => edge.to));
     for (const branch of ["round", "square"]) {
       const groups = groupNodes(nodesByBranch.get(branch));
-      groupsByBranch.set(branch, groups);
       for (const group of groups) {
         if (linkedTargets.has(group.key)) continue;
         const parentId = group.members.find(node => node.createdFrom)?.createdFrom;
@@ -61,6 +57,10 @@ export function createGraphLayout({ isRootNodeId, scene, connectorLayer }) {
       }
     }
 
+    for (const edge of layoutEdges) {
+      if (!incomingByTarget.has(edge.to)) incomingByTarget.set(edge.to, []);
+      incomingByTarget.get(edge.to).push(edge);
+    }
     const levels = getNodeLevels({ ...graph, edges: layoutEdges });
     layout.clear();
     const branchRows = {};
@@ -102,7 +102,6 @@ export function createGraphLayout({ isRootNodeId, scene, connectorLayer }) {
     connectorLayer.setAttribute("viewBox", `0 0 ${sceneWidth} ${sceneHeight}`);
 
     const activeNodes = nodesByBranch.get(activeBranch);
-    const activeGroups = groupsByBranch.get(activeBranch);
     const parentsByNextLevel = new Map();
     for (const parent of activeNodes) {
       const nextLevel = (levels.get(parent.id) ?? 1) + 1;

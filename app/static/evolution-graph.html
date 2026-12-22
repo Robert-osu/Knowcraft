@@ -91,5 +91,27 @@
       </div>
     </form>
   </dialog>
+
+  <dialog class="library-dialog" id="library-dialog" aria-labelledby="library-dialog-title">
+    <div class="library-dialog-shell">
+      <header class="library-dialog-header">
+        <div><span class="panel-eyebrow">БИБЛИОТЕКА ЭВОЛЮЦИЙ</span><h2 id="library-dialog-title">Выбор карточки</h2><p id="library-branch-label"></p></div>
+        <button class="icon-button" id="close-library" type="button" aria-label="Закрыть библиотеку">×</button>
+      </header>
+      <div class="library-toolbar">
+        <div class="library-tabs" role="tablist" aria-label="Коллекции">
+          <button type="button" data-library-collection="common" class="is-active">Общие</button>
+          <button type="button" data-library-collection="round">Круглые</button>
+          <button type="button" data-library-collection="square">Квадратные</button>
+        </div>
+        <label class="library-category-filter">Категория
+          <select id="library-category"><option value="all">Все категории</option></select>
+        </label>
+        <label class="dependent-filter"><input id="library-dependent" type="checkbox"> Только зависимые</label>
+      </div>
+      <div class="library-result-count" id="library-result-count"></div>
+      <div class="library-card-list" id="library-card-list" aria-live="polite"></div>
+    </div>
+  </dialog>
 </body>
 </html>

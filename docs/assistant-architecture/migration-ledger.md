@@ -907,3 +907,17 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки relative pronoun subject, object gap, relative adverbial and mixed-chain guards; browser runtime не проверялся.
 - Общий процент переноса не назначается: выделение relative parser не измеряет полноту синтаксического покрытия.
+
+
+## Package C.60 — композиция subordinate и coordinated clauses
+
+**Статус:** композиция подчинённых и сочинённых предложений выделена в `syntax-clause-composition.js`.
+
+- Перенесены longest-first subordinator matching и разбор subordinate-first/final clauses с comma/span/finite-verb split.
+- Перенесено построение adverbial subordinate clauses с source offsets, marker token coverage и semantic roles.
+- Перенесено построение AND/OR coordination alternatives с сохранением branch parse scores, roles и consumed/unconsumed indexes.
+- Dependencies на recursive parse, lattice slicing, token spans, finite verb detection и syntax realization передаются явно.
+- `syntax-clause-parser` остаётся оркестратором и сохраняет порядок relative → subordinate → coordination → simple parse.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки subordinate-first/final split, AND/OR composition и full token coverage; browser runtime не проверялся.
+- Общий процент переноса не назначается: выделение clause composition не измеряет полноту синтаксического покрытия.

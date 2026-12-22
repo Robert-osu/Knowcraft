@@ -740,3 +740,15 @@
 | Gap resolution | тот же модуль | Привязка relative pronoun к subject/complement/adverbial NP и восстановление gap |
 | Attachment ranking | тот же модуль | Проверка agreement, semantic heads и ранжирование attachment alternatives |
 | Совместимость | `engine/syntax-clause-parser` | Сохраняет SyntaxParse alternatives, roles, spans и token coverage |
+
+
+### IN-40 — композиция subordinate и coordinated clauses
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Subordinator registry | `engine/syntax-clause-composition` | Распознавание многословных и однословных subordinators с приоритетом длинных маркеров |
+| Subordinate splitting | тот же модуль | Разделение subordinate-first/final clauses по comma/token spans и finite verb boundaries |
+| Subordinate composition | тот же модуль | Построение adverbial clauses и clause attachment с сохранением marker offsets |
+| Coordination | тот же модуль | Разбор AND/OR sentence coordination и сохранение branch alternatives |
+| Parse accounting | тот же модуль | Объединение consumed/unconsumed indexes, roles, scores и partial status |
+| Совместимость | `engine/syntax-clause-parser` | Сохраняет общий parse contract и порядок relative → subordinate → coordination → simple |

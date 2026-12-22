@@ -287,3 +287,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Relative clause parsing
 
 `engine/syntax-relative-clause-parser.js` обрабатывает relative pronouns/adverbials, gap recovery, attachment к NP и цепочки относительных придаточных. Matrix clause и relative clauses сохраняют общий SyntaxParse с roles и token coverage.
+
+
+## Subordinate и coordinated clause composition
+
+`engine/syntax-clause-composition.js` строит подчинённые и сочинённые предложения из рекурсивных clause parses, сохраняя source offsets, semantic roles и token coverage. Относительные придаточные остаются в отдельном relative parser.

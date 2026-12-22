@@ -540,6 +540,15 @@ test("Комплекс проводит последовательный диа�
     "verified-entry-derived-measurement");
   assert.equal(derivedMeasurementPlan.content.selectedFactIds.length, 4,
     JSON.stringify(derivedMeasurementPlan.content.selectedFactIds));
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(derivedMeasurementPlan.content.selectedFactIds)),
+    [
+      "robot-derived-measurement-entry:derived:total",
+      "robot-derived-measurement-entry:derivedProperties:total",
+      "robot-derived-measurement-entry:numericProperties:base",
+      "robot-derived-measurement-entry:numericProperties:extra"
+    ]
+  );
   assert.equal(derivedMeasurementPlan.grounding.status, "derived");
   assert.equal(derivedMeasurementPlan.contextPolicy.mayPresentAsFact, false);
   assert.ok(derivedMeasurementPlan.content.thought.parts.every(

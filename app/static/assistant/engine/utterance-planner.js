@@ -39,10 +39,11 @@
 
   function fallbackNP(text, grammaticalCase, agreement = {}) {
     const grammar = root.russianGrammar;
-    if (!grammar || grammaticalCase !== "nominative") return null;
+    const allowIndeclinableCase = agreement.indeclinable === true;
+    if (!grammar || (grammaticalCase !== "nominative" && !allowIndeclinableCase)) return null;
     return grammar.mkNP({
       text: String(text || "").trim(),
-      grammaticalCase: "nominative",
+      grammaticalCase: grammaticalCase || "nominative",
       agreement: {
         person: agreement.person || 3,
         number: agreement.number || "singular",

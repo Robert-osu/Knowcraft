@@ -20,7 +20,7 @@
     ["russian-interrogative-relative", "engine/grammar/russian-interrogative-relative.js?v=russian-interrogative-relative-1", "grammar"],
     ["russian-grammar-structural", "engine/grammar/russian-structural.js?v=russian-structural-1", "grammar"],
     ["russian-np-realization", "engine/grammar/russian-np-realization.js?v=russian-np-realization-1", "grammar"],
-    ["russian-grammar", "engine/russian-grammar.js?v=russian-c12-1", "grammar"],
+    ["russian-grammar", "engine/russian-grammar.js?v=russian-c13-1", "grammar"],
     ["syntax-generator", "engine/syntax-generator.js?v=syntax-generator-49", "grammar"],
     ["utterance-planner", "engine/utterance-planner.js?v=dialogue-context-1", "dialogue"],
     ["communicative-content-planner", "engine/communicative-content-planner.js?v=agent-action-realization-1", "dialogue"],

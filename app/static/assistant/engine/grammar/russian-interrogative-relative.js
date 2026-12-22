@@ -1,4 +1,4 @@
-(() => {"use strict";const root=window.KnowcraftAssistant=window.KnowcraftAssistant||{};root.createRussianInterrogativeRelative=function(deps){const {node,normalize,validCase,insertSlashComplement,mkVP,buildEmbeddedSlashSentence,applyClauseAdverbials,sentenceFeatures,applyClauseFeatures,mergeFeatures}=deps;
+(() => {"use strict";const root=window.KnowcraftAssistant=window.KnowcraftAssistant||{};root.createRussianInterrogativeRelative=function(deps){const {node,normalize,validCase,insertSlashComplement,mkVP,buildEmbeddedSlashSentence,applyClauseAdverbials,sentenceFeatures,applyClauseFeatures,mergeFeatures,mkNP,realizeNP,realizePP,renderRussianCardinal,renderRussianCardinalInflected}=deps;
   const INTERROGATIVE_FORMS = Object.freeze({
     кто: Object.freeze({ nominative: "кто", genitive: "кого", dative: "кому", accusative: "кого", instrumental: "кем", prepositional: "ком" }),
     что: Object.freeze({ nominative: "что", genitive: "чего", dative: "чему", accusative: "что", instrumental: "чем", prepositional: "чем" })
@@ -315,4 +315,86 @@ function mkQuestQVP(interrogative, questionVP) {
     return node("QCl", { kind: "multi-wh", question: interrogative, subject: null, predicate: questionVP });
   }
 
-return Object.freeze({INTERROGATIVE_FORMS,INTERROGATIVE_ADVERBS,mkIP,mkIAdv,mkRelNP,mkRP,mkRCl,mkRelCN,mkEmbedQS,mkExistIP,mkExistIPAdv,mkUseQCl,mkRelS,mkQuestCl,mkQuestVP,mkQuestIAdv,mkQuestSlash,mkRelCl,mkRelVP,mkRelSlash,mkFunRP,mkUseRCl,mkQCl,mkQS,mkIQuant,mkIDet,mkIdetCN,mkIdetIP,mkAdvIP,mkPrepIP,mkAdvIAdv,mkCompIAdv,mkCompIP,mkQuestIComp,mkComplSlashIP,mkAdvQVP,mkAddAdvQVP,mkQuestQVP});};})();
+async function realizeIP(phrase, grammaticalCase = null) {
+    if (phrase?.category !== "IP") return null;
+    const targetCase = validCase(grammaticalCase || phrase.grammaticalCase);
+    let result = INTERROGATIVE_FORMS[phrase.lemma]?.[targetCase] || null;
+    if (phrase.interrogativeDeterminer) {
+      const quantifier = phrase.interrogativeDeterminer.quantifier;
+      const agreement = phrase.agreement || {};
+      const numeral = phrase.interrogativeDeterminer.numeral;
+      const howMany = quantifier.lemma === "сколько";
+      const adjective = howMany
+        ? ({ nominative: "сколько", genitive: "скольких", dative: "скольким", accusative: phrase.animate ? "скольких" : "сколько", instrumental: "сколькими", prepositional: "скольких" })[targetCase]
+        : await root.morphologyEngine?.inflect?.(quantifier.lemma, {
+          partOfSpeech: "adjective", case: targetCase,
+          number: agreement.number || "singular", gender: agreement.gender || "masculine",
+          animate: phrase.animate
+        });
+      if (!adjective) return null;
+      if (phrase.cn) {
+        const nounCase=howMany&&["nominative","accusative"].includes(targetCase)?"genitive":targetCase;
+        const nounNumber=howMany?"plural":agreement.number;
+        const nounPhrase = mkNP(phrase.cn, { grammaticalCase: nounCase, number: nounNumber, gender: agreement.gender });
+        const noun = nounPhrase ? await realizeNP(nounPhrase, nounCase) : null;
+        if (!noun) return null;
+        const hasNumericValue=numeral?.value!=null;
+        const generated=hasNumericValue?renderRussianCardinal(Number(numeral.value),agreement.gender||"masculine"):null;
+        const masculineGenerated=hasNumericValue?renderRussianCardinal(Number(numeral.value),"masculine"):null;
+        const custom=hasNumericValue&&numeral.surface&&numeral.surface!==generated&&numeral.surface!==masculineGenerated?numeral.surface:null;
+        const numberForm=howMany||!hasNumericValue?"":numeral.forms?.[targetCase]||(custom&&/^\d+(?:[.,]\d+)?$/u.test(custom)?custom:custom&&["nominative","accusative"].includes(targetCase)?custom:custom?null:renderRussianCardinalInflected(Number(numeral.value),agreement.gender||"masculine",targetCase,phrase.animate&&targetCase==="accusative"));
+        if(!howMany&&hasNumericValue&&!numberForm)return null;
+        const number=numberForm&&Number(numeral.value)!==1?numberForm:"";
+        result = [adjective,number,noun].filter(Boolean).join(" ");
+      } else {
+        const hasNumericValue=numeral?.value!=null;
+        const generated=hasNumericValue?renderRussianCardinal(Number(numeral.value),agreement.gender||"masculine"):null;
+        const masculineGenerated=hasNumericValue?renderRussianCardinal(Number(numeral.value),"masculine"):null;
+        const custom=hasNumericValue&&numeral.surface&&numeral.surface!==generated&&numeral.surface!==masculineGenerated?numeral.surface:null;
+        const numberForm=howMany||!hasNumericValue?"":numeral.forms?.[targetCase]||(custom&&/^\d+(?:[.,]\d+)?$/u.test(custom)?custom:custom&&["nominative","accusative"].includes(targetCase)?custom:custom?null:renderRussianCardinalInflected(Number(numeral.value),agreement.gender||"masculine",targetCase,phrase.animate&&targetCase==="accusative"));
+        if(!howMany&&hasNumericValue&&!numberForm)return null;
+        const number=numberForm&&Number(numeral.value)!==1?numberForm:"";
+        result = [adjective,number].filter(Boolean).join(" ");
+      }
+    }
+    if (!result) return null;
+    if (phrase.adverbModifier) {
+      const modifier = phrase.adverbModifier.category === "PP"
+        ? await realizePP(phrase.adverbModifier)
+        : await root.syntaxGenerator?.realizeAdverb?.(phrase.adverbModifier);
+      if (!modifier) return null;
+      result += " " + modifier;
+    }
+    return result;
+  }
+
+  async function realizeIAdv(adverb) {
+    if (adverb?.category !== "IAdv") return null;
+    if (Array.isArray(adverb.members)) {
+      const parts = [];
+      for (const member of adverb.members) {
+        const part = await realizeIAdv(member);
+        if (!part) return null;
+        parts.push(part);
+      }
+      return parts.length > 1
+        ? parts.slice(0, -1).join(", ") + " " + (adverb.conjunction || "и") + " " + parts[parts.length - 1]
+        : parts[0] || null;
+    }
+    let result = adverb.text || "";
+    if (adverb.preposition && adverb.phrase) {
+      const phrase = await realizeIP(adverb.phrase, adverb.preposition.grammaticalCase);
+      if (!phrase) return null;
+      result = adverb.preposition.text + " " + phrase;
+    }
+    if (!result) return null;
+    for (const modifier of adverb.modifiers || []) {
+      const text = modifier.category === "PP" ? await realizePP(modifier) : await root.syntaxGenerator?.realizeAdverb?.(modifier);
+      if (!text) return null;
+      result += " " + text;
+    }
+    return result;
+  }
+
+  
+return Object.freeze({realizeIP,realizeIAdv,INTERROGATIVE_FORMS,INTERROGATIVE_ADVERBS,mkIP,mkIAdv,mkRelNP,mkRP,mkRCl,mkRelCN,mkEmbedQS,mkExistIP,mkExistIPAdv,mkUseQCl,mkRelS,mkQuestCl,mkQuestVP,mkQuestIAdv,mkQuestSlash,mkRelCl,mkRelVP,mkRelSlash,mkFunRP,mkUseRCl,mkQCl,mkQS,mkIQuant,mkIDet,mkIdetCN,mkIdetIP,mkAdvIP,mkPrepIP,mkAdvIAdv,mkCompIAdv,mkCompIP,mkQuestIComp,mkComplSlashIP,mkAdvQVP,mkAddAdvQVP,mkQuestQVP});};})();

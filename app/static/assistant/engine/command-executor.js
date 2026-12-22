@@ -5,8 +5,6 @@
 
   function create(options = {}) {
     const respond = typeof options.respond === "function" ? options.respond : () => {};
-    const respondForTask = typeof options.respondForTask === "function"
-      ? options.respondForTask : (_requestId, message) => respond(message);
     const onInterrupted = typeof options.onInterrupted === "function"
       ? options.onInterrupted : () => {};
     let activeTaskId = null;
@@ -58,7 +56,6 @@
           activeTaskId = task.taskId;
           activeTaskAction = command.action;
           activeRequestId = currentRequest;
-          root.reportDiagnosticWarning?.(new Error("Location save task started."), { stage: "command-progress", action: command.action });
           if (context.compoundPart) {
             await waitForCompoundTask(gameAgent, task, currentRequest, context.isCurrentRequest);
           }
@@ -73,9 +70,7 @@
           activeTaskAction = command.action;
           activeRequestId = currentRequest;
           if (command.action === "move_to") {
-            root.reportDiagnosticWarning?.(new Error("Movement task started."), { stage: "command-progress", action: command.action });
           } else {
-            root.reportDiagnosticWarning?.(new Error("Saved-location navigation task started."), { stage: "command-progress", action: command.action });
           }
           if (context.compoundPart) {
             await waitForCompoundTask(gameAgent, task, currentRequest, context.isCurrentRequest);
@@ -153,11 +148,9 @@
 
       const result = status.lastResult;
       if (result?.taskId === activeTaskId) {
-        const taskRequestId = activeRequestId;
         clearActiveTask();
         const details = result.result || {};
         if (result.action === "mine" && details.mined) {
-          root.reportDiagnosticWarning?.(new Error("Mining task completed."), { stage: "command-completion", action: result.action });
         } else if ((result.action === "move_to" || result.action === "go_to_location") && details.reached) {
           const movement = details.movement || details;
           const location = details.location;
@@ -173,15 +166,11 @@
 
           if (stoppedAdjacent) {
             const actualPosition = stoppingAt.x + ", " + stoppingAt.y;
-            root.reportDiagnosticWarning?.(new Error("Movement completed adjacent to blocked destination: " + actualPosition), { stage: "command-completion", action: result.action });
           } else {
-            root.reportDiagnosticWarning?.(new Error("Movement task reached destination: " + label), { stage: "command-completion", action: result.action });
           }
         } else if (result.action === "save_location" && details.saved) {
           const point = details.location;
-          root.reportDiagnosticWarning?.(new Error("Location saved: " + point.name), { stage: "command-completion", action: result.action });
         } else {
-          root.reportDiagnosticWarning?.(new Error("Task completed without a recognized success condition."), { stage: "command-completion", action: result.action });
         }
         return;
       }
@@ -191,9 +180,6 @@
         const taskRequestId = activeRequestId;
         clearActiveTask();
         const diagnostic = root.reportDiagnosticFailure?.(new Error(failure.message || "Task failed"), {
-          stage: "command-task", action: failure.action || null
-        });
-        root.reportDiagnosticWarning?.(new Error(diagnostic?.technicalDetails || failure.message || "Task failed."), {
           stage: "command-task", action: failure.action || null
         });
       }

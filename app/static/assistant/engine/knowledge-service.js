@@ -3472,6 +3472,12 @@
             result.entry.id + ":numericProperties:" + key,
             result.entry.id + ":numericProperties:" + (fact?.key || key)
           ])),
+          ...(Object.keys(result.entry.facts?.derivedProperties || {}).map(key =>
+            result.entry.id + ":derivedProperties:" + key
+          )),
+          ...(Object.keys(result.entry.facts?.derivedProperties || {}).map(key =>
+            result.entry.id + ":derived:" + key
+          )),
           ...(result.entry.facts?.name ? [result.entry.id + ":facts:name"] : [])
         ]);
         const thought = communicativePlan.content?.thought;
@@ -3479,17 +3485,32 @@
         const expectedPartFactIds = [...new Set(parts.flatMap(part =>
           Array.isArray(part.factIds) ? part.factIds : []
         ))];
+        const selection = root.factRealizer?.selectVerifiedEntryPropositions?.(
+          question, result.entry
+        );
+        const isDerivedMeasurement = selection?.kind === "verified-entry-derived-measurement";
+        const expectedGroundingStatus = isDerivedMeasurement ? "derived" : "verified";
+        const expectedMayPresentAsFact = !isDerivedMeasurement;
         if (thought?.status !== "fact-grounded"
+          || !selection
+          || selection.factIds.length !== selectedFactIds.length
+          || selection.factIds.some(id => !selectedFactIds.includes(id))
           || !parts.length
-          || parts.some(part => part.epistemicStatus !== "verified"
+          || parts.some(part => part.epistemicStatus
+            !== (part.proposition?.epistemicStatus || "verified")
             || !part.proposition?.factId
-            || !part.factIds?.includes(part.proposition.factId))
+            || !part.factIds?.includes(part.proposition.factId)
+            || (part.proposition.epistemicStatus === "inferred"
+              && (!part.proposition.ruleFactId
+                || !Array.isArray(part.proposition.supportFactIds)
+                || !part.proposition.supportFactIds.length
+                || !part.proposition.supportFactIds.every(id => part.factIds.includes(id)))))
           || selectedFactIds.some(id => !allowedFactIds.has(id))
           || expectedPartFactIds.length !== selectedFactIds.length
           || selectedFactIds.some(id => !expectedPartFactIds.includes(id))
           || selectedFactIds.some(id => !communicativePlan.grounding?.factIds?.includes(id))
-          || communicativePlan.grounding?.status !== "verified"
-          || communicativePlan.contextPolicy?.mayPresentAsFact !== true) return null;
+          || communicativePlan.grounding?.status !== expectedGroundingStatus
+          || communicativePlan.contextPolicy?.mayPresentAsFact !== expectedMayPresentAsFact) return null;
         const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
         const realizedFactIds = [...new Set(realized?.validation?.factIds || [])];
         if (!realized?.text
@@ -3500,12 +3521,15 @@
           ...realized,
           generated: true,
           generationMethod: "post-plan-gf-rgl-verified-entry-fact-realization",
-          questionType: answer.questionType || "verified-atomic-facts",
+          questionType: answer.questionType || selection.kind,
+          epistemicStatus: isDerivedMeasurement ? "derived" : "verified",
           factProvenance: selectedFactIds,
           answerPlan: { ...plan, deferredRealization: false },
           validation: {
-            status: "verified",
-            reason: "typed-atomic-propositions-realized-from-verified-entry",
+            status: isDerivedMeasurement ? "derived" : "verified",
+            reason: isDerivedMeasurement
+              ? "numeric-measurement-derived-from-verified-premises-and-preloaded-rule"
+              : "typed-propositions-realized-from-verified-entry",
             checkedAssertions: selectedFactIds.length
           }
         };

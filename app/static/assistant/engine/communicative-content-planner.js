@@ -560,8 +560,9 @@
           alternativeGroup: item.alternativeGroup || null
         })),
       conflicts: validConflicts
-        .map(item => ({
+        .map((item, index) => ({
           ...item,
+          id: "conflict-" + index,
           factIds: Array.isArray(item.factIds) ? item.factIds : [],
           values: Array.isArray(item.values) ? item.values : [],
           reason: item.reason || "incompatible-claims"
@@ -603,6 +604,7 @@
             && conflict.factIds.every(id => provenance.includes(id)))
           .map((conflict, index) => ({
             id: "conflict-" + index,
+            conflictId: conflict.id,
             kind: "conflicting-evidence",
             order: thought.parts.length + thought.inferences.length + index,
             function: "present-evidence-conflict",

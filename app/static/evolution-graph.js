@@ -18,6 +18,14 @@ import {
   const addMenu = $("add-menu");
   const createDialog = $("create-dialog");
   const createForm = $("create-form");
+  const libraryDialog = $("library-dialog");
+  const libraryCardList = $("library-card-list");
+  let libraryData = null;
+  let libraryPairs = new Map();
+  let activeLibraryNodeId = null;
+  let activeCollection = "common";
+  let activeCategory = "all";
+  let dependentOnly = false;
 
   let graph = createInitialGraph();
   let selectedId = null;
@@ -95,10 +103,15 @@ import {
     connectorLayer.setAttribute("viewBox", `0 0 1200 ${Math.max(560, 355 + maxLevel * 180)}`);
   }
 
+  function getLibraryCard(cardId) {
+    return libraryData?.cards?.find(card => card.id === cardId) || null;
+  }
+
   function nodeMarkup(node) {
     const isConditional = node.type === "conditional";
     const branchClass = node.branch === "round" ? "round-node" : "square-node";
-    const title = node.title || (isConditional ? "Условие не задано" : "Пустой слот карточки");
+    const card = node.cardId ? getLibraryCard(node.cardId) : null;
+    const title = card?.name || node.title || (isConditional ? "Условие не задано" : "Пустой слот карточки");
     if (isConditional) {
       return `<article class="graph-node conditional-node ${branchClass}${selectedId === node.id ? " is-selected" : ""}" data-node-id="${esc(node.id)}">
         <button class="node-main" type="button"><span class="node-type">УСЛОВИЕ</span><strong>${esc(title)}</strong><small>${esc(node.condition || "Условие не задано")}</small></button>
@@ -106,7 +119,8 @@ import {
       </article>`;
     }
     return `<article class="graph-node card-node ${branchClass}${selectedId === node.id ? " is-selected" : ""}" data-node-id="${esc(node.id)}">
-      <button class="node-main" type="button"><span class="node-type">КАРТОЧКА ${node.pairId ? "· ПАРА" : ""}</span><strong>${esc(title)}</strong><small>${esc(node.description || "Карточка ещё не выбрана")}</small></button>
+      <button class="node-main" type="button"><span class="node-type">КАРТОЧКА ${node.pairId ? "· ПАРА" : ""}</span><strong>${esc(title)}</strong><small>${esc(card?.description || "Карточка ещё не выбрана")}</small></button>
+      <button class="node-library-action" type="button" data-open-library="${esc(node.id)}">${card ? "Изменить карточку" : "＋ Выбрать карточку"}</button>
       <button class="connection-handle" type="button" aria-label="Начать связь от узла"></button>
     </article>`;
   }
@@ -140,16 +154,26 @@ import {
     }
     const incoming = graph.edges.filter(edge => edge.to === node.id);
     const outgoing = graph.edges.filter(edge => edge.from === node.id);
+    const card = node.cardId ? getLibraryCard(node.cardId) : null;
+    const categoryName = libraryData?.categories?.find(item => item.id === card?.category)?.name || card?.category || "";
+    const cardDetails = card ? `<div class="property-card-details">
+      <h3>Описание</h3><p>${esc(card.description)}</p>
+      <h3>Категория</h3><p>${esc(categoryName)}</p>
+      <h3>Механики</h3><ul>${(card.mechanics || []).map(item => `<li>${esc(item)}</li>`).join("") || "<li>Не указаны</li>"}</ul>
+      <h3>Эффекты</h3><p>${(card.effects || []).map(esc).join(", ") || "Не заданы"}</p>
+      <h3>Предпосылки</h3><ul>${(card.prerequisites || []).map(id => `<li>${esc(getLibraryCard(id)?.name || id)}</li>`).join("") || "<li>Нет</li>"}</ul>
+      ${libraryPairs.has(card.id) ? `<h3>Парная альтернатива</h3><p>${esc(getLibraryCard(libraryPairs.get(card.id))?.name || libraryPairs.get(card.id))}</p>` : ""}
+    </div>` : "";
     properties.innerHTML = `<div class="property-form">
       <span class="property-branch ${node.branch}">${BRANCHES[node.branch].label}</span>
-      <label for="node-title">Название</label>
-      <input id="node-title" value="${esc(node.title)}" placeholder="${node.type === "card" ? "Название карточки" : "Название условия"}">
-      ${node.type === "conditional" ? `<label for="node-condition">Условие</label><textarea id="node-condition" rows="4" placeholder="Опишите условие перехода">${esc(node.condition)}</textarea>` : ""}
+      <label>Название</label>
+      <div class="property-node-title">${esc(card?.name || node.title || (node.type === "card" ? "Пустой слот карточки" : "Условие не задано"))}</div>
+      ${node.type === "conditional" ? `<label for="node-condition">Условие</label><textarea id="node-condition" rows="4" placeholder="Опишите условие перехода">${esc(node.condition)}</textarea>` : `<button class="toolbar-button" id="open-card-library" type="button">${card ? "Заменить карточку" : "Выбрать карточку из библиотеки"}</button>${cardDetails}`}
       <div class="connection-summary"><strong>Связи</strong><span>Входящие: ${incoming.length}</span><span>Исходящие: ${outgoing.length}</span></div>
       <button class="toolbar-button danger-button" id="delete-node" type="button">Удалить узел</button>
     </div>`;
-    $("node-title").addEventListener("change", event => { node.title = event.target.value; markChanged(); render(); });
     if (node.type === "conditional") $("node-condition").addEventListener("change", event => { node.condition = event.target.value; markChanged(); });
+    else $("open-card-library").addEventListener("click", () => openLibrary(node.id));
     $("delete-node").addEventListener("click", () => {
       if (!confirm("Удалить узел и все его связи?")) return;
       removeNode(graph, node.id);
@@ -158,7 +182,6 @@ import {
       render();
     });
   }
-
   function render() {
     computeLayout();
     nodeLayer.innerHTML = graph.nodes.map(node => {
@@ -213,6 +236,8 @@ import {
   });
 
   nodeLayer.addEventListener("click", event => {
+    const libraryAction = event.target.closest("[data-open-library]");
+    if (libraryAction) { openLibrary(libraryAction.dataset.openLibrary); return; }
     if (event.target.closest(".connection-handle")) return;
     const node = event.target.closest("[data-node-id]");
     if (!node) return;
@@ -322,6 +347,171 @@ import {
       addButton.setAttribute("aria-expanded", "false");
     }
   });
+
+  function collectionFor(card) {
+    const forms = card.compatible_forms || [];
+    if (forms.includes("any") || (forms.includes("round") && forms.includes("square"))) return "common";
+    if (forms.includes("round")) return "round";
+    if (forms.includes("square")) return "square";
+    return "common";
+  }
+
+  async function loadLibrary() {
+    if (libraryData) return libraryData;
+    const response = await fetch("/static/worlds/2d/evolution/library/index.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("Не удалось загрузить библиотеку карточек.");
+    const data = await response.json();
+    if (!Array.isArray(data.cards) || !Array.isArray(data.categories)) throw new Error("Файл библиотеки имеет неверный формат.");
+    libraryData = data;
+    libraryPairs = new Map();
+    for (const pair of data.pairing?.pairs || []) {
+      if (pair.card_ids?.length === 2) {
+        libraryPairs.set(pair.card_ids[0], pair.card_ids[1]);
+        libraryPairs.set(pair.card_ids[1], pair.card_ids[0]);
+      }
+    }
+    return libraryData;
+  }
+
+  function activeLibraryNode() {
+    return graph.nodes.find(node => node.id === activeLibraryNodeId && node.type === "card") || null;
+  }
+
+  function cardIsCompatible(card, branch) {
+    const forms = card.compatible_forms || [];
+    return forms.includes("any") || forms.includes(branch) || (forms.includes("round") && forms.includes("square"));
+  }
+
+  function usedCardNode(cardId, branch, excludedIds = []) {
+    return graph.nodes.find(node => node.branch === branch && node.cardId === cardId && !excludedIds.includes(node.id)) || null;
+  }
+
+  function renderLibrary() {
+    const node = activeLibraryNode();
+    if (!node || !libraryData) return;
+    $("library-branch-label").textContent = \`Ветка: \${BRANCHES[node.branch].label}. Общие карточки можно использовать по одному разу в каждой ветке.\`;
+    for (const tab of document.querySelectorAll("[data-library-collection]")) {
+      tab.classList.toggle("is-active", tab.dataset.libraryCollection === activeCollection);
+      tab.disabled = tab.dataset.libraryCollection !== "common" && tab.dataset.libraryCollection !== node.branch;
+    }
+    const categorySelect = $("library-category");
+    if (categorySelect.options.length === 1) {
+      for (const category of libraryData.categories) {
+        const option = document.createElement("option");
+        option.value = category.id;
+        option.textContent = category.name;
+        categorySelect.append(option);
+      }
+    }
+    categorySelect.value = activeCategory;
+    $("library-dependent").checked = dependentOnly;
+    const sibling = node.pairId ? graph.nodes.find(item => item.pairId === node.pairId && item.id !== node.id) : null;
+    const visible = libraryData.cards.filter(card =>
+      collectionFor(card) === activeCollection &&
+      cardIsCompatible(card, node.branch) &&
+      (activeCategory === "all" || card.category === activeCategory) &&
+      (!dependentOnly || (card.prerequisites || []).length > 0)
+    );
+    $("library-result-count").textContent = \`Карточек: \${visible.length} из \${libraryData.cards.length}\`;
+    if (!visible.length) {
+      libraryCardList.innerHTML = \`<div class="library-empty">В этой коллекции пока нет карточек, подходящих для выбранной ветки и фильтров.</div>\`;
+      return;
+    }
+    libraryCardList.innerHTML = visible.map(card => {
+      const category = libraryData.categories.find(item => item.id === card.category)?.name || card.category || "Без категории";
+      const used = usedCardNode(card.id, node.branch, [node.id]);
+      const pairedId = libraryPairs.get(card.id);
+      const pairedCard = pairedId ? getLibraryCard(pairedId) : null;
+      const pairedCompatible = pairedCard && cardIsCompatible(pairedCard, node.branch);
+      const pairedUsed = pairedCard ? usedCardNode(pairedCard.id, node.branch, [node.id, ...(sibling ? [sibling.id] : [])]) : null;
+      const pairButtonDisabled = !pairedCard || !pairedCompatible || !sibling || Boolean(used || pairedUsed);
+      const pairLabel = !pairedCard ? "Нет парной карточки" : !pairedCompatible ? "Пара несовместима с формой" : pairedUsed ? "Вторая карточка уже используется" : sibling?.cardId && sibling.cardId !== pairedCard.id ? "Заменить и установить пару" : "Установить обе карточки";
+      const usage = used ? "Уже используется в этой ветке" : "Свободна в этой ветке";
+      const prereq = (card.prerequisites || []).length ? \`Зависимая · \${card.prerequisites.length} требований\` : "Без предпосылок";
+      return \`<article class="library-card \${used ? "is-used" : ""}">
+        <div class="library-card-heading"><strong>\${esc(card.name)}</strong><span class="library-card-category">\${esc(category)}</span></div>
+        <p class="library-card-description">\${esc(card.description)}</p>
+        <div class="library-card-meta"><span class="library-chip">\${esc(card.status || "без статуса")}</span><span class="library-chip">\${esc(prereq)}</span><span class="library-chip \${used ? "used" : ""}">\${esc(usage)}</span></div>
+        \${pairedCard ? \`<div class="library-card-pair">Парная альтернатива: <strong>\${esc(pairedCard.name)}</strong>\${pairedCard.description ? \` — \${esc(pairedCard.description)}\` : ""}</div>\` : ""}
+        <div class="library-card-actions">
+          <button class="primary" type="button" data-select-card="\${esc(card.id)}" \${used ? "disabled" : ""}>Выбрать карточку</button>
+          <button type="button" data-select-pair="\${esc(card.id)}" \${pairButtonDisabled ? "disabled" : ""}>\${esc(pairLabel)}</button>
+        </div>
+      </article>\`;
+    }).join("");
+  }
+
+  async function openLibrary(nodeId) {
+    activeLibraryNodeId = nodeId;
+    activeCollection = "common";
+    activeCategory = "all";
+    dependentOnly = false;
+    libraryCardList.innerHTML = \`<div class="library-empty">Загружаю библиотеку карточек…</div>\`;
+    libraryDialog.showModal();
+    try {
+      await loadLibrary();
+      renderLibrary();
+    } catch (error) {
+      libraryCardList.innerHTML = \`<div class="library-empty">\${esc(error.message || "Не удалось загрузить библиотеку.")}</div>\`;
+    }
+  }
+
+  function assignLibraryCard(node, card) {
+    node.cardId = card.id;
+    node.title = card.name;
+    node.description = card.description || "";
+  }
+
+  function selectLibraryCard(cardId, withPair) {
+    const node = activeLibraryNode();
+    const card = getLibraryCard(cardId);
+    if (!node || !card) return;
+    if (!cardIsCompatible(card, node.branch)) {
+      alert("Эта карточка несовместима с выбранной формой робота.");
+      return;
+    }
+    const sibling = node.pairId ? graph.nodes.find(item => item.pairId === node.pairId && item.id !== node.id) : null;
+    const excluded = [node.id, ...(withPair && sibling ? [sibling.id] : [])];
+    if (usedCardNode(card.id, node.branch, excluded)) {
+      alert("Эта карточка уже используется в выбранной ветке.");
+      return;
+    }
+    let pairedCard = null;
+    if (withPair) {
+      if (!sibling) { alert("У этого узла не найдена вторая карточка пары."); return; }
+      pairedCard = getLibraryCard(libraryPairs.get(card.id));
+      if (!pairedCard || !cardIsCompatible(pairedCard, node.branch)) {
+        alert("Парная карточка несовместима с выбранной формой робота.");
+        return;
+      }
+      if (usedCardNode(pairedCard.id, node.branch, excluded)) {
+        alert("Парная карточка уже используется в другой части этой ветки.");
+        return;
+      }
+      if (sibling.cardId && sibling.cardId !== pairedCard.id) {
+        if (!confirm(\`Во втором слоте уже установлена карточка «\${getLibraryCard(sibling.cardId)?.name || sibling.title}». Заменить её парной карточкой «\${pairedCard.name}»?\`)) return;
+      }
+    }
+    assignLibraryCard(node, card);
+    if (withPair && sibling && pairedCard) assignLibraryCard(sibling, pairedCard);
+    markChanged();
+    libraryDialog.close();
+    render();
+  }
+
+  document.querySelectorAll("[data-library-collection]").forEach(tab => tab.addEventListener("click", () => {
+    activeCollection = tab.dataset.libraryCollection;
+    renderLibrary();
+  }));
+  $("library-category").addEventListener("change", event => { activeCategory = event.target.value; renderLibrary(); });
+  $("library-dependent").addEventListener("change", event => { dependentOnly = event.target.checked; renderLibrary(); });
+  libraryCardList.addEventListener("click", event => {
+    const single = event.target.closest("[data-select-card]");
+    const pair = event.target.closest("[data-select-pair]");
+    if (single) selectLibraryCard(single.dataset.selectCard, false);
+    if (pair) selectLibraryCard(pair.dataset.selectPair, true);
+  });
+  $("close-library").addEventListener("click", () => libraryDialog.close());
 
   transform();
   render();

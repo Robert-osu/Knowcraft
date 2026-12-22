@@ -32,6 +32,7 @@ import {
   let panPointer = null;
   let connectionPointer = null;
   let layout = new Map();
+  let layoutMeta = { rootCenter: 600, branchCenters: { round: 300, square: 900 }, branchStarts: { round: 0, square: 650 } };
 
   const makeId = () => `node-${crypto.randomUUID()}`;
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -227,42 +228,114 @@ import {
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(node);
     }
-    return [...groups.values()];
+    return [...groups.entries()].map(([key, members]) => ({
+      key,
+      members: [...members].sort((a, b) => (a.pairSlot ?? 0) - (b.pairSlot ?? 0)),
+      width: members.some(node => node.pairId) ? 434 : (members[0]?.type === "conditional" ? 190 : 210),
+    }));
   }
 
   function computeLayout() {
     const levels = getNodeLevels(graph);
     layout = new Map();
+    const branchRows = {};
+    const branchWidths = {};
     let maxLevel = 0;
+
+    // Сначала объединяем карточки каждой пары в один блок и определяем
+    // реальную ширину каждого уровня, а не распределяем пары как одиночные узлы.
     for (const branch of ["round", "square"]) {
-      const nodes = graph.nodes.filter(node => node.branch === branch);
       const byLevel = new Map();
-      for (const node of nodes) {
+      for (const node of graph.nodes.filter(item => item.branch === branch)) {
         const level = levels.get(node.id) ?? 1;
         maxLevel = Math.max(maxLevel, level);
         if (!byLevel.has(level)) byLevel.set(level, []);
         byLevel.get(level).push(node);
       }
-      for (const [level, levelNodes] of byLevel) {
-        const groups = groupNodes(levelNodes);
-        const center = branch === "round" ? 300 : 900;
-        const width = 500;
-        const step = width / (groups.length + 1);
-        groups.forEach((group, index) => {
-          const groupX = center - width / 2 + step * (index + 1);
-          if (group.length > 1) {
-            const ordered = [...group].sort((a, b) => (a.pairSlot ?? 0) - (b.pairSlot ?? 0));
-            ordered.forEach((node, slot) => layout.set(node.id, {
-              x: groupX + (slot === 0 ? -112 : 112), y: 250 + (level - 1) * 180, level,
-            }));
-          } else {
-            layout.set(group[0].id, { x: groupX, y: 250 + (level - 1) * 180, level });
-          }
+      branchRows[branch] = [...byLevel.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([level, nodes]) => ({ level, groups: groupNodes(nodes) }));
+      branchWidths[branch] = Math.max(
+        640,
+        ...branchRows[branch].map(row =>
+          row.groups.reduce((sum, group) => sum + group.width, 0) + Math.max(0, row.groups.length - 1) * 70 + 120
+        ),
+      );
+    }
+
+    const branchGap = 180;
+    const roundWidth = branchWidths.round;
+    const squareWidth = branchWidths.square;
+    const sceneWidth = roundWidth + branchGap + squareWidth;
+    const roundCenter = roundWidth / 2;
+    const squareStart = roundWidth + branchGap;
+    const squareCenter = squareStart + squareWidth / 2;
+    const rootCenter = sceneWidth / 2;
+    layoutMeta = {
+      rootCenter,
+      branchCenters: { round: roundCenter, square: squareCenter },
+      branchStarts: { round: 0, square: squareStart },
+    };
+
+    scene.style.width = `${sceneWidth}px`;
+    scene.style.height = `${Math.max(560, 355 + maxLevel * 180)}px`;
+    $("root-node").style.left = `${rootCenter}px`;
+    document.querySelector(".round-caption").style.left = "40px";
+    document.querySelector(".round-caption").style.width = `${roundWidth - 80}px`;
+    document.querySelector(".square-caption").style.left = `${squareStart + 40}px`;
+    document.querySelector(".square-caption").style.width = `${squareWidth - 80}px`;
+    connectorLayer.setAttribute("viewBox", `0 0 ${sceneWidth} ${Math.max(560, 355 + maxLevel * 180)}`);
+
+    for (const branch of ["round", "square"]) {
+      const center = layoutMeta.branchCenters[branch];
+      for (const row of branchRows[branch]) {
+        const groups = row.groups;
+        const gap = 70;
+        const desired = groups.map(group => {
+          const incoming = graph.edges.filter(edge => edge.to === group.key);
+          const parentXs = incoming.map(edge => edge.from === ROOT_NODE_ID
+            ? center
+            : layout.get(edge.from)?.x
+          ).filter(Number.isFinite);
+          return parentXs.length
+            ? parentXs.reduce((sum, value) => sum + value, 0) / parentXs.length
+            : center;
         });
+
+        // Раскладываем блоки по родительским выходам, затем раздвигаем
+        // соседние пары на полную ширину, чтобы карточки разных пар не накладывались.
+        const ordered = groups.map((group, index) => ({ group, desired: desired[index] }))
+          .sort((a, b) => a.desired - b.desired);
+        const centers = [];
+        for (let index = 0; index < ordered.length; index += 1) {
+          const current = ordered[index];
+          let x = current.desired;
+          if (index > 0) {
+            const previous = ordered[index - 1].group;
+            x = Math.max(x, centers[index - 1] + previous.width / 2 + gap + current.group.width / 2);
+          }
+          centers.push(x);
+        }
+        if (ordered.length) {
+          const left = centers[0] - ordered[0].group.width / 2;
+          const right = centers[centers.length - 1] + ordered[ordered.length - 1].group.width / 2;
+          const shift = center - (left + right) / 2;
+          for (let index = 0; index < ordered.length; index += 1) {
+            const { group } = ordered[index];
+            const groupX = centers[index] + shift;
+            if (group.members.some(node => node.pairId)) {
+              for (const node of group.members) {
+                const slotOffset = (node.pairSlot ?? 0) === 0 ? -112 : 112;
+                layout.set(node.id, { x: groupX + slotOffset, y: 250 + (row.level - 1) * 180, level: row.level, groupX, groupWidth: group.width });
+              }
+            } else {
+              const node = group.members[0];
+              layout.set(node.id, { x: groupX, y: 250 + (row.level - 1) * 180, level: row.level, groupX, groupWidth: group.width });
+            }
+          }
+        }
       }
     }
-    scene.style.height = `${Math.max(560, 355 + maxLevel * 180)}px`;
-    connectorLayer.setAttribute("viewBox", `0 0 1200 ${Math.max(560, 355 + maxLevel * 180)}`);
   }
 
   function getLibraryCard(cardId) {
@@ -298,7 +371,7 @@ import {
       const target = targetPositions.length
         ? { x: targetPositions.reduce((sum, pos) => sum + pos.x, 0) / targetPositions.length, y: targetPositions[0].y }
         : null;
-      const source = edge.from === ROOT_NODE_ID ? { x: targetNode?.branch === "round" ? 545 : 655, y: 94 } : layout.get(edge.from);
+      const source = edge.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (targetNode?.branch === "round" ? -55 : 55), y: 94 } : layout.get(edge.from);
       if (!source || !target) continue;
       const sx = source.x, sy = edge.from === ROOT_NODE_ID ? source.y : source.y + 65;
       const tx = target.x, ty = target.y - 65;
@@ -309,7 +382,7 @@ import {
       }
     }
     if (connectionPointer) {
-      const source = connectionPointer.from === ROOT_NODE_ID ? { x: connectionPointer.rootBranch === "round" ? 545 : 655, y: 94 } : layout.get(connectionPointer.from);
+      const source = connectionPointer.from === ROOT_NODE_ID ? { x: layoutMeta.rootCenter + (connectionPointer.rootBranch === "round" ? -55 : 55), y: 94 } : layout.get(connectionPointer.from);
       if (source) {
         const sy = connectionPointer.from === ROOT_NODE_ID ? source.y : source.y + 65;
         paths.push(`<path class="graph-edge is-drawing" d="M ${source.x} ${sy} L ${connectionPointer.x} ${connectionPointer.y}"></path>`);
@@ -390,7 +463,7 @@ import {
       .filter(Boolean));
     for (const branch of ["round", "square"]) {
       if (occupiedRootBranches.has(branch)) continue;
-      const x = branch === "round" ? 300 : 900;
+      const x = layoutMeta.branchCenters[branch];
       cells.push(`<div class="insertion-cell-position" style="left:${x}px;top:250px"><button class="insertion-cell ${branch}" type="button" data-insert-from="${ROOT_NODE_ID}" data-insert-branch="${branch}" aria-label="Добавить узел в ветку: ${BRANCHES[branch].label}"><span class="insertion-plus">＋</span><span>Добавить продолжение</span></button></div>`);
     }
     for (const node of graph.nodes) {

@@ -206,8 +206,8 @@ test("Комплекс проводит последовательный диа�
     }
   });
   assert.ok(unsupportedThought);
-  assert.deepEqual(unsupportedThought.content.hypotheses, []);
-  assert.deepEqual(unsupportedThought.content.thought.inferences, [],
+  assert.equal(unsupportedThought.content.hypotheses.length, 0);
+  assert.equal(unsupportedThought.content.thought.inferences.length, 0,
     "необоснованные гипотезы не должны попадать в мыслительный план");
   const groundedThought = root.communicativeContentPlanner.planKnowledgeResponse({
     source: { text: "Почему это произошло?" },

@@ -826,13 +826,9 @@
     const candidateContext = best.grammar + best.phrase + best.morphologyAgreement + best.extendedAgreement;
     const contextGain = candidateContext - originalContext;
 
-    // A valid dictionary word may be a typo too, but a two-edit replacement
-    // needs explicit phrase-level evidence. Grammatical fit alone cannot safely
-    // distinguish valid alternatives such as «делаешь» and «думаешь».
-    if (originalIsKnown && (contextGain < 2.5 ||
-        (best.distance === 2 && (best.phrase <= 0 || best.phrase <= phraseContextScore(
-          word, word, context.fullText, context.start, context.end
-        ))))) return null;
+    // A known word is preserved. Contextual fluency is not sufficient
+    // evidence to replace it with another valid word and change the user's meaning.
+    if (originalIsKnown) return null;
 
     if (best.distance === 1) {
       if (best.frequency < (word.length <= 3 ? 100000 : 500)) return null;
@@ -1047,11 +1043,9 @@
             const originalPhrase = phraseContextScore(
               word, word, original, start, end
             );
-            // Keep valid words intact unless a two-edit replacement is
-            // explicitly licensed by a stronger phrase-level correction.
-            if (originalIsKnown && (contextGain < 2.5 ||
-                (candidate.distance === 2 &&
-                 (candidate.phrase <= 0 || candidate.phrase <= originalPhrase)))) continue;
+            // Never replace a known word based only on a higher contextual score.
+            // A different valid word can change tense, polarity, or the user's intent.
+            if (originalIsKnown) continue;
 
             let minimumScore;
             let minimumMargin;

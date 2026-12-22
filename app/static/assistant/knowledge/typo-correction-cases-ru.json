@@ -199,6 +199,21 @@
       "category": "rare-vocabulary"
     },
     {
+      "id": "preserve-valid-present-verb-in-question",
+      "input": "Что ты делаешь?",
+      "expected": "Что ты делаешь?",
+      "kind": "no-change",
+      "category": "lexical-preservation",
+      "note": "Не заменять корректное настоящее время на другую допустимую форму будущего времени."
+    },
+    {
+      "id": "preserve-valid-future-verb-in-question",
+      "input": "Что ты сделаешь?",
+      "expected": "Что ты сделаешь?",
+      "kind": "no-change",
+      "category": "lexical-preservation"
+    },
+    {
       "id": "preserve-rare-valid-imperative-eat",
       "input": "скушай рыбку",
       "expected": "скушай рыбку",

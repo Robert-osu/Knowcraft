@@ -146,6 +146,14 @@
         }
         const remainder=n%100;
         if(remainder===0)return null;
+        // Below one hundred, the tens are a cardinal prefix and the unit
+        // supplies the ordinal head: сорок второй, двадцать первый.
+        if(n<100){
+          const tens=Math.floor(n/10)*10,unit=n%10;
+          if(!tens||!unit)return null;
+          const tail=renderRussianOrdinalParts(unit);
+          return tail?{prefix:[renderRussianCardinal(tens),tail.prefix].filter(Boolean).join(" "),lemma:tail.lemma}:null;
+        }
         const prefixValue=n-remainder;
         const tail=renderRussianOrdinalParts(remainder);
         const prefix=prefixValue?renderRussianCardinal(prefixValue):"";

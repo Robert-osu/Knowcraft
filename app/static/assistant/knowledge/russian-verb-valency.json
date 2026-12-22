@@ -82,6 +82,17 @@
       ]
     },
     {
+      "lemma": "делать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
       "lemma": "создать",
       "category": "V2",
       "aspect": "perfective",

@@ -1259,6 +1259,35 @@
       "reflexive": false
     },
     {
+      "lemma": "делать",
+      "partOfSpeech": "verb",
+      "category": "action",
+      "paradigm": {
+        "verb": {
+          "infinitive": "делать",
+          "aspect": "imperfective",
+          "present": {
+            "1-singular": "делаю",
+            "2-singular": "делаешь",
+            "3-singular": "делает",
+            "1-plural": "делаем",
+            "2-plural": "делаете",
+            "3-plural": "делают"
+          },
+          "past": {
+            "masculine": "делал",
+            "feminine": "делала",
+            "neuter": "делало",
+            "plural": "делали"
+          },
+          "imperative": {
+            "singular": "делай",
+            "plural": "делайте"
+          }
+        }
+      }
+    },
+    {
       "lemma": "выполненный",
       "category": "assistant-generation",
       "partOfSpeech": "adjective",

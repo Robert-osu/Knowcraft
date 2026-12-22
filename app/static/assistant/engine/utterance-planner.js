@@ -649,6 +649,59 @@
       const realized = await realizeProposition(plan.content.proposition, plan);
       return realized ? { ...realized, dialogueResolution } : null;
     }
+    const thought = plan.content?.thought;
+    const discourse = plan.content?.discoursePlan;
+    const inferences = Array.isArray(thought?.inferences) ? thought.inferences : [];
+    const epistemicSegments = Array.isArray(discourse?.epistemicSegments)
+      ? discourse.epistemicSegments : [];
+    if (thought?.status === "epistemic-grounded"
+      && thought.parts?.length === 0
+      && inferences.length > 0
+      && epistemicSegments.length === inferences.length
+      && epistemicSegments.every(segment => segment.kind === "hypothesis")
+      && plan.grounding?.status === "hypothesis-grounded"
+      && plan.contextPolicy?.requiresUncertaintyFraming === true) {
+      const realizedHypotheses = [];
+      for (const segment of epistemicSegments) {
+        const inference = inferences.find(item => item.id === segment.inferenceId);
+        const basisFactIds = Array.isArray(inference?.basisFactIds) ? inference.basisFactIds : [];
+        if (!inference || inference.status !== "hypothesis"
+          || !inference.proposition
+          || inference.proposition.factId !== inference.derivedFactId
+          || !inference.derivedFactId
+          || plan.grounding.factIds.includes(inference.derivedFactId)
+          || !basisFactIds.length
+          || !basisFactIds.every(id => plan.grounding.factIds.includes(id))
+          || !segment.factIds?.every(id => basisFactIds.includes(id))) return null;
+        const item = await realizeProposition(inference.proposition, plan);
+        if (!item?.text) return null;
+        realizedHypotheses.push({
+          id: inference.id,
+          text: item.text,
+          basisFactIds,
+          derivedFactId: inference.derivedFactId
+        });
+      }
+      const intro = realizedHypotheses.length > 1
+        ? "Возможны несколько объяснений: " : "Возможно, ";
+      const statements = realizedHypotheses.map(item =>
+        item.text.charAt(0).toLocaleLowerCase("ru") + item.text.slice(1)
+      );
+      const factIds = [...new Set(realizedHypotheses.flatMap(item => item.basisFactIds))];
+      return {
+        text: intro + statements.join(" "),
+        generated: true,
+        generationMethod: "gf-rgl-grounded-hypothesis-realization",
+        communicativePlan: plan,
+        dialogueResolution,
+        validation: {
+          status: "hypothesis",
+          factIds,
+          inferenceIds: realizedHypotheses.map(item => item.id),
+          derivedFactIds: realizedHypotheses.map(item => item.derivedFactId)
+        }
+      };
+    }
     // Follow the discourse ordering, but only for parts whose fact references
     // are present in the grounded plan. Never silently drop a segment.
     const thought = plan.content?.thought;

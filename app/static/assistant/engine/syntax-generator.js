@@ -70,10 +70,14 @@
     return ({ masculine: "должен", feminine: "должна", neuter: "должно" })[agreement.gender || "masculine"] || null;
   }
 
+  const phraseServices = {};
   const syntaxVerbRealizer=root.SyntaxVerbRealizer?.create({
     getGrammar:()=>root.russianGrammar,getMorphology:()=>root.morphologyEngine,
     realizePart,coordinate,appendReflexiveParticle,selfAdjectiveForm,modalAdjectiveForm,
-    realizeAdverb,realizeAP,realizeGerund,realizeAdverbialClause,clean
+    realizeAdverb:(...args)=>phraseServices.realizeAdverb?.(...args),
+    realizeAP:(...args)=>phraseServices.realizeAP?.(...args),
+    realizeGerund:(...args)=>phraseServices.realizeGerund?.(...args),
+    realizeAdverbialClause:(...args)=>phraseServices.realizeAdverbialClause?.(...args),clean
   });
   if(!syntaxVerbRealizer)throw new Error("Syntax verb realizer module is unavailable.");
   const {realizeVerbPhrase,realizeEmbeddedComplement}=syntaxVerbRealizer;
@@ -83,6 +87,7 @@
   });
   if(!syntaxPhraseRealizer)throw new Error("Syntax phrase realizer module is unavailable.");
   const {realizeAP,realizeAdAdjective,realizeAdverb,realizeGerund,realizeParticiple,realizeRelativeClause,inheritClauseFeatures,prepareAdverbialClause,realizeAdverbialClause}=syntaxPhraseRealizer;
+  Object.assign(phraseServices,syntaxPhraseRealizer);
   const syntaxStructureRealizer=root.SyntaxStructureRealizer?.create({
     getGrammar:()=>root.russianGrammar,getMorphology:()=>root.morphologyEngine,
     clean,capitalize,realizePart,realizeVerbPhrase,realizeAP,realizeAdverb,

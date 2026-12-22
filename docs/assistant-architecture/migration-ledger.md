@@ -1004,3 +1004,8 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки sentence realization, S/QS dispatch and punctuation paths; browser runtime не проверялся.
 - Общий процент переноса не назначается: выделение structure dispatch не измеряет полноту GF/RGL coverage.
+
+
+### Integration correction after C.66
+
+- Resolved the intentional VP/phrase realization dependency cycle with late-bound phrase service callbacks. VP factory receives callable wrappers before phrase module initialization; wrappers resolve actual phrase methods only when realization runs. This removes the initialization-time TDZ without changing runtime realization APIs.

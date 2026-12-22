@@ -307,6 +307,7 @@ test("Комплекс проводит последовательный диа�
             polarity: "positive",
             factId: "derived-hypothesis-only"
           },
+          derivedFactId: "derived-hypothesis-only",
           basisFactIds: ["premise-1", "rule-1"],
           ruleFactId: "rule-1",
           ruleFactVerified: true,

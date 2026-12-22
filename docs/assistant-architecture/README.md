@@ -267,3 +267,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Сборка graph candidate answers
 
 `engine/knowledge-graph-answer-builder.js` формирует ответ из verified graph facts, связывает его с question intent, proof tree, argumentation map и fact provenance. Grounded hypotheses остаются отдельными от verified assertions.
+
+
+## Проверка generated-answer provenance
+
+`engine/knowledge-answer-validation.js` сверяет generated answers с verified source entries/facts, включая knowledgeParts, concept comparisons и atomic facts. Validation требует точного соответствия источников, значений и provenance.

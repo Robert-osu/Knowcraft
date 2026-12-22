@@ -691,3 +691,14 @@
 | Argumentation output | тот же модуль | Создание argumentation map, gap analysis и provenance summary |
 | Logical proof realization | тот же модуль | Вызов responseRealizer для явного proof tree с сохранением limitations |
 | Совместимость | `engine/knowledge-graph-reasoning` | Сохраняет buildGraphCandidateAnswer result schema |
+
+
+### IN-36 — проверка generated-answer provenance
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| General generated validation | `engine/knowledge-answer-validation` | Проверка validation status и checkedAssertions |
+| Knowledge parts | тот же модуль | Сверка sourceEntryId, part index, source text и exact provenance order |
+| Concept comparisons | тот же модуль | Проверка paired verified facts, entity IDs, keys и values |
+| Entry assertions | тот же модуль | Проверка name/atomic fact assertion против source entry и fact provenance |
+| Совместимость | `engine/knowledge-answer-pipeline` | Сохраняет validateGeneratedAnswer result/reason contract |

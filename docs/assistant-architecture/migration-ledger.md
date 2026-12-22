@@ -841,3 +841,18 @@
 
 - The graph reasoning facade still exposes `dotProduct` and `loadQuestionIntentPrototypes`; both now pass through the question-intent module factory explicitly, alongside identify/rank/select functions.
 - Full in-memory factory initialization exposed the missing facade exports; they are restored without changing the prototype ranking algorithm or output contract.
+
+
+## Package C.56 — проверка generated-answer provenance
+
+**Статус:** проверка generated answer verification/provenance выделена в `knowledge-answer-validation.js`.
+
+- Перенесена общая проверка validation.status и checkedAssertions.
+- Перенесена точная проверка knowledgeParts source entry/part index/text/provenance order, включая cross-entry verified source parts.
+- Перенесена проверка concept comparison paired facts: entity IDs, keys, values, unique fact IDs и assertion counts.
+- Перенесена проверка verified-entry-name и atomic-fact assertions с exact source value/predicate/provenance.
+- knowledgeSchema передаётся явно; reason codes и validation output сохраняются.
+- `knowledge-answer-pipeline` сохраняет прежний validateGeneratedAnswer API.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки valid/invalid name provenance, knowledge-parts source match и atomic-fact mismatch; browser runtime не проверялся.
+- Общий процент переноса не назначается: выделение validation не измеряет полноту answer pipeline.

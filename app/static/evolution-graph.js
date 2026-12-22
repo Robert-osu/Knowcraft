@@ -1,4 +1,5 @@
 import { createGraphInteractionController } from "./evolution-graph-interactions.js";
+import { createGraphUiController } from "./evolution-graph-ui.js";
 import { createGraphCreationController } from "./evolution-graph-creation.js";
 import { createGraphLibraryController } from "./evolution-graph-library.js";
 import { createGraphValidationController } from "./evolution-graph-validation.js";
@@ -156,22 +157,6 @@ import {
   });
   function insertionCellsMarkup() { return graphCreationController.insertionCellsMarkup(); }
 
-  nodeLayer.addEventListener("click", event => graphCreationController.handleInsertionClick(event));
-  createForm.addEventListener("click", event => graphCreationController.handleCreateClick(event));
-
-  nodeLayer.addEventListener("input", event => {
-    const titleInput = event.target.closest("[data-pair-title]");
-    if (!titleInput) return;
-    const pairId = titleInput.dataset.pairTitle;
-    for (const node of graph.nodes.filter(item => item.pairId === pairId)) node.pairTitle = titleInput.value;
-    markChanged();
-  });
-
-  nodeLayer.addEventListener("click", event => {
-    const libraryAction = event.target.closest("[data-open-library]");
-    if (libraryAction) openLibrary(libraryAction.dataset.openLibrary);
-  });
-
   graphInteractionController = createGraphInteractionController({
     viewport,
     scene,
@@ -253,13 +238,21 @@ import {
     esc,
   });
 
-  document.querySelectorAll("[data-graph-branch]").forEach(tab => tab.addEventListener("click", () => {
-    if (activeBranch === tab.dataset.graphBranch) return;
-    activeBranch = tab.dataset.graphBranch;
-    selectedId = null;
-    graphInteractionController.cancelConnection();
-    render();
-  }));
+  const graphUiController = createGraphUiController({
+    nodeLayer,
+    createForm,
+    branchTabs: document.querySelectorAll("[data-graph-branch]"),
+    getGraph: () => graph,
+    getActiveBranch: () => activeBranch,
+    setActiveBranch: value => { activeBranch = value; },
+    setSelectedId: value => { selectedId = value; },
+    graphCreationController,
+    graphInteractionController,
+    openLibrary,
+    markChanged,
+    render,
+  });
+  graphUiController.initialize();
 
   graphInteractionController.initialize();
   render();

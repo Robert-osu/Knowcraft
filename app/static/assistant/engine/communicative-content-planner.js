@@ -397,7 +397,9 @@
       byFact.set(claim.factId, { ...(byFact.get(claim.factId) || {}), ...claim });
     }
     const provenance = [...new Set([
-      ...(Array.isArray(answer.factProvenance) ? answer.factProvenance : []),
+      ...(Array.isArray(answer.factProvenance)
+        ? answer.factProvenance.filter(id => !(runtimeSelection
+          && id === "KnowcraftGameAgent.getVisibleResources")) : []),
       ...(verifiedEntrySelection?.factIds || []),
       ...(runtimeSelection?.factIds || [])
     ])];

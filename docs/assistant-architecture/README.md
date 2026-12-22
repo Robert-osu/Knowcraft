@@ -217,3 +217,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Планирование knowledge responses
 
 `engine/communicative-knowledge-response.js` собирает evidence-bound propositions, proof trees, epistemic accounting, thought и context policy для ответов на вопросы. Источники остаются привязаны к fact IDs; неподтверждённые и конфликтующие данные не становятся подтверждёнными утверждениями.
+
+
+## Лексическая реализация концептов
+
+`engine/utterance-concept-realizer.js` разрешает lexical readings и строит GF/RGL noun phrases с модификаторами, purpose phrases и согласованием. Fallback не подменяет требуемый падеж неизменённой поверхностью без явного разрешения.

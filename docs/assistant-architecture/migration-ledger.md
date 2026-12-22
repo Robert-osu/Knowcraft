@@ -687,3 +687,18 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки guard для non-question/non-retrieval intent и proof tree dependency wiring; browser runtime не проверялся.
 - Общий процент переноса не назначается: выделение knowledge-response planning не измеряет полноту ответа по базе знаний.
+
+
+## Package C.46 — лексическая реализация концептов в utterance planner
+
+**Статус:** разрешение лексем и построение именных GF/RGL-структур выделены в `utterance-concept-realizer.js`.
+
+- Перенесены lexical lookup по поверхности/лемме, разбор morphology readings и отказ при нескольких несовместимых леммах.
+- Перенесены fallback NP с запретом подстановки неименительного падежа без explicit indeclinable/alreadyInflected разрешения.
+- Перенесены реализация descriptor-based nouns, adjective modifiers, purpose phrases, plural agreement и compound member lists.
+- Перенесено преобразование string/CN/NP/concept objects в NP с проверкой падежа и согласования.
+- Зависимости на morphologyEngine и russianGrammar передаются явно; сигнатуры и GF/RGL return values сохранены.
+- `utterance-planner` использует concept module как фасад и сохраняет публичный realizeConcept API.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки lexical resolution, noun + adjective phrase и fallback case restrictions; browser runtime не проверялся.
+- Общий процент переноса не назначается: выделение concept realizer не измеряет полноту surface realization.

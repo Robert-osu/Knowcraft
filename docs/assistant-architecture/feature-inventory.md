@@ -570,3 +570,14 @@
 | Thought construction | тот же модуль | Формирование thought parts, proposition tree, typed relations и coverage |
 | Context policy | тот же модуль | Решение mayPresentAsFact/requiresUncertaintyFraming по evidence и verification |
 | Совместимость | `engine/communicative-content-planner` | Сохраняет planKnowledgeResponse schema и итоговый communicative plan |
+
+
+### IN-26 — лексическая реализация концептов в utterance planner
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Lexeme resolution | `engine/utterance-concept-realizer` | Разрешение surface/lemma через morphology engine с сохранением единственного допустимого lexical reading |
+| Fallback NP | тот же модуль | Ограничение fallback на nominative или явно indeclinable/already-inflected forms |
+| Concept realization | тот же модуль | Построение noun/adjective/modifier/purpose phrases через GF/RGL constructors |
+| NP conversion | тот же модуль | Приведение string/CN/concept objects к NP с проверкой grammatical case |
+| Совместимость | `engine/utterance-planner` | Сохраняет realizeConcept и внутренний toNP/resolveLexeme contract |

@@ -672,3 +672,18 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки AND/OR/NOT/causal proof trees, fact lineage и verified causal-link gating; browser runtime не проверялся.
 - Общий процент переноса не назначается: выделение proof tree traversal не измеряет полноту коммуникационного планирования.
+
+
+## Package C.45 — планирование knowledge-response content
+
+**Статус:** сборка evidence-bound content plan для knowledge responses выделена в `communicative-knowledge-response.js`.
+
+- Перенесены отбор verified entry propositions, live runtime observations и verified source knowledge parts с проверкой source IDs/fact IDs.
+- Перенесены объединение proof claims/assertions, validation hypotheses/conflicts и сборка evidence map без повышения unknown/unsupported claims до verified.
+- Перенесены подсчёт epistemic categories, proposition/typed relation tree, thought parts и coverage.
+- Перенесено формирование discourse/content/context/grounding/contextPolicy для knowledge answer; uncertainty framing определяется по provenance и verification.
+- Зависимости на dialogue move resolver, proof tree helpers и factRealizer передаются явно; получение factRealizer отложено до вызова для сохранения порядка загрузки.
+- `communicative-content-planner` сохраняет прежний planKnowledgeResponse API и использует модуль через фасад.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки guard для non-question/non-retrieval intent и proof tree dependency wiring; browser runtime не проверялся.
+- Общий процент переноса не назначается: выделение knowledge-response planning не измеряет полноту ответа по базе знаний.

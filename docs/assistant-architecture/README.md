@@ -212,3 +212,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Типизированные proof trees
 
 `engine/communicative-proof-tree.js` обходит логические proof trees, извлекает claims и строит типизированные relation/coordination/negation/causal propositions с сохранением fact lineage. Causal proposition создаётся только при наличии отдельного verified causal-link evidence.
+
+
+## Планирование knowledge responses
+
+`engine/communicative-knowledge-response.js` собирает evidence-bound propositions, proof trees, epistemic accounting, thought и context policy для ответов на вопросы. Источники остаются привязаны к fact IDs; неподтверждённые и конфликтующие данные не становятся подтверждёнными утверждениями.

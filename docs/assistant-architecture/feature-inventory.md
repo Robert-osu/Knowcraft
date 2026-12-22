@@ -558,3 +558,15 @@
 | Typed proof construction | тот же модуль | Преобразование atom/AND/OR/NOT/causal в relation/coordination/negation/causal propositions |
 | Lineage traversal | тот же модуль | Сбор fact IDs и типов логических отношений из typed proposition tree |
 | Совместимость | `engine/communicative-content-planner` | Сохраняет прежнюю схему claims/propositions/propositionTree/proof relations |
+
+
+### IN-25 — планирование knowledge-response content
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Проверка answer sources | `engine/communicative-knowledge-response` | Выбор verified entry/runtime/source-text propositions с сохранением их lineage |
+| Proof claims | тот же модуль | Сведение proof tree, assertions, hypotheses и conflicts в единый evidence map |
+| Epistemic accounting | тот же модуль | Подсчёт verified/observed/derived/supported/attributed/unknown/conflicting/unverified |
+| Thought construction | тот же модуль | Формирование thought parts, proposition tree, typed relations и coverage |
+| Context policy | тот же модуль | Решение mayPresentAsFact/requiresUncertaintyFraming по evidence и verification |
+| Совместимость | `engine/communicative-content-planner` | Сохраняет planKnowledgeResponse schema и итоговый communicative plan |

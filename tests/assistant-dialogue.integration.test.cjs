@@ -198,7 +198,7 @@ test("Комплекс проводит последовательный диа�
     intent: { action: "retrieve_knowledge" }
   }, {}, {
     knowledgeAnswer: {
-      factProvenance: ["fact-known"],
+      factProvenance: ["fact-known", "rule-not-in-provenance"],
       answerPlan: {
         conflicts: [{ factIds: ["fact-not-in-provenance"], reason: "unsupported-conflict" }],
         hypotheses: [{

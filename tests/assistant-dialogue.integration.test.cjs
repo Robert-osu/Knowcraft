@@ -391,9 +391,12 @@ test("Комплекс проводит реальную реплику чере
   // These are real assistant-query turns: exact verified knowledge entries
   // must be retrieved, semantically planned and turned into player-facing text.
   const roleQuestion = await exchange("Что ты делаешь?", 2);
+  const retrievedEntryId = result => result.retrieval?.entry?.id
+    || result.retrieval?.knowledgeAnswer?.answerPlan?.sourceEntryId
+    || null;
   assert.equal(roleQuestion.analysis.discourse.speechAct, "Question");
   assert.equal(roleQuestion.analysis.intent.action, "retrieve_knowledge");
-  assert.equal(roleQuestion.retrieval?.entry?.id, "assistant-role");
+  assert.equal(retrievedEntryId(roleQuestion), "assistant-role");
   assert.equal(roleQuestion.retrieval?.knowledgeEvidence?.decision, "answer");
   assert.ok(roleQuestion.response.trim().length > 0);
 
@@ -402,14 +405,14 @@ test("Комплекс проводит реальную реплику чере
   const miningQuestion = await exchange("Как добывать ресурсы?", 3);
   assert.equal(miningQuestion.analysis.discourse.speechAct, "Question");
   assert.equal(miningQuestion.analysis.intent.action, "retrieve_knowledge");
-  assert.equal(miningQuestion.retrieval?.entry?.id, "mining-basics");
+  assert.equal(retrievedEntryId(miningQuestion), "mining-basics");
   assert.equal(miningQuestion.retrieval?.knowledgeEvidence?.decision, "answer");
   assert.match(miningQuestion.response, /Z|3 секунды/iu);
 
   const movementQuestion = await exchange("Какие клавиши отвечают за движение?", 4);
   assert.equal(movementQuestion.analysis.discourse.speechAct, "Question");
   assert.equal(movementQuestion.analysis.intent.action, "retrieve_knowledge");
-  assert.equal(movementQuestion.retrieval?.entry?.id, "movement");
+  assert.equal(retrievedEntryId(movementQuestion), "movement");
   assert.equal(movementQuestion.retrieval?.knowledgeEvidence?.decision, "answer");
   assert.match(movementQuestion.response, /W|A|S|D/iu);
 

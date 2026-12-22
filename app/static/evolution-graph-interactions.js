@@ -84,7 +84,7 @@ export function createGraphInteractionController({
     zoomResetButton.addEventListener("click", resetZoom);
 
     nodeLayer.addEventListener("click", event => {
-      if (event.target.closest(".connection-handle")) return;
+      if (event.target.closest(".connection-handle, [data-open-library]")) return;
       const node = event.target.closest("[data-node-id]");
       if (!node) return;
       setSelectedId(node.dataset.nodeId);

@@ -661,29 +661,42 @@
     }
     const typeQuestion = /(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q);
     if (!typeQuestion) return null;
-    const selected = subjectFacts.filter(fact =>
-      ["is_a", "belongs_to"].includes(fact.predicate)
-    ).filter(fact => atomicFactObjectConcept(
-      fact.object,
-      fact.predicate === "belongs_to" ? "dative" : "nominative"
-    ));
-    if (!selected.length) return null;
-    const propositions = selected.map(fact => ({
+    const typeFact = subjectFacts.find(fact => fact.predicate === "is_a");
+    if (!typeFact) return null;
+    const object = atomicFactObjectConcept(typeFact.object, "nominative");
+    if (!object) return null;
+    const membership = firstPerson
+      ? subjectFacts.find(fact => fact.predicate === "belongs_to") : null;
+    const factIds = [entry.id + ":atomicFacts:" + typeFact.id];
+    if (membership?.object?.container?.lemma && membership.object.name) {
+      object.phrase = [
+        ...(object.phrase || []),
+        {
+          lemma: membership.object.container.lemma,
+          partOfSpeech: "noun",
+          features: {
+            case: membership.object.container.grammaticalCase || "genitive",
+            number: "singular"
+          }
+        },
+        { lemma: membership.object.name, partOfSpeech: "other" }
+      ];
+      factIds.push(entry.id + ":atomicFacts:" + membership.id);
+    }
+    const proposition = {
       kind: "relation-proposition",
-      predicate: fact.predicate,
+      predicate: typeFact.predicate,
       subject: subjectConcept,
-      object: atomicFactObjectConcept(
-        fact.object,
-        fact.predicate === "belongs_to" ? "dative" : "nominative"
-      ),
+      object,
       polarity: "positive",
-      factId: entry.id + ":atomicFacts:" + fact.id
-    }));
+      factId: entry.id + ":atomicFacts:" + typeFact.id,
+      supportFactIds: factIds.slice(1)
+    };
     return {
       kind: "verified-entry-atomic-facts",
       sourceEntryId: entry.id,
-      factIds: propositions.map(item => item.factId),
-      propositions
+      factIds,
+      propositions: [proposition]
     };
   }
 

@@ -440,25 +440,67 @@
       }
       return [...new Set(output)];
     }
-    // A thought is a grounded semantic structure, not a sentence. Preserve the
-    // proof tree when available; otherwise keep independently supported claims
-    // as separate parts rather than inventing a causal relationship.
+    // Construct an explicit, evidence-bound thought before producing language.
+    // Facts remain independent unless the proof tree supplies a logical relation.
+    const thoughtParts = propositions.map((proposition, index) => ({
+      id: "part-" + index,
+      kind: "grounded-proposition",
+      role: index === 0 ? "primary" : "supporting",
+      proposition,
+      factIds: [proposition.factId],
+      epistemicStatus: "verified"
+    }));
+    const proofFactIds = collectTypedTreeFactIds(propositionTree);
     const thought = {
+      schema: "knowcraft.thought",
+      version: 1,
       goal: "answer-information-request",
-      parts: propositions.map((proposition, index) => ({
-        id: "part-" + index, proposition, factIds: [proposition.factId]
-      })),
-      relation: propositionTree ? "proof-structure" : "coordinated-information",
-      tree: propositionTree || null
+      status: propositionTree ? "proof-grounded" : thoughtParts.length ? "fact-grounded" : "insufficient-grounding",
+      question: {
+        speechAct: analysis.discourse.speechAct,
+        predicate: analysis.intent.predicate || null,
+        correctedText: analysis.source?.text || null
+      },
+      premises: claims.map(claim => ({
+        factId: claim.factId || null,
+        epistemicStatus: claim.epistemicStatus || "unknown",
+        sourceEntryId: claim.sourceEntryId || claim.source?.entryId || null
+      })).filter(item => item.factId),
+      parts: thoughtParts,
+      logicalStructure: propositionTree ? {
+        kind: propositionTree.kind,
+        tree: propositionTree,
+        factIds: proofFactIds
+      } : null,
+      relations: propositionTree ? [{
+        kind: propositionTree.kind === "causal-proposition" ? "cause-effect"
+          : propositionTree.kind === "coordination-proposition"
+            ? (propositionTree.operator === "or" ? "alternative" : "conjunction")
+            : propositionTree.kind === "negation-proposition" ? "negation" : "proof",
+        factIds: proofFactIds
+      }] : [],
+      conclusion: propositionTree || (thoughtParts.length === 1 ? thoughtParts[0].proposition : null),
+      limitations: [
+        ...(answer.unknownParts > 0 ? ["incomplete-evidence"] : []),
+        ...(hasConflicts ? ["conflicting-evidence"] : []),
+        ...(!propositionTree && thoughtParts.length > 1
+          ? ["no-proven-logical-relation-between-facts"] : [])
+      ]
     };
     const discoursePlan = {
+      schema: "knowcraft.discourse-plan",
+      version: 1,
       move: dialogueMove.move,
       purpose: dialogueMove.responsePurpose,
       segments: thought.parts.map((part, index) => ({
-        partId: part.id, role: index === 0 ? "primary" : "supporting",
+        partId: part.id,
+        role: part.role,
+        order: index,
+        function: index === 0 ? "answer-core" : "supporting-evidence",
         factIds: part.factIds
       })),
-      relation: thought.relation
+      relation: thought.logicalStructure?.kind || "independent-facts",
+      conclusionFactIds: thought.conclusion?.factId ? [thought.conclusion.factId] : proofFactIds
     };
     const representedFactIds = collectTypedTreeFactIds(propositionTree);
     const propositionCoverage = {

@@ -364,3 +364,14 @@ button:disabled { cursor: not-allowed; opacity: .52; }
 .create-option:hover, .create-option:focus-visible { border-color: #5369dc; background: #f7f8ff; outline: none; }
 .create-option strong { font-size: 13px; }
 .create-option small { color: var(--editor-muted); font-size: 11px; }
+
+.graph-edge-label {
+  fill: #68778d;
+  font-size: 11px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}

@@ -490,6 +490,9 @@
         .map(item => ({
           statement: typeof item.text === "string" ? item.text : null,
           type: item.inferenceType || "unspecified",
+          subjectNodeId: item.subjectNodeId || null,
+          predicate: item.predicate || null,
+          objectNodeId: item.objectNodeId || null,
           status: "hypothesis",
           basisFactIds: [...new Set(item.basisFactIds)],
           ruleFactId: item.ruleFactId || null,
@@ -508,6 +511,7 @@
         })),
       conflicts: (Array.isArray(answerPlan.conflicts) ? answerPlan.conflicts : [])
         .map(item => ({
+          ...item,
           factIds: Array.isArray(item.factIds) ? item.factIds : [],
           values: Array.isArray(item.values) ? item.values : [],
           reason: item.reason || "incompatible-claims"

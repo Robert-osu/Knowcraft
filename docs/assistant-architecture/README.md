@@ -202,3 +202,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Планирование фактических утверждений
 
 `engine/fact-assertion-planner.js` определяет сущность и тип вопроса, строит assertion plans и сверяет каждое утверждение с verified source facts. Numeric facts проходят отдельную проверку значения и provenance; модуль не генерирует факты и не повышает неподтверждённые данные.
+
+
+## Ответы по проверенным knowledge entries
+
+`engine/fact-knowledge-answer.js` преобразует verified knowledgeParts и atomic facts в структурированные propositions и фактологические ответы. Он сохраняет fact IDs/sourceEntry IDs и требует проверки исходных значений; action realization создаёт декларативную структуру, не исполняя действие.

@@ -535,3 +535,15 @@
 | Grounding validation | тот же модуль | Сверка каждого утверждения с verified entry и исходным свойством |
 | Numeric facts | тот же модуль | Поиск count/numeric facts, проверка derived provenance и форматирование чисел |
 | Совместимость | `engine/fact-realizer` | Сохраняет внутренние функции и публичный buildFactAnswer pipeline |
+
+
+### IN-24 — ответы по проверенным knowledge entries
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Knowledge parts | `engine/fact-knowledge-answer` | Формирование частичных/полных ответов из проверенных knowledgeParts |
+| Structured phrases | тот же модуль | Реализация noun/adjective/participle phrases с грамматическим согласованием |
+| Atomic facts | тот же модуль | Преобразование разрешённых atomic facts в proposition structures с source IDs |
+| Verified propositions | тот же модуль | Сборка quantity/measurement/relation/verbal propositions с provenance |
+| Fact answer | тот же модуль | Формирование ответов по verified entries с assertion/numeric validation |
+| Совместимость | `engine/fact-realizer` | Сохраняет buildFactAnswer/buildKnowledgePartsAnswer/realizeAction/selectVerifiedEntryPropositions |

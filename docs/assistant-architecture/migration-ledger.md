@@ -644,3 +644,17 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки plural entity, passability question, assertion grounding и numeric fact lookup; browser runtime не проверялся.
 - Общий процент переноса не назначается: выделение assertion planner не измеряет полноту factual realization.
+
+
+## Package C.43 — ответы по проверенным knowledge entries
+
+**Статус:** преобразование verified knowledge entries в структурированные фактологические ответы выделено в `fact-knowledge-answer.js`.
+
+- Перенесены knowledgeParts realization, structured phrase inflection, relation/action realization и atomic fact interpretation.
+- Перенесены выбор verified entry propositions для count/measurement/name/creator/help/atomic relation claims с точными fact IDs и sourceEntry IDs.
+- Перенесена сборка buildFactAnswer: проверка verification status, разрешение сущности, count/numeric facts, question type, assertion plan и validation.
+- Зависимости на assertion planner, morphologyEngine и utterancePlanner передаются явно; неподтверждённые записи не проходят в verified answer path.
+- `fact-realizer` сохраняет прежние публичные методы через фасад; action realization остаётся построением представления, не исполнением.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверка выбора verified count proposition с сохранением fact IDs; browser runtime/executor не проверялись.
+- Общий процент переноса не назначается: выделение knowledge answer layer не измеряет полноту fact realization.

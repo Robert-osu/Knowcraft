@@ -57,7 +57,8 @@
     const hasAttributedGrounding = Boolean((attributed || answer.epistemicStatus === "attributed")
       && provenance.length > 0 && answer.text);
     const hasConflictGrounding = Boolean(validConflicts.length > 0
-      && provenance.length > 0 && answer.text);
+      && provenance.length > 0
+      && (answer.text || answer.answerPlan?.deferredRealization === true));
     const hasHypothesisGrounding = Boolean(validHypotheses.length
       && (answer.text || answer.answerPlan?.deferredRealization === true)
       && validHypotheses.every(item => item.basisFactIds.every(id => provenance.includes(id))));
@@ -74,6 +75,7 @@
       hasAttributedGrounding,
       hasConflictGrounding,
       validHypothesisCount: validHypotheses.length,
+      validConflictCount: validConflicts.length,
       mayAnswerWithUncertainty: hasPartialGrounding || hasAttributedGrounding
         || hasConflictGrounding || hasHypothesisGrounding
         || ((supported || answer.epistemicStatus === "supported")
@@ -548,6 +550,24 @@
     // planner being able to express the entry as a relation tree: knowledgeParts
     // and other entry facts are validated against that exact verified entry
     // after realization.
+    const deferredConflicts = answer.answerPlan?.type === "conflicting-evidence"
+      && answer.answerPlan?.deferredRealization === true
+      && epistemic.validConflictCount > 0
+      && epistemic.mayAnswerWithUncertainty
+      && options.communicativePlan?.grounding?.status === "conflicted"
+      && options.communicativePlan?.contextPolicy?.requiresUncertaintyFraming === true
+      && options.communicativePlan?.contextPolicy?.mayPresentAsFact === false;
+    if (evidence.decision !== "answer" && deferredConflicts) {
+      return attachContentPlan({
+        decision: "realize",
+        answerText: "",
+        reason: "grounded-conflicts-ready-for-gf-rgl-realization",
+        epistemicStatus: "conflicting",
+        provenance: epistemic.provenance,
+        epistemicAssessment: epistemic
+      }, options);
+    }
+
     const deferredHypotheses = answer.answerPlan?.type === "grounded-hypotheses"
       && answer.answerPlan?.deferredRealization === true
       && epistemic.validHypothesisCount > 0

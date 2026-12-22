@@ -379,6 +379,25 @@
       ? root.factRealizer?.selectLiveWorldQuantityPropositions?.(
         analysis.source?.text || "", answerPlan.snapshot
       ) : null;
+    const sourceParts = Array.isArray(answerPlan.sourceParts) ? answerPlan.sourceParts : [];
+    const sourcePartFactIds = sourceParts.map(part =>
+      part.sourceEntryId + ":knowledgeParts:" + part.partIndex
+    );
+    const sourceTextSelection = answerPlan.type === "verified-source-knowledge-parts"
+      && answer.questionType === "knowledge-parts"
+      && answer.validation?.status === "verified"
+      && answer.validation?.valid === true
+      && sourceParts.length > 0
+      && sourceParts.every(part => typeof part.text === "string" && part.text.trim()
+        && part.sourceEntryId && Number.isInteger(part.partIndex) && part.partIndex >= 0)
+      && Array.isArray(answer.factProvenance)
+      && answer.factProvenance.length === sourcePartFactIds.length
+      && sourcePartFactIds.every((id, index) => answer.factProvenance[index] === id)
+      ? {
+        kind: "verified-source-knowledge-parts",
+        factIds: sourcePartFactIds,
+        sourceParts
+      } : null;
     const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
     const proofClaims = collectProofClaims(answerPlan.proofTree);
     const comparisonPlan = answerPlan.type === "concept-comparison" ? answerPlan : null;
@@ -402,7 +421,8 @@
           && id === "KnowcraftGameAgent.getVisibleResources")
           && !(verifiedEntrySelection && id === result.entry?.id)) : []),
       ...(verifiedEntrySelection?.factIds || []),
-      ...(runtimeSelection?.factIds || [])
+      ...(runtimeSelection?.factIds || []),
+      ...(sourceTextSelection?.factIds || [])
     ])];
     const validHypotheses = (Array.isArray(answerPlan.hypotheses) ? answerPlan.hypotheses : [])
       .filter(item => typeof item.inferenceType === "string" && item.inferenceType.trim()
@@ -502,6 +522,23 @@
         sourceId: runtimeSelection.source.id
       });
     }
+    for (const part of sourceTextSelection?.sourceParts || []) {
+      const factId = part.sourceEntryId + ":knowledgeParts:" + part.partIndex;
+      byFact.set(factId, {
+        factId,
+        structure: "verified-source-text",
+        epistemicStatus: "verified",
+        sourceEntryId: part.sourceEntryId,
+        source: {
+          channel: "preloaded-knowledge",
+          kind: "knowledge-part",
+          id: part.sourceEntryId
+        },
+        sourceChannel: "preloaded-knowledge",
+        sourceType: "knowledge-part",
+        sourceId: part.sourceEntryId
+      });
+    }
     const claims = [...byFact.values()];
     const verifiedProofFactIds = [...new Set(proofClaims
       .filter(claim => claim.epistemicStatus === "verified" && claim.factId)
@@ -527,7 +564,12 @@
         factId: claim.factId
       })),
       ...(verifiedEntrySelection?.propositions || []),
-      ...(runtimeSelection?.propositions || [])
+      ...(runtimeSelection?.propositions || []),
+      ...(sourceTextSelection?.sourceParts || []).map(part => ({
+        kind: "source-text-proposition",
+        text: part.text,
+        factId: part.sourceEntryId + ":knowledgeParts:" + part.partIndex
+      }))
     ];
     function collectTypedTreeFactIds(node, output = []) {
       if (!node || typeof node !== "object") return [...new Set(output)];
@@ -763,7 +805,8 @@
       : comparisonPlan ? "verified-concept-comparison"
         : verifiedRuntimeSource ? "verified-runtime-snapshot"
           : verifiedEntrySelection ? "verified-entry-typed-facts"
-            : answerPlan.type === "verified-entry" ? "verified-knowledge-entry"
+            : sourceTextSelection ? "verified-source-text-composition"
+              : answerPlan.type === "verified-entry" ? "verified-knowledge-entry"
           : claims.some(claim => claim.predicate || claim.subject || claim.subjectNodeId)
             ? "grounded-proposition-set" : "source-fact-reference-set";
     const factIds = [...new Set([
@@ -801,9 +844,10 @@
             : verifiedRuntimeSource ? "live-runtime-snapshot" : "knowledge-graph-or-registry",
         selectedFactIds: [
           ...(verifiedEntrySelection?.factIds || []),
-          ...(runtimeSelection?.factIds || [])
+          ...(runtimeSelection?.factIds || []),
+          ...(sourceTextSelection?.factIds || [])
         ],
-        answerPlanType: runtimeSelection?.kind || verifiedEntrySelection?.kind || answerPlan.type || (answerPlan.proofTree ? "logical-proof"
+        answerPlanType: sourceTextSelection?.kind || runtimeSelection?.kind || verifiedEntrySelection?.kind || answerPlan.type || (answerPlan.proofTree ? "logical-proof"
           : assertions.length ? "graph-assertions"
             : answerPlan.epistemicStatus ? "epistemic-claim" : "fact-references"),
         comparison: comparisonPlan ? {

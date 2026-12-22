@@ -5,7 +5,7 @@ import { createGraphDocumentController } from "./evolution-graph-documents.js";
 import { createGraphLayout } from "./evolution-graph-layout.js";
 import {
   BRANCHES, ROOT_NODE_IDS, getRootNodeId, isRootNodeId, normalizeGraph, createInitialGraph, createNode, connectNodes,
-  removeNode, removeEdge, getNodeLevels, validateGraph, GraphModelError,
+  removeNode, getNodeLevels, validateGraph, GraphModelError,
 } from "./evolution-graph-model.js";
 
 (() => {

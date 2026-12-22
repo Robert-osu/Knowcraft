@@ -580,6 +580,7 @@ test("Комплекс проводит последовательный диа�
   const conflictingClaims = [
     {
       factId: "conflict-fact-one",
+      source: { channel: "game-data", kind: "observation", id: "observation-1" },
       proposition: {
         kind: "relation-proposition", predicate: "is_a",
         subject: { id: "assistant", name: "Я" },
@@ -589,6 +590,7 @@ test("Комплекс проводит последовательный диа�
     },
     {
       factId: "conflict-fact-two",
+      source: { channel: "preloaded-knowledge", kind: "verified-fact", id: "preloaded-fact-2" },
       proposition: {
         kind: "relation-proposition", predicate: "is_a",
         subject: { id: "assistant", name: "Я" },
@@ -627,6 +629,10 @@ test("Комплекс проводит последовательный диа�
   );
   assert.equal(conflictPlan.grounding.status, "conflicted");
   assert.equal(conflictPlan.contextPolicy.mayPresentAsFact, false);
+  assert.equal(conflictPlan.content.thought.premises
+    .find(item => item.factId === "conflict-fact-one").source.channel, "game-data");
+  assert.equal(conflictPlan.content.thought.premises
+    .find(item => item.factId === "conflict-fact-two").source.channel, "preloaded-knowledge");
   const conflictDecision = root.responsePlanner.plan({
     knowledgeEvidence: { decision: "unknown", reason: "conflicting-verified-graph-facts" },
     knowledgeAnswer: conflictAnswer

@@ -3135,7 +3135,8 @@
       for (const hypothesis of hypotheses) {
         if (!Array.isArray(hypothesis.basisFactIds) || !hypothesis.basisFactIds.length
           || !hypothesis.basisFactIds.every(id => provenance.includes(id))
-          || (hypothesis.ruleFactId && !provenance.includes(hypothesis.ruleFactId))
+          || (hypothesis.ruleFactId && (!provenance.includes(hypothesis.ruleFactId)
+            || !hypothesis.basisFactIds.includes(hypothesis.ruleFactId)))
           || !hypothesis.derivedFactId
           || provenance.includes(hypothesis.derivedFactId)
           || hypothesis.proposition?.factId !== hypothesis.derivedFactId) return null;
@@ -3152,7 +3153,8 @@
           || inference.proposition?.predicate !== hypothesis.proposition.predicate
           || inference.proposition?.subject?.id !== hypothesis.proposition.subject?.id
           || inference.proposition?.object?.id !== hypothesis.proposition.object?.id
-          || inference.proposition?.polarity !== hypothesis.proposition.polarity) return null;
+          || inference.proposition?.polarity !== hypothesis.proposition.polarity
+          || JSON.stringify(inference.proposition) !== JSON.stringify(hypothesis.proposition)) return null;
         expectedInferenceIds.push(inference.id);
       }
       const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);

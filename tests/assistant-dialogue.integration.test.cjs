@@ -538,6 +538,8 @@ test("Комплекс проводит последовательный диа�
   );
   assert.equal(derivedMeasurementPlan.content.answerPlanType,
     "verified-entry-derived-measurement");
+  assert.equal(derivedMeasurementPlan.content.selectedFactIds.length, 4,
+    JSON.stringify(derivedMeasurementPlan.content.selectedFactIds));
   assert.equal(derivedMeasurementPlan.grounding.status, "derived");
   assert.equal(derivedMeasurementPlan.contextPolicy.mayPresentAsFact, false);
   assert.ok(derivedMeasurementPlan.content.thought.parts.every(

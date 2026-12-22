@@ -625,13 +625,6 @@ import {
       saveGraph();
     }
   });
-  document.addEventListener("click", event => {
-    if (!event.target.closest(".add-menu-wrap")) {
-      addMenu.hidden = true;
-      addButton.setAttribute("aria-expanded", "false");
-    }
-  });
-
   function collectionFor(card) {
     const forms = card.compatible_forms || [];
     if (forms.includes("any") || (forms.includes("round") && forms.includes("square"))) return "common";

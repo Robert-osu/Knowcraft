@@ -751,15 +751,17 @@
         factIds: part.factIds
       })),
       epistemicSegments: [
-        ...thought.inferences.map((inference, index) => ({
-          id: "inference-" + index,
-          inferenceId: "inference-" + index,
-          kind: "hypothesis",
-          order: thought.parts.length + index,
-          function: "qualified-inference",
-          status: inference.status,
-          factIds: inference.basisFactIds
-        })),
+        ...thought.inferences
+          .filter(inference => inference.status === "hypothesis")
+          .map((inference, index) => ({
+            id: "inference-" + index,
+            inferenceId: "inference-" + index,
+            kind: "hypothesis",
+            order: thought.parts.length + index,
+            function: "qualified-inference",
+            status: inference.status,
+            factIds: inference.basisFactIds
+          })),
         ...thought.conflicts
           .filter(conflict => conflict.factIds.length > 0
             && conflict.factIds.every(id => provenance.includes(id)))
@@ -773,6 +775,16 @@
             factIds: conflict.factIds
           }))
       ],
+      derivedSegments: thought.inferences
+        .filter(inference => inference.status === "derived")
+        .map((inference, index) => ({
+          id: "derived-" + index,
+          inferenceId: inference.id,
+          kind: "derived-measurement",
+          order: thought.parts.length + index,
+          function: "state-calculated-value",
+          factIds: [inference.derivedFactId, inference.ruleFactId, ...inference.basisFactIds]
+        })),
       relation: thought.relations[0]?.kind || "independent-facts",
       conclusionFactIds: thought.conclusion?.factId ? [thought.conclusion.factId] : proofFactIds,
       followUpSegments: (Array.isArray(answerPlan.verification?.followUpQuestions)

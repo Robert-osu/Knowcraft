@@ -2,68 +2,11 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const CASES = new Set(["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional", "vocative"]);
-  const CATEGORIES = new Set(["N", "A", "A2", "Pron", "PN", "GN", "SN", "LN", "Det", "Quant", "Predet", "Num", "Card", "ACard", "Ord", "DAP", "Numeral", "Digits", "Decimal", "Digit", "Sub10", "Sub100", "Sub1000", "Sub1000000", "Sub1000000000", "Sub1000000000000", "Dig", "MU", "SC", "RS", "N2", "N3", "CN", "NP", "Prep", "PP", "Adv", "AdV", "V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A", "VPSlash", "VP", "Comp", "Cl", "ClSlash", "SSlash", "Imp", "S", "IP", "IAdv", "IComp", "IDet", "IQuant", "QVP", "RP", "RCl", "QCl", "QS", "Conj", "DConj", "ConjVP", "ConjS", "ConjRS", "ListS", "ListRS", "ListAdv", "ListAdV", "ListIAdv", "ListNP", "ListAP", "ListCN", "ListDAP", "Tense", "Ant", "Temp", "Pol", "Utt", "PConj", "Voc", "Phr", "Text", "AP", "AdvCl", "Participle", "Gerund", "AdA", "AdN", "CAdv", "Subj", "Interj"]);
-  const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
-
-  function node(category, fields = {}) {
-    if (!CATEGORIES.has(category)) throw new TypeError("Unknown Russian grammar category: " + category);
-    return Object.freeze({ category, ...fields });
-  }
-
-  function validCase(value, fallback = "nominative") {
-    const result = value || fallback;
-    if (!CASES.has(result)) throw new TypeError("Unsupported Russian grammatical case: " + result);
-    return result;
-  }
-
-  const FEATURE_VALUES = Object.freeze({
-    number: new Set(["singular", "plural"]),
-    gender: new Set(["masculine", "feminine", "neuter"]),
-    tense: new Set(["present", "past", "future"]),
-    aspect: new Set(["perfective", "imperfective", "unknown"]),
-    mood: new Set(["indicative", "imperative", "conditional", "infinitive"]),
-    polarity: new Set(["positive", "negative"]),
-    anteriority: new Set(["anterior", "simultaneous"]),
-    voice: new Set(["active", "passive"]),
-    animacy: new Set(["animate", "inanimate"])
-  });
-  const FEATURE_KEYS = new Set([...Object.keys(FEATURE_VALUES), "person", "case"]);
-
-  function normalizeFeatures(source = {}, options = {}) {
-    if (!source || typeof source !== "object" || Array.isArray(source)) return null;
-    const result = {};
-    for (const [key, raw] of Object.entries(source)) {
-      if (raw == null || !FEATURE_KEYS.has(key)) continue;
-      let value = raw;
-      if (key === "person") {
-        value = Number(raw);
-        if (![1, 2, 3].includes(value)) return null;
-      } else if (key === "case") {
-        if (!CASES.has(value)) return null;
-      } else if (FEATURE_VALUES[key] && !FEATURE_VALUES[key].has(value)) {
-        return null;
-      }
-      result[key] = value;
-    }
-    if (source.animate != null && result.animacy == null) {
-      if (typeof source.animate !== "boolean") return null;
-      result.animacy = source.animate ? "animate" : "inanimate";
-    }
-    if (options.freeze === false) return result;
-    return Object.freeze(result);
-  }
-
-  function mergeFeatures(...sources) {
-    const merged = {};
-    for (const source of sources) {
-      if (!source) continue;
-      const normalized = normalizeFeatures(source, { freeze: false });
-      if (!normalized) return null;
-      Object.assign(merged, normalized);
-    }
-    return Object.freeze(merged);
-  }
+  const grammarCore = root.createRussianGrammarCore();
+  const {
+    CASES, CATEGORIES, normalize, node, validCase,
+    FEATURE_VALUES, FEATURE_KEYS, normalizeFeatures, mergeFeatures
+  } = grammarCore;
 
   const grammarNumerals = root.createRussianGrammarNumerals({ node });
   const {
@@ -74,7 +17,10 @@
   const grammarVerbDerivatives = root.createRussianGrammarVerbDerivatives({ node, normalize, normalizeFeatures });
   const { mkParticiple, mkGerund } = grammarVerbDerivatives;
 
-  const grammarNames = root.createRussianGrammarNames({ node, CASES, normalizeFeatures, mkPrep });
+  const grammarNames = root.createRussianGrammarNames({
+    node, CASES, normalizeFeatures,
+    mkPrep: (...args) => mkPrep(...args)
+  });
   const {
     mkGN, mkSN, mkLN, mkGivenName, mkMaleSurname, mkFemaleSurname,
     mkPlSurname, mkFullName, mkUseLN, mkPlainLN, mkInLN, mkAdjLN,
@@ -138,6 +84,11 @@
 
 
 
+  const grammarVerbPhrases = root.createRussianGrammarVerbPhrases({
+    node, mergeFeatures, interpretAdverbialClause
+  });
+  const { mkVP } = grammarVerbPhrases;
+
   const grammarVerbs = root.createRussianGrammarVerbs({
     node, normalize, normalizeFeatures, validCase, resolveClauseRelation, mkVP, CASES
   });
@@ -166,42 +117,6 @@
     INTERROGATIVE_FORMS, INTERROGATIVE_ADVERBS, realizeIP, realizeIAdv,
     mkIP, mkIAdv, mkRelNP, mkRP, mkRCl, mkRelCN, mkEmbedQS, mkExistIP, mkExistIPAdv, mkUseQCl, mkRelS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkQCl, mkQS, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP
   } = russianInterrogativeRelative;
-
-
-
-  function mkVP(verb, complements = [], options = {}) {
-    if (!verb || !["V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A"].includes(verb.category)) return null;
-    const frames = verb.category === "V" ? [] : verb.complements;
-    if (!Array.isArray(complements) || complements.length !== frames.length) return null;
-    if (complements.some((item, index) => {
-      const frame = frames[index], expected = frame.category || "NP";
-      if (item?.category !== expected && !(["IP", "RP"].includes(item?.category) && expected === "NP")) return true;
-      if (expected === "NP" && item?.caseExplicit && item.grammaticalCase !== frame.case) return true;
-      return false;
-    })) return null;
-    const lexicalVerb = verb.category === "V" ? verb : verb.verb;
-    const features = mergeFeatures(
-      { tense: "present", mood: "indicative", polarity: "positive", voice: lexicalVerb?.voice || "active" },
-      lexicalVerb?.features,
-      options.features,
-      { tense: options.tense, mood: options.mood, polarity: options.polarity }
-    );
-    if (!features) return null;
-    const adverbials = (options.adverbials || [])
-      .filter(item => ["Adv", "PP", "AdvCl", "Gerund"].includes(item?.category))
-      .map(item => item?.category === "AdvCl" ? interpretAdverbialClause(item, features) : item);
-    return node("VP", {
-      verb,
-      complements: Object.freeze(complements.slice()),
-      adverbials: Object.freeze(adverbials),
-      postModifiers: Object.freeze((options.postModifiers || []).slice()),
-      tense: features.tense,
-      mood: features.mood,
-      polarity: features.polarity,
-      voice: features.voice,
-      features
-    });
-  }
 
 
 

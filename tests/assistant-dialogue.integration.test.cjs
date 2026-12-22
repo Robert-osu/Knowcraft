@@ -343,6 +343,64 @@ test("Комплекс проводит последовательный диа�
   assert.match(projectTypeRealization.text, /обучения/u);
   assert.match(projectTypeRealization.text, /практику/u);
 
+  const sourceKnowledgeA = {
+    id: "source-knowledge-a",
+    verification: { status: "verified" },
+    knowledgeParts: [{ status: "known", text: "Игровой цикл состоит из исследования мира." }]
+  };
+  const sourceKnowledgeB = {
+    id: "source-knowledge-b",
+    verification: { status: "verified" },
+    knowledgeParts: [{ status: "known", text: "Ресурсы используются для развития робота." }]
+  };
+  const sourceKnowledgeIndex = {
+    id: "source-knowledge-index",
+    verification: { status: "unverified" },
+    knowledgeSources: [sourceKnowledgeA.id, sourceKnowledgeB.id],
+    knowledgeSourceQuestions: ["Расскажи об игровом цикле."]
+  };
+  const sourceKnowledge = {
+    entries: [sourceKnowledgeIndex, sourceKnowledgeA, sourceKnowledgeB]
+  };
+  const sourceKnowledgeQuestionText = "Расскажи об игровом цикле.";
+  const sourceKnowledgeAnswer = root.factRealizer.buildKnowledgePartsAnswer(
+    sourceKnowledgeQuestionText, sourceKnowledgeIndex, sourceKnowledge
+  );
+  const sourceKnowledgeValidation = root.knowledgeService.validateGeneratedAnswer(
+    sourceKnowledgeAnswer, sourceKnowledge, sourceKnowledgeIndex
+  );
+  assert.equal(sourceKnowledgeValidation.valid, true);
+  const preparedSourceKnowledgeAnswer = {
+    ...sourceKnowledgeAnswer,
+    validation: { ...sourceKnowledgeAnswer.validation, ...sourceKnowledgeValidation }
+  };
+  const sourceKnowledgeAnalysis = {
+    source: { text: sourceKnowledgeQuestionText },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const sourceKnowledgePlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    sourceKnowledgeAnalysis, {}, {
+      entry: sourceKnowledgeIndex,
+      knowledgeAnswer: preparedSourceKnowledgeAnswer
+    }
+  );
+  assert.equal(sourceKnowledgePlan.content.kind, "verified-source-text-composition");
+  assert.equal(sourceKnowledgePlan.content.thought.parts.length, 2);
+  assert.ok(sourceKnowledgePlan.content.thought.premises.every(
+    premise => premise.sourceChannel === "preloaded-knowledge"
+  ));
+  const sourceKnowledgeRealization = await root.knowledgeService.realizePlannedAnswer({
+    entry: sourceKnowledgeIndex,
+    knowledgeAnswer: preparedSourceKnowledgeAnswer
+  }, sourceKnowledgeQuestionText, sourceKnowledge, sourceKnowledgePlan);
+  assert.equal(sourceKnowledgeRealization?.generationMethod,
+    "post-plan-source-text-preservation");
+  assert.equal(sourceKnowledgeRealization.text,
+    "Игровой цикл состоит из исследования мира. Ресурсы используются для развития робота.");
+  assert.equal(sourceKnowledgeRealization.validation.status, "verified");
+
+
 
 
   const countEntry = {

@@ -3101,6 +3101,57 @@
     const plan = answer.answerPlan || {};
     if (plan.deferredRealization !== true) return null;
 
+    if (plan.type === "grounded-hypotheses") {
+      const hypotheses = Array.isArray(plan.hypotheses) ? plan.hypotheses : [];
+      const inferences = Array.isArray(communicativePlan?.content?.thought?.inferences)
+        ? communicativePlan.content.thought.inferences : [];
+      const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
+      if (!hypotheses.length || hypotheses.length !== inferences.length
+        || communicativePlan?.grounding?.status !== "hypothesis-grounded"
+        || communicativePlan?.contextPolicy?.mayPresentAsFact !== false
+        || communicativePlan?.contextPolicy?.requiresUncertaintyFraming !== true) return null;
+      const expectedFactIds = [...new Set(hypotheses.flatMap(item =>
+        Array.isArray(item.basisFactIds) ? item.basisFactIds : []
+      ))];
+      const expectedInferenceIds = [];
+      for (const hypothesis of hypotheses) {
+        if (!Array.isArray(hypothesis.basisFactIds) || !hypothesis.basisFactIds.length
+          || !hypothesis.basisFactIds.every(id => provenance.includes(id))
+          || (hypothesis.ruleFactId && !provenance.includes(hypothesis.ruleFactId))
+          || !hypothesis.derivedFactId
+          || provenance.includes(hypothesis.derivedFactId)
+          || hypothesis.proposition?.factId !== hypothesis.derivedFactId) return null;
+        const inference = inferences.find(item =>
+          item.derivedFactId === hypothesis.derivedFactId
+          && item.status === "hypothesis"
+          && item.proposition?.factId === hypothesis.derivedFactId);
+        if (!inference || !inference.basisFactIds?.every(id => hypothesis.basisFactIds.includes(id))) return null;
+        expectedInferenceIds.push(inference.id);
+      }
+      const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
+      const realizedFactIds = [...new Set(realized?.validation?.factIds || [])];
+      const realizedInferenceIds = realized?.validation?.inferenceIds || [];
+      if (!realized?.text || realized.validation?.status !== "hypothesis"
+        || realizedFactIds.length !== expectedFactIds.length
+        || expectedFactIds.some(id => !realizedFactIds.includes(id))
+        || realizedInferenceIds.length !== expectedInferenceIds.length
+        || expectedInferenceIds.some(id => !realizedInferenceIds.includes(id))) return null;
+      return {
+        ...realized,
+        generated: true,
+        generationMethod: "post-plan-gf-rgl-grounded-hypothesis-realization",
+        questionType: answer.questionType || "grounded-hypotheses",
+        epistemicStatus: "hypothesis",
+        factProvenance: expectedFactIds,
+        answerPlan: { ...plan, deferredRealization: false },
+        validation: {
+          status: "hypothesis",
+          reason: "typed-rule-conclusions-realized-with-verified-premises-and-explicit-uncertainty",
+          checkedAssertions: expectedFactIds.length
+        }
+      };
+    }
+
     if (plan.type === "logical-proof") {
       if (communicativePlan?.content?.propositionTree?.kind
         && communicativePlan.content.propositionCoverage?.complete === true

@@ -304,6 +304,9 @@ import {
       const tx = target.x, ty = target.y - 65;
       const mid = sy + Math.max(35, (ty - sy) / 2);
       paths.push(`<path class="graph-edge" d="M ${sx} ${sy} V ${mid} H ${tx} V ${ty}" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}"></path>`);
+      if (edge.outcome) {
+        paths.push(`<text class="graph-edge-label" x="${(sx + tx) / 2}" y="${mid - 7}" text-anchor="middle">${edge.outcome === "yes" ? "Да" : "Нет"}</text>`);
+      }
     }
     if (connectionPointer) {
       const source = connectionPointer.from === ROOT_NODE_ID ? { x: connectionPointer.rootBranch === "round" ? 545 : 655, y: 94 } : layout.get(connectionPointer.from);

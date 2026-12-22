@@ -577,6 +577,13 @@ test("Комплекс проводит последовательный диа�
     null,
     null
   );
+  const actionOutcomePlan = root.responsePlanner.planActionOutcome(
+    { id: "audit-mine", action: "mine", execution: { args: { types: ["crystal"] } } },
+    { accepted: true, task: { taskId: "audit-task" }, command: { args: { types: ["crystal"] } } }
+  );
+  const actionOutcomeRealization = actionOutcomePlan?.communicativePlan
+    ? await root.utterancePlanner.realizeCommunicativePlan(actionOutcomePlan.communicativePlan)
+    : null;
 
   // Probe the actual plan -> realization boundary separately from a nonempty
   // chat response: a fallback string is not evidence of autonomous generation.
@@ -609,7 +616,9 @@ test("Комплекс проводит последовательный диа�
       ? "implemented_for_knowledge_plans" : "partial",
     autonomousConversationalGeneration: discourseRealized && legacyConversationalOutput !== null
       ? "partial" : "not_implemented",
-    cannedFallbacks: cannedKnowledgeGap?.strategy === "phatic-conversation"
+    actionOutcomeRealization: Boolean(actionOutcomeRealization?.generated && actionOutcomeRealization?.text)
+      ? "implemented_for_mining" : "partial",
+    cannedFallbacks: legacyConversationalOutput !== null || typeof cannedKnowledgeGap?.text === "string"
       ? "present" : "not_detected"
   };
 
@@ -619,6 +628,12 @@ test("Комплекс проводит последовательный диа�
   assert.ok(claims.length > 0 && factIds.length > 0, "выбор содержания имеет фактическое основание");
   assert.ok(knowledgeContentPlan.contextPolicy, "план содержит эпистемическую политику");
   assert.ok(discourseContentPlan?.context?.dialogue?.move, "план содержит ход диалога");
+  assert.equal(legacyConversationalOutput, null, "старый генератор не подставляет заготовленную реплику");
+  assert.equal(cannedKnowledgeGap?.text, undefined, "анализ пробела знаний не возвращает готовый текст");
+  assert.equal(actionOutcomePlan?.text, undefined, "план действий не содержит готовую реплику");
+  if (actionOutcomeRealization?.generated) {
+    assert.ok(actionOutcomeRealization.text.trim(), "подтверждение действия реализовано языковым планировщиком");
+  }
   if (knowledgeRealized) {
     assert.ok(realizedKnowledge.generationMethod, "реализация указывает способ генерации");
     assert.ok(realizedKnowledge.validation, "реализация содержит результат проверки");

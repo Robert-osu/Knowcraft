@@ -3125,7 +3125,16 @@
           item.derivedFactId === hypothesis.derivedFactId
           && item.status === "hypothesis"
           && item.proposition?.factId === hypothesis.derivedFactId);
-        if (!inference || !inference.basisFactIds?.every(id => hypothesis.basisFactIds.includes(id))) return null;
+        const hypothesisBasis = [...new Set(hypothesis.basisFactIds)];
+        const inferenceBasis = [...new Set(inference?.basisFactIds || [])];
+        if (!inference
+          || inference.ruleFactId !== (hypothesis.ruleFactId || null)
+          || inferenceBasis.length !== hypothesisBasis.length
+          || hypothesisBasis.some(id => !inferenceBasis.includes(id))
+          || inference.proposition?.predicate !== hypothesis.proposition.predicate
+          || inference.proposition?.subject?.id !== hypothesis.proposition.subject?.id
+          || inference.proposition?.object?.id !== hypothesis.proposition.object?.id
+          || inference.proposition?.polarity !== hypothesis.proposition.polarity) return null;
         expectedInferenceIds.push(inference.id);
       }
       const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);

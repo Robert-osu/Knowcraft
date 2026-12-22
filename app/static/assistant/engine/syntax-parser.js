@@ -574,7 +574,12 @@
   async function parseWhQuestion(lattice, candidateSets, nps, grammar, morphology, options) {
     const tokens = lattice.tokens, first = normalize(tokens[0]?.normalized || tokens[0]?.surface);
     const questionMark = /[?？]\s*$/u.test(lattice.source || "");
-    if (!questionMark) return null;
+    // A leading wh-expression licenses an interrogative clause even when
+    // the user omits the final question mark. Polar questions still require
+    // punctuation because Russian declaratives share their word order.
+    const hasWhPrefix = Boolean(PREPOSITIONAL_WH[first + " " + second]
+      || WH_ADVERBS.has(first) || WH_PRONOUNS[first]);
+    if (!questionMark && !hasWhPrefix) return null;
     const readingIdentity = reading => [reading?.lemma||"",...Object.keys(reading?.features||{}).sort()
       .map(key=>key+":"+String(reading.features[key]))].join("|");
     const tenseAndPolarity = features => {

@@ -192,6 +192,20 @@ test("Комплекс проводит реальную реплику чере
   assert.equal(addressedGreeting.intent.action, "generate_communicative_response");
   assert.equal(addressedGreeting.intent.certainty.level, "high");
 
+  // Leading wh-words license a question even without a final question mark.
+  // The parser and semantic-core must agree on the speech act and its role.
+  const unpunctuatedWhQuestion = await root.semanticCore.analyze("Кто работает", {
+    turnId: "dialogue-test-unpunctuated-wh-question"
+  });
+  assert.equal(unpunctuatedWhQuestion.discourse.speechAct, "Question");
+  assert.equal(unpunctuatedWhQuestion.discourse.source, "interrogative-lexeme");
+  assert.equal(unpunctuatedWhQuestion.discourse.questionWord, "кто");
+  assert.equal(unpunctuatedWhQuestion.syntax.status, "built");
+  assert.equal(unpunctuatedWhQuestion.syntax.category, "QS");
+  assert.ok(unpunctuatedWhQuestion.syntax.roles.some(role => role.role === "wh-subject"));
+  assert.equal(unpunctuatedWhQuestion.intent.action, "retrieve_knowledge");
+  assert.equal(unpunctuatedWhQuestion.intent.predicate.lemma, "кто");
+
   const correctedMessages = [];
   const semanticAnalyses = [];
   const responses = [];

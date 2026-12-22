@@ -2317,6 +2317,9 @@
       && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
       && item.basisFactIds.every(id => facts.some(fact => fact.id === id)
         || graph.facts.some(fact => fact.id === id && fact.status === "verified"))
+      && (!item.ruleFactId || item.basisFactIds.includes(item.ruleFactId))
+      && (!item.derivedFactId || !graph.facts.some(fact =>
+        fact.id === item.derivedFactId && fact.status === "verified"))
     );
     if (!selectedFacts.length) {
       if (groundedHypotheses.length) {

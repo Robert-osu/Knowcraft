@@ -3402,14 +3402,18 @@
     if (plan.type === "verified-entry") {
       if (result.entry?.verification?.status !== "verified"
         || result.entry.id !== plan.sourceEntryId) return null;
-      const atomicFactIds = [...new Set(
-        communicativePlan?.content?.atomicFactIds || []
+      const selectedFactIds = [...new Set(
+        communicativePlan?.content?.selectedFactIds || []
       )];
-      if (atomicFactIds.length) {
+      if (selectedFactIds.length) {
         const allowedFactIds = new Set([
           ...(result.entry.atomicFacts || []).map(fact =>
             result.entry.id + ":atomicFacts:" + fact.id
           ),
+          ...(Object.entries(result.entry.facts?.numericProperties || {}).flatMap(([key, fact]) => [
+            result.entry.id + ":numericProperties:" + key,
+            result.entry.id + ":numericProperties:" + (fact?.key || key)
+          ])),
           ...(result.entry.facts?.name ? [result.entry.id + ":facts:name"] : [])
         ]);
         const thought = communicativePlan.content?.thought;
@@ -3422,29 +3426,29 @@
           || parts.some(part => part.epistemicStatus !== "verified"
             || !part.proposition?.factId
             || !part.factIds?.includes(part.proposition.factId))
-          || atomicFactIds.some(id => !allowedFactIds.has(id))
-          || expectedPartFactIds.length !== atomicFactIds.length
-          || atomicFactIds.some(id => !expectedPartFactIds.includes(id))
-          || atomicFactIds.some(id => !communicativePlan.grounding?.factIds?.includes(id))
+          || selectedFactIds.some(id => !allowedFactIds.has(id))
+          || expectedPartFactIds.length !== selectedFactIds.length
+          || selectedFactIds.some(id => !expectedPartFactIds.includes(id))
+          || selectedFactIds.some(id => !communicativePlan.grounding?.factIds?.includes(id))
           || communicativePlan.grounding?.status !== "verified"
           || communicativePlan.contextPolicy?.mayPresentAsFact !== true) return null;
         const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
         const realizedFactIds = [...new Set(realized?.validation?.factIds || [])];
         if (!realized?.text
           || realized.validation?.status !== "typed-syntax-realized"
-          || realizedFactIds.length !== atomicFactIds.length
-          || atomicFactIds.some(id => !realizedFactIds.includes(id))) return null;
+          || realizedFactIds.length !== selectedFactIds.length
+          || selectedFactIds.some(id => !realizedFactIds.includes(id))) return null;
         return {
           ...realized,
           generated: true,
           generationMethod: "post-plan-gf-rgl-verified-atomic-fact-realization",
           questionType: answer.questionType || "verified-atomic-facts",
-          factProvenance: atomicFactIds,
+          factProvenance: selectedFactIds,
           answerPlan: { ...plan, deferredRealization: false },
           validation: {
             status: "verified",
             reason: "typed-atomic-propositions-realized-from-verified-entry",
-            checkedAssertions: atomicFactIds.length
+            checkedAssertions: selectedFactIds.length
           }
         };
       }

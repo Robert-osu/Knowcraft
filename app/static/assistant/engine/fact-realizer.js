@@ -861,9 +861,12 @@
     return root.morphologyEngine.realizePhrase(parts);
   }
 
-  function buildKnowledgeGapAnswer() {
-    return "Я пока не знаю ответа на этот вопрос.";
-  }
-
-  root.factRealizer = Object.freeze({ buildFactAnswer, buildKnowledgePartsAnswer, buildLiveWorldAnswer, buildUnverifiedCandidate, frameEpistemicClaim, realizePhrase, buildKnowledgeGapAnswer });
+  root.factRealizer = Object.freeze({
+    buildFactAnswer,
+    buildKnowledgePartsAnswer,
+    buildLiveWorldAnswer,
+    buildUnverifiedCandidate,
+    frameEpistemicClaim,
+    realizePhrase
+  });
 })();

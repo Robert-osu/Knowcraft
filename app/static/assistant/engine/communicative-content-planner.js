@@ -375,6 +375,10 @@
       ? root.factRealizer?.selectVerifiedEntryPropositions?.(
         analysis.source?.text || "", result.entry
       ) : null;
+    const runtimeSelection = answerPlan.type === "live-world-snapshot"
+      ? root.factRealizer?.selectLiveWorldQuantityPropositions?.(
+        analysis.source?.text || "", answerPlan.snapshot
+      ) : null;
     const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
     const proofClaims = collectProofClaims(answerPlan.proofTree);
     const comparisonPlan = answerPlan.type === "concept-comparison" ? answerPlan : null;
@@ -394,7 +398,8 @@
     }
     const provenance = [...new Set([
       ...(Array.isArray(answer.factProvenance) ? answer.factProvenance : []),
-      ...(verifiedEntrySelection?.factIds || [])
+      ...(verifiedEntrySelection?.factIds || []),
+      ...(runtimeSelection?.factIds || [])
     ])];
     const validHypotheses = (Array.isArray(answerPlan.hypotheses) ? answerPlan.hypotheses : [])
       .filter(item => typeof item.inferenceType === "string" && item.inferenceType.trim()
@@ -466,6 +471,18 @@
         sourceEntryId: verifiedEntrySelection.sourceEntryId
       });
     }
+    for (const proposition of runtimeSelection?.propositions || []) {
+      byFact.set(proposition.factId, {
+        factId: proposition.factId,
+        predicate: "quantity",
+        value: proposition.value,
+        epistemicStatus: "verified",
+        source: runtimeSelection.source,
+        sourceChannel: runtimeSelection.source.channel,
+        sourceType: runtimeSelection.source.kind,
+        sourceId: runtimeSelection.source.id
+      });
+    }
     const claims = [...byFact.values()];
     const verifiedProofFactIds = [...new Set(proofClaims
       .filter(claim => claim.epistemicStatus === "verified" && claim.factId)
@@ -490,7 +507,8 @@
         polarity: "positive",
         factId: claim.factId
       })),
-      ...(verifiedEntrySelection?.propositions || [])
+      ...(verifiedEntrySelection?.propositions || []),
+      ...(runtimeSelection?.propositions || [])
     ];
     function collectTypedTreeFactIds(node, output = []) {
       if (!node || typeof node !== "object") return [...new Set(output)];
@@ -761,8 +779,11 @@
         sourceType: dialogueClaim ? (dialogueClaim.source?.type || "dialogue-user-claim")
           : verifiedEntrySource ? "verified-knowledge-entry"
             : verifiedRuntimeSource ? "live-runtime-snapshot" : "knowledge-graph-or-registry",
-        selectedFactIds: verifiedEntrySelection?.factIds || [],
-        answerPlanType: verifiedEntrySelection?.kind || answerPlan.type || (answerPlan.proofTree ? "logical-proof"
+        selectedFactIds: [
+          ...(verifiedEntrySelection?.factIds || []),
+          ...(runtimeSelection?.factIds || [])
+        ],
+        answerPlanType: runtimeSelection?.kind || verifiedEntrySelection?.kind || answerPlan.type || (answerPlan.proofTree ? "logical-proof"
           : assertions.length ? "graph-assertions"
             : answerPlan.epistemicStatus ? "epistemic-claim" : "fact-references"),
         comparison: comparisonPlan ? {

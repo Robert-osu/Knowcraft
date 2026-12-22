@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f5f7fb">
   <title>Knowcraft — Редактор графа эволюций</title>
   <link rel="icon" type="image/svg+xml" href="/static/knowcraft-mark.svg?v=1">
-  <link rel="stylesheet" href="/static/evolution-graph.css?v=canvas-deselect-1">
-  <script type="module" src="/static/evolution-graph.js?v=canvas-deselect-1"></script>
+  <link rel="stylesheet" href="/static/evolution-graph.css?v=insertion-cells-1">
+  <script type="module" src="/static/evolution-graph.js?v=insertion-cells-1"></script>
 </head>
 <body class="evolution-graph-page">
   <header class="editor-topbar">
@@ -28,14 +28,7 @@
   <main class="editor-layout">
     <section class="graph-workspace" aria-label="Холст графа эволюций">
       <div class="canvas-toolbar">
-        <div class="add-menu-wrap">
-          <button class="toolbar-button add-button" id="add-node" type="button" aria-expanded="false">＋ Добавить</button>
-          <div class="add-menu" id="add-menu" hidden>
-            <button type="button" data-create="pair"><strong>Создать пару карточек</strong><small>Два альтернативных пути на одном уровне</small></button>
-            <button type="button" data-create="conditional"><strong>Создать условный узел</strong><small>Разветвление по условию «Да / Нет»</small></button>
-          </div>
-        </div>
-        <span class="toolbar-hint">ПКМ + перетаскивание — перемещение; нижний порт узла перетяните на другой узел для связи</span>
+        <span class="toolbar-hint">Нажмите на ячейку «Добавить продолжение»; ПКМ + перетаскивание — перемещение графа</span>
         <div class="zoom-controls" aria-label="Масштаб холста">
           <button class="icon-button" id="zoom-out" type="button" aria-label="Уменьшить масштаб">−</button>
           <span id="zoom-value">100%</span>
@@ -59,7 +52,7 @@
           <div id="graph-nodes"></div>
         </div>
       </div>
-      <div class="canvas-footnote" id="canvas-footnote">Граф пуст. Добавьте пару карточек или условный узел. Перемещение: ПКМ + перетаскивание.</div>
+      <div class="canvas-footnote" id="canvas-footnote">Добавьте первый узел через ячейку под корнем. Перемещение: ПКМ + перетаскивание.</div>
     </section>
 
     <aside class="properties-panel" aria-label="Свойства выбранного узла">
@@ -80,17 +73,22 @@
   <dialog class="editor-dialog" id="create-dialog">
     <form method="dialog" id="create-form">
       <div class="dialog-heading">
-        <span class="panel-eyebrow">НОВЫЕ УЗЛЫ</span>
-        <h2 id="create-dialog-title">Создать пару карточек</h2>
+        <span class="panel-eyebrow">ПРОДОЛЖЕНИЕ ВЕТКИ</span>
+        <h2 id="create-dialog-title">Добавить узел</h2>
       </div>
-      <label for="create-branch">Ветка робота</label>
-      <select id="create-branch" name="branch">
-        <option value="round">Круглый робот</option>
-        <option value="square">Квадратный робот</option>
-      </select>
+      <p class="create-dialog-hint">Выберите, что должно появиться в этой ячейке.</p>
+      <div class="create-options">
+        <button class="create-option" type="button" data-create="pair">
+          <strong>Пара карточек</strong>
+          <small>Два альтернативных пути на выбор</small>
+        </button>
+        <button class="create-option" type="button" data-create="conditional">
+          <strong>Условный узел</strong>
+          <small>Переход по условию «Да / Нет»</small>
+        </button>
+      </div>
       <div class="dialog-actions">
         <button class="toolbar-button" value="cancel">Отмена</button>
-        <button class="toolbar-button primary-button" id="confirm-create" value="create">Создать</button>
       </div>
     </form>
   </dialog>

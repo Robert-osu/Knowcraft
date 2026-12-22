@@ -6,6 +6,8 @@
   const modules = [
     ["compound-query", "engine/compound-query.js?v=compound-query-6", "language"],
     ["morphology-engine", "engine/morphology-engine.js?v=lexicon-93", "language"],
+    ["russian-grammar-verb-derivatives", "engine/grammar/russian-verb-derivatives.js?v=russian-verb-derivatives-1", "grammar"],
+    ["russian-sentence-constructions", "engine/grammar/russian-sentence-constructions.js?v=russian-sentence-constructions-1", "grammar"],
     ["russian-grammar-names", "engine/grammar/russian-names.js?v=russian-names-1", "grammar"],
     ["russian-grammar-nominals", "engine/grammar/russian-nominals.js?v=russian-nominals-1", "grammar"],
     ["russian-grammar-adjectives", "engine/grammar/russian-adjectives.js?v=russian-adjectives-1", "grammar"],
@@ -16,7 +18,8 @@
     ["russian-coordination", "engine/grammar/russian-coordination.js?v=russian-coordination-1", "grammar"],
     ["russian-grammar-verbs", "engine/grammar/russian-verbs.js?v=russian-verbs-1", "grammar"],
     ["russian-interrogative-relative", "engine/grammar/russian-interrogative-relative.js?v=russian-interrogative-relative-1", "grammar"],
-    ["russian-grammar", "engine/russian-grammar.js?v=russian-utterances-1", "grammar"],
+    ["russian-grammar-structural", "engine/grammar/russian-structural.js?v=russian-structural-1", "grammar"],
+    ["russian-grammar", "engine/russian-grammar.js?v=russian-c11-1", "grammar"],
     ["syntax-generator", "engine/syntax-generator.js?v=syntax-generator-49", "grammar"],
     ["utterance-planner", "engine/utterance-planner.js?v=dialogue-context-1", "dialogue"],
     ["communicative-content-planner", "engine/communicative-content-planner.js?v=agent-action-realization-1", "dialogue"],

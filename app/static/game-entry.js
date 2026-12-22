@@ -79,6 +79,7 @@
   versionedScripts.push("/static/assistant/assistant-action-bindings.js?v=action-bindings-1");
   versionedScripts.push("/static/assistant/assistant-turn-controller.js?v=turn-controller-1");
   versionedScripts.push("/static/assistant/assistant-verification-dialogue.js?v=verification-dialogue-1");
+  versionedScripts.push("/static/assistant/assistant-intent-bindings.js?v=intent-bindings-1");
   versionedScripts.push("/static/assistant/assistant.js?v=turn-controller-1");
   versionedScripts.push("/static/new-world.js?v=mining-modal-continuity-1");
   versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");

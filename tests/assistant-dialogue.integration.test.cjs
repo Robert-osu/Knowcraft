@@ -424,7 +424,19 @@ test("Комплекс проводит последовательный диа�
     assert.ok(parserCalls > previousParserCalls,
       "каждая реплика должна пройти настоящий синтаксический парсер");
     assert.equal(responses.length, previousResponseCount + 1,
-      "на каждую реплику должен приходиться один ответ Комплекса; диагностика: " + root.getDiagnosticReport());
+      "на каждую реплику должен приходиться один ответ Комплекса; диагностика: "
+        + root.getDiagnosticReport() + "; retrieval: " + JSON.stringify({
+          entryId: retrievalResults.at(-1)?.entry?.id || null,
+          method: retrievalResults.at(-1)?.method || null,
+          knowledgeEvidence: retrievalResults.at(-1)?.knowledgeEvidence || null,
+          knowledgeAnswer: retrievalResults.at(-1)?.knowledgeAnswer ? {
+            text: retrievalResults.at(-1).knowledgeAnswer.text,
+            questionType: retrievalResults.at(-1).knowledgeAnswer.questionType,
+            generationMethod: retrievalResults.at(-1).knowledgeAnswer.generationMethod,
+            answerPlan: retrievalResults.at(-1).knowledgeAnswer.answerPlan
+          } : null,
+          intent: semanticAnalyses.at(-1)?.intent || null
+        }));
     assert.equal(completionIds.at(-1), expectedRequestId);
     assert.ok(responses.at(-1).trim().length > 0);
     assert.equal(thinkingStates.at(-1), false,

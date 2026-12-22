@@ -9,7 +9,6 @@ export function createGraphCreationController({
   makeId,
   esc,
   createDialog,
-  createForm,
   getElement,
   setSelectedId,
   markChanged,

@@ -1012,13 +1012,16 @@
           ? "Уточни, пожалуйста, о чём именно ты говоришь: " + candidates.join(" или ") + "?"
           : "Уточни, пожалуйста, на что ты ссылаешься."
         : "Уточни, пожалуйста, кто выполняет действие и на что оно направлено.";
+      if (detail.requestId == null || detail.requestId === requestId) {
+        respond(question, { act: "question", topic: analysis.message?.context?.topic || null });
+      }
+      // respond() records the completed turn as "answered". Restore the
+      // semantic decision stage afterwards so diagnostics retain the reason
+      // this turn was routed to clarification rather than knowledge retrieval.
       updateDiagnostic({ stage: "semantic-clarification", clarification: {
         reason: ambiguousReference ? "unresolved-dialogue-reference" : "competing-core-roles",
         alternatives: unresolvedMeaning
       } });
-      if (detail.requestId == null || detail.requestId === requestId) {
-        respond(question, { act: "question", topic: analysis.message?.context?.topic || null });
-      }
       return;
     }
 

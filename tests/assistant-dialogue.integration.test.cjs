@@ -539,7 +539,12 @@ test("Комплекс проводит последовательный диа�
   const finalDialogue = root.conversationMemory.getContext();
   assert.equal(finalDialogue.lastUserMessage, "А он?");
   assert.equal(finalDialogue.lastAssistant.text, "Обсудим игровой мир Knowcraft.");
-  assert.ok(finalDialogue.recent.filter(turn => turn.role === "user").length >= 8);
-  assert.ok(finalDialogue.recent.filter(turn => turn.role === "assistant").length >= 8);
+  // getContext().recent is intentionally a rolling window of the last
+  // eight turns, not the complete session transcript. At this point it holds
+  // the final three user turns and five assistant turns (including the
+  // synthetic context probe above).
+  assert.equal(finalDialogue.recent.length, 8);
+  assert.equal(finalDialogue.recent.filter(turn => turn.role === "user").length, 3);
+  assert.equal(finalDialogue.recent.filter(turn => turn.role === "assistant").length, 5);
   assert.deepEqual(completionIds, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });

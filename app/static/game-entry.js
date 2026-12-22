@@ -47,47 +47,11 @@
     "/static/tile-world/core/tile-renderer.js?v=tile-renderer-2"
   ];
 
-  versionedScripts.push("/static/assistant/engine/compound-query.js?v=compound-query-6");
-  versionedScripts.push("/static/assistant/engine/morphology-engine.js?v=lexicon-92");
-  versionedScripts.push("/static/assistant/engine/russian-grammar.js?v=causal-valency-2");
-  versionedScripts.push("/static/assistant/engine/syntax-generator.js?v=syntax-generator-49");
-  versionedScripts.push("/static/assistant/engine/utterance-planner.js?v=dialogue-context-1");
-  versionedScripts.push("/static/assistant/engine/communicative-content-planner.js?v=dialogue-context-1");
-  versionedScripts.push("/static/assistant/engine/typo-correction.js?v=typo-correction-41");
-  versionedScripts.push("/static/assistant/engine/ontology-loader.js?v=ontology-loader-1");
-  versionedScripts.push("/static/assistant/engine/knowledge-schema.js?v=knowledge-schema-6");
-  versionedScripts.push("/static/assistant/engine/semantic-message.js?v=semantic-message-2");
-  versionedScripts.push("/static/assistant/engine/logic-language.js?v=logic-language-2");
-  versionedScripts.push("/static/assistant/engine/confidence.js?v=assistant-engine-2");
-  versionedScripts.push("/static/assistant/engine/keyword-search.js?v=assistant-engine-4");
-  versionedScripts.push("/static/assistant/engine/semantic-search.js?v=semantic-search-13");
-  versionedScripts.push("/static/assistant/engine/syntax-parser.js?v=active-sentence-parser-5");
-  versionedScripts.push("/static/assistant/engine/semantic-core.js?v=semantic-pipeline-35");
-  versionedScripts.push("/static/assistant/engine/intent-dispatcher.js?v=compound-actions-1");
-  versionedScripts.push("/static/assistant/engine/fact-inference.js?v=fact-inference-1");
-  versionedScripts.push("/static/assistant/engine/logic-engine.js?v=logic-engine-1");
-  versionedScripts.push("/static/assistant/engine/fact-realizer.js?v=concept-comparison-removed-1");
-  versionedScripts.push("/static/assistant/engine/conversational-response-generator.js?v=semantic-integration-3");
-  versionedScripts.push("/static/assistant/engine/response-realizer.js?v=response-realizer-1");
-  versionedScripts.push("/static/assistant/engine/knowledge-service.js?v=source-lineage-graph-3");
-  versionedScripts.push("/static/assistant/engine/response-planner.js?v=epistemic-separation-2");
-  versionedScripts.push("/static/assistant/engine/dialogue-knowledge.js?v=dialogue-knowledge-2");
-  versionedScripts.push("/static/assistant/engine/conversation-memory.js?v=conversation-memory-task-frame-1");
-  versionedScripts.push("/static/assistant/engine/command-executor.js?v=action-state-1");
-  versionedScripts.push("/static/assistant/engine/google-tts.js?v=local-baya-tts-2");
-
-  versionedScripts.push("/static/assistant/assistant-action-bindings.js?v=action-bindings-1");
-
-
-
-  versionedScripts.push("/static/assistant/assistant-discourse-handler.js?v=discourse-handler-2");
-  versionedScripts.push("/static/assistant/assistant-knowledge-response-handler.js?v=knowledge-response-3");
-  versionedScripts.push("/static/assistant/assistant-conversation-turn-runtime.js?v=conversation-turn-runtime-4");
-  versionedScripts.push("/static/assistant/assistant-session-coordinator.js?v=assistant-session-coordinator-5");
-  versionedScripts.push("/static/assistant/assistant.js?v=assistant-session-coordinator-2");
-  versionedScripts.push("/static/new-world.js?v=mining-modal-continuity-1");
-  versionedScripts.push("/static/evolution-choice.js?v=initial-choice-disabled-2");
-  versionedScripts.push("/static/evolution-stage-choice.js?v=playable-titan-1");
+  const trailingScripts = [
+    "/static/new-world.js?v=mining-modal-continuity-1",
+    "/static/evolution-choice.js?v=initial-choice-disabled-2",
+    "/static/evolution-stage-choice.js?v=playable-titan-1"
+  ];
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -103,6 +67,17 @@
   async function start() {
     try {
       for (const src of versionedScripts) {
+        await loadScript(src);
+      }
+
+      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-1");
+      const moduleRegistry = window.KnowcraftAssistantModuleRegistry;
+      if (!moduleRegistry?.getLoadPlan) {
+        throw new Error("Не загружен реестр модулей Комплекса.");
+      }
+
+      const assistantScripts = moduleRegistry.getLoadPlan();
+      for (const src of assistantScripts) {
         await loadScript(src);
         if (src.includes("/robot-attributes.js")) {
           await window.KnowcraftTileWorld.RobotAttributes.ready;
@@ -127,6 +102,11 @@
           }
         }
       }
+
+      for (const src of trailingScripts) {
+        await loadScript(src);
+      }
+
       document.documentElement.dataset.gameReady = "true";
       window.dispatchEvent(new Event("knowcraft:game-ready"));
     } catch (error) {

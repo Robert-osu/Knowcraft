@@ -146,12 +146,14 @@
   } = grammarVerbs;
 
   const russianSentenceConstructions = root.createRussianSentenceConstructions({
-    node, normalizeFeatures, mergeFeatures, mkV, mkVP, mkVPSlashPrep
+    node, normalizeFeatures, mergeFeatures, mkV, mkVP, mkVPSlashPrep,
+    mkSlashV2a, mkComplSlash, interpretAdverbialClause
   });
   const {
     mkTense, mkAnteriority, mkTTAnt, mkPolarity,
     mkImpersCl, mkGenericCl, mkCleftNP, mkCleftAdv,
     mkExistNP, mkExistNPAdv, mkProgrVP,
+    mkPassV2, mkReflVP, mkUseCopula, mkUseComp,
     mkPrepNP, mkSubj, mkSubjS, mkEmbedS, mkEmbedVP, sentenceFeatures, applyClauseFeatures, applyClauseAdverbials, mkImpVP, mkPredSCVP, mkUseCl, mkSSubjS, mkSlashVP, mkSlashPrep, buildEmbeddedSlashSentence, mkSlashVS, mkUseSlash, gerundsInPredicate, sameSyntacticSubject, validateGerundControl, mkCl, mkS
   } = russianSentenceConstructions;
 
@@ -167,58 +169,6 @@
 
 
 
-  function mkPassV2(transitiveVerb, options = {}) {
-    if(transitiveVerb?.category!=="V2")return null;
-    const lexicalVerb=transitiveVerb.verb;
-    if(!lexicalVerb||lexicalVerb.reflexive)return null;
-    if(options.agent!=null&&options.agent.category!=="NP")return null;
-    const features=mergeFeatures(
-      {tense:"present",mood:"indicative",polarity:"positive",voice:"passive"},
-      lexicalVerb.features,options.features,
-      {tense:options.tense,mood:options.mood,polarity:options.polarity,voice:"passive"}
-    );
-    if(!features)return null;
-    return node("VP",{
-      verb:transitiveVerb,complements:Object.freeze([]),
-      adverbials:Object.freeze((options.adverbials||[]).filter(item=>["Adv","PP","AdvCl","Gerund"].includes(item?.category))
-        .map(item=>item?.category==="AdvCl"?interpretAdverbialClause(item,features):item)),
-      postModifiers:Object.freeze([]),tense:features.tense,mood:features.mood,polarity:features.polarity,
-      voice:"passive",features,passiveConstruction:"reflexive",
-      ...(options.agent?{passiveAgent:options.agent}:{})
-    });
-  }
-
-  function mkReflVP(transitiveVerb, options = {}) {
-    const slash = transitiveVerb?.category === "VPSlash" ? transitiveVerb
-      : transitiveVerb?.category === "V2" ? mkSlashV2a(transitiveVerb) : null;
-    if (!slash) return null;
-    const reflexiveObject = node("NP", { reflexivePronoun: true, grammaticalCase: slash.gap.case, caseExplicit: true, agreement: Object.freeze({ person: 3, number: "singular" }), animate: true });
-    return mkComplSlash(slash, reflexiveObject);
-  }
-
-  function mkUseCopula() {
-    return node("VP", {
-      verb: mkV("быть"),
-      complements: Object.freeze([]),
-      adverbials: Object.freeze([]),
-      postModifiers: Object.freeze([]),
-      features: normalizeFeatures({ tense: "present", voice: "active" }),
-      copulaOnly: true
-    });
-  }
-  function mkUseComp(comp) {
-    if (comp?.category !== "Comp" || !comp.complement) return null;
-    return node("VP", {
-      verb: mkV("быть"),
-      complements: Object.freeze([comp.complement]),
-      adverbials: Object.freeze([]),
-      postModifiers: Object.freeze([]),
-      features: normalizeFeatures({ tense: "present", voice: "active" }),
-      copularComplement: true,
-      copula: comp.copula || "dash",
-      complementKind: comp.complementKind || comp.complement.category
-    });
-  }
   function mkVP(verb, complements = [], options = {}) {
     if (!verb || !["V", "V2", "V3", "VV", "VS", "VQ", "VA", "V2V", "V2S", "V2Q", "V2A"].includes(verb.category)) return null;
     const frames = verb.category === "V" ? [] : verb.complements;

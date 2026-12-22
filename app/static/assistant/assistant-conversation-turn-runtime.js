@@ -12,6 +12,7 @@
     intentDispatcher,
     discourseHandler,
     knowledgeResponseHandler,
+    verificationDialogue,
     monotonicNow,
     recordStageTiming,
     recordDiagnosticTurn,
@@ -59,11 +60,11 @@
         if (!analysis || analysis.schema !== "knowcraft.semantic-analysis") return;
         reportUnknownLexicalTokens(analysis);
 
-        // Resolve pending knowledge-disclosure consent before ordinary semantic
-        // routing, using only the corrected canonical utterance.
-        if (await knowledgeResponseHandler.handlePendingUnverifiedReply(
-          analysis.source?.text || "", detail
-        )) return;
+        // Resolve pending dialogue prompts before ordinary semantic routing.
+        // The semantic source is the corrected canonical user utterance.
+        const correctedReply = analysis.source?.text || "";
+        if (await verificationDialogue.handlePendingVerificationReply(correctedReply)) return;
+        if (await knowledgeResponseHandler.handlePendingUnverifiedReply(correctedReply, detail)) return;
         updateDiagnostic({
           stage: "semantic-analysis-complete",
           semanticAnalysis: analysis,

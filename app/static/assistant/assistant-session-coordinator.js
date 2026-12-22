@@ -175,7 +175,7 @@ root.createVerificationDialogue = function createVerificationDialogue({
         if (!text || text.length > 3000 || /[?？]$/.test(text)) return null;
         if (/^(?:да|верно|точно|именно|подтверждаю|это так|все верно)(?:$|[, .!])/u.test(text)) return "supports";
         if (/^(?:нет|неверно|не так|неправда|не подтверждаю|это не так|ошибка)(?:$|[, .!])/u.test(text)) return "refutes";
-        if (/\b(?:по моему опыту|на практике|я видел|я наблюдал|я проверял|я пробовал|кажется|вроде|не уверен|не знаю)\\b/u.test(text)) return "unclear";
+        if (/(?:^|[\s,])(?:по моему опыту|на практике|я видел|я наблюдал|я проверял|я пробовал|кажется|вроде|не уверен|не знаю)(?:$|[\s,.!?])/u.test(text)) return "unclear";
         return null;
       }
     
@@ -654,7 +654,8 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     monotonicNow,
     recordStageTiming,
     buildArgumentationThreadId,
-    rememberAnswer
+    rememberAnswer,
+    verificationDialogue
   });
 
   const argumentationThreadIds = new Map();

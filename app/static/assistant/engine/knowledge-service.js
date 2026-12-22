@@ -3465,12 +3465,46 @@
     }
 
     if (plan.type === "live-world-snapshot") {
-      const realized = await root.factRealizer?.buildLiveWorldAnswer?.(question, plan.snapshot);
-      if (!realized?.text || realized.validation?.status !== "runtime-grounded") return null;
+      const selection = root.factRealizer?.selectLiveWorldQuantityPropositions?.(
+        question, plan.snapshot
+      );
+      const selectedFactIds = [...new Set(communicativePlan?.content?.selectedFactIds || [])];
+      const expectedFactIds = [...new Set(selection?.factIds || [])];
+      const thought = communicativePlan?.content?.thought;
+      const parts = Array.isArray(thought?.parts) ? thought.parts : [];
+      const partFactIds = [...new Set(parts.flatMap(part =>
+        Array.isArray(part.factIds) ? part.factIds : []
+      ))];
+      if (!plan.snapshot?.ready || !selection || !expectedFactIds.length
+        || selectedFactIds.length !== expectedFactIds.length
+        || expectedFactIds.some(id => !selectedFactIds.includes(id))
+        || partFactIds.length !== expectedFactIds.length
+        || expectedFactIds.some(id => !partFactIds.includes(id))
+        || parts.some(part => part.epistemicStatus !== "verified"
+          || part.proposition?.kind !== "quantity-proposition"
+          || !part.proposition.factId
+          || !part.factIds?.includes(part.proposition.factId))
+        || communicativePlan?.grounding?.status !== "verified"
+        || expectedFactIds.some(id => !communicativePlan.grounding?.factIds?.includes(id))
+        || communicativePlan?.contextPolicy?.mayPresentAsFact !== true) return null;
+      const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
+      const realizedFactIds = [...new Set(realized?.validation?.factIds || [])];
+      if (!realized?.text || realized.validation?.status !== "typed-syntax-realized"
+        || realizedFactIds.length !== expectedFactIds.length
+        || expectedFactIds.some(id => !realizedFactIds.includes(id))) return null;
       return {
         ...realized,
-        generationMethod: "post-plan-live-world-realization",
-        answerPlan: { ...plan, deferredRealization: false }
+        generated: true,
+        generationMethod: "post-plan-gf-rgl-live-world-quantity-realization",
+        questionType: answer.questionType || "live-world-count",
+        factProvenance: expectedFactIds,
+        answerPlan: { ...plan, deferredRealization: false },
+        validation: {
+          status: "runtime-grounded",
+          reason: "live-world-quantities-realized-from-current-game-observation",
+          checkedAssertions: expectedFactIds.length,
+          snapshotRevision: plan.snapshot.mapRevision ?? null
+        }
       };
     }
 

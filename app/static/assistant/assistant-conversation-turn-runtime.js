@@ -359,16 +359,19 @@
           const collector = { requestId: currentRequest, answers: [] };
           turnController.setResponseCollector(collector);
           try {
-            const partTokens = new Set(
-              parts[index].toLocaleLowerCase("ru").match(/[\p{L}\p{N}-]+/gu) || []
-            );
+            const partTokenCounts = new Map();
+            for (const token of parts[index].toLocaleLowerCase("ru").match(/[\p{L}\p{N}-]+/gu) || []) {
+              partTokenCounts.set(token, (partTokenCounts.get(token) || 0) + 1);
+            }
             const partCorrections = [];
             for (let correctionIndex = remainingCorrections.length - 1; correctionIndex >= 0; correctionIndex -= 1) {
               const change = remainingCorrections[correctionIndex];
               const correctedWord = String(change?.to || "").toLocaleLowerCase("ru");
-              if (correctedWord && partTokens.has(correctedWord)) {
+              const occurrences = partTokenCounts.get(correctedWord) || 0;
+              if (correctedWord && occurrences > 0) {
                 partCorrections.unshift(change);
                 remainingCorrections.splice(correctionIndex, 1);
+                partTokenCounts.set(correctedWord, occurrences - 1);
               }
             }
             await handleSingleQuestion({

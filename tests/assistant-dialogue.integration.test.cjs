@@ -501,6 +501,11 @@ test("Комплекс проводит последовательный диа�
           inferenceId: "inference-0",
           kind: "hypothesis",
           factIds: ["verified-premise", "verified-rule"]
+        }],
+        followUpSegments: [{
+          id: "verification-0",
+          kind: "verification-question",
+          text: "Есть ли наблюдение, подтверждающее это?"
         }]
       }
     },
@@ -526,6 +531,8 @@ test("Комплекс проводит последовательный диа�
     "post-plan-gf-rgl-grounded-hypothesis-realization");
   assert.match(realizedHypothesis.text, /^Возможно,/u);
   assert.match(realizedHypothesis.text, /Есть ли наблюдение, подтверждающее это\?/u);
+  assert.equal(realizedHypothesis.validation.verificationQuestion,
+    "Есть ли наблюдение, подтверждающее это?");
   assert.equal(realizedHypothesis.epistemicStatus, "hypothesis");
   assert.equal(realizedHypothesis.validation.status, "hypothesis");
   const finalHypothesisResponse = root.responsePlanner.plan({

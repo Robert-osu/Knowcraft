@@ -444,6 +444,8 @@ test("Комплекс проводит последовательный диа�
         inferenceType: "verified-rule-with-unverified-conclusion",
         basisFactIds: ["verified-premise", "verified-rule"],
         ruleFactId: "verified-rule",
+        ruleFactVerified: true,
+        ruleFactSource: { channel: "preloaded-knowledge", kind: "verified-rule", id: "verified-rule" },
         derivedFactId: "derived-hypothesis",
         proposition: hypothesisProposition
       }]

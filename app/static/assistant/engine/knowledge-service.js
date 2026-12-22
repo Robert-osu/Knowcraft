@@ -3174,6 +3174,63 @@
     const plan = answer.answerPlan || {};
     if (plan.deferredRealization !== true) return null;
 
+    if (plan.type === "conflicting-evidence") {
+      const conflicts = Array.isArray(plan.conflicts) ? plan.conflicts : [];
+      const thoughtConflicts = Array.isArray(communicativePlan?.content?.thought?.conflicts)
+        ? communicativePlan.content.thought.conflicts : [];
+      const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
+      if (!conflicts.length || conflicts.length !== thoughtConflicts.length
+        || communicativePlan?.grounding?.status !== "conflicted"
+        || communicativePlan?.contextPolicy?.mayPresentAsFact !== false
+        || communicativePlan?.contextPolicy?.requiresUncertaintyFraming !== true) return null;
+      const expectedFactIds = [...new Set(conflicts.flatMap(item =>
+        Array.isArray(item.factIds) ? item.factIds : []
+      ))];
+      const expectedConflictIds = [];
+      for (const conflict of conflicts) {
+        const claims = Array.isArray(conflict.claims) ? conflict.claims : [];
+        const factIds = Array.isArray(conflict.factIds) ? conflict.factIds : [];
+        const claimFactIds = claims.map(item => item.factId);
+        const objectIds = new Set(claims.map(item => item.proposition?.object?.id));
+        if (!conflict.id || !conflict.subjectNodeId || !conflict.predicate
+          || claims.length < 2 || factIds.length !== claims.length
+          || factIds.some(id => !provenance.includes(id))
+          || factIds.some(id => !claimFactIds.includes(id))
+          || claimFactIds.some(id => !factIds.includes(id))
+          || objectIds.size < 2
+          || claims.some(item => item.proposition?.factId !== item.factId
+            || item.proposition?.subject?.id !== conflict.subjectNodeId
+            || item.proposition?.predicate !== conflict.predicate)) return null;
+        const thoughtConflict = thoughtConflicts.find(item => item.id === conflict.id);
+        if (!thoughtConflict
+          || JSON.stringify(thoughtConflict.factIds) !== JSON.stringify(conflict.factIds)
+          || JSON.stringify(thoughtConflict.claims) !== JSON.stringify(conflict.claims)) return null;
+        expectedConflictIds.push(conflict.id);
+      }
+      const realized = await root.utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
+      const realizedFactIds = [...new Set(realized?.validation?.factIds || [])];
+      const realizedConflictIds = realized?.validation?.conflictIds || [];
+      if (!realized?.text || realized.validation?.status !== "conflicting"
+        || realizedFactIds.length !== expectedFactIds.length
+        || expectedFactIds.some(id => !realizedFactIds.includes(id))
+        || realizedConflictIds.length !== expectedConflictIds.length
+        || expectedConflictIds.some(id => !realizedConflictIds.includes(id))) return null;
+      return {
+        ...realized,
+        generated: true,
+        generationMethod: "post-plan-gf-rgl-grounded-conflict-realization",
+        questionType: answer.questionType || "conflicting-evidence",
+        epistemicStatus: "conflicting",
+        factProvenance: expectedFactIds,
+        answerPlan: { ...plan, deferredRealization: false },
+        validation: {
+          status: "conflicted",
+          reason: "conflicting-verified-claims-realized-without-selecting-a-winner",
+          checkedAssertions: expectedFactIds.length
+        }
+      };
+    }
+
     if (plan.type === "grounded-hypotheses") {
       const hypotheses = Array.isArray(plan.hypotheses) ? plan.hypotheses : [];
       const inferences = Array.isArray(communicativePlan?.content?.thought?.inferences)

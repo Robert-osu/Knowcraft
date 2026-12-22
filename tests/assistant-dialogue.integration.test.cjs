@@ -215,8 +215,13 @@ test("Комплекс проводит последовательный диа�
     intent: { action: "retrieve_knowledge" }
   }, {}, {
     knowledgeAnswer: {
-      factProvenance: ["premise-1", "rule-1"],
+      factProvenance: ["premise-1", "premise-2", "rule-1"],
       answerPlan: {
+        conflicts: [{
+          factIds: ["premise-1", "premise-2"],
+          values: ["A", "B"],
+          reason: "incompatible-values"
+        }],
         hypotheses: [{
           text: "Это могло произойти из-за сбоя.",
           inferenceType: "verified-rule-with-unverified-conclusion",
@@ -256,6 +261,14 @@ test("Комплекс проводит последовательный диа�
   assert.equal(inference.verificationQuestion, "Есть ли подтверждение?");
   assert.deepEqual(JSON.parse(JSON.stringify(inference.verificationRequirements)), ["независимое наблюдение"]);
   assert.equal(inference.alternativeGroup, "cause-group");
+  assert.deepEqual(JSON.parse(JSON.stringify(
+    groundedThought.content.discoursePlan.epistemicSegments.map(item => ({
+      kind: item.kind, status: item.status, factIds: item.factIds
+    }))
+  )), [
+    { kind: "hypothesis", status: "hypothesis", factIds: ["premise-1", "rule-1"] },
+    { kind: "conflicting-evidence", status: "conflicting", factIds: ["premise-1", "premise-2"] }
+  ]);
 
   const independentFactParts = ["fact-one", "fact-two"].map((factId, index) => ({
     id: "part-" + index,

@@ -1465,7 +1465,8 @@ test("Комплекс проводит последовательный диа�
       ? "implemented_for_grounded_knowledge" : "partial",
     linguisticRealization: knowledgeRealized || independentRealization
       || realizedHypothesis || realizedConflict || assistantRealization
-      || nameRealization || creatorRealization || countRealization || measurementRealization || liveWorldRealization
+      || nameRealization || creatorRealization || projectTypeRealization
+      || countRealization || measurementRealization || liveWorldRealization
       ? "implemented_for_verified_entry_facts_creators_counts_measurements_live_observations_hypotheses_and_conflicts" : "partial",
     epistemicSelfEvaluation: knowledgeContentPlan?.grounding
       && typeof knowledgeContentPlan?.contextPolicy?.requiresUncertaintyFraming === "boolean"

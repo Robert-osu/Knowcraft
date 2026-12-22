@@ -354,6 +354,8 @@ import {
     });
   }
   function render() {
+    const hasSelectedNode = graph.nodes.some(node => node.id === selectedId);
+    document.querySelector(".editor-layout").classList.toggle("has-selection", hasSelectedNode);
     computeLayout();
     nodeLayer.innerHTML = graph.nodes.map(node => {
       const pos = layout.get(node.id);
@@ -421,20 +423,23 @@ import {
     return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
   }
   viewport.addEventListener("pointerdown", event => {
-    const handle = event.target.closest(".connection-handle");
-    if (handle) {
+    // ПКМ всегда отвечает за панорамирование, в том числе поверх узлов и портов.
+    if (event.button === 2) {
       event.preventDefault();
-      const owner = handle.closest("[data-node-id]");
-      connectionPointer = { id: event.pointerId, from: owner?.dataset.nodeId || ROOT_NODE_ID, rootBranch: handle.dataset.rootBranch || null, ...scenePoint(event) };
+      panPointer = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: offsetX, oy: offsetY };
       viewport.setPointerCapture(event.pointerId);
-      renderEdges();
+      viewport.classList.add("is-panning");
       return;
     }
-    if (event.button !== 2) return;
+    // Создание связей доступно только ЛКМ.
+    if (event.button !== 0) return;
+    const handle = event.target.closest(".connection-handle");
+    if (!handle) return;
     event.preventDefault();
-    panPointer = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: offsetX, oy: offsetY };
+    const owner = handle.closest("[data-node-id]");
+    connectionPointer = { id: event.pointerId, from: owner?.dataset.nodeId || ROOT_NODE_ID, rootBranch: handle.dataset.rootBranch || null, ...scenePoint(event) };
     viewport.setPointerCapture(event.pointerId);
-    viewport.classList.add("is-panning");
+    renderEdges();
   });
   viewport.addEventListener("contextmenu", event => event.preventDefault());
   viewport.addEventListener("pointermove", event => {

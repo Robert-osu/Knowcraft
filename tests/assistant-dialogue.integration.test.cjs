@@ -297,6 +297,60 @@ test("Комплекс проводит последовательный диа�
   assert.ok(hypothesisOnlyThought.content.thought.premises.every(item =>
     item.epistemicStatus === "verified"),
   "посылки гипотезы должны сохранять собственный подтверждённый статус");
+
+  const nestedProofThought = root.communicativeContentPlanner.planKnowledgeResponse({
+    source: { text: "Объясни связь." },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  }, {}, {
+    knowledgeAnswer: {
+      factProvenance: ["fact-cause", "fact-effect", "fact-extra", "causal-link"],
+      validation: { status: "verified" },
+      answerPlan: {
+        type: "logical-proof",
+        proofTree: {
+          type: "and",
+          truth: "true",
+          children: [{
+            type: "causal",
+            truth: "true",
+            fact_id: "causal-link",
+            fact_evidence: { predicate: "causes", status: "verified" },
+            cause: {
+              type: "atom", truth: "true", fact_id: "fact-cause",
+              evidence: {
+                predicate: "influences",
+                subject: { id: "weather", name: "погода" },
+                object: { id: "rain", name: "дождь" },
+                status: "verified"
+              }
+            },
+            effect: {
+              type: "atom", truth: "true", fact_id: "fact-effect",
+              evidence: {
+                predicate: "increases",
+                subject: { id: "rain", name: "дождь" },
+                object: { id: "soil", name: "влажность почвы" },
+                status: "verified"
+              }
+            }
+          }, {
+            type: "atom", truth: "true", fact_id: "fact-extra",
+            evidence: {
+              predicate: "contains",
+              subject: { id: "soil", name: "почва" },
+              object: { id: "water", name: "вода" },
+              status: "verified"
+            }
+          }]
+        }
+      }
+    }
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(
+    nestedProofThought.content.thought.relations.map(item => item.kind)
+  )), ["conjunction", "cause-effect"],
+  "мысль должна сохранять и корневую координацию, и вложенную причинную связь");
   assert.deepEqual(JSON.parse(JSON.stringify(
     groundedThought.content.discoursePlan.epistemicSegments.map(item => ({
       kind: item.kind, status: item.status, factIds: item.factIds

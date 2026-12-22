@@ -399,7 +399,8 @@
     const provenance = [...new Set([
       ...(Array.isArray(answer.factProvenance)
         ? answer.factProvenance.filter(id => !(runtimeSelection
-          && id === "KnowcraftGameAgent.getVisibleResources")) : []),
+          && id === "KnowcraftGameAgent.getVisibleResources")
+          && !(verifiedEntrySelection && id === result.entry?.id)) : []),
       ...(verifiedEntrySelection?.factIds || []),
       ...(runtimeSelection?.factIds || [])
     ])];
@@ -468,9 +469,17 @@
         predicate: proposition.predicate,
         subject: proposition.subject,
         object: proposition.object,
-        structure: "verified-atomic-relation",
+        structure: "verified-entry-proposition",
         epistemicStatus: "verified",
-        sourceEntryId: verifiedEntrySelection.sourceEntryId
+        sourceEntryId: verifiedEntrySelection.sourceEntryId,
+        source: {
+          channel: "preloaded-knowledge",
+          kind: "verified-fact",
+          id: verifiedEntrySelection.sourceEntryId
+        },
+        sourceChannel: "preloaded-knowledge",
+        sourceType: "verified-fact",
+        sourceId: verifiedEntrySelection.sourceEntryId
       });
     }
     for (const proposition of runtimeSelection?.propositions || []) {

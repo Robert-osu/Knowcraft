@@ -224,6 +224,23 @@ test("Комплекс проводит последовательный диа�
   assert.ok(parserProbe.syntax.parses.length > 0);
   assert.ok(parserCalls > 0);
 
+  const doingMorphologyProbe = await root.morphologyEngine.analyzeWord("делаешь");
+  const doingValencyProbe = await root.russianGrammar.getVerb("делать");
+  const doingQuestionProbe = await root.semanticCore.analyze("Что ты делаешь?", {
+    turnId: "dialogue-test-doing-question"
+  });
+  assert.ok(doingMorphologyProbe.some(item => item.lemma === "делать"
+    && item.partOfSpeech === "verb" && item.features?.tense === "present"
+    && item.features?.person === 2 && item.features?.number === "singular"),
+  "форма «делаешь» должна иметь морфологический разбор: " + JSON.stringify(doingMorphologyProbe));
+  assert.equal(doingValencyProbe?.category, "V2",
+    "«делать» должно иметь переходную валентность: " + JSON.stringify(doingValencyProbe));
+  assert.equal(doingQuestionProbe.syntax.status, "built",
+    "вопрос с вынесенным объектом «что» должен разбираться: " + JSON.stringify({
+      lexical: doingQuestionProbe.lexical?.tokens,
+      syntax: doingQuestionProbe.syntax
+    }));
+
   // A vocative name is discourse address, not an unknown argument that should
   // erase an otherwise explicit lexical speech act.
   const addressedGreeting = await root.semanticCore.analyze("Привет, Комплекс!", {

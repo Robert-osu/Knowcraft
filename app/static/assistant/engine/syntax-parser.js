@@ -897,32 +897,6 @@
     }
     const ip = grammar.mkIP(wh.lemma, { grammaticalCase: wh.grammaticalCase });
     if (!ip) return null;
-    if(wh.role==="subject"||wh.allowSubject){
-      const results=[],seen=new Set();
-      for(let verbIndex=1;verbIndex<tokens.length;verbIndex++){
-        for(const reading of candidateSets[verbIndex]){
-          if(!finiteVerbReading(reading))continue;
-          const vpResults=await parseVerbFrames(reading,verbIndex,lattice,tokens,candidateSets,nps,null,grammar,morphology,options);
-          for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
-            const vpResult=vpResults[candidateIndex],question=grammar.mkQuestVP(ip,vpResult.tree);
-            const tense=tenseAndPolarity(reading.features),tree=question&&tense?grammar.mkUseQCl(tense.temp,tense.polarity,question):null;
-            if(!tree)continue;
-            const consumed=new Set([...vpResult.consumed,0]);
-            const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.has(index));
-            const key=readingIdentity(reading)+"|"+verbIndex+"|"+[...consumed].sort((a,b)=>a-b).join(",");
-            if(seen.has(key))continue;seen.add(key);
-            const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
-            results.push({id:"wh-subject-"+first+"-"+verbIndex+"-"+candidateIndex,score:consumed.size/tokens.length,
-              tree,surface:surface||null,
-              roles:[{role:"wh-subject",tokenStart:0,tokenEnd:0},{role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex},
-                ...[...vpResult.consumed].filter(index=>index!==verbIndex).map(index=>({role:"complement-or-adverbial",tokenStart:index,tokenEnd:index}))],
-              consumedTokenIndexes:[...consumed].sort((a,b)=>a-b),unconsumedTokenIndexes:unconsumed});
-          }
-        }
-      }
-      await addZeroCopulaWhComplement(grammar.mkCompIP(ip), "wh-complement", 1, results);
-      return finishWhParses(results,"wh-subject-partial");
-    }
     if (wh.role === "object") {
       const results = [], seen = new Set();
       const maxCandidates = Math.max(1, Math.min(24, Number(options.maxParses) || 8));
@@ -1010,8 +984,36 @@
           if (results.length >= maxCandidates * 4) break;
         }
       }
-      return finishWhParses(results, "wh-object-partial");
+      const objectParse = finishWhParses(results, "wh-object-partial");
+      if (objectParse) return objectParse;
     }
+    if(wh.role==="subject"||wh.allowSubject){
+      const results=[],seen=new Set();
+      for(let verbIndex=1;verbIndex<tokens.length;verbIndex++){
+        for(const reading of candidateSets[verbIndex]){
+          if(!finiteVerbReading(reading))continue;
+          const vpResults=await parseVerbFrames(reading,verbIndex,lattice,tokens,candidateSets,nps,null,grammar,morphology,options);
+          for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
+            const vpResult=vpResults[candidateIndex],question=grammar.mkQuestVP(ip,vpResult.tree);
+            const tense=tenseAndPolarity(reading.features),tree=question&&tense?grammar.mkUseQCl(tense.temp,tense.polarity,question):null;
+            if(!tree)continue;
+            const consumed=new Set([...vpResult.consumed,0]);
+            const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.has(index));
+            const key=readingIdentity(reading)+"|"+verbIndex+"|"+[...consumed].sort((a,b)=>a-b).join(",");
+            if(seen.has(key))continue;seen.add(key);
+            const surface=await root.syntaxGenerator?.realizeStructure?.(tree);
+            results.push({id:"wh-subject-"+first+"-"+verbIndex+"-"+candidateIndex,score:consumed.size/tokens.length,
+              tree,surface:surface||null,
+              roles:[{role:"wh-subject",tokenStart:0,tokenEnd:0},{role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex},
+                ...[...vpResult.consumed].filter(index=>index!==verbIndex).map(index=>({role:"complement-or-adverbial",tokenStart:index,tokenEnd:index}))],
+              consumedTokenIndexes:[...consumed].sort((a,b)=>a-b),unconsumedTokenIndexes:unconsumed});
+          }
+        }
+      }
+      await addZeroCopulaWhComplement(grammar.mkCompIP(ip), "wh-complement", 1, results);
+      return finishWhParses(results,"wh-subject-partial");
+    }
+
     return null;
   }
 

@@ -545,6 +545,13 @@ test("Комплекс проводит последовательный диа�
   assert.ok(derivedMeasurementPlan.content.thought.parts.every(
     part => part.epistemicStatus === "inferred"
   ));
+  const derivedMeasurementDirect = await root.utterancePlanner.realizeProposition(
+    derivedMeasurementPlan.content.thought.parts[0].proposition, derivedMeasurementPlan
+  );
+  assert.ok(derivedMeasurementDirect?.text,
+    "derived measurement proposition failed: " + JSON.stringify(
+      derivedMeasurementPlan.content.thought.parts[0].proposition
+    ));
   assert.equal(derivedMeasurementPlan.content.thought.inferences[0].status, "derived");
   assert.deepEqual(
     JSON.parse(JSON.stringify(derivedMeasurementPlan.content.thought.inferences[0].basisFactIds)),

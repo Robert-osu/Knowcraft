@@ -582,26 +582,19 @@
   function atomicFactObjectConcept(object, grammaticalCase = "nominative") {
     if (!object || typeof object !== "object") return null;
     if (object.type === "concept" && object.head?.lemma) {
-      const phrase = [
-        ...(object.modifiers || []).map(modifier => ({
-          lemma: modifier.lemma,
-          partOfSpeech: modifier.partOfSpeech || "adjective",
-          agreeWith: (object.modifiers || []).length
-        })),
-        {
+      if (object.purpose?.phrase?.length) return null;
+      return {
+        id: object.id || null,
+        name: object.head.lemma,
+        grammar: {
           lemma: object.head.lemma,
-          partOfSpeech: "noun",
-          features: {
-            case: grammaticalCase,
-            number: object.head.number || "singular"
-          }
-        },
-        ...(object.purpose?.phrase ? [
-          { lemma: object.purpose.preposition || "для", partOfSpeech: "other" },
-          ...object.purpose.phrase
-        ] : [])
-      ];
-      return { id: object.id || null, name: object.head.lemma, phrase };
+          number: object.head.number || "singular",
+          modifiers: (object.modifiers || []).map(modifier => ({
+            lemma: modifier.lemma,
+            partOfSpeech: modifier.partOfSpeech || "adjective"
+          }))
+        }
+      };
     }
     if (object.type === "entity" && object.container?.lemma && object.name) {
       return {
@@ -665,32 +658,14 @@
     if (!typeFact) return null;
     const object = atomicFactObjectConcept(typeFact.object, "nominative");
     if (!object) return null;
-    const membership = firstPerson
-      ? subjectFacts.find(fact => fact.predicate === "belongs_to") : null;
     const factIds = [entry.id + ":atomicFacts:" + typeFact.id];
-    if (membership?.object?.container?.lemma && membership.object.name) {
-      object.phrase = [
-        ...(object.phrase || []),
-        {
-          lemma: membership.object.container.lemma,
-          partOfSpeech: "noun",
-          features: {
-            case: membership.object.container.grammaticalCase || "genitive",
-            number: "singular"
-          }
-        },
-        { lemma: membership.object.name, partOfSpeech: "other" }
-      ];
-      factIds.push(entry.id + ":atomicFacts:" + membership.id);
-    }
     const proposition = {
       kind: "relation-proposition",
       predicate: typeFact.predicate,
       subject: subjectConcept,
       object,
       polarity: "positive",
-      factId: entry.id + ":atomicFacts:" + typeFact.id,
-      supportFactIds: factIds.slice(1)
+      factId: entry.id + ":atomicFacts:" + typeFact.id
     };
     return {
       kind: "verified-entry-atomic-facts",

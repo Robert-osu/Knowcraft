@@ -593,3 +593,15 @@
 | Meaning realization | тот же модуль | Преобразование relation meaning payload в sentence plans |
 | Concept comparison | тот же модуль | Сопоставление properties и realization comparison output |
 | Совместимость | `engine/utterance-planner` | Сохраняет buildSentencePlan/realizeRelation/realizeMeaning/realizeConceptComparison |
+
+
+### IN-28 — typed proposition realization
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Relation propositions | `engine/utterance-proposition-realizer` | Построение sentence structures по relation semantics и polarity constraints |
+| Proposition trees | тот же модуль | Рекурсивная реализация relation/negation/AND/OR/causal structures |
+| Measurements/quantities | тот же модуль | GF/RGL copula realization и morphology-backed counted noun realization |
+| Verbal propositions | тот же модуль | Valency-bound subject/complement realization с проверкой role/case/category |
+| Source text | тот же модуль | Сохранение preloaded source text без перефразирования и с fact ID |
+| Совместимость | `engine/utterance-planner` | Сохраняет realizeProposition/realizePropositionTree и внутренние builders |

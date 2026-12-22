@@ -227,3 +227,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Реализация отношений и сравнений
 
 `engine/utterance-relation-realizer.js` преобразует relation metadata в GF/RGL sentence plans, согласует падежи аргументов и реализует relations/meaning/comparisons через syntaxGenerator. Relation semantics и game ontology подключаются через существующие providers; произвольные fallback-шаблоны не добавляются.
+
+
+## Реализация typed propositions
+
+`engine/utterance-proposition-realizer.js` строит GF/RGL structures для relation, negation, coordination, causal, measurement, quantity и verbal propositions. Source text сохраняется без перефразирования; verbal complements проходят проверку явных valency frames.

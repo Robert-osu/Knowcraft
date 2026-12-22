@@ -716,3 +716,18 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки copula sentence plan, relation realization и meaning realization; browser runtime не проверялся.
 - Общий процент переноса не назначается: выделение relation realization не измеряет полноту GF/RGL coverage.
+
+
+## Package C.48 — typed proposition realization
+
+**Статус:** построение синтаксических структур и surface realization typed propositions выделены в `utterance-proposition-realizer.js`.
+
+- Перенесены relation proposition structures, negation, AND/OR coordination и causal clauses; causal realization требует допустимый causal marker и корректную VP структуру результата.
+- Перенесены source-text, measurement и quantity propositions с обязательными fact IDs и сохранением исходного текста/значения.
+- Перенесена реализация verbal propositions по явным verb valency frames с проверкой количества, ролей, категорий и падежей complements.
+- Перенесена реализация infinitive-complement action propositions через factRealizer; dependency разрешается callback-ом в момент вызова.
+- Зависимости на russianGrammar, syntaxGenerator, morphologyEngine, relation semantics и concept realizer передаются явно.
+- `utterance-planner` сохраняет прежние публичные методы realizeProposition/realizePropositionTree.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки source-text preservation, quantity realization, relation proposition и coordination tree; browser runtime/executor не запускались.
+- Общий процент переноса не назначается: выделение proposition realization не измеряет полноту GF/RGL coverage.

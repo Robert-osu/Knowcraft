@@ -192,16 +192,16 @@ test("Комплекс проводит последовательный диа�
   const assistantContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
     assistantQuestion, {}, { entry: assistantEntry, knowledgeAnswer: deferredEntryAnswer }
   );
-  assert.equal(assistantContentPlan.content.kind, "verified-atomic-fact-set");
+  assert.equal(assistantContentPlan.content.kind, "verified-entry-typed-facts");
   assert.deepEqual(
-    JSON.parse(JSON.stringify(assistantContentPlan.content.atomicFactIds)),
+    JSON.parse(JSON.stringify(assistantContentPlan.content.selectedFactIds)),
     ["assistant-role:atomicFacts:assistant-role-type"]
   );
   assert.equal(assistantContentPlan.content.thought.status, "fact-grounded");
   assert.equal(assistantContentPlan.content.thought.parts.length, 1);
   assert.deepEqual(
     JSON.parse(JSON.stringify(assistantContentPlan.content.thought.parts[0].factIds)),
-    JSON.parse(JSON.stringify(assistantContentPlan.content.atomicFactIds))
+    JSON.parse(JSON.stringify(assistantContentPlan.content.selectedFactIds))
   );
   const atomicPartRealizations = await Promise.all(
     assistantContentPlan.content.thought.parts.map(part =>
@@ -216,12 +216,12 @@ test("Комплекс проводит последовательный диа�
     knowledgeAnswer: deferredEntryAnswer
   }, "Кто ты?", knowledgeBase, assistantContentPlan);
   assert.equal(assistantRealization?.generationMethod,
-    "post-plan-gf-rgl-verified-atomic-fact-realization");
+    "post-plan-gf-rgl-verified-entry-fact-realization");
   assert.match(assistantRealization.text, /виртуальный помощник/u);
   assert.equal(assistantRealization.validation.status, "verified");
   assert.deepEqual(
     JSON.parse(JSON.stringify(assistantRealization.factProvenance)),
-    JSON.parse(JSON.stringify(assistantContentPlan.content.atomicFactIds))
+    JSON.parse(JSON.stringify(assistantContentPlan.content.selectedFactIds))
   );
 
   const nameQuestion = {
@@ -232,14 +232,59 @@ test("Комплекс проводит последовательный диа�
   const nameContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
     nameQuestion, {}, { entry: assistantEntry, knowledgeAnswer: deferredEntryAnswer }
   );
-  assert.equal(nameContentPlan.content.atomicFactIds[0], "assistant-role:facts:name");
+  assert.equal(nameContentPlan.content.selectedFactIds[0], "assistant-role:facts:name");
   const nameRealization = await root.knowledgeService.realizePlannedAnswer({
     entry: assistantEntry,
     knowledgeAnswer: deferredEntryAnswer
   }, "Как тебя зовут?", knowledgeBase, nameContentPlan);
   assert.equal(nameRealization?.generationMethod,
-    "post-plan-gf-rgl-verified-atomic-fact-realization");
+    "post-plan-gf-rgl-verified-entry-fact-realization");
   assert.match(nameRealization.text, /Комплекс/u);
+
+  const countEntry = {
+    id: "crystal-count-entry",
+    verification: { status: "verified" },
+    facts: {
+      name: "кристалл",
+      grammar: { lemma: "кристалл" },
+      numericProperties: {
+        count: { key: "count", value: 3, measure: "count" }
+      }
+    }
+  };
+  const countQuestion = {
+    source: { text: "Сколько кристаллов?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const countAnswer = {
+    text: "",
+    generated: false,
+    factProvenance: [countEntry.id],
+    answerPlan: {
+      type: "verified-entry",
+      deferredRealization: true,
+      sourceEntryId: countEntry.id
+    },
+    validation: { status: "verified" }
+  };
+  const countContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    countQuestion, {}, { entry: countEntry, knowledgeAnswer: countAnswer }
+  );
+  assert.equal(countContentPlan.content.answerPlanType, "verified-entry-count");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(countContentPlan.content.selectedFactIds)),
+    ["crystal-count-entry:numericProperties:count"]
+  );
+  const countRealization = await root.knowledgeService.realizePlannedAnswer({
+    entry: countEntry,
+    knowledgeAnswer: countAnswer
+  }, "Сколько кристаллов?", { entries: [countEntry] }, countContentPlan);
+  assert.equal(countRealization?.generationMethod,
+    "post-plan-gf-rgl-verified-entry-fact-realization");
+  assert.match(countRealization.text, /3/u);
+  assert.match(countRealization.text, /кристалл/u);
+  assert.equal(countRealization.validation.status, "verified");
 
   // An inference without provenance must not be promoted into a hypothesis
   // in either the epistemic assessment or the constructed thought.

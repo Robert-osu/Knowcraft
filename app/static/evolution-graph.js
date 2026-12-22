@@ -33,7 +33,6 @@ import {
 
   let graph = createInitialGraph();
   let selectedId = null;
-  let pendingCreate = null;
   let graphInteractionController = null;
   const graphLayout = createGraphLayout({ isRootNodeId, scene, connectorLayer });
   const layout = graphLayout.positions;

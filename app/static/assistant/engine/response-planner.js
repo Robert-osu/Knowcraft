@@ -68,10 +68,12 @@
     const hasHypothesisGrounding = Boolean(validHypotheses.length
       && (answer.text || answer.answerPlan?.deferredRealization === true)
       && validHypotheses.every(item => item.basisFactIds.every(id => provenance.includes(id))));
+    const hasRuntimeObservation = Boolean(answer.validation?.status === "runtime-grounded"
+      && provenance.length > 0 && answer.text);
     const status = conflicting ? "conflicting"
       : hasHypothesisGrounding ? "hypothesis"
         : attributed ? "attributed" : supported ? "supported"
-          : verified ? "verified" : "unknown";
+          : verified ? "verified" : hasRuntimeObservation ? "observed" : "unknown";
     return {
       status,
       provenance,
@@ -83,10 +85,10 @@
       validHypothesisCount: validHypotheses.length,
       validConflictCount: validConflicts.length,
       mayAnswerWithUncertainty: hasPartialGrounding || hasAttributedGrounding
-        || hasConflictGrounding || hasHypothesisGrounding
+        || hasConflictGrounding || hasHypothesisGrounding || hasRuntimeObservation
         || ((supported || answer.epistemicStatus === "supported")
           && provenance.length > 0 && Boolean(answer.text)),
-      requiresUncertaintyFraming: status !== "verified" || unknownParts > 0
+      requiresUncertaintyFraming: (status !== "verified" && status !== "observed") || unknownParts > 0
         || hasPartialGrounding || hasAttributedGrounding || hasConflictGrounding
         || hasHypothesisGrounding
     };

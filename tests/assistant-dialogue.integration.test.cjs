@@ -372,6 +372,13 @@ test("Комплекс проводит последовательный диа�
   assert.match(liveWorldRealization.text, /кристалл/u);
   assert.equal(liveWorldRealization.validation.status, "runtime-grounded");
   assert.equal(liveWorldRealization.validation.snapshotRevision, 77);
+  const liveWorldResponseDecision = root.responsePlanner.plan({
+    knowledgeEvidence: { decision: "answer", confidence: 1, reason: "live-runtime-fact" },
+    knowledgeAnswer: liveWorldRealization
+  }, { communicativePlan: liveWorldContentPlan });
+  assert.equal(liveWorldResponseDecision.epistemicStatus, "observed");
+  assert.equal(liveWorldResponseDecision.epistemicAssessment.requiresUncertaintyFraming, false);
+  assert.equal(liveWorldResponseDecision.answerText, liveWorldRealization.text);
 
   // An inference without provenance must not be promoted into a hypothesis
   // in either the epistemic assessment or the constructed thought.
